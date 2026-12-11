@@ -136,6 +136,15 @@ export interface InstallMetadata {
    * person reviews it.
    */
   contentHash?: string;
+  /**
+   * What steered npm to exact library versions in the package as it arrived
+   * (DOR-2393, `lib/npm-resolution.ts`): a fingerprint of its root lockfile,
+   * shrinkwrap, `overrides` and shipped `node_modules`, taken in the same walk
+   * as {@link contentHash}, before npm wrote into the copy. An update compares
+   * its new version's with this one. Absent for sidecars written before this
+   * field existed, which an update treats as changed.
+   */
+  npmResolutionFingerprint?: string;
 }
 
 /**
@@ -255,6 +264,10 @@ function parseInstallMetadata(raw: string): InstallMetadata | null {
       typeof obj.contentHash === 'string' && /^sha256:[0-9a-f]{64}$/.test(obj.contentHash)
         ? obj.contentHash
         : undefined,
+    ...(typeof obj.npmResolutionFingerprint === 'string' &&
+      /^sha256:[0-9a-f]{64}$/.test(obj.npmResolutionFingerprint) && {
+        npmResolutionFingerprint: obj.npmResolutionFingerprint,
+      }),
   };
 }
 

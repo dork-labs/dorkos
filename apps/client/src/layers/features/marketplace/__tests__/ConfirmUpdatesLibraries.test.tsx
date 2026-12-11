@@ -236,6 +236,11 @@ describe('ConfirmUpdatesDialog: npm libraries', () => {
     expect(summarizeUpdateDisclosures([stale([ZOD_OLD], [ZOD_OLD])], CLEAN)).toBe(
       'The new version runs nothing on its own'
     );
+    const pinned = stale([ZOD_OLD], [ZOD_OLD]);
+    pinned.check.npmResolutionChanged = true;
+    expect(summarizeUpdateDisclosures([pinned], CLEAN)).toBe(
+      'The new version runs nothing on its own · it adds or changes something'
+    );
   });
 
   it('gives the old state on a flip, and counts unchanged libraries in the fold', () => {

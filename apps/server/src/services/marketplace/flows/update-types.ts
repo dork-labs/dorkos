@@ -195,8 +195,9 @@ export interface InstallationUpdateCheck extends UpdateCheckResult {
    * Whether the new version changes which exact library versions npm fetches
    * for the same names and ranges, planned with `disclose` (DOR-2393): it
    * ships a root `package-lock.json`, `npm-shrinkwrap.json`, `overrides` or
-   * `node_modules` that differs from the installed copy's, or the installed
-   * copy's are not vouched for. Shown, never bound: `contentHash` already
+   * `node_modules` whose fingerprint differs from the one the install
+   * recorded, or none was recorded, or the record is not vouched for
+   * (`lib/npm-resolution.ts`). Shown, never bound: `contentHash` already
    * covers those files.
    */
   npmResolutionChanged?: boolean;

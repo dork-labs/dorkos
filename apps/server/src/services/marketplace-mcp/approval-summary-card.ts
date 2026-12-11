@@ -28,6 +28,7 @@ import {
   type MarketplacePackageSummary,
   type MarketplaceRisk,
 } from '@dorkos/shared/approval-schemas';
+import { NPM_RESOLUTION_CHANGED_LINE } from '@dorkos/shared/marketplace-schemas';
 import {
   sweptMarketplaceCard,
   type MarketplaceCardInput,
@@ -191,6 +192,16 @@ function updateSummary(update: ApprovableUpdate): MarketplacePackageSummary {
       ...extensionRows(update.extensions, baseline ? 'broader' : 'new', perAppWaitNote(update)),
       ...rows,
       ...libraries.rows,
+      // The same names and ranges can fetch other exact versions (DOR-2393).
+      ...(update.npmResolutionChanged
+        ? [
+            {
+              kind: 'dependency' as const,
+              change: 'broader' as const,
+              text: NPM_RESOLUTION_CHANGED_LINE,
+            },
+          ]
+        : []),
     ],
     unchangedCount,
     libraries.unchangedCount

@@ -54,7 +54,7 @@ import { packageContentHash } from '../lib/content-hash.js';
 import { readRunnableDeclarations } from '../preview/permission-preview.js';
 import { readNpmDependencies, type NpmDependency } from '../lib/npm-dependencies.js';
 import { verifyInstall } from '../lib/integrity/verify-install.js';
-import { npmResolutionChanged as readResolutionChange } from '../lib/npm-resolution.js';
+import { NpmResolutionCollector, npmResolutionChanged } from '../lib/npm-resolution.js';
 import { vouchesForFile, type InstallIntegrity } from '@dorkos/shared/marketplace-schemas';
 import type { OwnerConfirmedInstallContent } from '../installer/metadata.js';
 import type { InstallationRecord } from '../installed-scanner.js';
@@ -407,30 +407,36 @@ export class UpdateFlow {
       // read from the live folder, so it is offered only when the install's
       // integrity vouches for its package.json: no surface can then trust a
       // list an agent rewrote.
-      // Whether the new version changes which exact library versions npm
+      // And whether the new version changes which exact library versions npm
       // fetches for the same names and ranges (a lockfile, shrinkwrap,
-      // `overrides` or a shipped `node_modules`), held to the same vouching.
-      // Shown, never bound: the content hash already covers those files.
+      // `overrides` or a shipped `node_modules`): its staged files, read in
+      // the content hash's own walk, against the fingerprint the install
+      // recorded from its staged files. The installed folder's lockfile and
+      // node_modules are never read: npm rewrites both. Shown, never bound:
+      // the content hash already covers those files.
       const integrity = (this.deps.verifyInstall ?? verifyInstall)(
         record.package.installPath
       ).catch(() => undefined);
-      const [contentHash, installedDisclosed, installedNpmDependencies, npmResolutionChanged] =
-        await Promise.all([
-          packageContentHash(packagePath),
-          readRunnableDeclarations(record.package.installPath, {
-            agentWorkspace: record.package.type === 'agent',
-          }).then((declared) =>
-            disclosedEffectsOf(
-              declared.unreadableHooks.length + declared.unreadableDeclarations.length > 0
-                ? undefined
-                : { ...declared, schedules: [] }
-            )
-          ),
-          installedLibraries(record.package.installPath, integrity),
-          integrity.then((known) =>
-            resolutionChanged(packagePath, record.package.installPath, known)
-          ),
-        ]);
+      const resolution = new NpmResolutionCollector();
+      const [contentHash, installedDisclosed, installedNpmDependencies] = await Promise.all([
+        packageContentHash(packagePath, resolution.onFile),
+        readRunnableDeclarations(record.package.installPath, {
+          agentWorkspace: record.package.type === 'agent',
+        }).then((declared) =>
+          disclosedEffectsOf(
+            declared.unreadableHooks.length + declared.unreadableDeclarations.length > 0
+              ? undefined
+              : { ...declared, schedules: [] }
+          )
+        ),
+        installedLibraries(record.package.installPath, integrity),
+      ]);
+      // Read once the content hash's walk has handed over every file.
+      const resolutionMoved = npmResolutionChanged(
+        await resolution.finish(packagePath),
+        record.metadata?.npmResolutionFingerprint,
+        await integrity
+      );
       return {
         ...planned,
         disclosed: disclosedEffectsOf(preview),
@@ -440,7 +446,7 @@ export class UpdateFlow {
         ...(preview.appsLeftOut !== undefined && { appsLeftOut: preview.appsLeftOut }),
         npmDependencies: preview.npmDependencies,
         ...(installedNpmDependencies !== undefined && { installedNpmDependencies }),
-        npmResolutionChanged,
+        npmResolutionChanged: resolutionMoved,
         request: { ...planned.request, approvedContentHash: contentHash },
       };
     } catch (err) {
@@ -551,16 +557,4 @@ async function installedLibraries(
   return vouchesForFile(await verified, EFFECT_BEARING_PATHS.npmManifest)
     ? readNpmDependencies(installPath)
     : undefined;
-}
-
-/**
- * {@link readResolutionChange}, total: a read that throws counts as changed,
- * so the confirm opens rather than skipping what could not be compared.
- */
-function resolutionChanged(
-  nextRoot: string,
-  installPath: string,
-  integrity: InstallIntegrity | undefined
-): Promise<boolean> {
-  return readResolutionChange(nextRoot, installPath, integrity).catch(() => true);
 }

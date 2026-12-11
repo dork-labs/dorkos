@@ -1,6 +1,7 @@
 ---
 covers:
   - "fix(marketplace): a row's Update also asks first when a new version changes which library versions npm fetches (DOR-2393)"
+  - 'fix(marketplace): compare which library versions npm fetches against what the install recorded (DOR-2393)'
 ---
 
 ### Fixed

@@ -268,7 +268,7 @@ const InstallationUpdateCheckSchema = UpdateCheckResultSchema.extend({
     .boolean()
     .optional()
     .describe(
-      "On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with the installed copy's when its integrity vouches for them. Shown, not sent back: the content hash binds them."
+      'On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the record cannot be vouched for. Shown, not sent back: the content hash binds them.'
     ),
 });
 

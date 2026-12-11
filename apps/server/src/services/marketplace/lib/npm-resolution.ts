@@ -2,48 +2,56 @@
  * Whether an update's new version changes which exact library versions npm
  * fetches (DOR-2393).
  *
- * The update confirm names the libraries a package declares, and a row's
- * Update asks first when one is new. But a package can also steer what npm
+ * The update confirm names the libraries a package declares directly, and a
+ * row's Update asks first when one is new. A package can also steer what npm
  * fetches for an unchanged name and range: a root `package-lock.json` or
  * `npm-shrinkwrap.json` pins each library to one tarball, a root `overrides`
  * entry in `package.json` replaces a library's spec anywhere in the tree, and
- * a shipped `node_modules` is used as it is. This module fingerprints those
- * four on each side and says whether the new version's differ from the
- * installed copy's.
+ * a shipped `node_modules` is used as it is.
  *
- * Shown, never bound: the content hash an approval carries already covers
- * the new version's lockfile, shrinkwrap, `package.json` and `node_modules`,
- * so a version whose files move after the yes is refused anyway. This only
- * decides whether the confirm opens at all.
+ * ## The rule
  *
- * Fail closed: anything that cannot be read, and any installed file its
- * integrity check does not vouch for ({@link vouchesForFile}), counts as
- * changed. A new version that ships none of the four changes nothing here.
- * An installed `node_modules`, and a lockfile npm wrote, are installer-owned
- * paths the installed-files record does not hash, so for them a vouch says
- * only that the install as a whole checked clean.
+ * A fingerprint of those four is taken from the STAGED package, as it came
+ * through the channel and before npm writes into it, in the same walk as the
+ * content hash ({@link NpmResolutionCollector} rides `packageContentHash`'s
+ * `onFile`). The install records it in its install metadata
+ * (`npmResolutionFingerprint`); a package that ships none of the four records
+ * {@link NPM_RESOLUTION_NONE}. An update check takes the new version's the
+ * same way and compares ({@link npmResolutionChanged}):
  *
- * Files are read inside the package only: a link is never followed
- * (`readPackageFileBytesWithin`, `hashTree`).
+ * - the new version ships none of the four: `false`;
+ * - otherwise `true` when its fingerprint differs from the recorded one, when
+ *   there is no recorded one (an install made before this was recorded), when
+ *   the install's integrity check does not vouch for its metadata or did not
+ *   answer, or when any part could not be read.
+ *
+ * The installed folder's own lockfile and `node_modules` are never read: npm
+ * rewrites both, and the installed-files record does not hash them.
+ * Dropping a shipped lockfile is not flagged: npm then resolves afresh within
+ * the declared ranges, which the library list already shows.
+ *
+ * Shown, never bound: the content hash an approval carries already covers the
+ * new version's lockfile, shrinkwrap, `package.json` and `node_modules`, so a
+ * version whose files move after the yes is refused anyway. This only decides
+ * whether the confirm opens and what it says.
  *
  * @module services/marketplace/lib/npm-resolution
  */
 import { createHash } from 'node:crypto';
-import path from 'node:path';
-import { readPackageFileBytesWithin } from '@dorkos/shared/bounded-read';
+import { PACKAGE_TEXT_MAX_BYTES, readPackageFileWithin } from '@dorkos/shared/bounded-read';
 import { vouchesForFile, type InstallIntegrity } from '@dorkos/shared/marketplace-schemas';
 import { EFFECT_BEARING_PATHS } from '@dorkos/marketplace';
-import { hashTree } from './content-hash.js';
+import type { PackageContentFile } from './content-hash.js';
 import { lstatChain } from './records/tree-scan.js';
 
-/** The root files npm takes exact versions from, in the order they are folded. */
+/** The root files npm takes exact versions from. */
 export const NPM_PIN_FILES = ['package-lock.json', 'npm-shrinkwrap.json'] as const;
 
 /** A shipped library folder npm uses as it is. */
 const NODE_MODULES = 'node_modules';
 
-/** The largest lockfile or `package.json` read, in bytes. A bigger one counts as changed. */
-export const NPM_RESOLUTION_FILE_MAX_BYTES = 8 * 1024 * 1024;
+/** The install metadata, as the integrity check names it. */
+const INSTALL_METADATA = '.dork/install-metadata.json';
 
 /**
  * A part that cannot be read, so it can never be shown to be the same. No
@@ -51,32 +59,30 @@ export const NPM_RESOLUTION_FILE_MAX_BYTES = 8 * 1024 * 1024;
  */
 const UNREADABLE = '\0unreadable';
 
-/** One side's part: `null` for absent, a digest (or {@link UNREADABLE}) for present. */
+/** One part: `null` for absent, a digest or sorted JSON (or {@link UNREADABLE}) for present. */
 type Part = string | null;
 
-/** One side's four parts, and the installed files each one depends on. */
-interface ResolutionParts {
-  parts: Record<string, Part>;
-  /** Root-relative files that must be vouched for, on the installed side. */
-  files: string[];
+/** One digest over the four parts, in a fixed order. */
+function fingerprintOf(parts: readonly [string, Part][]): string {
+  const hash = createHash('sha256');
+  for (const [name, part] of parts) hash.update(`${name}\0${part ?? '-'}\n`, 'utf8');
+  return `sha256:${hash.digest('hex')}`;
 }
 
-/** A root file's SHA-256, `null` when absent, unreadable for anything but a regular file. */
-async function fileDigest(root: string, rel: string): Promise<Part> {
-  const { kind } = await lstatChain(root, rel);
-  if (kind === 'missing') return null;
-  if (kind !== 'file') return UNREADABLE;
-  try {
-    const bytes = await readPackageFileBytesWithin(
-      root,
-      rel,
-      NPM_RESOLUTION_FILE_MAX_BYTES,
-      `The package's ${rel}`
-    );
-    return createHash('sha256').update(bytes).digest('hex');
-  } catch {
-    return UNREADABLE;
-  }
+/** The fingerprint of a package that ships none of the four. */
+export const NPM_RESOLUTION_NONE = fingerprintOf([
+  ['lock', null],
+  ['shrinkwrap', null],
+  ['overrides', null],
+  ['nodeModules', null],
+]);
+
+/** One staged package's steering files, read. */
+export interface NpmResolution {
+  /** Whether it ships any of the four. */
+  ships: boolean;
+  /** Its fingerprint; `null` when a part could not be read. */
+  fingerprint: string | null;
 }
 
 /** JSON with every object's keys sorted, so key order never reads as a change. */
@@ -97,13 +103,13 @@ async function overridesOf(root: string): Promise<Part> {
   if (kind === 'missing') return null;
   if (kind !== 'file') return UNREADABLE;
   try {
-    const bytes = await readPackageFileBytesWithin(
+    const text = await readPackageFileWithin(
       root,
       rel,
-      NPM_RESOLUTION_FILE_MAX_BYTES,
+      PACKAGE_TEXT_MAX_BYTES,
       "The package's package.json"
     );
-    const parsed = JSON.parse(bytes.toString('utf8')) as unknown;
+    const parsed = JSON.parse(text) as unknown;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
     const overrides = (parsed as { overrides?: unknown }).overrides;
     return overrides === undefined ? null : sortedJson(overrides);
@@ -112,76 +118,72 @@ async function overridesOf(root: string): Promise<Part> {
   }
 }
 
-/** A root `node_modules` tree's hash; links in it are never followed. */
-async function nodeModulesDigest(root: string): Promise<Part> {
-  const { kind } = await lstatChain(root, NODE_MODULES);
-  if (kind === 'missing') return null;
-  if (kind !== 'dir') return UNREADABLE;
-  return hashTree(path.join(root, NODE_MODULES)).catch(() => UNREADABLE);
-}
-
 /**
- * Read one side's parts.
- *
- * @param root - The package root.
- * @param withNodeModules - Whether to read `node_modules`. An installed copy's
- *   is what npm wrote there, so it is read only when the new version ships one.
+ * Collects a staged package's steering files from the content hash's own
+ * walk, so nothing is read twice: pass {@link NpmResolutionCollector.onFile}
+ * to `packageContentHash`, then call {@link NpmResolutionCollector.finish}.
+ * The walk never follows a link; a root lockfile or `node_modules` that is a
+ * link (or anything but a file or folder) is unreadable, never absent.
  */
-async function partsOf(root: string, withNodeModules: boolean): Promise<ResolutionParts> {
-  const [lock, shrinkwrap, overrides, nodeModules] = await Promise.all([
-    fileDigest(root, NPM_PIN_FILES[0]),
-    fileDigest(root, NPM_PIN_FILES[1]),
-    overridesOf(root),
-    withNodeModules ? nodeModulesDigest(root) : Promise.resolve(null),
-  ]);
-  const parts = { lock, shrinkwrap, overrides, nodeModules };
-  const files = [
-    ...(lock !== null ? [NPM_PIN_FILES[0]] : []),
-    ...(shrinkwrap !== null ? [NPM_PIN_FILES[1]] : []),
-    ...(overrides !== null ? [EFFECT_BEARING_PATHS.npmManifest] : []),
-    ...(nodeModules !== null ? [NODE_MODULES] : []),
-  ];
-  return { parts, files };
-}
+export class NpmResolutionCollector {
+  private readonly pins = new Map<string, string>();
+  private readonly modules = createHash('sha256');
 
-/** Whether any part is present. */
-function shipsAny(parts: Record<string, Part>): boolean {
-  return Object.values(parts).some((part) => part !== null);
-}
+  /** Receives each file the content hash folds, in path order. */
+  readonly onFile = (file: PackageContentFile): void => {
+    if ((NPM_PIN_FILES as readonly string[]).includes(file.path)) {
+      this.pins.set(file.path, file.hash);
+    } else if (file.path.startsWith(`${NODE_MODULES}/`)) {
+      this.modules.update(`${file.path}\0${file.executable ? 'x' : '-'}\0${file.hash}\n`, 'utf8');
+    }
+  };
 
-/** One digest over all four parts; `null` when any part could not be read. */
-function fingerprintOf(parts: Record<string, Part>): string | null {
-  const hash = createHash('sha256');
-  for (const [name, part] of Object.entries(parts)) {
-    if (part === UNREADABLE) return null;
-    hash.update(`${name}\0${part ?? '-'}\n`, 'utf8');
+  /**
+   * The package's steering files, once its content hash has been taken.
+   *
+   * @param root - The staged package root the walk covered.
+   */
+  async finish(root: string): Promise<NpmResolution> {
+    const pin = async (rel: string): Promise<Part> => {
+      const { kind } = await lstatChain(root, rel);
+      if (kind === 'missing') return null;
+      return kind === 'file' ? (this.pins.get(rel) ?? UNREADABLE) : UNREADABLE;
+    };
+    const nodeModules = async (): Promise<Part> => {
+      const { kind } = await lstatChain(root, NODE_MODULES);
+      if (kind === 'missing') return null;
+      return kind === 'dir' ? this.modules.digest('hex') : UNREADABLE;
+    };
+    const parts: [string, Part][] = [
+      ['lock', await pin(NPM_PIN_FILES[0])],
+      ['shrinkwrap', await pin(NPM_PIN_FILES[1])],
+      ['overrides', await overridesOf(root)],
+      ['nodeModules', await nodeModules()],
+    ];
+    return {
+      ships: parts.some(([, part]) => part !== null),
+      fingerprint: parts.some(([, part]) => part === UNREADABLE) ? null : fingerprintOf(parts),
+    };
   }
-  return hash.digest('hex');
 }
 
 /**
- * Whether the new version changes which exact library versions npm fetches:
- * it ships a root lockfile, shrinkwrap, `overrides` or `node_modules`, and
- * those differ from the installed copy's, or the installed copy's are not
- * vouched for by its integrity check. A new version that ships none of them
- * gives `false`.
+ * Whether an update's new version changes which exact library versions npm
+ * fetches (the module's rule): `false` when it ships none of the four, else
+ * `true` unless its fingerprint matches the one the install recorded and the
+ * install's integrity check vouches for that record.
  *
- * @param nextRoot - The new version's staged package.
- * @param installRoot - The installed copy.
- * @param integrity - The installed copy's integrity, when verification answered.
+ * @param next - The new version's steering files, from its staged package.
+ * @param recorded - The fingerprint the install recorded, when there is one.
+ * @param integrity - The installation's integrity, when verification answered.
  */
-export async function npmResolutionChanged(
-  nextRoot: string,
-  installRoot: string,
+export function npmResolutionChanged(
+  next: NpmResolution,
+  recorded: string | undefined,
   integrity: InstallIntegrity | undefined
-): Promise<boolean> {
-  const nextNodeModules = await lstatChain(nextRoot, NODE_MODULES);
-  const withNodeModules = nextNodeModules.kind !== 'missing';
-  const next = await partsOf(nextRoot, withNodeModules);
-  if (!shipsAny(next.parts)) return false;
-  const installed = await partsOf(installRoot, withNodeModules);
-  if (!installed.files.every((file) => vouchesForFile(integrity, file))) return true;
-  const nextPrint = fingerprintOf(next.parts);
-  const installedPrint = fingerprintOf(installed.parts);
-  return nextPrint === null || installedPrint === null || nextPrint !== installedPrint;
+): boolean {
+  if (!next.ships) return false;
+  if (next.fingerprint === null || recorded === undefined) return true;
+  if (!vouchesForFile(integrity, INSTALL_METADATA)) return true;
+  return next.fingerprint !== recorded;
 }

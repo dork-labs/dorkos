@@ -1397,8 +1397,9 @@ export interface InstallationUpdateCheck extends UpdateCheckResult {
    * Whether the new version changes which exact library versions npm fetches
    * for the same names and ranges (DOR-2393): it ships a root
    * `package-lock.json`, `npm-shrinkwrap.json`, `overrides` entry or
-   * `node_modules` that differs from the installed copy's, or the installed
-   * copy's are not vouched for ({@link vouchesForFile}). Shown, never bound:
+   * `node_modules`, and they differ from what the install recorded when it
+   * arrived, or nothing was recorded, or the record cannot be vouched for
+   * ({@link vouchesForFile}). Shown, never bound:
    * {@link contentHash} already covers those files. Absent on older servers,
    * which a row's Update treats as changed when the new version has libraries.
    */

@@ -238,6 +238,12 @@ export interface ApprovableUpdate {
    * library is New.
    */
   installedNpmDependencies?: NpmDependency[];
+  /**
+   * Whether the new version changes which exact library versions npm fetches
+   * for the same names and ranges, as the check found it (DOR-2393). Shown,
+   * never bound: {@link contentHash} already covers those files.
+   */
+  npmResolutionChanged?: boolean;
 }
 
 /**
@@ -312,6 +318,7 @@ export async function applyApprovedUpdates<R>(
       ...(c.npmDependencies && { npmDependencies: c.npmDependencies }),
       // The check sets it only when the install vouches for its package.json.
       ...(c.installedNpmDependencies && { installedNpmDependencies: c.installedNpmDependencies }),
+      ...(c.npmResolutionChanged !== undefined && { npmResolutionChanged: c.npmResolutionChanged }),
     };
   });
   if (updates.length === 0) return { result: { checks: plan.checks } };
