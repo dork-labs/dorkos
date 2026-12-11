@@ -22,8 +22,8 @@
  * - the new version ships none of the four: `false`;
  * - otherwise `true` when its fingerprint differs from the recorded one, when
  *   there is no recorded one (an install made before this was recorded), when
- *   the install's integrity check does not vouch for its metadata or did not
- *   answer, or when any part could not be read.
+ *   the install did not check clean (its integrity check found changes, was
+ *   cut short, or did not answer), or when any part could not be read.
  *
  * The installed folder's own lockfile and `node_modules` are never read: npm
  * rewrites both, and the installed-files record does not hash them.
@@ -38,14 +38,18 @@
  * @module services/marketplace/lib/npm-resolution
  */
 import { createHash } from 'node:crypto';
+import { readdir } from 'node:fs/promises';
 import { PACKAGE_TEXT_MAX_BYTES, readPackageFileWithin } from '@dorkos/shared/bounded-read';
 import { vouchesForFile, type InstallIntegrity } from '@dorkos/shared/marketplace-schemas';
 import { EFFECT_BEARING_PATHS } from '@dorkos/marketplace';
 import type { PackageContentFile } from './content-hash.js';
 import { lstatChain } from './records/tree-scan.js';
 
-/** The root files npm takes exact versions from. */
-export const NPM_PIN_FILES = ['package-lock.json', 'npm-shrinkwrap.json'] as const;
+/**
+ * The root files npm takes exact versions from, in npm's precedence order (a
+ * shrinkwrap wins when both are shipped); other readers rely on this order.
+ */
+export const NPM_PIN_FILES = ['npm-shrinkwrap.json', 'package-lock.json'] as const;
 
 /** A shipped library folder npm uses as it is. */
 const NODE_MODULES = 'node_modules';
@@ -128,6 +132,8 @@ async function overridesOf(root: string): Promise<Part> {
 export class NpmResolutionCollector {
   private readonly pins = new Map<string, string>();
   private readonly modules = createHash('sha256');
+  /** What {@link finish} read, kept so a second call gives the same answer. */
+  private finished?: Promise<NpmResolution>;
 
   /** Receives each file the content hash folds, in path order. */
   readonly onFile = (file: PackageContentFile): void => {
@@ -139,24 +145,42 @@ export class NpmResolutionCollector {
   };
 
   /**
-   * The package's steering files, once its content hash has been taken.
+   * The package's steering files, once its content hash has been taken. Read
+   * once: a later call, for any root, gives the first call's answer.
+   *
+   * A root entry whose name matches a steering file only ignoring case (say
+   * `Node_Modules`) makes that part unreadable, on every file system: npm on
+   * a case-insensitive disk reads it as the real name, and the walk folds it
+   * under its own spelling.
    *
    * @param root - The staged package root the walk covered.
    */
-  async finish(root: string): Promise<NpmResolution> {
+  finish(root: string): Promise<NpmResolution> {
+    this.finished ??= this.read(root);
+    return this.finished;
+  }
+
+  /** {@link finish}, the first time. */
+  private async read(root: string): Promise<NpmResolution> {
+    const entries = await readdir(root).catch(() => [] as string[]);
+    const otherCase = (name: string): boolean =>
+      entries.some((entry) => entry !== name && entry.toLowerCase() === name.toLowerCase());
     const pin = async (rel: string): Promise<Part> => {
+      if (otherCase(rel)) return UNREADABLE;
       const { kind } = await lstatChain(root, rel);
       if (kind === 'missing') return null;
       return kind === 'file' ? (this.pins.get(rel) ?? UNREADABLE) : UNREADABLE;
     };
     const nodeModules = async (): Promise<Part> => {
+      if (otherCase(NODE_MODULES)) return UNREADABLE;
       const { kind } = await lstatChain(root, NODE_MODULES);
       if (kind === 'missing') return null;
       return kind === 'dir' ? this.modules.digest('hex') : UNREADABLE;
     };
     const parts: [string, Part][] = [
-      ['lock', await pin(NPM_PIN_FILES[0])],
-      ['shrinkwrap', await pin(NPM_PIN_FILES[1])],
+      // Keyed by file name, never by position in NPM_PIN_FILES.
+      ['lock', await pin('package-lock.json')],
+      ['shrinkwrap', await pin('npm-shrinkwrap.json')],
       ['overrides', await overridesOf(root)],
       ['nodeModules', await nodeModules()],
     ];
@@ -171,7 +195,7 @@ export class NpmResolutionCollector {
  * Whether an update's new version changes which exact library versions npm
  * fetches (the module's rule): `false` when it ships none of the four, else
  * `true` unless its fingerprint matches the one the install recorded and the
- * install's integrity check vouches for that record.
+ * install checked clean.
  *
  * @param next - The new version's steering files, from its staged package.
  * @param recorded - The fingerprint the install recorded, when there is one.

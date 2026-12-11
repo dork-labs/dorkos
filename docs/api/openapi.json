@@ -55857,7 +55857,7 @@
                           },
                           "npmResolutionChanged": {
                             "type": "boolean",
-                            "description": "On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the record cannot be vouched for. Shown, not sent back: the content hash binds them."
+                            "description": "On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the install did not check clean. Shown, not sent back: the content hash binds them."
                           },
                           "appsLeftOut": {
                             "type": "object",
@@ -56838,7 +56838,7 @@
                           },
                           "npmResolutionChanged": {
                             "type": "boolean",
-                            "description": "On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the record cannot be vouched for. Shown, not sent back: the content hash binds them."
+                            "description": "On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the install did not check clean. Shown, not sent back: the content hash binds them."
                           }
                         },
                         "required": [
