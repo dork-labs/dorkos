@@ -76,10 +76,31 @@ export async function isUnfitAgentFolder(
       resolveCanonicalPath(folder).catch(() => path.resolve(expandTilde(folder)))
     )
   );
-  if (real.includes(resolved)) return true;
-  const fromHere = path.relative(resolved, await resolveCanonicalPath('~'));
+  // Realpath fixes the case of a folder that exists, but keeps the typed case
+  // past the last one that does: `<data>/Workspaces` must still match a
+  // `workspaces` folder not made yet, where the disk ignores case.
+  const fold = foldsCase() ? (p: string) => p.toLowerCase() : (p: string) => p;
+  if (real.some((folder) => fold(folder) === fold(resolved))) return true;
+  const fromHere = path.relative(fold(resolved), fold(await resolveCanonicalPath('~')));
   // '' is the home folder itself; no leading '..' means the home folder sits inside it.
   return !path.isAbsolute(fromHere) && fromHere !== '..' && !fromHere.startsWith('..' + path.sep);
+}
+
+/** Whether this computer's disks ignore case by default (macOS and Windows). */
+function foldsCase(): boolean {
+  return process.platform === 'darwin' || process.platform === 'win32';
+}
+
+/**
+ * Whether a folder, as asked for, may not be an agent's home, against the
+ * configured shared folders: {@link isUnfitAgentFolder} for a caller holding a
+ * path, not a real path, such as discovery adopting a manifest it found.
+ *
+ * @param folder - The folder (absolute or tilde-prefixed).
+ */
+export async function isUnfitAgentFolderPath(folder: string): Promise<boolean> {
+  const real = await resolveCanonicalPath(folder).catch(() => path.resolve(expandTilde(folder)));
+  return isUnfitAgentFolder(real, configuredSharedFolders());
 }
 
 /**

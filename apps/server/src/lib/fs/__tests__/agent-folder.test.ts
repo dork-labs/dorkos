@@ -14,6 +14,7 @@ import { initBoundary, BoundaryError } from '../../boundary.js';
 import { configManager, initConfigManager } from '../../../services/core/config-manager.js';
 import {
   isUnfitAgentFolder,
+  isUnfitAgentFolderPath,
   UnfitAgentFolderError,
   UNFIT_AGENT_FOLDER_MESSAGE,
   validateAgentFolder,
@@ -113,6 +114,40 @@ describe('isUnfitAgentFolder', () => {
     await fs.writeFile(path.join(HOME, 'a-file'), '');
     const scout = path.join(DATA, 'agents', 'scout');
     expect(await isUnfitAgentFolder(scout, [path.join(HOME, 'a-file', 'agents')])).toBe(false);
+  });
+});
+
+describe('on a disk that ignores case (macOS, Windows)', () => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  beforeAll(() => {
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+  });
+  afterAll(() => {
+    Object.defineProperty(process, 'platform', platform);
+  });
+
+  it('refuses a case variant of a shared folder, made yet or not', async () => {
+    // Not made yet: realpath keeps the typed case, so only folding can match it.
+    const missing = path.join(HOME, 'checkouts-to-be');
+    expect(await isUnfitAgentFolder(path.join(HOME, 'Checkouts-To-Be'), [missing])).toBe(true);
+    await expect(validateAgentFolder(`${DATA}/AGENTS`)).rejects.toBeInstanceOf(
+      UnfitAgentFolderError
+    );
+    await expect(validateAgentFolder(`${DATA}/Workspaces/`)).rejects.toBeInstanceOf(
+      UnfitAgentFolderError
+    );
+    expect(await isUnfitAgentFolder(HOME.toUpperCase())).toBe(true);
+    // A child is still a child in any case.
+    expect(await isUnfitAgentFolder(path.join(DATA, 'Agents', 'scout'))).toBe(false);
+  });
+});
+
+describe('isUnfitAgentFolderPath', () => {
+  it('answers for a folder as found, as discovery holds it', async () => {
+    expect(await isUnfitAgentFolderPath(HOME)).toBe(true);
+    expect(await isUnfitAgentFolderPath(DATA)).toBe(true);
+    expect(await isUnfitAgentFolderPath(path.join(HOME, 'link-to-agents'))).toBe(true);
+    expect(await isUnfitAgentFolderPath(path.join(HOME, 'projects', 'app'))).toBe(false);
   });
 });
 
