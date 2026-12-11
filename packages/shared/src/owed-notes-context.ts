@@ -135,6 +135,11 @@ export interface BackgroundStoppedData {
   reason?: BackgroundEndReason;
   /** How many background jobs it ended, when the runtime counted them. */
   jobs?: number;
+  /**
+   * `turn-stop` when a stopped turn's own background work was stopped with it
+   * (DOR-3285), rather than all of the chat's work.
+   */
+  cause?: 'turn-stop';
 }
 
 /** Zod schema for {@link BackgroundStoppedData}. */
@@ -143,6 +148,7 @@ export const BackgroundStoppedDataSchema = z.object({
   at: z.number().int().nonnegative(),
   reason: BackgroundEndReasonSchema.optional(),
   jobs: z.number().int().positive().optional(),
+  cause: z.literal('turn-stop').optional(),
 });
 
 /** The `turn_cutoff` context entry, as the additional-context union holds it. */

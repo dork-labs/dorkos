@@ -356,6 +356,21 @@ smoke_files() {
   find "$repo_root/scripts/lib" "$repo_root/scripts/load-gate" -type f ! -path '*/__tests__/*' 2>/dev/null
 }
 files=$(smoke_files | sort -u)
+# Tracked files only (DOR-5662): a worktree that has run the server's tests holds
+# gitignored bundles under apps/server/.temp/ that name the desktop app, and they
+# failed a local verify for no code reason. Outside a git checkout the list stays
+# whole.
+if tracked=$(git -C "$repo_root" ls-files --cached --full-name 2>/dev/null) && [ -n "$tracked" ]; then
+  files=$(comm -12 <(printf '%s\n' "$files") <(sed "s|^|$repo_root/|" <<<"$tracked" | sort -u))
+  # Pinned: an ignored file that names an inert workspace must not count.
+  probe_dir="$repo_root/apps/server/.temp/smoke-scope-probe"
+  mkdir -p "$probe_dir" && printf "export const x = '@dorkos/desktop';\n" >"$probe_dir/probe.cjs"
+  if git -C "$repo_root" check-ignore -q "$probe_dir/probe.cjs" &&
+    ! grep -qxF "$probe_dir/probe.cjs" <<<"$(comm -12 <(smoke_files | sort -u) <(sed "s|^|$repo_root/|" <<<"$tracked" | sort -u))"; then
+    ok
+  else bad 'an ignored file under apps/server/.temp/ is read as code on the smoke path'; fi
+  rm -rf "$probe_dir"
+fi
 
 # References read and judged not to put an inert workspace on the smoke path.
 # Each names one file and one workspace, so a NEW reference anywhere, even in

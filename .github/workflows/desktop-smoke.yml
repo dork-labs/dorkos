@@ -63,7 +63,19 @@ on:
       - 'packages/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/desktop-smoke.yml'
+  # Daily, for the public Chrome proof's live-site legs (browserscan, GoDaddy),
+  # which flaked 3 of about 6 push runs on Dec 7. Push runs prove the local echo
+  # page only. A red scheduled run reverts nothing and alerts no author
+  # (auto-revert and after-merge-alert take push runs only); main-red-alarm
+  # opens an issue after 2 red scheduled runs in a row.
+  schedule:
+    - cron: '23 6 * * *'
   workflow_dispatch:
+    inputs:
+      live_sites:
+        description: Also visit the live sites (browserscan, GoDaddy)
+        type: boolean
+        default: true
 
 # Opt into Node 24 for every JavaScript-based action (checkout, setup-node)
 # ahead of GitHub's Sept 2026 hard cutoff for the Node 20 runtime. See
@@ -82,8 +94,10 @@ env:
 # for not starving the runner pool, which costs less here. cli-smoke-test.yml
 # made the opposite call: it runs on ubuntu, where runners are not scarce, so
 # per-SHA is a free improvement there.
+# The daily scheduled run gets its own group, so it can never replace a
+# pending push run, whose result after-merge-alert and auto-revert read.
 concurrency:
-  group: desktop-smoke-${{ github.ref }}
+  group: desktop-smoke-${{ github.ref }}${{ github.event_name == 'schedule' && '-schedule' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -246,6 +260,9 @@ jobs:
 
       - name: Prove installed Chrome before and during a person’s handoff
         timeout-minutes: 8
+        env:
+          # The live-site legs: scheduled runs, and manual runs unless turned off (see `on:`).
+          DORKOS_PUBLIC_CHROME_LIVE_SITES: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live_sites)) && '1' || '' }}
         run: pnpm --filter @dorkos/desktop exec tsx scripts/smoke-public-chrome.ts
 
       - name: Upload browser proof screenshots and user agents

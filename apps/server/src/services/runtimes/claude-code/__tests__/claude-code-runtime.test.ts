@@ -327,7 +327,8 @@ describe('ClaudeCodeRuntime', () => {
           expect(entries).toContainEqual({
             kind: 'accounts_access',
             scope: 'per-turn',
-            data: { accountCount: 1, changed: false, serviceCatalog: true },
+            // A Claude Code turn's shell reaches its connected apps (DOR-5645).
+            data: { accountCount: 1, changed: false, serviceCatalog: true, shellReads: true },
           });
         }
 

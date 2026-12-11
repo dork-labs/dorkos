@@ -329,7 +329,7 @@ describe('Marketplace summary approval card', () => {
         packages: [
           {
             name: 'sample',
-            where: 'plugin, installed globally',
+            where: 'plugin, for all agents',
             toVersion: '1.0.0',
             power: 'adds' as const,
             unchangedCount: 0,

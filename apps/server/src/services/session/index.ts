@@ -175,6 +175,7 @@ export {
 export { startLimitPlanning, onLimitPlanWritten } from './fleet/limit-plans.js';
 export { continueActivity, installContinueService } from './fleet/continue-service.js';
 export { installResumeService } from './fleet/resume-service.js';
+export { installAgentLimitMoves } from './fleet/auto-handoff.js';
 export {
   applySessionFleetOverlay,
   sessionFleetOverlayDeps,

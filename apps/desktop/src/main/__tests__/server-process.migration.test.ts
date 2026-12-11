@@ -1,15 +1,22 @@
 /**
- * A long data update at startup: the supervisor waits it out while it keeps
- * reporting, stops it when it goes quiet or runs past its cap, then holds the
- * rest of boot to the normal window again.
+ * A slow start on a big install: the supervisor waits while the child keeps
+ * talking, gives up on silence, and holds every start to one overall cap. A data
+ * update suspends the silence window for its own, shorter liveness window, but
+ * not the cap, and fails as a data update the progress window can explain.
  */
 import { describe, it, expect, vi } from 'vitest';
 import {
   MIGRATION_LIVENESS_MS,
-  MIGRATION_TIMEOUT_MS,
-  SERVER_READY_PARENT_TIMEOUT_MS,
+  STARTUP_SILENCE_MS,
+  STARTUP_TIMEOUT_MS,
 } from '../../shared/boot-timeouts';
-import { devChildAt, startupError, useServerProcessHarness } from './server-process.fixtures';
+import {
+  devChildAt,
+  getLogMock,
+  startupError,
+  useServerProcessHarness,
+} from './server-process.fixtures';
+import type { MockServerProcess } from './server-child-mock';
 
 vi.mock('electron', () => import('./electron-mock'));
 vi.mock('electron-log', () => import('./electron-log-mock'));
@@ -17,30 +24,100 @@ vi.mock('node:child_process', () => import('./child-process-mock'));
 
 useServerProcessHarness();
 
+/** How often the made-up server beats, as the real one does (`boot-progress.ts`). */
+const BEAT_MS = 5_000;
+
+const SILENT = /^DorkOS stopped responding while starting\./;
+const TOO_LONG = new RegExp(
+  `^DorkOS took over ${STARTUP_TIMEOUT_MS / 60_000} minutes to start, so it was stopped\\.`
+);
+
 /** Start a server with only the timers faked; the free-port probe is real I/O. */
 async function startWithFakeTimers() {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const { startServer } = await import('../server-process');
   const started = startServer();
   const child = await devChildAt(0);
-  return { started, child };
+  // Attached before the clock moves, so a rejection is never unhandled.
+  const outcome = started.then(
+    (port) => ({ port, error: null }),
+    (error: Error) => ({ port: null, error })
+  );
+  return { started, child, outcome };
 }
 
-/** The server's heartbeat, every 5 s for `ms`. */
-async function heartbeatsFor(child: Awaited<ReturnType<typeof devChildAt>>, ms: number) {
-  for (let at = 0; at < ms; at += 5_000) {
-    await vi.advanceTimersByTimeAsync(5_000);
-    child.emitMessage({ type: 'migration-heartbeat', elapsedMs: at + 5_000 });
+/** Beat like a booting server for `ms`, then stop. */
+async function beatFor(child: MockServerProcess, ms: number): Promise<void> {
+  for (let elapsed = 0; elapsed < ms; elapsed += BEAT_MS) {
+    child.emitMessage({ type: 'booting' });
+    await vi.advanceTimersByTimeAsync(BEAT_MS);
   }
 }
 
+/** The data update's heartbeat, every 5 s for `ms`. */
+async function heartbeatsFor(child: MockServerProcess, ms: number): Promise<void> {
+  for (let at = 0; at < ms; at += BEAT_MS) {
+    await vi.advanceTimersByTimeAsync(BEAT_MS);
+    child.emitMessage({ type: 'migration-heartbeat', elapsedMs: at + BEAT_MS });
+  }
+}
+
+describe('startServer — a slow start', () => {
+  it('keeps a fifteen-minute boot alive while it beats, then serves', async () => {
+    const { started, child } = await startWithFakeTimers();
+
+    await beatFor(child, 15 * 60_000);
+    child.emitReady();
+
+    await expect(started).resolves.toBe(Number(child.env.DORKOS_PORT));
+    expect(child.killed).toBe(false);
+  });
+
+  it('gives up after ten minutes of silence, and not a moment before', async () => {
+    const { started, child } = await startWithFakeTimers();
+    const failure = startupError(started);
+
+    await beatFor(child, 60_000);
+    child.emitMessage({ type: 'booting' });
+    await vi.advanceTimersByTimeAsync(STARTUP_SILENCE_MS - 1);
+    expect(child.killed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect((await failure).message).toMatch(SILENT);
+    expect(child.killed).toBe(true);
+  });
+
+  it('logs the last step the server reported when it gives up', async () => {
+    const { default: log } = await getLogMock();
+    const { started, child } = await startWithFakeTimers();
+    const failure = startupError(started);
+
+    child.emitMessage({ type: 'booting', step: 'config loaded' });
+    await vi.advanceTimersByTimeAsync(STARTUP_SILENCE_MS);
+
+    expect((await failure).message).toMatch(SILENT);
+    expect(log.warn).toHaveBeenCalledWith(
+      `[server] Gave up after ${STARTUP_SILENCE_MS / 60_000} min of silence; last step: config loaded`
+    );
+  });
+
+  it('stops at the overall cap even while the child keeps beating', async () => {
+    const { child, outcome } = await startWithFakeTimers();
+
+    await beatFor(child, STARTUP_TIMEOUT_MS);
+
+    expect((await outcome).error?.message).toMatch(TOO_LONG);
+    expect(child.killed).toBe(true);
+  });
+});
+
 describe('startServer — a data update at startup', () => {
-  it('waits out a ten-minute update that keeps reporting, then serves', async () => {
+  it('waits out a fifteen-minute update that keeps reporting, then serves', async () => {
     const { started, child } = await startWithFakeTimers();
 
     child.emitMessage({ type: 'migrating', total: 3 });
     child.emitMessage({ type: 'migration-step', step: 1, total: 3 });
-    await heartbeatsFor(child, 10 * 60_000);
+    await heartbeatsFor(child, 15 * 60_000);
     child.emitMessage({ type: 'migrated' });
     child.emitReady();
 
@@ -48,9 +125,22 @@ describe('startServer — a data update at startup', () => {
     expect(child.killed).toBe(false);
   });
 
+  it('keeps silence suspended through a beat that lands mid-update', async () => {
+    const { started, child } = await startWithFakeTimers();
+
+    child.emitMessage({ type: 'migrating', total: 2 });
+    await heartbeatsFor(child, 60_000);
+    child.emitMessage({ type: 'booting', step: 'user data checked' });
+    await heartbeatsFor(child, STARTUP_SILENCE_MS + 60_000);
+    expect(child.killed).toBe(false);
+    child.emitMessage({ type: 'migrated' });
+    child.emitReady();
+
+    await expect(started).resolves.toBe(Number(child.env.DORKOS_PORT));
+  });
+
   it('stops an update that goes quiet for a minute, and says the data is unchanged', async () => {
     const { started, child } = await startWithFakeTimers();
-    // Attached before the clock moves, so the rejection is never unhandled.
     const failure = startupError(started);
 
     child.emitMessage({ type: 'migrating', total: 3 });
@@ -70,18 +160,16 @@ describe('startServer — a data update at startup', () => {
     expect(child.killed).toBe(true);
   });
 
-  it('stops an update at the two-hour cap, heartbeats or not', async () => {
-    const { started, child } = await startWithFakeTimers();
-    const failure = startupError(started);
+  it('still stops at the overall cap mid-update, as an update that took too long', async () => {
+    const { child, outcome } = await startWithFakeTimers();
 
+    await beatFor(child, 2 * 60_000);
     child.emitMessage({ type: 'migrating', total: 3 });
-    await heartbeatsFor(child, MIGRATION_TIMEOUT_MS);
+    await heartbeatsFor(child, STARTUP_TIMEOUT_MS - 2 * 60_000);
 
-    const err = await failure;
-    expect(err.message).toBe(
-      'Updating your data took over 2 hours, so DorkOS stopped. Your data is unchanged.'
-    );
-    expect(err).toMatchObject({ failure: { cause: 'too-long' } });
+    const { error } = await outcome;
+    expect(error?.message).toMatch(TOO_LONG);
+    expect(error).toMatchObject({ name: 'DataUpdateFailedError', failure: { cause: 'too-long' } });
     expect(child.killed).toBe(true);
   });
 
@@ -100,7 +188,12 @@ describe('startServer — a data update at startup', () => {
     const err = await failure;
     expect(err).toMatchObject({
       name: 'DataUpdateFailedError',
-      failure: { cause: 'error', step: 3, total: 5, error: 'SQLITE_FULL: database or disk is full' },
+      failure: {
+        cause: 'error',
+        step: 3,
+        total: 5,
+        error: 'SQLITE_FULL: database or disk is full',
+      },
     });
   });
 
@@ -119,16 +212,16 @@ describe('startServer — a data update at startup', () => {
     expect(heard[0]).toEqual({ kind: 'started', total: 244, firstBoot: true });
   });
 
-  it('holds the rest of boot to the normal window once the update ends', async () => {
+  it('listens for silence again once the update ends', async () => {
     const { started, child } = await startWithFakeTimers();
     const failure = startupError(started);
 
     child.emitMessage({ type: 'migrating', total: 1 });
-    await heartbeatsFor(child, 5 * 60_000);
+    await heartbeatsFor(child, 10 * 60_000);
     child.emitMessage({ type: 'migrated' });
-    await vi.advanceTimersByTimeAsync(SERVER_READY_PARENT_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(STARTUP_SILENCE_MS);
 
-    expect((await failure).message).toMatch(/did not start in time/i);
+    expect((await failure).message).toMatch(SILENT);
     expect(child.killed).toBe(true);
   });
 });

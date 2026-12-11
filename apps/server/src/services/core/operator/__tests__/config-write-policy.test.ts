@@ -23,6 +23,7 @@ import {
   findOperatorOnlyPaths,
 } from '../config-write-policy.js';
 import { OPERATOR_ONLY_STAKES } from '../operator-only-stakes.js';
+import { MAX_AGENT_CHATS_PATH, maxAgentChatsInPatch } from '../agent-chats/max-agent-chats.js';
 import { describeOperatorOnlyRefusal } from '../operator-only-refusal.js';
 import { patchForPath } from './config-write-policy/config-write-policy.fixtures.js';
 
@@ -140,6 +141,8 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       // (spec `keep-awake`).
       'keepAwake.wakeForScheduledTasks',
       'keepAwake.whileAgentsWork',
+      // Turning it down hides security fixes from the person (DOR-3069).
+      'marketplace.updateNotices',
       'mcp.apiKey',
       'mcp.enabled',
       'mcp.rateLimit.enabled',
@@ -192,6 +195,9 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       'profile.displayNameSource.agentName',
       'profile.displayNameSource.kind',
       'providers',
+      // How much one published page may copy off this machine (DOR-5405).
+      'publishing.limits.versionBytes',
+      'publishing.limits.versionFiles',
       'relay.dataDir',
       'relay.maxAgentTurnsPerAgentPerHour',
       'relay.maxAgentTurnsTotalPerHour',
@@ -273,9 +279,6 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       'runtimes.loadGate.maxLoad',
       'runtimes.loadGate.maxWaitMinutes',
       'runtimes.loadGate.slots',
-      // How many spin-off chats may run at once: an agent would be raising its
-      // own limit (DOR-3413).
-      'runtimes.maxAgentChats',
       'runtimes.opencode.baseURL',
       'runtimes.opencode.binaryPath',
       'runtimes.opencode.defaultTrustStop',
@@ -395,10 +398,22 @@ describe('the wipe floor: the write policy is at least as protective as recovery
     // needs to be readable from the red.
     const carryovers = PROTECTIVE_CARRYOVERS.map((entry) => entry.path);
     expect(carryovers.length).toBeGreaterThan(20);
-    const writableAnyway = carryovers.filter(
-      (path) => CONFIG_WRITE_POLICY[path as keyof typeof CONFIG_WRITE_POLICY] !== 'operator-only'
-    );
+    // A leaf routed to its own action (agent chats at once, DOR-3441 follow-up)
+    // is not writable anyway: every door holds an agent's raise to that action.
+    const writableAnyway = carryovers.filter((path) => {
+      const access = CONFIG_WRITE_POLICY[path as keyof typeof CONFIG_WRITE_POLICY];
+      return access !== 'operator-only' && access !== 'own-action';
+    });
     expect(writableAnyway).toEqual([]);
+  });
+
+  it('routes exactly one leaf to its own action, the one the doors check', () => {
+    // The doors apply the agent-chats rule to MAX_AGENT_CHATS_PATH by name, so a
+    // second `own-action` leaf would be a label no door enforces.
+    const own = Object.entries(CONFIG_WRITE_POLICY)
+      .filter(([, access]) => access === 'own-action')
+      .map(([path]) => path);
+    expect(own).toEqual([MAX_AGENT_CHATS_PATH]);
   });
 
   it('names only leaves this table has a verdict for', () => {
@@ -420,6 +435,10 @@ describe('the wipe floor: the write policy is at least as protective as recovery
     // "found nothing" is indistinguishable from "allowed". This drives the real
     // matcher with the real patch shape for each carryover leaf.
     for (const { path } of PROTECTIVE_CARRYOVERS) {
+      if (path === MAX_AGENT_CHATS_PATH) {
+        expect(maxAgentChatsInPatch(patchForPath(path)), `unguarded: ${path}`).toBeDefined();
+        continue;
+      }
       expect(findOperatorOnlyPaths(patchForPath(path)), `unguarded: ${path}`).toContain(path);
     }
   });

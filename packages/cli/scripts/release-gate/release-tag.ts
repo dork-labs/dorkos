@@ -6,7 +6,12 @@
  *
  * Refuses, before anything is tagged, a malformed version or SHA, a commit
  * whose VERSION is not the version, a tag that already exists here or on the
- * remote, and anything the ship gate refuses.
+ * remote, a version with no GitHub Release yet, and anything the ship gate
+ * refuses.
+ *
+ * The Release must exist (as a draft) before the tag is pushed: the push starts
+ * `publish-community.yml`, which waits only ten minutes for it before it gives
+ * up attaching the signed Community manifest (0.147.0 shipped without one).
  */
 import { execFileSync } from 'node:child_process';
 import { runIfMain } from '../release-branch/entry.ts';
@@ -24,6 +29,28 @@ export interface ReleaseTagRequest {
   remote?: string;
   /** Runs the ship gate; the real one by default. */
   gate?: ReleaseGateRunner;
+  /** Whether a GitHub Release (draft or published) exists for the tag; asks `gh` by default. */
+  releaseExists?: (tag: string) => boolean;
+}
+
+/**
+ * Ask `gh` whether the repository in `cwd` has a GitHub Release for `tag`. Any
+ * failure, a missing Release or a `gh` that cannot answer, reads as no Release.
+ *
+ * @param cwd - The repository whose remote `gh` resolves.
+ */
+function ghReleaseExists(cwd: string): (tag: string) => boolean {
+  return (tag) => {
+    try {
+      execFileSync('gh', ['release', 'view', tag, '--json', 'tagName'], {
+        cwd,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  };
 }
 
 /**
@@ -34,6 +61,7 @@ export interface ReleaseTagRequest {
  */
 export function releaseTag(request: ReleaseTagRequest): string[] {
   const { version, sha, cwd, remote = 'origin', gate } = request;
+  const releaseExists = request.releaseExists ?? ghReleaseExists(cwd);
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version))
@@ -53,6 +81,13 @@ export function releaseTag(request: ReleaseTagRequest): string[] {
     throw new ReleaseGateRefusal(`${tag} already exists here. Never move a release tag.`);
   if (git('ls-remote', '--tags', remote, `refs/tags/${tag}`))
     throw new ReleaseGateRefusal(`${tag} already exists on ${remote}. Never move a release tag.`);
+  if (!releaseExists(tag))
+    throw new ReleaseGateRefusal(
+      `No GitHub Release ${tag} yet (or gh could not read it). Create the draft first: ` +
+        `gh release create ${tag} --draft --target ${sha} --title "${tag}" --notes "Notes to follow." ` +
+        `The tag push starts the Community image, which waits only ten minutes for the ` +
+        `Release to attach its signed manifest.`
+    );
   const pass = checkShipProof({ version, target: sha, cwd, gate });
   git('tag', '-a', tag, '-m', `Release ${tag}`, sha);
   try {

@@ -3,11 +3,11 @@
  *
  * After an upgrade the first start backs up and updates the local database,
  * which takes minutes on a big install. The server reports each step to a hook
- * on a process global (`startup/steps/boot-upgrades/migration-phase.ts`); the
+ * on a process global (`startup/boot-watch/migration-phase.ts`); the
  * CLI leaves one there before it imports the server, and prints one line per
  * step, a reminder every 30 seconds, and how it ended. A start with nothing to
- * update calls the hook never, and a new install's first start (`firstBoot`)
- * is not an update, so both print nothing.
+ * update sends only boot beats (`alive`), and a new install's first start
+ * (`firstBoot`) is not an update, so both print nothing.
  *
  * @module lib/data-update-progress
  */
@@ -21,6 +21,8 @@ const STILL_UPDATING_MS = 30_000;
 
 /** What the server tells the hook. Mirrors `MigrationPhaseEvent` in the server. */
 type MigrationPhaseEvent =
+  /** The server's boot beat (`boot-progress.ts`); the terminal ignores it. */
+  | { phase: 'alive'; step: string }
   | { phase: 'start'; pending: number; total: number; firstBoot: boolean }
   | { phase: 'step'; step: number; total: number; name: string }
   | { phase: 'heartbeat'; elapsedMs: number }

@@ -18,10 +18,11 @@
  *
  * @module features/marketplace/ui/ConfirmUpdatesDialog
  */
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Globe } from 'lucide-react';
 import {
   Badge,
   Button,
+  HiddenCharacterText,
   ResponsiveDialog,
   ResponsiveDialogBody,
   ResponsiveDialogContent,
@@ -30,7 +31,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from '@/layers/shared/ui';
-import type { InstallIntegrity } from '@dorkos/shared/marketplace-schemas';
+import type { InstallIntegrity, InstallationUpdateCheck } from '@dorkos/shared/marketplace-schemas';
 import { humanizePackageName } from '@/layers/shared/lib';
 import { formatDisclosureChanges, type DisclosureRow } from '../lib/format-permissions';
 import {
@@ -41,6 +42,7 @@ import {
 import { PermissionItem, withBreakPoints } from './PermissionPreviewSection';
 import { updateConsequences } from './InstallationIntegrityNote';
 import { PackageMiniApps } from './review/PackageMiniApps';
+import { addsNewLibrary, libraryLinesOf, type LibraryLine } from '../lib/update-libraries';
 
 /** Missing metadata from an older server is not proof that no app runs code. */
 function mayRunServer({ check }: StaleInstallation): boolean {
@@ -82,9 +84,14 @@ function rowsOf({ check }: StaleInstallation): DisclosureRow[] {
  * own, and how many add or change something, so a person knows where to look.
  *
  * @param stale - The installations being confirmed.
+ * @param integrityByPath - Each installation's integrity, which decides whether
+ *   its installed libraries can be compared with (DOR-2393).
  * @returns The sentence, e.g. "2 of 3 run things on their own · 1 adds something new".
  */
-export function summarizeUpdateDisclosures(stale: readonly StaleInstallation[]): string {
+export function summarizeUpdateDisclosures(
+  stale: readonly StaleInstallation[],
+  integrityByPath?: ReadonlyMap<string, InstallIntegrity>
+): string {
   if (
     stale.some(
       ({ check }) =>
@@ -97,8 +104,11 @@ export function summarizeUpdateDisclosures(stale: readonly StaleInstallation[]):
   }
   const rows = stale.map(rowsOf);
   const running = rows.filter((r, index) => r.length > 0 || mayRunServer(stale[index]!)).length;
-  const adding = rows.filter((r) =>
-    r.some((row) => row.change === 'new' || row.change === 'changed')
+  // A library the installed copy does not have adds something too (DOR-2393).
+  const adding = rows.filter(
+    (r, index) =>
+      r.some((row) => row.change === 'new' || row.change === 'changed') ||
+      addsNewLibrary(stale[index]!.check, integrityByPath?.get(stale[index]!.check.installPath))
   ).length;
   const runs =
     stale.length === 1
@@ -124,6 +134,93 @@ function ChangeBadge({ change }: { change: DisclosureRow['change'] }) {
     >
       {change === 'new' ? 'New' : 'Changed'}
     </Badge>
+  );
+}
+
+/** One author-written value, in its own code block. */
+function Value({ text }: { text: string }) {
+  return (
+    <code className="bg-muted text-foreground rounded px-1 font-mono text-xs [overflow-wrap:anywhere]">
+      <HiddenCharacterText text={text} />
+    </code>
+  );
+}
+
+/** One library: its name and spec, whether it is optional, and what it was. */
+function LibraryItem({ line }: { line: LibraryLine }) {
+  const flipped = line.was !== undefined && line.was.optional !== line.optional;
+  return (
+    <div className="flex items-start gap-2">
+      <Globe className="text-muted-foreground mt-0.5 size-(--size-icon-sm) shrink-0" aria-hidden />
+      <div className="min-w-0 flex-1 text-sm">
+        <span className="inline-flex flex-wrap items-center gap-1">
+          <Value text={line.name} />
+          <Value text={line.range} />
+          {line.optional && <span className="text-muted-foreground text-xs">optional</span>}
+        </span>
+        {line.was && (
+          <p className="text-muted-foreground mt-0.5 text-xs">
+            Currently: <Value text={line.was.range} />
+            {flipped && (line.was.optional ? ', optional' : ', required')}
+          </p>
+        )}
+      </div>
+      <ChangeBadge change={line.change} />
+    </div>
+  );
+}
+
+/** Props for {@link UpdateLibraries}. */
+interface UpdateLibrariesProps {
+  /** The installation's update check. */
+  check: InstallationUpdateCheck;
+  /** Its integrity, which decides whether the installed list can be compared with. */
+  integrity?: InstallIntegrity;
+  /** The package and the version it updates to, as the intro names them (`Flow v1.2.0`). */
+  packageLabel: string;
+}
+
+/**
+ * The npm libraries one installation's new version downloads (DOR-2393). New
+ * and changed ones lead, marked; unchanged ones fold behind a count. Nothing
+ * is said for a version that downloads none. A name and its spec are the
+ * package author's words, so each is drawn in its own code block, set apart so
+ * a crafted name cannot pass for a range, with every hidden character shown as
+ * a chip (DOR-5075).
+ */
+function UpdateLibraries({ check, integrity, packageLabel }: UpdateLibrariesProps) {
+  const lines = libraryLinesOf(check, integrity);
+  if (lines.length === 0) return null;
+  const lead = lines.filter((line) => line.change !== 'unchanged');
+  const unchanged = lines.filter((line) => line.change === 'unchanged');
+  return (
+    <div className="space-y-1.5">
+      <p className="text-muted-foreground text-xs">
+        {lines.length === 1
+          ? `${packageLabel} downloads this npm library and what it depends on:`
+          : `${packageLabel} downloads these ${lines.length} npm libraries and what they depend on:`}
+      </p>
+      <div role="list" aria-label="npm libraries the new version downloads" className="space-y-2">
+        {lead.map((line, index) => (
+          <div role="listitem" key={`lead-${index}`}>
+            <LibraryItem line={line} />
+          </div>
+        ))}
+        {unchanged.length > 0 && (
+          <details className="group/libraries" role="listitem">
+            <summary className="text-muted-foreground hover:text-foreground focus-ring inline-flex cursor-pointer list-none items-center gap-1 rounded-sm text-xs select-none [&::-webkit-details-marker]:hidden">
+              <ChevronRight className="size-(--size-icon-xs) shrink-0 transition-transform duration-200 group-open/libraries:rotate-90" />
+              {unchanged.length} unchanged {unchanged.length === 1 ? 'library' : 'libraries'}
+            </summary>
+            <div className="mt-2 space-y-2">
+              {unchanged.map((line, index) => (
+                <LibraryItem key={`same-${index}`} line={line} />
+              ))}
+            </div>
+          </details>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -157,6 +254,20 @@ function MarkedRow({ row, change, previous }: DisclosureRow) {
 }
 
 /**
+ * Where the app comes from when the new version leaves it out of this project
+ * (DOR-3539): a plain line, never a warning.
+ */
+function AppsLeftOutNote(item: StaleInstallation) {
+  const description = item.check.appsLeftOut?.description;
+  if (!description) return null;
+  return (
+    <p className="text-muted-foreground text-xs" data-testid="update-apps-left-out">
+      {description}
+    </p>
+  );
+}
+
+/**
  * What one installation's new version runs. New and changed rows lead;
  * unchanged ones fold behind a count, still part of what is approved. Nothing
  * to list is said in one line, so "runs nothing" is never mistaken for "not
@@ -168,6 +279,7 @@ function Disclosure(item: StaleInstallation) {
     return (
       <div className="space-y-2">
         <PackageMiniApps extensions={item.check.extensions} />
+        <AppsLeftOutNote {...item} />
         <p className="text-muted-foreground text-xs">
           {item.check.disclosed == null
             ? 'Background work details weren’t included.'
@@ -183,6 +295,7 @@ function Disclosure(item: StaleInstallation) {
   return (
     <div className="space-y-1.5">
       <PackageMiniApps extensions={item.check.extensions} />
+      <AppsLeftOutNote {...item} />
       <p className="text-muted-foreground text-xs">
         The new version runs {rows.length === 1 ? 'this' : `these ${rows.length}`} on its own:
       </p>
@@ -212,7 +325,7 @@ function Disclosure(item: StaleInstallation) {
 
 /**
  * One installation in the list: its name, place and version change, and under
- * them what its new version runs.
+ * them what its new version runs and the npm libraries it downloads.
  */
 function StaleItem({ integrity, ...item }: StaleInstallation & { integrity?: InstallIntegrity }) {
   const { installation, check } = item;
@@ -244,6 +357,11 @@ function StaleItem({ integrity, ...item }: StaleInstallation & { integrity?: Ins
           </p>
         ))}
       <Disclosure {...item} />
+      <UpdateLibraries
+        check={check}
+        integrity={integrity}
+        packageLabel={`${humanizePackageName(installation.name)} ${to}`}
+      />
     </li>
   );
 }
@@ -276,7 +394,7 @@ export function ConfirmUpdatesDialog({
                 className="text-foreground text-left text-xs font-medium"
                 data-testid="update-disclosure-summary"
               >
-                {summarizeUpdateDisclosures(stale)}
+                {summarizeUpdateDisclosures(stale, integrityByPath)}
               </p>
             </ResponsiveDialogHeader>
 

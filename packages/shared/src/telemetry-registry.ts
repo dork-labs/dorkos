@@ -38,12 +38,16 @@ import {
   AiGenerationEventSchema,
   ExceptionEventSchema,
   TELEMETRY_ENVELOPE_FIELDS,
-  TelemetryEventSchema,
   type AiGenerationEvent,
   type ExceptionEvent,
   type TelemetryEvent,
   type TelemetryEventName,
 } from './telemetry-events.js';
+import {
+  PRODUCT_LIFECYCLE_ENTRIES,
+  PRODUCT_WORK_ENTRIES,
+  usageEventSchema,
+} from './telemetry-registry-product.js';
 
 /**
  * How identifying an event may be. `anonymous-ok` events carry only the random
@@ -106,14 +110,13 @@ export type TelemetryDestinationTestEvent = z.infer<typeof TelemetryDestinationT
  */
 export const TelemetryEnvelopeSchema = z.strictObject(TELEMETRY_ENVELOPE_FIELDS);
 
+/** The exact wire type of each usage event, by name. */
+type UsageWirePayloads = { [N in TelemetryEventName]: Extract<TelemetryEvent, { event: N }> };
+
 /** The exact wire type of each registered event, by registry name. */
-export interface TelemetryWirePayloads {
+export interface TelemetryWirePayloads extends UsageWirePayloads {
   heartbeat_sent: HeartbeatPayload;
   package_installed: InstallTelemetryEvent;
-  app_started: Extract<TelemetryEvent, { event: 'app_started' }>;
-  session_created: Extract<TelemetryEvent, { event: 'session_created' }>;
-  first_run_completed: Extract<TelemetryEvent, { event: 'first_run_completed' }>;
-  instance_active: Extract<TelemetryEvent, { event: 'instance_active' }>;
   $exception: ExceptionEvent;
   $ai_generation: AiGenerationEvent;
   telemetry_destination_test: TelemetryDestinationTestEvent;
@@ -156,13 +159,6 @@ export interface TelemetryRegistryEntry {
   when: string;
   /** Why it is collected, in one plain line (shown on /telemetry). */
   why: string;
-}
-
-/** The wire schema of one usage event, taken from the usage union itself. */
-function usageEventSchema(name: TelemetryEventName): StrictObjectSchema {
-  const member = TelemetryEventSchema.options.find((option) => option.shape.event.value === name);
-  if (!member) throw new Error(`telemetry-registry: no usage event named ${name}`);
-  return member;
 }
 
 /** Every event DorkOS can send, in the order the /telemetry page lists them. */
@@ -221,6 +217,21 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
     when: 'At most once a day while DorkOS runs.',
     why: 'Counts how many installs are in use each day.',
   },
+  // Buckets only (`./telemetry-snapshot`). A linked install also sets the same
+  // values on its person; with several computers on one account, the newest
+  // snapshot wins field by field. `tunnelRunning` and `pushOn` are facts about
+  // a workspace, not about who someone is.
+  {
+    name: 'workspace_snapshot',
+    schema: usageEventSchema('workspace_snapshot'),
+    owner: 'analytics',
+    tier: 'anonymous-ok',
+    channel: 'usage',
+    when: 'At most once a day while DorkOS runs.',
+    why: 'Shows, in rough ranges, how people set DorkOS up: agents, rooms, connections and mini apps.',
+  },
+  ...PRODUCT_LIFECYCLE_ENTRIES,
+  ...PRODUCT_WORK_ENTRIES,
   {
     name: '$exception',
     schema: ExceptionEventSchema,
@@ -437,6 +448,12 @@ export const TELEMETRY_FIELD_EXEMPTIONS: Readonly<
     'properties.$exception_list[].stacktrace.frames[].function': {
       length:
         'A function name in DorkOS or a library, capped at 1,024 characters. Never source code.',
+    },
+  },
+  agent_turn_completed: {
+    'properties.toolCalls': { key: 'A count bucket, such as 2-5. Never a tool name or its input.' },
+    'properties.toolKinds': {
+      key: 'Kinds from a fixed list, such as read or shell. Never a tool name or its input.',
     },
   },
   $ai_generation: {

@@ -1,6 +1,6 @@
 {
   "name": "@dork-labs/connector-providers",
-  "version": "0.147.0",
+  "version": "0.150.0",
   "description": "Confined external connector SDK adapters and the connector contract shared by DorkOS runtimes and hosted services.",
   "license": "MIT",
   "repository": {
@@ -63,6 +63,14 @@
       "types": "./dist/connector-managed-usage-schemas.d.ts",
       "default": "./dist/connector-managed-usage-schemas.js"
     },
+    "./connector-managed-checked-query-schemas": {
+      "types": "./dist/connector-managed-checked-query-schemas.d.ts",
+      "default": "./dist/connector-managed-checked-query-schemas.js"
+    },
+    "./linear-query-check": {
+      "types": "./dist/linear-query-check.d.ts",
+      "default": "./dist/linear-query-check.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -84,7 +92,8 @@
   },
   "dependencies": {
     "@composio/core": "0.21.0",
-    "@dork-labs/cloud-api": "workspace:*"
+    "@dork-labs/cloud-api": "workspace:*",
+    "graphql": "17.1.0"
   },
   "peerDependencies": {
     "zod": "^4.6.6"

@@ -81,3 +81,26 @@ export function mountMarketplaceOff(app: Hono<ApiEnv>, off: MarketplaceOff): voi
   app.use('/api/marketplace', refuse);
   app.use('/api/marketplace/*', refuse);
 }
+
+/**
+ * Mount the same answer for a marketplace that started but whose extension
+ * system's first scan then failed (it runs behind the open port): from that
+ * moment every `/api/marketplace` call answers as {@link mountMarketplaceOff}
+ * does, as when a failed start left nothing to build the marketplace on.
+ * Until then each call goes on to the real group.
+ *
+ * @param app - The API app, before the capability mount.
+ * @param offNow - The reason, read per request, or `undefined` while it is on.
+ */
+export function mountMarketplaceOffWhen(
+  app: Hono<ApiEnv>,
+  offNow: () => MarketplaceOff | undefined
+): void {
+  const refuseWhenOff: MiddlewareHandler<ApiEnv> = async (c, next) => {
+    const off = offNow();
+    if (!off) return next();
+    return problem(c, off.code, { detail: off.message });
+  };
+  app.use('/api/marketplace', refuseWhenOff);
+  app.use('/api/marketplace/*', refuseWhenOff);
+}

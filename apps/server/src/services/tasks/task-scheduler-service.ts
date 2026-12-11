@@ -64,7 +64,7 @@ import { resolveRunExecution, type RunExecution } from './execution/resolve-run-
 import { portTaskTurns, type TaskTurns } from './execution/task-turns.js';
 import type { ScheduleCapSource } from '../runs/index.js';
 import type { SchedulerRuntimes } from './execution/scheduler-runtimes.js';
-import type { AgentExecutionDefaults } from '../session/resolution/resolve-session-defaults.js';
+import type { AgentExecutionDefaults } from '@dorkos/shared/agent-execution-defaults';
 import type { TaskAwakeHold, TaskAwakeHolds } from '../core/keep-awake/index.js';
 import {
   AGENT_PAUSED_SKIP_REASON,
@@ -1305,9 +1305,9 @@ export class TaskSchedulerService {
       // without one, and answers with the same ladder the task was created
       // with (spec `full-power-defaults`, D6), in the resolved runtime's modes.
       const permissionMode = (task.permissionMode ??
-        resolveScheduledRunPermissionMode({
-          capabilities: execution.capabilities,
-        })) as PermissionMode;
+        (await resolveScheduledRunPermissionMode({
+          runtime: execution.runtimeType,
+        }))) as PermissionMode;
 
       // Through the turn port, as every other turn starts (T12): the chat's one
       // writer, the launch cap and the scheduler's own cap all apply, and a

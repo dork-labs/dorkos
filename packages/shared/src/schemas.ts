@@ -380,7 +380,8 @@ export type SessionLifecycle = z.infer<typeof SessionLifecycleSchema>;
  *
  * - `ask`: nothing until the operator picks (the default). `carryOver: false`
  *   says the session did not start here (a room, a schedule, a binding), so it
- *   can only wait for the reset.
+ *   can only wait for the reset. `kept: true` says a person cancelled a move
+ *   for this limit, so nothing moves the session by itself again.
  * - `auto`: the work carries over to account `target` at `fireAt` (ISO-8601).
  * - `waiting`: the operator (or the advisor) chose to wait for the reset.
  *   `resumeAt` is when to look again; `autoResume` whether the session then
@@ -391,7 +392,11 @@ export type SessionLifecycle = z.infer<typeof SessionLifecycleSchema>;
  */
 export const LimitPlanSchema = z
   .discriminatedUnion('mode', [
-    z.object({ mode: z.literal('ask'), carryOver: z.literal(false).optional() }),
+    z.object({
+      mode: z.literal('ask'),
+      carryOver: z.literal(false).optional(),
+      kept: z.literal(true).optional(),
+    }),
     z.object({
       mode: z.literal('auto'),
       target: z.string(),
@@ -2390,6 +2395,14 @@ export const SessionStatusEventSchema = z
      * `RuntimeCapabilities.costUsdIsRunningTotal`) it reports no cost at all.
      */
     turnCostUsd: z.number().min(0).optional(),
+    /**
+     * Turn-total prompt-cache reads, on the terminal result status only, summed
+     * like `turnInputTokens`; unlike `cacheReadTokens`, which is one request's
+     * window. Feeds the local turn usage ledger (DOR-5015).
+     */
+    turnCacheReadTokens: z.number().int().min(0).optional(),
+    /** Turn-total prompt-cache writes; sibling of `turnCacheReadTokens`. */
+    turnCacheCreationTokens: z.number().int().min(0).optional(),
     /** Tokens read from prompt cache (90% cost savings). */
     cacheReadTokens: z.number().int().optional(),
     /** Tokens written to prompt cache (slight write premium). */
@@ -2639,13 +2652,13 @@ export const SystemStatusEventSchema = z
   .object({
     message: z.string(),
     /**
-     * Raw SDK status value (SDK 0.2.108+ — e.g., `'requesting'`). A generic,
-     * runtime-shaped status channel: `message` carries the human-readable
-     * fallback for renderers that ignore this field. Operation lifecycle
-     * (compaction start/done/failure) is NOT reported here — it rides the
-     * runtime-agnostic {@link OperationProgressEventSchema}.
+     * Raw SDK status value (SDK 0.2.108+, e.g. `'requesting'`), a generic status
+     * channel; `message` is the fallback for renderers that ignore it. Compaction
+     * rides {@link OperationProgressEventSchema}, not this.
      */
     status: z.string().optional(),
+    /** Why a wait holds; `machine_full` is the agent-chat limit a person can raise. Open-ended. */
+    reason: z.string().optional(),
   })
   .openapi('SystemStatusEvent');
 
@@ -5305,6 +5318,15 @@ export const ServerConfigSchema = z
       })
       .optional()
       .openapi({ description: 'Task scheduler configuration' }),
+    marketplace: z
+      .object({
+        updateNotices: z.enum(['all', 'security-only', 'off']).openapi({
+          description:
+            'What the background update check tells the person: every update, only security fixes, or nothing',
+        }),
+      })
+      .optional()
+      .openapi({ description: 'Marketplace settings' }),
     logging: z
       .object({
         level: z
@@ -5498,7 +5520,7 @@ export const ServerConfigSchema = z
         }),
         channelDefault: z.enum(['off', 'choice', 'inform']).optional().openapi({
           description:
-            "This build's per-build sharing default (ADR 261122-133041): `off` (always, while the switch is off) shows today's card; `inform` and `choice` pick the first-run card's variant",
+            "This build's per-build sharing default (ADR 261122-133041): `off` (a source build, the operator's default off, or a kill switch) shows the opt-in card; `inform` and `choice` pick the first-run card's variant",
         }),
         channelNotice: z
           .object({ version: z.string(), informed: z.boolean(), cardShown: z.boolean() })

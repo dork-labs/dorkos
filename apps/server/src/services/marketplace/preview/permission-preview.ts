@@ -12,7 +12,7 @@
  * @module services/marketplace/preview/permission-preview
  */
 import { readdir, stat } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { PACKAGE_TEXT_MAX_BYTES, readPackageFileWithin } from '@dorkos/shared/bounded-read';
 import type { MarketplacePackageManifest } from '@dorkos/marketplace';
 import { EFFECT_BEARING_PATHS, PackageTypeSchema } from '@dorkos/marketplace';
@@ -23,7 +23,9 @@ import { declaredContributions, ExtensionManifestSchema } from '@dorkos/extensio
 import { declaredSet } from '../../extensions/isolation/permission-coverage.js';
 import { hasServerHalf } from '../../extensions/isolation/server-half.js';
 import { clampSchedulePermissionMode } from '../../tasks/schedule-permission-clamp.js';
+import { describeAppsLeftOut, isAppsPath, leavesAppsOut } from '../lib/extension-scope.js';
 import { installRootDirForType } from '../lib/install-roots.js';
+import { readInstallMetadata } from '../installed-metadata.js';
 import { readNpmDependencies } from '../lib/npm-dependencies.js';
 import { readPluginJson } from '../lib/declarations/package-declarations.js';
 import { readPackageHooks } from '../lib/declarations/package-hooks.js';
@@ -55,6 +57,8 @@ export interface ConflictDetectorLike {
     manifest: MarketplacePackageManifest;
     dorkHome: string;
     projectPath?: string;
+    /** This install leaves the package's apps out (DOR-3539). */
+    omitApps?: boolean;
   }): Promise<ConflictReport[]>;
 }
 
@@ -481,9 +485,12 @@ export class PermissionPreviewBuilder {
       conflicts: [],
     };
 
-    preview.fileChanges = await this.computeFileChanges(packagePath, installRoot);
+    // A plugin that keeps its apps for all agents, installed into one project,
+    // places none of them, so none are listed (DOR-3539).
+    const omitApps = leavesAppsOut(manifest, opts.projectPath, this.dorkHome);
+    preview.fileChanges = await this.computeFileChanges(packagePath, installRoot, omitApps);
 
-    const extensionManifests = await readExtensionManifests(packagePath);
+    const extensionManifests = omitApps ? [] : await readExtensionManifests(packagePath);
     const extRoot = join(packagePath, ...EFFECT_BEARING_PATHS.extensions.split('/'));
     preview.extensions = await Promise.all(
       extensionManifests.map(async ({ id, manifest: extManifest }) => ({
@@ -531,7 +538,24 @@ export class PermissionPreviewBuilder {
       manifest,
       dorkHome: this.dorkHome,
       projectPath: opts.projectPath,
+      omitApps,
     });
+
+    if (omitApps) {
+      const shared = await readInstallMetadata(
+        join(this.dorkHome, installRootDirForType(manifest.type), manifest.name)
+      );
+      const sharedVersion = shared?.version ?? null;
+      preview.appsLeftOut = {
+        version: manifest.version,
+        sharedVersion,
+        description: describeAppsLeftOut(
+          manifest.displayName ?? manifest.name,
+          manifest.version,
+          sharedVersion
+        ),
+      };
+    }
 
     return preview;
   }
@@ -539,14 +563,17 @@ export class PermissionPreviewBuilder {
   /**
    * Walk the staged package and emit a `fileChanges` entry for every file,
    * tagged `modify` if the destination already exists or `create` otherwise.
+   * `omitApps` leaves out the apps folder, which such an install never places.
    */
   private async computeFileChanges(
     packagePath: string,
-    installRoot: string
+    installRoot: string,
+    omitApps: boolean
   ): Promise<PermissionPreview['fileChanges']> {
     const relativePaths = await walkPackageFiles(packagePath);
     const changes: PermissionPreview['fileChanges'] = [];
     for (const rel of relativePaths) {
+      if (omitApps && isAppsPath(rel.split(sep).join('/'))) continue;
       const destPath = join(installRoot, rel);
       const exists = await pathExists(destPath);
       changes.push({ path: destPath, action: exists ? 'modify' : 'create' });

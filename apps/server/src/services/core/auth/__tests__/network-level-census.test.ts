@@ -18,6 +18,9 @@ import { matchNetworkRefusedRoute } from '../sessions/network-level.js';
  * exactly as the baseline spells it.
  */
 const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
+  // Security's PS5 ruling (item 3): a take-down only takes a page off the web, so a device the
+  // owner let run agents keeps it; publishing a page, and the key, happen on the computer.
+  'Published pages: taking a page down, which lets nobody new in': ['DELETE /api/pages/:pageId'],
   'Chat: sending, steering and answering inside a chat, at the chat’s own level': [
     'POST /api/direct-chats',
     'POST /api/sessions/:id/opened',
@@ -120,8 +123,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'POST /api/extensions/:id/decisions/:decisionId/action',
       'PUT /api/connectors/sessions/:sessionId/connections/:connectionId',
     ],
-  // DOR-4999. Not a read-ish mark: once the switch CHANNEL_DEFAULTS_ACTIVE is
-  // on, this record decides whether an informed install starts sending.
+  // DOR-4999. Not a read-ish mark: with the switch CHANNEL_DEFAULTS_ACTIVE on,
+  // this record decides whether an informed install starts sending.
   'The first-run sharing card: records that a person saw it, which gates sending once the per-build default is on; counts only with a signed-in session or the desktop app’s key':
     ['POST /api/sharing-card/shown'],
   'Read-ish marks: read cursors, dismissals, views and previews that change no power': [
@@ -140,6 +143,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'POST /api/marketplace/packages/:name/previews',
     'POST /api/marketplace/packages/:name/check-files',
     'POST /api/marketplace/held-back/:name/review',
+    // A person skipping a security fix's notice: hides one card, grants nothing (DOR-3069).
+    'POST /api/marketplace/update-notices/skip',
     'POST /api/marketplace/cache/prune',
     'DELETE /api/marketplace/cache',
     'POST /api/shapes/:name/fork',
@@ -177,9 +182,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   ],
   // DOR-3156/3172: the route reads whose handle it is and whether the socket is
   // encrypted, so the path alone cannot.
-  'Handles: a person’s own anywhere; an agent’s refused by the route on plain-http Wi-Fi': [
-    'PATCH /api/rooms/authors/:authorId/handle',
-  ],
+  'Handles: a person’s own anywhere; an agent’s refused by the route to a plain-http caller on the network':
+    ['PATCH /api/rooms/authors/:authorId/handle'],
   // The generic capability mount (`routes/capability-http.ts`) runs the
   // capability dispatcher, which refuses every act and destructive capability
   // from the network before it runs, unless it declares a network mode (ADR
@@ -219,6 +223,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'DELETE /api/telemetry-destinations/:id',
       'POST /api/telemetry-destinations/:id/test-events',
       'PUT /api/telemetry-destinations/built-in',
+      // Clearing the turn usage history (DOR-5017): `act`, no network mode, so refused.
+      'DELETE /api/runs/turn-usage',
     ],
   'Work and agents at the chat level: tasks, to-dos, agent settings': [
     'DELETE /api/tasks/:id',
@@ -227,7 +233,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'PUT /api/config/agents/defaultAgent',
   ],
   // `networkTurnHeld` (`sessions/network-turn-ceiling.ts`) decides which requests are held.
-  'Starts a turn: the owner’s own sign-in runs it at the agent’s level (DOR-3242); anyone else from Wi-Fi at the runtime’s default at most, Allow once only (DOR-3037)':
+  'Starts a turn: the owner’s own sign-in runs it at the agent’s level (DOR-3242); anyone else from the network at the runtime’s default at most, Allow once only (DOR-3037)':
     [
       'POST /api/sessions/:id/messages',
       'POST /api/sessions/:id/continue',
@@ -242,20 +248,21 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'POST /api/extensions/:id/start-work',
       'POST /api/relay/messages',
     ],
-  'Lower only on Wi-Fi: the route refuses a raise and allows a lower; Undo is refused (DOR-3037)': [
-    'PATCH /api/sessions/:id',
-    'POST /api/tasks',
-    'PATCH /api/tasks/:id',
-    'POST /api/tasks/:id/trigger',
-    // Putting back the mode an agent set: refused when the old mode is a raise (DOR-3703).
-    'POST /api/tasks/:id/undo-agent-mode',
-    // Approving a changed SKILL file lifts a cap, so it is an approval: refused (DOR-3703, M4).
-    'POST /api/tasks/:id/approve-file',
-    'PATCH /api/permissions/defaults',
-    'PUT /api/permissions/preset',
-    'PATCH /api/agents/:agentId/permissions',
-    'POST /api/permissions/history/:eventId/reversal',
-  ],
+  'Lower only on the network: the route refuses a raise and allows a lower; Undo is refused (DOR-3037)':
+    [
+      'PATCH /api/sessions/:id',
+      'POST /api/tasks',
+      'PATCH /api/tasks/:id',
+      'POST /api/tasks/:id/trigger',
+      // Putting back the mode an agent set: refused when the old mode is a raise (DOR-3703).
+      'POST /api/tasks/:id/undo-agent-mode',
+      // Approving a changed SKILL file lifts a cap, so it is an approval: refused (DOR-3703, M4).
+      'POST /api/tasks/:id/approve-file',
+      'PATCH /api/permissions/defaults',
+      'PUT /api/permissions/preset',
+      'PATCH /api/agents/:agentId/permissions',
+      'POST /api/permissions/history/:eventId/reversal',
+    ],
   'Settings: front-door settings refused by the route; a looser Files & commands stop too (DOR-3037)':
     ['PATCH /api/config'],
   'The account: spending and billing, held to the owner bar; the key itself is refused': [
@@ -271,7 +278,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   'Settings: front-door settings in the body are refused by the route itself': [
     'PATCH /api/config',
   ],
-  'Document routes: reviewing and turning off only narrow; allowing one is a standing route, so the route itself refuses Wi-Fi':
+  'Document routes: reviewing and turning off only narrow; allowing one is a standing route, so the route itself refuses the network':
     [
       'POST /api/canvas/docs/:id/routes/:routeId/review',
       'PUT /api/canvas/docs/:id/routes/:routeId/grant',
@@ -295,18 +302,18 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     ['POST /api/canvas/docs/:id/work/:batchId/replay', 'PATCH /api/canvas/docs/:id/work/:batchId'],
   // DOR-3234: plain-http network gets `insecure-connection` from the route itself,
   // with no password field, so the password never crosses the network in the clear.
-  '"Confirm it’s you": the route itself refuses plain-http Wi-Fi': [
+  '"Confirm it’s you": the route itself refuses a plain-http caller on the network': [
     'DELETE /api/step-up/:heldActionId',
     'POST /api/step-up/:heldActionId/change-password',
     'POST /api/step-up/:heldActionId/password',
   ],
   // DOR-4744: a network device asks for a code and types it, with no password.
-  'Signing in on Wi-Fi: a device by a code from this computer': [
+  'Signing in on the network: a device by a code from this computer': [
     'POST /api/network-sign-in/start',
     'POST /api/network-sign-in/finish',
   ],
   // DOR-3647: answers 404 on the network itself, before any check.
-  'Passkey sign-in: refused on Wi-Fi by the route itself, before the gate': [
+  'Passkey sign-in: refused on the network by the route itself, before the gate': [
     'POST /api/owner-sign-in/passkey/options',
     'POST /api/owner-sign-in/passkey/finish',
   ],
@@ -346,7 +353,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'DELETE /api/local-browser/sign-in-window',
     'POST /api/local-browser/handoff/hand-back',
     'DELETE /api/local-browser/handoff',
-    // Settings → Backups: the route's own person bar refuses plain-http network (DOR-4253).
+    // Settings → Backups: the route's own person bar refuses a plain-http caller on the network (DOR-4253).
     'DELETE /api/config/backups/:name',
     'PATCH /api/config/backups/:name',
   ],
@@ -362,12 +369,14 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'DELETE /api/computers/control',
     'POST /api/computers/input',
   ],
-  'Inbound and signed: a provider’s webhook, never a person on Wi-Fi': [
+  'Inbound and signed: a provider’s webhook, never a person on the network': [
     'POST /api/connectors/webhooks/:providerInstanceId',
     'POST /api/relay/webhooks/:adapterId',
   ],
-  'Hub only: a hub has no Wi-Fi route': [
+  'Hub only: a hub has no network route': [
     'POST /api/hub/link',
+    'POST /api/hub/relay-challenges',
+    'POST /api/hub/relay-secrets',
     'POST /api/hub/computers/link-code',
     'DELETE /api/hub/computers/:computerId',
     'POST /api/hub/computers/:computerId/sessions/:sessionId/messages',
@@ -375,6 +384,9 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'POST /api/hub/computers/:computerId/sessions/:sessionId/answers',
   ],
 };
+
+/** The ready gate's reason: it only holds or refuses, and its routes are listed. */
+const WAITS_FOR_MINI_APPS = 'Group middleware; only holds or refuses while mini apps load.';
 
 /**
  * `ALL` lines: group middleware and whole-group handlers, not one write.
@@ -404,8 +416,25 @@ const MOUNTS: Readonly<Record<string, string>> = {
   'ALL /api/ext/:id': 'An extension’s own page; extensions are turned on at the computer.',
   'ALL /api/ext/:id/*': 'An extension’s own page; extensions are turned on at the computer.',
   'ALL /api/extensions/media/:ticket': 'A video link: plays only, as no person (DOR-4321).',
+  // The mini apps' ready gate (`routes/extensions-ready-gate.ts`): it only holds a
+  // request until the first mini-app scan is done, or refuses it with a 503. It grants
+  // and writes nothing, runs after the network check, and each route behind it keeps
+  // its own line in this census.
+  'ALL /api/extensions': WAITS_FOR_MINI_APPS,
+  'ALL /api/extensions/*': WAITS_FOR_MINI_APPS,
+  'ALL /api/ext/*': WAITS_FOR_MINI_APPS,
+  'ALL /api/extension-frame': WAITS_FOR_MINI_APPS,
+  'ALL /api/extension-frame/*': WAITS_FOR_MINI_APPS,
+  'ALL /api/extension-decisions': WAITS_FOR_MINI_APPS,
+  'ALL /api/extension-decisions/*': WAITS_FOR_MINI_APPS,
+  'ALL /api/connectors/mini-app-access': WAITS_FOR_MINI_APPS,
+  'ALL /api/connectors/mini-app-access/*': WAITS_FOR_MINI_APPS,
+  // `routes/marketplace-off.ts`: refuses every call with a 503 once the first mini-app
+  // scan failed, and passes everything through until then. Grants and writes nothing.
+  'ALL /api/marketplace': 'Group middleware; only refuses, once the mini apps failed to start.',
+  'ALL /api/marketplace/*': 'Group middleware; only refuses, once the mini apps failed to start.',
   'ALL /api/feedback/*': 'Group middleware for feedback.',
-  'ALL /api/hub/computers/*': 'Hub only: a hub has no Wi-Fi route.',
+  'ALL /api/hub/computers/*': 'Hub only: a hub has no network route.',
   'ALL /api/local-browser/*': 'Group middleware; every route is this computer only.',
   'ALL /api/runtime-control/starts/*': 'Prepared chat controls are refused on the network.',
   'ALL /api/runtimes/claude-code/signins/*':

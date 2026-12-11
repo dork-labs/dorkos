@@ -19,6 +19,7 @@ import {
   agentsView,
   copiesFor,
   reportWithFacts,
+  restartedCopies,
   settle,
   wireIdentity,
 } from './wire-runner-pieces.js';
@@ -140,7 +141,7 @@ class InProcessConnection {
       const frame = read.frame as { type?: string; streamId?: string } | undefined;
       if (read.kind === 'web' && frame?.type === 'stream.close') this.reads?.stop(frame.streamId!);
       if (read.kind === 'agents' && this.copies) {
-        this.copies.handle(read.frame, (out) => this.toHome(JSON.stringify(out)));
+        this.copies.handle(read.frame, (out) => this.toHome(JSON.stringify(out)), read.launch);
       }
       if (read.kind !== 'read' || !this.reads) return;
       this.readsHandled.push(read.frame);
@@ -291,8 +292,8 @@ export function inProcessRunner(parts: InProcessParts): WireRunner {
             home.state.stop();
             home = new HomeProcess(parts, opts, disk);
           } else {
-            // A new process, on a new disk: it holds no copies.
-            copies = copiesFor(parts, opts);
+            // A new process: on a new disk it holds no copies; on the same one, it reads them back.
+            copies = await restartedCopies(parts, opts, copies);
           }
           current = new InProcessConnection(parts, opts, home, copies);
           all.push(current);
@@ -337,11 +338,11 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
       const handled: unknown[] = [];
       const identity = wireIdentity(options);
       /** One computer process: its dialer and the wire it last dialled on. */
-      const process = (start: WireStart, live = true) => {
+      const process = (start: WireStart, live = true, kept?: WatchedCopies | null) => {
         let wire = new Wire();
         let homeEnd: ReturnType<OverWireParts['home']> | null = null;
         // This process's copies, kept across its redials (W11).
-        const copies = live ? copiesFor(parts, start) : null;
+        const copies = live ? (kept === undefined ? copiesFor(parts, start) : kept) : null;
         // Each dial meets a new home connection, as the real endpoint makes one.
         const connect = () => {
           const end = parts.home(wire.hub, home.fake, wireIdentity(start), home.state);
@@ -432,7 +433,7 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
             current.dial();
           } else {
             // A restarted computer is a new process with a new dialer.
-            current = process(opts);
+            current = process(opts, true, await restartedCopies(parts, opts, current.copies));
             all.push(current);
           }
           return ends;

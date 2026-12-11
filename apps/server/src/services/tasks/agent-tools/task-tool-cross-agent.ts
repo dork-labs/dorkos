@@ -22,7 +22,7 @@ import {
   isForAnotherAgent,
   type CrossAgentRefusal,
 } from '../approvals/cross-agent.js';
-import { capabilitiesForTaskRuntime } from '../scheduled-run-power.js';
+import { capabilitiesForTaskRuntime, taskRuntimeName } from '../scheduled-run-power.js';
 import { callerAgentPathOf, type CallerAgentResolver } from './task-tool-parts.js';
 
 /** What a write for another agent may do. */
@@ -122,7 +122,8 @@ export async function capEditMode(
   return capModeAtAgentLevel(
     mode,
     agentPath ?? undefined,
-    capabilitiesForTaskRuntime(task.runtime)
+    capabilitiesForTaskRuntime(task.runtime),
+    taskRuntimeName(task.runtime)
   );
 }
 

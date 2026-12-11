@@ -28,7 +28,8 @@ import {
 import type { MarketplaceMcpDeps } from '../../marketplace-mcp/marketplace-mcp-tools.js';
 import { BoundaryError, validateBoundary } from '../../../lib/boundary.js';
 import { logger } from '../../../lib/logger.js';
-import { UnreadableInstallsError } from '../cache/package-cache-retention.js';
+import { RetentionStoppedError } from '../cache/package-cache-retention.js';
+import { UnreadableInstallsError } from '../cache/recorded-installs.js';
 import {
   HeldBackReviewError,
   reviewHeldBackPackage,
@@ -38,6 +39,7 @@ import { describeStrictRebuild, rebuildRecordStrict } from '../lib/integrity/str
 import { locateInstallRoot } from '../lib/locate-install.js';
 import { assertPackageName } from '../lib/package-paths.js';
 import { marketplaceFailure, marketplaceRefusal } from './marketplace-refusals.js';
+import { skipSecurityUpdate } from '../update-notices/update-notices.js';
 
 /**
  * The marketplace's services, or a throw when the marketplace did not start.
@@ -45,7 +47,9 @@ import { marketplaceFailure, marketplaceRefusal } from './marketplace-refusals.j
  * @param deps - The composed dependency bag.
  */
 function marketplaceOf(deps: CapabilityDeps): MarketplaceMcpDeps {
-  if (!deps.marketplaceDeps) throw new Error('The marketplace is unavailable.');
+  if (!deps.marketplaceDeps || deps.marketplaceDeps.isOff?.()) {
+    throw new Error('The marketplace is unavailable.');
+  }
   return deps.marketplaceDeps;
 }
 
@@ -135,6 +139,9 @@ export const marketplacePruneCacheCapability = defineCapability({
         });
         throw marketplaceRefusal('MARKETPLACE_CACHE_INSTALLS_UNREADABLE');
       }
+      // DorkOS is shutting down: nothing went wrong, so nothing to log as one.
+      if (err instanceof RetentionStoppedError)
+        throw marketplaceRefusal('MARKETPLACE_CACHE_NOT_PRUNED');
       logger.error('[Marketplace] Failed to prune cache', err);
       throw marketplaceRefusal('MARKETPLACE_CACHE_NOT_PRUNED');
     }
@@ -251,6 +258,42 @@ export const marketplaceCheckFilesCapability = defineCapability({
 });
 
 /**
+ * `marketplace.skip_security_update`: a person's choice not to install a
+ * security fix the background check found (DOR-3069). The person only: an
+ * agent, an approval retry and a program are refused before the handler runs.
+ */
+export const marketplaceSkipSecurityUpdateCapability = defineCapability({
+  id: 'marketplace.skip_security_update',
+  title: 'Skip a security fix',
+  description:
+    'Stop showing a security fix the background update check found, until a newer security ' +
+    'release is on offer. The person only. Send `installPath` and `version` exactly as the ' +
+    'notice listed them; a version the last check did not offer is refused.',
+  tier: 'act',
+  area: null,
+  areaNote: "a person's own choice about a fix on offer; it grants nothing and runs no code",
+  input: z.object({ installPath: z.string().min(1), version: z.string().min(1) }).strict(),
+  output: z.null(),
+  surfaces: {
+    http: {
+      method: 'post',
+      path: '/api/marketplace/update-notices/skip',
+      success: 204,
+      audience: 'person',
+    },
+  },
+  httpErrors: {
+    412: { description: '`precondition_failed`: the last check did not offer that version.' },
+  },
+  invoke: async (deps, { installPath, version }) => {
+    const { dorkHome } = marketplaceOf(deps);
+    const outcome = await skipSecurityUpdate({ dorkHome }, installPath, version);
+    if ('refused' in outcome) throw marketplaceRefusal('MARKETPLACE_SKIP_NOT_OFFERED');
+    return null;
+  },
+});
+
+/**
  * The marketplace's bookkeeping doors: a third `marketplace` domain beside the
  * reads and the tools, over the same services, which the composition root adds
  * whenever it adds those.
@@ -263,5 +306,6 @@ export const marketplaceDoorsDomain: CapabilityDomain = {
     marketplacePruneCacheCapability,
     marketplaceReviewHeldBackCapability,
     marketplaceCheckFilesCapability,
+    marketplaceSkipSecurityUpdateCapability,
   ],
 };

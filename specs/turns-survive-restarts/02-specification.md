@@ -7,7 +7,7 @@ status: specified
 
 # Turns survive restarts: the build plan
 
-**Status:** Specified. Planning only; no code lands from this document.
+**Status:** Specified; being built. T1 to T19c have landed, except T17d; T17d, T20 (DOR-5223), DOR-5621 and DOR-5622 are open (DOR-5153 tracks them). Planning only; no code lands from this document.
 **Linear:** DOR-5153 (epic); the turn port DOR-5157 (blocked by DOR-4928), the run record DOR-5159, the outbox DOR-5160, recovery DOR-5161. Follow-on, not built here: DOR-5162. Feeds DOR-5163 (§3.6). Leaves a place for DOR-5187, DOR-5190 and DOR-5192.
 **Carries out:** ADR [`261124-150517`](../../decisions/261124-150517-turns-survive-restarts-run-record-outbox-capped-recovery.md). **Builds on:** ADRs `261124-150516`, `261124-152801`, `261124-174221` (proposed), ADR-0310, ADR-0255, `0264`, `260811-184735`, `260812-134510`, `260818-234541`, `260823-021312`, `260915-202228`, `260710-024641`, `261009-171114`, `261116-065134` (proposed), `261119-055020` (proposed), `261001-185204`.
 **Ideation:** [01-ideation.md](01-ideation.md).
@@ -281,7 +281,7 @@ All three are answered at once, in process, on a Mac. A face that has none of th
 
 **For another computer** (agreed with the lead of `space-computer-contract`, 2026-12-01; each part is written into that spec's row by the step that builds it). The home never decides a fact about another computer's disk or runtimes, and never asks ahead about something it then acts on.
 
-- _What a computer's runtimes are and can do_ rides its status, behind a feature of its own, named in that spec: for each runtime, which levels it has a mode for, and that computer's configured default level. _Whether an agent runs there, and on which runtime,_ rides the facts a sync reports. `launchFacts` answers from those.
+- _What a computer's runtimes are and can do_ rides its status, behind a feature of its own, named in that spec: for each runtime, which levels it has a mode for, and that computer's configured default level. _Whether an agent runs there, and on which runtime,_ rides the facts a sync reports. `launchFacts` answers from those. The agent half is built (`space-computer-contract` W11 PR2, `agents.sync.launch`): `launchFacts` reads `launchFactsOf(hostId, agentId)` in `services/core/hub-relay/agent-sync/launch-facts.ts`, which answers the computer's report and its age, or `away`, `unsupported` or `unreported`, each of which is not known yet. The runtime is a label there: the T17c PR that reads it says what acts on it.
 - _A level becomes a mode only on the computer._ The home sends the level and caps a saved mode by level; it never maps a level to another computer's mode.
 - _Not known yet is an answer of its own._ A computer that is away, or that has not reported, gives unknown. The caller takes the lowest level and says so, and never uses an older answer as if it were new.
 - _`folderMayHoldTurns` has three answers: yes, no, and decided at start._ It is never asked of another computer. The start carries the folder, and that computer refuses with one fixed reason, `folder_not_allowed`, a new reason added to the closed set when that start is built, which the home shows as the turn's refusal. A caller that checks a folder when a person saves something lets it through on decided at start.

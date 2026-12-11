@@ -38,12 +38,21 @@ This is the shape to recognize, because the error never points at the cause: **a
 
 **Transient security pins** — the only reason is an unpatched advisory reachable through a transitive dependency we do not control. **Drop each one as soon as the dependency that pulls it in ships a version that resolves past it**; `pnpm audit` is the check.
 
-`lodash-es`, `dompurify`, `hono`, `axios`, `fast-uri`, `undici`, `form-data`, `tar`, `tmp`, `@xmldom/xmldom`, `brace-expansion@1|2|5`, `js-yaml@4`, `fflate@0.4`, `nanoid@5`, `uuid@11`, `linkify-it`, `ip-address`, `qs`, `body-parser`, `@babel/core`, `cross-spawn`, `ws`.
+`lodash-es`, `dompurify`, `hono`, `axios`, `fast-uri`, `undici`, `form-data`, `@electron/rebuild>node-gyp` and `app-builder-lib>tar` (see below), `tmp`, `@xmldom/xmldom`, `brace-expansion@1|2|5`, `js-yaml@4`, `fflate@0.4`, `nanoid@5`, `uuid@11`, `linkify-it`, `ip-address`, `qs`, `body-parser`, `@babel/core`, `cross-spawn`, `ws`.
 
 Two shapes worth copying when you add to this group:
 
 - **Per-major scoping.** `brace-expansion@1`, `@2` and `@5` are separate entries because each line has consumers a blanket range would break (`js-yaml@3` had its own entry the same way until `gray-matter`, its only consumer, was removed in DOR-2311). Same for `uuid@11` (the direct `uuid` 13 dependency must not move), and for `fflate@0.4`: a bare `fflate` entry would drag the 0.8.x consumers down to the 0.4 line.
 - **Transitive-only.** `uuid@11` pins a transitive copy; the workspace's own `uuid` stays on 13. `ws` is the same shape: server and desktop declare `^8.23.0` themselves, and the override exists only to lift jsdom's copy.
+
+### `tar` 8 — two scoped pins, not a blanket one
+
+Every `tar` advisory before 8.0.2 is fixed only in the 8 line, and `tar` 8 rewrote its stream API. `tar` reaches us through two desktop build tools, so a blanket `tar` entry would be a lie for one of them:
+
+- **`@electron/rebuild>node-gyp` (`^13.2.0`).** `node-gyp` 12 pipes its header download into `tar.extract()` as a Node stream, which `tar` 8 no longer accepts. `node-gyp` 13.2.0 is the first release that declares `tar ^8.0.2` and calls it the new way, so we move `node-gyp` instead of forcing `tar` under it. `@electron/rebuild` 4.2.1 (latest) still asks for `node-gyp ^12.2.0`; it uses only `parseArgv`, `devDir`, `todo` and `commands`, which 13 keeps. The blanket `undici` pin still gives this `node-gyp` 7.x (it asks for `^8.4.1`); it uses only `Agent`, `EnvHttpProxyAgent`, `RetryAgent` and `fetch`, as 12 did on the same copy. **Drop** when `@electron/rebuild` asks for `node-gyp` 13.2 or later.
+- **`app-builder-lib>tar` (`^8.0.2`).** `app-builder-lib` 26.x asks for `tar ^7.5.7`, but calls only `create({ file, portable, cwd, prefix })` and `extract({ file, cwd, strip })`, both unchanged in 8. **Drop** when `app-builder-lib`'s own range floors at `tar ^8.0.2` or above. The `electron-builder` 27 alphas ask for `^8.0.0`, which still admits the vulnerable 8.0.0 and 8.0.1, so that alone is not enough.
+
+To re-check either: every line `grep -nE "^  tar@" pnpm-lock.yaml` prints (one in `packages`, one in `snapshots`) must be 8.0.2 or later.
 
 ## Version holds that are not overrides
 

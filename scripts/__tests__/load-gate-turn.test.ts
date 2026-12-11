@@ -1,15 +1,18 @@
 /**
  * The pure parts of the repo's turn in the app's line (DOR-4209,
  * `scripts/load-gate/turn.ts`): what a ticket is labelled, which settings win,
- * how ancestry is read, and what runs. The line itself, over the server's real
+ * what a memory override reads as, and what runs. Ancestry and idleness are
+ * `load-gate-process-tree.test.ts`. The line itself, over the server's real
  * queue, is `scripts/test-load-gate-turn.sh`.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  ancestorsFrom,
   configPath,
+  diskFloorGb,
+  fixedMemory,
   invocation,
-  parentMap,
   programWord,
   turnSettings,
   type ParsedLoadGate,
@@ -81,27 +84,25 @@ describe('configPath', () => {
   });
 });
 
-describe('ancestry', () => {
-  const parents = parentMap(' 1     0\n  40    1\n 300   40\n4000  300\nnot a line\n');
+describe('fixedMemory', () => {
+  it('reads "<free %> <pressure level> <disk GB>" for a test, and nothing else', () => {
+    expect(fixedMemory('57 1 200')).toEqual({ freePercent: 57, pressureLevel: 1, diskFreeGb: 200 });
+    expect(fixedMemory('0 4 0')).toEqual({ freePercent: 0, pressureLevel: 4, diskFreeGb: 0 });
+    expect(fixedMemory('57 2048')).toBeUndefined();
+    expect(fixedMemory(undefined)).toBeUndefined();
+    expect(fixedMemory('lots')).toBeUndefined();
+  });
+});
 
-  it('follows the chain to the top', () => {
-    expect([...ancestorsFrom(4000, parents)!]).toEqual([4000, 300, 40]);
+describe('diskFloorGb', () => {
+  it("reads the order line's disk floor for a second job from ci/config.yaml", () => {
+    const config = fs.readFileSync(path.join(import.meta.dirname, '../../ci/config.yaml'), 'utf8');
+    expect(diskFloorGb(config)).toBe(50);
+    expect(diskFloorGb('local:\n  heavy_second_disk_min_gb: 75\n')).toBe(75);
   });
 
-  it('is unknown when a pid on the way is not listed', () => {
-    expect(ancestorsFrom(5000, parents)).toBeNull();
-  });
-
-  it('is unknown when the chain loops', () => {
-    expect(
-      ancestorsFrom(
-        7,
-        new Map([
-          [7, 8],
-          [8, 7],
-        ])
-      )
-    ).toBeNull();
+  it('is unknown when the line is missing', () => {
+    expect(diskFloorGb('local:\n  heavy_run_slots: 3\n')).toBeUndefined();
   });
 });
 

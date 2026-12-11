@@ -1,6 +1,7 @@
 /** Private per-command context consumed only by the managed connector provider. */
 import type { ManagedConnectorExecutionAttribution } from '@dorkos/shared/connector-managed-schemas';
 import type { ConnectorProviderExecuteCommand } from '@dorkos/shared/connector-schemas';
+import type { ManagedCheckedQueryMaterial } from './authorization-service.js';
 
 /** Trusted hosted execution fields derived by the local broker. */
 export interface ManagedConnectorExecutionContext {
@@ -16,6 +17,11 @@ export interface ManagedConnectorExecutionContext {
   readonly hostedRevisionId: string;
   /** Verified local caller attribution retained by hosted usage evidence. */
   readonly attribution: ManagedConnectorExecutionAttribution;
+  /**
+   * A checked read-only Linear query (DOR-5645): sent as the hosted checked-query request, with
+   * `hostedRevisionId` as its read revision. Absent on every exact-action execution.
+   */
+  readonly checkedQuery?: ManagedCheckedQueryMaterial;
 }
 
 /** Broker-side command identity binding used by the managed provider adapter. */

@@ -4,8 +4,9 @@
  * required-checks plan, step 1, 2026-11-02).
  *
  * `security-gate` runs the PR's own copy of its workflow and scripts, so a PR
- * that edits the gate is judged by its own edit. This runs from
- * `pull_request_target` with `refs/heads/main` checked out, and from
+ * that edits the gate is judged by its own edit. This runs from `workflow_run`
+ * (after a PR's `security-review-request` run) and `workflow_dispatch` with
+ * `refs/heads/main` checked out, and from
  * `merge_group` with the group's base commit: the path lists, the label rules and
  * this file are all main's. It never checks out or runs PR code; it reads the PR
  * through the API, as data. A PR into any branch but main gets `failure`, "base is
@@ -47,7 +48,7 @@
  *
  * @module security-verdict
  */
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   DEEP_LABEL,
@@ -63,6 +64,7 @@ import {
   trustedBotUserId,
 } from './security-gate.mjs';
 import { approvalMode, labelAtHead, labelNewerThanHead } from './security-label-at-head.mjs';
+import { pullRequestToJudge } from './security-verdict-target.mjs';
 
 /** The one branch this gate judges PRs into. */
 const MAIN = 'main';
@@ -148,12 +150,12 @@ export async function headVerdict(api, pr, files, { pattern, deepPattern, botUse
 }
 
 /**
- * The `pull_request_target` run: the initializer's write (pending, or success
+ * The pull request run: the initializer's write (pending, or success
  * on no security paths), then the label verdict on the same head. A head that
  * moved while it read writes nothing; the run for the newer head decides.
  *
  * @param {object} api The GitHub client.
- * @param {object} event The `pull_request_target` event.
+ * @param {object} event `{ pull_request }`, the PR as the API returns it (security-verdict-target.mjs).
  * @param {{pattern: string, deepPattern: string, botUserId: string}} lists Main's lists.
  * @returns {Promise<string>} What it wrote, for the log.
  */
@@ -172,7 +174,7 @@ export async function verdictForPullRequest(api, event, lists) {
  * The pull-request verdict proper; `verdictForPullRequest` turns its errors into failure.
  *
  * @param {object} api The GitHub client.
- * @param {object} event The `pull_request_target` event.
+ * @param {object} event `{ pull_request }`, as for `verdictForPullRequest`.
  * @param {{pattern: string, deepPattern: string, botUserId: string}} lists Main's lists.
  */
 async function decidePullRequest(api, event, lists) {
@@ -272,12 +274,23 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       process.env.GITHUB_API_URL
     );
     const lists = trustedLists();
-    if (process.env.GITHUB_EVENT_NAME === 'pull_request_target') {
-      console.log(await verdictForPullRequest(api, event, lists));
-    } else if (process.env.GITHUB_EVENT_NAME === 'merge_group') {
+    const name = process.env.GITHUB_EVENT_NAME;
+    if (name === 'merge_group') {
       console.log(await verdictForMergeGroup(api, event, lists));
+    } else if (name === 'workflow_run' || name === 'workflow_dispatch') {
+      const target = await pullRequestToJudge(api, name, event, process.env.GITHUB_REPOSITORY);
+      if ('skip' in target) {
+        console.log(target.skip);
+      } else {
+        const { number, head } = target.pull_request;
+        console.log(await verdictForPullRequest(api, target, lists));
+        // The workflow's next step re-runs security-gate on this head, only if it is
+        // still the PR's head: re-running an old head's gate would cancel the new one's.
+        if (process.env.GITHUB_OUTPUT && (await api.pr(number)).head.sha === head.sha)
+          appendFileSync(process.env.GITHUB_OUTPUT, `head_sha=${head.sha}\npr=${number}\n`);
+      }
     } else {
-      throw new Error('The verdict runs only on pull_request_target and merge_group');
+      throw new Error('The verdict runs only on workflow_run, workflow_dispatch and merge_group');
     }
   } catch (error) {
     console.error(error.message);

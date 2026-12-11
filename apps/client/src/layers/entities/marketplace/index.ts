@@ -43,6 +43,12 @@ export {
 
 export { useReviewHeldBackPackage } from './model/use-review-held-back';
 export { useHeldBackPackages } from './model/use-held-back-packages';
+export {
+  useUpdateNotices,
+  useSkipSecurityUpdate,
+  UPDATE_NOTICES_STALE_MS,
+} from './model/use-update-notices';
+export type { SkipSecurityUpdateArgs } from './model/use-update-notices';
 
 export { useKeepPackageFiles } from './model/use-keep-package-files';
 export type { KeepPackageFilesArgs } from './model/use-keep-package-files';

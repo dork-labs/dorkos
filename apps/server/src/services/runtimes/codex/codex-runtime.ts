@@ -187,7 +187,7 @@ export class CodexRuntime implements AgentRuntime {
   private meshCore: AgentRegistryPort | undefined;
   /** Internal connector tool boundary, installed after boot opens its listener. */
   private connectorRuntimeTools: ConnectorRuntimeTools | undefined;
-  private readonly accountsAccess = new AccountsAccessContext();
+  private readonly accountsAccess = new AccountsAccessContext({ shellReads: true });
   /**
    * Resolver for an agent's enabled managed MCP servers, when the composition
    * root injected it. Absent leaves every turn with only the `dorkos_ui`

@@ -189,6 +189,8 @@ describe('useSystemStatusEvents — session hooks', () => {
       type: 'system_status',
       message: 'Waiting to start: every agent on this computer is busy.',
       status: 'waiting_for_slot',
+      // The full computer's wait (DOR-3441): the lane offers its limit only with this.
+      reason: 'machine_full',
     };
     const { rerender } = renderHook(
       ({ turn }: { turn: SessionEvent[] }) => useSystemStatusEvents(SID, turn, setOp, setStatus),
@@ -196,6 +198,7 @@ describe('useSystemStatusEvents — session hooks', () => {
     );
     expect(setStatus).toHaveBeenLastCalledWith({
       message: 'Waiting to start: every agent on this computer is busy.',
+      reason: 'machine_full',
     });
     rerender({ turn: [{ seq: 1, type: 'turn_start' }, waiting, textDelta(3)] });
     expect(setStatus).toHaveBeenLastCalledWith(null);

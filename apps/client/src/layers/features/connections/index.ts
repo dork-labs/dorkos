@@ -34,6 +34,11 @@ export type { SpendingBlockProps } from './ui/spending/SpendingBlock';
 export { isPaidToolkit } from './lib/paid-actions';
 export { WritesBackBlock, WRITES_BACK_LABEL } from './ui/writes-back/WritesBackBlock';
 export type { WritesBackBlockProps } from './ui/writes-back/WritesBackBlock';
+export {
+  AgentAllowanceBlock,
+  AGENT_ALLOWANCE_TITLE,
+} from './ui/agent-allowances/AgentAllowanceBlock';
+export type { AgentAllowanceBlockProps } from './ui/agent-allowances/AgentAllowanceBlock';
 export { AgentRequestDialog } from './ui/AgentRequestDialog';
 export { ManagementReviewDialog } from './ui/ManagementReviewDialog';
 export { ConnectDialog } from './ui/ConnectDialog';

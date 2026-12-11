@@ -14,7 +14,6 @@
  *
  * @module services/extensions/extension-manager
  */
-import path from 'path';
 import { extensionErrors, withSupervisedStatus } from './isolation/recovery/diagnostics.js';
 import type { ExtensionHttpHandler } from './http/extension-http.js';
 import type { ExtensionRecord, ExtensionRecordPublic } from '@dorkos/extension-api';
@@ -67,13 +66,19 @@ import {
   whyUnpinnable,
 } from './pin/extension-content-pin.js';
 import {
+  trustSourceWrite,
   untrustSourceApprovals,
   settleLegacyApprovals,
   upkeepApprovals,
 } from './pin/extension-approval-upkeep.js';
-import { dropGoneExtensions, forgetToolSettings } from './pin/stale-approvals.js';
+import {
+  dropGoneExtensions,
+  forgetDroppedLater,
+  forgetToolSettings,
+} from './pin/stale-approvals.js';
 import type { ForgetToolPermissions } from './pin/stale-approvals.js';
 import {
+  deliverSkillChange,
   reconcileRunningSkills,
   mergeSkillChanges,
   type RunningSkillsChange,
@@ -83,7 +88,12 @@ import { isExpectedCopy, type ExpectedCopy } from './pin/extension-expected-copy
 import { bundleDigestOf, isPathTrustApproval } from './pin/extension-path-trust.js';
 import { withoutExtension, withoutPersonChoices } from './rooms/extension-room-access.js';
 import { withRunApproval } from './pin/extension-approval-write.js';
-import { approvalHeirOf, isPathWithin } from './pin/approval-heir.js';
+import { approvalHeirOf, isRealPathWithin, keptForAnotherCopy } from './pin/approval-heir.js';
+import { isSameCwd } from './boot/same-cwd.js';
+import { followDebounced } from './boot/debounced-follow.js';
+import { withDismissal } from './copies/copy-dismissal.js';
+import { startBootServers } from './boot/extension-boot-servers.js';
+import * as firstStarts from './boot/extension-readiness.js';
 
 /**
  * How long discovery waits for a burst of project changes to settle before it
@@ -101,21 +111,6 @@ const PROJECT_RESCAN_DEBOUNCE_MS = 2_000;
 export type DismissApprovalRefusal = 'not_found' | 'core' | 'stale';
 
 export type { CreateExtensionResult, ReloadExtensionResult, TestExtensionResult };
-
-/**
- * Whether two working directories are the same one, comparing normalized
- * absolute paths so a trailing slash or a `.` segment does not read as a move.
- * Purely lexical — nothing here touches the filesystem — because this decides
- * whether to re-scan, and a directory that does not exist yet still deserves the
- * cheap answer.
- *
- * @param a - One working directory, or `null` for none.
- * @param b - The other working directory, or `null` for none.
- */
-function isSameCwd(a: string | null, b: string | null): boolean {
-  if (a === null || b === null) return a === b;
-  return path.resolve(a) === path.resolve(b);
-}
 
 /**
  * What {@link ExtensionManager.attachSkillDelivery} does with a change to the
@@ -177,6 +172,10 @@ export class ExtensionManager {
   /** Clears an uninstalled extension's tool permission settings; see {@link attachAgentTools}. */
   private forgetToolPermissions: ForgetToolPermissions | null = null;
   private fileWatcher: ExtensionFileWatcher | null = null;
+  /** Set by {@link stop}: scans halt at their next step, and nothing more is queued. */
+  private stopping = false;
+  /** Ids a scan dropped before the permission writer was wired (`forgetDroppedLater`). */
+  private unforgotten: string[] = [];
 
   /**
    * Build the extension system rooted at one DorkOS data directory.
@@ -243,7 +242,9 @@ export class ExtensionManager {
     registry: CapabilityRegistry;
     forgetToolPermissions?: ForgetToolPermissions;
   }): void {
+    if (firstStarts.startFailed(this)) return; // No extension system: as when none started.
     this.forgetToolPermissions = wiring.forgetToolPermissions ?? null;
+    void forgetDroppedLater(this.forgetToolPermissions, this.unforgotten);
     this.serverLifecycle.attachCapabilityRegistry(wiring.registry);
   }
 
@@ -262,10 +263,11 @@ export class ExtensionManager {
    *   never reach the change that caused them.
    */
   attachSkillDelivery(delivery: ExtensionSkillDelivery): void {
+    if (firstStarts.startFailed(this)) return; // No extension system: as when none started.
     this.skillDelivery = delivery;
     const pending = this.undeliveredSkills;
     this.undeliveredSkills = null;
-    if (pending) this.deliverSkills(pending);
+    if (pending) deliverSkillChange(delivery, pending);
   }
 
   /** Resolves once every skills reconcile asked for so far has finished. */
@@ -287,7 +289,8 @@ export class ExtensionManager {
           core: this.coreExtensions,
         });
         if (change.projects.length === 0 && !change.globalChanged) return;
-        if (this.skillDelivery) this.deliverSkills(change);
+        const delivery = firstStarts.startFailed(this) ? null : this.skillDelivery;
+        if (delivery) deliverSkillChange(delivery, change);
         else this.undeliveredSkills = mergeSkillChanges(this.undeliveredSkills, change);
       })
       .catch((err) => {
@@ -295,63 +298,80 @@ export class ExtensionManager {
       });
   }
 
-  /** Hand a change to the delivery, isolating each step's failure. */
-  private deliverSkills(change: RunningSkillsChange): void {
-    const delivery = this.skillDelivery;
-    if (!delivery) return;
-    for (const project of change.projects) {
-      void Promise.resolve()
-        .then(() => delivery.projectChanged(project))
-        .catch((err) => {
-          logger.warn(`[Extensions] Projecting extension skills into ${project.root} failed`, err);
-        });
-    }
-    if (change.globalChanged) {
-      void Promise.resolve()
-        .then(() => delivery.globalChanged())
-        .catch((err) => {
-          logger.warn('[Extensions] Refreshing global extension skills failed', err);
-        });
+  /**
+   * Initialize the extension system: clean stale cache, discover, compile, and
+   * start servers (`startBootServers`). Boot runs it behind the open port. The
+   * scan is one queued job, claimed at the call, so an enable or approval asked
+   * for meanwhile waits behind it. The server-half pass after it runs outside
+   * the queue, as it always did: a turn-off lands mid-start and wins (DOR-2685),
+   * and a re-scan asked for meanwhile ({@link requestRefresh}) waits for the
+   * whole first start.
+   *
+   * A throw leaves the manager holding no extension and running none, and every
+   * later queued job is refused: as it was when a failed start left no manager.
+   *
+   * @param cwd - Current working directory (null if none active)
+   * @returns Settles with the first start; {@link whenReady} returns it too.
+   */
+  initialize(cwd: string | null): Promise<void> {
+    this.currentCwd = cwd;
+    return firstStarts.beginFirstStart(this, (start) => this.startUp(start));
+  }
+
+  /** The first start itself; see {@link initialize}. */
+  private async startUp(start: firstStarts.FirstStart): Promise<void> {
+    try {
+      // The scan is queued, claimed at the call. The server-half pass below is
+      // not, as before: a turn-off queued meanwhile lands mid-start and wins,
+      // and an app's `register()` may queue work without waiting behind itself.
+      await this.enqueue(async () => {
+        await this.compiler.cleanStaleCache();
+        // Nothing runs yet, so there is nothing to switch: scan, then start below.
+        // Each step halts first once DorkOS is stopping: no write, no spawn.
+        firstStarts.haltIf(this.stopping);
+        await this.rescan();
+        firstStarts.haltIf(this.stopping);
+        // Older approvals had this first scan to find their copy, and only it.
+        settleLegacyApprovals();
+      });
+      await startBootServers(
+        this.extensions.values(),
+        (record) => this.needsServer(record),
+        (record) => this.serverLifecycle.initialize(record.id, record),
+        () => firstStarts.haltIf(this.stopping)
+      );
+      firstStarts.haltIf(this.stopping);
+      await this.tidySnapshots();
+      start.state = 'ready';
+    } catch (err) {
+      start.state = 'failed';
+      for (const id of this.extensions.keys()) {
+        await this.serverLifecycle.shutdown(id).catch(() => undefined);
+      }
+      this.extensions.clear();
+      this.shadowed = [];
+      throw err;
     }
   }
 
   /**
-   * Initialize the extension system: clean stale cache, discover, compile, and start servers.
-   *
-   * One extension's server init is isolated from the rest by the `try` below:
-   * this loop runs every enabled server-side extension in one boot pass, so an
-   * unexpected throw from one (as opposed to the ordinary `{ ok: false }`
-   * result {@link ExtensionServerLifecycle.initialize} returns for an expected
-   * failure) must not abort the loop and leave every extension AFTER it
-   * unstarted too. The failure is still logged at `error` with the extension's
-   * id, so it stays visible rather than silently skipped.
-   *
-   * @param cwd - Current working directory (null if none active)
+   * Settles with the first start ({@link initialize}): resolves once it is
+   * done, rejects when it failed; resolved before one was ever asked for.
+   * Callers that cannot wait long use `waitForExtensions` (`boot/extension-readiness.ts`).
    */
-  async initialize(cwd: string | null): Promise<void> {
-    this.currentCwd = cwd;
-    await this.compiler.cleanStaleCache();
-    // Nothing runs yet, so there is nothing to switch: scan, then start below.
-    await this.enqueue(() => this.rescan());
-    // Older approvals had this first scan to find their copy, and only it.
-    settleLegacyApprovals();
+  whenReady(): Promise<void> {
+    return firstStarts.firstStartOf(this).done;
+  }
 
-    for (const record of this.extensions.values()) {
-      if (this.needsServer(record)) {
-        try {
-          const result = await this.serverLifecycle.initialize(record.id, record);
-          if (!result.ok) {
-            logger.warn(`[Extensions] Server init skipped for ${record.id}: ${result.error}`);
-          }
-        } catch (err) {
-          logger.error(
-            `[Extensions] Server init threw an unexpected error for ${record.id} — skipping it and continuing with the rest`,
-            err
-          );
-        }
-      }
-    }
-    await this.tidySnapshots();
+  /**
+   * Stop for shutdown: a scan under way halts at its next step, and no new one
+   * runs. Waits, bounded, for the step under way, so shutdown never goes on
+   * while one is mid-write.
+   */
+  async stop(): Promise<void> {
+    this.stopping = true;
+    await this.stopFileWatcher();
+    await firstStarts.settleWithin([this.whenIdle(), this.whenReady()], firstStarts.STOP_WAIT_MS);
   }
 
   /**
@@ -364,6 +384,8 @@ export class ExtensionManager {
    * @returns The public records after the scan.
    */
   async reload(): Promise<ExtensionRecordPublic[]> {
+    // Never beside the first start's server-half pass (bounded; not from inside it).
+    await firstStarts.beforeReload(this);
     await this.enqueue(() => this.switchCopies());
     return this.listPublic();
   }
@@ -374,15 +396,18 @@ export class ExtensionManager {
    * changed from the `extension_reloaded` broadcast. Scans run one at a time.
    */
   requestRefresh(options: { establishBaseline?: boolean } = {}): void {
-    void this.enqueue(() => this.switchCopies(options)).catch((err) => {
-      logger.warn('[Extensions] A background re-scan failed', err);
-    });
+    // Asked during the first start, it runs once that start's server-half pass is done.
+    void firstStarts
+      .afterFirstStart(this, () => this.enqueue(() => this.switchCopies(options)))
+      .catch((err) => {
+        logger.warn('[Extensions] A background re-scan failed', err);
+      });
   }
 
   /** Follow installed source folders once the ordinary startup scans have settled. */
   async startFileWatcher(): Promise<void> {
-    await this.whenIdle();
-    if (this.fileWatcher) return;
+    await firstStarts.afterFirstStart(this, () => this.whenIdle());
+    if (this.fileWatcher || this.stopping || firstStarts.startFailed(this)) return;
     this.fileWatcher = new ExtensionFileWatcher({
       source: this,
       presenceChanged: () => this.emitChanged(),
@@ -414,7 +439,13 @@ export class ExtensionManager {
    * another queued job: it would wait behind itself.
    */
   private enqueue<T>(job: () => Promise<T>): Promise<T> {
-    const next = this.scans.then(job, job);
+    // After a failed first start nothing more runs: no manager ran anything then.
+    // Nor once DorkOS is stopping.
+    const run = () => {
+      if (firstStarts.startFailed(this)) return Promise.reject(new Error('Not started.'));
+      return this.stopping ? Promise.reject(new firstStarts.ExtensionsStoppingError()) : job();
+    };
+    const next = this.scans.then(run, run);
     this.scans = next.then(
       () => undefined,
       () => undefined
@@ -430,6 +461,7 @@ export class ExtensionManager {
       options.establishBaseline === false ? this.discovery.recheck : this.discovery.discover
     ).bind(this.discovery);
     const discovered = await discover(this.currentCwd, config, this.coreExtensions, projects);
+    firstStarts.haltIf(this.stopping); // Before any record, config or snapshot changes.
     const records = discovered.filter((rec) => !rec.shadowedBy);
     this.shadowed = discovered.filter((rec) => !!rec.shadowedBy);
 
@@ -439,7 +471,7 @@ export class ExtensionManager {
     }
     upkeepApprovals(records, this.shadowed, this.dorkHome);
     // Gone, not replaced (DOR-4305): its approval and Allowed tool settings go.
-    await dropGoneExtensions(records, this.shadowed, this.forgetToolPermissions);
+    await dropGoneExtensions(records, this.shadowed, this.forgetToolPermissions, this.unforgotten);
     await placeSnapshots(this.dorkHome, records, configManager.get('extensions'));
 
     // One extension's unexpected compile throw never stops the rest.
@@ -476,19 +508,7 @@ export class ExtensionManager {
     this.projectRoots = source.roots;
     if (options.announce) this.announceReloaded = options.announce;
     const debounceMs = options.debounceMs ?? PROJECT_RESCAN_DEBOUNCE_MS;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const unsubscribe = source.onChange(() => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = null;
-        this.requestRefresh();
-      }, debounceMs);
-      timer.unref?.();
-    });
-    return () => {
-      if (timer) clearTimeout(timer);
-      unsubscribe();
-    };
+    return followDebounced(source.onChange, debounceMs, () => this.requestRefresh());
   }
 
   /** The known project roots, or none when the registry is not wired or fails. */
@@ -771,15 +791,8 @@ export class ExtensionManager {
     const known = [...this.extensions.values(), ...this.shadowed].some(
       (rec) => rec.trustedOrigin?.source === source
     );
-    const before = configManager.get('extensions');
-    const trusted = before.trustedSources ?? [];
-    if (trusted.some((entry) => entry.source === source)) return 'already';
-    if (!known) return 'unproven';
-    configManager.set('extensions', {
-      ...before,
-      trustedSources: [...trusted, { source, trustedAt: new Date().toISOString() }],
-    });
-    logConfigWrite('trusting a code source', 'extensions', before, configManager.get('extensions'));
+    const written = trustSourceWrite(source, known);
+    if (written !== 'added') return written;
     // Copies from it may run now; the scan that starts them runs after this
     // answer, and clients hear from the `extension_reloaded` broadcast.
     this.emitChanged();
@@ -1060,28 +1073,14 @@ export class ExtensionManager {
   }
 
   /**
-   * Record that the person put this exact copy off, so the Activity inbox does
-   * not ask about it again until its path, plugin or version changes. Shared
-   * by "Not now" and by "Stop it", which is the same answer given later.
+   * Record that the person put this exact copy off (`withDismissal`).
    *
    * @param record - The copy.
    * @param subsystem - What the config log names as the writer.
    */
   private recordDismissal(record: ExtensionRecord, subsystem: string): void {
-    const id = record.id;
     const before = configManager.get('extensions');
-    configManager.set('extensions', {
-      ...before,
-      dismissedApprovals: {
-        ...(before.dismissedApprovals ?? {}),
-        [id]: {
-          path: path.resolve(record.path),
-          ...(record.sourcePlugin ? { plugin: record.sourcePlugin } : {}),
-          version: record.manifest.version,
-          dismissedAt: new Date().toISOString(),
-        },
-      },
-    });
+    configManager.set('extensions', withDismissal(before, record));
     logConfigWrite(subsystem, 'extensions', before, configManager.get('extensions'));
   }
 
@@ -1142,7 +1141,7 @@ export class ExtensionManager {
     // another package and stays. `revokeRunApproval` passes no install root,
     // so the dismissal it just recorded is never undone here.
     const dismissal = configManager.get('extensions').dismissedApprovals?.[id];
-    if (installRoot && dismissal && isPathWithin(dismissal.path, installRoot)) {
+    if (installRoot && dismissal && isRealPathWithin(dismissal.path, installRoot)) {
       const before = configManager.get('extensions');
       const remaining = { ...(before.dismissedApprovals ?? {}) };
       delete remaining[id];
@@ -1186,11 +1185,9 @@ export class ExtensionManager {
       this.emitChanged();
       return;
     }
-    if (installRoot && recorded && !isPathWithin(recorded.path, installRoot)) {
-      logger.info(
-        `[Extensions] Kept the run approval for ${id}: it is for the copy at ${recorded.path}, ` +
-          `not the one being removed from ${installRoot}`
-      );
+    const kept = keptForAnotherCopy(recorded, this.extensions.get(id), installRoot);
+    if (kept) {
+      logger.info(`[Extensions] Left ${id} as it is: ${kept}, not in ${installRoot}`);
       return;
     }
     const permissions = extensions.approvedPermissions ?? {};

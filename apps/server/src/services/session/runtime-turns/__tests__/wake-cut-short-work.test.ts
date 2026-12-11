@@ -35,6 +35,10 @@ vi.mock('../../../../lib/logger.js', () => ({
 import { CUT_SHORT_WAKE_MESSAGE, wakeCutShortChat } from '../wake-cut-short-work.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noteTurnHold, setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
+import {
+  TEAMMATE_LIMIT,
+  ranUnder,
+} from '../../../core/turn-power/__tests__/teammate-turn.fixture.js';
 
 beforeEach(() => {
   dispatchMessage.mockReset();
@@ -77,6 +81,13 @@ describe('a wake for a chat whose latest turn was held (DOR-3037)', () => {
     expect(bySession.get('sess-old')?.permissionCeiling).toBeUndefined();
     expect(bySession.get('sess-old')?.continuationHold).toBeUndefined();
   });
+});
+
+it('keeps a wake inside a teammate’s limit when their room turn started the chain', async () => {
+  // Purpose (Security): fails if a restart wakes a teammate's chain at the owner's full level.
+  await ranUnder('sess-teammate', TEAMMATE_LIMIT);
+  await wakeCutShortChat({ sessionId: 'sess-teammate', cwd: '/projects/one' });
+  expect(dispatchMessage.mock.calls[0]![0].permissionCeiling).toEqual(TEAMMATE_LIMIT);
 });
 
 describe('one chat’s wake', () => {

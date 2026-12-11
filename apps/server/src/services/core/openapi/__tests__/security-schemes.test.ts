@@ -27,6 +27,13 @@ const fromAnotherDevice = {
   ingress: 'direct' as const,
 };
 
+/** The operations open only on a hub: a computer linking, and re-keying. */
+const HUB_ONLY_OPEN = [
+  'POST /api/hub/link',
+  'POST /api/hub/relay-challenges',
+  'POST /api/hub/relay-secrets',
+];
+
 describe('operation security', () => {
   it('declares only the sign-in cookie and a personal API key, and defaults to either', () => {
     const { spec } = documentedOperations();
@@ -50,8 +57,8 @@ describe('operation security', () => {
         fromAnotherDevice,
         'credential'
       );
-      // A hub's link path is open only on a hub; the next test asks a hub.
-      const open = decision.allowed || `${method} ${path}` === 'POST /api/hub/link';
+      // A hub's link and re-key paths are open only on a hub; the next test asks a hub.
+      const open = decision.allowed || HUB_ONLY_OPEN.includes(`${method} ${path}`);
       const documentedOpen = Array.isArray(security) && security.length === 0;
       const betterAuth = path.startsWith('/api/auth/');
       if (open && !betterAuth && !documentedOpen)
@@ -74,26 +81,19 @@ describe('operation security', () => {
       env.DORKOS_SERVER_ROLE = role;
     });
 
-    it('opens the link path a computer redeems its code at, and only there', async () => {
-      const { operations } = documentedOperations();
-      expect(operations.find((op) => op.path === '/api/hub/link')?.security).toEqual([]);
-      env.DORKOS_SERVER_ROLE = 'hub';
-      const onHub = await decideSessionGate(
-        'POST',
-        '/api/hub/link',
-        fromAnotherDevice,
-        'credential'
-      );
-      expect(onHub.allowed).toBe(true);
-      env.DORKOS_SERVER_ROLE = 'computer';
-      const onComputer = await decideSessionGate(
-        'POST',
-        '/api/hub/link',
-        fromAnotherDevice,
-        'credential'
-      );
-      expect(onComputer.allowed).toBe(false);
-    });
+    it.each(HUB_ONLY_OPEN.map((op) => op.slice('POST '.length)))(
+      'opens %s, where a computer links or re-keys, on a hub only',
+      async (path) => {
+        const { operations } = documentedOperations();
+        expect(operations.find((op) => op.path === path)?.security).toEqual([]);
+        env.DORKOS_SERVER_ROLE = 'hub';
+        const onHub = await decideSessionGate('POST', path, fromAnotherDevice, 'credential');
+        expect(onHub.allowed).toBe(true);
+        env.DORKOS_SERVER_ROLE = 'computer';
+        const onComputer = await decideSessionGate('POST', path, fromAnotherDevice, 'credential');
+        expect(onComputer.allowed).toBe(false);
+      }
+    );
   });
 
   it('marks API-key only every connector route that registers from the program-key list', () => {

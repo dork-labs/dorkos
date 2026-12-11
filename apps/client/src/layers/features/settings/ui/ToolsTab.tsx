@@ -4,7 +4,7 @@ import { useRelayEnabled } from '@/layers/entities/relay';
 import { useTasksEnabled } from '@/layers/entities/tasks';
 import { FieldCard, FieldCardContent } from '@/layers/shared/ui';
 import { useDeepLinkScroll, useSettingsDeepLink, useTransport } from '@/layers/shared/model';
-import { configKeys, useIsHub } from '@/layers/entities/config';
+import { AgentChatsAtOnceRow, configKeys, useIsHub } from '@/layers/entities/config';
 import { SchedulerSettings } from './tools/SchedulerSettings';
 import { BackgroundSystemsCard } from './tools/BackgroundSystemsCard';
 import { SleepSettings } from './tools/SleepSettings';
@@ -12,7 +12,8 @@ import { ExternalMcpCard } from './external-mcp/ExternalMcpCard';
 
 /**
  * Tools tab for the Settings dialog: the background systems agents work
- * through (scheduled runs, messaging), how many scheduled runs may go at once,
+ * through (scheduled runs, messaging), how many scheduled runs and agent chats
+ * may go at once,
  * whether this computer stays awake while agents work, and whether other apps
  * may use DorkOS as an MCP server.
  *
@@ -87,6 +88,15 @@ export function ToolsTab() {
         <FieldCard>
           <FieldCardContent>
             <SchedulerSettings scheduler={scheduler} onUpdate={updateScheduler} />
+          </FieldCardContent>
+        </FieldCard>
+      )}
+      {/* Every agent chat nobody typed into, scheduled or not, so never hidden
+          with scheduled runs. A hub runs none of its own. */}
+      {!isHub && (
+        <FieldCard>
+          <FieldCardContent>
+            <AgentChatsAtOnceRow />
           </FieldCardContent>
         </FieldCard>
       )}

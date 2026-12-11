@@ -180,9 +180,59 @@ const TELEMETRY_DESTINATIONS_REFUSED: RefusedGroup = [
   ],
 ];
 
+/** The turn usage ledger (DOR-5017): the home's record of what the space's turns used. */
+const TURN_USAGE_REFUSED: RefusedGroup = [
+  'the turn usage ledger is the home’s: an agent computer sends usage facts, never clears them',
+  ['DELETE /api/runs/turn-usage'],
+];
+
+/** Published pages (DOR-4841, PS5): the home's, never an agent computer's. */
+const PAGES_REFUSED: RefusedGroup = [
+  'published pages are the home’s: it holds the DorkOS Publish key and the page records',
+  [
+    'POST /api/page-previews',
+    'POST /api/pages',
+    'POST /api/pages/:pageId/versions',
+    'DELETE /api/pages/:pageId',
+  ],
+];
+
+/** The DorkOS Publish key (DOR-4841, PS5): a person's credential. */
+const PUBLISHING_KEY_REFUSED: RefusedGroup = [
+  'the DorkOS Publish key is a person’s credential, behind the person and front-door bars; no agent sets it',
+  ['PUT /api/publishing-key', 'DELETE /api/publishing-key'],
+];
+
+/** The agent-shell doors (DOR-5645): they reach connected apps, and connections are the hub's. */
+const AGENT_SHELL_REFUSED: RefusedGroup = [
+  'an agent shell’s connected-app calls reach connections, which are the hub’s',
+  ['POST /api/shell/connector-reads', 'POST /api/shell/connector-writes'],
+];
+
 /** The groups above, in the census's refused list. */
 export const MOVED_REFUSED: readonly RefusedGroup[] = [
   CONNECTIONS_REFUSED,
+  AGENT_SHELL_REFUSED,
+  // The mini apps' ready gate (`routes/extensions-ready-gate.ts`) and the
+  // marketplace's off-once-mini-apps-failed answer (`routes/marketplace-off.ts`):
+  // middleware that only holds or refuses, and grants and writes nothing. Every
+  // route behind them keeps its own line, and an agent computer refuses these too.
+  [
+    'middleware that only holds or refuses while mini apps load',
+    [
+      'ALL /api/connectors/mini-app-access',
+      'ALL /api/connectors/mini-app-access/*',
+      'ALL /api/ext/*',
+      'ALL /api/extension-decisions',
+      'ALL /api/extension-decisions/*',
+      'ALL /api/extension-frame',
+      'ALL /api/extension-frame/*',
+      'ALL /api/extensions',
+      'ALL /api/extensions/*',
+      'ALL /api/marketplace',
+      'ALL /api/marketplace/*',
+    ],
+  ],
   FILE_BROWSER_REFUSED,
   PROGRAMS_REFUSED,
   PROGRAM_CLAIMS_REFUSED,
@@ -191,4 +241,7 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
   LOCAL_COMPUTER_REFUSED,
   PREPARED_CHAT_CONTROLS_REFUSED,
   TELEMETRY_DESTINATIONS_REFUSED,
+  TURN_USAGE_REFUSED,
+  PAGES_REFUSED,
+  PUBLISHING_KEY_REFUSED,
 ];

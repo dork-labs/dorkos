@@ -2,7 +2,7 @@ import { app, dialog } from 'electron';
 import log from 'electron-log';
 import { signInWindow, type WindowSignInOutcome } from './sign-in/window-sign-in';
 import { rememberSharingCardKey, sharingCardKeyFor } from './sign-in/sharing-card-key';
-import { SERVER_READY_PARENT_TIMEOUT_MS } from '../shared/boot-timeouts';
+import { watchStartup, type StartupMessage, type StartupWatchdog } from './startup-watchdog';
 import { watchDataUpdate } from './data-update/watch';
 import { chooseServerPort } from './server-port';
 import { spawnServer, type ServerChild } from './server-spawn';
@@ -29,8 +29,8 @@ import { describeLogLocation } from './log-location';
 /** How long a graceful shutdown gets before the child is killed outright. */
 const SHUTDOWN_GRACE_MS = 5_000;
 
-/** Why startup gave up on a child that stayed silent. */
-const NOT_IN_TIME = 'The DorkOS server did not start in time.';
+/** What a starting child says before `ready` (`startup-watchdog/`). */
+const STARTUP_MESSAGES: readonly StartupMessage[] = ['booting', 'migrating', 'migrated'];
 
 /**
  * What the supervised child is doing.
@@ -66,7 +66,7 @@ let expectedExit = false;
 let pendingStart: {
   resolve: () => void;
   reject: (err: Error) => void;
-  timeout: NodeJS.Timeout;
+  watchdog: StartupWatchdog;
 } | null = null;
 
 /** Callbacks waiting on the current child's exit (see {@link stopServer}). */
@@ -135,7 +135,7 @@ function withServerOutput(message: string, output: string[]): Error {
 
 /**
  * Settle the in-flight readiness wait exactly once, whichever way it went, and
- * drop its timeout. A no-op after the first call, so a child that reports
+ * drop its timers. A no-op after the first call, so a child that reports
  * ready and then dies during the same turn doesn't settle twice.
  *
  * @param err - The failure to reject with, or `null` for a successful start.
@@ -144,7 +144,7 @@ function settleStart(err: Error | null): void {
   const pending = pendingStart;
   if (!pending) return;
   pendingStart = null;
-  clearTimeout(pending.timeout);
+  pending.watchdog.stop();
   if (err) pending.reject(err);
   else pending.resolve();
 }
@@ -248,10 +248,9 @@ function reportCrash(code: number | null, output: string[], uptimeMs: number): v
  * @throws If a server is already running; if a pinned port is unavailable or no
  *   port in the scanned range is free (a `PortUnavailableError`, which
  *   `index.ts` shows without its usual "try restarting" preamble); if the child
- *   cannot be spawned; or if it exits or stays silent before signalling
- *   readiness (within {@link SERVER_READY_PARENT_TIMEOUT_MS}, with a data update
- *   it reports kept to its own timers). A start that fails during a data update
- *   throws a `DataUpdateFailedError` (`data-update/`).
+ *   cannot be spawned; or if it exits, goes quiet, or runs out of time before
+ *   signalling readiness (`startup-watchdog/`). A start that fails during a
+ *   data update throws a `DataUpdateFailedError` (`data-update/`).
  */
 export async function startServer(): Promise<number> {
   installSafetyNet();
@@ -273,30 +272,30 @@ export async function startServer(): Promise<number> {
   }
 
   const started = child;
-  const giveUpAfter = (ms: number, message: string): NodeJS.Timeout =>
-    setTimeout(() => settleStart(withServerOutput(message, started.recentErrors())), ms);
-  // A data update blocks boot for minutes: it gets its own timers, then the
-  // rest of boot a fresh normal window (`data-update/watch.ts`).
+  // A data update gets its own liveness window and reports its progress
+  // (`data-update/watch.ts`); the watchdog's overall cap still holds over it.
   const update = watchDataUpdate({
     isCurrent: () => pendingStart !== null && child === started,
     fail: settleStart,
-    pauseBootWindow: () => {
-      if (pendingStart) clearTimeout(pendingStart.timeout);
-    },
-    restartBootWindow: () => {
-      if (!pendingStart) return;
-      pendingStart.timeout = giveUpAfter(SERVER_READY_PARENT_TIMEOUT_MS, NOT_IN_TIME);
-    },
   });
   await new Promise<void>((resolve, reject) => {
-    pendingStart = {
-      resolve,
-      reject,
-      timeout: giveUpAfter(SERVER_READY_PARENT_TIMEOUT_MS, NOT_IN_TIME),
-    };
+    const watchdog = watchStartup((reason, logLine) => {
+      log.warn(`[server] ${logLine}`);
+      if (update.timedOut(reason)) return;
+      settleStart(withServerOutput(reason, started.recentErrors()));
+    });
+    pendingStart = { resolve, reject, watchdog };
 
     started.on('message', (msg: unknown) => {
-      if (update.handle(msg) || !isChildMessage(msg, 'ready')) return;
+      // A big install boots for minutes, talking as it goes (`server-readiness.ts`).
+      const said = STARTUP_MESSAGES.find((type) => isChildMessage(msg, type));
+      if (said && pendingStart && child === started) {
+        const step = (msg as { step?: unknown }).step;
+        pendingStart.watchdog.heard(said, typeof step === 'string' ? step : undefined);
+      }
+      // The data update's messages, `migrating` and `migrated` among them, also
+      // drive its progress window and its log lines (`data-update/watch.ts`).
+      if (update.handle(msg) || said || !isChildMessage(msg, 'ready')) return;
       // The ready message carries this process's sharing-card key.
       rememberSharingCardKey(started, msg);
       settleStart(null);
@@ -358,7 +357,7 @@ export function sharingCardKeyForWindow(): string | null {
   return sharingCardKeyFor(child);
 }
 
-/** Is this a `{ type }` message from the child (`ready`, or a data update's)? */
+/** Is this a `{ type }` message from the child (`ready`, or a {@link StartupMessage})? */
 function isChildMessage(msg: unknown, type: string): boolean {
   return (
     typeof msg === 'object' &&

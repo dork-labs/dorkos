@@ -49,6 +49,7 @@ export function handBackWake(deps: HandBackWakeDeps): (handoff: LocalBrowserHand
           // message, sent to the chat they were helping.
           origin: { kind: 'interactive' },
           tier: 'owner',
+          // No ceiling on purpose: the person's own message, never one DorkOS starts (`ceilingForCarryOn`).
         },
       });
     } catch (error) {

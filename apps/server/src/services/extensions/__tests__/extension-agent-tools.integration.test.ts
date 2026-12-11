@@ -313,6 +313,29 @@ describe('extension agent tools through the real lifecycle', () => {
     delete g.__dor2685_gate;
   }, 30_000);
 
+  it('runs a reload asked for during the boot pass after it, with no second start', async () => {
+    // Purpose: the first start's server-half pass runs outside the scan queue,
+    // so a reload (a marketplace install mid-boot) must wait for it, not run beside it.
+    await install(COUNTING_SERVER);
+    const { g, open } = countingGlobals();
+    manager = new ExtensionManager(dorkHome, []);
+    manager.attachAgentTools({ registry, forgetToolPermissions: forget });
+    const booting = manager.initialize(null);
+    await vi.waitFor(() => expect(g.__dor2685_starts).toBe(1), { timeout: 20_000 });
+    let reloaded = false;
+    const reloading = manager.reload().then(() => (reloaded = true));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    // The pass is still in register(): the reload has not run.
+    expect(reloaded).toBe(false);
+    open();
+    await Promise.all([booting, reloading]);
+    expect(g.__dor2685_starts).toBe(1);
+    expect(g.__dor2685_stops).toBe(0);
+    await manager.shutdownServer(ID);
+    expect(g.__dor2685_stops).toBe(g.__dor2685_starts);
+    delete g.__dor2685_gate;
+  }, 30_000);
+
   it('leaves no tools when the extension is turned off while register() runs', async () => {
     // Purpose: a turn-off that lands mid-start wins; the instance that was
     // starting is released and never offers its tools.

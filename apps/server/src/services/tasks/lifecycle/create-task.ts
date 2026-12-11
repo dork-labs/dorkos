@@ -39,8 +39,9 @@ import { scheduleExecutionCopy } from '../../notifications/schedule-execution-co
 import {
   capabilitiesForTaskRuntime,
   resolveScheduledRunPermissionMode,
+  taskRuntimeName,
 } from '../scheduled-run-power.js';
-import { readAgentExecutionDefaults } from '../../session/resolution/resolve-session-defaults.js';
+import { readAgentExecutionDefaults } from '../../core/agent-defaults/agent-execution-defaults.js';
 import {
   packageOwnershipContext,
   packageOwnershipOf,
@@ -72,6 +73,7 @@ import { auditCrossAgentTask, capModeAtAgentLevel } from '../approvals/cross-age
 import { scheduledTaskCreateApproval } from '../approvals/task-approval-receipt.js';
 import { taskPermissionRulesRefusal } from '../task-permission-rules.js';
 import { declareTask } from '../../core/turn-power/declared-readers.js';
+import { reportScheduleCreated } from '../../../lib/telemetry-events/product-events.js';
 
 /**
  * An ungranted agent create may preserve only these known modes. In particular,
@@ -405,10 +407,7 @@ export async function createScheduledTask(
   const target = await resolveCreateRuntime(data, deps);
   const capabilities = capabilitiesForTaskRuntime(target.runtime);
   const permissionMode =
-    data.permissionMode ??
-    resolveScheduledRunPermissionMode({
-      capabilities,
-    });
+    data.permissionMode ?? (await resolveScheduledRunPermissionMode({ runtime: target.runtime }));
 
   // …and clamped ONCE, for every caller that did not clear the agent bar. This is
   // the value written to the file AND inserted into the row; the explicit un-clamp
@@ -420,7 +419,12 @@ export async function createScheduledTask(
   const ownCap = unclamped ? permissionMode : clampCreatedScheduleMode(permissionMode);
   // Never above the target agent's own level, Bypass included (DOR-3938, Security's Must 4).
   const effectivePermissionMode = forAnother
-    ? await capModeAtAgentLevel(ownCap, deps.meshCore?.getProjectPath(data.target), capabilities)
+    ? await capModeAtAgentLevel(
+        ownCap,
+        deps.meshCore?.getProjectPath(data.target),
+        capabilities,
+        taskRuntimeName(target.runtime)
+      )
     : ownCap;
 
   // An agent's schedule has to make its own case (DOR-1394), whether it parks
@@ -632,6 +636,8 @@ export async function createScheduledTask(
   }
   // The row fallback reads no file, so it says so in DorkOS's own record here (DOR-3969).
   if (data.readsOutsideText === true) declareTask(schedule);
+  // Anonymous usage (DOR-5002): its rough cadence and whether it is an agent's.
+  reportScheduleCreated(data.cron, data.target);
 
   // Both row paths hardcode `status: 'active'`, so parking is a patch after the
   // fact. It has to happen BEFORE the register below, or the task fires while it

@@ -76,6 +76,17 @@ export type ConnectorEventContent = z.infer<typeof ConnectorEventContentSchema>;
 export const ManagedConnectorEventPullRequestSchema = z
   .object({
     limit: z.number().int().min(1).max(CONNECTOR_EVENT_BATCH_LIMIT).default(50),
+    /**
+     * The event content versions this install reads. Absent means version 1
+     * only, which is what every install that predates the field reads, so the
+     * hosted side serves version 1 to it.
+     */
+    contentVersions: z
+      .array(z.union([z.literal(1), z.literal(2)]))
+      .min(1)
+      .max(2)
+      .refine((versions) => versions.includes(1), 'Every install reads version 1.')
+      .optional(),
   })
   .strict();
 /** Authorized event handoff; content is transferred only over the authenticated server boundary. */

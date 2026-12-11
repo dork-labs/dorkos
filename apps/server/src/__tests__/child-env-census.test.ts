@@ -130,7 +130,7 @@ describe('the child environment census', { timeout: 30_000 }, () => {
     );
     // Starts that build their env at the call. A drop means one moved off the
     // helper; a rise is a new helper-built start: update the count.
-    expect(helperBuilt).toBe(52);
+    expect(helperBuilt).toBe(55);
   });
 
   it('lists no start that inherits the whole process.env', () => {

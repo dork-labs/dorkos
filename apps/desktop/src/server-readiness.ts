@@ -1,21 +1,24 @@
 /**
- * The server child's wait for its own server, with data-update time left out.
+ * The server child's side of a start: pass on what the server says while it
+ * boots, and wait for it to answer.
  *
- * The server's pre-migration backup and its migrations can take minutes on a
- * big install. The server calls the hook {@link installMigrationPhaseHook}
- * leaves on a global as the update starts, as each step starts, every 5 s while
- * it runs, and when it ends or fails
- * (`apps/server/src/startup/steps/boot-upgrades/migration-phase.ts`), so the
- * clock pauses for the update and the parent hears each report as it happens.
- * The parent alone times the update (`MIGRATION_LIVENESS_MS`,
- * `MIGRATION_TIMEOUT_MS`).
+ * A big install keeps the server from opening its port for minutes, and its
+ * synchronous database work (opening it, the boot work after it) blocks this
+ * process's event loop meanwhile. So the parent judges the start
+ * (`main/startup-watchdog/`, and `main/data-update/watch.ts` for a data
+ * update), from what the server tells the hook {@link installBootHook} leaves
+ * on a global: a beat every few seconds
+ * (`apps/server/src/startup/boot-watch/boot-progress.ts`), and a data update's
+ * start, each step, a heartbeat every 5 s, and its end or failure
+ * (`migration-phase.ts` beside it). This process cannot judge a hang: no timer
+ * here fires while the loop is blocked.
  *
  * Dependency-free apart from `shared/` for the same reason as
  * `shared/boot-timeouts.ts`: this is bundled into the child's entry.
  *
  * @module server-readiness
  */
-import { SERVER_READY_TIMEOUT_MS } from './shared/boot-timeouts';
+import { STARTUP_TIMEOUT_MS } from './shared/boot-timeouts';
 import { serverOrigin } from './shared/server-address';
 
 /** Where the server finds the hook. Mirrors the server's own copy. */
@@ -23,64 +26,40 @@ export const MIGRATION_PHASE_HOOK = Symbol.for('dorkos.desktop.migrationPhase');
 
 /**
  * What the server tells the hook: a structural copy of its `MigrationPhaseEvent`.
- * `step` is 1-based and sent as each step starts; `total` counts the backup when
- * one is taken.
+ * A data update's `step` is 1-based and sent as each step starts; `total` counts
+ * the backup when one is taken.
  */
-type MigrationPhaseEvent =
+type BootEvent =
+  | { phase: 'alive'; step?: string }
   | { phase: 'start'; pending: number; total: number; firstBoot: boolean }
   | { phase: 'step'; step: number; total: number; name: string }
   | { phase: 'heartbeat'; elapsedMs: number }
   | { phase: 'end' }
   | { phase: 'failed'; step: number; total: number; error: string };
 
-/** Boot time with data updates taken out. */
-export interface MigrationClock {
-  /** A data update started. */
-  start(): void;
-  /** The data update ended. */
-  end(): void;
-  /** All time spent updating up to `now`, the current update included. */
-  totalMs(now: number): number;
-}
-
-/** Make a {@link MigrationClock} that has seen no update yet. */
-export function createMigrationClock(): MigrationClock {
-  let since: number | null = null;
-  let finishedMs = 0;
-  return {
-    start() {
-      if (since === null) since = Date.now();
-    },
-    end() {
-      if (since === null) return;
-      finishedMs += Date.now() - since;
-      since = null;
-    },
-    totalMs(now) {
-      return finishedMs + (since === null ? 0 : now - since);
-    },
-  };
-}
-
 /**
- * Leave the hook the server calls during its data update: it moves the clock
- * and forwards each event to the parent as the shell's message
- * (`migrating`, `migration-step`, `migration-heartbeat`, `migrated`,
- * `migration-failed`). Call before importing the server.
+ * Leave the hook the server calls while it boots: it passes each event on to
+ * the parent (`alive` as `booting`, with the last boot step it names; a data
+ * update's events as `migrating`, `migration-step`, `migration-heartbeat`,
+ * `migrated` and `migration-failed`). Call before importing the server.
  *
- * @param clock - The clock {@link waitForServer} reads.
  * @param send - How this process talks to its parent.
  * @param scope - Where the hook lives; `globalThis` by default.
  */
-export function installMigrationPhaseHook(
-  clock: MigrationClock,
+export function installBootHook(
   send: (msg: unknown) => void,
   scope: Record<symbol, unknown> = globalThis as Record<symbol, unknown>
 ): void {
-  scope[MIGRATION_PHASE_HOOK] = (event: MigrationPhaseEvent) => {
+  scope[MIGRATION_PHASE_HOOK] = (event: BootEvent) => {
     switch (event.phase) {
+      case 'alive':
+        send(
+          typeof event.step === 'string'
+            ? { type: 'booting', step: event.step }
+            : { type: 'booting' }
+        );
+        return;
       case 'start':
-        clock.start();
         // Arrives at once even if the event loop then blocks: on the
         // `child_process.fork` path, `process.send` writes to the IPC pipe
         // straight away (proved by `__tests__/migration-message-flush.test.ts`).
@@ -97,11 +76,9 @@ export function installMigrationPhaseHook(
         send({ type: 'migration-heartbeat', elapsedMs: event.elapsedMs });
         return;
       case 'end':
-        clock.end();
         send({ type: 'migrated' });
         return;
       case 'failed':
-        clock.end();
         send({
           type: 'migration-failed',
           step: event.step,
@@ -116,25 +93,16 @@ export function installMigrationPhaseHook(
 /**
  * Poll the health endpoint until the server is responding.
  *
- * The window rationale lives on {@link SERVER_READY_TIMEOUT_MS}; time spent in a
- * data update is left out of it.
+ * The window is the parent's overall cap ({@link STARTUP_TIMEOUT_MS}), counted
+ * from later, so the parent's clearer account of a slow start always comes
+ * first; it is a backstop, not the judge of a hang.
  *
  * @param port - The port the server listens on.
- * @param clock - The data-update clock the hook moves.
- * @param timeoutMs - The boot window, data updates excluded.
+ * @param timeoutMs - How long to keep polling.
  */
-export async function waitForServer(
-  port: number,
-  clock: MigrationClock,
-  timeoutMs = SERVER_READY_TIMEOUT_MS
-): Promise<void> {
+export async function waitForServer(port: number, timeoutMs = STARTUP_TIMEOUT_MS): Promise<void> {
   const startedAt = Date.now();
-  const updatingAtStart = clock.totalMs(startedAt);
-  for (;;) {
-    const now = Date.now();
-    if (now - startedAt - (clock.totalMs(now) - updatingAtStart) >= timeoutMs) {
-      throw new Error('Server did not become ready in time');
-    }
+  while (Date.now() - startedAt < timeoutMs) {
     try {
       const res = await fetch(`${serverOrigin(port)}/api/health`);
       if (res.ok) return;
@@ -143,4 +111,5 @@ export async function waitForServer(
     }
     await new Promise((r) => setTimeout(r, 100));
   }
+  throw new Error('Server did not become ready in time');
 }

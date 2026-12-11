@@ -43,7 +43,8 @@
 import path from 'node:path';
 import { agentPauses, agents, eq, type Db } from '@dorkos/db';
 import type { AuditActor, AuditSurface } from '@dorkos/shared/audit-schemas';
-import type { AgentRuntime, LiveSessionRef, MessageOpts } from '@dorkos/shared/agent-runtime';
+import type { AgentRuntime, LiveSessionRef } from '@dorkos/shared/agent-runtime';
+import type { PausedAgentRef, TurnAgentOpts } from '@dorkos/shared/verify-chat-agent';
 import {
   AGENT_PAUSE_REASON_MAX,
   AGENT_PAUSED_CODE,
@@ -57,6 +58,7 @@ import { UNIDENTIFIED_ACCOUNT_ID } from '../../record/audit/account-ids.js';
 import { logger } from '../../../lib/logger.js';
 import { recordPausedQueueActivity } from './paused-queue-activity.js';
 import { recordStopReceipt, recordStopRequest } from '../../runs/index.js';
+import { reportAgentPaused } from '../../../lib/telemetry-events/product-events.js';
 
 /**
  * Who paused an agent, as its pause row keeps them. The row keeps no key id,
@@ -68,18 +70,7 @@ function storedPauseActor(accountId: string, kind: string, name: string): AuditA
   return { accountId, kind: kind as Exclude<AuditActor['kind'], 'program'>, name };
 }
 
-/** An agent as a pause names it. */
-export interface PausedAgentRef {
-  /** Mesh id. */
-  id: string;
-  /** Display name, else name. */
-  name: string;
-  /** When its pause began, when it is paused: each pause is new news. */
-  pausedAt?: string;
-}
-
-/** The parts of a turn's options that say whose turn it is. */
-export type TurnAgentOpts = Pick<MessageOpts, 'cwd' | 'forAgent' | 'roomTurn'> | undefined;
+export type { PausedAgentRef, TurnAgentOpts };
 
 /**
  * How many sessions the hold remembers the agent of after their turn ended, so
@@ -388,6 +379,7 @@ export class AgentPauseService {
         change: [{ field: 'paused', before: false, after: true }],
         summary: `Paused ${agent.name} everywhere`,
       });
+      reportAgentPaused();
     }
     const stoppedSessions = await this.interruptTurnsOf(agentId);
     for (const sessionId of await this.endSessionsOf(agentId)) stoppedSessions.add(sessionId);

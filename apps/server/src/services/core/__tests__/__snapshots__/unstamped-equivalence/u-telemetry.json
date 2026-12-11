@@ -100,6 +100,9 @@
     "maxLogFiles": 14,
     "maxLogSizeKb": 500
   },
+  "marketplace": {
+    "updateNotices": "all"
+  },
   "mcp": {
     "apiKey": null,
     "enabled": true,
@@ -167,6 +170,12 @@
     "workingHours": null
   },
   "providers": {},
+  "publishing": {
+    "limits": {
+      "versionBytes": 1000000,
+      "versionFiles": 100
+    }
+  },
   "relay": {
     "dataDir": null,
     "enabled": true,
@@ -304,6 +313,9 @@
     "authtoken": null,
     "domain": null,
     "enabled": false
+  },
+  "turnUsage": {
+    "retentionMonths": 13
   },
   "ui": {
     "communityNavigation": {

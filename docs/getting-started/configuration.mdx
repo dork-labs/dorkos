@@ -217,6 +217,21 @@ How long the Activity feed keeps its history. The record behind it keeps every a
   }}
 />
 
+### Usage history
+
+How long DorkOS keeps its own record of what each agent turn used: tokens, cost, time and tool calls. The record stays on this computer and is never sent anywhere.
+
+<TypeTable
+  type={{
+    'turnUsage.retentionMonths': {
+      description:
+        'Months of usage history to keep, from 1 to 120. Older turns are removed when DorkOS starts and once a day after.',
+      type: 'number',
+      default: '13',
+    },
+  }}
+/>
+
 ### Company certificates
 
 Some company networks check all web traffic, and the Mac app can only reach the internet there if it trusts the company's own certificates. Pick the certificate file in **Settings → Server → Network**. The app then shows how many certificates it trusts from that file. A change applies the next time the app starts.
@@ -712,7 +727,7 @@ Changing it applies to the next message you send in each chat. Nothing you have 
 
 **How many agents can run at once is sized to your computer.** That is `runtimes.claudeCode.maxWarmProcesses`. Left empty, which is how it ships, DorkOS allows one per 2 GB of memory: never fewer than 12, never more than 32. A 48 GB machine gets 24. Set a number to pin it. When every one of them is busy, a new message does not fail: it waits for one to finish, and the chat or room says it is waiting. If nothing finishes for 45 minutes, it stops waiting and says why.
 
-**Chats your agents start on their own have a separate limit.** That is `runtimes.maxAgentChats`, and it ships at 8. It counts the chats an agent spins off, or sends a first message into, while their turn is running, on every runtime. When it is full, a chat an agent spins off is started anyway and waits for one to finish, then runs; the agent is told it is waiting. A message an agent sends into another agent's chat waits the same way, new chat or not, and the agent is told it is waiting. An agent's heartbeat check-in waits for a chat to finish too. If your computer has room for more, raise it with `dorkos config set runtimes.maxAgentChats 12`; the next chat an agent starts uses the new number. An agent cannot change this one itself.
+**Chats your agents start on their own have a separate limit.** That is `runtimes.maxAgentChats`, and it ships at 8. It counts the chats an agent spins off, or sends a first message into, while their turn is running, on every runtime. When it is full, a chat an agent spins off is started anyway and waits for one to finish, then runs; the agent is told it is waiting. A message an agent sends into another agent's chat waits the same way, new chat or not, and the agent is told it is waiting. An agent's heartbeat check-in waits for a chat to finish too. Scheduled runs count toward it too, but your own chats and room replies do not. If your computer has room for more, raise it in the Control Center (`⌘⇧L`, or `Ctrl+Shift+L`) under **Agent chats at once**, in Settings → Advanced → Tools, or with `dorkos config set runtimes.maxAgentChats 12`; the next chat an agent starts uses the new number. When a chat is waiting because this limit is full, its status line has a **Change limit** button that opens the Control Center at **Agent chats at once**. An agent can change it too, by its access level: lowering it never asks, and raising it asks you first unless you set **Change how many agent chats run at once** to Allowed for that agent under **DorkOS settings** on its Permissions page. An agent always says why it wants more, and you see the change in Activity. A chat that read words DorkOS can't vouch for can never raise it. Lowering it never stops a chat that is already running; new ones wait. The most anyone can set is 64. This is a different limit from **Chats at once** in Settings → Advanced → Room limits, which caps how many chats one agent works in at the same time.
 
 **What it costs is memory**: up to about a gigabyte per waiting agent. If your machine is tight on it, turn **Warm agents** off in the Control Center (`⌘⇧L`, or `Ctrl+Shift+L`) and every message goes back to starting its own agent. Nothing about what your agents may DO changes either way: the same program runs with the same permissions, and every action is checked the same way.
 
@@ -738,7 +753,7 @@ With `autonomy`, every new chat starts with the approval prompts turned off, so 
     },
     'runtimes.maxAgentChats': {
       description:
-        'How many chats your agents start on their own may run at once, on every runtime. Past it, an agent’s new chat waits until one finishes. Only you can change it.',
+        'How many chats your agents start on their own may run at once, on every runtime. Past it, an agent’s new chat waits until one finishes. Change it in the Control Center under Agent chats at once. An agent lowers it without asking, and raises it only as its permissions allow.',
       type: 'number (1–64)',
       default: '8',
     },
@@ -1463,7 +1478,7 @@ Tell DorkBot what kind of work you do, and every agent on this machine knows who
 
 ### Telemetry
 
-Today DorkOS sends us no usage data unless you turn it on. The builds we publish will change that ([what changes next](/docs/self-hosting/telemetry#coming-soon-new-defaults-for-the-builds-we-publish)). Three anonymous channels are available, all off by default today: a daily ping, marketplace install counts, and a few named feature-usage events (no prompts, code, paths, or chat content). DorkOS shows a first-run notice explaining them, and you can turn them on any time in the Privacy & Data settings tab or with `dorkos telemetry enable --channel <name>`. A bare `dorkos telemetry enable` turns on every channel it knows, crash reports included. `DO_NOT_TRACK=1` keeps every channel off no matter what the settings say. Crash reports, AI run summaries (`telemetry.aiMetadata`), and linking analytics to your account (`telemetry.linkAnalyticsToAccount`) are separate choices today, and each stays off until you turn it on. On the builds we publish, the account link will change: see [what changes next](/docs/self-hosting/telemetry#coming-soon-new-defaults-for-the-builds-we-publish). See the full [telemetry contract](/docs/self-hosting/telemetry) for the exact payload.
+Three anonymous channels are available: a daily ping, marketplace install counts, and a few named feature-usage events (no prompts, code, paths, or chat content). The builds we publish turn them on by default, after a first-run notice or card tells you; in the EU, EEA, UK and Switzerland, or when DorkOS can't tell where you are, nothing is sent until you choose ([what each build does](/docs/self-hosting/telemetry#what-each-build-does)). Builds from source keep them off. The `false` defaults below are what is stored; the build's default applies only until you answer. Turn them on or off any time in the Privacy & Data settings tab or with `dorkos telemetry enable --channel <name>` and `dorkos telemetry disable`. A bare `dorkos telemetry enable` turns on every channel it knows, crash reports included. `DO_NOT_TRACK=1` keeps every channel off no matter what the settings say. Crash reports and AI run summaries (`telemetry.aiMetadata`) are separate choices, and each stays off until you turn it on. Linking analytics to your account (`telemetry.linkAnalyticsToAccount`) follows feature-usage events on the builds we publish, and is off until you turn it on on a build from source. See the full [telemetry contract](/docs/self-hosting/telemetry) for the exact payload.
 
 <TypeTable
   type={{
@@ -1475,19 +1490,19 @@ Today DorkOS sends us no usage data unless you turn it on. The builds we publish
     },
     'telemetry.heartbeat': {
       description:
-        'Send an anonymous daily ping to dorkos.ai (version, OS, configured runtimes, and rough counts). Never prompts, code, paths, or session content. Opt-in; a first-run notice is shown before anything sends.',
+        'Send an anonymous daily ping to dorkos.ai (version, OS, configured runtimes, and rough counts). Never prompts, code, paths, or session content. On by default on the builds we publish, off on builds from source; a first-run notice is shown before anything sends.',
       type: 'boolean',
       default: 'false',
     },
     'telemetry.install': {
       description:
-        'Send anonymous marketplace install counts to dorkos.ai. Opt-in; a first-run notice is shown before anything sends.',
+        'Send anonymous marketplace install counts to dorkos.ai. On by default on the builds we publish, off on builds from source; a first-run notice is shown before anything sends.',
       type: 'boolean',
       default: 'false',
     },
     'telemetry.usage': {
       description:
-        'Send a few named, anonymous feature-usage events to dorkos.ai, which passes them to PostHog. Opt-in; a first-run notice is shown before anything sends.',
+        'Send a few named, anonymous feature-usage events to dorkos.ai, which passes them to PostHog. On by default on the builds we publish, off on builds from source; a first-run notice is shown before anything sends.',
       type: 'boolean',
       default: 'false',
     },
@@ -1499,7 +1514,7 @@ Today DorkOS sends us no usage data unless you turn it on. The builds we publish
     },
     'telemetry.linkAnalyticsToAccount': {
       description:
-        "When you link this computer to a DorkOS account, also tie this install's usage data to that account. Takes effect at the next link. Today a separate opt-in, set by the checkbox in the account-link flow. New installs store no value, which counts as no today; false is always a no.",
+        "When you link this computer to a DorkOS account, also tie this install's usage data to that account. Takes effect at the next link. With no value stored, it follows `telemetry.usage` on the builds we publish and is a no on builds from source; set it with the checkbox in the account-link flow. False is always a no.",
       type: 'boolean',
       default: 'none',
     },
@@ -1517,7 +1532,7 @@ Today DorkOS sends us no usage data unless you turn it on. The builds we publish
     },
     'telemetry.channelNotice': {
       description:
-        'A record that DorkOS showed the sharing notice for the builds it publishes, or null. DorkOS writes it itself; you cannot set it. It does nothing today.',
+        'A record that DorkOS showed the sharing notice for the builds it publishes, or null. DorkOS writes it itself; you cannot set it. On those builds, until you answer, it stands in for your answer outside the EU, EEA, UK and Switzerland, where the region is known.',
       type: 'object | null',
       default: 'null',
     },

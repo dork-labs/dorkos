@@ -21,7 +21,7 @@
   - follow-up E's upload half (queue shards upload `vitest-shard-report-N`), I, O and P; H moved to phase 2;
   - the adversarial review's fixes (Plumb): truncated days stay incomplete and are re-fetched; `latest.json` never moves back; PR timelines paged to the end; a per-clone export heartbeat; signal traps in the time-wrap; per-event gate samples and `@merge_group`/`@pull_request` metric qualifiers; the SessionStart line as `.mjs` behind a timeout; bypass-actor checks on the safeguards; rotation that keeps racing appends;
   - merge-tail's measured cadence (every 2-3 h, not 10 min) in the watcher, the PR skill, AGENTS.md and the guide, and the proposal 260919-204500 (event-driven merge-tail);
-  - docs: `contributing/ci.md` "Observing", the rule, the stewarding and creating-pull-requests skills, the plan's §4.4, ledger entry `260919-193814`.
+  - docs: `contributing/ci-steward.md` "Observing", the rule, the stewarding and creating-pull-requests skills, the plan's §4.4, ledger entry `260919-193814`.
 - **Phase 1b onward: not started.**
 
 ## 2. Tracking

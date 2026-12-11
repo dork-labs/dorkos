@@ -14,7 +14,7 @@ import type { PermissionAreaId, PermissionPreset, PermissionState } from './perm
 
 /** One preset: a state for every area, and the trust stop it sets for files. */
 export interface PermissionPresetTable {
-  /** A state for each of the thirteen state areas. */
+  /** A state for each of the fourteen state areas. */
   readonly areas: Readonly<Record<PermissionAreaId, PermissionState>>;
   /** Action-level entries that beat the area entry. */
   readonly actions: Readonly<Record<string, PermissionState>>;
@@ -37,6 +37,7 @@ const CAREFUL: PermissionPresetTable = Object.freeze({
     extensions: 'ask',
     own_chat: 'allowed',
     todos: 'allowed',
+    pages: 'ask',
     settings: 'ask',
     safety: 'ask',
     permissions: 'ask',
@@ -61,6 +62,7 @@ const BALANCED: PermissionPresetTable = Object.freeze({
     extensions: 'allowed',
     own_chat: 'allowed',
     todos: 'allowed',
+    pages: 'ask',
     settings: 'ask',
     safety: 'ask',
     permissions: 'ask',
@@ -86,6 +88,7 @@ const FULL: PermissionPresetTable = Object.freeze({
     extensions: 'allowed',
     own_chat: 'allowed',
     todos: 'allowed',
+    pages: 'allowed',
     settings: 'ask',
     safety: 'ask',
     permissions: 'ask',
@@ -114,6 +117,7 @@ const TRUSTED: PermissionPresetTable = Object.freeze({
     extensions: 'allowed',
     own_chat: 'allowed',
     todos: 'allowed',
+    pages: 'allowed',
     settings: 'allowed',
     safety: 'ask',
     permissions: 'allowed',

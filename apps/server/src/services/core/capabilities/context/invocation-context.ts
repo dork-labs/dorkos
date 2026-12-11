@@ -229,6 +229,12 @@ export interface CapabilityInvocationContext {
   connectorAgentId?: string;
   /** Server-known connector entry surface used only for immutable usage attribution. */
   connectorSurface?: 'mcp' | 'rest' | 'cli';
+  /**
+   * Server-set, never part of an input: the door an agent's call came through when it was not
+   * its MCP tools, for the audit row's surface. Only the agent-shell connector capabilities set
+   * it, on the call they make for the agent (DOR-5645).
+   */
+  auditSurface?: 'flow-cli';
 }
 
 /** Live domain authorization resolved between parsing and tier approval. */
@@ -381,4 +387,6 @@ export interface CapabilityHandlerContext {
   connectorAgentId?: string;
   /** Server-known connector entry surface used only for immutable usage attribution. */
   connectorSurface?: 'mcp' | 'rest' | 'cli';
+  /** See {@link CapabilityInvocationContext.auditSurface}. */
+  auditSurface?: 'flow-cli';
 }

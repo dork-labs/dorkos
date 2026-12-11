@@ -206,7 +206,9 @@ export function readRelayPin(dorkHome: string = resolveDorkHome()): RelayPin | n
 
 /**
  * Save the pin. Only the owner's own turn-on at this computer may call this
- * (B3); nothing reachable over the relay, a tunnel or Cloud does.
+ * (B3), and the re-key after the pinned hub signed everyone out, which
+ * changes only the relay secret (`dialer/relay-rekey.ts`); nothing reachable over
+ * the relay, a tunnel or Cloud does.
  *
  * @param pin - The pin to keep.
  * @param dorkHome - The data folder; defaults to the live one.

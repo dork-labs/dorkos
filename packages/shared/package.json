@@ -181,6 +181,10 @@
       "types": "./src/program-schemas.ts",
       "default": "./dist/program-schemas.js"
     },
+    "./publishing-schemas": {
+      "types": "./src/publishing-schemas.ts",
+      "default": "./dist/publishing-schemas.js"
+    },
     "./space-computers": {
       "types": "./src/space-computers.ts",
       "default": "./dist/space-computers.js"
@@ -209,6 +213,10 @@
       "types": "./src/telemetry-events.ts",
       "default": "./dist/telemetry-events.js"
     },
+    "./telemetry-product-events": {
+      "types": "./src/telemetry-product-events.ts",
+      "default": "./dist/telemetry-product-events.js"
+    },
     "./telemetry-payloads": {
       "types": "./src/telemetry-payloads.ts",
       "default": "./dist/telemetry-payloads.js"
@@ -220,6 +228,10 @@
     "./telemetry-registry": {
       "types": "./src/telemetry-registry.ts",
       "default": "./dist/telemetry-registry.js"
+    },
+    "./telemetry-snapshot": {
+      "types": "./src/telemetry-snapshot.ts",
+      "default": "./dist/telemetry-snapshot.js"
     },
     "./heartbeat-telemetry": {
       "types": "./src/heartbeat-telemetry.ts",
@@ -553,6 +565,10 @@
       "types": "./src/wire/limits.ts",
       "default": "./dist/wire/limits.js"
     },
+    "./wire/rekey": {
+      "types": "./src/wire/rekey.ts",
+      "default": "./dist/wire/rekey.js"
+    },
     "./wire/status": {
       "types": "./src/wire/status.ts",
       "default": "./dist/wire/status.js"
@@ -600,6 +616,18 @@
     "./turn-hand-over": {
       "types": "./src/turn-hand-over.ts",
       "default": "./dist/turn-hand-over.js"
+    },
+    "./agent-execution-defaults": {
+      "types": "./src/agent-execution-defaults.ts",
+      "default": "./dist/agent-execution-defaults.js"
+    },
+    "./verify-chat-agent": {
+      "types": "./src/verify-chat-agent.ts",
+      "default": "./dist/verify-chat-agent.js"
+    },
+    "./turn-launch-facts": {
+      "types": "./src/turn-launch-facts.ts",
+      "default": "./dist/turn-launch-facts.js"
     },
     "./room-session-copy": {
       "types": "./src/room-session-copy.ts",
@@ -915,6 +943,7 @@
     "@dork-labs/cloud-api": "workspace:*",
     "@dork-labs/connector-providers": "workspace:*",
     "ajv": "^8.20.0",
+    "semver": "^7.8.5",
     "tldts": "7.0.28",
     "zod": "^4.6.6"
   },
@@ -924,6 +953,7 @@
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/node": "^24",
+    "@types/semver": "^7.8.0",
     "@vitest/coverage-v8": "^4.1.11",
     "vitest": "^4.1.11"
   }

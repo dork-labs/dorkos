@@ -458,7 +458,7 @@ const externalToolNames = Object.keys(
 // The top-level CLI verbs `dorkos` recognizes (packages/cli/src/cli.ts operator
 // interception). No capability declares a `cli` surface yet, so this coverage
 // check is future-proofing; keep it in lock-step with cli.ts if that changes.
-const CLI_VERBS = ['agent', 'task', 'activity', 'capabilities', 'call', 'version'];
+const CLI_VERBS = ['agent', 'task', 'page', 'activity', 'capabilities', 'call', 'version'];
 
 // ── Destructive-gate probes: the three real adapter paths ──────────────────
 const { createCapabilitiesInvokeRoutes } =

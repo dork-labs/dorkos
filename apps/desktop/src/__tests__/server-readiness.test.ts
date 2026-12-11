@@ -1,36 +1,30 @@
 /**
- * The child's own boot window leaves data-update time out, and the hook it
- * leaves is the one the server calls. Only the network (`fetch`) and the clock
- * are faked.
+ * The child passes on what the server says while it boots, under the symbol the
+ * server uses, and its own wait outlasts a slow start. Only the network
+ * (`fetch`) and the clock are faked.
  */
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SERVER_READY_TIMEOUT_MS } from '../shared/boot-timeouts';
-import {
-  createMigrationClock,
-  installMigrationPhaseHook,
-  waitForServer,
-} from '../server-readiness';
+import { installBootHook, waitForServer } from '../server-readiness';
 
 const MADE_UP_PORT = 45_999;
 
 /** The hook as the server sees it, plus what it sent the parent. */
 function hooked() {
-  const clock = createMigrationClock();
   const sent: unknown[] = [];
   const scope: Record<symbol, unknown> = {};
-  installMigrationPhaseHook(clock, (msg) => sent.push(msg), scope);
+  installBootHook((msg) => sent.push(msg), scope);
   const hook = scope[Symbol.for('dorkos.desktop.migrationPhase')] as (
     event: Record<string, unknown>
   ) => void;
-  return { clock, sent, hook };
+  return { sent, scope, hook };
 }
 
 beforeEach(() => {
   vi.useFakeTimers();
-  // The server never answers in these tests.
+  // The server never answers in these tests until one says so.
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('connection refused')));
 });
 
@@ -39,25 +33,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('waitForServer', () => {
-  it('leaves a ten-minute data update out of the boot window', async () => {
-    const { clock, sent, hook } = hooked();
-    const waiting = waitForServer(MADE_UP_PORT, clock);
-    const outcome = waiting.then(
-      () => 'ready',
-      (err: Error) => err.message
-    );
+describe('installBootHook', () => {
+  it('passes each boot event on to the parent', () => {
+    const { sent, hook } = hooked();
 
+    hook({ phase: 'alive' });
+    hook({ phase: 'alive', step: 'database opened' });
     hook({ phase: 'start', pending: 2, total: 3, firstBoot: false });
-    await vi.advanceTimersByTimeAsync(10 * 60_000);
     hook({ phase: 'end' });
-    expect(sent).toEqual([{ type: 'migrating', total: 3, firstBoot: false }, { type: 'migrated' }]);
 
-    // Still inside the boot window: the update did not use it up.
-    await vi.advanceTimersByTimeAsync(SERVER_READY_TIMEOUT_MS - 5_000);
-    vi.mocked(fetch).mockResolvedValue({ ok: true } as Response);
-    await vi.advanceTimersByTimeAsync(200);
-    expect(await outcome).toBe('ready');
+    expect(sent).toEqual([
+      { type: 'booting' },
+      { type: 'booting', step: 'database opened' },
+      { type: 'migrating', total: 3, firstBoot: false },
+      { type: 'migrated' },
+    ]);
   });
 
   it("forwards each step, heartbeat and failure as the shell's message", () => {
@@ -84,8 +74,8 @@ describe('waitForServer', () => {
     expect(sent).toEqual([{ type: 'migrating', total: 244, firstBoot: true }]);
   });
 
-  it('is reached by the server under the same symbol, and forwards its real update', async () => {
-    // The server's real caller, its real worker, over a real database two
+  it('is reached by the server under the same symbol, and forwards its real boot and update', async () => {
+    // The server's real callers, its real worker, over a real database two
     // migrations behind. Imported by path, like `server-entry-shutdown.test.ts`,
     // so desktop's tsc does not trace the server.
     vi.useRealTimers();
@@ -96,7 +86,13 @@ describe('waitForServer', () => {
         backupsDir: string;
         scope: Record<symbol, unknown>;
       }) => Promise<void>;
-    }>('../../../server/src/startup/steps/boot-upgrades/migration-phase.ts');
+    }>('../../../server/src/startup/boot-watch/migration-phase.ts');
+    const { createBootProgress } = await vi.importActual<{
+      createBootProgress: (options: {
+        scope: Record<symbol, unknown>;
+        log: (line: string) => void;
+      }) => { start(): void; ready(): void };
+    }>('../../../server/src/startup/boot-watch/boot-progress.ts');
     const { createDb, runMigrations, migrationsFolder } = await vi.importActual<{
       createDb: (file: string) => { $client: { close(): void } };
       runMigrations: (db: unknown, folder: string) => void;
@@ -113,24 +109,43 @@ describe('waitForServer', () => {
       const dbPath = path.join(home, 'dork.db');
       const db = createDb(dbPath);
       runMigrations(db, older);
-      const clock = createMigrationClock();
-      const sent: Array<{ type: string }> = [];
-      const scope: Record<symbol, unknown> = {};
-      installMigrationPhaseHook(clock, (msg) => sent.push(msg as { type: string }), scope);
+      const { sent, scope } = hooked();
+      const boot = createBootProgress({ scope, log: () => undefined });
 
+      boot.start();
       await server.updateDataOnBoot({ db, dbPath, backupsDir: path.join(home, 'backups'), scope });
+      boot.ready();
       db.$client.close();
 
-      expect(sent.filter((msg) => msg.type !== 'migration-heartbeat')).toEqual([
+      const said = sent as Array<{ type: string }>;
+      expect(said[0]).toEqual({ type: 'booting', step: 'start' });
+      expect(said.at(-1)).toMatchObject({ type: 'booting' });
+      expect(
+        said.filter((msg) => msg.type !== 'migration-heartbeat' && msg.type !== 'booting')
+      ).toEqual([
         { type: 'migrating', total: 3, firstBoot: false },
         { type: 'migration-step', step: 1, total: 3 },
         { type: 'migration-step', step: 2, total: 3 },
         { type: 'migration-step', step: 3, total: 3 },
         { type: 'migrated' },
       ]);
-      expect(clock.totalMs(Date.now())).toBeGreaterThan(0);
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
+  });
+});
+
+describe('waitForServer', () => {
+  it('keeps waiting through a 25-minute start', async () => {
+    const outcome = waitForServer(MADE_UP_PORT).then(
+      () => 'ready',
+      (err: Error) => err.message
+    );
+
+    await vi.advanceTimersByTimeAsync(25 * 60_000);
+    vi.mocked(fetch).mockResolvedValue({ ok: true } as Response);
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(await outcome).toBe('ready');
   });
 });

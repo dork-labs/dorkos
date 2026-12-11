@@ -44,7 +44,10 @@ import {
   installedExtensionKey,
   installedExtensionRows,
 } from '../listing/extension-list-pages.js';
-import { extensionPersonDepsOf } from './extension-person-capabilities.js';
+import {
+  extensionPersonDepsOf,
+  readyExtensionPersonDeps,
+} from './extension-person-capabilities.js';
 import {
   followFolderCapability,
   rescanExtensionsCapability,
@@ -91,7 +94,7 @@ export const listExtensionsCapability = defineCapability({
   output: ExtensionListPageSchema,
   surfaces: { http: { method: 'get', path: '/api/extensions' } },
   invoke: async (deps, query) => {
-    const { manager } = extensionPersonDepsOf(deps);
+    const { manager } = await readyExtensionPersonDeps(deps);
     // A cursor this list did not give is refused before the list is read.
     assertPageCursor('extensions', query.cursor, invalidCursor);
     // Found order, which is the order the Settings page always showed.
@@ -125,7 +128,7 @@ export const listApprovalSetsCapability = defineCapability({
   output: ExtensionApprovalSetsPageSchema,
   surfaces: { http: { method: 'get', path: '/api/extensions/approval-sets' } },
   invoke: async (deps, query) => {
-    const { manager } = extensionPersonDepsOf(deps);
+    const { manager } = await readyExtensionPersonDeps(deps);
     assertPageCursor('approval-sets', query.cursor, invalidCursor);
     const sets = await readOrRefuse(
       'EXTENSION_SETS_FAILED',

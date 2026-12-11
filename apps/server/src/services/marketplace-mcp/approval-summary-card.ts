@@ -43,6 +43,7 @@ import {
   whenProgramsStart,
 } from './update-approval-detail.js';
 import { extensionDeclarationLines } from '../marketplace/preview/extension-disclosure.js';
+import { libraryRow, unchangedLibrariesLine, updateLibraryRows } from './npm-library-lines.js';
 
 /** What a confirmation request carries that the summary reads. */
 export interface SummarySource {
@@ -115,9 +116,7 @@ function installOnlyRows(preview: PermissionPreview): MarketplaceRisk[] {
     ...preview.secrets.map((s) =>
       row('secret', `Asks for the secret ${whole(s.key)} (${s.required ? 'required' : 'optional'})`)
     ),
-    ...preview.npmDependencies.map((dep) =>
-      row('dependency', `Downloads the npm library ${whole(dep.name)} ${whole(dep.range)}`)
-    ),
+    ...preview.npmDependencies.map((dep) => libraryRow(dep, 'new')),
   ];
 }
 
@@ -125,11 +124,18 @@ function installOnlyRows(preview: PermissionPreview): MarketplaceRisk[] {
 function packageSummary(
   base: Omit<MarketplacePackageSummary, 'risks' | 'power' | 'unchangedCount'>,
   rows: MarketplaceRisk[],
-  unchangedCount: number
+  unchangedCount: number,
+  unchangedLibraryCount = 0
 ): MarketplacePackageSummary {
   const risks = sortRows(rows);
   const power = risks.some((risk) => risk.change !== 'removed') ? 'adds' : 'none';
-  return { ...base, power, risks, unchangedCount };
+  return {
+    ...base,
+    power,
+    risks,
+    unchangedCount,
+    ...(unchangedLibraryCount > 0 && { unchangedLibraryCount }),
+  };
 }
 
 /** The summary of an install, every row New. */
@@ -145,7 +151,7 @@ function installSummary(req: SummarySource): MarketplacePackageSummary {
   return packageSummary(
     {
       name: req.packageName,
-      where: `${req.packageType ?? 'package'}, ${req.projectPath ? `installed in ${whole(req.projectPath)}` : 'installed globally'}`,
+      where: `${req.packageType ?? 'package'}, ${req.projectPath ? `installed in ${whole(req.projectPath)}` : 'for all agents'}`,
       toVersion: req.origin?.version ?? 'not stated',
     },
     [...extensionRows(preview.extensions, 'new'), ...installOnlyRows(preview), ...rows],
@@ -165,6 +171,12 @@ function updateSummary(update: ApprovableUpdate): MarketplacePackageSummary {
     baseline,
     whenProgramsStart(update)
   );
+  // Libraries are shown and counted, never bound here: the content hash
+  // binds the new package.json (DOR-2393).
+  const libraries = updateLibraryRows(
+    update.npmDependencies ?? [],
+    update.installedNpmDependencies
+  );
   const note = packageWaitNote(update);
   return packageSummary(
     {
@@ -178,8 +190,10 @@ function updateSummary(update: ApprovableUpdate): MarketplacePackageSummary {
     [
       ...extensionRows(update.extensions, baseline ? 'broader' : 'new', perAppWaitNote(update)),
       ...rows,
+      ...libraries.rows,
     ],
-    unchangedCount
+    unchangedCount,
+    libraries.unchangedCount
   );
 }
 
@@ -207,6 +221,9 @@ export function summaryDetail(summary: MarketplaceApprovalSummary): string {
     ),
     ...(pkg.unchangedCount > 0
       ? [`  ${pkg.unchangedCount} things it already runs stay the same`]
+      : []),
+    ...(pkg.unchangedLibraryCount
+      ? [`  ${unchangedLibrariesLine(pkg.unchangedLibraryCount)}`]
       : []),
   ]);
   const room = APPROVAL_DETAIL_MAX_LENGTH - footer(blocks.length).length - 1;

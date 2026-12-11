@@ -36,6 +36,10 @@ const FORBIDDEN_LOG_LINES: ReadonlyArray<{ pattern: string; why: string }> = [
  * symbol, the entry installs it before the server migrates, and the message
  * crosses the real UtilityProcess channel. Without it, a long update on a big
  * install kills the server at every launch.
+ *
+ * The server's own `[Boot] ready in` line (`boot-progress.ts`) proves its boot
+ * beat ran in the bundle and stopped once listening. It reaches this output as the
+ * server's forbidden lines above do, through the shell's `[server:stdout]` log.
  */
 const REQUIRED_LOG_LINES: ReadonlyArray<{ pattern: string; why: string }> = [
   {
@@ -45,6 +49,10 @@ const REQUIRED_LOG_LINES: ReadonlyArray<{ pattern: string; why: string }> = [
   {
     pattern: '[server] Data update finished.',
     why: "the shell never heard the server's data update end",
+  },
+  {
+    pattern: '[Boot] ready in ',
+    why: 'the server never said how its start went, so its boot beat may not have run',
   },
 ];
 

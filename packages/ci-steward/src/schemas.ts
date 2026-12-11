@@ -332,6 +332,10 @@ export const ConfigSchema = z
         heavy_second_max_load: z.number().int().positive(),
         /** ...and only while at least this many GB of disk are free. */
         heavy_second_disk_min_gb: z.number().int().nonnegative(),
+        /** Any heavy job refuses with exit 75 under this many GB of free disk; never the commit gate. */
+        heavy_disk_floor_gb: z.number().int().nonnegative(),
+        /** ...and runs with a warning naming the top growers under this many GB. */
+        heavy_disk_alert_gb: z.number().int().nonnegative(),
       })
       .strict(),
   })

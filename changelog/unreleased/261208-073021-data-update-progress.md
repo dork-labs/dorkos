@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(server): show progress while DorkOS updates its data'
+  - 'feat(desktop): show a progress window while DorkOS updates its data'
 ---
 
 ### Added

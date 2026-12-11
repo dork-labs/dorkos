@@ -15,8 +15,8 @@ import path from 'path';
 import { ConnectorAuthorityCleanupService } from '../../services/connectors/authority-cleanup-service.js';
 import { randomUUID } from 'node:crypto';
 import { SessionConnectorAttachmentStore } from '../../services/connectors/attachment-store.js';
-import { takeDailySnapshot } from '@dorkos/db';
 import { logError, logger } from '../../lib/logger.js';
+import { bootProgress } from '../boot-watch/boot-progress.js';
 import { watchSessionStreamHealth } from '../../services/core/streams/session-stream-watch.js';
 import {
   SessionEventStore,
@@ -63,10 +63,8 @@ import {
 } from '../../services/extensions/person-record/person-record.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { chatFolderById } from '../../services/core/agent-identity/session-agent.js';
-import {
-  ceilingForContinuation,
-  setContinuationHoldDb,
-} from '../../services/core/turn-power/continuation-hold.js';
+import { setContinuationHoldDb } from '../../services/core/turn-power/continuation-hold.js';
+import { ceilingForCarryOn } from '../../services/core/turn-power/carry-on-ceiling.js';
 import { setOutsideWordsDb } from '../../services/core/turn-power/outside-words.js';
 import {
   createChatRiseFacts,
@@ -129,6 +127,8 @@ import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
 import { localExtensionSource } from '../computers/extension-starts.js';
 import { currentServerRole } from '../../lib/server-role.js';
 import { requireRecordSink } from '../../services/session/turn-port/index.js';
+import { setDorkosToolTest } from '../../services/session/turn-port/usage/run-usage.js';
+import { isDorkosTool } from '../../services/record/audit/record-tool-use.js';
 import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
 import { setStoredUsageLimitReader } from '../../services/rooms/notices/usage-limit.js';
 import { exposeDesktopCardKeyMint } from '../../services/telemetry/desktop-card-key.js';
@@ -137,8 +137,6 @@ import { exposeDesktopCardKeyMint } from '../../services/telemetry/desktop-card-
 export interface WireCoreStoresInput {
   dorkHome: ClaimDataDirectoryResult['dorkHome'];
   db: OpenConfigAndDatabaseResult['db'];
-  firstBoot: OpenConfigAndDatabaseResult['firstBoot'];
-  backupsDir: OpenConfigAndDatabaseResult['backupsDir'];
 }
 
 /**
@@ -148,7 +146,7 @@ export interface WireCoreStoresInput {
  * @param built - What the steps before this one built.
  */
 export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInput) {
-  const { dorkHome, db, firstBoot, backupsDir } = built;
+  const { dorkHome, db } = built;
   // Construct canonical connector identity and attachment services before Mesh
   // can reconcile any agent away. The unregister callback is installed as soon
   // as MeshCore exists below, before its first startup pass. Provider bootstrap
@@ -173,16 +171,6 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   const connectorAuthorityCleanup = new ConnectorAuthorityCleanupService({ db });
   const connectorBootEpoch = randomUUID();
   const sessionConnectorAttachmentStore = new SessionConnectorAttachmentStore(db);
-
-  // The daily safety net, under everything a migration cannot see coming. Once
-  // per UTC day, here and again on the timer started after listen() so a server
-  // left running for a week still takes one. A failure here is logged and
-  // survived: unlike the pre-migration snapshot, nothing irreversible follows it.
-  //
-  // Skipped on a first boot so a brand-new install is not handed a `backups`
-  // folder holding a copy of an empty database. The hourly tick picks the day up
-  // later, by which time there may be something in it worth copying.
-  if (!firstBoot) void takeDailySnapshot(db, backupsDir, logger);
 
   // Durable session-event store for LOG-BACKED runtimes (codex/opencode/
   // test-mode), injected once here so their completed-turn history survives a
@@ -230,6 +218,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     move: continueOnRuntime,
     links: (chatId) => chatLinkLines(chatId, accountMoveInto),
   });
+  // The turn usage meter counts DorkOS's own tools as the audit trail tells them (DOR-5015).
+  setDorkosToolTest(isDorkosTool);
   const runs = installRunRecord(db, {
     epoch: ulid(),
     extensionStarts: localExtensionSource(db),
@@ -254,11 +244,12 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     onResumed: (listener) => agentPause()?.onResumed(listener) ?? (() => {}),
     // What recovery reads after a restart (spec §7.2, §7.3): each runtime's own
     // declaration, never an assumption about one, and the bound a turn that
-    // picks a chat up on its own carries (DOR-3037).
+    // picks a chat up on its own carries: the chat's hold (DOR-3037) and the
+    // limit of a teammate whose room turn started its chain.
     recovery: {
       capabilitiesOf: (type) =>
         runtimeRegistry.has(type) ? runtimeRegistry.get(type).getCapabilities() : undefined,
-      ceilingOf: (sessionId) => ceilingForContinuation(sessionId).permissionCeiling,
+      ceilingOf: (sessionId) => ceilingForCarryOn(sessionId).permissionCeiling,
       cwdOf: (sessionId) => knownChatCwd(db, sessionId),
       // A room turn that already answered is history after a restart, never carried on.
       chainAnswered: (chainId) => new RoomTurnAnswers(db).answered(chainId),
@@ -497,6 +488,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // runtime registers, so the hold at the runtime seam sees a pause that
   // outlived a restart from the first turn on.
   const agentPauses = wireAgentPause(db, () => refs.schedulerService);
+  bootProgress.mark('core stores wired');
   return {
     connectorInstallationId,
     connectorOwner,

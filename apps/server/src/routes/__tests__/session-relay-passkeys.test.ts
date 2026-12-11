@@ -308,7 +308,7 @@ describe('POST /api/session-relay/passkeys/options', () => {
   });
 
   it.each<[string, { user?: RequestUser; ingress?: IngressKind }]>([
-    ['Wi-Fi', { user: OWNER_COOKIE, ingress: 'lan' }],
+    ['network', { user: OWNER_COOKIE, ingress: 'lan' }],
     // A passkey strengthens a sign-in: added only at this computer, even when encrypted (DOR-3172).
     ['a tunnel', { user: OWNER_COOKIE, ingress: 'own-tunnel' }],
     ['managed remote access', { user: OWNER_COOKIE, ingress: 'managed' }],
@@ -814,7 +814,7 @@ describe('GET /relay-passkey', () => {
   });
 
   it.each<[string, IngressKind]>([
-    ['Wi-Fi', 'lan'],
+    ['network', 'lan'],
     ['a tunnel', 'own-tunnel'],
   ])('is refused from %s', async (_, ingress) => {
     for (const pathname of ['/relay-passkey', '/relay-passkey.js']) {

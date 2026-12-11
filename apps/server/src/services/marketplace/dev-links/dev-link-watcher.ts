@@ -704,6 +704,7 @@ export class DevLinkWatcher {
       }
       return byDir;
     };
+    await extensions?.ready?.();
     let known = carried();
     const plan = classifyDevLinkChanges(changes, new Set(known.keys()), watched.declared);
     const actions = new Set<DevLinkReloadAction>();

@@ -420,8 +420,8 @@ export const RuntimesConfigSchema = z
      * How many chats nobody typed into (an agent's spin-off, an automatic
      * carry-over) may have a turn running at once, on every runtime (DOR-3413).
      * Ships at 8, the number that kept the 2026-09-25 drain from taking the
-     * machine down (spec `claude-account-fleet` D5). A launch past it is refused,
-     * not queued. Read at each launch, so a change applies to the next one.
+     * machine down (spec `claude-account-fleet` D5). A launch past it waits for a
+     * slot. A person sets it in the Control Center ("Agent chats at once").
      */
     maxAgentChats: z.number().int().min(1).max(64).default(8),
     /**

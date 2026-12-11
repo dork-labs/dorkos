@@ -322,6 +322,8 @@ asarUnpack:
   # The shell guard's child (DOR-3300) is forked the same way, on the same binary.
   - 'dist/server/shell-guard-child.cjs'
   - 'dist/server/opencode-sidecar-owner.cjs'
+  # The doc renderer's worker thread (DOR-5686), loaded from beside the server bundle.
+  - 'dist/server/doc-render-worker.cjs'
   # The data update's worker thread (packages/db): a worker loaded from inside
   # app.asar is unproven, so the server prefers this unpacked twin.
   - 'dist/server/data-update-worker.mjs'

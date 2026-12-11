@@ -11,6 +11,7 @@
     "ci/census-allowlist.yaml",
     ".claude/rules/ci-pipeline.md",
     "contributing/ci.md",
+    "contributing/ci-steward.md",
     ".github/workflows/claude-code-review.yml",
     "REVIEW.md",
     "scripts/should-arm-automerge.sh",

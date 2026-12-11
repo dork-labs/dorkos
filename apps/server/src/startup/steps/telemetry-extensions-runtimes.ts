@@ -12,6 +12,7 @@ import {
   globalSweepDirs,
 } from '../../services/marketplace/recovery/backup-janitor.js';
 import { logger, logError } from '../../lib/logger.js';
+import { bootProgress } from '../boot-watch/boot-progress.js';
 import { scanInstallationsAcrossScopes } from '../../services/marketplace/installed-scanner.js';
 import { migrateSavedCopies } from '../../services/marketplace/lib/saved-copies/migrate-saved-copies.js';
 import { withInstallTargetLock } from '../../services/marketplace/transaction.js';
@@ -36,10 +37,18 @@ import {
 import { SERVER_VERSION } from '../../lib/version.js';
 import { registerDorkosCommunityTelemetry } from '../../services/marketplace/telemetry/telemetry-reporter.js';
 import { logConfigWrite } from '../../services/core/operator/config-write.js';
-import { registerUsageReporter } from '../../services/telemetry/reporters/usage-reporter.js';
+import {
+  registerUsageReporter,
+  reportUsageEvent,
+} from '../../services/telemetry/reporters/usage-reporter.js';
+import { setProductEventSink } from '../../lib/telemetry-events/product-events.js';
 import { getCloudLinkManager } from '../../services/core/auth/cloud-link.js';
 import { isAnalyticsLinkedToAccount } from '../../services/core/auth/link-telemetry.js';
 import { startInstallFunnel } from '../../services/telemetry/reporters/install-funnel.js';
+import { installChannelOf } from '../../services/telemetry/reporters/lifecycle-events.js';
+import { choiceWasRegionGated } from '../../services/telemetry/reporters/telemetry-choice.js';
+import { currentDistribution } from '../../lib/distribution/index.js';
+import { workspaceSnapshotSources } from './capability-wiring/workspace-snapshot-sources.js';
 import { startUsageChannel } from '../../services/telemetry/reporters/usage-channel.js';
 import { registerServerErrorReporting } from '../../services/telemetry/reporters/error-reporter.js';
 import { registerAiMetadataReporter } from '../../services/telemetry/reporters/ai-metadata-reporter.js';
@@ -57,6 +66,8 @@ import type { CoreExtensionInfo } from '../../services/extensions/extension-enab
 import { ensureCoreExtensions } from '../../services/core-extensions/ensure-core-extensions.js';
 import { warnRedundantEnabledEntries } from '../../services/core-extensions/warn-redundant-enabled.js';
 import { startExtensions } from '../extensions.js';
+import { pendingFirstStart } from '../../services/extensions/boot/extension-readiness.js';
+import { setTurnToolsWait } from '../../services/core/runtime-seam/wait-for-turn-tools.js';
 import { onPermissionsChanged } from '../../services/core/permissions/permission-history.js';
 import { registerRuntimes } from '../runtimes.js';
 import { computerReader, runtimeSettingsReader } from '../../routes/runtime-settings-reader.js';
@@ -155,7 +166,7 @@ export async function startTelemetryExtensionsAndRuntimes(
   // `server.listen` callback) all share this one captured `tier1SendGate`.
   // Sends begin on the next boot at the earliest.
   //
-  // The per-build default (ADR 261122-133041, off behind
+  // The per-build default (ADR 261122-133041, behind
   // `CHANNEL_DEFAULTS_ACTIVE`) reads this same pre-notice snapshot: a notice
   // or card recorded on THIS boot stands in for an answer from the next boot.
   const telemetryConfig = configManager.get('telemetry');
@@ -289,6 +300,9 @@ export async function startTelemetryExtensionsAndRuntimes(
   // Starts now when consent held at boot, or the moment the person's own answer
   // turns usage on mid-run (DOR-5018): a fresh install's first run happens on
   // its first boot, so a boot-only start never sent `first_run_completed`.
+  // Product events from every service reach the reporter through this one
+  // sink; the reporter's own consent check decides whether any leaves.
+  setProductEventSink(reportUsageEvent);
   startUsageChannel({
     consentedAtBoot: usageConsent,
     usageOn,
@@ -302,8 +316,16 @@ export async function startTelemetryExtensionsAndRuntimes(
         dorkosVersion: SERVER_VERSION,
       });
       // `app_started` now, `first_run_completed` once per install (with the
-      // dorkos.ai install ref, if any) and `instance_active` once a day (DOR-2862).
-      startInstallFunnel({ dorkHome, config: configManager });
+      // dorkos.ai install ref, if any) and `instance_active` once a day (DOR-2862),
+      // and `workspace_snapshot` once a day, read from `refs` when it runs (DOR-5072).
+      startInstallFunnel({
+        dorkHome,
+        config: configManager,
+        readWorkspaceCounts: workspaceSnapshotSources({ refs, db, dorkHome }),
+        dorkosVersion: SERVER_VERSION,
+        installChannel: installChannelOf(currentDistribution().kind),
+        regionGated: () => choiceWasRegionGated(channelDefault, configManager.get('telemetry')),
+      });
       logger.info('[Telemetry] Usage reporter active (consent: opt-in, notice-gated)');
     },
   });
@@ -385,14 +407,18 @@ export async function startTelemetryExtensionsAndRuntimes(
   // extension in `extensions.enabled` (a no-op — use `extensions.disabled`).
   warnRedundantEnabledEntries(coreExtensions, configManager.get('extensions').enabled);
 
-  // Initialize Extension System
-  refs.extensionManager = await startExtensions(
+  // Initialize Extension System. Its first scan runs behind the open port.
+  refs.extensionManager = startExtensions(
     dorkHome,
     coreExtensions,
     env.DORKOS_DEFAULT_CWD ?? null,
     // Agents' own folders hold the mini apps they made (DOR-3068).
     () => refs.meshCore?.listWithPaths().map((agent) => agent.projectPath) ?? []
   );
+
+  // A turn that starts while the first scan runs waits for it, briefly, so the
+  // tool list its runtime builds at launch has the mini apps' tools.
+  setTurnToolsWait(() => pendingFirstStart(refs.extensionManager));
 
   // The runtime setup reads and this computer's own reads, on the capability mount (DOR-4978).
   setRuntimeSettingsReader(runtimeSettingsReader());
@@ -420,10 +446,15 @@ export async function startTelemetryExtensionsAndRuntimes(
     currentCreditsRelay: () => refs.creditsRelay,
   }));
 
-  // The first scan ran before any runtime could say an agent's level, so it held every copy that
-  // follows its agent (`path-trust-edits.ts`). Look again now.
+  // The first scan started before any runtime could say an agent's level, so it held every copy
+  // that follows its agent (`path-trust-edits.ts`). Look again now; this waits behind it.
   refs.extensionManager?.requestRefresh();
-  await refs.extensionManager?.startFileWatcher();
+  // Not awaited: it waits for every scan asked for so far, the first included.
+  void refs.extensionManager
+    ?.startFileWatcher()
+    .catch((err: unknown) =>
+      logger.warn('[Extensions] Could not follow the extensions’ source folders', logError(err))
+    );
   // And whenever a person changes a level, so a lowered agent's next edit finds its copy held.
   onPermissionsChanged(() => refs.extensionManager?.requestRefresh());
 
@@ -434,6 +465,7 @@ export async function startTelemetryExtensionsAndRuntimes(
     .catch((err: unknown) =>
       logger.warn('[DorkOS] could not resume extension messages', { err: String(err) })
     );
+  bootProgress.mark('extensions and runtimes started');
   return {
     resolvedBoundary,
     telemetryDebug,

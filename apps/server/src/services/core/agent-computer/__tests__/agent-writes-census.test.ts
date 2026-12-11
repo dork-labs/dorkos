@@ -245,7 +245,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/hub/computers/:computerId/sessions/:sessionId/interrupt',
       'POST /api/hub/computers/:computerId/sessions/:sessionId/messages',
       'POST /api/hub/computers/link-code',
-      'POST /api/hub/link',
+      ...['link', 'relay-challenges', 'relay-secrets'].map((p) => `POST /api/hub/${p}`),
     ],
   ],
   [
@@ -389,6 +389,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/marketplace/dev-links/previews',
       'POST /api/marketplace/held-back/:name/decision',
       'POST /api/marketplace/held-back/:name/review',
+      'POST /api/marketplace/update-notices/skip',
       'POST /api/marketplace/packages/:name/check-files',
       'POST /api/marketplace/packages/:name/install',
       'POST /api/marketplace/packages/:name/keep-files',
@@ -601,8 +602,7 @@ describe('the write census', () => {
     // A new write route lands here: add it to AGENT_COMPUTER_WRITES with why an
     // agent needs it, or to REFUSED with why it is the hub's or a person's.
     expect(unclassified).toEqual([]);
-    const twice = classified.filter((route, i) => classified.indexOf(route) !== i);
-    expect(twice).toEqual([]);
+    expect(classified.filter((route, i) => classified.indexOf(route) !== i)).toEqual([]);
   });
 
   it('names only routes the server serves', () => {

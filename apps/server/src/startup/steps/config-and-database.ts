@@ -2,9 +2,10 @@
  * Settings and the database: load the config, wire the account usage store and
  * keep-awake, start observability, and open the database. The data update (the
  * pre-migration snapshot and the migrations) runs in `index.ts`, right after this
- * (`boot-upgrades/migration-phase.ts`).
+ * (`boot-watch/migration-phase.ts`).
  *
  * Moved out of `index.ts` unchanged; it runs at the same point in `start()`.
+ * The boot beats around the synchronous database work are `boot-progress.ts`'s.
  *
  * @module startup/steps/config-and-database
  */
@@ -18,6 +19,7 @@ import { warnMalformedAccountRules } from '../../services/core/usage/account-eli
 import { initCredentialProvider } from '../../services/core/credential-provider.js';
 import { initClaudeAccountApplier } from '../../services/core/operator/config-patch.js';
 import { applyClaudeAccountChange } from '../../services/runtimes/claude-code/account-switch.js';
+import { wireNeverUseFlush } from '../never-use-flush.js';
 import { AccountUsageStore } from '../../services/core/usage/account-usage-store.js';
 import { readConfigFile } from '../../services/core/usage/account-usage-reconcile.js';
 import { claudeDefaultAccountFolder } from '../../services/runtimes/claude-code/claude-config-dir.js';
@@ -34,6 +36,7 @@ import { initObservability, isOtlpExporting } from '../../services/telemetry/ind
 import { env } from '../../env.js';
 import { SERVER_VERSION } from '../../lib/version.js';
 import { createDb, databaseHoldsUserData, type Db } from '@dorkos/db';
+import { bootProgress } from '../boot-watch/boot-progress.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { ServerRefs } from '../server-refs.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
@@ -97,6 +100,9 @@ export async function openConfigAndDatabase(
   // imported by the write path, and an unwired write says so instead of claiming
   // an apply that never happened.
   initClaudeAccountApplier(() => void applyClaudeAccountChange());
+  // A folder marked never-use (or taken off the list) flushes the same caches
+  // and closes the warm processes on it (DOR-3418), for the same reason.
+  wireNeverUseFlush();
 
   // Per-account usage for every runtime (spec `claude-account-fleet` D2, §6 R):
   // the ledger files under `<dorkHome>/runtimes/<runtime>/usage/` are its
@@ -177,12 +183,16 @@ export async function openConfigAndDatabase(
   // be migrated to accept this `db` instance in subsequent tasks.
   const dbPath = path.join(dorkHome, 'dork.db');
   const backupsDir = path.join(dorkHome, 'backups');
+  bootProgress.mark('config loaded');
   const db = createDb(dbPath);
+  bootProgress.mark('database opened');
 
   // Asked BEFORE migrating, because afterwards it can no longer be answered: a
   // first boot comes out of `runMigrations` holding every table and not one row,
   // indistinguishable by shape from an install that has been running for a year.
   const firstBoot = !databaseHoldsUserData(db);
+  // Also the beat right before the snapshot and the migrations.
+  bootProgress.mark('user data checked');
 
   return { dbPath, backupsDir, db, firstBoot };
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { SERVER_READY_PARENT_TIMEOUT_MS } from '../../shared/boot-timeouts';
+import { STARTUP_SILENCE_MS } from '../../shared/boot-timeouts';
 import {
   SHUTDOWN_GRACE_MS,
   devChildAt,
@@ -111,9 +111,9 @@ describe('startServer — the readiness handshake', () => {
     const { startServer } = await import('../server-process');
 
     const started = startServer();
-    const assertion = expect(started).rejects.toThrow(/did not start in time/i);
+    const assertion = expect(started).rejects.toThrow(/stopped responding while starting/i);
     const child = await devChildAt(0);
-    await vi.advanceTimersByTimeAsync(SERVER_READY_PARENT_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(STARTUP_SILENCE_MS);
     await assertion;
 
     // A child left running would keep the port and the SQLite lock.

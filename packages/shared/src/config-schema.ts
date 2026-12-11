@@ -51,6 +51,7 @@ import {
 } from './config-schema/auth-cloud.js';
 import { CommunityNavigationPrefsSchema } from './config-schema/community-navigation.js';
 import { UserProfileSchema } from './config-schema/profile.js';
+import { PublishingConfigSchema } from './config-schema/publishing.js';
 import { RoomsConfigSchema } from './config-schema/rooms.js';
 import { RuntimesConfigSchema } from './config-schema/runtime-settings.js';
 import { SidebarPrefsSchema } from './config-schema/sidebar.js';
@@ -65,12 +66,14 @@ import {
   WorkspaceConfigSchema,
 } from './config-schema/tooling.js';
 import { ShapeUserPrefsSchema, StatusBarPrefsSchema } from './config-schema/ui-prefs.js';
+import { WelcomeBackConfigSchema } from './config-schema/welcome-back.js';
 import {
   ActivityConfigSchema,
   HeartbeatsConfigSchema,
   KeepAwakeConfigSchema,
   NetworkConfigSchema,
   RemoteAccessConfigSchema,
+  TurnUsageConfigSchema,
   RemoteComputersConfigSchema,
   ServerConfigSchema,
 } from './config-sections.js';
@@ -145,6 +148,14 @@ export {
 } from './config-schema/ui-prefs.js';
 export type { ShapeUserPrefs, StatusBarPin, StatusBarPrefs } from './config-schema/ui-prefs.js';
 export { DEFAULT_AGENTS_DIRECTORY } from './config-schema/tooling.js';
+export { TURN_USAGE_MIN_RETENTION_MONTHS } from './config-sections.js';
+export {
+  PublishingConfigSchema,
+  PUBLISHING_LIMIT_MAX,
+  PUBLISHING_LIMIT_DEFAULTS,
+  clampPublishingLimits,
+} from './config-schema/publishing.js';
+export type { PublishingConfig, PublishingLimits } from './config-schema/publishing.js';
 export {
   ProjectAccountsRuleSchema,
   ClaudeCodeAccountSchema,
@@ -752,6 +763,18 @@ export const UserConfigSchema = z.object({
       enabled: z.boolean().default(false),
     })
     .default(() => ({ enabled: false })),
+  /**
+   * Marketplace settings. `updateNotices` (DOR-3069, DOR-3829) says what the
+   * background update check tells the person about installed packages: every
+   * new version, only releases a marketplace marks as security fixes, or
+   * nothing. Only a person may lower it: an agent turning it off would hide
+   * security fixes from them.
+   */
+  marketplace: z
+    .object({
+      updateNotices: z.enum(['all', 'security-only', 'off']).default('all'),
+    })
+    .default(() => ({ updateNotices: 'all' as const })),
   scheduler: z
     .object({
       enabled: z.boolean().default(true),
@@ -779,6 +802,8 @@ export const UserConfigSchema = z.object({
   heartbeats: HeartbeatsConfigSchema,
   /** The Activity feed (`config-sections.ts`). */
   activity: ActivityConfigSchema,
+  /** The turn usage ledger's retention (`config-sections.ts`, DOR-5017). */
+  turnUsage: TurnUsageConfigSchema,
   /** Company certificates the desktop app trusts (`config-sections.ts`). */
   network: NetworkConfigSchema,
   /** Whether other devices may reach DorkOS at all (`config-sections.ts`, DOR-3650). */
@@ -789,69 +814,8 @@ export const UserConfigSchema = z.object({
     })
     .default(() => ({ scanRoots: [] })),
   rooms: RoomsConfigSchema,
-  /**
-   * What your agents may say when you come back after being away (spec
-   * `team-room-home`, D5.2).
-   *
-   * The iron rule the numbers here enforce is **news, not noise**: coming back
-   * to three useful lines is a welcome; coming back to twelve is a reason to
-   * turn the feature off. Every leaf is a ceiling on the noise, never a target
-   * to fill, so an install where nothing happened while you were gone stays
-   * silent whatever these say.
-   */
-  welcomeBack: z
-    .object({
-      /**
-       * Whether agents may post at all when you return. Off means no post, and
-       * no work done to decide there was nothing to post.
-       */
-      enabled: z.boolean().default(true),
-      /**
-       * How long you have to be away before coming back counts as a return.
-       *
-       * Four hours by default — long enough that something real has happened
-       * since, short enough to catch a morning. The floor is a quarter of an
-       * hour because anything shorter is a coffee, not an absence, and would
-       * turn the feature into the thing it exists to avoid. The ceiling is a
-       * week, past which "what changed" is a question the feed answers better
-       * than a greeting does.
-       */
-      absenceThresholdMinutes: z.number().int().min(15).max(10_080).default(240),
-      /**
-       * The most posts one return may produce, however many agents qualify.
-       *
-       * Three, because a welcome is read at a glance. When more agents have
-       * news than this allows, the most useful ones post and the rest stay
-       * quiet — the cap is never spent for its own sake. `0` silences the posts
-       * while leaving the feature on; turning it off with `enabled` is the
-       * cheaper way to get the same silence, since that also skips the work of
-       * deciding who had news.
-       */
-      maxPosts: z.number().int().min(0).max(10).default(3),
-      /**
-       * Whether a greeting may also carry a next-step offer — and with it, the
-       * one model turn per agent that finding out costs.
-       *
-       * **On by default, and still its own switch, which is the point.** A note
-       * that ends in "want me to open the PR?" is the part of coming back that
-       * is worth reading, so an install where nobody ever finds that switch is
-       * an install that never sees the feature. Everything else in this block is
-       * derived from session state and costs nothing; an offer is not — the only
-       * honest way to learn whether an agent has a next step worth your decision
-       * is to ask it, which runs it for a turn. So the spend is bounded to the
-       * agents `maxPosts` already let speak (never every agent, never one with
-       * no news), the switch itself states the cost in the sentence beside it,
-       * and turning it off is one click that this feature never takes back:
-       * nothing — no upgrade, no migration, no config wipe — flips it on again.
-       */
-      offersEnabled: z.boolean().default(true),
-    })
-    .default(() => ({
-      enabled: true,
-      absenceThresholdMinutes: 240,
-      maxPosts: 3,
-      offersEnabled: true,
-    })),
+  /** What your agents may say when you come back (`config-schema/welcome-back.ts`). */
+  welcomeBack: WelcomeBackConfigSchema,
   // Parsed from the section's own schema rather than restated as a literal, so
   // a field added above can never be missing from a fresh install's section.
   onboarding: OnboardingStateSchema.default(() => OnboardingStateSchema.parse({})),
@@ -939,6 +903,8 @@ export const UserConfigSchema = z.object({
    * runtime env-injection seam (ADR-0315).
    */
   providers: z.record(z.string(), CredentialReferenceSchema).default(() => ({})),
+  /** The copy maker's limits for a published page (`config-schema/publishing.ts`). */
+  publishing: PublishingConfigSchema,
 });
 
 export type UserConfig = z.infer<typeof UserConfigSchema>;

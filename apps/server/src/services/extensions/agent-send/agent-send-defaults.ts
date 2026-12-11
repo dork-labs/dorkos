@@ -11,20 +11,14 @@ import type { MeshCore } from '@dorkos/mesh';
 import { logger } from '../../../lib/logger.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { agentPause } from '../../mesh/pause/agent-pause.js';
-import {
-  adoptQueuedMessages,
-  isTurnInFlight,
-  rearmChatQueues,
-} from '../../session/message-dispatcher.js';
-import {
-  resolveChatPlace,
-  type ResolveChatPlaceDeps,
-} from '../../session/launch/resolve-chat-place.js';
+import { adoptQueuedMessages, rearmChatQueues } from '../../session/message-dispatcher.js';
 import {
   verifyChatAgent,
   type ChatAgentRefusal,
   type VerifyChatAgentDeps,
-} from '../../session/launch/verify-chat-agent.js';
+} from '@dorkos/shared/verify-chat-agent';
+import type { LaunchFacts, LaunchFactsQuestion } from '@dorkos/shared/turn-launch-facts';
+import { chatBusy, launchFacts } from '../../core/computer-reads/computer-reads.js';
 import { getSessionStartedByStore } from '../../session/origin/session-started-by-store.js';
 import { persistenceModeFor } from '../../session/projector-persistence.js';
 import { getOrCreateProjector, peekProjector } from '../../session/session-state-projector.js';
@@ -71,6 +65,9 @@ function chatAgentDeps(overrides: Partial<VerifyChatAgentDeps>): VerifyChatAgent
     ...overrides,
   };
 }
+
+/** The computer's `launchFacts` read, as boot recovery asks it. */
+export type LaunchAsk = (question: LaunchFactsQuestion) => Promise<LaunchFacts | undefined>;
 
 /** Keep a refused recovery row on disk and warn once for its reason. */
 function refuseChatAgent(sessionId: string, refusal: ChatAgentRefusal): void {
@@ -151,12 +148,17 @@ export async function liveSessionCwd(sessionId: string): Promise<string | undefi
 }
 
 /**
- * Whether a chat has a turn running right now.
+ * Whether anything at all is running in a chat right now, asked of the computer
+ * (`chatBusy`): a live run, a turn with no run, or a runtime still holding the
+ * chat. Rejects when the computer cannot say, as it always did, so each caller
+ * keeps its own answer for a read that fails.
  *
  * @param sessionId - The chat.
  */
 export async function isSessionBusy(sessionId: string): Promise<boolean> {
-  return isTurnInFlight(sessionId, await runtimeRegistry.resolveForSession(sessionId));
+  const busy = await chatBusy(sessionId);
+  if (busy === undefined) throw new Error('this computer has not said whether the chat is busy');
+  return busy;
 }
 
 /**
@@ -189,16 +191,15 @@ export function reserveKeptChat(
  *
  * @param sessionId - The chat.
  * @param liveCwd - The folder currently known in memory, when any.
- * @param roomSessionPlace - The room binding port available to this launch surface.
- * @param placeDeps - Test seams for place resolution.
+ * @param ask - The computer's `launchFacts` read (a test passes its own); the room's
+ *   place is the computer's own to read.
  * @param agentOverrides - Live Mesh and pause readers, with optional test seams.
  * @param rows - `orFromApps`: re-arm a mini app's rows too, not only other chats'.
  */
 export async function resumeChatQueue(
   sessionId: string,
   liveCwd: string | undefined,
-  roomSessionPlace?: RoomSessionPlacePort,
-  placeDeps: Partial<ResolveChatPlaceDeps> = {},
+  ask: LaunchAsk = launchFacts,
   agentOverrides: Partial<VerifyChatAgentDeps> = {},
   rows: { orFromApps?: boolean } = {}
 ): Promise<void> {
@@ -211,15 +212,17 @@ export async function resumeChatQueue(
       return;
     }
   }
-  const place = await resolveChatPlace(
-    {
-      sessionId,
-      ...(liveCwd !== undefined ? { cwd: liveCwd } : {}),
-      ...(agentPath !== undefined ? { agentPath } : {}),
-      ...(roomSessionPlace !== undefined ? { roomSessionPlace } : {}),
+  const facts = await ask({
+    chat: sessionId,
+    place: {
+      kind: 'resolve',
+      ...(liveCwd !== undefined ? { folder: liveCwd } : {}),
+      ...(agentPath !== undefined ? { agent: agentPath } : {}),
     },
-    placeDeps
-  );
+  });
+  const place = facts?.chat?.place;
+  // The computer gave no answer: the rows stay on disk for the next pass.
+  if (place === undefined) return;
   if ('refusal' in place) {
     warnResumeRefusal(
       sessionId,
@@ -243,7 +246,9 @@ export async function resumeChatQueue(
       return;
     }
   }
-  const runtime = place.session.runtime;
+  const { runtime } = await runtimeRegistry.resolveForSessionWithOwnership(sessionId, {
+    allowUnbound: true,
+  });
   const projector = getOrCreateProjector(sessionId, cwd, {
     persist: persistenceModeFor(runtime.getCapabilities()),
   });
@@ -268,16 +273,14 @@ export async function resumeChatQueue(
  * runs with nobody else sending.
  *
  * @param deps.meshCore - The live Mesh accessor, for which folders are agents' homes.
- * @param deps.roomSessionPlace - The room binding port, when rooms are wired.
  * @param deps.cwdOf - A chat's live folder (the projector's, else its record).
- * @param deps.placeDeps - Test seams for place resolution.
+ * @param deps.ask - The computer's `launchFacts` read, for a test.
  * @returns How many chats were resumed.
  */
 export function resumeStrandedChatQueues(deps: {
   meshCore: () => Pick<MeshCore, 'listWithPaths'> | undefined;
-  roomSessionPlace?: () => RoomSessionPlacePort | undefined;
   cwdOf?: (sessionId: string) => Promise<string | undefined>;
-  placeDeps?: Partial<ResolveChatPlaceDeps>;
+  ask?: LaunchAsk;
 }): Promise<number> {
   const cwdOf = deps.cwdOf ?? liveSessionCwd;
   return rearmChatQueues({
@@ -285,8 +288,7 @@ export function resumeStrandedChatQueues(deps: {
       resumeChatQueue(
         id,
         await cwdOf(id),
-        deps.roomSessionPlace?.(),
-        deps.placeDeps ?? {},
+        deps.ask ?? launchFacts,
         {
           registeredAgentPaths: () =>
             deps
@@ -303,20 +305,17 @@ export function resumeStrandedChatQueues(deps: {
  * Build the default queue recovery callback from the service's late-bound ports.
  *
  * @param meshCore - The live Mesh accessor already held by the service.
- * @param roomSessionPlace - The live room-place accessor held by the service.
  * @param rows - `orFromApps`: re-arm a mini app's rows too, not only other chats'.
  */
 export function resumeChatQueueFor(
   meshCore: () => Pick<MeshCore, 'listWithPaths'> | undefined,
-  roomSessionPlace: (() => RoomSessionPlacePort | undefined) | undefined,
   rows: { orFromApps?: boolean } = {}
 ): (sessionId: string, cwd: string | undefined) => Promise<void> {
   return (sessionId, cwd) =>
     resumeChatQueue(
       sessionId,
       cwd,
-      roomSessionPlace?.(),
-      {},
+      launchFacts,
       {
         registeredAgentPaths: () =>
           meshCore()

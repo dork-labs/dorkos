@@ -39,6 +39,8 @@ describe('agent tools from an isolated extension (real child)', () => {
     expect(alive(result.pid as number)).toBe(true);
     // No registered agent lives at the caller's folder: unknown, as in-process.
     expect(result.agentId).toBeNull();
+    // The call's id crossed the isolated leg: the one the host minted, a ULID.
+    expect(result.callId).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
     expect(st.registry.capabilities.filter((c) => c.id.startsWith(`${DOMAIN}.`))).toHaveLength(7);
   }, 60_000);
 
@@ -280,7 +282,11 @@ module.exports.probes = {};
     const pending = Promise.resolve(
       handled[0]!.handler(
         {},
-        Object.freeze({ signal: new AbortController().signal, agentId: null })
+        Object.freeze({
+          signal: new AbortController().signal,
+          agentId: null,
+          callId: 'call-wait-1',
+        })
       )
     ).finally(() => {
       settled = true;

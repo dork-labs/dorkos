@@ -70,11 +70,12 @@ const RELEASE_DIR = path.join(DESKTOP_PKG, 'release');
 /**
  * How long to wait for the packaged app's server to answer `/api/health`.
  *
- * The app's own ceiling is 70s (`src/shared/boot-timeouts.ts` — the parent's
- * wait for the server child's `ready` message), and a cold runner pays app
- * launch plus first-run DB migrations on top of it. Deliberately generous:
- * polling returns the moment the server answers, so a healthy boot never pays
- * the ceiling — only a broken one does, once.
+ * Far below the app's own limits (`src/shared/boot-timeouts.ts`: ten minutes
+ * of silence, 30 from spawn), which are sized for a large data folder. This
+ * fresh home has almost nothing in it, so a cold runner's app launch plus
+ * first-run migrations fit easily, and a boot slower than this is worth failing
+ * on. Polling returns the moment the server answers, so a healthy boot never
+ * pays the ceiling — only a broken one does, once.
  */
 const SERVER_READY_BUDGET_MS = 120_000;
 

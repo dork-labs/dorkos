@@ -28,7 +28,7 @@ import {
 } from './extra-ca-certs';
 import { exitWhenOrphaned } from './orphan-watchdog';
 import { takeSharingCardKey } from './server-card-key';
-import { createMigrationClock, installMigrationPhaseHook, waitForServer } from './server-readiness';
+import { installBootHook, waitForServer } from './server-readiness';
 
 // Mark this file as a module so the ambient declaration above and the
 // top-level helpers below stay file-scoped instead of leaking into the
@@ -97,15 +97,14 @@ async function main() {
   exitWhenOrphaned();
   const port = Number(process.env.DORKOS_PORT);
 
-  // Before the import: the server may start migrating before it resolves.
-  const migration = createMigrationClock();
-  installMigrationPhaseHook(migration, sendToParent);
+  // Before the import: the server starts booting, and may migrate, before it resolves.
+  installBootHook(sendToParent);
 
   // Import triggers server start — the server reads DORKOS_PORT and DORK_HOME from env
   await import('@dorkos/server');
 
   // Verify server is actually responding
-  await waitForServer(port, migration);
+  await waitForServer(port);
 
   // Signal to main process that server is ready, with the per-launch
   // sharing-card key: its mint leaves the global here, so no other code in

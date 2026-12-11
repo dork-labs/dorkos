@@ -237,6 +237,9 @@ function report(store: RunStore, fact: RunFact, notices: TurnNotices | undefined
       // Kept by recovery (T15), which reads what died with a run; nothing
       // reports it before then.
       return;
+    case 'usage':
+      // Kept by the turn usage ledger (`linkingFactsSink`); it never moves a run.
+      return;
   }
 }
 

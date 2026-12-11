@@ -22,6 +22,10 @@ import type { ConnectorRoutesDeps } from '../../routes/connectors.js';
 import { credentialStore } from '../../services/core/credential-provider.js';
 import { ConnectorSessionAccessService } from '../../services/connectors/resources/session-access-service.js';
 import { miniAppAccessFor } from '../../services/extensions/connections/extension-connections-ctx.js';
+import {
+  settledExtensionRecords,
+  waitForExtensions,
+} from '../../services/extensions/boot/extension-readiness.js';
 import { mountRelayRoutes } from './relay-routes.js';
 import type { SessionOriginResolvers } from '../../services/session/index.js';
 import { getSessionStartedByStore } from '../../services/session/origin/session-started-by-store.js';
@@ -184,7 +188,10 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   // The owner's access doors on the mount (DOR-4978) and the writes-back switch's hand route,
   // bound here so neither holds db.
   const switchStore = writesBackStore(db);
-  const miniAppAccess = () => miniAppAccessFor(() => refs.extensionManager?.listRecords() ?? []);
+  // Behind the extensions' ready gate over HTTP; a read that still finds the
+  // first extension scan running fails rather than answer "no mini apps".
+  const miniAppAccess = () =>
+    miniAppAccessFor(() => settledExtensionRecords(refs.extensionManager));
   const connectionAccessDeps = {
     ledger: accessChangeReads(db),
     writesBack: switchStore,
@@ -664,14 +671,21 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   useStepUpRiskLedgerFile(path.join(dorkHome, 'step-up', 'risk-ledger.json'));
   // Pages this server sends carry a stamp signed with this key (DOR-5026).
   usePageStampKeyFile(path.join(dorkHome, 'step-up', 'page-stamp.key'));
-  setStepUpExtensionRiskInputs(() => ({
-    records: refs.extensionManager?.listRecords() ?? [],
-    extensions: configManager.get('extensions') ?? { approvedToRun: [], approvedSources: {} },
-    agents: (refs.meshCore?.listWithPaths() ?? []).map((agent) => ({
-      path: agent.projectPath,
-      name: agent.displayName ?? agent.name,
-    })),
-  }));
+  // Until the first extension scan is done the records are unknown: a step-up
+  // waits for it, and a read that still finds it running fails, never "none".
+  const stepUpRisksReady = async () =>
+    !refs.extensionManager || (await waitForExtensions(refs.extensionManager)) !== 'starting';
+  setStepUpExtensionRiskInputs(
+    () => ({
+      records: settledExtensionRecords(refs.extensionManager),
+      extensions: configManager.get('extensions') ?? { approvedToRun: [], approvedSources: {} },
+      agents: (refs.meshCore?.listWithPaths() ?? []).map((agent) => ({
+        path: agent.projectPath,
+        name: agent.displayName ?? agent.name,
+      })),
+    }),
+    stepUpRisksReady
+  );
 
   // Always mounted — not behind any feature flag.
   // ADR-0043: pass meshCore (when available) so writes sync to Mesh DB cache.

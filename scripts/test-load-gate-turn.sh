@@ -29,6 +29,8 @@
 #     kept) and a signal.
 #   * A LONG HOLD IS SEEN: the holder is told at 45 min (overridable), alert
 #     only, and a waiter's notice names the longest hold (Nov 30, a hung test).
+#   * AN IDLE HOLDER GIVES ITS SLOT BACK and keeps running; and with memory to
+#     spare a second job starts beside a settled one (both rules overridable).
 #   * IT READS THE APP'S SETTINGS. `enabled: false` and `slots: 2` in the
 #     config's `runtimes.loadGate` change what a repo job does; the commit gate
 #     and DORKOS_LOAD_GATE_LINE=0 (recorded as `line_off`) never join the line.
@@ -49,8 +51,11 @@ unset CI DORKOS_HEAVY_SLOT_HELD DORKOS_HEAVY_LOCK DORKOS_HEAVY_WAIT_SECONDS DORK
   DORKOS_LOAD_GATE_MAX_LOAD DORKOS_LOAD_GATE_HARD_CAP_MINUTES DORKOS_LOAD_GATE_START_SECONDS \
   DORKOS_LOAD_GATE_IN_TURN DORKOS_LOAD_GATE_TURN_FILE CI_STEWARD_TIMINGS_FILE CI_STEWARD_RUN_ID \
   DORKOS_LOAD_GATE_CALLER_NODE_PATH DORKOS_LOAD_GATE_CALLER_NODE_PATH_SET \
-  DORKOS_LOAD_GATE_HOLD_ALERT_MINUTES DORKOS_LOAD_GATE_HOLD_ALERT_EVERY_MINUTES
+  DORKOS_LOAD_GATE_HOLD_ALERT_MINUTES DORKOS_LOAD_GATE_HOLD_ALERT_EVERY_MINUTES \
+  DORKOS_LOAD_GATE_IDLE_MINUTES
 export DORKOS_HEAVY_LOADAVG_CMD='echo 0.00'
+# No memory to spare unless a case says so, so this host's memory never decides a case.
+export DORKOS_LOAD_GATE_MEMORY='0 4 0'
 export DORKOS_LOAD_GATE_LOAD=0
 export DORKOS_LOAD_GATE_POLL_MS=200
 
@@ -439,6 +444,35 @@ node -e 'const fs=require("fs");const [f,t]=process.argv.slice(1);const m=JSON.p
 out=$(bash "$LOCK" --job bash -c 'echo after-ran' 2>&1)
 check_contains 'the waiting notice names the longest hold' 'the longest held 125 min' "$out"
 check_contains 'and the waiter still runs once the slot is free' 'after-ran' "$out"
+wait "$app_pid" 2>/dev/null
+unset DORKOS_LOAD_GATE_SLOTS
+
+echo ""
+echo "== an idle holder gives its slot back; memory to spare starts one more =="
+
+fresh
+export DORKOS_LOAD_GATE_SLOTS=1
+# The busy spell is timed, not counted: `ps` reports CPU in whole seconds on
+# Linux, so a fixed loop a fast runner finishes in under one never registers.
+DORKOS_LOAD_GATE_IDLE_MINUTES=0.05 bash "$LOCK" --job bash -c "sleep 6; end=\$((SECONDS + 3)); while [ \$SECONDS -lt \$end ]; do :; done; sleep 1; echo repo-end >>'$order'" >"$case_dir/idle-out" 2>&1 &
+repo_pid=$!
+own_pids+=("$repo_pid")
+await_slot || not_ok 'the idle job never took a slot'
+start_app_job sleep 0
+wait "$app_pid" "$repo_pid" 2>/dev/null
+check_eq 'the app job ran while the idle job still ran, which ended on its own' 'app-start app-end repo-end' "$(tr '\n' ' ' <"$order" | sed 's/ $//')"
+check_contains 'the idle job was told why' 'used next to no CPU' "$(cat "$case_dir/idle-out")"
+check_contains 'and told when it got busy again, outside the line' 'is busy again' "$(cat "$case_dir/idle-out")"
+
+fresh
+start_app_job sleep 4
+await_slot || not_ok "the app's job never took its slot"
+# It took its slot two minutes ago, long enough to have settled.
+slot_file=$(find "$DORKOS_LOAD_GATE_DIR" -maxdepth 1 -name 'slot-*.json' | head -n 1)
+node -e 'const fs=require("fs");const f=process.argv[1];const m=JSON.parse(fs.readFileSync(f,"utf8"));m.acquiredAt-=120000;fs.writeFileSync(f,JSON.stringify(m));' "$slot_file"
+out=$(DORKOS_LOAD_GATE_MEMORY='60 1 200' bash "$LOCK" --job bash -c 'ls "$DORKOS_LOAD_GATE_DIR"/slot-*.json | wc -l | tr -d " "' 2>"$case_dir/room-err")
+check_eq 'free memory starts a second job past slots: 1, in its own slot' 2 "$out"
+check_contains 'and says memory let it in, so it can be counted' 'memory had room' "$(cat "$case_dir/room-err")"
 wait "$app_pid" 2>/dev/null
 unset DORKOS_LOAD_GATE_SLOTS
 

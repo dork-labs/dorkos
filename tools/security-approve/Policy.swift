@@ -22,7 +22,7 @@ let maxBatch = 8
 let gatePathEntries = #"""
 ^\.claude/hooks/
 ^\.claude/settings\.json$
-^apps/server/src/services/core/(auth|person-gate|turn-power|capabilities|session-relay|approvals|permissions|operator|config|lan-access|remote|hub|hub-relay|cloud|safe-defaults|secret-file-scan|sign-in-landing|server-role|session-relay-doors|runtime-doors)/
+^apps/server/src/services/core/(auth|person-gate|turn-power|capabilities|agent-defaults|session-relay|approvals|permissions|operator|config|lan-access|remote|hub|hub-relay|cloud|safe-defaults|secret-file-scan|sign-in-landing|server-role|session-relay-doors|runtime-doors)/
 ^apps/server/src/services/core/mcp-tool-gate\.ts$
 ^apps/server/src/services/core/(protected-paths|untrusted-text)/
 ^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings)\.ts$
@@ -90,7 +90,7 @@ let gatePathEntries = #"""
 ^scripts/(arm-door|qa-real-data|design-ok|queue-repeat-guard|queue-reentry|queue-supersede|pr-gates-check|security-findings)\.sh$
 ^scripts/(daily-release|classify-review-failure|review-gh|review-mode|security-verdict-check)\.sh$
 ^scripts/test-daily-release(-rehearse|-rebackmerge|-cut|-inputs)?\.sh$
-^scripts/ci/(tag-is-on-main|release-branch-contents)\.sh$
+^scripts/ci/(tag-is-on-main|release-branch-contents|exact-revert-check)\.sh$
 ^ci/security/
 ^scripts/check-design-tokens\.ts$
 ^scripts/design-tokens/
@@ -193,6 +193,9 @@ let gatePathEntries = #"""
 ^apps/server/src/services/rooms/room-turn-runner\.ts$
 ^apps/server/src/services/rooms/turn-door/
 ^apps/server/src/services/runs/
+^apps/server/src/services/publishing-copy/
+^apps/server/src/startup/publishing/publishing-copy\.ts$
+^packages/shared/src/config-schema/publishing\.ts$
 ^apps/server/src/services/runtimes/claude-code/(warm-ceiling|sessions/persistent-dispatch|sessions/dispatch/asks-between-turns|sessions/session-turn-windows)\.ts$
 ^apps/server/src/services/runtimes/claude-code/messaging/classifier-context\.ts$
 ^apps/server/src/services/runtimes/claude-code/sessions/frames/
@@ -205,6 +208,8 @@ let gatePathEntries = #"""
 ^packages/shared/src/wire/
 ^packages/shared/src/(permission-semantics|config-permissions|agent-browser|agent-runtime|untrusted-text|approval-schemas|extension-approval-schemas|cloud-origin|activity-schemas|capabilities|work-graph-reads|audit-schemas)\.ts$
 ^packages/shared/src/program-schemas\.ts$
+^apps/server/src/services/publishing/
+^packages/shared/src/(dork-ref|publishing-schemas)\.ts$
 ^packages/shared/src/telemetry-(consent|region)\.ts$
 ^apps/server/src/lib/distribution/
 ^packages/cli/scripts/build-stamp\.ts$

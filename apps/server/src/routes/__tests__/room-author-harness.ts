@@ -13,7 +13,7 @@
  *   the identity step would), login off.
  * - `unverified token`: an `X-DorkOS-Agent` token that resolves to nobody.
  * - `program key`: the owner's API key, login on.
- * - `Wi-Fi`: the owner's network sign-in, on the network route, login on.
+ * - `network`: the owner's network sign-in, on the network route, login on.
  *
  * @module routes/__tests__/room-author-harness
  */
@@ -52,7 +52,7 @@ export const CALLER_KINDS = [
   'verified agent',
   'unverified token',
   'program key',
-  'Wi-Fi',
+  'network',
 ] as const;
 
 /** One caller kind. */
@@ -145,11 +145,11 @@ export function roomAuthorInstall(groups: () => readonly MountedGroup[]): RoomAu
   }
 
   function as(kind: CallerKind, method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string) {
-    const loginOn = kind === 'person, login on' || kind === 'program key' || kind === 'Wi-Fi';
+    const loginOn = kind === 'person, login on' || kind === 'program key' || kind === 'network';
     configManager.set('auth', { enabled: loginOn });
     const req = request(target.server)[method](url).set('Host', HOST).set('Origin', ORIGIN);
     if (kind === 'person, login on') req.set('Cookie', cookie);
-    if (kind === 'Wi-Fi') req.set('Cookie', networkCookie).set(INGRESS, 'lan');
+    if (kind === 'network') req.set('Cookie', networkCookie).set(INGRESS, 'lan');
     if (kind === 'program key') req.set('Authorization', `Bearer ${apiKey}`);
     if (kind === 'verified agent') req.set(AS_AGENT, 'ana');
     if (kind === 'unverified token') req.set('X-DorkOS-Agent', UNVERIFIABLE);

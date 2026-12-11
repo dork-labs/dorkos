@@ -35,6 +35,7 @@ import {
 import { sanitizedConfigSnapshot } from './config-patch.js';
 import { configGetSnapshot } from './config-get/config-get-snapshot.js';
 import { configPatchAuthority } from './operator-only-tightening.js';
+import type { MaxAgentChatsTurn } from './agent-chats/max-agent-chats.js';
 import {
   applyGuardedConfigWrite,
   OPERATOR_TOOL_AUTHORITY,
@@ -437,9 +438,21 @@ function agentWriter(identity?: AgentIdentity): DisplayNameWriter {
  * @param approval - What the gate concluded about this exact call. A person's
  *   approval (`via: 'approval'`) lets an operator-only setting through; nothing
  *   else does.
+ * @param call - How the call came in. Unless a person (`trusted`) made it, it
+ *   is an agent's turn, whose raise of agent chats at once goes to its own action.
  * @returns The bound handler (no deps; writes via the config singleton).
  */
-export function createConfigPatchHandler(identity?: AgentIdentity, approval?: GrantedApproval) {
+export function createConfigPatchHandler(
+  identity?: AgentIdentity,
+  approval?: GrantedApproval,
+  call?: { trusted?: unknown; sessionId?: string }
+) {
+  const agentTurn: MaxAgentChatsTurn | undefined = call?.trusted
+    ? undefined
+    : {
+        ...(call?.sessionId ? { sessionId: call.sessionId } : {}),
+        ...(identity ? { agentPath: identity.agentPath } : {}),
+      };
   return async (args: { patch?: Record<string, unknown> }): Promise<OperatorToolResult> => {
     const result = applyGuardedConfigWrite({
       patch: args.patch,
@@ -447,6 +460,7 @@ export function createConfigPatchHandler(identity?: AgentIdentity, approval?: Gr
       authority: configPatchAuthority(args.patch, approval),
       source: 'the config_patch tool',
       writer: agentWriter(identity),
+      ...(agentTurn ? { agentTurn } : {}),
     });
     if (!result.ok) {
       if (result.kind === 'invalid') {
@@ -470,6 +484,21 @@ export function createConfigPatchHandler(identity?: AgentIdentity, approval?: Gr
       ...(result.warnings.length > 0 && { warnings: result.warnings }),
     });
   };
+}
+
+/**
+ * {@link createConfigPatchHandler} for one registry call: its agent, the
+ * approval the gate spent, and how the call came in.
+ *
+ * @param context - What the registry verified about the call.
+ */
+export function configPatchHandlerFor(context: {
+  identity?: AgentIdentity;
+  approval?: GrantedApproval;
+  trusted?: unknown;
+  sessionId?: string;
+}) {
+  return createConfigPatchHandler(context.identity, context.approval, context);
 }
 
 /** The sidebar section a caller names, and the members it wants filed there. */

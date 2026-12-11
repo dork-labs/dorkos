@@ -63,7 +63,8 @@ import {
 } from '../services/core/auth/sessions/network-level.js';
 import { networkTurnHeld } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { refuseNetworkUnlessOwnerLowers } from './network-owner-lowers.js';
-import { deviceIdOf } from '../services/core/auth/sessions/signed-in-devices.js';
+import { isAgentShellDoor } from './agent-shell-door.js';
+import { readGroupOf } from './read-group.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { logger } from '../lib/logger.js';
 import type { ApiEnv } from '../http/api-chain.js';
@@ -112,7 +113,7 @@ import { sessionAccountFacts } from '../services/core/member-checks/member-direc
 const STILL_STARTING = 'DorkOS is still starting. Try again in a moment.';
 
 /** What an id no capability has answers. */
-const UNKNOWN_CAPABILITY = 'No action has that id. List them with `dorkos capabilities`.';
+export const UNKNOWN_CAPABILITY = 'No action has that id. List them with `dorkos capabilities`.';
 
 /**
  * The capabilities whose call stops when its client goes away, as their hand
@@ -396,6 +397,26 @@ interface HeldCall {
 }
 
 /**
+ * A `Location` for a created thing (`http.location`): each `{name}` filled from
+ * the answer's string field of that name, encoded. `undefined` when the surface
+ * declares none or the answer lacks a field it names.
+ *
+ * @param template - The surface's `location`, e.g. `/api/pages/{pageId}`.
+ * @param result - The capability's answer.
+ */
+export function locationOf(template: string | undefined, result: unknown): string | undefined {
+  if (!template || typeof result !== 'object' || result === null) return undefined;
+  const fields = result as Record<string, unknown>;
+  let missing = false;
+  const where = template.replace(/\{([^}]+)\}/g, (_, name: string) => {
+    const value = fields[name];
+    if (typeof value !== 'string' || value.length === 0) missing = true;
+    return encodeURIComponent(typeof value === 'string' ? value : '');
+  });
+  return missing ? undefined : where;
+}
+
+/**
  * Invoke one capability as one request's caller, and answer.
  *
  * @param c - The request the answer is for.
@@ -494,6 +515,8 @@ async function invokeAs(
     // A room author refusal wins over whatever the handler made of it.
     const refused = authorPass && roomAuthorRefusal(c, authorPass);
     if (refused) return refused;
+    const where = call.rest ? locationOf(capability?.surfaces.http?.location, result) : undefined;
+    if (where) c.header('Location', where);
     return success === 204 ? c.body(null, 204) : c.json(result, success);
   } catch (err) {
     const refused = authorPass && roomAuthorRefusal(c, authorPass);
@@ -555,6 +578,7 @@ export function capabilityRequestFacts(
   let turnHeld: boolean | undefined;
   let manages: boolean | undefined;
   let origin: boolean | undefined;
+  let shellDoor: boolean | undefined;
   let frontDoor: ReturnType<typeof frontDoorRefusal> | null = null;
   const frontDoorAnswer = () =>
     frontDoor === null ? (frontDoor = frontDoorRefusal(facts)) : frontDoor;
@@ -602,20 +626,9 @@ export function capabilityRequestFacts(
     get trustedOrigin() {
       return (origin ??= isTrustedRequestOrigin(facts.headers.origin));
     },
+    get agentShellDoor() {
+      return (shellDoor ??= isAgentShellDoor(facts));
+    },
     personOnRestPath,
   });
-}
-
-/**
- * What a person's repeated reads are grouped by in the audit log (DOR-4978):
- * the sign-in's opaque device id, else the network address. Never a session
- * id, a key or anything the caller chose. Carried on the person proof to the
- * audit observer only, never into a handler's context.
- *
- * @param facts - The request's facts.
- */
-function readGroupOf(facts: RequestFacts): string {
-  const sessionId = facts.user?.sessionId;
-  if (sessionId) return `sign-in:${deviceIdOf(sessionId)}`;
-  return `address:${facts.peerAddress ?? 'unknown'}`;
 }

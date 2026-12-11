@@ -27,14 +27,13 @@ import {
   ManagedConnectorAuthorityCommandStatusSchema,
   ManagedConnectorErrorBodySchema,
   ManagedConnectorExecutionReceiptStatusSchema,
-  ManagedConnectorExecutionRequestSchema,
   ManagedConnectorExecutionResponseSchema,
   type ManagedConnectorAuthorityCommand,
   type ManagedConnectorAuthorityCommandStatus,
   type ManagedConnectorExecutionReceiptStatus,
-  type ManagedConnectorExecutionRequest,
   type ManagedConnectorExecutionResponse,
 } from '@dorkos/shared/connector-managed-schemas';
+import * as managedRequest from './cloud-link/managed-execution-request.js';
 import {
   ManagedConnectorUsageRequestSchema,
   ManagedConnectorUsageResponseSchema,
@@ -979,11 +978,11 @@ export function requestManagedConnectorAuthenticationState(opts: {
 export function executeManagedConnectorOperation(opts: {
   baseUrl: string;
   accessToken: string;
-  request: ManagedConnectorExecutionRequest;
+  request: managedRequest.ManagedExecutionRequest;
   fetchImpl?: FetchLike;
   signal: AbortSignal;
 }): Promise<ManagedConnectorExecutionResponse> {
-  const request = ManagedConnectorExecutionRequestSchema.parse(opts.request);
+  const request = managedRequest.ManagedExecutionRequestSchema.parse(opts.request);
   return requestManagedConnectorResource({
     ...opts,
     kind: 'execution',

@@ -56,7 +56,8 @@ function renderDoeContextBody(
 ): string {
   switch (entry.kind) {
     case 'accounts_access':
-      return formatAccountsAccess(entry.data, 'claude-code', {
+      // A Doe turn mints no chat-holding token, so its shell reaches no connected app (DOR-5645).
+      return formatAccountsAccess({ ...entry.data, shellReads: false }, 'claude-code', {
         dorkos: (name) => dorkosToolNameFor('doe', name),
         connector: connectionToolName,
       });

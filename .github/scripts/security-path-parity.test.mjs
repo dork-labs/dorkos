@@ -120,6 +120,12 @@ const additions = [
   ],
   ['.agents/flow/config.json', '.agents/flower/config.json'],
   ['.dork/plugins/flow/config/local.json', '.dork/plugins/flow/configuration/local.json'],
+  // T17c (#5326): an agent's own Files & commands stop is read here, and it fails
+  // closed until the permission gate loads, so a change here is a gate change.
+  [
+    'apps/server/src/services/core/agent-defaults/agent-execution-defaults.ts',
+    'apps/server/src/services/core/agent-defaultsx/agent-execution-defaults.ts',
+  ],
   // DOR-3366: #3223 changed the desktop main process and was called "no security paths".
   // Security gates the whole desktop app as one entry (#dorkos, 2026-10-27).
   ['apps/desktop/src/main/index.ts', 'apps/desktopx/src/main/index.ts'],
@@ -170,6 +176,8 @@ const additions = [
   ['scripts/security-verdict-check.sh', 'scripts/test-security-verdict-check.sh'],
   ['scripts/ci/tag-is-on-main.sh', 'scripts/test-tag-is-on-main.sh'],
   ['scripts/ci/release-branch-contents.sh', 'scripts/test-release-branch-contents.sh'],
+  // pr-gates passes an exact auto-revert on this script's word (Dec 9); its fixtures stay ungated.
+  ['scripts/ci/exact-revert-check.sh', 'scripts/test-exact-revert-check.sh'],
   // The release tag and publish gate (#4660): what it runs, the gate script's fixtures,
   // the release-branch proof, the CLI publish step and the required set the gate reads.
   [
@@ -264,6 +272,20 @@ const additions = [
   ['apps/server/src/startup/mac-home/mac-home.ts', 'apps/server/src/startup/mac-homes/mac-home.ts'],
   ['apps/server/src/lib/request-classifier.ts', 'apps/server/src/lib/request-classifiers.ts'],
   ['apps/server/src/lib/server-role.ts', 'apps/server/src/lib/server-roles.ts'],
+  // DOR-5405 (PS2): the copy maker decides which files of a folder a published page may hold,
+  // its protected-files check is handed in at startup, and its limits are config.
+  [
+    'apps/server/src/services/publishing-copy/walk-folder.ts',
+    'apps/server/src/services/publishing-copies/walk-folder.ts',
+  ],
+  [
+    'apps/server/src/startup/publishing/publishing-copy.ts',
+    'apps/server/src/startup/publishing/publishing-copy-old.ts',
+  ],
+  [
+    'packages/shared/src/config-schema/publishing.ts',
+    'packages/shared/src/config-schema/publishing-old.ts',
+  ],
 ];
 for (const [match, miss] of additions) {
   test(`new trust path and rename: ${match}`, () => {
@@ -796,7 +818,7 @@ for (const [match, miss] of [
 }
 
 test('both trusted gate workflows pin all actions to full commit SHAs', () => {
-  // The initializer has two jobs since the base-copy verdict (pull_request_target and merge_group).
+  // The initializer has two jobs since the base-copy verdict (pull requests and merge_group).
   for (const [name, count] of [
     ['security-gate.yml', 2],
     ['security-review-initialize.yml', 4],

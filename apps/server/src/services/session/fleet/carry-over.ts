@@ -32,7 +32,7 @@ import { getAccountUsageStore } from '../../core/usage/current-usage-store.js';
 import { configManager } from '../../core/config-manager.js';
 import { assertAccountEligible, projectOfFolder } from '../../core/usage/account-eligibility.js';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
-import { heldBoundFor } from '../../core/turn-power/continuation-hold.js';
+import { ceilingForAutomaticMove } from '../../core/turn-power/carry-on-ceiling.js';
 import { CarryOverError } from './carry-over-error.js';
 import { startCarriedTurn, type CarryOverTurns } from './carry-over-launch.js';
 import { carryAccountMoveMarks } from '../../core/turn-power/seat-marks.js';
@@ -64,8 +64,8 @@ const SOURCE_RUNTIME = 'claude-code';
 
 export { CarryOverError } from './carry-over-error.js';
 
-/** Who moved the work: a person, or the account advisor. */
-export type CarryOverActor = 'person' | 'advisor';
+/** Who moved the work: a person, the account advisor, or DorkOS's own move of an agent's chat. */
+export type CarryOverActor = 'person' | 'advisor' | 'dorkos';
 
 /** What {@link carryOverSession} needs. */
 export interface CarryOverRequest {
@@ -193,7 +193,12 @@ export function recordCarryOverActivity(
   void activity
     .emit({
       actorType: entry.by === 'person' ? 'user' : 'system',
-      actorLabel: entry.by === 'person' ? 'You' : (entry.advisorId ?? 'Account advisor'),
+      actorLabel:
+        entry.by === 'person'
+          ? 'You'
+          : entry.by === 'dorkos'
+            ? 'DorkOS'
+            : (entry.advisorId ?? 'Account advisor'),
       category: 'agent',
       eventType: 'session.continued',
       resourceType: 'session',
@@ -430,7 +435,7 @@ async function launchCarriedSession(
   const agent = await verifiedAgent(source.sessionId, launch.meshCore);
   // Nobody is watching a move the advisor's plan made: it runs unattended, like
   // a timer-fired schedule, and counts against the cap on sessions nobody typed into.
-  const automatic = by === 'advisor';
+  const automatic = by !== 'person';
   // The seed carries the old chat's words, strangers' included, so the new chat starts with every
   // mark the old one carried, as a moved room seat does (DOR-3204, Security).
   launched.forgetCarriedWords = carryAccountMoveMarks(source.sessionId, newId);
@@ -438,10 +443,13 @@ async function launchCarriedSession(
   // when the chat's latest turn was (DOR-3037): nobody asked, and the seed
   // carries that turn's words on. A person's own continue here runs as asked.
   // A plain hold, never a continuation's: this turn READS those words in its
-  // seed, so it is marked and recorded as held like the turn that read them.
+  // seed, so it is marked and recorded as held like the turn that read them. The advisor's move
+  // also stays inside the limit of a teammate whose room turn started the chain, with or without
+  // a ceiling it was asked with; a person's own move runs at what it was asked with.
   // A chat that only carried outside words on moves marked, at its own level (DOR-3390).
-  const ceiling =
-    launch.permissionCeiling ?? (automatic ? heldBoundFor(source.sessionId) : undefined);
+  const ceiling = automatic
+    ? ceilingForAutomaticMove(source.sessionId, launch.permissionCeiling)
+    : launch.permissionCeiling;
   // Past this point only the launch path can distinguish refusal from a lost receipt.
   const onNotStarted = launched.onNotStarted;
   launched.onNotStarted = undefined;

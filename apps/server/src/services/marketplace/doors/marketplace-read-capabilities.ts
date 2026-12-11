@@ -31,6 +31,7 @@ import { aggregatePackages } from '../aggregate-packages.js';
 import { globalPackageDir } from '../consent/global-plugin-consent.js';
 import { listHeldBackPackages } from '../consent/ask-withheld-global-plugins.js';
 import { checkInstalledUpdates, scanUpdateView } from '../flows/update-installed.js';
+import { readUpdateNotices } from '../update-notices/update-notices.js';
 import { computeProvides, scanInstallationsAcrossScopes } from '../installed-scanner.js';
 import { withIntegrity } from '../lib/integrity/verify-install.js';
 import { describeLastFetch } from '../sources/source-listing.js';
@@ -64,7 +65,9 @@ import {
  * @param deps - The composed dependency bag.
  */
 function marketplaceOf(deps: CapabilityDeps): MarketplaceMcpDeps {
-  if (!deps.marketplaceDeps) throw new Error('The marketplace is unavailable.');
+  if (!deps.marketplaceDeps || deps.marketplaceDeps.isOff?.()) {
+    throw new Error('The marketplace is unavailable.');
+  }
   return deps.marketplaceDeps;
 }
 
@@ -390,6 +393,75 @@ export const marketplaceListDevLinksCapability = defineCapability({
   },
 });
 
+/** One offered update, as the background check recorded it (DOR-3069). */
+const NoticedUpdateSchema = z.object({
+  // Absent for an agent, with `agentPath`: folders on this computer are a person's read.
+  installPath: z.string().optional(),
+  packageName: z.string(),
+  marketplace: z.string(),
+  installedVersion: z.string(),
+  latestVersion: z.string(),
+  scope: z.enum(['global', 'agent-local', 'override']),
+  agentPath: z.string().optional(),
+  agentName: z.string().optional(),
+  securityFixes: z.array(z.object({ version: z.string(), summary: z.string().optional() })),
+});
+
+/**
+ * `marketplace.list_update_notices`: what the background update check found
+ * that the person still hears about (DOR-3069, DOR-3829). Read from disk:
+ * no marketplace is reached.
+ */
+export const marketplaceListUpdateNoticesCapability = defineCapability({
+  id: 'marketplace.list_update_notices',
+  title: 'List update notices',
+  description:
+    'What the background update check found: each security fix on offer that the person ' +
+    'has not installed or skipped (`security`, paged), the ones they skipped, and how many ' +
+    'packages have an update they hear about, under the `marketplace.updateNotices` setting. ' +
+    `A summary is the marketplace's own words.${PAGES}`,
+  tier: 'observe',
+  area: null,
+  areaNote: READ_NOTE,
+  input: PageQuerySchema,
+  output: z.object({
+    mode: z.enum(['all', 'security-only', 'off']),
+    checkedAt: z.string().optional(),
+    security: z.array(NoticedUpdateSchema),
+    // Skipped fixes are a short, separate fact for the Installed rows, whole on every page.
+    skipped: z.array(NoticedUpdateSchema.extend({ skippedFix: z.string() })),
+    behindCount: z.number().int().nonnegative(),
+    nextCursor: nextCursorOutput,
+  }),
+  surfaces: { http: { method: 'get', path: '/api/marketplace/update-notices' } },
+  invoke: async (deps, query, context) => {
+    const { dorkHome, listAgentScopes, updateNoticeMode } = marketplaceOf(deps);
+    const options = { list: 'update-notices', query, sealedFor: callerReaderKey(context) };
+    assertMarketplaceCursor(options);
+    return orRefuse('MARKETPLACE_UPDATE_NOTICES_UNREAD', 'read update notices', async () => {
+      const view = await readUpdateNotices({
+        dorkHome,
+        ...(listAgentScopes && { listAgentScopes }),
+        mode: updateNoticeMode ?? (() => 'all'),
+      });
+      const page = pageInListOrder(
+        view.security,
+        (notice) => `${notice.installPath}\n${notice.latestVersion}`,
+        options
+      );
+      const paged = { ...view, security: page.items, nextCursor: page.nextCursor };
+      return agentIsAsking(context)
+        ? {
+            ...paged,
+            // Folders on this computer stay a person's read, as on the other lists.
+            security: paged.security.map(({ installPath: _i, agentPath: _a, ...rest }) => rest),
+            skipped: paged.skipped.map(({ installPath: _i, agentPath: _a, ...rest }) => rest),
+          }
+        : paged;
+    });
+  },
+});
+
 /** The marketplace's reads, in the order the mount serves them. */
 const MARKETPLACE_READ_CAPABILITIES = [
   marketplaceListSourcesCapability,
@@ -400,6 +472,7 @@ const MARKETPLACE_READ_CAPABILITIES = [
   marketplaceCheckUpdatesCapability,
   marketplaceListHeldBackCapability,
   marketplaceListDevLinksCapability,
+  marketplaceListUpdateNoticesCapability,
 ] as const;
 
 /**

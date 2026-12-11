@@ -62,7 +62,7 @@ This is **not** a code or signing defect (the dialog itself says notarization pa
 xattr -cr /Applications/DorkOS.app   # -dr com.apple.quarantine MISSES com.apple.macl / com.apple.provenance, which re-trigger the dialog
 ```
 
-A real end user just clicks **Open** once and the app is trusted thereafter. This cost hours of misdiagnosis once (2026-07-12); do not repeat it.
+A real end user just clicks **Open** once and the app is trusted thereafter.
 
 ## Signing & releasing
 

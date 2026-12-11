@@ -60,6 +60,7 @@ const knownCommands = new Set([
   'agent',
   'task',
   'room',
+  'page',
   'activity',
   'program',
   'permissions',
@@ -372,7 +373,7 @@ if (process.argv[2] === 'telemetry') {
   process.exit(await runTelemetryDispatcher(DORK_HOME, process.argv[3], process.argv.slice(4)));
 }
 
-// Operator verbs (`agent`, `task`, `activity`, `program`, `connections`, `version`). Each has its own flag
+// Operator verbs (`agent`, `task`, `page`, `activity`, `program`, `connections`, `version`). Each has its own flag
 // namespace (`--json` plus per-verb fields), so intercept before the top-level
 // parseArgs call. They call the running server's HTTP API via the shared
 // api-client (server-discovery + local port resolution) — the CLI is the only
@@ -381,7 +382,7 @@ if (process.argv[2] === 'telemetry') {
 // cache when no server is running. Setting DORK_HOME lets the api-client resolve
 // the configured port and the version cache read the right data directory.
 const operatorVerbs = new Set(
-  'agent task room activity program permissions connections capabilities call debug version'.split(
+  'agent task room page activity program permissions connections capabilities call debug version'.split(
     ' '
   )
 );
@@ -390,18 +391,14 @@ if (operatorVerbs.has(process.argv[2] ?? '')) {
   const subArgs = process.argv.slice(3);
   if (process.argv[2] === 'program')
     process.exit(await (await import('./commands/program.js')).runProgramDispatcher(subArgs));
-  if (process.argv[2] === 'agent') {
-    const { runAgentDispatcher } = await import('./commands/agent.js');
-    process.exit(await runAgentDispatcher(subArgs));
-  }
-  if (process.argv[2] === 'task') {
-    const { runTaskDispatcher } = await import('./commands/task.js');
-    process.exit(await runTaskDispatcher(subArgs));
-  }
-  if (process.argv[2] === 'room') {
-    const { runRoomDispatcher } = await import('./commands/room.js');
-    process.exit(await runRoomDispatcher(subArgs));
-  }
+  if (process.argv[2] === 'agent')
+    process.exit(await (await import('./commands/agent.js')).runAgentDispatcher(subArgs));
+  if (process.argv[2] === 'task')
+    process.exit(await (await import('./commands/task.js')).runTaskDispatcher(subArgs));
+  if (process.argv[2] === 'room')
+    process.exit(await (await import('./commands/room.js')).runRoomDispatcher(subArgs));
+  if (process.argv[2] === 'page')
+    process.exit(await (await import('./commands/page.js')).runPageDispatcher(subArgs));
   if (process.argv[2] === 'activity') {
     if (subArgs[0] === '--help' || subArgs[0] === '-h') {
       const { ACTIVITY_HELP } = await import('./commands/activity.js');
@@ -518,6 +515,7 @@ Commands:
   program list         List your programs: your API keys and what each may do
   task <sub>           Manage scheduled tasks (list|create|trigger|runs)
   room export <room>   Save a channel or DM's history as a file (--out|--force)
+  page <sub>           Publish and manage pages (preview|publish|update|list|show|take-down)
   activity             Show the activity feed (--actor|--category|--type|--limit)
   connections <sub>    Use scoped connector access (list|schema|call|usage|request|status)
   capabilities         List capabilities you can invoke by id (--json for raw catalog)
@@ -576,7 +574,7 @@ if (values.version) {
 }
 
 if (values['post-install-check']) {
-  const claudeFound = checkClaude();
+  const claudeFound = await checkClaude();
   // A missing core-extensions/ dir means the package itself was built or
   // packed incorrectly (DOR-245) — unlike a missing Claude Code CLI, this
   // is never something the user can fix, so it always fails the check.
@@ -695,9 +693,6 @@ if (subcommand === 'init') {
   await runInitWizard({ yes: values.yes, dorkHome: DORK_HOME, store: cfgMgr });
   process.exit(0);
 }
-
-// Check for Claude CLI (only needed for server startup)
-checkClaude();
 
 // Initialize config manager for precedence merge
 const cfgMgr = await openConfigStore();
@@ -890,6 +885,9 @@ if (networkUrl) {
 }
 
 console.log('');
+
+// Warn about a missing Claude Code without waiting: a cold `--version` held the port ~8 s.
+void checkClaude();
 
 // Report the tunnel address, now and whenever it changes.
 //

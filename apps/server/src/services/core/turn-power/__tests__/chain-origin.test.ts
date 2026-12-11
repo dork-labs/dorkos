@@ -20,7 +20,12 @@ import {
 import { noteOwnersCleanSend, resetHeldChatMarks } from '../held-chat-mark.js';
 import { resetLiveOutsiderTurns } from '../live-outsider-turns.js';
 import { strictestOrigin } from '@dorkos/shared/turn-start-carries';
-import { chainOriginOf, noteRoomChainOrigin, resetChainOrigins } from '../turn-start-marks.js';
+import {
+  chainOriginOf,
+  noteRoomChainOrigin,
+  noteSeatBornHere,
+  resetChainOrigins,
+} from '../turn-start-marks.js';
 
 /** A runtime wrapped the way the registry wraps every runtime. */
 const runtime = recordTurnLevels(
@@ -147,6 +152,7 @@ describe('a room turn', () => {
 
   it('takes what its runner noted for that turn, once, and unknown when it noted nothing', async () => {
     const chat = fresh('bo');
+    noteSeatBornHere(chat);
     noteRoomChainOrigin('turn-1', 'team');
     await run(chat, { roomTurn: roomTurnOf('turn-1') });
     expect(chainOriginOf(chat)).toBe('team');
@@ -170,6 +176,111 @@ describe('a room turn', () => {
     noteRoomChainOrigin('turn-t', 'team');
     await run(canonical, { roomTurn: roomTurnOf('turn-t') });
     expect(chainOriginOf(canonical)).toBe('stranger');
+  });
+
+  // Security's condition 1 on switching the allowance on (DOR-5645): fail closed.
+  it('is never team on a seat this process did not see born', async () => {
+    const chat = fresh('bo');
+    noteRoomChainOrigin('turn-old', 'team');
+    await run(chat, { roomTurn: roomTurnOf('turn-old') });
+    expect(chainOriginOf(chat)).toBe('unknown');
+  });
+
+  it('after a restart, a seat that ran a stranger turn is not team on an owner-only turn', async () => {
+    const chat = fresh('bo');
+    noteSeatBornHere(chat);
+    noteRoomChainOrigin('turn-s', 'stranger');
+    await run(chat, { roomTurn: roomTurnOf('turn-s') });
+    // The restart: memory goes, the seat's own transcript stays.
+    resetChainOrigins();
+    noteRoomChainOrigin('turn-owner', 'team');
+    await run(chat, { roomTurn: roomTurnOf('turn-owner') });
+    expect(chainOriginOf(chat)).toBe('unknown');
+  });
+
+  it('a stranger seat whose note was evicted reads unknown, never team', async () => {
+    const chat = fresh('bo');
+    noteSeatBornHere(chat);
+    noteRoomChainOrigin('turn-s', 'stranger');
+    await run(chat, { roomTurn: roomTurnOf('turn-s') });
+    // Ten thousand later stranger seats push this one's note out.
+    for (let i = 0; i < 10_000; i += 1) {
+      noteRoomChainOrigin(`turn-x${i}`, 'stranger');
+      await run(`evict-${i}`, { roomTurn: roomTurnOf(`turn-x${i}`) });
+    }
+    noteRoomChainOrigin('turn-owner', 'team');
+    await run(chat, { roomTurn: roomTurnOf('turn-owner') });
+    expect(chainOriginOf(chat)).toBe('unknown');
+  });
+
+  it('a stranger seat a racing launch calls born again stays unknown once its note is evicted', async () => {
+    const chat = fresh('bo');
+    noteSeatBornHere(chat);
+    noteRoomChainOrigin('turn-s', 'stranger');
+    await run(chat, { roomTurn: roomTurnOf('turn-s') });
+    // A second launch that also saw no row.
+    noteSeatBornHere(chat);
+    for (let i = 0; i < 10_000; i += 1) {
+      noteRoomChainOrigin(`turn-y${i}`, 'stranger');
+      await run(`evict-y-${i}`, { roomTurn: roomTurnOf(`turn-y${i}`) });
+    }
+    noteRoomChainOrigin('turn-owner', 'team');
+    await run(chat, { roomTurn: roomTurnOf('turn-owner') });
+    expect(chainOriginOf(chat)).toBe('unknown');
+  });
+
+  it('a seat born here and then evicted from that memory reads unknown', async () => {
+    const chat = fresh('bo');
+    noteSeatBornHere(chat);
+    for (let i = 0; i < 10_000; i += 1) noteSeatBornHere(`born-${i}`);
+    noteRoomChainOrigin('turn-owner', 'team');
+    await run(chat, { roomTurn: roomTurnOf('turn-owner') });
+    expect(chainOriginOf(chat)).toBe('unknown');
+  });
+
+  it('after a restart, a seat born before it is no longer born here', async () => {
+    const chat = fresh('bo');
+    noteSeatBornHere(chat);
+    resetChainOrigins();
+    noteRoomChainOrigin('turn-owner', 'team');
+    await run(chat, { roomTurn: roomTurnOf('turn-owner') });
+    expect(chainOriginOf(chat)).toBe('unknown');
+  });
+
+  it("takes a seat's first turn, as the room launch marks it, as born here", async () => {
+    const chat = fresh('bo');
+    noteRoomChainOrigin('turn-first', 'team');
+    await run(chat, { roomTurn: { ...roomTurnOf('turn-first')!, firstTurn: true } });
+    expect(chainOriginOf(chat)).toBe('team');
+  });
+
+  it('a seat born here keeps it under its renamed id', async () => {
+    const placeholder = fresh('bo');
+    const canonical = fresh('bo');
+    noteSeatBornHere(placeholder);
+    noteRoomChainOrigin('turn-a', 'team');
+    await run(placeholder, { roomTurn: roomTurnOf('turn-a') });
+    aliasTurnLevel(placeholder, canonical);
+    noteRoomChainOrigin('turn-b', 'team');
+    await run(canonical, { roomTurn: roomTurnOf('turn-b') });
+    expect(chainOriginOf(canonical)).toBe('team');
+  });
+
+  // Security, Dec 8: only the owner's own clean send into a seat chat reads team (as DOR-4515).
+  it("reads team on the owner's clean send into a seat chat, and never on anyone else's", async () => {
+    const seat = fresh('bo');
+    noteSeatBornHere(seat);
+    noteRoomChainOrigin('turn-s', 'stranger');
+    await run(seat, { roomTurn: roomTurnOf('turn-s') });
+    // Another agent's message (an unvouched send), even one marked by its sender's read.
+    await run(seat, { messageId: fresh('agent-msg'), carriedMarks: { outsider: true } });
+    expect(chainOriginOf(seat)).not.toBe('team');
+    // A send held from the network.
+    await run(seat, { permissionCeiling: 'runtime-default' });
+    expect(chainOriginOf(seat)).toBe('stranger');
+    // The owner typing into it.
+    await ownerSends(seat);
+    expect(chainOriginOf(seat)).toBe('team');
   });
 
   it("a runner's team note never outranks a stranger's hold on the same turn", async () => {

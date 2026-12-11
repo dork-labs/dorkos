@@ -13,7 +13,7 @@
  */
 import type { Db } from '@dorkos/db';
 import type { ChatRun } from '@dorkos/shared/run-schemas';
-import type { WakeRequest } from '@dorkos/shared/turn-port';
+import type { TurnUsageStore, WakeRequest } from '@dorkos/shared/turn-port';
 import {
   chatKeyOf,
   getComputerTurnPort,
@@ -35,6 +35,7 @@ import {
 } from '../session/turn-port/index.js';
 import { logger } from '../../lib/logger.js';
 import { linkingFactsSink } from './run-bindings.js';
+import { createTurnUsageStore } from './turn-usage/turn-usage-store.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import type { RunBootOptions } from './run-types.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
@@ -133,6 +134,8 @@ export interface RunRecord {
   handOverPrepared: PreparedHandoverPort;
   /** A room trigger's waiting runs (T10b, §3.10): save, add an entry, move, read. */
   line: RoomLine;
+  /** The turn usage ledger: what each run's turn used (DOR-5015). */
+  usage: TurnUsageStore;
   /**
    * Make the room's slots again from the record, after a restart and before the
    * worker's first pass: one for every live room run (§3.10).
@@ -394,6 +397,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     recovery,
     scheduleCap,
     line,
+    usage: createTurnUsageStore(db, store),
     rebuildRoomSlots: () => {
       const slotted = seat();
       if (!slotted) return;
@@ -438,7 +442,7 @@ export function installRunRecord(db: Db, opts: RunRecordOptions): RunStore {
   uninstallRunRecord();
   const record = createRunRecord(db, opts);
   const { store } = record;
-  setTurnFactsSink(linkingFactsSink(db, store, record.notices, record.starts));
+  setTurnFactsSink(linkingFactsSink(db, store, record.notices, record.starts, record.usage));
   // Every launch path asks the gate first (§7.5): turn code reaches it through its seat.
   setLaunchGate(record.recovery);
   const renew = setInterval(() => {

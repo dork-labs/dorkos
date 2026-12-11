@@ -12,6 +12,8 @@ amends: [261017-211859]
 
 ## Status
 
+Amended (spec `publish-and-share`, effective with its PS5, DOR-4841): one kind added, under the ADR's own rule that kinds are added, never reinterpreted: `page` (a published page's id: 26 lowercase base32 characters from 128 random bits). A page's reference names the page and never carries its link, which is a separate random key. As with `program`, the kind word is also a reserved address word, so `page` is now refused as a space's name and as a member's or agent's handle, and a reader that keeps its own copy of the kind words (the `/flow` plugin's signature-line reader) must add `page` to agree.
+
 Amended 2026-11-24 (DOR-4967): two kinds added under the ADR's own rule that kinds are added, never reinterpreted: `todo` (a to-do's ULID) and `run` (a task run's ULID).
 
 Amended 2026-11-29 (DOR-5463): one kind added under the same rule: `program` (a program's id, which is its per-user API key's record id, never the key or its first characters). A program is the caller kind spec `send-to-an-agent` §6.2 names. The work graph records a program's claim on a ticket or pull request as `dork:program:<id>` `claims` it, and its end as `released`. Every kind word is also a reserved address word (`ADDRESS_SPACE_KIND_WORDS` feeds `RESERVED_ADDRESS_WORDS` in `packages/shared/src/dork-address.ts`), so `program` is now refused as a space's name and as a member's or agent's handle, and an address that already uses it no longer parses. A reader that keeps its own copy of the kind words (the `/flow` plugin's signature-line reader) must add `program` to agree.

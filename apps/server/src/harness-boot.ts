@@ -77,7 +77,12 @@ import {
   turnPort,
   uninstallRunRecord,
 } from './services/runs/index.js';
-import { requireRecordSink, setComputerTurnPort } from './services/session/turn-port/index.js';
+import {
+  getComputerTurnPort,
+  requireRecordSink,
+  setComputerTurnPort,
+} from './services/session/turn-port/index.js';
+import { setComputerReads } from './services/core/computer-reads/computer-reads.js';
 import { createComputerTurnPort } from './services/session/turn-port/computer-turn-port.js';
 import { isAgentLaunchCapFull } from './services/session/launch/launch-cap.js';
 import { agentPause } from './services/mesh/pause/agent-pause.js';
@@ -251,10 +256,13 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   });
   // Turn code that reports records needs a sink that takes them, before any turn starts (R4).
   requireRecordSink();
+  // The registry answers the computer's launch reads (T17c), as in `start()`; without it every
+  // read falls back to its most cautious answer and quietly changes room and file evals.
   setComputerTurnPort(
     createComputerTurnPort({
       meshCore: () => mesh,
       roomSessionPlace: () => undefined,
+      registry: runtimeRegistry,
       // A room's turn launches on its own path (T10), as in `start()`
       // (`session-services.ts`): without it a room turn has no way to launch.
       roomLaunch: {
@@ -265,6 +273,7 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
       },
     })
   );
+  setComputerReads(getComputerTurnPort);
   startRunEffects();
 
   const admission = new MainRequestAdmission();

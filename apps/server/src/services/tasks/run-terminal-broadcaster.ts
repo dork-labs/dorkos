@@ -19,6 +19,7 @@ import type { ActivityService } from '../record/activity/activity-service.js';
 import { notifyRunCompleted } from '../notifications/emitters/run-completed.js';
 import { emitTerminalRunActivity } from './run-activity.js';
 import { followLateRunOutput, type LateRunOutputDeps } from './session/late-run-output.js';
+import { reportScheduleRunCompleted } from '../../lib/telemetry-events/product-events.js';
 
 /**
  * Broadcast on `/api/events` that a run ended.
@@ -71,6 +72,13 @@ function readStreak(
   }
 }
 
+/** How long a run ran: its recorded duration, else the gap between its start and end. */
+function runDurationMs(run: TaskRun): number | null {
+  if (run.durationMs !== null) return run.durationMs;
+  if (!run.startedAt || !run.finishedAt) return null;
+  return Date.parse(run.finishedAt) - Date.parse(run.startedAt);
+}
+
 /**
  * Build the run-terminal listener that `index.ts` registers on the TaskStore.
  *
@@ -109,6 +117,8 @@ export function createRunTerminalListener(
     // "no streak known", which notifies every run, as before.
     void notifyRunCompleted(run, task, readStreak(streakOf, run.scheduleId));
     emitTerminalRunActivity(activityService, task, run);
+    // Anonymous usage (DOR-5002): how it ended and roughly how long it ran.
+    reportScheduleRunCompleted(run.status, runDurationMs(run));
     if (lateOutput) followLateRunOutput(lateOutput, run);
     // A run of a schedule the agent owns that failed or stopped for a person
     // wakes its beat, once a day per schedule (spec `heartbeats` §3.3).

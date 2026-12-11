@@ -1265,6 +1265,13 @@ export interface MessageOpts extends SessionSettings {
      * file reference in them.
      */
     untrustedText?: true;
+    /**
+     * True when this is the seat chat's first turn: the chat had no row before this launch
+     * (DOR-5645, Security's condition 1). Only such a seat's room turns can count as started by
+     * the team: an older seat's history may hold a stranger's words nothing remembers. Set by the
+     * room launch alone.
+     */
+    firstTurn?: true;
   };
   /**
    * The home of the agent this turn is dispatched AS, when a server path names

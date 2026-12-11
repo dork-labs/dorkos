@@ -33,6 +33,7 @@ import { createJobActions, type LoadGateJobActions } from './job-actions.js';
 import { JOB_LABEL } from './job-label.js';
 import { LocalLine, type LocalPlace } from './local-line.js';
 import { systemLoadSource, type LoadSource } from './load-source.js';
+import { roomForAnother } from './memory-room.js';
 import {
   DEFAULT_LEASE_MS,
   TicketQueue,
@@ -419,11 +420,23 @@ export function createLoadGate(options: LoadGateOptions): LoadGate {
 
   const sharedLine = (ticket: Ticket): Line => ({
     attempt: (settings, load, waitedMs) => {
+      let besides = -1;
       const result = acquireOnce(ticket, {
         slots: settings.slots,
         load,
         maxLoad: settings.maxLoad,
+        roomForMore: (since) => {
+          const room = roomForAnother(() => loadSource.memory(), since, now());
+          besides = room ? since.length : -1;
+          return room;
+        },
       });
+      // One line per job memory let in, so how often it happens can be counted.
+      if (result === 'slot' && besides >= 0) {
+        log(
+          `[LoadGate] ${jobPhrase(ticket.job)} started beside ${besides} running: memory had room`
+        );
+      }
       if (result === 'slot') return heldSlot(ticket, 'ran', waitedMs, settings);
       if (result !== 'let-through') return null;
       // Not "by a person": any program running as this user can write the mark. The route a
@@ -613,16 +626,13 @@ export function createLoadGate(options: LoadGateOptions): LoadGate {
     }
   }
 
-  /**
-   * The settings, and the job's label when `command` is heavy and the gate is on: the reading
-   * `gateIfHeavy` makes, for a job that is already running.
-   */
+  /** The settings, and the job's label when `command` is heavy and the gate is on. */
   const heavyJob = (command: string): { settings: LoadGateSettings | null; job: string } | null => {
     let settings: LoadGateSettings | null;
     try {
       settings = options.config();
     } catch {
-      // Unreadable settings: classify with the built-in list; counting it fails open.
+      // Unreadable settings: classify with the built-in list; the wait or the count fails open.
       settings = null;
     }
     if (settings?.enabled === false) return null;
@@ -637,19 +647,11 @@ export function createLoadGate(options: LoadGateOptions): LoadGate {
   return {
     waitForSlot,
     async gateIfHeavy(command, request, opts) {
-      let settings: LoadGateSettings | null;
-      try {
-        settings = options.config();
-      } catch {
-        // Unreadable settings: classify with the built-in list; the wait itself fails open.
-        settings = null;
-      }
-      if (settings?.enabled === false) return null;
-      const classification = classifyCommand(command, settings?.heavyCommands);
-      if (!classification.heavy || classification.reason === undefined) return null;
+      const heavy = heavyJob(command);
+      if (heavy === null) return null;
       // The share key decides who shares a turn and goes no further: never in a ticket or the list.
       const { shareKey, ...owner } = request;
-      const job = { ...owner, job: classification.reason };
+      const job = { ...owner, job: heavy.job };
       if (shareKey === undefined) return waitForSlot(job, opts);
       return chatTurns.join(shareKey, job, opts ?? {});
     },

@@ -35,213 +35,39 @@
  * No timer, and no disk budget: the rule already bounds the cache by what is
  * installed, so a budget could only evict what the rule protects.
  *
+ * Lifetime (DOR-2484): the owner holds its one cache subscription, and
+ * {@link PackageCacheRetention.stop} ends it for good. A sweep has a read
+ * phase (listing what installs record) and a mutation phase (the cache's
+ * removals, then the bookkeeping: the project-install records, then the
+ * anchors of the installs they dropped). Stopping refuses every sweep not yet
+ * in its mutation phase. A sweep already in it is told to stop removing, and
+ * stop waits for what it has in flight: at most one entry's removal already
+ * under way (its rename, and its delete if that had begun), or the
+ * bookkeeping already begun, which runs to the end so records and anchors
+ * agree. Each write is atomic, so a stall leaves the old file, never half a
+ * new one. An entry renamed aside but not deleted is cleared at the next
+ * start. The wait has no deadline of its own: it is bounded in work, not in
+ * time, and a disk that hangs one write hangs it. On the signal path a second
+ * signal exits at once; an admin restart has no such way out, which is the
+ * shutdown deadline's question (DOR-2482), not this owner's.
+ *
  * @module services/marketplace/cache/package-cache-retention
  */
-import type { Dirent } from 'node:fs';
-import { readdir, stat } from 'node:fs/promises';
-import { join } from 'node:path';
-import { isRealCommitSha } from '@dorkos/marketplace';
 import type { Logger } from '@dorkos/shared/logger';
-import { isInstallSiblingName } from '@dorkos/shared/marketplace-schemas';
-import { readInstallMetadataStrict } from '../installed-metadata.js';
 import type { AgentScopeRef } from '../installed-scanner.js';
-import { installRootsUnder, projectScopeRoot } from '../lib/install-roots.js';
-import {
-  existence,
-  forgetProjectInstalls,
-  readProjectInstalls,
-  type ProjectInstallRecord,
-} from '../lib/project-install-index.js';
+import { forgetProjectInstalls } from '../lib/project-install-index.js';
+import { forgetAnchors } from '../lib/records/record-anchors.js';
 import {
   subpathDigest,
   type CachedPackage,
   type MarketplaceCache,
   type RemovedEntries,
 } from './marketplace-cache.js';
-
-/** The tree one installation records it was installed from. */
-export interface RecordedTree {
-  /** The package name the sidecar records (the manifest's). */
-  name: string;
-  /** The full commit id it was fetched at. */
-  commitSha: string;
-  /**
-   * The subfolder it was fetched from (`sourceKey.subpath`; `''` for the whole
-   * repository). Absent when the sidecar has no source key (written before
-   * DOR-2244), which then protects every entry at the commit.
-   */
-  subpath?: string;
-}
-
-/**
- * The sweep could not read everything installs record, so it removed
- * nothing. `where` names the folder or file, for the server log.
- */
-export class UnreadableInstallsError extends Error {
-  /** A plain sentence fragment for people: what could not be read, and why when it is simple. */
-  readonly reason: string;
-
-  /**
-   * Build the error for one unreadable place.
-   *
-   * @param where - The folder or file that could not be read.
-   * @param cause - Why, when there is an underlying error.
-   */
-  constructor(
-    readonly where: string,
-    cause?: unknown
-  ) {
-    super(
-      `Couldn't read ${where}${cause === undefined ? '' : `: ${cause instanceof Error ? cause.message : String(cause)}`}`
-    );
-    this.name = 'UnreadableInstallsError';
-    this.reason = `couldn't read ${where}${typeof cause === 'string' ? ` (${cause})` : ''}`;
-    if (cause !== undefined) this.cause = cause;
-  }
-}
-
-/** What {@link listRecordedTrees} found. */
-export interface RecordedInstalls {
-  /** The tree every readable or recorded installation records. */
-  trees: RecordedTree[];
-  /** Project-install records whose install is verifiably gone (uninstalled). */
-  goneProjectInstalls: ProjectInstallRecord[];
-}
-
-/**
- * Everything installations record, read strictly: the global install roots,
- * every registered agent's project, and every project install the installer
- * recorded (`lib/project-install-index.ts`, which also covers folders that are
- * not, or are no longer, registered agents).
- *
- * The sweep deletes whatever this does not return, so doubt must throw, never
- * shrink the answer. It throws {@link UnreadableInstallsError} when:
- * - the agent registry is unavailable (`agents` is `undefined`);
- * - a registered agent's project folder is missing (an unplugged drive looks
- *   exactly like this);
- * - an install root or a sidecar exists but cannot be read, or a sidecar or
- *   the project-install index cannot be parsed.
- *
- * A folder that does not exist is simply empty. A recorded project install
- * that cannot be reached is protected by its record; one whose project folder
- * exists but whose install folder does not was uninstalled, and is returned
- * in `goneProjectInstalls` so its record can be dropped.
- *
- * @param dorkHome - Resolved DorkOS data directory.
- * @param agents - Registered agents, or `undefined` when the registry is unavailable.
- */
-export async function listRecordedTrees(
-  dorkHome: string,
-  agents: AgentScopeRef[] | undefined
-): Promise<RecordedInstalls> {
-  if (agents === undefined) throw new UnreadableInstallsError('the agent registry');
-  const trees: RecordedTree[] = [];
-  const goneProjectInstalls: ProjectInstallRecord[] = [];
-
-  await scanScopeStrict(dorkHome, trees);
-
-  for (const agent of agents) {
-    if (!(await isExisting(agent.projectPath))) {
-      throw new UnreadableInstallsError(agent.projectPath, 'the folder is missing');
-    }
-    await scanScopeStrict(projectScopeRoot(agent.projectPath), trees);
-  }
-
-  let records: ProjectInstallRecord[];
-  try {
-    records = await readProjectInstalls(dorkHome);
-  } catch (err) {
-    throw new UnreadableInstallsError(join(dorkHome, 'marketplace', 'project-installs.json'), err);
-  }
-  for (const record of records) {
-    const recordedTree: RecordedTree | null = isRealCommitSha(record.commitSha)
-      ? {
-          name: record.name,
-          commitSha: record.commitSha,
-          ...(record.subpath !== undefined && { subpath: record.subpath }),
-        }
-      : null;
-    const installPresent = await existence(record.installRoot);
-    if (installPresent === 'present') {
-      // The sidecar is the fresher truth; the record stands in if it is absent.
-      const fromSidecar = await readTreeStrict(record.installRoot);
-      const tree = fromSidecar === undefined ? recordedTree : fromSidecar;
-      if (tree) trees.push(tree);
-    } else if (
-      installPresent === 'missing' &&
-      (await existence(record.projectPath)) === 'present'
-    ) {
-      goneProjectInstalls.push(record);
-    } else if (recordedTree) {
-      // Unreachable (a drive not plugged in, a folder we may not read): keep
-      // protecting what it recorded.
-      trees.push(recordedTree);
-    }
-  }
-
-  return { trees, goneProjectInstalls };
-}
-
-/**
- * Add the tree of every install under one scope root, strictly.
- *
- * @internal
- */
-async function scanScopeStrict(scopeRoot: string, trees: RecordedTree[]): Promise<void> {
-  for (const { dir } of installRootsUnder(scopeRoot)) {
-    let entries: Dirent[];
-    try {
-      entries = await readdir(dir, { withFileTypes: true });
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code;
-      if (code === 'ENOENT' || code === 'ENOTDIR') continue;
-      throw new UnreadableInstallsError(dir, err);
-    }
-    for (const entry of entries) {
-      // The install engine's own siblings (a crash-left backup, DOR-2273) are
-      // bookkeeping, not installs: a half-written one must not pause cleanup,
-      // and one that is restored is read as an install from then on.
-      if (!entry.isDirectory() || isInstallSiblingName(entry.name)) continue;
-      const tree = await readTreeStrict(join(dir, entry.name));
-      if (tree) trees.push(tree);
-    }
-  }
-}
-
-/**
- * The tree one install's sidecar records: `undefined` when there is no
- * sidecar, `null` when it records no real commit.
- *
- * @throws {UnreadableInstallsError} When the sidecar exists but cannot be
- *   read or parsed.
- * @internal
- */
-async function readTreeStrict(installRoot: string): Promise<RecordedTree | null | undefined> {
-  let metadata;
-  try {
-    metadata = await readInstallMetadataStrict(installRoot);
-  } catch (err) {
-    throw new UnreadableInstallsError(installRoot, err);
-  }
-  if (metadata === null) return undefined;
-  if (!isRealCommitSha(metadata.commitSha)) return null;
-  return {
-    name: metadata.name,
-    commitSha: metadata.commitSha,
-    ...(metadata.sourceKey !== undefined && { subpath: metadata.sourceKey.subpath }),
-  };
-}
-
-/**
- * True only when `target` verifiably exists.
- *
- * @internal
- */
-async function isExisting(target: string): Promise<boolean> {
-  const found = await existence(target);
-  if (found === 'unknown') throw new UnreadableInstallsError(target);
-  return found === 'present';
-}
+import {
+  listRecordedTrees,
+  UnreadableInstallsError,
+  type RecordedTree,
+} from './recorded-installs.js';
 
 /**
  * Rules 2 and 3 of the module doc: the entries installations need. Pure, so
@@ -285,6 +111,15 @@ export function keepRule(
   for (const entry of newest.values()) kept.add(entry.path);
 
   return kept;
+}
+
+/** A sweep was refused or abandoned because its owner has stopped (DOR-2484). */
+export class RetentionStoppedError extends Error {
+  /** Build the error. */
+  constructor() {
+    super('The package cache cleanup has stopped');
+    this.name = 'RetentionStoppedError';
+  }
 }
 
 /** Collaborators of {@link PackageCacheRetention}. */
@@ -333,6 +168,24 @@ export class PackageCacheRetention {
   /** The last sweep's outcome. */
   private cleanup: CleanupStatus = { paused: false, reason: null, since: null };
 
+  /** Ends the cache subscription {@link start} took; `null` before start or after stop. */
+  private unsubscribe: (() => void) | null = null;
+
+  /** Whether {@link start} has run; a second start does nothing. */
+  private started = false;
+
+  /** Whether {@link stop} has run; no sweep is admitted from then on. */
+  private stopped = false;
+
+  /** The mutation phase in progress, if any: what {@link stop} waits for. */
+  private mutating: Promise<unknown> | null = null;
+
+  /** Tells a mutation phase in progress to stop removing; aborted by {@link stop}. */
+  private readonly stopSignal = new AbortController();
+
+  /** What {@link stop} returned the first time, shared by every later call. */
+  private stopping: Promise<void> | null = null;
+
   /**
    * Create the owner. Nothing runs until {@link start} or {@link sweep}.
    *
@@ -344,10 +197,40 @@ export class PackageCacheRetention {
    * Sweep after every entry the cache lands from now on, and once now. Both
    * run in the background: their removals are logged at info, a pause at
    * warn once per reason ({@link status}), and they never throw.
+   *
+   * Idempotent: only the first call subscribes and sweeps. After {@link stop}
+   * it does nothing; a stopped owner is not restarted.
    */
   start(): void {
-    this.deps.cache.onEntryWritten(() => this.sweepInBackground());
+    if (this.started || this.stopped) return;
+    this.started = true;
+    this.unsubscribe = this.deps.cache.onEntryWritten(() => this.sweepInBackground());
     this.sweepInBackground();
+  }
+
+  /**
+   * Stop for good: end the cache subscription, refuse every later sweep with
+   * {@link RetentionStoppedError} (a queued one, and a running one still in
+   * its read phase, included), tell a sweep already removing entries to stop
+   * after the one in flight, and wait for it. Every call shares one completion.
+   *
+   * @returns Resolves once nothing this owner started can still write. It
+   *   never rejects: the draining sweep's own failure was already recorded.
+   */
+  stop(): Promise<void> {
+    if (this.stopping) return this.stopping;
+    this.stopped = true;
+    this.stopSignal.abort();
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+    const mutating = this.mutating;
+    this.stopping = mutating
+      ? mutating.then(
+          () => undefined,
+          () => undefined
+        )
+      : Promise.resolve();
+    return this.stopping;
   }
 
   /**
@@ -365,8 +248,11 @@ export class PackageCacheRetention {
    * @returns What was removed and the bytes freed.
    * @throws When the installations cannot be listed; nothing is removed then,
    *   because a failed read must not look like "nothing is installed".
+   * @throws {RetentionStoppedError} When {@link stop} has run, or runs before
+   *   this sweep starts removing anything.
    */
   sweep(): Promise<SweepResult> {
+    if (this.stopped) return Promise.reject(new RetentionStoppedError());
     if (this.queued) return this.queued;
     if (!this.running) return this.begin();
     const after = this.running.catch(() => undefined);
@@ -383,6 +269,8 @@ export class PackageCacheRetention {
    * @internal
    */
   private begin(): Promise<SweepResult> {
+    // A sweep queued before stop() must not start after it.
+    if (this.stopped) return Promise.reject(new RetentionStoppedError());
     const run = this.runSweep();
     this.running = run;
     const clear = (): void => {
@@ -404,7 +292,8 @@ export class PackageCacheRetention {
       this.recordOutcome(null);
       return result;
     } catch (err) {
-      this.recordOutcome(err);
+      // Stopping is not a failed sweep: the status keeps its last real outcome.
+      if (!(err instanceof RetentionStoppedError)) this.recordOutcome(err);
       throw err;
     }
   }
@@ -442,14 +331,41 @@ export class PackageCacheRetention {
    * @internal
    */
   private async sweepOnce(): Promise<SweepResult> {
-    const { trees, goneProjectInstalls } = await listRecordedTrees(
-      this.deps.dorkHome,
-      this.deps.listAgentScopes()
-    );
-    const { removed, freedBytes, failed } = await this.deps.cache.removeUnused((entries) =>
-      keepRule(entries, trees)
-    );
-    await forgetProjectInstalls(this.deps.dorkHome, goneProjectInstalls);
+    let recorded: Awaited<ReturnType<typeof listRecordedTrees>>;
+    try {
+      recorded = await listRecordedTrees(this.deps.dorkHome, this.deps.listAgentScopes());
+    } catch (err) {
+      // A read that fails after stop is an abandoned sweep, not a paused cleanup.
+      throw this.stopped ? new RetentionStoppedError() : err;
+    }
+    const { trees, goneProjectInstalls } = recorded;
+    // The last point a sweep can be refused. This check and taking the
+    // mutation phase happen in one synchronous step, so stop() either sees
+    // `mutating` and waits for it, or this sees `stopped` and writes nothing.
+    if (this.stopped) throw new RetentionStoppedError();
+    const { signal } = this.stopSignal;
+    const mutation = (async () => {
+      const removal = await this.deps.cache.removeUnused(
+        (entries) => keepRule(entries, trees),
+        signal
+      );
+      // Dropping gone records can wait for the next sweep; it re-reads them.
+      if (signal.aborted) return removal;
+      await forgetProjectInstalls(this.deps.dorkHome, goneProjectInstalls);
+      await forgetAnchors(
+        this.deps.dorkHome,
+        goneProjectInstalls.map((install) => install.installRoot)
+      );
+      return removal;
+    })();
+    this.mutating = mutation;
+    let removal: RemovedEntries;
+    try {
+      removal = await mutation;
+    } finally {
+      if (this.mutating === mutation) this.mutating = null;
+    }
+    const { removed, freedBytes, failed } = removal;
     for (const { entry, error } of failed) {
       this.deps.logger.warn('[Marketplace] could not remove an unused cached package', {
         packageName: entry.packageName,

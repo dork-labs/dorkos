@@ -42,6 +42,7 @@ import { z } from 'zod';
 import { AGENT_ID_PATTERN, formatDorkReference, parseDorkReference } from './dork-ref.js';
 import { RelayAgentIdSchema, RelayMessageContentSchema } from './session-relay.js';
 import { BoundRunFactSchema } from './run-fact-bound.js';
+import { UsageRunFactSchema } from './run-fact-usage.js';
 import {
   AgentComputerTurnOriginSchema,
   AgentComputerTurnTierSchema,
@@ -910,7 +911,10 @@ export type StartTurnResult = z.infer<typeof StartTurnResultSchema>;
  * - `signin`: an MCP sign-in the agent asked for finished, by its flow id;
  * - `ui-action`: a click on a widget's agent action, by the `eventId` the app
  *   minted for the click, else one the server minted for the request;
- * - `todo`: a to-do's turn, by its `todo_turns` row id, saved with the row.
+ * - `todo`: a to-do's turn, by its `todo_turns` row id, saved with the row;
+ * - `background`: a chat's background work ended with no turn after it, by the
+ *   chat and the ending (`ended:<chat>:<reason>:<at>`) or by the chat and when
+ *   its last report began watching the work it held (`held:<chat>:<since>`).
  *
  * A connection event's turn is not a wake: it is keyed by its private
  * message's receipt, saved with the inbox row it consumes (§4.7).
@@ -921,6 +925,7 @@ export const WakeSourceKindSchema = z.enum([
   'signin',
   'ui-action',
   'todo',
+  'background',
 ]);
 
 /** A wake's source. See {@link WakeSourceKindSchema}. */
@@ -1137,6 +1142,10 @@ export const RUN_FAILURE_MAX_CHARS = 500;
  *   only if exactly one is live, it is that agent's, and it started before
  *   `openedAt`. Anything else links nothing, and a tool call on an unlinked
  *   binding is refused. A binding never moves to another run.
+ * - `usage`: what the turn used (tokens, cost, time, tool calls per kind, the
+ *   model id), sent once after it ends by the computer that ran it
+ *   (`run-fact-usage.ts`, DOR-5015). The space keeps it in `turn_usage` only
+ *   for a run that computer owns, first write wins; it never moves the run.
  * - `delivered`: the runtime's first event for the turn arrived.
  * - `waiting_on_person`, `resumed_from_person`: an ask opened, and closed.
  * - `background_work`: the work the run's process holds now, the whole list.
@@ -1187,6 +1196,7 @@ export const RunFactSchema = z.discriminatedUnion('kind', [
     warnings: z.array(z.strictObject(SessionLaunchWarningSchema.shape)).readonly().optional(),
   }),
   BoundRunFactSchema,
+  UsageRunFactSchema,
   z.strictObject({ kind: z.literal('delivered'), runId: RunIdSchema }),
   z.strictObject({ kind: z.literal('waiting_on_person'), runId: RunIdSchema }),
   z.strictObject({ kind: z.literal('resumed_from_person'), runId: RunIdSchema }),
@@ -1268,6 +1278,8 @@ export const RunFactSchema = z.discriminatedUnion('kind', [
 
 /** One fact about a run. See {@link RunFactSchema}. */
 export type RunFact = z.infer<typeof RunFactSchema>;
+
+export * from './run-fact-usage.js';
 
 // === Transitions ===
 

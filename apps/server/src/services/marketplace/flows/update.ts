@@ -47,11 +47,14 @@
  *
  * @module services/marketplace/flows/update
  */
-import { isRealCommitSha } from '@dorkos/marketplace';
-import type { InstallRequest, InstallResult, PreviewExtension } from '../types.js';
+import { EFFECT_BEARING_PATHS, isRealCommitSha } from '@dorkos/marketplace';
+import type { AppsLeftOut, InstallRequest, InstallResult, PreviewExtension } from '../types.js';
 import { disclosedEffectsOf, type DisclosedEffects } from '../preview/disclosed-effects.js';
 import { packageContentHash } from '../lib/content-hash.js';
 import { readRunnableDeclarations } from '../preview/permission-preview.js';
+import { readNpmDependencies, type NpmDependency } from '../lib/npm-dependencies.js';
+import { verifyInstall } from '../lib/integrity/verify-install.js';
+import { vouchesForFile, type InstallIntegrity } from '@dorkos/shared/marketplace-schemas';
 import type { OwnerConfirmedInstallContent } from '../installer/metadata.js';
 import type { InstallationRecord } from '../installed-scanner.js';
 import { Slots } from '../../../lib/concurrency/slots.js';
@@ -67,6 +70,7 @@ import {
 import { installationUpdateName } from './update-selection.js';
 import { TtlMemo } from './update-memo.js';
 import { UpdateTargets } from './update-targets.js';
+import { securityFixesFor } from './update-security.js';
 import type {
   InstallationUpdatesRequest,
   InstallationUpdatesResult,
@@ -123,6 +127,14 @@ interface PlannedCheck {
   installedDisclosed?: DisclosedEffects | null;
   /** The new version's extensions, when planned with `disclose`. */
   extensions?: PreviewExtension[];
+  /** The new version leaves its apps out of this project (DOR-3539), when planned with `disclose`. */
+  appsLeftOut?: AppsLeftOut;
+  /** The npm libraries the new version downloads, when planned with `disclose`. */
+  npmDependencies?: NpmDependency[];
+  /** The npm libraries the installed copy declares, when planned with `disclose`. */
+  installedNpmDependencies?: NpmDependency[];
+  /** The marketplace's `dorkos.json` could not be read, so security fixes are unknown. */
+  securityUnread?: true;
 }
 
 /**
@@ -149,7 +161,11 @@ export class UpdateFlow {
   constructor(private readonly deps: UpdateFlowDeps) {
     const now = deps.now ?? Date.now;
     this.commitMemo = new TtlMemo(UPDATE_MEMO_TTL_MS, now);
-    this.targets = new UpdateTargets(deps, new TtlMemo(UPDATE_MEMO_TTL_MS, now));
+    this.targets = new UpdateTargets(
+      deps,
+      new TtlMemo(UPDATE_MEMO_TTL_MS, now),
+      new TtlMemo(UPDATE_MEMO_TTL_MS, now)
+    );
   }
 
   /**
@@ -193,18 +209,38 @@ export class UpdateFlow {
     );
     return {
       checks: planned.map(
-        ({ check, disclosed, contentHash, installedDisclosed, extensions }, i) => ({
+        (
+          {
+            check,
+            disclosed,
+            contentHash,
+            installedDisclosed,
+            extensions,
+            appsLeftOut,
+            npmDependencies,
+            installedNpmDependencies,
+          },
+          i
+        ) => ({
           ...withIdentity(check, req.installations[i]!.package),
           ...(disclosed !== undefined && { disclosed }),
           ...(contentHash !== undefined && { contentHash }),
           ...(installedDisclosed !== undefined && { installedDisclosed }),
           ...(extensions !== undefined && { extensions }),
+          ...(appsLeftOut !== undefined && { appsLeftOut }),
+          ...(npmDependencies !== undefined && { npmDependencies }),
+          ...(installedNpmDependencies !== undefined && { installedNpmDependencies }),
         })
       ),
       steps: planned.map(({ request }, i) => ({
         record: req.installations[i]!,
         ...(request && { request }),
       })),
+      securityUnread: new Set(
+        planned.flatMap(({ securityUnread }, i) =>
+          securityUnread ? [req.installations[i]!.package.installPath] : []
+        )
+      ),
     };
   }
 
@@ -360,7 +396,13 @@ export class UpdateFlow {
       // The new version's files, as staged, so an apply can refuse one whose
       // files moved after a person saw it; and what the installed version runs
       // now, so a confirm step can say what is new (DOR-2306).
-      const [contentHash, installedDisclosed] = await Promise.all([
+      // And the npm libraries each side declares, so a confirm step can say
+      // which one is new (DOR-2393). Shown, never bound: the content hash
+      // already covers the new version's package.json. The installed side is
+      // read from the live folder, so it is offered only when the install's
+      // integrity vouches for its package.json: no surface can then trust a
+      // list an agent rewrote.
+      const [contentHash, installedDisclosed, installedNpmDependencies] = await Promise.all([
         packageContentHash(packagePath),
         readRunnableDeclarations(record.package.installPath, {
           agentWorkspace: record.package.type === 'agent',
@@ -371,6 +413,7 @@ export class UpdateFlow {
               : { ...declared, schedules: [] }
           )
         ),
+        installedLibraries(record.package.installPath, this.deps.verifyInstall ?? verifyInstall),
       ]);
       return {
         ...planned,
@@ -378,6 +421,9 @@ export class UpdateFlow {
         contentHash,
         installedDisclosed,
         extensions: preview.extensions,
+        ...(preview.appsLeftOut !== undefined && { appsLeftOut: preview.appsLeftOut }),
+        npmDependencies: preview.npmDependencies,
+        ...(installedNpmDependencies !== undefined && { installedNpmDependencies }),
         request: { ...planned.request, approvedContentHash: contentHash },
       };
     } catch (err) {
@@ -438,6 +484,20 @@ export class UpdateFlow {
     if (target.kind === 'direct' && target.note) {
       check.note = joinNotes(target.note, check.note);
     }
+    if (target.kind === 'marketplace' && check.status === 'update-available') {
+      // Only the marketplace the package was installed from marks its security
+      // fixes. When the check fell back to another source of the same name,
+      // that source says nothing about them, and the earlier fixes stand.
+      if (target.marketplaceName !== recorded?.installedFrom) {
+        return { check, request, securityUnread: true };
+      }
+      const marks = await this.targets.securityReleasesOf(target.marketplaceName, name);
+      // A sidecar not read this time says nothing about security fixes: the
+      // check says so instead of reporting none (DOR-3069).
+      if (marks.unread) return { check, request, securityUnread: true };
+      const fixes = securityFixesFor(check, marks.releases);
+      if (fixes.length > 0) check.securityFixes = fixes;
+    }
     return { check, request };
   }
 
@@ -457,4 +517,22 @@ export class UpdateFlow {
       isRealCommitSha
     );
   }
+}
+
+/**
+ * The npm libraries an installed copy declares, only when its integrity check
+ * vouches for its `package.json` (DOR-2393); otherwise `undefined`, which
+ * makes every library of the new version New.
+ *
+ * @param installPath - The installation's root.
+ * @param verify - The integrity check to run on it.
+ */
+async function installedLibraries(
+  installPath: string,
+  verify: (root: string) => Promise<InstallIntegrity>
+): Promise<NpmDependency[] | undefined> {
+  const integrity = await verify(installPath).catch(() => undefined);
+  return vouchesForFile(integrity, EFFECT_BEARING_PATHS.npmManifest)
+    ? readNpmDependencies(installPath)
+    : undefined;
 }

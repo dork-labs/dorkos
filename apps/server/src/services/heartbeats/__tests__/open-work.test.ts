@@ -1,5 +1,5 @@
 /**
- * Open work gone quiet (DOR-3674): a lane idle for 2h, or an open promise with no chat running
+ * Open work gone quiet (DOR-3674): a lane idle for 30 min, or an open promise with no chat running
  * for 30 min, is a named work change; fresh activity is not; one stall wakes at most twice.
  */
 import { describe, expect, it } from 'vitest';
@@ -7,6 +7,7 @@ import type { TodoPromise } from '@dorkos/shared/todo-promise-schemas';
 import {
   IDLE_WITH_PROMISE_MS,
   LANE_STALL_MS,
+  lanesPending,
   openWorkChanges,
   type OpenLane,
   type OpenWorkReader,
@@ -54,8 +55,10 @@ const LANE: OpenLane = {
 const PROMISE = { id: 'c1', what: 'Send the release notes' } as TodoPromise;
 
 describe('a lane gone quiet', () => {
-  it('is work, named by its chat and since when, after 2h idle', async () => {
-    const quietSince = NOW - LANE_STALL_MS - 5 * 60 * 1000;
+  it('is work, named by its chat and since when, after 30 min idle', async () => {
+    // Purpose: fails if a quiet lane waits two hours again before its agent hears.
+    expect(LANE_STALL_MS).toBe(30 * 60 * 1000);
+    const quietSince = NOW - 31 * 60 * 1000;
     const changes = await openWorkChanges(
       ctx(),
       [],
@@ -77,7 +80,7 @@ describe('a lane gone quiet', () => {
     const fresh = await openWorkChanges(
       ctx(),
       [],
-      reader({ lanes: [LANE], lastActive: { [LANE.sessionId]: NOW - HOUR } })
+      reader({ lanes: [LANE], lastActive: { [LANE.sessionId]: NOW - 10 * 60 * 1000 } })
     );
     const running = await openWorkChanges(
       ctx(),
@@ -93,11 +96,11 @@ describe('a lane gone quiet', () => {
   });
 
   it('counts from its start, or from when this process began watching, never earlier', async () => {
-    const young = { ...LANE, startedAt: iso(NOW - HOUR) };
+    const young = { ...LANE, startedAt: iso(NOW - 10 * 60 * 1000) };
     const afterRestart = await openWorkChanges(
       ctx(),
       [],
-      reader({ lanes: [LANE], watchingSince: NOW - 30 * 60 * 1000 })
+      reader({ lanes: [LANE], watchingSince: NOW - 10 * 60 * 1000 })
     );
     expect(await openWorkChanges(ctx(), [], reader({ lanes: [young] }))).toEqual([]);
     expect(afterRestart).toEqual([]);
@@ -108,8 +111,8 @@ describe('a lane gone quiet', () => {
     const lane = reader({ lanes: [LANE], lastActive: { [LANE.sessionId]: quietSince } });
     const keyAt = async (at: number) => (await openWorkChanges(ctx(at), [], lane))[0]!.key;
 
-    const first = await keyAt(quietSince + 2 * HOUR + 1);
-    const second = await keyAt(quietSince + 4 * HOUR + 1);
+    const first = await keyAt(quietSince + LANE_STALL_MS + 1);
+    const second = await keyAt(quietSince + 2 * LANE_STALL_MS + 1);
     const later = await keyAt(quietSince + 30 * HOUR);
     expect(first).not.toBe(second);
     expect(later).toBe(second);
@@ -203,5 +206,32 @@ describe('an open promise with no chat running', () => {
       reader({ agent: undefined, watchingSince: NOW - HOUR })
     );
     expect(changes[0]!.at).toBe(iso(NOW - HOUR));
+  });
+});
+
+describe('a lane the beats still watch', () => {
+  const pending = (opts: Parameters<typeof reader>[0], beatChats: string[] = []) =>
+    lanesPending(ctx().agent, new Date(NOW), reader(opts), new Set(beatChats));
+
+  it('is one running, or quiet short of its last nudge; never a beat chat', async () => {
+    // Purpose: fails if a stall keeps the agent on the 30-minute beat after its last nudge.
+    const quietFor = (ms: number) => ({
+      lanes: [LANE],
+      lastActive: { [LANE.sessionId]: NOW - ms },
+    });
+    expect(await pending({ lanes: [LANE], running: [LANE.sessionId] })).toBe(true);
+    expect(await pending(quietFor(45 * 60 * 1000))).toBe(true);
+    expect(await pending(quietFor(2 * LANE_STALL_MS - 1))).toBe(true);
+    expect(await pending(quietFor(2 * LANE_STALL_MS))).toBe(false);
+    expect(await pending(quietFor(10 * 60 * 1000), [LANE.sessionId])).toBe(false);
+    expect(await pending({})).toBe(false);
+  });
+
+  it('is not a lane older than a restart that nobody has seen run since', async () => {
+    // Purpose: fails if a restart puts every agent with a lane from the last 3 days on 30-min beats.
+    const restart = NOW - 10 * 60 * 1000;
+    expect(await pending({ lanes: [LANE], watchingSince: restart })).toBe(false);
+    const young = { ...LANE, startedAt: iso(NOW - 5 * 60 * 1000) };
+    expect(await pending({ lanes: [young], watchingSince: restart })).toBe(true);
   });
 });
