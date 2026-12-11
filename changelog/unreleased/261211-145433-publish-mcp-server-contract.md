@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(cloud-api): the wire shapes of Publish's remote MCP server (DOR-5571)"
+  - 'fix(cloud-api): every Publish MCP tool input refuses an argument it does not take (DOR-5571)'
 ---
 
 ### Added

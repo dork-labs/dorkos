@@ -145,6 +145,14 @@ export type PublishMcpToolName = z.infer<typeof PublishMcpToolNameSchema>;
 // Tool inputs and outputs
 // ---------------------------------------------------------------------------
 
+/**
+ * `publish_start_upload`'s input: step one's body, strict, so a misspelt
+ * `pageId` is refused rather than read as a new page.
+ */
+export const PublishMcpStartUploadInputSchema = PublishUploadRequestSchema.strict().describe(
+  'The files to publish: a new page with a title, or a new version of the page named.'
+);
+
 /** `publish_whoami`'s input: nothing. */
 export const PublishMcpWhoamiInputSchema = z
   .object({})
@@ -158,11 +166,13 @@ export const PublishMcpListPagesInputSchema = z
       'The nextCursor from the last answer, for the next page of results.'
     ),
   })
+  .strict()
   .describe('Which page of results to list.');
 
 /** `publish_get_page`'s input. */
 export const PublishMcpGetPageInputSchema = z
   .object({ pageId: PublishPageIdSchema })
+  .strict()
   .describe('The page to get.');
 
 /**
@@ -189,6 +199,7 @@ export const PublishMcpStartUploadResultSchema = z
 export const PublishMcpCommitUploadInputSchema = z
   .object({ uploadId: PublishUploadIdSchema })
   .extend(PublishCommitRequestSchema.shape)
+  .strict()
   .describe('The upload to commit, the digest of its file list, and the page as last seen.');
 
 /**
@@ -201,18 +212,21 @@ export const PublishMcpTurnOffWayInputSchema = z
     way: z.enum(['password', 'link']).describe('The way in to turn off.'),
     expect: PublishPageExpectSchema,
   })
+  .strict()
   .describe('Turn the password or the link off for a page.');
 
 /** `publish_remove_from_list`'s input. */
 export const PublishMcpRemoveFromListInputSchema = z
   .object({ pageId: PublishPageIdSchema })
   .extend(PublishListRemoveRequestSchema.shape)
+  .strict()
   .describe('Remove one entry from a page`s list. Ends the sessions it opened.');
 
 /** `publish_take_down`'s input. */
 export const PublishMcpTakeDownInputSchema = z
   .object({ pageId: PublishPageIdSchema })
   .extend(PublishTakeDownRequestSchema.shape)
+  .strict()
   .describe('Take a page down.');
 
 /** `publish_take_down`'s answer. */
@@ -220,7 +234,11 @@ export const PublishMcpTakeDownResultSchema = z
   .object({ takenDown: z.literal(true) })
   .describe('The page is down. Its link no longer opens it.');
 
-/** One tool: the ability it needs, what it takes and answers, and what a client shows. */
+/**
+ * One tool: the ability it needs, what it takes and answers, and what a
+ * client shows. Every tool's input is strict: an argument the tool does not
+ * take is refused (`malformed_request`), never dropped.
+ */
 export interface PublishMcpTool {
   /** The ability the key needs, or null when any working key may call it. */
   readonly ability: PublishAbility | null;
@@ -259,7 +277,7 @@ export const PUBLISH_MCP_TOOLS = {
   },
   publish_start_upload: {
     ability: 'pages:publish',
-    input: PublishUploadRequestSchema,
+    input: PublishMcpStartUploadInputSchema,
     output: PublishMcpStartUploadResultSchema,
     description:
       'Start a new page or a new version: send the file list, and get an upload address for each file the service lacks.',

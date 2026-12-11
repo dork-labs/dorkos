@@ -79,6 +79,36 @@ describe('tool inputs and outputs', () => {
     expect(TOOLS.publish_whoami.input.safeParse({ keyId: 'key_1' }).success).toBe(false);
   });
 
+  it('refuses an argument a tool does not take, so a misspelt one is never dropped', () => {
+    const turnOff = fixture('mcp-turn-off-way-input.json');
+    const { expect: seen } = turnOff;
+    const valid: Record<api.PublishMcpToolName, Record<string, unknown>> = {
+      publish_whoami: {},
+      publish_list_pages: {},
+      publish_get_page: { pageId: 'pg_1' },
+      publish_start_upload: fixture('upload-request.json'),
+      publish_commit_upload: fixture('mcp-commit-upload-input.json'),
+      publish_turn_off_way: turnOff,
+      publish_remove_from_list: {
+        pageId: 'pg_1',
+        remove: { kind: 'domain', value: 'a.example' },
+        expect: seen,
+      },
+      publish_take_down: { pageId: 'pg_1', expect: seen },
+    };
+    for (const name of names) {
+      expect({ name, ok: TOOLS[name].input.safeParse(valid[name]).success }).toEqual({
+        name,
+        ok: true,
+      });
+      const extra = { ...valid[name], pageID: 'pg_1' };
+      expect({ name, ok: TOOLS[name].input.safeParse(extra).success }).toEqual({
+        name,
+        ok: false,
+      });
+    }
+  });
+
   it('takes the published examples as each tool`s input', () => {
     const commit = fixture('mcp-commit-upload-input.json');
     expect(TOOLS.publish_commit_upload.input.parse(commit)).toEqual(commit);
