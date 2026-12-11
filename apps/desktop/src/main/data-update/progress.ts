@@ -9,8 +9,17 @@
  * @module main/data-update/progress
  */
 
+/**
+ * Why an update stopped, which picks the failed screen's notice: the server
+ * reported an error or died (`error`), it sent nothing for the liveness window
+ * (`stalled`), or it ran past the overall cap (`too-long`).
+ */
+export type DataUpdateCause = 'error' | 'stalled' | 'too-long';
+
 /** Where a data update stopped, and the server's own words for why. */
 export interface DataUpdateFailure {
+  /** Why it stopped. */
+  cause: DataUpdateCause;
   /** The step that was running, 1-based, or `null` before the first one. */
   step: number | null;
   /** How many steps the update has, or `null` before the server said. */
@@ -21,7 +30,8 @@ export interface DataUpdateFailure {
 
 /** One change in the data update's progress. */
 export type DataUpdateEvent =
-  | { kind: 'started'; total: number | null }
+  /** `firstBoot`: a new install's first start, which shows no window. */
+  | { kind: 'started'; total: number | null; firstBoot: boolean }
   | { kind: 'step'; step: number; total: number }
   | { kind: 'finished' }
   | { kind: 'failed'; failure: DataUpdateFailure };

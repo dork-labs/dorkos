@@ -37,11 +37,16 @@
     background: var(--bg); color: var(--fg);
     font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased;
-    display: grid; place-items: center;
+    display: flex; justify-content: center;
     -webkit-app-region: drag; /* frameless window: whole page drags */
     user-select: none;
   }
-  .mp { width: 100%; max-width: 360px; padding: 32px; }
+  /* Fills the window: content is centred, and when the failed screen runs long
+     the error box gives way so the buttons always stay in view. */
+  .mp { width: 100%; max-width: 360px; height: 100%; padding: 28px 32px;
+        display: flex; flex-direction: column; justify-content: center; }
+  .mp-mark { flex-shrink: 0; }
+  #failed:not([hidden]) { display: flex; flex-direction: column; min-height: 0; }
   .mp-mark { display: block; width: 28px; height: 28px; margin-bottom: 20px; }
   h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
   .mp-meta { margin-top: 4px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -50,10 +55,13 @@
   .mp-steps .done { background: var(--done); }
   .mp-steps .now { background: var(--now); }
   .mp-note { margin-top: 16px; color: var(--muted); font-size: 13px; }
-  .mp-warn { margin-top: 16px; padding: 10px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); font-size: 13px; }
+  .mp-warn { margin-top: 16px; padding: 10px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); font-size: 13px;
+             min-height: 0; overflow: hidden; }
+  /* The error's first line only, at most three lines; Copy details has all of it. */
   .mp-detail { margin-top: 8px; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted);
-               overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; -webkit-app-region: no-drag; }
-  .mp-actions { display: flex; gap: 8px; margin-top: 24px; -webkit-app-region: no-drag; }
+               overflow-wrap: anywhere; user-select: text; -webkit-app-region: no-drag;
+               display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .mp-actions { display: flex; gap: 8px; margin-top: 20px; flex-shrink: 0; -webkit-app-region: no-drag; }
   button { font: inherit; font-weight: 500; height: 32px; padding: 0 14px; border-radius: 8px; border: 0; cursor: default; }
   .primary { background: var(--btn-bg); color: var(--btn-fg); }
   .secondary { background: var(--btn2-bg); color: var(--fg); }

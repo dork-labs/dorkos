@@ -63,7 +63,10 @@ describe('startServer — a data update at startup', () => {
     expect(err.message).toBe(
       'DorkOS stopped responding while updating your data. Your data is unchanged.'
     );
-    expect(err).toMatchObject({ name: 'DataUpdateFailedError', failure: { step: 2, total: 3 } });
+    expect(err).toMatchObject({
+      name: 'DataUpdateFailedError',
+      failure: { cause: 'stalled', step: 2, total: 3 },
+    });
     expect(child.killed).toBe(true);
   });
 
@@ -74,9 +77,11 @@ describe('startServer — a data update at startup', () => {
     child.emitMessage({ type: 'migrating', total: 3 });
     await heartbeatsFor(child, MIGRATION_TIMEOUT_MS);
 
-    expect((await failure).message).toBe(
+    const err = await failure;
+    expect(err.message).toBe(
       'Updating your data took over 2 hours, so DorkOS stopped. Your data is unchanged.'
     );
+    expect(err).toMatchObject({ failure: { cause: 'too-long' } });
     expect(child.killed).toBe(true);
   });
 
@@ -95,8 +100,23 @@ describe('startServer — a data update at startup', () => {
     const err = await failure;
     expect(err).toMatchObject({
       name: 'DataUpdateFailedError',
-      failure: { step: 3, total: 5, error: 'SQLITE_FULL: database or disk is full' },
+      failure: { cause: 'error', step: 3, total: 5, error: 'SQLITE_FULL: database or disk is full' },
     });
+  });
+
+  it("passes on whether it is a new install's first start", async () => {
+    const { started, child } = await startWithFakeTimers();
+    const { onDataUpdate } = await import('../data-update/progress');
+    const heard: unknown[] = [];
+    const stop = onDataUpdate((event) => heard.push(event));
+
+    child.emitMessage({ type: 'migrating', total: 244, firstBoot: true });
+    child.emitMessage({ type: 'migrated' });
+    child.emitReady();
+    await started;
+    stop();
+
+    expect(heard[0]).toEqual({ kind: 'started', total: 244, firstBoot: true });
   });
 
   it('holds the rest of boot to the normal window once the update ends', async () => {

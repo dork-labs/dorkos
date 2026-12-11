@@ -54,6 +54,8 @@ export type DataUpdateView =
       openedAt: number;
       step: number | null;
       total: number | null;
-      /** The server's own words, shown as they are. */
+      /** Why it stopped: picks the notice ("stopped responding", "took too long"). */
+      cause: 'error' | 'stalled' | 'too-long';
+      /** The server's own words. The page shows the first line; Copy details all of it. */
       error: string;
     };

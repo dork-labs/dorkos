@@ -1,7 +1,8 @@
 /**
  * The boot's data update, over real databases and the real worker: the hook
  * hears start, each step, heartbeats and the end (or the failure), the log
- * carries QA's lines, and a start with nothing to update tells nobody anything.
+ * carries QA's lines, a first start reports quietly (no backup step, marked
+ * `firstBoot`), and a start with nothing to update tells nobody anything.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
@@ -79,7 +80,7 @@ describe('updateDataOnBoot', () => {
     await update;
 
     expect(events.map((e) => (e.phase === 'heartbeat' ? { phase: 'heartbeat' } : e))).toEqual([
-      { phase: 'start', pending: 2, total: 3 },
+      { phase: 'start', pending: 2, total: 3, firstBoot: false },
       { phase: 'heartbeat' },
       { phase: 'step', step: 1, total: 3, name: 'backup' },
       { phase: 'step', step: 2, total: 3, name: newest[0] },
@@ -134,7 +135,7 @@ describe('updateDataOnBoot', () => {
     db.$client.close();
   });
 
-  it('tells nobody anything on a first start or with nothing pending', async () => {
+  it('reports a first start with no backup step, marked firstBoot, then nothing more', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'migration-phase-'));
     tempDirs.push(home);
     const db = createDb(path.join(home, 'dork.db'));
@@ -145,12 +146,39 @@ describe('updateDataOnBoot', () => {
       backupsDir: path.join(home, 'backups'),
       scope,
     };
+    const all = tags();
 
     await updateDataOnBoot(input);
-    await updateDataOnBoot(input);
 
-    expect(events).toEqual([]);
+    const steps = events.filter((e) => e.phase === 'step');
+    expect(events[0]).toEqual({ phase: 'start', pending: all.length, total: all.length, firstBoot: true });
+    expect(steps).toHaveLength(all.length);
+    expect(steps[0]).toEqual({ phase: 'step', step: 1, total: all.length, name: all[0] });
+    expect(events.at(-1)).toEqual({ phase: 'end' });
     expect(fs.existsSync(path.join(home, 'backups'))).toBe(false);
+    expect(db.$client.prepare('SELECT count(*) AS n FROM __drizzle_migrations').get()).toEqual({
+      n: all.length,
+    });
+
+    // Nothing pending now: the hook hears nothing.
+    events.length = 0;
+    await updateDataOnBoot(input);
+    expect(events).toEqual([]);
+    db.$client.close();
+  });
+
+  it('migrates a first start on this thread, quietly, when nobody installed a hook', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'migration-phase-'));
+    tempDirs.push(home);
+    const db = createDb(path.join(home, 'dork.db'));
+
+    await updateDataOnBoot({
+      db,
+      dbPath: path.join(home, 'dork.db'),
+      backupsDir: path.join(home, 'backups'),
+      scope: {},
+    });
+
     expect(db.$client.prepare('SELECT count(*) AS n FROM __drizzle_migrations').get()).toEqual({
       n: tags().length,
     });

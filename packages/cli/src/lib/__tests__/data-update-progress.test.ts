@@ -36,7 +36,7 @@ describe('installDataUpdateProgress', () => {
     const { proc, lines, state } = fakeProcess();
     const hook = install(proc);
 
-    hook({ phase: 'start', pending: 4, total: 5 });
+    hook({ phase: 'start', pending: 4, total: 5, firstBoot: false });
     hook({ phase: 'step', step: 1, total: 5, name: 'backup' });
     hook({ phase: 'heartbeat', elapsedMs: 25_000 });
     hook({ phase: 'step', step: 2, total: 5, name: '0241_made_up' });
@@ -60,7 +60,7 @@ describe('installDataUpdateProgress', () => {
     const { proc, lines, state } = fakeProcess();
     const hook = install(proc);
 
-    hook({ phase: 'start', pending: 4, total: 5 });
+    hook({ phase: 'start', pending: 4, total: 5, firstBoot: false });
     hook({ phase: 'failed', step: 3, total: 5, error: 'no such table: made_up' });
 
     expect(lines).toEqual([
@@ -73,7 +73,7 @@ describe('installDataUpdateProgress', () => {
   it('on Ctrl+C during the update, says nothing is lost and exits', () => {
     const { proc, lines, exits, state } = fakeProcess();
     const hook = install(proc);
-    hook({ phase: 'start', pending: 1, total: 2 });
+    hook({ phase: 'start', pending: 1, total: 2, firstBoot: false });
 
     state.ctrlC?.();
 
@@ -84,7 +84,7 @@ describe('installDataUpdateProgress', () => {
   it('formats long updates in hours and leaves a hook already there alone', () => {
     const { proc, lines, state } = fakeProcess();
     const hook = install(proc);
-    hook({ phase: 'start', pending: 1, total: 2 });
+    hook({ phase: 'start', pending: 1, total: 2, firstBoot: false });
     state.now = (64 * 60 + 9) * 1000;
     hook({ phase: 'end' });
     expect(lines).toEqual(['Data updated in 1 h 4 min.']);
@@ -93,5 +93,18 @@ describe('installDataUpdateProgress', () => {
     const scope: Record<symbol, unknown> = { [HOOK]: desktop };
     installDataUpdateProgress(scope, proc);
     expect(scope[HOOK]).toBe(desktop);
+  });
+
+  it("prints nothing for a new install's first start", () => {
+    const { proc, lines, state } = fakeProcess();
+    const hook = install(proc);
+
+    hook({ phase: 'start', pending: 244, total: 244, firstBoot: true });
+    hook({ phase: 'step', step: 1, total: 244, name: '0000_made_up' });
+    hook({ phase: 'heartbeat', elapsedMs: 30_000 });
+    hook({ phase: 'end' });
+
+    expect(lines).toEqual([]);
+    expect(state.ctrlC).toBeUndefined();
   });
 });

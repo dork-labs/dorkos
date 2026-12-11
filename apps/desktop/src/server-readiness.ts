@@ -27,7 +27,7 @@ export const MIGRATION_PHASE_HOOK = Symbol.for('dorkos.desktop.migrationPhase');
  * one is taken.
  */
 type MigrationPhaseEvent =
-  | { phase: 'start'; pending: number; total: number }
+  | { phase: 'start'; pending: number; total: number; firstBoot: boolean }
   | { phase: 'step'; step: number; total: number; name: string }
   | { phase: 'heartbeat'; elapsedMs: number }
   | { phase: 'end' }
@@ -87,7 +87,8 @@ export function installMigrationPhaseHook(
         // The UtilityProcess path (`parentPort.postMessage`) is covered only by
         // CI's desktop-smoke, which checks the shell logged the update on its
         // fresh-home boot; that proves delivery, not how early it lands.
-        send({ type: 'migrating', total: event.total });
+        // `firstBoot`: a new install's empty database, which needs no window.
+        send({ type: 'migrating', total: event.total, firstBoot: event.firstBoot === true });
         return;
       case 'step':
         send({ type: 'migration-step', step: event.step, total: event.total });

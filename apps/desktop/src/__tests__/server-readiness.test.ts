@@ -3,6 +3,9 @@
  * leaves is the one the server calls. Only the network (`fetch`) and the clock
  * are faked.
  */
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SERVER_READY_TIMEOUT_MS } from '../shared/boot-timeouts';
 import {
@@ -45,10 +48,10 @@ describe('waitForServer', () => {
       (err: Error) => err.message
     );
 
-    hook({ phase: 'start', pending: 2, total: 3 });
+    hook({ phase: 'start', pending: 2, total: 3, firstBoot: false });
     await vi.advanceTimersByTimeAsync(10 * 60_000);
     hook({ phase: 'end' });
-    expect(sent).toEqual([{ type: 'migrating', total: 3 }, { type: 'migrated' }]);
+    expect(sent).toEqual([{ type: 'migrating', total: 3, firstBoot: false }, { type: 'migrated' }]);
 
     // Still inside the boot window: the update did not use it up.
     await vi.advanceTimersByTimeAsync(SERVER_READY_TIMEOUT_MS - 5_000);
@@ -60,36 +63,74 @@ describe('waitForServer', () => {
   it("forwards each step, heartbeat and failure as the shell's message", () => {
     const { sent, hook } = hooked();
 
-    hook({ phase: 'start', pending: 2, total: 3 });
+    hook({ phase: 'start', pending: 2, total: 3, firstBoot: false });
     hook({ phase: 'step', step: 1, total: 3, name: 'backup' });
     hook({ phase: 'heartbeat', elapsedMs: 5_000 });
     hook({ phase: 'failed', step: 2, total: 3, error: 'SQLITE_FULL' });
 
     expect(sent).toEqual([
-      { type: 'migrating', total: 3 },
+      { type: 'migrating', total: 3, firstBoot: false },
       { type: 'migration-step', step: 1, total: 3 },
       { type: 'migration-heartbeat', elapsedMs: 5_000 },
       { type: 'migration-failed', step: 2, total: 3, error: 'SQLITE_FULL' },
     ]);
   });
 
-  it('is reached by the server under the same symbol, with the same event', async () => {
-    // The server's real caller over a real database. Imported by path, like
-    // `server-entry-shutdown.test.ts`, so desktop's tsc does not trace the server.
+  it("tells the shell when it is a new install's first start", () => {
+    const { sent, hook } = hooked();
+
+    hook({ phase: 'start', pending: 244, total: 244, firstBoot: true });
+
+    expect(sent).toEqual([{ type: 'migrating', total: 244, firstBoot: true }]);
+  });
+
+  it('is reached by the server under the same symbol, and forwards its real update', async () => {
+    // The server's real caller, its real worker, over a real database two
+    // migrations behind. Imported by path, like `server-entry-shutdown.test.ts`,
+    // so desktop's tsc does not trace the server.
+    vi.useRealTimers();
     const server = await vi.importActual<{
-      beginMigrationPhase: (db: unknown, scope: Record<symbol, unknown>) => () => void;
+      updateDataOnBoot: (input: {
+        db: unknown;
+        dbPath: string;
+        backupsDir: string;
+        scope: Record<symbol, unknown>;
+      }) => Promise<void>;
     }>('../../../server/src/startup/steps/boot-upgrades/migration-phase.ts');
-    const { createDb } = await vi.importActual<{ createDb: (file: string) => unknown }>(
-      '../../../../packages/db/src/index.ts'
-    );
-    const clock = createMigrationClock();
-    const sent: unknown[] = [];
-    const scope: Record<symbol, unknown> = {};
-    installMigrationPhaseHook(clock, (msg) => sent.push(msg), scope);
+    const { createDb, runMigrations, migrationsFolder } = await vi.importActual<{
+      createDb: (file: string) => { $client: { close(): void } };
+      runMigrations: (db: unknown, folder: string) => void;
+      migrationsFolder: () => string;
+    }>('../../../../packages/db/src/index.ts');
+    const home = mkdtempSync(path.join(tmpdir(), 'desktop-seam-'));
+    try {
+      const older = path.join(home, 'migrations');
+      cpSync(migrationsFolder(), older, { recursive: true });
+      const journalPath = path.join(older, 'meta', '_journal.json');
+      const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries: unknown[] };
+      journal.entries = journal.entries.slice(0, -2);
+      writeFileSync(journalPath, JSON.stringify(journal));
+      const dbPath = path.join(home, 'dork.db');
+      const db = createDb(dbPath);
+      runMigrations(db, older);
+      const clock = createMigrationClock();
+      const sent: Array<{ type: string }> = [];
+      const scope: Record<symbol, unknown> = {};
+      installMigrationPhaseHook(clock, (msg) => sent.push(msg as { type: string }), scope);
 
-    server.beginMigrationPhase(createDb(':memory:'), scope)();
+      await server.updateDataOnBoot({ db, dbPath, backupsDir: path.join(home, 'backups'), scope });
+      db.$client.close();
 
-    expect(sent).toEqual([{ type: 'migrating', total: expect.any(Number) }, { type: 'migrated' }]);
-    expect((sent[0] as { total: number }).total).toBeGreaterThan(0);
+      expect(sent.filter((msg) => msg.type !== 'migration-heartbeat')).toEqual([
+        { type: 'migrating', total: 3, firstBoot: false },
+        { type: 'migration-step', step: 1, total: 3 },
+        { type: 'migration-step', step: 2, total: 3 },
+        { type: 'migration-step', step: 3, total: 3 },
+        { type: 'migrated' },
+      ]);
+      expect(clock.totalMs(Date.now())).toBeGreaterThan(0);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });
