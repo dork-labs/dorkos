@@ -78,7 +78,10 @@ function deriveStripFromTurn(turn: SessionEvent[]): StripSignals {
       // (DOR-3012), and a heavy shell job waiting for the computer to calm
       // down (DOR-4209). The next event of the turn clears either.
       if (!event.status || SHOWN_STATUSES.has(event.status)) {
-        systemStatus = { message: event.message };
+        systemStatus = {
+          message: event.message,
+          ...(event.reason !== undefined ? { reason: event.reason } : {}),
+        };
       }
       continue;
     }
@@ -105,7 +108,7 @@ function sameOperation(
 
 /** Whether two system-status payloads are equivalent (both null, or same message). */
 function sameStrip(a: SystemStatusState | null, b: SystemStatusState | null): boolean {
-  return (a?.message ?? null) === (b?.message ?? null);
+  return (a?.message ?? null) === (b?.message ?? null) && a?.reason === b?.reason;
 }
 
 /**

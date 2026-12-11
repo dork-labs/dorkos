@@ -208,7 +208,8 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   // Writes that only narrow, answer once, or touch the person's own records (N).
   'canvas-doc-work-review.ts': 'Replays or clears one batch of a page’s events (N).',
   'connector-execution.ts': 'Runs a call under grants already given; grants nothing (N).',
-  'extensions-start-work.ts': 'Starts one chat, capped from Wi-Fi; grants nothing lasting (N).',
+  'extensions-start-work.ts':
+    'Starts one chat, capped from the network; grants nothing lasting (N).',
   'extensions-step-up.ts': 'Moves an extension out; the moved copy is never re-trusted (N).',
   'hook-review-routes.ts': 'Asks about a hook again; grants nothing (N).',
   'read-cursors.ts': 'Moves a read marker (N).',

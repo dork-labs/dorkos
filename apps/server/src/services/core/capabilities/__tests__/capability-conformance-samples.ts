@@ -121,6 +121,25 @@ export function conformanceSampleInputs(
 ): Record<string, Record<string, unknown>> {
   return {
     'operator.update_agent': { cwd: fixture.sandboxCwd, displayName: 'Conformance' },
+    // Published pages: no DorkOS Publish address is set here, so each answers no_account.
+    'page.preview': { pageId: 'conformance-page' },
+    'page.get': { pageId: 'conformance-page' },
+    'page.update': {
+      pageId: 'conformance-page',
+      expectDigest: 'a'.repeat(64),
+      expect: {
+        waysIn: { list: false, password: false, link: false },
+        newestVersion: 1,
+        pinnedVersion: null,
+        shownDigest: 'a'.repeat(64),
+        passwordGeneration: 0,
+      },
+    },
+    'page.take_down': { pageId: 'conformance-page' },
+    'page.publish': {
+      source: { kind: 'web_files', path: 'conformance' },
+      expectDigest: 'a'.repeat(64),
+    },
     // The tasks tools (C9a): the smallest valid call of each; the registry composes no task
     // store here, so each answers that Tasks is off, or its gate refuses it first.
     'tasks.create_task': { name: 'Conformance', prompt: 'x', reason: 'conformance' },
@@ -141,6 +160,8 @@ export function conformanceSampleInputs(
     // The account tools and create_agent (C9b): with nothing wired, each answers that.
     'runtimes.probe_account_usage': { account: 'default' },
     'runtimes.read_account_usage_breakdown': { account: 'default' },
+    // A lower: never asks, so the handler runs and writes (DOR-3441 follow-up).
+    'runtimes.set_max_agent_chats': { value: 4 },
     'agents.create_agent': { name: 'conformance-agent' },
     ...conformanceStartInputs(fixture.sandboxCwd),
     // The mini app builder tools (C9b): with no extension manager, each answers that.
@@ -336,6 +357,10 @@ export function conformanceSampleInputs(
     'connectors.list_usage': {},
     'connectors.let_agent_back_in': { connectionId: 'conformance-connection', agentId: 'agent-a' },
     'connectors.list_agent_allowances': { connectionId: 'conformance-connection' },
+    'connectors.list_allowance_teams': {
+      connectionId: 'conformance-connection',
+      agentId: 'conformance-agent',
+    },
     'connectors.allow_agent_writes': {
       connectionId: 'conformance-connection',
       agentId: 'agent-a',

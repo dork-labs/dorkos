@@ -33,6 +33,7 @@
 import type { HandOverResult } from '../../../session/turn-port/index.js';
 import { admit, type AccountVerdict } from '../../admission.js';
 import type { TurnRun } from '../../run-store.js';
+import { noteAgentChatCapWait } from '../../run-turn-stream.js';
 import type { TurnEffect } from '../effect-store.js';
 import { startPayloadOf, type StartPayload } from '../start-payload.js';
 import {
@@ -256,6 +257,8 @@ function protectedRefusal(
       ? PROTECTED_WAITS[refused as keyof typeof PROTECTED_WAITS]
       : undefined;
   if (wait !== undefined) {
+    // The launch cap turned it back: the agent-chat limit holds it (DOR-3441).
+    if (result.capFull) noteAgentChatCapWait(run.id, true);
     return deps.runs.transaction(() => {
       deps.port.giveBack(run);
       return endOrWait(deps, run, effect, ctx, { wait }, start);

@@ -80,7 +80,7 @@ import {
 import { dorkosToolNameFor } from '../core/tool-names/tool-names.js';
 import type { ConnectorAuthenticationFlowService } from './resources/authentication-flow-service.js';
 import { agentGrantScope, type AgentGrantDenial } from './execution/agent-grant-scope.js';
-import { CONNECTOR_REQUEST_LIVE_HOLD_MS } from './runtime-capability-scope.js';
+import { CONNECTOR_REQUEST_LIVE_HOLD_MS } from '@dorkos/shared/constants';
 import type {
   PreparedPrivateSessionMessage,
   PrivateSessionMessageSourceAdapter,

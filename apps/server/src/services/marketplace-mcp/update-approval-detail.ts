@@ -87,7 +87,7 @@ const whole = (value: string): string => revealHiddenCharacters(JSON.stringify(v
  * @param update - The reinstall.
  */
 export function placeOf(update: ApprovableUpdate): string {
-  if (update.scope === 'global' || update.projectPath === undefined) return 'installed globally';
+  if (update.scope === 'global' || update.projectPath === undefined) return 'for all agents';
   const agent = update.agentName ? ` for ${whole(update.agentName)}` : '';
   return `installed in ${whole(update.projectPath)}${agent}`;
 }

@@ -125,3 +125,19 @@ describe('describeWaitingQueue', () => {
     );
   });
 });
+
+describe('describeWaitingQueue — security fixes (DOR-3069)', () => {
+  const fixes = (n: number) => Array.from({ length: n }, () => ({})) as never[];
+
+  it('names security fixes in their own words, alone or beside other kinds', () => {
+    expect(describeWaitingQueue({ ...queue({}), securityUpdates: fixes(1) })).toBe(
+      '1 security fix is ready to install.'
+    );
+    expect(describeWaitingQueue({ ...queue({}), securityUpdates: fixes(2) })).toBe(
+      '2 security fixes are ready to install.'
+    );
+    expect(describeWaitingQueue({ ...queue({ approvals: 1 }), securityUpdates: fixes(1) })).toMatch(
+      / 1 security fix is ready to install\.$/
+    );
+  });
+});

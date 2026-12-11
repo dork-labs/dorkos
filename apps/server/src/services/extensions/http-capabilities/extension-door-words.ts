@@ -78,6 +78,16 @@ export const CHANGED_NOTHING = 'This extension changed since you saw it. Nothing
 export const NEEDS_APPROVAL = 'It changed or waits for your approval. Review it in Settings.';
 
 /**
+ * What a caller is told while the extension system's first start has not
+ * finished (`starting`), or after it failed (`failed`): see
+ * `../boot/extension-readiness.ts`.
+ */
+export const EXTENSIONS_WAIT_WORDS = {
+  starting: 'Mini apps are still loading. Try again in a moment.',
+  failed: 'Mini apps couldn’t start. Restart DorkOS to try again.',
+} as const;
+
+/**
  * Every refusal the extension doors on the mount answer with, by tool code.
  * The hand routes named the extension's id in a few of these; the mount sends
  * only fixed sentences, so those say "that extension" instead.
@@ -139,6 +149,12 @@ export const EXTENSION_DOOR_TOOL_REFUSALS = {
   EXTENSION_FOLDER_FAILED: {
     code: 'internal_error',
     detail: 'Couldn’t load this folder’s extensions. Try again.',
+  },
+  // Before the first extension scan is done, or after it failed (`boot/extension-readiness.ts`).
+  EXTENSIONS_STARTING: { code: 'temporarily_unavailable', detail: EXTENSIONS_WAIT_WORDS.starting },
+  EXTENSIONS_NOT_STARTED: {
+    code: 'temporarily_unavailable',
+    detail: EXTENSIONS_WAIT_WORDS.failed,
   },
   EXTENSION_DOOR_FAILED: {
     code: 'internal_error',

@@ -36,6 +36,7 @@ export const conformancePersonDoorDeps: Pick<
   | 'continueOptionsDeps'
   | 'canvasDocReadDeps'
   | 'telemetryDestinationDeps'
+  | 'publishingDeps'
 > = {
   // `/api/programs`: behind the person bar, so a call with no mount pass is refused
   // before any of these run (DOR-5313).
@@ -139,5 +140,21 @@ export const conformancePersonDoorDeps: Pick<
     passkeys: { readKeys: () => null, keysUnreadable: () => false },
     withPinLock: async (change) => change(),
     recordAudit: () => undefined,
+  },
+  // Published pages (publish-and-share §8): no DorkOS Publish address and no key, so every
+  // page call answers `no_account` before it reads a file or a record; the key doors are
+  // behind the person bar.
+  publishingDeps: {
+    copy: {} as NonNullable<CapabilityDeps['publishingDeps']>['copy'],
+    records: {} as NonNullable<CapabilityDeps['publishingDeps']>['records'],
+    keys: { read: async () => undefined, set: async () => {}, clear: async () => {} },
+    serviceUrl: () => undefined,
+    copyLimits: () => ({ versionBytes: 1, versionFiles: 1 }),
+    docThread: {} as NonNullable<CapabilityDeps['publishingDeps']>['docThread'],
+    agentFolderOf: () => undefined,
+    agentIdOf: () => undefined,
+    turnReadOutsideWords: () => false,
+    markOutside: () => undefined,
+    audit: () => undefined,
   },
 };

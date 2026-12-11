@@ -158,7 +158,7 @@ describe('steerQueuedChatMessage', () => {
 
 describe('steerQueuedChatMessage, more', () => {
   it.each([
-    ['a Wi-Fi hold', JSON.stringify([{ carriedOutsider: true }])],
+    ['a network hold', JSON.stringify([{ carriedOutsider: true }])],
     ['outside words', JSON.stringify([{ carriedWords: true }])],
   ])(
     'never joins a running turn when its sender’s turn passed on %s',

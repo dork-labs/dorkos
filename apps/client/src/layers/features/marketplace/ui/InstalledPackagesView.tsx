@@ -1,13 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import {
-  Trash2,
-  FolderOpen,
-  Bot,
-  Shapes,
-  AlertTriangle,
-  FileCheck2,
-  FolderPlus,
-} from 'lucide-react';
+import { useCallback, useState, type ReactNode } from 'react';
+import { Trash2, FolderOpen, Bot, Shapes, FileCheck2, FolderPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   type AggregatedPackage,
@@ -51,8 +43,9 @@ import { KeepFilesDialog, type UnprovenFiles } from './KeepFilesDialog';
 import { LinkFolderDialog } from './LinkFolderDialog';
 import { UnlinkDialog } from './UnlinkDialog';
 import { DevLinkActionButtons, DevLinkDetails } from './DevLinkRow';
-import { HeldBackNotice, UpdateButton } from './InstalledRowParts';
+import { DependencyWarningNote, HeldBackNotice, UpdateButton } from './InstalledRowParts';
 import { useDevLinkActions } from '../model/use-dev-link-actions';
+import { useUpdateFromLink, useUpdateLink } from '../model/use-security-update-links';
 
 /** The kept files an installation's integrity lists, if any (DOR-2322). */
 function unprovenOf(integrity: InstallIntegrity | undefined): UnprovenFiles | undefined {
@@ -73,6 +66,8 @@ interface PackageRowProps {
   isUninstalling: boolean;
   /** Where this installation stands with respect to updates. */
   updateState: RowUpdateState;
+  /** The security fix the person skipped for it, if they did (DOR-3069). */
+  skippedFix?: string;
   /** Whether its files still match what was installed, once verification answers. */
   integrity?: InstallIntegrity;
   /** This installation's files are being checked (DOR-2320). */
@@ -98,12 +93,26 @@ interface PackageRowProps {
   onInstallPublishedClick: (published: AggregatedPackage) => void;
 }
 
+/**
+ * The skipped fix, while it is still the newest fix the offered update
+ * reaches. A newer fix the live check found before the background check did
+ * is news, never something the person already turned down (DOR-3069).
+ */
+export function stillSkipped(
+  state: RowUpdateState,
+  skippedFix: string | undefined
+): string | undefined {
+  if (!skippedFix || state.kind !== 'update-available') return undefined;
+  return state.check.securityFixes?.at(-1)?.version === skippedFix ? skippedFix : undefined;
+}
+
 function PackageRow({
   installation,
   isActiveShape,
   isConfirmingUninstall,
   isUninstalling,
   updateState,
+  skippedFix,
   integrity,
   isCheckingFiles,
   onCheckFilesClick,
@@ -196,7 +205,7 @@ function PackageRow({
             data-testid="installation-update-status"
             className="focus-visible:ring-ring mt-1.5 rounded-sm outline-none focus-visible:ring-2"
           >
-            <InstallationUpdateStatus state={updateState} />
+            <InstallationUpdateStatus state={updateState} skippedFix={skippedFix} />
           </div>
         )}
         {installation.heldBack && (
@@ -219,17 +228,16 @@ function PackageRow({
             onKeepFiles={onKeepFilesClick}
           />
         )}
-        {/* A package whose npm libraries did not install is on disk and usable
-            but incomplete, and that outlives the toast the person dismissed at
-            install time. The note carries its own remedy, so it is shown in
-            full rather than summarised (DOR-1341). */}
+        {/* What is wrong with the package's npm libraries: ones that did not
+            install (DOR-1341), or known security problems npm's audit found
+            (DOR-2395); never the couldn't-check line. Either outlives the toast
+            the person dismissed at install time. Each note carries its own
+            remedy, so it is shown in full rather than summarised; a finding
+            is amber only in its counts sentence. */}
         {dependencyWarnings.length > 0 && (
           <div className="mt-1 space-y-0.5">
             {dependencyWarnings.map((warning) => (
-              <p key={warning} className="text-status-warning-fg flex items-start gap-1 text-xs">
-                <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden />
-                <span>{warning}</span>
-              </p>
+              <DependencyWarningNote key={warning} warning={warning} />
             ))}
           </div>
         )}
@@ -285,6 +293,7 @@ function PackageRow({
           <UpdateButton
             state={updateState}
             label={label}
+            skipped={skippedFix !== undefined}
             onClick={onUpdateClick}
             focusProps={rescueProps}
           />
@@ -383,6 +392,34 @@ export function InstalledPackagesView() {
   // set aside.
   const needsCatalog = (installed ?? []).some((p) => p.devLink && !p.devLink.parked);
   const { data: catalog } = useMarketplacePackages({ enabled: needsCatalog });
+
+  // One row's update: a new version that runs anything on its own, or adds an
+  // npm library, is confirmed first with it listed; one that does neither
+  // updates straight away (DOR-2306, DOR-2393). The row's button and the
+  // Inbox's security-fix link both start it here. A link always confirms: a
+  // URL can be opened by any page, so it must never apply an update without
+  // the person's click.
+  const startUpdate = useCallback(
+    (pkg: InstalledPackage, from: 'button' | 'link' = 'button') => {
+      const state = rowUpdateState(pkg, updates.checks, { isChecking: false, applying });
+      if (state.kind !== 'update-available') return;
+      const item = { installation: pkg, check: state.check };
+      if (
+        from === 'link' ||
+        rowUpdateNeedsConfirm(state.check, integrityByPath?.get(pkg.installPath))
+      ) {
+        setConfirmingUpdate([item]);
+      } else {
+        apply([item]);
+      }
+    },
+    [updates.checks, applying, apply, integrityByPath]
+  );
+  const startUpdateFromLink = useCallback(
+    (pkg: InstalledPackage) => startUpdate(pkg, 'link'),
+    [startUpdate]
+  );
+  useUpdateFromLink(useUpdateLink(), installed, !updates.isChecking, startUpdateFromLink);
 
   // The toolbar and the dev-link dialogs sit around every state below, so a
   // folder can be linked from an empty list too.
@@ -533,20 +570,8 @@ export function InstalledPackagesView() {
                 onCheckFilesClick={() => handleCheckFilesClick(pkg)}
                 onKeepFilesClick={() => setKeeping(pkg)}
                 onApplyClick={() => openShapeSwitcherToShape(pkg.name)}
-                onUpdateClick={() => {
-                  if (updateState.kind !== 'update-available') return;
-                  const item = { installation: pkg, check: updateState.check };
-                  // A new version that runs anything on its own, or adds an
-                  // npm library, is confirmed first with it listed; one that
-                  // does neither updates straight away (DOR-2306, DOR-2393).
-                  if (
-                    rowUpdateNeedsConfirm(updateState.check, integrityByPath?.get(pkg.installPath))
-                  ) {
-                    setConfirmingUpdate([item]);
-                  } else {
-                    apply([item]);
-                  }
-                }}
+                skippedFix={stillSkipped(updateState, updates.skippedFixes?.get(pkg.installPath))}
+                onUpdateClick={() => startUpdate(pkg)}
                 onUninstallClick={() => handleUninstallClick(pkg)}
                 onReviewClick={() => handleReview(pkg)}
                 isRaisingReview={review.isPending && review.variables === pkg.name}

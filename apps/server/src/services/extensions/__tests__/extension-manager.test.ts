@@ -236,6 +236,34 @@ describe('ExtensionManager', () => {
     }
   });
 
+  it('clears a gone extension’s tool settings once the writer is wired late', async () => {
+    // The first scan runs behind the open port, so it may finish before or
+    // after boot wires the permission writer: the outcome must be the same.
+    const parent = mkdtempSync(path.join(tmpdir(), 'dropped-early-'));
+    try {
+      mockConfigGet.mockReturnValue({
+        enabled: ['northwind-sync'],
+        disabled: [],
+        approvedToRun: ['northwind-sync'],
+        approvedSources: {
+          'northwind-sync': { path: path.join(parent, 'northwind-sync'), digest: FIXTURE_DIGEST },
+        },
+      });
+      await manager.initialize(null);
+      const forgetToolPermissions = vi.fn().mockResolvedValue([]);
+
+      manager.attachAgentTools({ registry: null as never, forgetToolPermissions });
+
+      await vi.waitFor(() =>
+        expect(forgetToolPermissions).toHaveBeenCalledWith('northwind-sync', 'northwind-sync', {
+          keep: ['blocked', 'ask'],
+        })
+      );
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
+    }
+  });
+
   it('enables an extension: disabled -> enabled -> compiled, adds to config', async () => {
     const record = makeRecord('ext-a', { status: 'disabled' });
     mockDiscover.mockResolvedValue([record]);

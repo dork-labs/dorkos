@@ -9,7 +9,9 @@
  * let a stopped turn file two tickets. `query.stopTask(taskId)` after the
  * interrupt does end it, so the stop path calls this with the task ids the
  * turn's own tool calls started (`AgentSession.turnTaskIds`). Ids, never names:
- * no other work on this machine can be caught by it.
+ * no other work on this machine can be caught by it. The tasks it stopped are
+ * owed to the chat's next turn as a `background_stopped` note, so the agent does
+ * not wait on helpers and shells that will never report.
  *
  * @module services/runtimes/claude-code/sdk/turn-work-stop
  */
@@ -21,6 +23,7 @@ import type { RawSessionEvent } from '../../../session/session-state-projector.j
 import { peekProjector } from '../../../session/session-state-projector.js';
 import { logger } from '../../../../lib/logger.js';
 import { awaitControlAck, STOP_ACK_TIMEOUT_MS } from '../sessions/bounded-control.js';
+import { reportTurnWorkStopped } from '../../shared/background/background-endings.js';
 
 /** How many recent `Bash` commands a session keeps for the tasks they start. */
 const MAX_REMEMBERED_COMMANDS = 64;
@@ -101,6 +104,7 @@ export async function endTurnTasks(
     if (acks[i] === 'acked') session.turnTaskIds?.delete(taskId);
     else running.push({ taskId, command });
   });
+  reportTurnWorkStopped(sessionId, tasks.length - running.length);
   if (running.length === 0) return;
   const runningIds = running.map((task) => task.taskId);
   logger.warn('[interruptQuery] a stopped turn left work running', { sessionId, runningIds });

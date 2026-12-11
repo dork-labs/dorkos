@@ -292,7 +292,8 @@ Skip the lane when the PR is `CLEAN` and either has auto-merge on or is in the q
 already on its way. A `CLEAN` PR with `autoMergeRequest: null` **and** no
 queue entry after 3 days lost its auto-merge (an ejection, or opened before
 Nov 24): if the cause is plainly not the PR's, re-queue it once with
-`gh pr merge --auto <n>`, name it in the report and move on.
+`gh pr merge --auto --match-head-commit <head-sha> <n>`, name it in the report and
+move on.
 
 ### 2.1 Diagnose before touching
 
@@ -556,7 +557,9 @@ Dependabot PR will be red until a person fixes the secret.
 
 Every lane that produced commits goes through this, in this order. It is the
 `creating-pull-requests` skill's flow with the dependency-specific gates
-added.
+added. Every dependency PR is `review:deep`, so before step 4 opens it, a fresh
+helper runs the `security-review` skill and a fresh-context reviewer reads the
+pushed branch. Fix findings on the branch; never post them on GitHub.
 
 ```bash
 # 1. The lockfile is in sync. CI judges the rest; run `pnpm verify` here only to debug a red check.
@@ -590,7 +593,8 @@ PR touches code and leaves it off.
 
 Open each PR with `scripts/open-pr.sh`, which turns on auto-merge at open
 (`contributing/ci.md`, "Merging"). The PR merges itself when every check is
-green. `gh pr merge --auto <n>` is only for re-queueing once after an ejection
+green. `gh pr merge --auto --match-head-commit <head-sha> <n>` is only for
+re-queueing once after an ejection
 that is plainly not the PR's.
 
 A PR already in the queue reports `autoMergeRequest: null` — test
@@ -603,7 +607,7 @@ When 0.2 found an open PR under the lane's prefix:
 - `DIRTY` → rebase onto `origin/main` in the worktree, re-run this procedure,
   `git push --force-with-lease`.
 - red → diagnose with the Lane 2 table; the same signatures apply.
-- `CLEAN`, auto-merge off, queue empty (opened before Nov 24, or an ejection) → `gh pr merge --auto <n>` once.
+- `CLEAN`, auto-merge off, queue empty (opened before Nov 24, or an ejection) → `gh pr merge --auto --match-head-commit <head-sha> <n>` once.
 - `CLEAN`, queued or auto-merge on → nothing.
 
 Never open a second PR for the same lane while the first is open.
@@ -723,4 +727,5 @@ will serialize` in `auth/index.ts` is that shape's signature. Check for
   evidence.
 - **The ALLGREEN merge queue ejects blameless PRs.** An entry thrown out of a
   batch is still `CLEAN` and reports no reason. Check the neighbours before
-  touching the PR; re-queue once with `gh pr merge --auto <n>`.
+  touching the PR; re-queue once with
+  `gh pr merge --auto --match-head-commit <head-sha> <n>`.

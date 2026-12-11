@@ -54,10 +54,14 @@ export interface CallerChatFacts {
   };
 }
 
-/** The calling chat, or why the call is not a chat's own turn. */
+/**
+ * The calling chat, or why the call is not a chat's own turn. `ended` marks the one refusal
+ * where everything else held: the token, its chat and its agent are right, and the chat is
+ * simply not mid-turn any more.
+ */
 export type CallerChat =
   | { readonly ok: true; readonly chatId: string; readonly agentPath: string }
-  | { readonly ok: false; readonly why: string };
+  | { readonly ok: false; readonly why: string; readonly ended?: true };
 
 /**
  * The chat behind this call and the agent home it runs for, from server-held state only.
@@ -90,7 +94,17 @@ export async function callerChatOf(
   // The run record first; a turn it does not hold yet (a task's, a relay's) only
   // through the chat's projector.
   const run = ports.liveRun(chatId);
-  if (!run && !ports.projectorBusy(chatId)) return refuse('the chat is not mid-turn.');
+  if (!run && !ports.projectorBusy(chatId)) {
+    // Ended only when the chat is the token's own agent's: anything else, a failed read
+    // included, stays the plain refusal every caller already gave.
+    const own = await ports.chatAgentPath(chatId).then(
+      (path) => path === identity.agentPath,
+      () => false
+    );
+    return own
+      ? { ok: false, why: 'the chat is not mid-turn.', ended: true }
+      : refuse('the chat is not mid-turn.');
+  }
   if (run && run.agentId !== agentId) return refuse("the chat's turn runs for another agent.");
   if ((await ports.chatAgentPath(chatId)) !== identity.agentPath)
     return refuse('the chat belongs to another agent.');

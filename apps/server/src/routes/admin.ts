@@ -9,6 +9,7 @@ import { refuseFrontDoorChange } from '../lib/caller-authority.js';
 import { env } from '../env.js';
 import { ResetTokenStore, RESET_TOKEN_TTL_DESCRIPTION } from '../services/core/auth/reset-token.js';
 import { childEnvironment } from '@dorkos/shared/child-environment';
+import { noteRestartRequested } from '../services/telemetry/reporters/funnel-state.js';
 
 /**
  * A reset wipes the data folder, sign-ins and keys included, so it is a
@@ -277,6 +278,8 @@ export function createAdminRoutes(deps: AdminDeps): Hono<ApiEnv> {
   });
 
   router.post('/restart', adminLimiter, (c) => {
+    // So the next start reports a restart someone asked for, not an unclean stop.
+    noteRestartRequested();
     setImmediate(async () => {
       try {
         await deps.shutdownServices();

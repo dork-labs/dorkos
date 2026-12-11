@@ -222,6 +222,8 @@ export function RoomsTab() {
                   {`How many chats one agent works in at once. Default: ${MAX_CONCURRENT_TURNS_PER_AGENT_DEFAULT}.`}{' '}
                   <InfoTip label="About chats at once">
                     <p>Higher is faster, but turns that change the same files can collide.</p>
+                    {/* The other "at once" limit, which counts the whole computer (DOR-3441). */}
+                    <p>For the whole computer, see Tools → Agent chats at once.</p>
                   </InfoTip>
                 </>
               }

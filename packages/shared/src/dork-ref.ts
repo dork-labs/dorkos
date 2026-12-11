@@ -28,7 +28,9 @@ export const DORK_SCHEME = 'dork:';
  * (a task run's ULID) are the work graph's (DOR-4967), recorded as an
  * amendment on that ADR. `program` (a program's id: its API key's record id,
  * never the key) holds a claim on work from outside DorkOS (DOR-5463), a
- * second amendment. Every kind names an opaque id, never a name: a
+ * second amendment. `page` (a published page's id on DorkOS Publish, never its
+ * link key) names a published page (spec `publish-and-share` §4.6), a third.
+ * Every kind names an opaque id, never a name: a
  * project gets a kind once it has an opaque id of its own. New kinds are
  * added, never reinterpreted.
  */
@@ -44,6 +46,7 @@ export const DORK_KINDS = [
   'todo',
   'run',
   'program',
+  'page',
 ] as const;
 
 /** A kind DorkOS mints ids for. */

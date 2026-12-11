@@ -29,6 +29,8 @@ const DOORS: Record<string, { confirmFirst: boolean }> = {
   'connectors.list_agent_allowances': { confirmFirst: false },
   'connectors.allow_agent_writes': { confirmFirst: true },
   'connectors.stop_agent_allowance': { confirmFirst: false },
+  // The team picker's read: person-only too, so no agent learns which teams it could be given.
+  'connectors.list_allowance_teams': { confirmFirst: false },
 };
 
 /** The only files that may call the writers, each with why. */
@@ -112,6 +114,15 @@ describe('an allowance is a person’s alone (DOR-5645)', () => {
     expect(filesMatching(/\bconnectionAgentAllowances\b|\bconnection_agent_allowances\b/)).toEqual(
       Object.keys(TABLE_FILES).sort()
     );
+  });
+
+  // The broker runs an owner principal only if this was minted for it, so only the team
+  // picker's read may mint one (DOR-5645, B1).
+  it('mints an owner read principal only in the team picker’s read', () => {
+    expect(filesMatching(/\bmintOwnerReadPrincipal\s*\(/)).toEqual([
+      'services/connectors/access/allowance-teams.ts',
+      'services/connectors/principal/owner-read-principals.ts',
+    ]);
   });
 
   it('is reached through the door deps only by the doors and the composition root', () => {

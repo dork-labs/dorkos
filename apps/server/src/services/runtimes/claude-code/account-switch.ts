@@ -22,6 +22,10 @@
  *    roots it no longer watches, so a cockpit left to converge on its own shows
  *    a stale union of both account sets forever.
  *
+ * A folder marked never-use (DOR-3418) moves the same answers, so
+ * {@link applyNeverUseChange} runs these three steps too, then closes the
+ * warm processes on that folder.
+ *
  * @module services/runtimes/claude-code/account-switch
  */
 import type { UserConfig } from '@dorkos/shared/config-schema';
@@ -34,6 +38,8 @@ import { sessionListBroadcaster } from '../../session/catalog/session-list-broad
 // `runtime.type`.
 import type { ClaudeCodeRuntime } from './claude-code-runtime.js';
 import { markSessionListsReset } from '../../session/catalog/session-list-reset.js';
+import { isCreditsClaudeRoot } from './credits-root.js';
+import { closeWarmPumpsWhere } from './sessions/session-pump-registry.js';
 
 /**
  * The only part of the `runtimes` section this module reads — deliberately
@@ -135,4 +141,38 @@ export async function applyClaudeAccountChange(): Promise<void> {
   }
 
   logger.info('[claude-accounts] applied an account change without a restart');
+}
+
+/**
+ * A folder was added to or taken off the never-use list (DOR-3418): re-derive
+ * what the account set feeds (the session root index, the watched folders, the
+ * lists windows hold), then close the warm processes running on a folder now
+ * excluded. The re-derive goes first so it never waits on a process closing. A
+ * running turn finishes; its process closes when the turn ends. Never throws,
+ * like {@link applyClaudeAccountChange}. The server's startup calls this after
+ * each saved change (`startup/never-use-flush.ts`).
+ *
+ * @param isExcluded - Whether a person excluded this folder, read after the change
+ */
+export async function applyNeverUseChange(isExcluded: (root: string) => boolean): Promise<void> {
+  await applyClaudeAccountChange();
+  // Which processes close, and which are marked to close after their turn, is
+  // decided in this call, so the next change's flush sees this one's marks.
+  // Only the closing itself is left to finish; nothing waits on it.
+  void closeWarmPumpsWhere((pump) => {
+    const root = pump.accountRoot;
+    return root !== undefined && !isCreditsClaudeRoot(root) && isExcluded(root);
+  }).then(
+    (closed) => {
+      if (closed.length === 0) return;
+      logger.info('[claude-accounts] closed warm processes on a never-use folder', {
+        count: closed.length,
+      });
+    },
+    (err: unknown) => {
+      logger.warn('[claude-accounts] could not close processes on a never-use folder', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  );
 }

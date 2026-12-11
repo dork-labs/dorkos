@@ -155,6 +155,11 @@ export interface ShapeManifestResolverLike {
  */
 export interface ShapeExtensionManagerLike {
   /**
+   * Settles with the manager's first extension scan; rejects when it failed.
+   * Absent on a stand-in that has nothing to wait for.
+   */
+  whenReady?(): Promise<void>;
+  /**
    * @param id - Extension id.
    * @returns The extension record (for its declared secrets), or `undefined`.
    */
@@ -412,6 +417,9 @@ export async function applyShape(name: string, deps: ApplyShapeDeps): Promise<Ap
   // Step 2b — Activate extensions. A non-discoverable id skips + warns; a present
   // id that will not enable (invalid / failed to compile) skips + warns too.
   const activatedExtensions: string[] = [];
+  // Which ids are installed is known once the first extension scan is done.
+  // A failed scan reads as "not found" below, as before.
+  await deps.extensionManager.whenReady?.().catch(() => undefined);
   for (const id of manifest.activates) {
     if (!deps.extensionManager.get(id)) {
       warnings.push(`Extension '${id}' not found; install it to complete this Shape`);

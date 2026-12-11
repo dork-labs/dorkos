@@ -51,6 +51,19 @@ import { PublishProblemFieldsSchema } from './publish.js';
  * status and the fields it adds): `page_changed`, `source_changed`,
  * `not_publishable`, `publish_limit` and `approval_unavailable`.
  *
+ * One more is DorkOS Cloud's answer to a machine asking for its Publish key
+ * (`publish-credential.ts`): `publish_not_enabled` (`403`), DorkOS Publish is
+ * not open to this account. It is one answer whatever the reason, and says
+ * nothing about whether the account has published before.
+ *
+ * And one is both's: `plan_required` (`403`), publishing needs an active plan
+ * this account does not have now. DorkOS Cloud answers it when a machine asks
+ * for its Publish key, and DorkOS Publish answers it to a write (an upload, a
+ * commit, a change that shows a page to more people or shows them something
+ * new) once the account's plan has lapsed. Pages already published stay up,
+ * and reading them, or narrowing who may open them, is never refused with it.
+ * It names no plan and adds no field.
+ *
  * A reader that parses with this package from before these codes (its
  * client included) does not read them as a `Problem`, because the code is not
  * one it knows, and sees a plain error for the status. The web app on a
@@ -109,6 +122,10 @@ export const ProblemCodeSchema = z
     'not_publishable',
     'publish_limit',
     'approval_unavailable',
+    // A machine asking DorkOS Cloud for its Publish key (`publish-credential.ts`).
+    'publish_not_enabled',
+    // Publishing needs an active plan: both of the above.
+    'plan_required',
     // The server's own faults.
     'internal_error',
     'temporarily_unavailable',

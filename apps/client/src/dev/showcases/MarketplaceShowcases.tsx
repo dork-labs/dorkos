@@ -17,10 +17,15 @@ import { ShowcaseLabel } from '../ShowcaseLabel';
 import { ShowcaseDemo } from '../ShowcaseDemo';
 import { IsolatedQueryProvider } from './marketplace-query-provider';
 import {
+  InstalledSecurityFixesShowcase,
+  SecurityUpdateListShowcase,
+} from './MarketplaceSecurityShowcases';
+import {
   InstalledPackagesViewShowcase,
   ConfirmUpdatesDialogShowcase,
   KeepFilesDialogShowcase,
 } from './MarketplaceUpdateShowcases';
+import { MarketplaceAuditShowcase } from './MarketplaceAuditShowcases';
 import { DevLinkShowcase } from './MarketplaceDevLinkShowcases';
 
 // The barrel first, then the leaves it does not carry — see the import rule in
@@ -570,6 +575,9 @@ export function MarketplaceShowcases() {
       <PermissionPreviewSectionShowcase />
       <SkillShellAllowsShowcase />
       <InstalledPackagesViewShowcase />
+      <MarketplaceAuditShowcase />
+      <InstalledSecurityFixesShowcase />
+      <SecurityUpdateListShowcase />
       <ConfirmUpdatesDialogShowcase />
       <KeepFilesDialogShowcase />
       <DevLinkShowcase />

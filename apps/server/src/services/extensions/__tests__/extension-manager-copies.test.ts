@@ -293,3 +293,34 @@ describe('an approval handed to another copy of the same origin (DOR-3068)', () 
     expect(stored.value.approvedSources?.flow).toBeUndefined();
   });
 });
+
+describe('removing a folder whose copy is not the one that runs (DOR-3539)', () => {
+  /** `flow` running from project `live`, approved without a recorded copy. */
+  async function boot(live: string) {
+    vi.clearAllMocks();
+    stored.value = {
+      enabled: ['flow'],
+      disabled: [],
+      approvedToRun: ['flow'],
+    };
+    mockDiscover.mockResolvedValue([flowIn(live, '1.0.0')]);
+    const manager = new ExtensionManager('/fake/dork-home');
+    await manager.initialize(null);
+    vi.clearAllMocks();
+    return manager;
+  }
+
+  it('leaves the running copy, its approval and its server alone', async () => {
+    const manager = await boot('shared');
+    await manager.forgetRunApproval('flow', '/work/a/.dork/plugins/flow');
+    expect(stored.value.approvedToRun).toEqual(['flow']);
+    expect(lifecycle.shutdown).not.toHaveBeenCalled();
+  });
+
+  it('still forgets everything when the copy that runs is the one being removed', async () => {
+    const manager = await boot('a');
+    await manager.forgetRunApproval('flow', '/work/a/.dork/plugins/flow');
+    expect(stored.value.approvedToRun).toEqual([]);
+    expect(lifecycle.shutdown).toHaveBeenCalledWith('flow');
+  });
+});

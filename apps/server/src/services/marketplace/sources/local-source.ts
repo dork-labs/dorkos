@@ -23,10 +23,10 @@ import {
 } from '@dorkos/shared/bounded-read';
 import { isWithinDirectory } from '@dorkos/shared/paths';
 import type { Logger } from '@dorkos/shared/logger';
-import { parseDorkosSidecar, type DorkosSidecar } from '@dorkos/marketplace';
 import { BoundaryError, validateBoundary } from '../../../lib/boundary.js';
 import { personalMarketplaceRoot, resolveDorkHome } from '../../../lib/dork-home.js';
 import type { MarketplaceSource } from '../types.js';
+import { parseFetchedSidecar, readOf, type SidecarRead } from './read-sidecar.js';
 
 /** Why a folder outside the directory boundary is not read. */
 const OUTSIDE_SENTENCE =
@@ -72,21 +72,20 @@ export async function assertLocalSourceAllowed(folder: string): Promise<string> 
 
 /**
  * Read a `dorkos.json` sidecar from a `file://` marketplace source. Sidecars
- * are optional, so a folder DorkOS may not read, a missing file and an
- * invalid one all read as none.
+ * are optional, so a folder DorkOS may not read and a missing file read as
+ * none; a file that is there but can't be read or parsed is `unreadable`.
  *
  * @param source - Marketplace source whose `source` field is a `file://` URL.
  * @param folder - The folder that address names.
  * @param logger - Where a skipped or unparseable sidecar is noted.
- * @returns The sidecar, or `null`.
  */
 export async function readLocalDorkosSidecar(
   source: MarketplaceSource,
   folder: string,
   logger: Logger
-): Promise<DorkosSidecar | null> {
+): Promise<SidecarRead> {
   const root = await assertLocalSourceAllowed(folder).catch(() => null);
-  if (root === null) return null;
+  if (root === null) return { kind: 'absent' };
   let raw: string;
   try {
     // No link is followed below the checked folder (DOR-2138).
@@ -97,21 +96,14 @@ export async function readLocalDorkosSidecar(
       "The marketplace's dorkos.json"
     );
   } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') return { kind: 'absent' };
     if (err instanceof TooLargeError) {
       logger.warn('package-fetcher: local dorkos.json skipped', {
         marketplaceName: source.name,
         error: err.message,
       });
     }
-    return null;
+    return { kind: 'unreadable' };
   }
-  const parsed = parseDorkosSidecar(raw);
-  if (!parsed.ok) {
-    logger.warn('package-fetcher: local dorkos.json parse failed', {
-      marketplaceName: source.name,
-      error: parsed.error,
-    });
-    return null;
-  }
-  return parsed.sidecar;
+  return readOf(parseFetchedSidecar(raw, source.name, 'local dorkos.json', logger));
 }

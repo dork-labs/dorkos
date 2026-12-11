@@ -1,5 +1,5 @@
 import { childEnvironment } from '@dorkos/shared/child-environment';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { resolveClaudeCliPath } from '../server/services/runtimes/claude-code/sdk/sdk-utils.js';
 
 /**
@@ -43,16 +43,50 @@ export function claudeCliLaunches(): boolean {
   }
 }
 
+/** How long `claude --version` may take before it counts as not launching. */
+const VERSION_PROBE_TIMEOUT_MS = 15_000;
+
+/**
+ * {@link claudeCliLaunches} without blocking: `--version` runs as a child the
+ * event loop does not wait on. A cold `claude --version` can take seconds, and
+ * the synchronous form held `dorkos` start-up for all of it before the server
+ * even began to boot.
+ *
+ * Never rejects: start-up does not await it, and by then an unhandled rejection
+ * would stop the server. A `--version` that hangs counts as not launching.
+ *
+ * @returns true if a Claude Code binary was found and launches, false otherwise
+ */
+async function claudeCliLaunchesAsync(): Promise<boolean> {
+  let binary: string | null;
+  try {
+    binary = findClaudeBinary();
+  } catch {
+    return false;
+  }
+  if (!binary) return false;
+  const found = binary;
+  return new Promise((resolve) => {
+    execFile(
+      found,
+      ['--version'],
+      { env: childEnvironment('os-helper'), timeout: VERSION_PROBE_TIMEOUT_MS },
+      (err) => resolve(!err)
+    );
+  });
+}
+
 /**
  * Verify a runnable Claude Code binary is available (bundled native binary or PATH).
  *
  * Prints a warning when missing but does NOT exit — the onboarding flow provides
- * a friendlier system-requirements check with install guidance.
+ * a friendlier system-requirements check with install guidance. Start-up calls it
+ * without awaiting, so the server never waits on the launch probe.
  *
  * @returns true if a Claude Code binary was found and launches, false otherwise
  */
-export function checkClaude(): boolean {
-  if (claudeCliLaunches()) return true;
+export async function checkClaude(): Promise<boolean> {
+  if (await claudeCliLaunchesAsync()) return true;
 
   const yellow = '\x1b[33m';
   const reset = '\x1b[0m';

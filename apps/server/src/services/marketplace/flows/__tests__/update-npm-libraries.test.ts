@@ -101,6 +101,7 @@ async function setup(preview: PermissionPreview, installedPackageJson?: unknown)
     },
     fetcher: {
       fetchMarketplaceJson: vi.fn(async () => marketplaceJson),
+      readDorkosSidecar: vi.fn(async () => ({ kind: 'absent' as const })),
       lookupCommitSha: vi.fn(async () => 'a'.repeat(40)),
     },
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },

@@ -71,6 +71,8 @@ vi.mock('@/layers/entities/marketplace', () => ({
     .fn()
     .mockReturnValue({ data: undefined, isFetching: false, error: null, refetch: vi.fn() }),
   marketplaceKeys: { updates: () => ['marketplace', 'updates'] },
+  // The background check's notices (DOR-3069); this flow reads none.
+  useUpdateNotices: () => ({ data: undefined }),
   // The sheet's unlink dialog (DOR-2696); this flow never opens it.
   useUnlinkDevLink: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDevLinks: () => ({ data: { links: [] } }),

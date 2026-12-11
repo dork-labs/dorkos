@@ -579,7 +579,7 @@
         {
           "class": "b",
           "n": 1,
-          "reason": "front door: Wi-Fi/LAN access"
+          "reason": "front door: network (LAN) access"
         }
       ]
     },
@@ -988,7 +988,7 @@
         {
           "class": "c",
           "n": 1,
-          "reason": "a place: Wi-Fi turn ceiling"
+          "reason": "a place: network turn ceiling"
         }
       ]
     },

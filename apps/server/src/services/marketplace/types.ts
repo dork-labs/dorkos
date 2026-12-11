@@ -325,6 +325,19 @@ export interface PreviewExtension {
   secrets?: { key: string; required: boolean; description?: string }[];
 }
 
+/**
+ * A project install that leaves the package's apps out (DOR-3539), and how its
+ * version compares with the install for all agents, which carries them.
+ */
+export interface AppsLeftOut {
+  /** The version this install puts in the project. */
+  version: string;
+  /** The version installed for all agents, or null when there is none. */
+  sharedVersion: string | null;
+  /** One plain sentence for the person; empty when the two versions match. */
+  description: string;
+}
+
 export interface PermissionPreview {
   /** What will be created on disk */
   fileChanges: { path: string; action: 'create' | 'modify' | 'delete' }[];
@@ -370,6 +383,12 @@ export interface PermissionPreview {
   requires: { type: string; name: string; version?: string; satisfied: boolean }[];
   /** Conflicts with already-installed packages */
   conflicts: ConflictReport[];
+  /**
+   * Set when this install leaves the package's apps out (DOR-3539): a plugin
+   * that keeps its apps for all agents, installed into one project. Says where
+   * the apps come from instead. Absent otherwise, and on older previews.
+   */
+  appsLeftOut?: AppsLeftOut;
 }
 
 /**
@@ -469,12 +488,13 @@ export interface InstallResult {
    */
   installDigest?: string;
   /**
-   * The subset of {@link InstallResult.warnings} describing npm dependency
-   * problems (DOR-1341). Carried separately because these are the warnings
-   * that outlive the install: the installer persists them to the package's
-   * `install-metadata.json` sidecar, and the installed-package view keeps
-   * showing them until a reinstall clears them. A toast the person dismissed
-   * is not a record of a package that is still missing its libraries.
+   * The subset of {@link InstallResult.warnings} about the package's npm
+   * libraries: install problems (DOR-1341), audit findings (DOR-2395), and
+   * the audit's couldn't-check line. Carried separately because the first two
+   * outlive the install: the installer persists them to the package's
+   * `install-metadata.json` sidecar (never the couldn't-check line,
+   * `recordableDependencyWarnings`), and the installed-package view keeps
+   * showing them until a reinstall clears them.
    */
   dependencyWarnings?: string[];
   /**

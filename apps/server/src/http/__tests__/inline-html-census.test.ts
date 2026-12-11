@@ -29,6 +29,18 @@ type Why =
   | 'restricted-media';
 
 const REVIEWED: Record<string, { why: Why; note: string }> = {
+  'services/publishing/publish-client.ts': {
+    why: 'not-served',
+    note: 'Sets the content type of its own requests to DorkOS Publish (file bytes and JSON); it answers no request on this origin.',
+  },
+  'services/publishing/page-copy.ts': {
+    why: 'not-served',
+    note: 'Names the content type of a doc`s rendered index.html, which it uploads to DorkOS Publish; it answers no request on this origin, and the page is served on its own origin with the doc CSP (publish-and-share §5.4, §6).',
+  },
+  'services/publishing-copy/finish-copy.ts': {
+    why: 'not-served',
+    note: 'Reads a published copy`s HTML only to warn about outside loads; it serves nothing, and pages are served by DorkOS Publish on its own origin (publish-and-share §6).',
+  },
   'http/client-files.ts': {
     why: 'fixed-server-text',
     note: 'The built shell from disk plus a server-signed page stamp meta tag; base64url and dots only (DOR-5026).',

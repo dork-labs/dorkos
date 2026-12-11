@@ -8,7 +8,10 @@
  */
 import type { DorkosToolRead } from '../dorkos-tool-reads.js';
 
-/** The owner's connector doors on `/api/connectors`, each with what it returns. */
+/**
+ * The owner's connector doors on `/api/connectors`, and the agent-shell doors on `/api/shell`, each
+ * with what it returns.
+ */
 export const CONNECTOR_OWNER_DOOR_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The owner's connection doors (DOR-4978): agents are refused; counts and lifecycle states only.
   'connectors.disconnect_impact': 'local',
@@ -49,4 +52,14 @@ export const CONNECTOR_OWNER_DOOR_READS: Readonly<Record<string, DorkosToolRead>
   'connectors.list_agent_allowances': 'local',
   'connectors.allow_agent_writes': 'local',
   'connectors.stop_agent_allowance': 'local',
+  // The team picker's read: team names as the app (Linear) holds them.
+  'connectors.list_allowance_teams': 'outside',
+  // The agent-shell doors (DOR-5645) run the real list, read and write, which mark the turn with
+  // the connection's own source; the door adds no text of its own.
+  'connectors.shell_list_granted_operations': 'self',
+  'connectors.shell_execute_read': 'self',
+  'connectors.shell_execute_write': 'self',
+  // The checked Linear query the shell read door runs (DOR-5645) marks the turn with the
+  // connection's own source once Linear was called.
+  'connectors.execute_linear_query': 'self',
 };

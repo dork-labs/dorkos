@@ -524,6 +524,23 @@ function codePointLabel(ch: string): string {
 }
 
 /**
+ * How every warning that reports what npm's audit found in a package's
+ * libraries starts (DOR-2395, `services/marketplace/lib/npm-audit.ts` in the
+ * server). The warning carries outside text (library names and advisory
+ * titles), so the server marks the turn of an agent whose tool result holds a
+ * string starting with it (`core/capabilities/dorkos-tool-reads.ts`).
+ */
+export const NPM_AUDIT_FINDINGS_PREFIX = 'npm lists known security problems in';
+
+/**
+ * The one line an install's result carries when npm's audit couldn't check the
+ * package's libraries (DOR-2395). Said on that result only, never kept on the
+ * installed record; the app shows it in a neutral tone.
+ */
+export const NPM_AUDIT_UNAVAILABLE_WARNING =
+  "Couldn't check this package's libraries for known problems.";
+
+/**
  * Show every invisible or direction-changing character in a string a person is
  * about to approve, as a visible `<U+202E>` marker, so a command reads exactly
  * as it will run. Used wherever a package's command, argument or address is
@@ -768,6 +785,19 @@ export function vouchesForFile(integrity: InstallIntegrity | undefined, file: st
 }
 
 /**
+ * A project install that leaves the package's apps out (DOR-3539), and how its
+ * version compares with the install for all agents, which carries them.
+ */
+export interface AppsLeftOut {
+  /** The version this install puts in the project. */
+  version: string;
+  /** The version installed for all agents, or null when there is none. */
+  sharedVersion: string | null;
+  /** One plain sentence for the person; empty when the two versions match. */
+  description: string;
+}
+
+/**
  * A preview of every effect a package install will have — surfaced to the user
  * before any disk mutation occurs.
  *
@@ -837,6 +867,12 @@ export interface PermissionPreview {
   requires: { type: string; name: string; version?: string; satisfied: boolean }[];
   /** Conflicts with already-installed packages. */
   conflicts: ConflictReport[];
+  /**
+   * Set when this install leaves the package's apps out (DOR-3539): a plugin
+   * that keeps its apps for all agents, installed into one project. Says where
+   * the apps come from instead. Absent otherwise, and on older previews.
+   */
+  appsLeftOut?: AppsLeftOut;
 }
 
 // ---------------------------------------------------------------------------
@@ -1062,9 +1098,12 @@ export interface InstallResult {
   manifest: MarketplaceManifestSummary;
   warnings: string[];
   /**
-   * The subset of `warnings` describing npm dependency problems (DOR-1341).
-   * Persisted to the package's install-metadata sidecar, so the installed-package
-   * view keeps reporting an incomplete package after the toast is gone.
+   * The subset of `warnings` about the package's npm libraries: install
+   * problems (DOR-1341) and audit findings (DOR-2395, starting with
+   * {@link NPM_AUDIT_FINDINGS_PREFIX}), plus, on this result only, the line
+   * saying the audit couldn't check. The installer keeps the first two on the
+   * package's install-metadata sidecar, never the couldn't-check line, so the
+   * installed-package view keeps reporting them after the toast is gone.
    */
   dependencyWarnings?: string[];
   /**
@@ -1269,6 +1308,11 @@ export interface UpdateCheckResult {
    * DorkOS version or newer, so it is not offered (DOR-4254); `note` says so.
    */
   needsDorkosVersion?: string;
+  /**
+   * The releases this update reaches that its marketplace marks as security
+   * fixes, oldest first (DOR-3069). Only on an `update-available` check; never empty.
+   */
+  securityFixes?: Array<{ version: string; summary?: string }>;
 }
 
 /**
@@ -1331,6 +1375,11 @@ export interface InstallationUpdateCheck extends UpdateCheckResult {
   installedDisclosed?: DisclosedEffects | null;
   /** Each bundled mini app's declarations, as staged; absent on older servers. */
   extensions?: PermissionPreview['extensions'];
+  /**
+   * The new version leaves its apps out of this project, and how that compares
+   * with the install for all agents (DOR-3539). Absent otherwise.
+   */
+  appsLeftOut?: AppsLeftOut;
   /**
    * The npm libraries the new version downloads, as staged (DOR-2393). Shown,
    * never bound: {@link contentHash} already binds the new `package.json`.
@@ -1446,9 +1495,11 @@ export interface InstalledPackage {
   /** Capability counts — populated by the single-package endpoint only. */
   provides?: PackageProvides;
   /**
-   * Problems installing this package's npm libraries (DOR-1341). Present only
-   * when something went wrong, so the installed-package view can say the
-   * package is on disk but incomplete, and name the command that fixes it.
+   * What is wrong with this package's npm libraries: install problems
+   * (DOR-1341), and known security problems npm's audit found (DOR-2395,
+   * starting with {@link NPM_AUDIT_FINDINGS_PREFIX}); never the line saying
+   * the audit couldn't check. Present only when there is something to say,
+   * each with the command that helps.
    */
   dependencyWarnings?: string[];
   /**
@@ -1503,6 +1554,42 @@ export interface HeldBackState {
    * show it: `dorkos marketplace held-back --allow <name>`).
    */
   reviewable: boolean;
+}
+
+/** One security fix on offer, as `GET /api/marketplace/update-notices` lists it (DOR-3069). */
+export interface SecurityUpdateNotice {
+  /** The installation; absent when an agent reads it. */
+  installPath?: string;
+  packageName: string;
+  /** The marketplace the update comes from, whose words the summaries are. */
+  marketplace: string;
+  installedVersion: string;
+  latestVersion: string;
+  scope: 'global' | 'agent-local' | 'override';
+  /** The project holding a non-global installation; absent when an agent reads it. */
+  agentPath?: string;
+  agentName?: string;
+  /** The marked releases the update reaches, oldest first; never empty. */
+  securityFixes: Array<{ version: string; summary?: string }>;
+}
+
+/** A security fix the person chose to skip. */
+export interface SkippedSecurityNotice extends SecurityUpdateNotice {
+  /** The newest fix they skipped. */
+  skippedFix: string;
+}
+
+/** What the background update check found that the person hears about (DOR-3069, DOR-3829). */
+export interface UpdateNoticesView {
+  mode: 'all' | 'security-only' | 'off';
+  /** When the last background check finished. */
+  checkedAt?: string;
+  /** Security fixes still owed an Inbox card. */
+  security: SecurityUpdateNotice[];
+  /** Security fixes the person skipped. */
+  skipped: SkippedSecurityNotice[];
+  /** Packages with an update the person hears about: the Marketplace badge. */
+  behindCount: number;
 }
 
 /**

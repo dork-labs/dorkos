@@ -115,12 +115,24 @@ export const V1_ROUTES = {
    * `HubWakeResponseSchema`; capped for each computer (`hub-wake.ts`).
    */
   instancesHubWake: '/v1/instances/hub-wake',
+  /**
+   * `POST` from a linked machine, with its instance key, for the DorkOS Publish
+   * key it publishes with (`PublishCredentialSchema`). Each call gives a fresh
+   * key and ends the machine's one before (`publish-credential.ts`).
+   */
+  instancesPublishCredential: '/v1/instances/publish-credential',
   /** DorkOS Publish: the key the request carried (`PublishKeySchema`). Any working key. */
   publishKey: '/v1/publish/key',
   /** DorkOS Publish, step one: send a file list (`PublishUploadRequestSchema`). */
   publishUploads: '/v1/publish/uploads',
   /** DorkOS Publish: list the account's pages (`PublishPageListSchema`). */
   publishPages: '/v1/publish/pages',
+  /**
+   * DorkOS Publish's MCP server (`publish-mcp.ts`): Streamable HTTP, `POST`
+   * only and stateless; `GET` and `DELETE` answer 405. Signed in with an
+   * account key, the same as every Publish call.
+   */
+  publishMcp: '/v1/publish/mcp',
   /**
    * Which hub this agent computer works for, and the code it links with. That
    * computer's own instance key only; answered with `AgentComputerAssignmentSchema`.
@@ -523,6 +535,15 @@ export const v1Path = {
    * @param uploadId - The upload from step one.
    */
   publishUploadCommit: (uploadId: string) => `/v1/publish/uploads/${enc(uploadId)}/commit`,
+  /**
+   * DorkOS Publish: a single-use upload address (`PublishUploadAddressSchema`).
+   * `PUT` one blob's raw bytes with no `Authorization` header, answered 204.
+   * A caller opens the `url` the service gave, never one built here: this
+   * exists for the service and its tests.
+   *
+   * @param token - The address's opaque token.
+   */
+  publishUploadAddress: (token: string) => `/v1/publish/upload-addresses/${enc(token)}`,
   /**
    * DorkOS Publish: `GET` a page with its versions, or `DELETE` it to take it down.
    *

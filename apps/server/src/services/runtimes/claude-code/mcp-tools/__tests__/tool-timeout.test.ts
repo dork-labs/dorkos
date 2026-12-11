@@ -22,11 +22,13 @@ vi.mock('../../../../../lib/logger.js', () => ({
 }));
 vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn().mockResolvedValue(null) }));
 
-import { createDorkOsToolServer } from '../index.js';
+import { composeDorkOsToolServer } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
 import { DORKOS_MCP_TOOL_TIMEOUT_MS } from '../tool-timeout.js';
-import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '../../../../core/capabilities/capability-approval-hold.js';
+import {
+  CAPABILITY_APPROVAL_HOLD_CAP_MS,
+  CONNECTOR_REQUEST_LIVE_HOLD_MS,
+} from '@dorkos/shared/constants';
 import { CAPABILITY_HOLD_PAUSE_GRACE_MS } from '../../../../session/session-state-projector.js';
-import { CONNECTOR_REQUEST_LIVE_HOLD_MS } from '../../../../connectors/runtime-capability-scope.js';
 import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
 
 /** Minimal deps — this file builds the server only to read its config. */
@@ -81,9 +83,9 @@ describe('DORKOS_MCP_TOOL_TIMEOUT_MS', () => {
   });
 });
 
-describe('createDorkOsToolServer', () => {
+describe('composeDorkOsToolServer', () => {
   it('declares that ceiling on the server config the SDK reads', () => {
-    const server = createDorkOsToolServer(createDeps()) as unknown as { timeout?: number };
+    const server = composeDorkOsToolServer(createDeps()) as unknown as { timeout?: number };
 
     expect(server.timeout).toBe(DORKOS_MCP_TOOL_TIMEOUT_MS);
   });

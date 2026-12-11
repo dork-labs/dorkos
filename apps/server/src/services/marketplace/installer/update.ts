@@ -5,6 +5,7 @@
  * @module services/marketplace/installer/update
  */
 import type { ResolvedPackageSource } from '../package-resolver.js';
+import { leavesAppsOut } from '../lib/extension-scope.js';
 import { discoverExtensionIds } from '../lib/staged-extensions.js';
 import {
   describeDisclosedEffects,
@@ -101,8 +102,13 @@ export class InstallUpdater {
     // update card's yes then covers the new code too, instead of a second ask
     // in Activity.
     const retainedExtensionIds = await discoverExtensionIds(staged.packagePath);
+    // A project install that leaves the apps out lands none here (DOR-3539), so
+    // it has no approval to carry, and the uninstall half keeps none of this
+    // folder's: it forgets each one and turns nothing off, since the apps run
+    // from the install for all agents.
+    const appsLeftOut = leavesAppsOut(staged.manifest, req.projectPath, this.deps.dorkHome);
     const approvalCarry =
-      req.approvedContentHash !== undefined && staged.manifest.type === 'plugin'
+      req.approvedContentHash !== undefined && staged.manifest.type === 'plugin' && !appsLeftOut
         ? await this.deps.pluginFlow.planApprovalCarry(
             staged.manifest,
             req.projectPath,
@@ -124,7 +130,8 @@ export class InstallUpdater {
       purge: false,
       projectPath: req.projectPath,
       replacing: true,
-      retainedExtensionIds,
+      retainedExtensionIds: appsLeftOut ? [] : retainedExtensionIds,
+      ...(appsLeftOut && { appsLeftOut }),
       ...(req.installRoot !== undefined && { installRoot: req.installRoot }),
     });
 

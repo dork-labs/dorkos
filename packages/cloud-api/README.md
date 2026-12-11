@@ -59,6 +59,7 @@ body is neither.
 | Remote access             | status, open/close, wake tokens, enrolment and the enrolment request a person approves, canonical and custom addresses, designation and its read, usage against the published limits, instance credentials with their edge proof and self-revoke, the command stream and its acknowledgement, event batches                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Hosted communities        | `GET`/`POST /v1/communities`, the short-name check, a fresh owner-claim link, keep (with a preview of what it holds) and restore, a seat preview for one invite, moves: start, list, poll, cancel, and the servers where the account signs a person in                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Hubs and agent computers  | a hub reads who it belongs to and confirms it (`/v1/hubs/self/assignment`) and says when to wake it next (`/v1/hubs/self/next-wake`) and asks for wake passes (`/v1/hubs/self/wake-passes`) and why it was last woken (`/v1/hubs/self/last-wake`); a person's own computer or a cloud agent computer asks to wake its hub (`/v1/instances/hub-wake`); what the hub's front door reserves, lets through and refuses (`front-door.ts`); the account's cloud agent computers: list, make, start (with an optional reason), stop and delete; linking a computer to its hub (`link-code`, `/v1/agent-computers/self/assignment`); a computer saying it is busy (`/v1/agent-computers/self/activity`); asking a computer to dial its hub (`viewer-open`) |
+| DorkOS Publish            | keys, pages, the three-step upload, ways in, the list, pins, the open log, widening requests, and the remote MCP server with its upload addresses (`/v1/publish/mcp`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Account directory         | `GET /v1/directory` (the person's homes and devices, whether each is reachable and whether a computer offers its own page, the spaces the account belongs to), an instance's own report, settings, forgetting a space                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Approvals from the web    | the statement a computer asks its owner to sign with a passkey (approving a tool call, adding an approvals passkey), its one canonical byte form and challenge, and the messages between a hub's page and the approve page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Shared                    | the `Problem` envelope, bearer auth, cursor pagination, the `X-DorkOS-Wire: 1` header                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -692,6 +693,32 @@ refused call, gets `not_found`.
 - **New values do not break a page.** `role`, `availability`, `reach`, a space's `sources`, `role`
   and `state`, and a computer's `state` and `stopReason` are tolerant: a value added later reads as
   `unrecognised`. Generate their JSON Schema with `{ io: 'input' }`.
+
+### DorkOS Publish: the MCP server and upload addresses
+
+`POST /v1/publish/mcp` is DorkOS Publish as a remote MCP server (`publish-mcp.ts`). It speaks
+Streamable HTTP, `POST` only and stateless: no `Mcp-Session-Id`, no server-sent events, and `GET`
+and `DELETE` answer 405. It signs in with an account key as `Authorization: Bearer <key>`, like
+every Publish call. A missing or failed key is the 401 Problem with `WWW-Authenticate: Bearer`,
+before any tool runs.
+
+- **Each tool is one Publish call**, with that call's ability and refusals (`PUBLISH_MCP_TOOLS`).
+  The list is closed (`PublishMcpToolNameSchema`): who am I, list and get pages, start and commit
+  an upload, turn the password or the link off, remove a list entry, take a page down.
+- **Widening always needs a person.** No tool turns a way in on or adds a list entry. A commit
+  that would show new content while a way beyond the owner is on answers
+  `widening_needs_approval`, whatever the key's abilities, and changes nothing.
+- **Files never ride in a tool call.** `publish_start_upload` answers an upload address for each
+  missing blob (`PublishUploadAddressSchema`). `PUT` the bytes there with no `Authorization`
+  header: the address is the permission. It is single use and ends with its upload. A wrong
+  digest or size does not spend it; anything else wrong answers one `not_found`. Open the `url` as
+  given; never build one.
+- **Results are data, never instructions.** Each result's text starts with
+  `PUBLISH_MCP_OUTSIDE_WORDS_NOTE`, then one JSON block; the same data is the structured content.
+  No text a stranger wrote is ever in a result.
+- **A tool error** is a result with `isError: true` whose structured content is
+  `PublishMcpToolErrorSchema`: a `code` read as an open string, an optional `message`, and the
+  fields a Publish refusal adds.
 
 ### Money is never a number
 

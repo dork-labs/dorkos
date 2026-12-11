@@ -1,6 +1,7 @@
 name: required-workflows-on-label-pr
 
-# FALLBACK twin of required-workflows-on-label.yml (Dec 6, 2026). Since Dec 2
+# Re-runs the required gates when a label they read changes. Started on Dec 6,
+# 2026 as the twin of required-workflows-on-label.yml, deleted Dec 8. Since Dec 2
 # about 22:45Z every `pull_request_target` workflow in this repository ends in
 # `startup_failure` before any job starts (required-workflows-on-label,
 # security-review-initialize, dependabot-lockfile-repair), with no reason the
@@ -21,11 +22,11 @@ name: required-workflows-on-label-pr
 # A fork's pull request gets a read-only token: its re-run fails with a
 # warning and someone re-runs by hand, as before.
 #
-# Remove this file once `pull_request_target` starts again and the original
-# re-runs on its own (ledger 261206-020000). Concurrency is per pull request
-# and separate from the original's group, so the two never cancel each other.
+# The original is deleted and this is the one that re-runs (ledger
+# 261208-120500): GitHub refuses `pull_request_target` on public repositories
+# unless an Actions policy allows it, and DorkOS keeps that off.
 #
-# Fixtures: scripts/test-required-workflows-on-label.sh (runs on both files).
+# Fixtures: scripts/test-required-workflows-on-label.sh.
 
 on:
   pull_request:

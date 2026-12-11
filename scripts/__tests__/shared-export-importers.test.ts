@@ -54,8 +54,6 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "A contract, so it stays in shared for good: a linked computer's re-key with its hub after the hub signed everyone out, and the bytes the computer signs with the key the hub pinned. The hub and the computer both live in the server today; the contract is what lets them run on two machines.",
   'space-computers':
     "The computer record's public shapes (spec space-computer-contract §8, DOR-5168): the views `/api/space-computers` answers with, which the app's sidebar grouped by computer reads (item 13), and the closed list of what a link code makes a computer. Only the server reads them until item 13 lands.",
-  'connector-agent-allowance-schemas':
-    "Which agents change an app without asking (DOR-5645): the Connections page's per-agent row reads these shapes. Only the server reads them until that row lands.",
   'room-session-copy':
     "A shared home between the space side and the computer side of the computer wall (T10a, DOR-5221): the room's place rule (rooms/repo) and a room turn's launch (session/turn-port) ask the same question of a chat's folder. Both sides live in the server today.",
   'session-activity':
@@ -72,8 +70,6 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "A contract, so it stays in shared for good: the tools port's context, list entries, answers and refusals, between a runtime's turn and the space side's tools (spec computer-side-starts-alone §5.1, DOR-5484). An agent computer's tools.list and tools.call carry the same shapes (W12); both ends live in the server today.",
   'wire/read-answers':
     "A contract, so it stays in shared for good: what a home takes from a computer's answer to each read, the allow list Security's R1 to R5 rule (spec space-computer-contract §6.2, DOR-5289). The home and the computer both live in the server today; the contract is what lets them run on two machines.",
-  'turn-port':
-    'A contract, so it stays in shared for good: the one between the space side and the computer side (ADR 261124-150516). Both live in the server today; the contract is what lets them part.',
   'entity-ref':
     'A pure reference parser, so it stays in shared for good: other workspaces import it from here (the work graph), and @dorkos/db stores the same spelling.',
   'room-export-schemas':

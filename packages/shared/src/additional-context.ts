@@ -1225,6 +1225,12 @@ export interface AccountsAccessData {
   changed: boolean;
   /** Whether this turn can call the `dorkos` server's service lookup tool. Absent means no. */
   serviceCatalog?: boolean;
+  /**
+   * Whether a command in this chat's shell reaches its connected apps through DorkOS (the
+   * agent-shell doors, DOR-5645): only runtimes whose turns mint a chat-holding token. Absent
+   * means no.
+   */
+  shellReads?: boolean;
 }
 
 /** Zod schema for {@link AccountsAccessData}. */
@@ -1232,6 +1238,7 @@ export const AccountsAccessDataSchema = z.object({
   accountCount: z.number().int().nonnegative().nullable(),
   changed: z.boolean(),
   serviceCatalog: z.boolean().optional(),
+  shellReads: z.boolean().optional(),
 });
 
 /**

@@ -38,6 +38,7 @@ import { marketplaceDoorsDomain } from '../../marketplace/doors/marketplace-door
 import { defaultAgentDomain } from '../config/default-agent/default-agent-capability.js';
 import { connectorDomain } from '../../connectors/connector-capabilities.js';
 import { connectorExecutionDomain } from '../../connectors/execution/execution-capabilities.js';
+import { agentShellDomain } from '../../connectors/agent-shell/agent-shell-capabilities.js';
 import { connectorHoldDomain } from '../../connectors/execution/hold-capabilities.js';
 import { mcpDomain } from '../../mesh/mcp-capabilities.js';
 import { roomsDomain } from '../../rooms/room-capabilities.js';
@@ -54,6 +55,7 @@ import { workQueuePersonDomain } from '../../work-queue/work-queue-person-capabi
 import { meshDomain } from '../../mesh/doors/mesh-capabilities.js';
 import { globalMcpPersonDomain } from '../../mesh/global-mcp/global-mcp-person-capabilities.js';
 import { telemetryDestinationDomain } from '../../telemetry/sink/destination-capabilities.js';
+import { pageDomain, publishingDomain } from '../../publishing/index.js';
 import { programDomain } from '../auth/programs/program-capabilities.js';
 import { CONNECTION_OWNER_DOOR_DOMAINS } from '../../connectors/owner-access/owner-door-domains.js';
 import { extensionPersonDomain } from '../../extensions/http-capabilities/extension-person-capabilities.js';
@@ -92,6 +94,7 @@ import {
   runtimesAccountToolsDomain,
 } from '../operator/agent-tools/account-agent-capabilities.js';
 import { runtimesUsageBreakdownDomain } from '../operator/agent-tools/usage-breakdown-capability.js';
+import { runtimesMaxAgentChatsDomain } from '../operator/agent-chats/max-agent-chats-capability.js';
 import {
   CAPABILITY_SERVICES,
   type CapabilityService,
@@ -260,11 +263,15 @@ export function composeDorkOsCapabilityRegistry(
   }
   if (deps.connectorDeps) domains.push(connectorDomain);
   if (deps.connectorExecutionDeps) domains.push(connectorExecutionDomain, connectorHoldDomain);
+  // On every server, so the document and the routes agree; with no connected apps they say so.
+  domains.push(agentShellDomain);
   if (deps.mcpDeps) domains.push(mcpDomain);
   // The MCP servers a person adds for every agent, on `/api/mcp-servers` (DOR-4978).
   if (deps.globalMcpPersonDeps) domains.push(globalMcpPersonDomain);
   // Where usage data goes, on `/api/telemetry-destinations` (DOR-5000).
   if (deps.telemetryDestinationDeps) domains.push(telemetryDestinationDomain);
+  // Published pages and the DorkOS Publish key (spec publish-and-share §8, PS5).
+  if (deps.publishingDeps) domains.push(pageDomain, publishingDomain);
   // The owner's programs, on `/api/programs` (DOR-5313).
   if (deps.programDeps) domains.push(programDomain);
   // The owner's connection doors, on `/api/connectors` behind the account-decision bar (DOR-4978).
@@ -362,9 +369,11 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(meshAgentToolsDomain);
   // Unconditional too (C9b): the account tools and `create_agent`, which refuse with nothing wired,
   // and who used an account's window (DOR-3590), which refuses the same way.
+  // And how many agent chats run at once, by the agent's access level (DOR-3441 follow-up).
   domains.push(
     runtimesAccountToolsDomain,
     runtimesUsageBreakdownDomain,
+    runtimesMaxAgentChatsDomain,
     agentsCreateAgentToolsDomain
   );
   // Unconditional too (C9b): the mini app builder tools. The extension system has no switch, so
@@ -463,6 +472,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     meshAgentToolsDomain,
     runtimesAccountToolsDomain,
     runtimesUsageBreakdownDomain,
+    runtimesMaxAgentChatsDomain,
     agentsCreateAgentToolsDomain,
     extensionBuilderToolsDomain,
     relayMessageAgentToolsDomain,
@@ -473,9 +483,12 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     connectorDomain,
     connectorExecutionDomain,
     connectorHoldDomain,
+    agentShellDomain,
     mcpDomain,
     globalMcpPersonDomain,
     telemetryDestinationDomain,
+    pageDomain,
+    publishingDomain,
     programDomain,
     ...CONNECTION_OWNER_DOOR_DOMAINS,
     extensionPersonDomain,
@@ -559,6 +572,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     globalMcpPersonDeps: {} as CapabilityDeps['globalMcpPersonDeps'],
     programDeps: {} as CapabilityDeps['programDeps'],
     telemetryDestinationDeps: {} as CapabilityDeps['telemetryDestinationDeps'],
+    publishingDeps: {} as CapabilityDeps['publishingDeps'],
     connectionOwnerDeps: {} as CapabilityDeps['connectionOwnerDeps'],
     connectionAccessDeps: {} as CapabilityDeps['connectionAccessDeps'],
     providerKeyDeps: {} as CapabilityDeps['providerKeyDeps'],

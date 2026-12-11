@@ -26,16 +26,32 @@ import { listPendingExtensionApprovals } from '../extension-approval-queue.js';
 import { MINI_APP_STORY_TEXT } from '../guidance/mini-app-story.js';
 import type { PendingExtensionApproval } from '@dorkos/shared/extension-approval-schemas';
 import { EXTENSION_API_REFERENCE } from './extension-api-reference.js';
+import { waitForExtensions } from '../boot/extension-readiness.js';
+import { EXTENSIONS_WAIT_WORDS } from '../http-capabilities/extension-door-words.js';
+
+/** What a tool answers with when no extension system is here, or it failed to start. */
+const NOT_AVAILABLE = 'Extension system is not available';
 
 /**
- * Guard that returns the ExtensionManager if available, or null if not.
- * Callers must check for null and return an appropriate error response.
+ * The ExtensionManager once its first start is done (`boot/extension-readiness.ts`),
+ * or the answer the tool gives instead: no extension system, one that failed to
+ * start, or one still loading after the wait. A tool never answers from records
+ * no scan has filled yet.
+ *
+ * @param deps - Shared MCP tool dependencies.
  */
-function requireExtensionManager(deps: AgentToolDeps) {
-  if (!deps.extensionManager) {
-    return null;
-  }
-  return deps.extensionManager;
+export async function readyExtensionManager(
+  deps: Pick<AgentToolDeps, 'extensionManager'>
+): Promise<
+  | { manager: NonNullable<AgentToolDeps['extensionManager']> }
+  | { refusal: ReturnType<typeof jsonContent> }
+> {
+  const manager = deps.extensionManager;
+  if (!manager) return { refusal: jsonContent({ error: NOT_AVAILABLE }, true) };
+  const state = await waitForExtensions(manager);
+  if (state === 'ready') return { manager };
+  const error = state === 'starting' ? EXTENSIONS_WAIT_WORDS.starting : NOT_AVAILABLE;
+  return { refusal: jsonContent({ error }, true) };
 }
 
 /**
@@ -47,10 +63,9 @@ function requireExtensionManager(deps: AgentToolDeps) {
  */
 export function createListExtensionsHandler(deps: AgentToolDeps) {
   return async () => {
-    const manager = requireExtensionManager(deps);
-    if (!manager) {
-      return jsonContent({ error: 'Extension system is not available' }, true);
-    }
+    const ready = await readyExtensionManager(deps);
+    if ('refusal' in ready) return ready.refusal;
+    const { manager } = ready;
     const waiting = await waitingById(manager);
     // The waiting list could not be read: say so rather than imply nothing waits.
     const unknown = waiting === null ? { waitingUnknown: true as const } : {};
@@ -97,10 +112,9 @@ async function waitingById(
  */
 export function createGetExtensionErrorsHandler(deps: AgentToolDeps) {
   return async () => {
-    const manager = requireExtensionManager(deps);
-    if (!manager) {
-      return jsonContent({ error: 'Extension system is not available' }, true);
-    }
+    const ready = await readyExtensionManager(deps);
+    if ('refusal' in ready) return ready.refusal;
+    const { manager } = ready;
     const errors = manager.listErrors().map(extensionForAgents);
     return jsonContent({ note: EXTENSION_TEXT_NOTE, errors, count: errors.length });
   };
@@ -133,10 +147,9 @@ export function createGetExtensionApiHandler(_deps: AgentToolDeps) {
  */
 export function createReloadExtensionsHandler(deps: AgentToolDeps) {
   return async (args: { id?: string }) => {
-    const manager = requireExtensionManager(deps);
-    if (!manager) {
-      return jsonContent({ error: 'Extension system is not available' }, true);
-    }
+    const ready = await readyExtensionManager(deps);
+    if ('refusal' in ready) return ready.refusal;
+    const { manager } = ready;
 
     try {
       if (args.id) {
@@ -177,10 +190,9 @@ export function createReloadExtensionsHandler(deps: AgentToolDeps) {
  */
 export function createTestExtensionHandler(deps: AgentToolDeps) {
   return async (args: { id: string }) => {
-    const manager = requireExtensionManager(deps);
-    if (!manager) {
-      return jsonContent({ error: 'Extension system is not available' }, true);
-    }
+    const ready = await readyExtensionManager(deps);
+    if ('refusal' in ready) return ready.refusal;
+    const { manager } = ready;
 
     try {
       const result = await manager.testExtension(args.id);

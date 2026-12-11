@@ -10,6 +10,8 @@
  * described the branding block and the version row are gone with it.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { marketplaceKeys } from '@/layers/entities/marketplace';
 import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
@@ -160,11 +162,19 @@ import { busyFixture } from '../model/fixtures';
 import { SidebarFooterStrip } from '../ui/SidebarFooterStrip';
 
 /** Mount the strip with the one provider its tooltips need. */
+/** Packages with an update the person hears about (DOR-3829): none by default. */
+let mockBehindCount = 0;
+
 function renderStrip() {
+  // The notices read seeded fresh, so the strip never fetches it.
+  const client = new QueryClient();
+  client.setQueryData(marketplaceKeys.updateNotices(), { behindCount: mockBehindCount });
   return render(
-    <TooltipProvider>
-      <SidebarFooterStrip />
-    </TooltipProvider>
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <SidebarFooterStrip />
+      </TooltipProvider>
+    </QueryClientProvider>
   );
 }
 
@@ -410,6 +420,26 @@ describe('SidebarFooterStrip', () => {
 
     fireEvent.click(screen.getByLabelText(label));
     expect(mockNavigate).toHaveBeenCalledWith({ to });
+  });
+
+  it('counts packages with an update on Marketplace, in its name too (DOR-3829)', () => {
+    mockBehindCount = 3;
+    renderStrip();
+
+    const marketplace = screen.getByLabelText('Marketplace, 3 updates');
+    expect(marketplace).toHaveTextContent('3');
+    mockBehindCount = 0;
+  });
+
+  it('caps the Marketplace count at 9+, and draws none at 0 (DOR-3829)', () => {
+    mockBehindCount = 12;
+    const { unmount } = renderStrip();
+    expect(screen.getByLabelText('Marketplace, more than 9 updates')).toHaveTextContent('9+');
+    unmount();
+
+    mockBehindCount = 0;
+    renderStrip();
+    expect(screen.getByLabelText('Marketplace')).not.toHaveTextContent(/\d/);
   });
 
   it('gives the active route the active tint and nothing else', () => {

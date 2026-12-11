@@ -157,6 +157,8 @@ export const NOTIFICATION_ICONS: Record<NotificationKind, LucideIcon> = {
   'account.signin_review': UserRoundCheck,
   // The install's id file is missing, so some agents and connections pause (DOR-5604).
   'install.id_missing': KeyRound,
+  'marketplace.security_update': ShieldAlert,
+  'marketplace.updates_available': Download,
 };
 
 /** How loudly a notification draws. */
@@ -390,6 +392,10 @@ export function notificationLink(notification: NotificationDTO): NotificationLin
       ...appRoutes.connections(),
       search: { section: kind === 'spending.limit-reached' ? 'spending-limit' : 'spending' },
     };
+  }
+  if (kind === 'marketplace.security_update' || kind === 'marketplace.updates_available') {
+    // Marketplace, where installed packages are updated (DOR-3069, DOR-3829).
+    return { ...appRoutes.marketplace(), search: {} };
   }
   if (kind === 'heartbeat.credits-offer') {
     // The offer's card is on every agent's Heartbeat page; the team is where

@@ -40,7 +40,7 @@ import {
   LIVE_TURN_RUN_STATUSES,
   type Db,
 } from '@dorkos/db';
-import { canTransition, type RunStatus } from '@dorkos/shared/turn-port';
+import { canTransition, type RunStatus, type TurnUsageQuery } from '@dorkos/shared/turn-port';
 import { chatKeyOf } from '../session/turn-port/index.js';
 import { patchColumns, toRun } from './run-rows.js';
 import {
@@ -51,6 +51,8 @@ import {
   selectOpeningStart,
   selectOwnLiveRuns,
   selectOwnTurnsRunning,
+  selectTurnUsageChats,
+  selectTurnUsageGroups,
   selectRowlessWithoutStart,
   selectRunsForChat,
   selectStartOwner,
@@ -169,6 +171,16 @@ export class RunStore {
 
   /** Test exact stored ownership, including ended runs, inside the caller's transaction. */
   readonly hasRunForKey = hasRunForKey;
+
+  /** The turn usage ledger's grouped read, joined to the runs here (DOR-5015). */
+  usageGroups(query: TurnUsageQuery) {
+    return selectTurnUsageGroups(this.db, query);
+  }
+
+  /** The chats with turn usage in a window, for a caller's visibility check (DOR-5015). */
+  usageChats(from: string, to: string): string[] {
+    return selectTurnUsageChats(this.db, from, to);
+  }
 
   /** Resolve the chat's canonical key and return its runs, oldest first. */
   listForChat(chatKey: string): TurnRun[] {

@@ -1,8 +1,12 @@
 /** Runtime-neutral turn ports shared by immediate and recovered dispatches. */
 import type { AgentRuntime, TurnStarter } from '@dorkos/shared/agent-runtime';
+import { AGENT_PAUSED_CODE } from '@dorkos/shared/mesh-schemas';
 import type { PermissionModeId } from '@dorkos/shared/schemas';
+import type { StreamEvent } from '@dorkos/shared/types';
 import { tapEachEvent } from '../turn-stream/tap-each-event.js';
 import { holdRunStopper, runEventTeller } from '../turn-port/run-events.js';
+import { meterRunUsage, noteHolds, type RunUsageMeter } from '../turn-port/usage/run-usage.js';
+import type { StreamEnd } from '../turn-port/usage/turn-usage-fold.js';
 import { reportBackgroundWork } from '../turn-port/background-work.js';
 import { rekeyProjector } from '../session-state-projector.js';
 import type { TriggerTurnDeps } from '../trigger-turn.js';
@@ -99,12 +103,46 @@ function sendOptionsOf(
   return opts;
 }
 
+/** A send the paused-agent hold refused, or a turn it cut. */
+function isPausedRefusal(err: unknown): boolean {
+  return (err as { code?: unknown } | null)?.code === AGENT_PAUSED_CODE;
+}
+
 /**
- * The port for one turn-port run's turn (spec `turns-survive-restarts` §3.1):
- * the run's watchers hear every event the runtime sends, and the run's turn
- * can be stopped by its id while it does (`turn-port/run-events.ts`); a
- * scheduled task's turn carries its own level and rules, and a relay
- * delivery's its own level. Every other launch gets `deps` unchanged.
+ * Meter one send's turn (`turn-port/usage/run-usage.ts`): every event is folded,
+ * and its usage is told once the stream ends, unless no turn ran.
+ */
+async function* metered(
+  meter: RunUsageMeter,
+  events: AsyncIterable<StreamEvent>
+): AsyncGenerator<StreamEvent> {
+  let end: StreamEnd = 'abandoned';
+  try {
+    yield* tapEachEvent(events, (event) => {
+      if (event) meter.see(event);
+    });
+    end = 'finished';
+  } catch (err) {
+    end = 'threw';
+    if (isPausedRefusal(err)) {
+      // Refused before it began, no turn ran; cut by a pause mid-turn, it was stopped.
+      if (meter.sawEvent) {
+        meter.noteCutByPause();
+        end = 'abandoned';
+      } else meter.noteHeld();
+    }
+    throw err;
+  } finally {
+    meter.end(end);
+  }
+}
+
+/**
+ * The port for one launch's turn (spec `turns-survive-restarts` §3.1): its
+ * usage is metered (DOR-5015); a turn-port run's watchers hear every event
+ * the runtime sends, and the run's turn can be stopped by its id while it
+ * does (`turn-port/run-events.ts`); a scheduled task's turn carries its own
+ * level and rules, and a relay delivery's its own level.
  *
  * @param deps - The port {@link turnDeps} built.
  * @param runId - The run, when the turn port started it.
@@ -116,26 +154,55 @@ export function withRunTurn(
   turn: { taskTurn?: TaskTurnOptions; relayTurn?: RelayTurnOptions }
 ): TriggerTurnDeps {
   const { taskTurn: task, relayTurn: relay } = turn;
-  if (runId === undefined && task === undefined && relay === undefined) return deps;
   const tell = runId === undefined ? undefined : runEventTeller(runId);
+  /** The meter of the turn in flight, by session: a session sends one turn at a time. */
+  const meters = new Map<string, RunUsageMeter>();
   return {
     ...deps,
+    interruptQuery(sid) {
+      meters.get(sid)?.noteStop();
+      return deps.interruptQuery(sid);
+    },
     sendMessage(sid, text, opts) {
-      const events = deps.sendMessage(sid, text, sendOptionsOf(opts, task, relay));
-      if (!tell || runId === undefined) return events;
+      const meter = meterRunUsage({
+        runId,
+        runtime: deps.type ?? 'unknown',
+        costIsRunningTotal: () => deps.getCapabilities().costUsdIsRunningTotal === true,
+      });
+      meters.set(sid, meter);
+      const forget = () => {
+        if (meters.get(sid) === meter) meters.delete(sid);
+      };
+      const sent = deps.sendMessage(sid, text, noteHolds(sendOptionsOf(opts, task, relay), meter));
+      if (!tell || runId === undefined) {
+        return (async function* () {
+          try {
+            yield* metered(meter, sent);
+          } finally {
+            forget();
+          }
+        })();
+      }
       const run = runId;
       const runtime = deps.type;
-      const letGo = holdRunStopper(run, () => deps.interruptQuery(sid));
+      const letGo = holdRunStopper(run, () => {
+        meter.noteStop();
+        return deps.interruptQuery(sid);
+      });
       return (async function* () {
         try {
-          yield* tapEachEvent(events, (event) => {
-            if (!event) return;
-            tell(event);
-            // A turn whose runtime has no name has no actor to check, so it registers nothing.
-            if (runtime !== undefined) reportBackgroundWork(run, runtime, event);
-          });
+          yield* metered(
+            meter,
+            tapEachEvent(sent, (event) => {
+              if (!event) return;
+              tell(event);
+              // A turn whose runtime has no name has no actor to check, so it registers nothing.
+              if (runtime !== undefined) reportBackgroundWork(run, runtime, event);
+            })
+          );
         } finally {
           letGo();
+          forget();
         }
       })();
     },

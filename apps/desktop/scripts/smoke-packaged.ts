@@ -22,6 +22,7 @@ import {
   seedCompanyCertificate,
 } from './smoke-company-certificates';
 import { relaxAdhocLibraryValidation } from './smoke-codesign';
+import { bootLogChecks } from './smoke-boot-log';
 
 /**
  * Packaged-runtime smoke test for the macOS desktop app.
@@ -69,11 +70,12 @@ const RELEASE_DIR = path.join(DESKTOP_PKG, 'release');
 /**
  * How long to wait for the packaged app's server to answer `/api/health`.
  *
- * The app's own ceiling is 70s (`src/shared/boot-timeouts.ts` — the parent's
- * wait for the server child's `ready` message), and a cold runner pays app
- * launch plus first-run DB migrations on top of it. Deliberately generous:
- * polling returns the moment the server answers, so a healthy boot never pays
- * the ceiling — only a broken one does, once.
+ * Far below the app's own limits (`src/shared/boot-timeouts.ts`: ten minutes
+ * of silence, 30 from spawn), which are sized for a large data folder. This
+ * fresh home has almost nothing in it, so a cold runner's app launch plus
+ * first-run migrations fit easily, and a boot slower than this is worth failing
+ * on. Polling returns the moment the server answers, so a healthy boot never
+ * pays the ceiling — only a broken one does, once.
  */
 const SERVER_READY_BUDGET_MS = 120_000;
 
@@ -130,24 +132,6 @@ const FAKE_OPENCODE_VERSION = '0.0.0-dorkos-smoke';
  * drawn entirely from config and the payload never mentioned it.
  */
 const EXPECTED_RUNTIMES = ['claude-code', 'codex', 'opencode'];
-
-/**
- * Log lines that are a failed boot on their own, whatever else went right.
- *
- * Both were on every launch of 0.61.0, and neither made the app fail to start —
- * which is exactly why they need asserting here rather than being left to
- * whoever reads the log.
- */
-const FORBIDDEN_LOG_LINES: ReadonlyArray<{ pattern: string; why: string }> = [
-  {
-    pattern: 'Compilation failed for marketplace',
-    why: "the bundled marketplace extension could not be compiled — esbuild's per-platform binary is missing or unspawnable",
-  },
-  {
-    pattern: 'runtime listing degraded',
-    why: 'the session list was refused — almost always a default working directory outside the boundary (DORKOS_DEFAULT_CWD)',
-  },
-];
 
 /** The `/api/health` payload this smoke asserts against (apps/server/src/routes/health.ts). */
 interface HealthResponse {
@@ -938,9 +922,8 @@ async function assertAppSeesItsMachine(
       (sessions.warnings ?? []).length === 0,
       () => JSON.stringify(sessions.warnings)
     ),
-    ...FORBIDDEN_LOG_LINES.map(({ pattern, why }) =>
-      claim(`no "${pattern}" in the app's output`, !logs.includes(pattern), () => why)
-    ),
+    // Lines the output must not and must carry (`smoke-boot-log.ts`).
+    ...bootLogChecks(logs),
   ];
 
   for (const { label, failure } of assertions) {

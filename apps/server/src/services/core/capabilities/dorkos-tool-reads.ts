@@ -26,8 +26,11 @@
  * @module services/core/capabilities/dorkos-tool-reads
  */
 import { PERSONAL_MARKETPLACE_NAME } from '../../marketplace-mcp/personal-marketplace.js';
+import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
+import { PAGE_READS } from './declarations/page-reads.js';
+import { anySecuritySummary } from './declarations/security-summary-reads.js';
 
 /**
  * A check on what a tool returned: whether it holds outside text. For a hand-registered tool, the
@@ -116,6 +119,29 @@ const anyInstalledFromOutside =
       )
     );
   };
+
+/** How deep {@link holdsAuditFinding} looks into a result before it stops and marks. */
+const AUDIT_SEARCH_DEPTH = 8;
+
+/**
+ * Whether a marketplace result carries what npm's audit found (DOR-2395): a library's name and an
+ * advisory's title, both written by strangers. Searched anywhere in the result, since installs,
+ * updates and installed lists put the warning in different places; a result too deep to search
+ * marks.
+ */
+function holdsAuditFinding(value: unknown, depth = 0): boolean {
+  if (typeof value === 'string') return value.startsWith(NPM_AUDIT_FINDINGS_PREFIX);
+  if (!value || typeof value !== 'object') return false;
+  if (depth >= AUDIT_SEARCH_DEPTH) return true;
+  const children = Array.isArray(value) ? value : Object.values(value);
+  return children.some((child) => holdsAuditFinding(child, depth + 1));
+}
+
+/** A check that also marks a result carrying an npm audit finding. */
+const orAuditFinding =
+  (check?: ReturnsOutsideText): ReturnsOutsideText =>
+  (returned) =>
+    holdsAuditFinding(returned) || (check?.(returned) ?? false);
 
 /** Every DorkOS tool an agent can reach, by capability id or hand-registered tool name. */
 export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
@@ -208,10 +234,16 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'connectors.execute_write': 'self',
   'connectors.list_granted_operations': 'self',
   // ── Marks when a listed entry came from a third-party package ──────────────
-  'marketplace.list_installed': anyInstalledFromOutside('installed'),
+  // ...or carried a marketplace's security-fix summary (DOR-3069).
+  'marketplace.list_installed': orAuditFinding(
+    (returned) =>
+      anyInstalledFromOutside('installed')(returned) || anySecuritySummary('installed')(returned)
+  ),
   // The marketplace's reads on `/api/marketplace/*` (DOR-4978) mark the same way.
-  'marketplace.list_installations': anyInstalledFromOutside('packages'),
-  'marketplace.read_installed': anyInstalledFromOutside('installations'),
+  'marketplace.list_installations': orAuditFinding(anyInstalledFromOutside('packages')),
+  'marketplace.read_installed': orAuditFinding(anyInstalledFromOutside('installations')),
+  // A security fix's summary is the marketplace's words (DOR-3069).
+  'marketplace.list_update_notices': anySecuritySummary('security', 'skipped'),
   // A failed fetch's `reason` can carry git's stderr or a remote's `remote:` lines.
   'marketplace.list_sources': anySourceFetchReason,
   'marketplace.list_marketplaces': anySourceFetchReason,
@@ -255,8 +287,12 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'operator.config_patch': 'local',
   'operator.sidebar_add_to_group': 'local',
   'operator.sidebar_remove_from_group': 'local',
-  'marketplace.install': 'local',
-  'marketplace.update': 'local',
+  // What a package's npm libraries were found to have (DOR-2395) is a stranger's words.
+  'marketplace.install': orAuditFinding(),
+  // A person's skip answers with nothing (DOR-3069).
+  'marketplace.skip_security_update': 'local',
+  // ...and its checks carry a security fix's summary, the marketplace's words (DOR-3069).
+  'marketplace.update': orAuditFinding(anySecuritySummary('checks')),
   'marketplace.uninstall': 'local',
   'marketplace.create_package': 'local',
   'marketplace.link': 'local',
@@ -277,6 +313,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'connectors.cancel_held_action': 'local',
   // The owner's connector doors: agents are refused every one (`declarations/connector-door-reads.ts`).
   ...CONNECTOR_OWNER_DOOR_READS,
+  ...PAGE_READS,
   // The person's extension doors (DOR-4978): agents are refused; extension records only.
   'extensions.dismiss_approval': 'local',
   'extensions.remove': 'local',
@@ -465,6 +502,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runs.chat_runs': 'local',
   // Account and agent ids of the runs waiting for an account: no words.
   'runs.account_waits': 'local',
+  // Clearing the turn usage ledger answers a row count: no words.
+  'runs.clear_turn_usage': 'local',
+  // Usage totals: numbers, ids, model ids and the names of agents the space knows.
+  'runs.turn_usage': 'local',
   // The computer record: names a person set and ids the home minted (W5).
   'space-computers.list': 'local',
   'space-computers.get': 'local',
@@ -549,6 +590,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // Who used an account's window (DOR-3590): counts, ids and chat titles; marks the turn itself
   // when a listed title may quote outside words.
   'runtimes.read_account_usage_breakdown': 'self',
+  // Answers with the setting before and after, and how many chats run: DorkOS's own numbers.
+  'runtimes.set_max_agent_chats': 'local',
   accounts_probe: 'local',
   session_start: 'local',
   // Prepared spin-offs return host-generated lease and run facts.

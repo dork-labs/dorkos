@@ -45,6 +45,7 @@ import { rekeyChatLinksWithin } from './chat-link-store.js';
 import {
   hasLimitHistory,
   listLimitHistory,
+  movedFromSession,
   recordLimitResolution,
   rekeyLimitHistory,
   resumedResolutionOf,
@@ -409,6 +410,16 @@ export class SessionLimitStore {
    */
   history(sessionId: string): LimitHistoryEntry[] {
     return listLimitHistory(this.db, sessionId);
+  }
+
+  /**
+   * The session whose work moved on into this one, while its resolved episode
+   * is on record (30 days), else `undefined`.
+   *
+   * @param sessionId - The session the work moved into.
+   */
+  movedFrom(sessionId: string): string | undefined {
+    return movedFromSession(this.db, sessionId);
   }
 
   /**

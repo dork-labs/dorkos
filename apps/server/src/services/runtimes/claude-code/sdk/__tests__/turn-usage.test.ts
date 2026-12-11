@@ -61,6 +61,22 @@ describe('advanceUsageLedger', () => {
     expect(step.turn?.thinkingTokens).toBeUndefined();
   });
 
+  it('differences prompt-cache totals across models, only when the SDK reported them', () => {
+    const totals = readModelUsageTotals({
+      opus: { inputTokens: 250, outputTokens: 30, cacheReadInputTokens: 9_000, costUSD: 2 },
+      haiku: { inputTokens: 40, outputTokens: 5, cacheCreationInputTokens: 700, costUSD: 0.1 },
+    });
+    const before: UsageLedger = {
+      opus: { inputTokens: 100, outputTokens: 10, cacheReadTokens: 4_000, costUsd: 1 },
+    };
+    const turn = advanceUsageLedger(totals, before).turn;
+    expect(turn?.cacheReadTokens).toBe(5_000);
+    expect(turn?.cacheCreationTokens).toBe(700);
+    expect(advanceUsageLedger(ledger(250, 30, 2), ledger(100, 10, 1)).turn).not.toHaveProperty(
+      'cacheReadTokens'
+    );
+  });
+
   it('treats a drop in any count as a restart and reports the whole result', () => {
     expect(advanceUsageLedger(ledger(60, 50, 0.4), ledger(100, 10, 1)).turn).toEqual({
       inputTokens: 60,

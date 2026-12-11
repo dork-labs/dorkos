@@ -25,7 +25,7 @@ import path from 'node:path';
 import type { OpencodeClient } from '@opencode-ai/sdk';
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
 import { CONNECTOR_RUNTIME_TOOL_TIMEOUT_MS } from '../../connector-tools.js';
-import { CONNECTOR_REQUEST_LIVE_HOLD_MS } from '../../../connectors/runtime-capability-scope.js';
+import { CONNECTOR_REQUEST_LIVE_HOLD_MS } from '@dorkos/shared/constants';
 
 const configState = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 

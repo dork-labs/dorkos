@@ -17,6 +17,8 @@ import type { LaneState } from '../model/lane-state';
 import { LiveLane } from '../ui/LiveLane';
 import { LivePeek, type LivePeekRow } from '../ui/LivePeek';
 import { laneAnnouncement, laneMotionKey } from '../ui/LaneContent';
+import { SLOT_WAIT_TEXT } from '@dorkos/shared/schemas';
+import { useAppStore } from '@/layers/shared/model';
 
 /** One agent working, as `deriveLaneState` reports it. */
 const WORKING: LaneState = {
@@ -70,6 +72,35 @@ describe('LiveLane', () => {
     rerender(<LiveLane state={{ kind: 'empty' }} scope="session" />);
     expect(screen.getByTestId('session-lane-announcer')).toBeInTheDocument();
     expect(screen.queryByTestId('room-presence-announcer')).toBeNull();
+  });
+
+  it('offers the agent-chat limit on the full computer’s wait, not the warm-agent one (DOR-3441)', () => {
+    useAppStore.setState({ controlCenterOpen: false, controlCenterFocus: null });
+    // The warm-agent ceiling sends the same words with no reason: nothing to change there.
+    const { rerender } = render(
+      <LiveLane state={{ kind: 'turn-system', message: SLOT_WAIT_TEXT }} scope="session" />
+    );
+    expect(screen.queryByRole('button', { name: 'Change limit' })).toBeNull();
+    // A reason this build does not know offers nothing either.
+    rerender(
+      <LiveLane
+        state={{ kind: 'turn-system', message: SLOT_WAIT_TEXT, reason: 'a_newer_reason' }}
+        scope="session"
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Change limit' })).toBeNull();
+
+    rerender(
+      <LiveLane
+        state={{ kind: 'turn-system', message: SLOT_WAIT_TEXT, reason: 'machine_full' }}
+        scope="session"
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Change limit' }));
+    expect(useAppStore.getState()).toMatchObject({
+      controlCenterOpen: true,
+      controlCenterFocus: 'agent-chats',
+    });
   });
 
   it('closes the peek when its trigger stops existing, and tells the host', () => {

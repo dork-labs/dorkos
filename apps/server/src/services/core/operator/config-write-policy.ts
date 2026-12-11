@@ -213,8 +213,13 @@ import { ONBOARDING_WRITE_POLICY } from './onboarding-write-policy.js';
  * - `agent-writable` — a preference. An agent may change it on the user's word.
  * - `operator-only` — changing it removes or widens a security control, so the
  *   agent surface refuses it and the person changes it in Settings themselves.
+ * - `own-action` — the leaf has an action of its own whose rule reads the
+ *   agent's access level, and every general door (`config_patch`,
+ *   `PATCH /api/config`, `dorkos config set`) applies that rule itself. One
+ *   leaf only: `MAX_AGENT_CHATS_PATH` (`agent-chats/max-agent-chats.ts`), and a
+ *   test pins that this table names no other.
  */
-export type ConfigWriteAccess = 'agent-writable' | 'operator-only';
+export type ConfigWriteAccess = 'agent-writable' | 'operator-only' | 'own-action';
 
 /**
  * Every leaf of `UserConfigSchema`, classified for the AGENT write surface. Keys
@@ -365,6 +370,9 @@ export const CONFIG_WRITE_POLICY = {
   'notifications.sounds.allClear': 'operator-only',
   'notifications.sounds.turnEnd': 'operator-only',
   'notifications.notifyOnTurnCompleteWhileAway': 'operator-only',
+  // Turning it down hides security fixes from the person (DOR-3069); `all` is
+  // in SAFEST_VALUES, so an agent may only turn it back up.
+  'marketplace.updateNotices': 'operator-only',
   'notifications.browserPermissionPrimerDismissed': 'operator-only',
 
   'logging.level': 'agent-writable',
@@ -448,6 +456,12 @@ export const CONFIG_WRITE_POLICY = {
   // `audit-trail` §3.5). Shortening it deletes rows a person may not have read
   // yet; lengthening it spends disk. Either is the person's call.
   'activity.retentionDays': 'operator-only',
+  // How long the turn usage ledger keeps what each turn used (DOR-5017).
+  // Security's call (DOR-5015): any caller whose level allows a settings
+  // change may set it, our own agents included; the change is audited like
+  // every config write, a turn marked by an outsider's words still asks a
+  // person, and the schema's one-month floor means no setting wipes it.
+  'turnUsage.retentionMonths': 'agent-writable',
 
   // Company certificates the desktop app adds to what it trusts (DOR-3361).
   // A certificate authority vouches for every server the app talks to, so
@@ -620,6 +634,12 @@ export const CONFIG_WRITE_POLICY = {
   'uploads.maxFileSize': 'operator-only',
   'uploads.maxFiles': 'operator-only',
   'uploads.allowedTypes': 'operator-only',
+
+  // The copy maker's limits for a published page (DOR-5405, spec
+  // `publish-and-share` §5.7): only a person may raise them, and a person who
+  // lowered one keeps it across a wipe (`PROTECTIVE_CARRYOVERS`).
+  'publishing.limits.versionBytes': 'operator-only',
+  'publishing.limits.versionFiles': 'operator-only',
 
   // Where agent manifests are created. `agent-creator.ts` DOES boundary-check the
   // resolved path (403 on a violation), so this is not an unchecked write. It is
@@ -886,9 +906,11 @@ export const CONFIG_WRITE_POLICY = {
   // person sets it, like `scheduler.maxConcurrentRuns`.
   'runtimes.claudeCode.maxWarmProcesses': 'operator-only',
   // How many spin-off chats may run at once (DOR-3413): the bound that keeps
-  // agents from launching agents until the machine falls over. An agent that
-  // could raise it would be raising its own limit, so only a person may.
-  'runtimes.maxAgentChats': 'operator-only',
+  // agents from launching agents until the machine falls over. It follows the
+  // agent's access level through its own action (DOR-3441 follow-up): a raise
+  // asks unless that action is Allowed, a turn that read outside words never
+  // raises it, 64 is the most, and anyone may lower it (`agent-chats/max-agent-chats.ts`).
+  'runtimes.maxAgentChats': 'own-action',
   // An agent would be granting itself the person's own sign-in (DOR-5190).
   'runtimes.agentsUseMainSignIn': 'operator-only',
   // The machine load gate (DOR-4209) is the person's. An agent that could switch it off,

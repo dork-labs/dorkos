@@ -19,7 +19,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
-import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../startup/agent-tool-reach/in-session-tools.js';
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
 import {
   GUARDED_READ_ONLY_TOOL_NAMES,
@@ -115,7 +115,7 @@ const registered = (server: unknown) =>
 const textOf = (result: CallToolResult) => (result.content[0] as { text: string }).text;
 const payloadOf = (result: CallToolResult) => JSON.parse(textOf(result)) as Record<string, unknown>;
 
-const inSession = registered(createDorkOsToolServer(deps()).instance);
+const inSession = registered(composeDorkOsToolServer(deps()).instance);
 const external = registered(createExternalMcpServer(deps()));
 const capabilityOf = (name: string) =>
   extensionBuilderToolsDomain.capabilities.find((c) => c.gateActionId === name)!;
@@ -168,7 +168,7 @@ describe('the mini app builder tools beside one another (D4)', () => {
 
   it('are listed with no extension manager, and answer that the system is not available', async () => {
     for (const server of [
-      registered(createDorkOsToolServer(deps({ manager: false })).instance),
+      registered(composeDorkOsToolServer(deps({ manager: false })).instance),
       registered(createExternalMcpServer(deps({ manager: false }))),
     ]) {
       for (const name of EXTENSION_BUILDER_TOOL_NAMES) expect(server[name], name).toBeDefined();

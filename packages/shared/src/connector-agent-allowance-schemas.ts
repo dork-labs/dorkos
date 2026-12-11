@@ -123,3 +123,34 @@ export const ConnectorAgentAllowanceChangeSchema = z
   .openapi('ConnectorAgentAllowanceChange');
 /** What setting or lifting one agent's allowance did. */
 export type ConnectorAgentAllowanceChange = z.infer<typeof ConnectorAgentAllowanceChangeSchema>;
+
+/** One team in the app an agent can see, for the person's team picker. */
+export const ConnectorAllowanceTeamSchema = z
+  .object({
+    /** The app's team id, the value an allowance names. */
+    id: z.string().min(1).max(100),
+    /** The team's name, as the app shows it. */
+    name: z.string().min(1).max(200),
+    /** Its short key (`ENG`), when it has one. */
+    key: z.string().min(1).max(200).nullable(),
+  })
+  .strict()
+  .openapi('ConnectorAllowanceTeam');
+/** One team in the app an agent can see. */
+export type ConnectorAllowanceTeam = z.infer<typeof ConnectorAllowanceTeamSchema>;
+
+/** The teams one agent can see on one connection, read through its own Read access. */
+export const ConnectorAllowanceTeamsSchema = z
+  .object({
+    connectionId: z.string().min(1),
+    agentId: z.string().min(1),
+    /** False when they couldn't be read: no Read access, a paid read, or the app failed. */
+    available: z.boolean(),
+    /** One page of the teams, by name; empty when `available` is false. */
+    teams: z.array(ConnectorAllowanceTeamSchema).max(250),
+    nextCursor: nextCursorOutput,
+  })
+  .strict()
+  .openapi('ConnectorAllowanceTeams');
+/** The teams one agent can see on one connection. */
+export type ConnectorAllowanceTeams = z.infer<typeof ConnectorAllowanceTeamsSchema>;

@@ -137,12 +137,13 @@ describe('CtxDispatcher tools', () => {
     input: unknown,
     signal = new AbortController().signal
   ): Promise<unknown> {
-    return Promise.resolve(handler!(input, Object.freeze({ signal, agentId: 'agent-1' }) as never));
+    const call = Object.freeze({ signal, agentId: 'agent-1', callId: 'call-ulid-1' });
+    return Promise.resolve(handler!(input, call as never));
   }
 
   // Purpose: a tool binding goes through the REAL ctx.tools.handle, and the
-  // stub it binds is a round trip to the child carrying the input and the
-  // calling agent's id, nothing else of the call.
+  // stub it binds is a round trip to the child carrying the input, the
+  // calling agent's id and the call's id, nothing else of the call.
   it('binds a tool through the real ctx.tools.handle and round-trips a call', async () => {
     const t = withTools();
     t.handle({ type: 'expose', id: 4, path: 'tools.handle', name: 'echo' });
@@ -152,7 +153,7 @@ describe('CtxDispatcher tools', () => {
     expect(rcall).toMatchObject({
       handler: 4,
       method: 'tool',
-      args: [{ message: 'hi' }, { agentId: 'agent-1' }],
+      args: [{ message: 'hi' }, { agentId: 'agent-1', callId: 'call-ulid-1' }],
     });
     t.handle({ type: 'rret', id: rcall.id, ok: true, value: { message: 'hi' } });
     await expect(pending).resolves.toEqual({ message: 'hi' });

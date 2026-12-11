@@ -31,12 +31,13 @@ import { lstat, mkdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path';
 import { z } from 'zod';
 import { readManifest } from '@dorkos/shared/manifest';
-import { defineCapability, type CapabilityDeps } from '../capabilities/capability-definition.js';
-import { unwrapMcpEnvelope } from '../capabilities/mcp-envelope.js';
+import {
+  defineCapability,
+  unwrapMcpEnvelope,
+  type CapabilityDeps,
+} from '../capabilities/capability-definition.js';
 import { registerPreGateRefusal } from '../capabilities/pre-gate-refusals.js';
-import { marksOf } from '../turn-power/turn-levels.js';
-import { marksHold } from '../turn-power/turn-marks.js';
-import { chatReadOutsideWords } from '../turn-power/chat-outside-words.js';
+import { turnReadOutsideWords } from './outside-words/outside-words-turn.js';
 import { redactSecretsInText } from '../approvals/approval-summary.js';
 import { hasHiddenCardCharacters } from '../../harness/hook-card.js';
 import { validateBoundaryOrDorkHome } from '../../../lib/boundary.js';
@@ -156,12 +157,7 @@ async function realOrResolved(p: string): Promise<string> {
 registerPreGateRefusal(ID, (input, caller) => {
   // The wider signal DOR-4587 reads: a mark, a room turn that answered a
   // stranger, an outside launch origin, or a hop from any of those.
-  if (
-    marksHold(marksOf(caller.sessionId, caller.agentPath)) ||
-    chatReadOutsideWords(caller.sessionId, caller.agentPath)
-  ) {
-    return OUTSIDER_REFUSAL;
-  }
+  if (turnReadOutsideWords(caller)) return OUTSIDER_REFUSAL;
   const args = (input ?? {}) as { path?: unknown; content?: unknown; cwd?: unknown };
   if (isOwnFolder(args.cwd, caller.agentPath)) return SELF_TARGET_REFUSAL;
   const segments = agentConfigSegments(args.path);

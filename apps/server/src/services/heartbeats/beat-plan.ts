@@ -169,12 +169,19 @@ export interface CadenceDeps {
   todoPromises: { list(filter: { agentId: string; state: 'open' }, limit?: number): TodoPromise[] };
   /** Whether a turn of the agent's own is running now, in any of its chats. */
   ownTurnRunning?(agentId: string): boolean;
+  /**
+   * Whether the agent has a lane its beats still watch (`lanesPending` in
+   * `gatherers/open-work.ts`), as last read: the lane lookup is async, so the
+   * runner reads it before it arms a beat and this answers from that read.
+   */
+  lanePending?(agentId: string): boolean;
 }
 
 /**
  * The facts the cadence table reads for an agent at a moment (§3.2). "In
  * flight" is an open to-do due today in its chain person's zone, or a turn
- * of its own still running.
+ * of its own still running; "open work" is any open to-do at all, or a lane
+ * it started that is running or has not yet been flagged for the last time.
  *
  * @param deps - The store, hours and to-dos.
  * @param agentId - The agent.
@@ -184,11 +191,10 @@ export function cadenceFacts(deps: CadenceDeps, agentId: string, now: number): C
   const state = deps.store.getState(agentId);
   const hours = deps.hoursFor(agentId);
   const today = zonedDay(new Date(now), hours.timezone);
+  const open = deps.todoPromises.list({ agentId, state: 'open' }, 200);
   const inFlight =
     deps.ownTurnRunning?.(agentId) === true ||
-    deps.todoPromises
-      .list({ agentId, state: 'open' }, 200)
-      .some((c) => c.dueAt !== null && zonedDay(new Date(c.dueAt), hours.timezone) === today);
+    open.some((c) => c.dueAt !== null && zonedDay(new Date(c.dueAt), hours.timezone) === today);
   let pace: CadenceFacts['pace'];
   try {
     pace = state?.pace ? (JSON.parse(state.pace) as CadenceFacts['pace']) : null;
@@ -199,6 +205,7 @@ export function cadenceFacts(deps: CadenceDeps, agentId: string, now: number): C
     consecutiveFailures: state?.consecutiveFailures ?? 0,
     pace,
     inFlight,
+    openWork: open.length > 0 || deps.lanePending?.(agentId) === true,
     lastChangeAt: state?.lastChangeAt ?? null,
     withinHours: isWithinWorkingHours(new Date(now), hours),
   };

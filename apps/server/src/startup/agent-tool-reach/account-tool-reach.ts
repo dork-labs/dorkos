@@ -23,7 +23,9 @@
  * @module startup/agent-tool-reach/account-tool-reach
  */
 import { CREDITS_ACCOUNT_ID, IMPLICIT_ACCOUNT_ID } from '@dorkos/shared/account-usage';
+import { revealHiddenApprovalText } from '@dorkos/shared/approval-schemas';
 import type { AuditActor, AuditApprover } from '@dorkos/shared/audit-schemas';
+import { renderRequesterLabel } from '../../services/core/approvals/index.js';
 import { configManager } from '../../services/core/config-manager.js';
 import { projectOfFolderOrThrow } from '../../services/core/usage/account-eligibility.js';
 import {
@@ -50,6 +52,9 @@ import type {
 
 /** The one runtime whose agents name an account. */
 const ACCOUNT_RUNTIME = 'claude-code';
+
+/** How the record names whoever answered a card with login off. */
+const LOCAL_OPERATOR = 'Local operator';
 
 /** Refusals, said to the agent that asked. */
 export const ACCOUNT_PROPOSAL_REFUSALS = {
@@ -174,14 +179,16 @@ export async function defaultAccountName(scope: AccountProposalScope): Promise<s
 
 /**
  * Who said yes (M5), for the record's own field (DOR-5626): the signed-in
- * account, or the local operator at this computer with login off, who is not
- * a named person: recorded by the install, as the approval card names them.
+ * account, or, with login off, the local operator, who is no named person.
+ * With login off nobody is signed in to say who answered, so the row records
+ * the unidentified id, not the owner's.
  */
 function approverOf(approvedBy: string | null): AuditApprover | undefined {
   const accounts = auditTrail()?.accounts;
   if (!accounts) return undefined;
   if (approvedBy === null) {
-    return { accountId: accounts.installAccountId(), name: 'Local operator', signedIn: false };
+    const { accountId } = accounts.unidentified(LOCAL_OPERATOR);
+    return { accountId, name: LOCAL_OPERATOR, signedIn: false };
   }
   const { accountId, name } = accounts.forUser(approvedBy);
   return { accountId, name, signedIn: true };
@@ -221,19 +228,22 @@ export function recordAccountChange(change: AccountChangeRecord): void {
   const approver = approverOf(change.approvedBy);
   const approvedBy =
     approver === undefined || !approver.signedIn
-      ? 'Local operator, login off'
+      ? `${LOCAL_OPERATOR}, login off`
       : `${approver.name}, signed in`;
+  // The agent's own name, which it chooses: hidden characters shown as marks,
+  // then capped and swept like a requester's name on a card.
+  const agentName = renderRequesterLabel(revealHiddenApprovalText(change.agent.name));
   recordAudit({
     ...(actor ? { actor } : {}),
     // Only for a card a person answered: a person acting directly is the request's own scope.
     ...(approver && change.approvalId ? { approver } : {}),
     action: 'agent.account_changed',
     operation: 'modify',
-    target: { type: 'agent', id: change.agent.id, name: change.agent.name },
+    target: { type: 'agent', id: change.agent.id, name: agentName },
     outcome: 'ok',
     change: [{ field: 'account', before: change.from, after: change.to }],
     ...(change.approvalId ? { links: { approvalId: change.approvalId } } : {}),
-    summary: `${change.agent.name} now runs on ${change.to.label}. Approved by ${approvedBy}.`,
+    summary: `${agentName} now runs on ${change.to.label}. Approved by ${approvedBy}.`,
     visibility: 'space',
   });
 }

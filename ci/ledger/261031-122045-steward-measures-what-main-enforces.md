@@ -32,10 +32,10 @@ re-judge `queue_builds`. Days collected before this change keep the old outcome
 until they leave the 28-day window (by 11-28).
 
 **A stale local export is a failure only while no clone is fresh.** A clone's name
-digests the hostname, and this Mac's hostname changes with the network:
-`DC-MBP-M4-2.local` gives `clone-b07d4e241e`, `dc-mbp-m4-2.lan` gives
-`clone-71ebf1f648` and `mac.lan` gives `clone-040654d45a`, all for the same
-checkout and the one `ci-local-export` schedule. Every name it stops using goes
+digests the hostname, and this Mac's hostname changes with the network: its
+`.local` name, its `.lan` name and a short `mac.lan` gave `clone-b07d4e241e`,
+`clone-71ebf1f648` and `clone-040654d45a`, all for the same checkout and the one
+`ci-local-export` schedule. Every name it stops using goes
 stale and turned the run red while another name exported that same morning
 (10-24 to 10-28 on `clone-71ebf1f648`, 10-30 and 10-31 on `clone-040654d45a` and
 `clone-2c3dde293a`). Now a stale clone is a warning while another clone is fresh.

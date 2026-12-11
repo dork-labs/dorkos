@@ -15,11 +15,13 @@ import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { env } from '../../env.js';
 import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { logger, logError } from '../../lib/logger.js';
+import { startUpdateNotices } from '../marketplace-notices/start-update-notices.js';
 import { sharedBackgroundWorkLedger } from '../../services/runtimes/claude-code/messaging/background-work-ledger.js';
 import { sweepOrphanedMessageQueues } from '../../services/session/index.js';
 import { resumeStrandedChatQueues } from '../../services/extensions/agent-send/agent-send-defaults.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
-import { recoverRuns, startRunEffects } from '../../services/runs/index.js';
+import { getRunRecord, recoverRuns, startRunEffects } from '../../services/runs/index.js';
+import { startTurnUsageRetention } from '../../services/runs/turn-usage/turn-usage-retention.js';
 import {
   getChatMessageService,
   getChatReportBack,
@@ -91,6 +93,7 @@ export interface StartAfterListenInput {
   recoverAcceptedPrivateSessions: WireDocDeliveryResult['recoverAcceptedPrivateSessions'];
   db: OpenConfigAndDatabaseResult['db'];
   backupsDir: OpenConfigAndDatabaseResult['backupsDir'];
+  firstBoot: OpenConfigAndDatabaseResult['firstBoot'];
   dorkHome: ClaimDataDirectoryResult['dorkHome'];
   connectorEventInbox: WireConnectorEventsAndApprovalsResult['connectorEventInbox'];
   connectorEventSessionSource: WireConnectorServicesResult['connectorEventSessionSource'];
@@ -119,6 +122,7 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     recoverAcceptedPrivateSessions,
     db,
     backupsDir,
+    firstBoot,
     dorkHome,
     connectorEventInbox,
     connectorEventSessionSource,
@@ -169,6 +173,19 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     .catch((error: unknown) => {
       logger.warn('[chat_send] could not adopt held messages', logError(error));
     });
+
+  // The daily safety net, under everything a migration cannot see coming: once
+  // per UTC day, now and on the hourly tick below. Here, not before listen(): its
+  // scrub of the copy is synchronous and holds the event loop for a minute or
+  // more on a big install, and before listen() that silence looked like a hung
+  // start to the desktop app (`boot-progress.ts`). Before any await, so nothing
+  // below can skip it. A failure is logged and survived: unlike the
+  // pre-migration snapshot, nothing irreversible follows it.
+  //
+  // Skipped on a first boot so a brand-new install is not handed a `backups`
+  // folder holding a copy of an empty database. The hourly tick picks the day up
+  // later, by which time there may be something in it worth copying.
+  if (!firstBoot) void takeDailySnapshot(db, backupsDir, logger);
 
   // Saved spin-off reports resume now, once the rooms link is wired (`mountCoreRoutes`): a report
   // into a room's old chat is refused before it (DOR-3753). The health tick asks again through
@@ -298,6 +315,13 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     SESSION_ATTACHMENT_SWEEP_INTERVAL_MS
   );
 
+  // The turn usage ledger keeps `turnUsage.retentionMonths` of history
+  // (DOR-5017): pruned now, then daily, a batch at a time. Never throws.
+  startTurnUsageRetention({
+    ledger: () => getRunRecord()?.usage,
+    retentionMonths: () => configManager.get('turnUsage').retentionMonths,
+  });
+
   const recoverManagedAuthority = () => {
     // All-state payload expiry also runs without a cloud link or live vendor.
     const now = new Date().toISOString();
@@ -381,6 +405,10 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
   docDeliveryRunner.start();
 
   if (isReplayIsolated()) return;
+
+  // The background marketplace update check (DOR-3069, DOR-3829): only where
+  // DorkOS's own update check runs, and never while the person turned it off.
+  refs.marketplaceUpdateNotices = startUpdateNotices(refs.marketplaceMcpDeps);
 
   // Cloud link (accounts-and-auth P2): if this instance is device-linked to a
   // DorkOS account, heartbeat now and every 15 minutes. Non-blocking and

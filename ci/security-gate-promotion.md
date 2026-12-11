@@ -1,7 +1,9 @@
 # Security gate promotion
 
-Status: **not enforced**. The build PR stays on `hold` with auto-merge off.
-Only the coordinator changes GitHub rulesets, after Security's review and merge.
+Status: **closed, superseded** (Dec 9, ledger 261209-095931, agreed by Security). The rule
+below was never created. `pr-gates`, run from `main` by organization rule 28474099, is Security's
+merge gate since DOR-5119; do not bring this rule back. The rest of this page is kept as the
+record of the design.
 
 ## Required workflow source
 

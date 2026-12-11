@@ -9,6 +9,8 @@ import {
   ManagedConnectorLinkRequiredError,
 } from '../../../core/auth/cloud-link-client.js';
 import { logger } from '../../../../lib/logger.js';
+import type { ManagedExecutionRequest } from '../../../core/auth/cloud-link/managed-execution-request.js';
+import { checkedQueryRequest } from './managed-checked-query.js';
 import type {
   ConnectorEventCapability,
   ConnectorEventPageRequest,
@@ -43,7 +45,6 @@ import {
   ManagedConnectorExecutionRequestSchema,
   type ManagedConnectorExecutionAttribution,
   type ManagedConnectorExecutionReceipt,
-  type ManagedConnectorExecutionRequest,
   type ManagedConnectorExecutionResponse,
 } from '@dorkos/shared/connector-managed-schemas';
 import type {
@@ -87,7 +88,7 @@ export interface ManagedConnectorCloudPort {
     signal: AbortSignal
   ): Promise<ManagedConnectorAuthenticationState>;
   executeManagedConnectorOperation(
-    request: ManagedConnectorExecutionRequest,
+    request: ManagedExecutionRequest,
     signal: AbortSignal
   ): Promise<ManagedConnectorExecutionResponse>;
 }
@@ -109,6 +110,15 @@ export interface ManagedConnectorProviderExecutionContext {
   /** Which hosted scope `grantScopeVersion` names (DOR-2439). */
   grantSubject?: 'agent' | 'every_agent';
   attribution: ManagedConnectorExecutionAttribution;
+  /**
+   * A checked read-only Linear query (DOR-5645): sent as the hosted checked-query request, with
+   * `hostedRevisionId` as the read revision that proves the agent's Read grant.
+   */
+  checkedQuery?: {
+    readonly document: string;
+    readonly variables: Readonly<Record<string, unknown>>;
+    readonly documentHash: string;
+  };
 }
 
 /** Construction dependencies for {@link ManagedCloudConnectorProvider}. */
@@ -189,6 +199,27 @@ function resultNotRetained(
     status: 'error',
     code: 'RESULT_NOT_RETAINED',
     message: `The hosted service recorded a ${outcome} outcome, but result data is no longer available.`,
+    retryable: false,
+  };
+}
+
+/**
+ * What a hosted refusal of a checked query means: a 4xx is the service saying no before it read
+ * anything, so the agent hears that plainly, and never to try again soon. Anything else (no answer,
+ * a 5xx) is left to the caller, which treats it as an outcome nobody confirmed.
+ *
+ * @param error - What the cloud call threw.
+ */
+function checkedQueryRefusal(error: unknown): ConnectorProviderExecuteResult | undefined {
+  if (!(error instanceof ManagedConnectorCloudError)) return undefined;
+  // A rate limit (429) may pass: it stays an outcome nobody confirmed, not a refusal for good.
+  if (error.status === undefined || error.status < 400 || error.status >= 500) return undefined;
+  if (error.status === 429) return undefined;
+  return {
+    status: 'error',
+    code: 'MANAGED_CHECKED_QUERY_REFUSED',
+    message:
+      'DorkOS’s servers didn’t run this Linear query, so nothing was read. Tell the person if it keeps happening.',
     retryable: false,
   };
 }
@@ -341,6 +372,10 @@ export class ManagedCloudConnectorProvider implements ConnectorProvider {
         retryable: false,
       };
     }
+    // Built before the last re-check, so a request that can't be built is never counted as sent.
+    const request = context.checkedQuery
+      ? checkedQueryRequest(command, context, context.checkedQuery)
+      : this.#executionRequest(command, context);
     if (!(await command.authorizeDispatch())) {
       return {
         status: 'error',
@@ -349,26 +384,6 @@ export class ManagedCloudConnectorProvider implements ConnectorProvider {
         retryable: false,
       };
     }
-    const request = ManagedConnectorExecutionRequestSchema.parse({
-      version: 1,
-      logicalOperationId: command.logicalOperationId,
-      attemptId: command.attemptId,
-      attemptIndex: context.attemptIndex,
-      managedConnectionId: command.externalAccountRef,
-      agentId: context.agentId,
-      // The named-agent scope stays implicit so the request keeps the exact
-      // bytes an older hosted service already accepts.
-      ...(context.grantSubject === 'every_agent' ? { grantSubject: 'every_agent' } : {}),
-      grantScopeVersion: context.grantScopeVersion,
-      attribution: context.attribution,
-      revision: {
-        hostedRevisionId: context.hostedRevisionId,
-        operationSlug: command.operation.operationSlug,
-        toolkitVersion: command.operation.toolkitVersion,
-        schemaHash: command.operation.schemaHash,
-      },
-      arguments: command.arguments,
-    });
     let response: ManagedConnectorExecutionResponse;
     try {
       response = await this.#cloud.executeManagedConnectorOperation(request, command.signal);
@@ -382,6 +397,8 @@ export class ManagedCloudConnectorProvider implements ConnectorProvider {
           retryable: false,
         };
       }
+      const refused = context.checkedQuery ? checkedQueryRefusal(error) : undefined;
+      if (refused) return refused;
       const cloudError = error instanceof ManagedConnectorCloudError ? error : undefined;
       logger.warn('[ManagedCloud] Execution outcome unknown', {
         code: cloudError?.code,
@@ -414,6 +431,33 @@ export class ManagedCloudConnectorProvider implements ConnectorProvider {
       'MANAGED_RESULT_UNAVAILABLE',
       'The hosted service has not confirmed a result for this attempt.'
     );
+  }
+
+  /** The hosted request for one agent's exact action. */
+  #executionRequest(
+    command: ConnectorProviderExecuteCommand,
+    context: ManagedConnectorProviderExecutionContext
+  ) {
+    return ManagedConnectorExecutionRequestSchema.parse({
+      version: 1,
+      logicalOperationId: command.logicalOperationId,
+      attemptId: command.attemptId,
+      attemptIndex: context.attemptIndex,
+      managedConnectionId: command.externalAccountRef,
+      agentId: context.agentId,
+      // The named-agent scope stays implicit so the request keeps the exact
+      // bytes an older hosted service already accepts.
+      ...(context.grantSubject === 'every_agent' ? { grantSubject: 'every_agent' } : {}),
+      grantScopeVersion: context.grantScopeVersion,
+      attribution: context.attribution,
+      revision: {
+        hostedRevisionId: context.hostedRevisionId,
+        operationSlug: command.operation.operationSlug,
+        toolkitVersion: command.operation.toolkitVersion,
+        schemaHash: command.operation.schemaHash,
+      },
+      arguments: command.arguments,
+    });
   }
 
   async listToolkits(): Promise<ConnectorToolkit[]> {

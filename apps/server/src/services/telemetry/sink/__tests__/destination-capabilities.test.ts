@@ -180,6 +180,14 @@ describe('who may', () => {
     await expect(
       registry.invoke('telemetry.list_destinations', {}, { personBar: personBarPassed('program') })
     ).rejects.toMatchObject({ payload: { code: 'TELEMETRY_DESTINATION_PERSON_ONLY' } });
+    // Listing needs the owner too: a listed address can carry a path only the owner should see.
+    const notTheOwner = {
+      personBar: personBarPassed('person'),
+      request: { frontDoorOwner: false, frontDoorElsewhere: false },
+    } as never;
+    await expect(
+      registry.invoke('telemetry.list_destinations', {}, notTheOwner)
+    ).rejects.toMatchObject({ payload: { code: 'TELEMETRY_DESTINATION_FRONT_DOOR' } });
     expect(configManager.get('telemetry').destinations.list).toHaveLength(1);
   });
 

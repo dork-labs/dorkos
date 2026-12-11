@@ -20,6 +20,7 @@ import type {
   KeepFilesOptions,
   KeepFilesResult,
   HeldBackPackage,
+  UpdateNoticesView,
   DevLinkCreateInput,
   DevLinkListing,
   DevLinkPreviewInput,
@@ -225,6 +226,25 @@ export function createMarketplaceMethods(baseUrl: string) {
         '/marketplace/held-back'
       );
       return rows;
+    },
+
+    async listUpdateNotices(): Promise<UpdateNoticesView> {
+      // The security fixes come a page at a time; the rest rides every page.
+      type Page = UpdateNoticesView & { nextCursor: string | null };
+      const { first, rows } = await readAllPages(
+        async (cursor) =>
+          (await api.call('marketplace.list_update_notices', {
+            query: { cursor, limit: LIST_PAGE_LIMIT },
+          })) as Page,
+        (p) => p.security,
+        '/marketplace/update-notices'
+      );
+      const { nextCursor: _next, ...view } = first;
+      return { ...view, security: rows };
+    },
+
+    async skipSecurityUpdate(installPath: string, version: string): Promise<void> {
+      await api.call('marketplace.skip_security_update', { body: { installPath, version } });
     },
 
     async listPackageInstallations(name: string): Promise<InstalledPackage[]> {

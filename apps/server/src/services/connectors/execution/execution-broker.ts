@@ -18,14 +18,19 @@ import {
 } from '../principal/capability-authority-binding.js';
 import type { ServerPrincipalProof } from '../../core/connections-lease/index.js';
 import type { ConnectorRuntimeExecutionCapabilityId } from '../runtime-capability-scope.js';
-import {
+import type {
+  AuthorizedConnectorExecution,
   ConnectorExecutionAuthorizationService,
-  type AuthorizedConnectorExecution,
+  ConnectorExecutionPreparer,
 } from './authorization-service.js';
 import { ConnectorUsageStore, type ConnectorUsageOutcome } from './usage-store.js';
 import type { ManagedConnectorExecutionContextBindingPort } from './managed-execution-context.js';
 import type { ManagedConnectorTurnMark } from '@dorkos/shared/connector-managed-schemas';
 import { liveTurnMarks } from './managed-turn-marks.js';
+import {
+  isCheckedQueryPreparer,
+  type CheckedQueryPreparer,
+} from './linear-query/linear-query-authorization.js';
 import { releaseSpend, reserveSpend } from '../spending/spend-gate.js';
 
 /** One fully parsed invocation reaching the execution broker after tier enforcement. */
@@ -46,6 +51,22 @@ export interface ConnectorBrokerExecutionInput {
   readonly surface: 'mcp' | 'rest' | 'cli' | 'event';
   /** Cancels this logical call and all of its attempts. */
   readonly signal: AbortSignal;
+}
+
+/**
+ * What only a checked Linear query adds to a broker call (DOR-5645, Security's condition): its own
+ * preparer, which only the query authorization mints, and the limit on its answer.
+ */
+export interface CheckedQueryBrokerCall {
+  /** Every live re-check runs through it: the same account checks, for the query's own target. */
+  readonly preparer: CheckedQueryPreparer;
+  /**
+   * Judges the provider's answer before it is recorded or returned, so an answer over the size cap
+   * is an error on the usage row and no data leaves the broker.
+   */
+  readonly limitResult: (result: ConnectorProviderExecuteResult) => ConnectorProviderExecuteResult;
+  /** Called each time the provider's last re-check passes: the query is about to reach Linear. */
+  readonly onDispatch: () => void;
 }
 
 /** Records that the service refused an action because an account's sign-in ended. */
@@ -113,11 +134,51 @@ export class ConnectorExecutionBroker {
 
   /** Dispatch one logical operation with at most one explicitly safe retry. */
   async execute(input: ConnectorBrokerExecutionInput): Promise<ConnectorExecutionResponse> {
+    return this.run(input, this.authorization);
+  }
+
+  /**
+   * Dispatch one checked Linear query (DOR-5645): the same dispatch, re-checked through the
+   * query's own preparer. Only the query capability calls this (`linear-query-seam.ts`), and a
+   * preparer the query authorization did not mint is refused before anything runs.
+   *
+   * @param input - The parsed invocation, after tier enforcement, classed as a read.
+   * @param call - The query's preparer and the limit on its answer.
+   */
+  async executeCheckedQuery(
+    input: ConnectorBrokerExecutionInput,
+    call: CheckedQueryBrokerCall
+  ): Promise<ConnectorExecutionResponse> {
+    if (!isCheckedQueryPreparer(call.preparer)) {
+      throw new CapabilityToolError({
+        error:
+          'DorkOS couldn’t confirm this action was checked before it ran, so it didn’t run. Try again.',
+        code: 'CONNECTOR_PREFLIGHT_REQUIRED',
+      });
+    }
+    return this.run(input, call.preparer, call);
+  }
+
+  private async run(
+    input: ConnectorBrokerExecutionInput,
+    preparer: ConnectorExecutionPreparer,
+    checkedQuery?: Pick<CheckedQueryBrokerCall, 'limitResult' | 'onDispatch'>
+  ): Promise<ConnectorExecutionResponse> {
     if (!isCapabilityAuthorityBinding(input.authorityBinding)) {
       throw new CapabilityToolError({
         error:
           'DorkOS couldn’t confirm this action was checked before it ran, so it didn’t run. Try again.',
         code: 'CONNECTOR_PREFLIGHT_REQUIRED',
+      });
+    }
+    // A person's own call only reads (the allowance team picker, DOR-5645): never a change.
+    if (
+      input.principal.claims.kind === 'operator' &&
+      input.capabilityId !== 'connectors.execute_read'
+    ) {
+      throw new CapabilityToolError({
+        error: 'Only an agent can change things in a connected app.',
+        code: 'CONNECTOR_CALLER_UNSUPPORTED',
       });
     }
     const logicalOperationId = ulid();
@@ -140,7 +201,7 @@ export class ConnectorExecutionBroker {
       }
       let authorized: AuthorizedConnectorExecution;
       try {
-        authorized = await this.authorization.prepare({
+        authorized = await preparer.prepare({
           capabilityId: input.capabilityId,
           target: input.target,
           principal: input.principal,
@@ -184,11 +245,12 @@ export class ConnectorExecutionBroker {
         payer: authorized.payer,
         operationRevisionId: authorized.operation.id,
         startedAt,
+        ...(authorized.argumentsHash ? { argumentsHash: authorized.argumentsHash } : {}),
       });
 
-      const result = await this.dispatchAttempt(
+      const dispatched = await this.dispatchAttempt(
         authorized,
-        input,
+        { input, preparer, onDispatch: checkedQuery?.onDispatch },
         expectedDigest,
         logicalOperationId,
         attemptId,
@@ -196,6 +258,7 @@ export class ConnectorExecutionBroker {
         upstreamIdempotencyKey,
         input.signal
       );
+      const result = checkedQuery ? checkedQuery.limitResult(dispatched) : dispatched;
       lastResult = result;
       // Nothing reached the provider: the reserved price goes back.
       if (attemptCount === 1 && 'code' in result && result.code === 'CANCELLED_BEFORE_DISPATCH') {
@@ -270,7 +333,11 @@ export class ConnectorExecutionBroker {
 
   private async dispatchAttempt(
     authorized: AuthorizedConnectorExecution,
-    input: ConnectorBrokerExecutionInput,
+    call: {
+      input: ConnectorBrokerExecutionInput;
+      preparer: ConnectorExecutionPreparer;
+      onDispatch?: (() => void) | undefined;
+    },
     expectedDigest: string,
     logicalOperationId: string,
     attemptId: string,
@@ -296,7 +363,11 @@ export class ConnectorExecutionBroker {
           ? { upstreamIdempotencyKey }
           : {}),
         signal,
-        authorizeDispatch: () => this.revalidateFinalDispatch(input, expectedDigest, signal),
+        authorizeDispatch: async () => {
+          const allowed = await this.revalidateFinalDispatch(call, expectedDigest, signal);
+          if (allowed) call.onDispatch?.();
+          return allowed;
+        },
       };
       if (authorized.payer === 'dorkos_managed') {
         if (
@@ -320,8 +391,11 @@ export class ConnectorExecutionBroker {
           grantScopeVersion: authorized.managedGrantScopeVersion,
           grantSubject: authorized.managedGrantSubject ?? 'agent',
           hostedRevisionId: authorized.managedHostedRevisionId,
+          ...(authorized.managedCheckedQuery
+            ? { checkedQuery: authorized.managedCheckedQuery }
+            : {}),
           attribution: {
-            surface: input.surface,
+            surface: call.input.surface,
             actorKind: authorized.actorKind,
             actorId: authorized.actorId,
             ...(authorized.sessionId ? { sessionId: authorized.sessionId } : {}),
@@ -336,7 +410,10 @@ export class ConnectorExecutionBroker {
   }
 
   private async revalidateFinalDispatch(
-    input: ConnectorBrokerExecutionInput,
+    {
+      input,
+      preparer,
+    }: { input: ConnectorBrokerExecutionInput; preparer: ConnectorExecutionPreparer },
     expectedDigest: string,
     signal: AbortSignal
   ): Promise<boolean> {
@@ -344,7 +421,7 @@ export class ConnectorExecutionBroker {
       return false;
     }
     try {
-      const current = await this.authorization.prepare({
+      const current = await preparer.prepare({
         capabilityId: input.capabilityId,
         target: input.target,
         principal: input.principal,
@@ -353,7 +430,7 @@ export class ConnectorExecutionBroker {
       if (signal.aborted || !(await this.principalRevalidation.revalidate(input.principal))) {
         return false;
       }
-      const finalCurrent = this.authorization.recheckPreparedSynchronously(
+      const finalCurrent = preparer.recheckPreparedSynchronously(
         {
           capabilityId: input.capabilityId,
           target: input.target,

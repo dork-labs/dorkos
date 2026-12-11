@@ -224,7 +224,7 @@
     "offSwitch": "Never leaves the computer"
   },
   {
-    "file": "apps/desktop/src/server-entry.ts",
+    "file": "apps/desktop/src/server-readiness.ts",
     "destination": "This computer's own DorkOS server",
     "class": "feature",
     "reason": "The desktop app waits for its server to answer before opening.",
@@ -498,6 +498,13 @@
     "class": "feature",
     "reason": "Sends phone and browser notifications a person turned on.",
     "offSwitch": "Turn push notifications off"
+  },
+  {
+    "file": "apps/server/src/services/publishing/publish-client.ts",
+    "destination": "DorkOS Publish, at DORKOS_PUBLISH_URL",
+    "class": "feature",
+    "reason": "Publishes, lists, updates and takes down the pages a person or agent asks for, with the account's DorkOS Publish key.",
+    "offSwitch": "DORKOS_PUBLISH_URL unset"
   },
   {
     "file": "apps/server/src/services/runtimes/connect/check-credential.ts",

@@ -26,7 +26,7 @@ export default function PrivacyPolicyPage() {
       <article className="space-y-8">
         <header className="space-y-2">
           <h1 className="text-charcoal font-mono text-3xl font-bold">Privacy Policy</h1>
-          <p className="text-warm-gray text-lg">Last updated: December 2, 2026</p>
+          <p className="text-warm-gray text-lg">Last updated: December 7, 2026</p>
           <p className="text-warm-gray leading-relaxed">
             DorkOS is made by {company.legalName}. When this page says “we,” that is who we mean.
           </p>
@@ -83,19 +83,18 @@ export default function PrivacyPolicyPage() {
           <p className="text-warm-gray leading-relaxed">
             Optional usage telemetry is separate from the information needed to run hosted features.
             The settings below control telemetry. They do not disable account access or a
-            notification you enabled. If you choose to help, the app can share a small daily ping
-            and anonymous marketplace install counts so we can see roughly how many people run
-            DorkOS. It sends a random install id, the DorkOS version, your platform and chip type,
-            which runtimes you have on, whether the tunnel and cloud link are enabled, and rough
-            counts. It never sends your prompts, code, file paths, hostname, username, or session
-            content as telemetry.
+            notification you enabled. The app can share a small daily ping and anonymous marketplace
+            install counts so we can see roughly how many people run DorkOS. It sends a random
+            install id, the DorkOS version, your platform and chip type, which runtimes you have on,
+            whether the tunnel and cloud link are enabled, and rough counts. It never sends your
+            prompts, code, file paths, hostname, username, or session content as telemetry.
           </p>
           <p className="text-warm-gray leading-relaxed">
-            If you also turn on feature-usage data, the app tells us when it starts, when you start
-            a new chat, when you finish or skip setup, and once a day that it is running. If you
-            installed with a command copied from this site, that command may carry a short random
-            install tag. Your computer keeps the tag either way. It leaves only with the setup
-            event, and only if feature-usage data is on.
+            When feature-usage data is on, the app tells us when it starts, when you start a new
+            chat, when you finish or skip setup, and once a day that it is running. If you installed
+            with a command copied from this site, that command may carry a short random install tag.
+            Your computer keeps the tag either way. It leaves only with the setup event, and only if
+            feature-usage data is on.
           </p>
           <p className="text-warm-gray leading-relaxed">
             Crash reports and AI run summaries (the model, token counts, time, and cost of each
@@ -109,37 +108,23 @@ export default function PrivacyPolicyPage() {
             include (such as a picture or recent chat messages), and the same install id.
           </p>
           <p className="text-warm-gray leading-relaxed">
-            Today all usage telemetry is off until you turn it on. The first time you run DorkOS, it
-            shows a notice that explains it, and nothing is sent unless you say yes. You can turn
-            the anonymous counts off any time in three ways: run{' '}
+            From version 0.148.0, the Mac app, the Windows alpha, npm and the official Docker image
+            share the daily ping, install counts and feature-usage data by default, after a notice
+            or a card tells you first. In the EU, the EEA, the UK and Switzerland, or when DorkOS
+            can’t tell where you are, nothing is sent until you choose. Builds from source send
+            nothing unless you say yes. If this install is linked to a DorkOS account, that data is
+            tied to your account from the next time you link, while sharing is on, unless your
+            settings already have account linking off. A choice you already made is kept. You can
+            turn the anonymous counts off any time: run{' '}
             <span className="font-mono">dorkos telemetry disable</span>, set the environment
             variable <span className="font-mono">DO_NOT_TRACK=1</span> (which turns off every
-            channel), or use the Privacy and Data tab in settings. Crash reports and AI run
-            summaries are separate choices, each off until you turn it on. AI run summaries have
-            their own switch in the Privacy and Data tab. The{' '}
+            channel), press Turn off sharing on the card, or use the Privacy and Data tab in
+            settings. Crash reports and AI run summaries are separate choices, each off until you
+            turn it on. The{' '}
             <Link href="/telemetry" className="text-charcoal hover:text-brand-orange underline">
               telemetry page
             </Link>{' '}
-            shows the exact payload, word for word.
-          </p>
-          <p className="text-warm-gray leading-relaxed">
-            Coming soon, not yet in any release: the Mac app, the Windows alpha, npm and the
-            official Docker image will share the daily ping, install counts and feature-usage data
-            by default, after telling you first. Builds from source stay off. In the EU, the EEA,
-            the UK and Switzerland, the app will ask first, and nothing sends until you choose. If
-            this install is linked to a DorkOS account, that data will be linked to your account
-            while sharing is on. If your settings already have account linking off (the default
-            today), it stays off, and the card shows it unchecked. A choice you already made is
-            kept. If you never answered, you will see the new notice or card first; outside the EU,
-            EEA, UK and Switzerland, sharing then starts. The off switches above always win. Crash
-            reports and AI run summaries stay off until you turn them on. The{' '}
-            <Link
-              href="/telemetry#coming-soon"
-              className="text-charcoal hover:text-brand-orange underline"
-            >
-              telemetry page
-            </Link>{' '}
-            has the details for each kind of install.
+            shows the exact payload, word for word, and what each kind of install does.
           </p>
         </section>
 
@@ -288,9 +273,11 @@ export default function PrivacyPolicyPage() {
                 If analytics is off, we do not.
               </li>
               <li>
-                When you link a device, you can also choose to link its usage data to your account.
-                It is off by default. If you turn it on, the device’s usage data, your account, and
-                your signed-in website activity become one analytics record.
+                When you link a device, its usage data can be linked to your account. On the builds
+                we publish, it follows your sharing choice, unless your settings already have
+                account linking off; on a build from source, it is off until you turn it on. When it
+                is on, the device’s usage data, your account, and your signed-in website activity
+                become one analytics record.
               </li>
               <li>
                 You can delete your account from your account page. This removes the account and its

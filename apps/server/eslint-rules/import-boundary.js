@@ -64,7 +64,7 @@ export const PORTS = [
   {
     path: 'core/person-gate/person-gate',
     reason:
-      'The front-door checks about a person (the socket gate, credential check, Wi-Fi level, live connections, owner, exposure) that computer-side domains are handed instead of importing core/auth; startup fills it, and it imports no domain.',
+      'The front-door checks about a person (the socket gate, credential check, network level, live connections, owner, exposure) that computer-side domains are handed instead of importing core/auth; startup fills it, and it imports no domain.',
     record: 'spec computer-side-starts-alone §7.5 (C6: front-door checks handed in)',
   },
   {

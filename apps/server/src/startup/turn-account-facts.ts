@@ -25,10 +25,20 @@ import {
   type TurnAccountFacts,
 } from '@dorkos/shared/turn-account';
 import { logger } from '../lib/logger.js';
+import { configManager } from '../services/core/config-manager.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
-import { projectOfFolder } from '../services/core/usage/account-eligibility.js';
+import {
+  projectOfFolder,
+  type EligibilityConfigReader,
+} from '../services/core/usage/account-eligibility.js';
 import { coreRanking } from '../services/core/usage/account-ranking.js';
-import { accountFactOf, moveTargetFacts } from '../services/rooms/reseat/reseat-accounts.js';
+import { getAccountUsageStore } from '../services/core/usage/current-usage-store.js';
+import {
+  accountFactOf,
+  moveTargetFacts,
+  pickAgentChatAccount,
+} from '../services/rooms/reseat/reseat-accounts.js';
+import type { StoredSessionLimit } from '../services/session/fleet/session-limit-store.js';
 import {
   testWorldAccountOf,
   testWorldRan,
@@ -146,4 +156,65 @@ export async function readTurnAccountFacts(
     });
     return NO_ACCOUNT_LEDGER;
   }
+}
+
+/** Where {@link agentChatMoveTarget} reads the settings and a working folder's billing. */
+export interface AgentChatMoveEnv {
+  /** The settings: the account rules and `runtimes.agentsUseMainSignIn`. */
+  config: EligibilityConfigReader;
+  /** Whether a launch in this working folder is proved to bill each account's own plan. */
+  billsOwnPlan: (cwd: string) => boolean;
+}
+
+/**
+ * The account an agent's chat that ran out of usage moves to now
+ * (`session/fleet/auto-handoff.ts`), read from core's own ranking for the
+ * folder's project and the person's settings ({@link pickAgentChatAccount}),
+ * so a move never waits on a mini app. A working folder whose settings bill
+ * per token moves nowhere (DOR-3248). Never throws: anything unreadable
+ * answers `null`.
+ *
+ * @param stored - The chat's stored limit: its folder and the account it ran out on.
+ * @param env - Where the settings and a folder's billing are read; this Mac's by default.
+ */
+export async function agentChatMoveTarget(
+  stored: Pick<StoredSessionLimit, 'cwd' | 'limit'>,
+  env: AgentChatMoveEnv = {
+    config: configManager,
+    billsOwnPlan: (cwd) => launchBillsOwnPlan({ cwd }),
+  }
+): Promise<string | null> {
+  try {
+    const cwd = stored.cwd ?? '';
+    if (cwd !== '' && !env.billsOwnPlan(cwd)) return null;
+    const project = await projectOfFolder(cwd);
+    const accounts = getAccountUsageStore()?.listAccounts(RUNTIME) ?? [];
+    const runtimes = env.config.get('runtimes') as { agentsUseMainSignIn?: unknown } | undefined;
+    return pickAgentChatAccount(coreRanking(RUNTIME, project, env.config), {
+      limitedAccountId: stored.limit.accountId,
+      mainForAgents: runtimes?.agentsUseMainSignIn === true,
+      agentsMayPick: (id) =>
+        accounts.some((account) => account.id === id && account.routable && account.agentsMayPick),
+    });
+  } catch (err) {
+    logger.warn('[turn-account] could not pick an account for a chat out of usage', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return null;
+  }
+}
+
+/**
+ * The signals that an account may have room again, each returning its stop:
+ * a new usage reading, and a change to the runtimes settings (an account
+ * opened to agents, the main sign-in let in).
+ */
+export function accountRoomSignals(): Array<(onChange: () => void) => () => void> {
+  return [
+    (onChange) => getAccountUsageStore()?.onChange(onChange) ?? (() => undefined),
+    (onChange) =>
+      configManager.onChange((change) => {
+        if (change.sections.includes('runtimes')) onChange();
+      }),
+  ];
 }

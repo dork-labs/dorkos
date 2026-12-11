@@ -200,6 +200,9 @@ export const NO_RISK_DEFAULTS: readonly string[] = [
   // holds no message content, moves nothing off the machine and grants
   // nothing, and the audit log keeps every action whatever it says.
   'activity.retentionDays',
+  // How long the turn usage ledger keeps its rows (DOR-5017). Numbers only,
+  // kept on this computer, never sent anywhere; at least a month by schema.
+  'turnUsage.retentionMonths',
   // When an idle agent working copy is tidied away, and how long a queued merge
   // waits its turn. Neither enforces a safety bound: the reap sweep removes
   // nothing that is dirty, unmerged, or being worked in right now — a gate that
@@ -472,6 +475,10 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   // Upload size and count caps are real limits at their defaults.
   'uploads.maxFileSize': 10485760,
   'uploads.maxFiles': 10,
+  // The copy maker's limits for one published page (DOR-5405): real bounds,
+  // at the most DorkOS Publish's contract states.
+  'publishing.limits.versionBytes': 1000000,
+  'publishing.limits.versionFiles': 100,
   // Spin-off chats running at once: the fixed number it was before it became a
   // setting (DOR-3413), a real bound at its default.
   'runtimes.maxAgentChats': 8,
@@ -546,11 +553,13 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   'telemetry.install': false,
   'telemetry.heartbeat': false,
   'telemetry.usage': false,
+  // The person hears about every update, security fixes included (DOR-3069).
+  'marketplace.updateNotices': 'all',
   'telemetry.userHasDecided': false,
   'telemetry.lastPromptedVersion': null,
   'telemetry.errorReporting': false,
-  // Nothing is seeded (DOR-4999 part 2): no stored value is a no while the
-  // per-build default is off, and the switch stays off until Security signs.
+  // Nothing is seeded (DOR-4999 part 2): no stored value is a no on a source
+  // build, and follows `usage` on an official build (ADR 261122-133041).
   'telemetry.linkAnalyticsToAccount': undefined,
   'telemetry.aiMetadata': false,
   // The per-build default's shown marker (ADR 261122-133041) starts `null`:

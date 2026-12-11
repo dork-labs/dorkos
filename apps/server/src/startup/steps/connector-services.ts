@@ -43,6 +43,7 @@ import { ConnectorAppActionsService } from '../../services/connectors/resources/
 import { CatalogLogoService } from '../../services/connectors/resources/catalog-logos.js';
 import { ConnectorOperatorQueryService } from '../../services/connectors/resources/operator-query-service.js';
 import { ConnectorExecutionAuthorizationService } from '../../services/connectors/execution/authorization-service.js';
+import { LinearQueryAuthorization } from '../../services/connectors/execution/linear-query/linear-query-authorization.js';
 import { ConnectorProgramPrincipalService } from '../../services/connectors/principal/program-principal-service.js';
 import { ConnectorRuntimePrincipalService } from '../../services/connectors/principal/runtime-principal-service.js';
 import { CanonicalConnectorRuntimeAuthorityResolver } from '../../services/connectors/principal/runtime-authority-resolver.js';
@@ -412,6 +413,10 @@ export async function wireConnectorServices(refs: ServerRefs, built: WireConnect
     { ownsAgent: connectorOwnsAgent },
     (providerInstanceId, toolkit) => connectorBootstrapper.wayHealth(providerInstanceId, toolkit)
   );
+  // A checked read-only Linear query (DOR-5645): the same stores and the same way health.
+  const linearQueryAuthorization = new LinearQueryAuthorization(db, connectorRegistry, (id, kit) =>
+    connectorBootstrapper.wayHealth(id, kit)
+  );
   const connectorProgramPrincipals = new ConnectorProgramPrincipalService(db);
   const connectorRuntimePrincipals = refs.meshCore
     ? new ConnectorRuntimePrincipalService({
@@ -487,6 +492,7 @@ export async function wireConnectorServices(refs: ServerRefs, built: WireConnect
     catalogLogos,
     connectorOperatorQueries,
     connectorAuthorization,
+    linearQueryAuthorization,
     connectorProgramPrincipals,
     connectorRuntimePrincipals,
     requestAuthority,

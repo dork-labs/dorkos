@@ -8,7 +8,7 @@
  */
 import type { PermissionAreaId } from './permission-schemas.js';
 
-/** The id of any row on the permissions page: the thirteen state areas plus `files`. */
+/** The id of any row on the permissions page: the fourteen state areas plus `files`. */
 export type PermissionRowAreaId = PermissionAreaId | 'files';
 
 /** One area as a person sees it. */
@@ -87,6 +87,13 @@ export const PERMISSION_AREAS: readonly PermissionArea[] = Object.freeze([
     id: 'todos',
     label: 'To-dos',
     description: "Add and change to-dos, and read the team's",
+    floor: false,
+    kind: 'state',
+  },
+  {
+    id: 'pages',
+    label: 'Published pages',
+    description: 'Publish pages and save new versions of them',
     floor: false,
     kind: 'state',
   },

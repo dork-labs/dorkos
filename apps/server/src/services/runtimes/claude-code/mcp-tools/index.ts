@@ -1,51 +1,49 @@
 /**
- * MCP tool server — composition root that assembles domain-specific tools
- * into a single SDK MCP server instance.
+ * Claude Code's in-session `dorkos` MCP server: the glue between the Agent SDK
+ * and DorkOS's tools (spec `computer-side-starts-alone` §5.1, C11).
+ *
+ * It holds only what speaks the SDK: the in-process server, the
+ * `mcp__dorkos__` name it is listed under, the per-server timeout, which tools
+ * load eagerly and what the rest are found by, and the tool-surface digest the
+ * launch fingerprint pins. Every tool, its handler, tier, gate, audit and hold,
+ * and the `dorkos://` resources, are handed in by startup as an
+ * {@link InSessionToolReach}, so this folder imports nothing from the space side.
  *
  * @module services/runtimes/claude-code/mcp-tools
  */
-import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
-import { bindsOpenerWhenAvailable, requiresDocPrincipal } from './doc-principal-policy.js';
-import type { McpToolSession } from './types.js';
-import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { alwaysLoadedToolsFor, loadsAgentToAgentTools } from './tool-exposure.js';
+import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type {
+  InSessionLiveFacts,
+  InSessionToolLaunch,
+  InSessionToolReach,
+  InSessionToolSession,
+  InSessionToolSet,
+} from './types.js';
+import {
+  ALWAYS_LOADED_TOOLS,
+  alwaysLoadedToolsFor,
+  loadsAgentToAgentTools,
+} from './tool-exposure.js';
 import {
   DORKOS_MCP_SERVER_NAME,
   HOME_SKILL_TOOL_NAME,
 } from '../../../core/tool-names/tool-names.js';
 import { DORKOS_MCP_TOOL_TIMEOUT_MS } from './tool-timeout.js';
-import { recordToolSurface } from './tool-surface.js';
+import { recordToolSurface, type ToolSurfaceEntry } from './tool-surface.js';
 import { sessionTurnFactsOf } from './session-turn-facts.js';
 import { gatePermissionMode, neverAsks } from '../turn-permission.js';
 import { STATUS_READ_MODES } from '../tool-gate/never-ask-status-reads.js';
-import {
-  registerClaudeCapabilityTools,
-  registerClaudeConnectorCapabilityTools,
-} from './capability-mcp-tools.js';
-import {
-  homeOf,
-  createInSessionContextResolver,
-  resolveAgentHome,
-} from '../../../core/agent-identity/index.js';
-import type { HomeResolution } from '../../../core/agent-identity/index.js';
-import type { PageCaller } from '../../../../lib/paging/caller-reader-key.js';
-import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mcp-tools.js';
-import { inSessionCallerFacts } from '../../agent-facts.js';
-import type { CapabilityRegistry } from '../../../core/capabilities/index.js';
-import { composeDorkOsCapabilityRegistry } from '../../../core/self-description/dorkos-registry.js';
-import { registerDorkOsResources } from '../../../core/mcp-resources/index.js';
-import { logger } from '../../../../lib/logger.js';
-import { readsCallerConnections } from '../../../connectors/runtime-capability-scope.js';
 
-// Re-export the individual handlers and handler factories, which the per-domain
-// tests import by name to exercise one handler without standing up a server.
-//
-// They used to also serve the external `/mcp` registration files. Those now import
-// each domain's DEFINITIONS (name + description + input schema + handler together)
-// straight from the domain module instead, so the tool is described once for both
-// servers (DOR-499). Production reaches this barrel only for
-// `createDorkOsToolServer`, from `apps/server/src/index.ts`.
-export type { McpToolSession } from './types.js';
+export type {
+  InSessionTool,
+  InSessionToolLaunch,
+  InSessionToolReach,
+  InSessionToolSession,
+  InSessionToolSet,
+  InSessionToolTurn,
+  McpToolSession,
+} from './types.js';
 export { dorkosToolSurfaceOf } from './tool-surface.js';
 
 /**
@@ -56,168 +54,98 @@ export { dorkosToolSurfaceOf } from './tool-surface.js';
  *
  * @param session - The live session, when the server has one.
  */
-function turnNarrowsReads(session: McpToolSession | undefined): boolean {
+function turnNarrowsReads(session: InSessionToolSession | undefined): boolean {
   if (session === undefined) return false;
   const live = { ...session, permissionMode: session.permissionMode };
   return neverAsks(live) || STATUS_READ_MODES.has(gatePermissionMode(live) ?? '');
 }
 
 /**
- * Which tools ride this session's turn-1 prompt (DOR-1337 / F8). The rule lives in
- * `loadsAgentToAgentTools` because `context-builder.ts` reads the same one to decide whether to
- * TELL the agent they are loaded, and the two must not drift. Whether the session's identity
- * anchor is a registered agent is asked of the registry, never of tool arguments.
+ * Claude Code's own facts about the calling chat, read off the live session per
+ * call so resumable tools stay bound to the invoking session after an SDK rekey.
+ * The tool's arguments never select any of them.
  *
- * @param deps - Shared tool dependencies, for the registry.
- * @param identity - Whose identity this session carries.
+ * @param session - The live session, when the server has one.
+ * @param sessionId - The trigger session id.
  */
-function alwaysLoadedFor(deps: AgentToolDeps, identity: HomeResolution): ReadonlySet<string> {
-  const identityPath = homeOf(identity);
-  const isRegisteredAgent =
-    identityPath !== undefined && deps.meshCore?.getSubjectByPath(identityPath) !== undefined;
-  return alwaysLoadedToolsFor(loadsAgentToAgentTools(isRegisteredAgent));
-}
-
-/**
- * Who reads the registry through this session: its agent, or for a folder that
- * is some agent's but not this turn's, an agent nobody resolved (never the person).
- */
-function readerOfHome(identity: HomeResolution): PageCaller {
-  if (identity.kind === 'refused') return { agentIdentityPresented: true };
-  const home = homeOf(identity);
-  return home ? { identity: { agentPath: home } } : {};
-}
-
-/**
- * Create the DorkOS MCP tool server with all registered tools.
- *
- * Called per SDK query (via `mcpServerFactory`) so each query gets a fresh
- * MCP server instance. When `session` is provided, UI tools emit real SSE
- * events and read actual state; without it, they use stubs (external MCP only).
- * The DevTools tools resolve their capture-buffer key at READ time — the
- * live session's `sdkSessionId`, falling back to the trigger `sessionId` —
- * because the first-turn canonical rekey moves the buffer mid-turn; without a
- * session or id those tools return a session-less error. `browser_screenshot`
- * additionally rides the session's event queue (the `ui_command` seam) to
- * reach the attached client with its capture request.
- *
- * The operator, marketplace, and self-description tools are generated from the
- * Capability Registry via {@link registerClaudeCapabilityTools}: the shared boot-composed
- * `registry` when passed, or one composed on the spot from `deps` +
- * `marketplaceDeps` when omitted (unit tests). The marketplace capabilities join
- * the registry only when `marketplaceDeps` is present — resolved lazily at the
- * `index.ts` call site (the per-query factory closure reads a binding populated
- * later in boot), so a relay-disabled instance simply omits those tools.
- *
- * The read-only `dorkos://` resources (sessions, agents, skills, capabilities)
- * are registered through the shared {@link registerDorkOsResources}, so this
- * server answers "what is the state of my world?" with the same four resources the
- * external `/mcp` server exposes. Session and skill reads are scoped to the
- * session's own working directory here, not the server's default project.
- *
- * @param deps - Shared tool dependencies (relay, tasks, mesh, etc.)
- * @param session - Per-query session for UI tool event emission and state access
- * @param sessionId - Per-query trigger session id (DevTools read fallback)
- * @param marketplaceDeps - Marketplace dependency bundle, or `undefined` when
- *   the marketplace surface is unavailable (relay disabled / not yet wired)
- * @param registry - The shared boot-composed capability registry. When omitted,
- *   one is composed on the spot from `deps` + `marketplaceDeps`.
- * @param hiddenToolNames - Tools this agent is not shown because their
- *   permission resolves to Blocked (spec `agent-permissions` D15). Left out of
- *   the list only; the gate refuses a Blocked call whatever the list says.
- * @param launchIdentity - Whose identity this session carries, as the launch resolved
- *   it (DOR-2091). Defaults to the anchor of `session.cwd`, which is right for
- *   every caller that is not a turn's launch.
- * @param connectorTools - Whether to list the principal-bound connector tools, decided by
- *   the launch from session-long facts (DOR-2685). Defaults to whether the
- *   session holds a turn's connector context, for callers that are not a launch.
- */
-export function createDorkOsToolServer(
-  deps: AgentToolDeps,
-  session?: McpToolSession &
-    Pick<import('../agent-types.js').AgentSession, 'connectorTurn' | 'unattendedApprovals'>,
-  sessionId?: string,
-  marketplaceDeps?: MarketplaceMcpDeps,
-  registry?: CapabilityRegistry,
-  hiddenToolNames: ReadonlySet<string> = new Set(),
-  launchIdentity?: HomeResolution,
-  connectorTools: boolean = session?.connectorTurn !== undefined
-) {
-  const identity = launchIdentity ?? resolveAgentHome(session?.cwd);
-  // Operator + marketplace + self-description tools, all generated from the
-  // Capability Registry (shared boot instance, or composed on the spot).
-  const capabilityRegistry =
-    registry ??
-    composeDorkOsCapabilityRegistry({
-      logger,
-      operatorDeps: deps,
-      ...(marketplaceDeps && { marketplaceDeps }),
-    });
-  // One resolver for both halves of the tool surface, so the session's identity is
-  // looked up once and the two paths cannot disagree about who is calling.
-  const resolveContext = createInSessionContextResolver(identity);
-  // Read canonical session/cwd per call so resumable capabilities stay bound
-  // to the invoking session after SDK rekey. Both tool halves share identity;
-  // caller arguments never select these values.
-  const resolveCapabilityContext = async (capabilityId: string, signal?: AbortSignal) => {
-    // The same facts the launch built this session's tool list for (member-checks §7.4).
-    const invocation = {
-      ...inSessionCallerFacts(await resolveContext(), session, sessionId),
-      ...(session?.cwd ? { cwd: session.cwd } : {}),
-      // Every id the chat's turn levels may be kept under, read live, for the tasks tools (C9a).
-      turnSessionIds: [session?.sdkSessionId, sessionId].filter((id): id is string => !!id),
-      // Read live: an unasked read leaves out words a stranger may have chosen (DOR-4601).
-      ...(turnNarrowsReads(session) ? { narrowedReads: true as const } : {}),
-      // Read live and frozen for this call: whether the chat is at Full and whether a ceiling
-      // holds the turn, so create_extension approves only what an agent at Full may (S2, C9b).
-      ...(session ? { sessionTurnFacts: sessionTurnFactsOf(session) } : {}),
-      ...(signal ? { signal } : {}),
-    };
-    const connectorTurn = session?.connectorTurn;
-    if (!connectorTurn) return invocation;
-    if (connectorTurn.isConnectorCapabilityId(capabilityId) || requiresDocPrincipal(capabilityId)) {
-      signal?.throwIfAborted();
-      const serverPrincipal = await connectorTurn.resolvePrincipal();
-      signal?.throwIfAborted();
-      return { ...invocation, serverPrincipal };
-    }
-    // `control_ui` records this agent as the opener of a session document it
-    // opens, from the verified turn and never from its arguments. Optional: a
-    // turn that cannot resolve one still drives the window, with no opener.
-    if (bindsOpenerWhenAvailable(capabilityId)) {
-      const serverPrincipal = await connectorTurn.resolvePrincipal().catch((err: unknown) => {
-        logger.debug('[mcp-tools] control_ui runs without an opener: no turn principal', {
-          error: err instanceof Error ? err.message : String(err),
-        });
-        return undefined;
-      });
-      signal?.throwIfAborted();
-      return serverPrincipal ? { ...invocation, serverPrincipal } : invocation;
-    }
-    // `connector_recommend` reads the caller's own granted connections to say
-    // what is already connected; without the principal it leaves that out.
-    if (!connectorTools || !readsCallerConnections(capabilityId)) return invocation;
-    const serverPrincipal = await connectorTurn.resolvePrincipal().catch(() => undefined);
-    return serverPrincipal ? { ...invocation, serverPrincipal } : invocation;
+function liveFactsOf(
+  session: InSessionToolSession | undefined,
+  sessionId: string | undefined
+): InSessionLiveFacts {
+  return {
+    ...(session?.cwd ? { cwd: session.cwd } : {}),
+    // Every id the chat's turn levels may be kept under, read live, for the tasks tools (C9a).
+    turnSessionIds: [session?.sdkSessionId, sessionId].filter((id): id is string => !!id),
+    // Read live: an unasked read leaves out words a stranger may have chosen (DOR-4601).
+    ...(turnNarrowsReads(session) ? { narrowedReads: true as const } : {}),
+    // Read live and frozen for this call: whether the chat is at Full and whether a ceiling
+    // holds the turn, so create_extension approves only what an agent at Full may (S2, C9b).
+    ...(session ? { sessionTurnFacts: sessionTurnFactsOf(session) } : {}),
   };
-  // The in-session hold seam (DOR-939): only with BOTH a live session (an event
-  // queue to render the inline card into) and the approval primitive can a fresh
-  // destructive call hold inline and resume. Absent either — the introspection
-  // stub, a hermetic test — capabilities keep the token/poll flow untouched.
-  //
-  // An unattended turn (a scheduled run, a chat binding, a connector event)
-  // keeps the seam but never holds: `unattended` is read per call, because one
-  // warm session serves turns of both kinds (spec `agent-permissions` D6).
-  const hold =
-    session && deps.approvals
-      ? {
-          session,
-          approvals: deps.approvals,
-          unattended: () => session.unattendedApprovals === true,
-        }
-      : undefined;
-  // Every DorkOS tool on this server is a capability (C9b).
-  const alwaysLoaded = alwaysLoadedFor(deps, identity);
+}
+
+/**
+ * Register a tool set on an in-process server: each tool with its full input
+ * object, its hints, and the loading metadata the SDK encodes for it, answered
+ * by the set's own `call`.
+ *
+ * @param server - The real `McpServer` `createSdkMcpServer` built.
+ * @param set - The tools to list and how a call runs.
+ * @param alwaysLoaded - The tools that ride the turn-1 prompt (see `tool-exposure.ts`).
+ * @returns Each registered tool as the tool-surface digest reads it.
+ */
+export function registerInSessionTools(
+  server: McpServer,
+  set: InSessionToolSet,
+  alwaysLoaded: ReadonlySet<string> = ALWAYS_LOADED_TOOLS
+): ToolSurfaceEntry[] {
+  const registered: ToolSurfaceEntry[] = [];
+  for (const listed of set.tools) {
+    // Let the SDK encode its own loading metadata; this descriptor is never
+    // registered. The full object, not its raw shape, crosses registration.
+    const exposure = tool(listed.name, listed.description, {}, async () => ({ content: [] }), {
+      ...(alwaysLoaded.has(listed.name) ? { alwaysLoad: true } : {}),
+      ...(listed.searchHint ? { searchHint: listed.searchHint } : {}),
+    });
+    server.registerTool(
+      listed.name,
+      {
+        description: listed.description,
+        inputSchema: listed.inputSchema,
+        ...(listed.annotations ? { annotations: listed.annotations } : {}),
+        ...(exposure._meta ? { _meta: exposure._meta } : {}),
+      },
+      async (args: Record<string, unknown>, extra?: { signal?: AbortSignal }) =>
+        set.call(listed.name, args, extra?.signal)
+    );
+    registered.push({
+      name: listed.name,
+      description: listed.description,
+      inputSchema: listed.inputSchema,
+    });
+  }
+  return registered;
+}
+
+/**
+ * Create the `dorkos` MCP server for one SDK query.
+ *
+ * Called per query (via the runtime's `mcpServerFactory`) so each query gets a
+ * fresh server instance. The tools, their calls and the `dorkos://` resources
+ * come from `reach`, which startup composes; this adds Claude Code's live facts
+ * of the calling chat to every call, hides the home skill tool (Claude Code
+ * loads skills itself), decides which tools load eagerly, and records the
+ * tool-surface digest against the instance.
+ *
+ * @param reach - DorkOS's tools for this server, handed in by startup.
+ * @param launch - The session, identity and list decisions the launch made.
+ */
+export function createDorkOsToolServer(reach: InSessionToolReach, launch: InSessionToolLaunch) {
+  const tools = reach({
+    ...launch,
+    hiddenToolNames: new Set([...launch.hiddenToolNames, HOME_SKILL_TOOL_NAME]),
+    liveFacts: () => liveFactsOf(launch.session, launch.sessionId),
+  });
   const server = createSdkMcpServer({
     // Not a label: Claude Code qualifies every tool on this server as
     // `mcp__<name>__<tool>`, so this string is half of what the model must type
@@ -233,50 +161,17 @@ export function createDorkOsToolServer(
     timeout: DORKOS_MCP_TOOL_TIMEOUT_MS,
     tools: [],
   });
-
-  const ordinaryEntries = registerClaudeCapabilityTools(
-    server.instance,
-    capabilityRegistry,
-    'in-session',
-    resolveCapabilityContext,
-    hold,
-    alwaysLoaded,
-    new Set([...hiddenToolNames, HOME_SKILL_TOOL_NAME])
-  );
-
-  // Listed on a launch's session-long answer, not on whether THIS build sees a
-  // turn's connector context: a process warmed for a staged note is built with
-  // none, and the turn after it with one, and the two must list the same
-  // tools. Each call still resolves the turn's context when it runs.
-  const connectorEntries = connectorTools
-    ? registerClaudeConnectorCapabilityTools(
-        server.instance,
-        capabilityRegistry,
-        resolveCapabilityContext,
-        hold
-      )
-    : [];
-
+  // Which tools ride the turn-1 prompt (DOR-1337 / F8). The rule lives in
+  // `loadsAgentToAgentTools` because `context-builder.ts` reads the same one to
+  // decide whether to TELL the agent they are loaded, and the two must not drift.
+  const alwaysLoaded = alwaysLoadedToolsFor(loadsAgentToAgentTools(tools.registeredAgent));
   // What a fresh launch of this server would list, recorded against this
   // instance so the launch fingerprint's `toolSurface` pin can tell a warm
   // process that lists something else to relaunch before its next turn
   // (DOR-2685, `tool-surface.ts`). Nothing new reaches the CLI.
-  recordToolSurface(server.instance, [...ordinaryEntries, ...connectorEntries]);
-
-  // The read-only `dorkos://` resources: the same registration the external
-  // `/mcp` server performs, scoped to THIS session's project rather than the
-  // server's default. `createSdkMcpServer` hands back a real `McpServer` that it
-  // has not connected yet, so resources can be registered on it here.
-  registerDorkOsResources(
-    server.instance,
-    deps,
-    capabilityRegistry,
-    session?.cwd ?? deps.defaultCwd,
-    // The agent resources leave out what this session's agent may not read (DOR-5300).
-    readerOfHome(identity),
-    // The context a `list_capabilities` call here would carry (member-checks §7.4).
-    () => resolveCapabilityContext('capabilities.list')
-  );
-
+  recordToolSurface(server.instance, registerInSessionTools(server.instance, tools, alwaysLoaded));
+  // `createSdkMcpServer` hands back a real `McpServer` that it has not connected
+  // yet, so resources can be registered on it here.
+  tools.registerResources(server.instance);
   return server;
 }

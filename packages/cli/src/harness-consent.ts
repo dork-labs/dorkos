@@ -167,6 +167,18 @@ export function formatWithheldBlock(withheld: WithheldHooks, dorkHome: string): 
     ];
   }
 
+  // On Full, no yes could make these run, so no `--allow-hooks` re-run is offered (DOR-3448).
+  if (withheld.unpinnable) {
+    return [
+      '',
+      `Withheld: hooks from "${request.packageName}" were not installed`,
+      ...commands,
+      "  These can't be allowed, because DorkOS can't check what they run.",
+      '  To run them, install the package through DorkOS, or link its folder:',
+      '  dorkos marketplace link <folder>',
+    ];
+  }
+
   return [
     '',
     `Withheld: hooks from "${request.packageName}" were not installed`,

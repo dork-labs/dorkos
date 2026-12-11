@@ -21,10 +21,10 @@
   ],
   "workflows": [
     {
-      "ruleset_name": "DorkOS security gate from main",
+      "ruleset_name": "DorkOS openapi-fresh from main",
       "repository": "dork-labs/dorkos",
       "repository_id": 1155842647,
-      "path": ".github/workflows/security-gate.yml",
+      "path": ".github/workflows/docs-openapi-check.yml",
       "ref": "refs/heads/main",
       "bypass_actors": [],
       "enforced": false

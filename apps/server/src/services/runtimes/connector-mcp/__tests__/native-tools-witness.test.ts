@@ -24,7 +24,7 @@ import {
 } from '../../../core/tool-names/tool-names.js';
 import { testHome } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { buildCodexAgentContext } from '../../codex/agent-context.js';
-import { createDorkOsToolServer } from '../../claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../startup/agent-tool-reach/in-session-tools.js';
 import { resolveCodexLaunchTools } from '../../codex/mcp-server-config.js';
 import { buildLoadOverrides } from '../../codex/policy/load-overrides.js';
 import { assembleDoeHost } from '../../doe/tools.js';
@@ -184,7 +184,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
     const fixture = await nativeToolsWitness('claude-code');
     const client = new Client(CLIENT_ID);
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const server = createDorkOsToolServer(
+    const server = composeDorkOsToolServer(
       {
         dorkHome: fixture.home,
         defaultCwd: fixture.home,

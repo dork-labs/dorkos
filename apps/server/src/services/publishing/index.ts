@@ -1,0 +1,54 @@
+/**
+ * Published pages, the app's half (spec `publish-and-share` §4.1, §8, step
+ * PS5): the `page.*` capabilities, the DorkOS Publish key setting, and the
+ * contract client they share. Space side: the copy itself is made on the
+ * computer side, through the one port (`copy-port.ts`), which boot wires.
+ *
+ * @module services/publishing
+ */
+import type { CapabilityDomain } from '../core/capabilities/capability-definition.js';
+import {
+  pageGetCapability,
+  pageListCapability,
+  pagePreviewCapability,
+} from './page-read-capabilities.js';
+import {
+  pagePublishCapability,
+  pageTakeDownCapability,
+  pageUpdateCapability,
+} from './page-write-capabilities.js';
+import {
+  publishingClearKeyCapability,
+  publishingKeyStatusCapability,
+  publishingSetKeyCapability,
+} from './publishing-key-capabilities.js';
+import { publishingDepsOf } from './publishing-deps.js';
+
+export type { PublishingDeps } from './publishing-deps.js';
+export { createPageRecordStore } from './page-records.js';
+export { createPublishingKeyStore } from './publishing-key.js';
+
+/** The page capabilities (§8.1). */
+export const pageDomain: CapabilityDomain = {
+  name: 'page',
+  assertDeps: publishingDepsOf,
+  capabilities: [
+    pagePreviewCapability,
+    pagePublishCapability,
+    pageUpdateCapability,
+    pageListCapability,
+    pageGetCapability,
+    pageTakeDownCapability,
+  ],
+};
+
+/** The DorkOS Publish key setting, a person's alone (§13). */
+export const publishingDomain: CapabilityDomain = {
+  name: 'publishing',
+  assertDeps: publishingDepsOf,
+  capabilities: [
+    publishingKeyStatusCapability,
+    publishingSetKeyCapability,
+    publishingClearKeyCapability,
+  ],
+};

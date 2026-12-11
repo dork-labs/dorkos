@@ -317,7 +317,7 @@ the smoke at a binary other than the pinned one.
 
 Originally probed 2026-08-15 against `@openai/codex-sdk@0.147.0` and the system
 `codex-cli 0.145.0`
-(`/Users/doriancollier/.local/bin/codex`). Both capability flags stay `false`: the SDK
+(`~/.local/bin/codex`). Both capability flags stay `false`: the SDK
 exposes **no primitive to hand a message to a running turn**, so there is nothing to steer
 into or stage onto mid-turn. AC6 asks for a probe rather than a declaration; here is what
 was run. Rechecked 2026-09-08 against the then-current SDK and bundled CLI `0.153.4`; the

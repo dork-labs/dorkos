@@ -40,7 +40,7 @@ import { CapabilityGateRefusal } from './tier-enforcement.js';
 import { assertCallerProofs } from './trusted-caller.js';
 import { personReadsPastArea } from './context/person-read.js';
 import { callerBarContext } from './context/owner-authority.js';
-import { surfaceContext } from './context/surface.js';
+import { agentScope, surfaceContext } from './context/surface.js';
 import { notify } from './context/notify-observer.js';
 import { connectorGateFacts, resolveCallPermission } from './permission-enforcement.js';
 import { principalTurnOf } from './marked-turn-holds.js';
@@ -332,9 +332,12 @@ export function composeRegistry(
   ): MemberGateVerdict | null =>
     memberGateRuns()
       ? memberGate(capability, parsed, capabilityCaller(supplied), space, (line) =>
-          runAsAgent(supplied.identity, supplied.sessionId, () => recordAudit(line), {
-            inSession: supplied.mcpServer === 'in-session',
-          })
+          runAsAgent(
+            supplied.identity,
+            supplied.sessionId,
+            () => recordAudit(line),
+            agentScope(supplied, capability)
+          )
         )
       : null;
   const byId = new Map<string, CapabilityDefinition>();
@@ -781,7 +784,7 @@ export function composeRegistry(
           invocationContext.identity,
           supplied.sessionId,
           () => capability.invoke(deps, parsed, invocationContext),
-          { inSession: supplied.mcpServer === 'in-session' }
+          agentScope(supplied, capability)
         );
         rememberPackageReview?.(result, invocationContext.approval);
         if (byAgent) markAfterDorkosTool(capability.id, invocationContext, result);

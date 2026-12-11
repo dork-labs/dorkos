@@ -81,11 +81,8 @@ import { z } from 'zod';
 import type { HookDecisions } from './hook-consent.js';
 import type { ProvenInstall } from './dorkos-installed.js';
 import { readGlobalSharingFromDisk } from './global-scope.js';
-import {
-  planWithConsent,
-  type WithheldHooks,
-  type WithheldReason,
-} from './project-with-consent.js';
+import { planWithConsent, type WithheldHooks } from './project-with-consent.js';
+import { withheldReason, withheldSentence } from './withheld-sentence.js';
 
 /**
  * The engine's artifact kinds, mapped onto the response's.
@@ -166,21 +163,6 @@ const HARNESS_OWNED_SKILL_ROOTS: ReadonlySet<string> = new Set<string>([
  * the same string.
  */
 const SEP = '\u0000';
-
-/**
- * What the page says about a package whose hooks are held back, by reason.
- *
- * The commands themselves are deliberately absent — see
- * {@link HarnessPendingApproval}. `satisfies Record<WithheldReason, …>` so a
- * fourth reason cannot be added to the seam without a sentence for it.
- */
-const WITHHELD_SENTENCE = {
-  unasked: (pkg: string) => `${pkg} wants to run commands. Approve it to share its hooks.`,
-  refused: (pkg: string) =>
-    `You turned down ${pkg}'s commands. dorkos harness hooks --revoke ${pkg} undoes that.`,
-  'unreadable-config': () =>
-    "DorkOS couldn't read your settings, so nothing was installed on a guess.",
-} satisfies Record<WithheldReason, (pkg: string) => string>;
 
 /** What {@link buildHarnessStatus} needs to answer. */
 export interface BuildHarnessStatusOptions {
@@ -614,7 +596,7 @@ function pendingApprovalEntry(withheld: WithheldHooks): HarnessPendingApproval {
     packageName: withheld.request.packageName,
     events: [...new Set(withheld.request.hooks.map((h) => h.event))].sort(),
     commandCount: withheld.request.hooks.length,
-    reason: withheld.reason,
+    reason: withheldReason(withheld),
     ...(withheld.unreadable === undefined ? {} : { detail: withheld.unreadable }),
   };
 }
@@ -1108,13 +1090,10 @@ function buildRows(input: {
     // move a file" still outranks "a person has to decide". Delete them the day
     // that becomes impossible rather than leaving them to rot.
     const row = rows.get(key) ?? draft;
-    const reason = WITHHELD_SENTENCE[held.reason](held.request.packageName);
+    const reason = withheldSentence(held);
     for (const harness of enabled) {
       if (row.cells.get(harness)?.state === 'conflict') continue;
-      row.cells.set(harness, {
-        state: 'pending-approval',
-        reason: held.unreadable === undefined ? reason : `${reason} ${held.unreadable}`,
-      });
+      row.cells.set(harness, { state: 'pending-approval', reason });
     }
     rows.set(key, row);
   }

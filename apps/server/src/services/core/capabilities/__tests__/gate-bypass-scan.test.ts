@@ -133,7 +133,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'startup/steps/late-routes.ts':
         'the profile route setter, behind the profile route (logConfigWrite: "the profile route"). Moved out of index.ts unchanged',
       'routes/telemetry-card.ts':
-        'writes only telemetry.channelNotice, the record that the first-run sharing card rendered (ADR 261122-133041), behind refusedNotAPerson and isOwnOriginJsonWrite, and only what channelNoticeAfterCard decides; it answers for nobody and nothing sends on it while the switch is off (logConfigWrite: "the first-run card")',
+        'writes only telemetry.channelNotice, the record that the first-run sharing card rendered (ADR 261122-133041), behind refusedNotAPerson and isOwnOriginJsonWrite, and only what channelNoticeAfterCard decides, and only with the computer owner\'s session or the desktop card key; a record never beats a stored answer or a kill switch, and stands in for an answer only on an `inform` build (logConfigWrite: "the first-run card")',
       'startup/steps/search-relay-mesh.ts':
         "the boot-time permission upgrade sweep's settings write (spec `agent-permissions` D13), merged onto the stored `permissions` section so a field the sweep does not know is kept. Moved out of index.ts unchanged",
       'startup/marketplace.ts':
@@ -145,7 +145,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/remote-access.ts':
         '`POST /api/remote-access/mode` with `off` writes `tunnel.enabled: false`, exactly as `DELETE /api/tunnel` does, and only after the cookie, trusted-caller and local-caller bars; it only ever narrows (logConfigWrite: "turning remote access off")',
       'services/core/lan-access/index.ts':
-        '`writeLanAccessSetting`, the one writer of `server.lanAccess` (DOR-2930), operator-only. Two callers: `POST /api/lan-access`, which runs the cookie bar, the trusted-caller bar, the environment bar and `canExpose` before writing `true` and no bar for `false` (it only narrows, as `DELETE /api/tunnel`); and the controller, which only ever writes `false` when login is off. logConfigWrite: "Wi-Fi access"',
+        '`writeLanAccessSetting`, the one writer of `server.lanAccess` (DOR-2930), operator-only. Two callers: `POST /api/lan-access`, which runs the cookie bar, the trusted-caller bar, the environment bar and `canExpose` before writing `true` and no bar for `false` (it only narrows, as `DELETE /api/tunnel`); and the controller, which only ever writes `false` when login is off. logConfigWrite: "Network access"',
       'routes/runtimes-doe-setup.ts':
         'PUT /api/runtimes/doe/inference writes only the fixed DorkOS inference metadata leaf after the loopback and refuseUnlessAccountOwner bars: identified agents and approval-token requesters are refused in every posture; under login an install-owner cookie is required. logConfigWrite records the before/after runtimes section as the DorkOS model setup. Moved with its routes from services/runtimes/connect/doe-setup-router.ts when they left Express (DOR-2802); the bars run on the request facts the Hono chain resolved, the same ones the Express pair carried',
       'services/core/agent-creator.ts':
@@ -717,7 +717,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/remote-access.ts':
         'a person starting DorkOS remote access setup or choosing a remote access mode on this computer (DOR-2086). Gated: the cookie bar under login, then this one, then `isLocalCaller` (a phone over a tunnel or managed access is not at this computer), then `canExpose` for anything managed. `POST /withdraw` runs the cookie, trusted-caller and local-caller bars but never `canExpose`, so it works with login or Cloud down; `POST /closures` runs no bar on purpose: it only narrows',
       'routes/lan-access.ts':
-        'a person turning on "Let devices on my Wi-Fi in", which opens this computer to its network and writes `server.lanAccess` (DOR-2930). Gated like `routes/tunnel.ts`: the cookie bar under login, then this one, because `server.lanAccess` IS operator-only and this route writes it around the door that enforces that, then the environment bar and `canExpose`. Turning it off runs no bar: it only narrows',
+        'a person turning on "Let devices on my network in", which opens this computer to its network and writes `server.lanAccess` (DOR-2930). Gated like `routes/tunnel.ts`: the cookie bar under login, then this one, because `server.lanAccess` IS operator-only and this route writes it around the door that enforces that, then the environment bar and `canExpose`. Turning it off runs no bar: it only narrows',
       'services/core/capabilities/trusted-caller.ts': 'the definition itself',
     },
   },
@@ -772,7 +772,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'services/tasks/agent-mode/agent-mode-undo.ts':
         "a person's Undo of a mode an agent set (DOR-3703): reached only through `routes/task-mode-undo.ts`, which refuses any caller that does not clear the agent bar, and it only writes back the mode the agent's own recorded change replaced, while the task still runs at the agent's mode. The same path undoes an agent's change the person could not be told about (condition 4), and parks the task when even that fails: it only takes power away",
       'services/tasks/agent-mode/file-cap/file-cap-person.ts':
-        "a person's Approve file on a capped SKILL file (DOR-3703, M4): reached only through `routes/task-file-approve.ts`, which refuses any caller that does not clear the agent bar and refuses Wi-Fi, and it writes only `prompt`, set to the exact file body whose hash the person's diff showed: never a mode or a status",
+        "a person's Approve file on a capped SKILL file (DOR-3703, M4): reached only through `routes/task-file-approve.ts`, which refuses any caller that does not clear the agent bar and refuses the network, and it writes only `prompt`, set to the exact file body whose hash the person's diff showed: never a mode or a status",
       'services/tasks/agent-tools/task-tool-file-cap.ts':
         "the task's own agent lifting its file cap (DOR-3703, M4): runs only after `mayAttestFile` passes every same-agent condition (own agent and proposer, a home-vouched chat, an unmarked turn, not a scheduled run), and it writes only `prompt`, set to the body it just attested from the same read its diff came from (M-D): never a mode or a status",
       'services/tasks/agent-tools/task-tool-mode.ts':
@@ -789,7 +789,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'setPreset(',
     allowed: {
       'routes/permissions.ts':
-        "`PUT /api/permissions/preset`: a raise waits for the owner to confirm it's them, judged by effect and refused (409) if permissions changed meanwhile (DOR-4355); Wi-Fi refuses a raise",
+        "`PUT /api/permissions/preset`: a raise waits for the owner to confirm it's them, judged by effect and refused (409) if permissions changed meanwhile (DOR-4355); a raise from the network is refused",
       'services/core/permissions/permission-service.ts': 'the definition itself',
     },
   },
@@ -798,7 +798,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'setDefaults(',
     allowed: {
       'routes/permissions.ts':
-        "`PATCH /api/permissions/defaults`: a raise waits for the owner to confirm it's them (DOR-4355); Wi-Fi refuses a raise",
+        "`PATCH /api/permissions/defaults`: a raise waits for the owner to confirm it's them (DOR-4355); a raise from the network is refused",
       'services/core/permissions/permission-capabilities.ts':
         "an agent's own permission change, decided by the tool gate as a card a person answers",
       'services/core/permissions/permission-service.ts': 'the definition itself',
@@ -809,7 +809,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'setAgent(',
     allowed: {
       'routes/permissions.ts':
-        "`PATCH /api/agents/:agentId/permissions`: a raise waits for the owner to confirm it's them (DOR-4355); Wi-Fi refuses a raise",
+        "`PATCH /api/agents/:agentId/permissions`: a raise waits for the owner to confirm it's them (DOR-4355); a raise from the network is refused",
       'routes/approvals.ts':
         'Always allow on a card writes the standing rule; that answer is held in DOR-3648 (remote approval step-up), which merges first or in the same release',
       'services/core/permissions/permission-capabilities.ts':

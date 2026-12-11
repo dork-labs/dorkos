@@ -12,8 +12,8 @@
  * and security-review-initialize.yml are the pattern), or `pull_request` itself.
  * Both run the default branch's copy or the PR's, and both still start.
  *
- * The files below still name the event, each with its reason, so a new one
- * cannot hide among them.
+ * A file that must still name the event goes in EXEMPT with its reason and an
+ * end date, so it cannot hide. None does since Dec 9.
  */
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -27,18 +27,7 @@ const REPO = path.resolve(import.meta.dirname, '..', '..', '..', '..');
  * date is a deadline for the fast-follow that removes the file, never a switch
  * to push back without a reason.
  */
-const EXEMPT: Record<string, { reason: string; expires: string }> = {
-  '.github/workflows/required-workflows-on-label.yml': {
-    reason:
-      'never starts; required-workflows-on-label-pr.yml does its work on pull_request (ledger 261206-020000); deleted in the fast-follow',
-    expires: '2026-12-11',
-  },
-  '.github/workflows/dependabot-lockfile-repair.yml': {
-    reason:
-      'never starts; Dependabot lockfiles are repaired by hand until a fast-follow moves it off this event',
-    expires: '2026-12-11',
-  },
-};
+const EXEMPT: Record<string, { reason: string; expires: string }> = {};
 
 const workflows = loadWorkflows(REPO, '.github/workflows', (file, message) => {
   throw new Error(`${file}: ${message}`);

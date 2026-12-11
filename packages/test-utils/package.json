@@ -33,6 +33,7 @@
     "./runtime-capability-matrix": "./src/runtime-capability-matrix.ts",
     "./soft-authenticator": "./src/soft-authenticator.ts",
     "./supertest": "./src/supertest.ts",
+    "./turn-usage-conformance": "./src/turn-usage-conformance.ts",
     "./wire-conformance": "./src/wire-conformance.ts"
   },
   "scripts": {

@@ -49,7 +49,7 @@ import { PERSON_ONLY_CODE, PERSON_ONLY_MESSAGE } from '@dorkos/shared/capabiliti
 import type { ConnectorOwnerAuthority } from '../../connections-lease/index.js';
 import type { CapabilityDefinition, CapabilityDeps } from '../capability-definition.js';
 import { CapabilityToolError } from '../mcp-envelope.js';
-import type { CallerChatFacts } from './caller-chat.js';
+import { agentShellOf, type AgentShellFacts } from './agent-shell-bar.js';
 import { chatTurnOf, type ChatTurn } from './chat-turn-bar.js';
 import { assertProgramCaller } from './program-bar.js';
 
@@ -150,12 +150,13 @@ export interface CallerBarContext {
  * @throws CapabilityToolError `PERSON_ONLY` when the capability declares a
  *   person's bar and the call carries no genuine proof for it, and
  *   `CHAT_TOKEN_REQUIRED` behind the `chat-turn` bar for a call that is not a
- *   chat's own live turn, and `PROGRAM_KEY_REQUIRED` behind the `program` bar
+ *   chat's own live turn (and behind `agent-shell`, also `CALL_ENDED` for a turn that ended),
+ *   and `PROGRAM_KEY_REQUIRED` behind the `program` bar
  *   for a call whose caller is not a program.
  */
 export async function callerBarContext(
   capability: Pick<CapabilityDefinition, 'surfaces'>,
-  supplied: CallerChatFacts & {
+  supplied: AgentShellFacts & {
     readonly accountDecision?: unknown;
     readonly personBar?: unknown;
     readonly callerPass?: unknown;
@@ -165,6 +166,7 @@ export async function callerBarContext(
   const bar = capability.surfaces.http?.callerBar;
   if (bar === undefined) return {};
   if (bar === 'chat-turn') return { chatTurn: await chatTurnOf(deps, supplied) };
+  if (bar === 'agent-shell') return { chatTurn: await agentShellOf(deps, supplied) };
   if (bar === 'program') {
     assertProgramCaller(supplied);
     return {};

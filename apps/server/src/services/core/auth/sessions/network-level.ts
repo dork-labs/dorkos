@@ -27,6 +27,8 @@
  *   encrypted connection;
  * - **the host itself**, including its private prepared-chat controls.
  * - **MCP tokens and app keys**, plus **signing out everywhere**.
+ * - **Publishing pages** and the DorkOS Publish key, which put this computer's
+ *   files on the web and hold the account's credential.
  *
  * A few connection writes that only take power away pass the list on to
  * their route, which keeps them to the owner's own sign-in
@@ -97,6 +99,7 @@ export type NetworkRefusedSurface =
   | 'a2a'
   | 'front-door'
   | 'host'
+  | 'publishing'
   | 'sign-out-all'
   | 'spending'
   | 'work-queue';
@@ -347,6 +350,16 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     reason: `Change sign-ins and keys ${ON_THE_COMPUTER}`,
   },
   {
+    // Publishing puts a copy of this computer's files on the web with the account's
+    // DorkOS Publish key (DOR-4841): a preview, a publish and a new version, and the
+    // key set or removed, happen where the owner is. A take-down only takes a page
+    // off the web, so it follows the usual rule (Security, PS5 item 3).
+    surface: 'publishing',
+    methods: 'writes',
+    pattern: /^\/api\/(?:(?:page-previews|publishing-key)(?:\/|$)|pages(?:\/[^/]+\/versions)?$)/,
+    reason: `Publish pages and change the DorkOS Publish key ${ON_THE_COMPUTER}`,
+  },
+  {
     // A promise's due beat runs at the agent's own level (DOR-3037).
     surface: 'host',
     methods: 'writes',
@@ -387,6 +400,15 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     methods: 'writes',
     pattern: /^\/api\/community-connections\/[^/]+\/teammate-spend$/,
     reason: `Change spending limits ${ON_THE_COMPUTER}`,
+  },
+  {
+    // A command in an agent's own shell reaches the chat's connected apps (DOR-5645). The
+    // `agent-shell` bar already refuses anything not from this computer; this row keeps the
+    // network level saying so too, on every method.
+    surface: 'front-door',
+    methods: 'all',
+    pattern: /^\/api\/shell(?:\/|$)/,
+    reason: `Agents use their connected apps from their shell only ${ON_THE_COMPUTER}`,
   },
 ];
 

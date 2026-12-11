@@ -32,6 +32,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.pause_connection': 'account-decision',
   // Which agents change an app without asking (DOR-5645): the person's yes, never an agent's.
   'connectors.list_agent_allowances': 'account-decision',
+  'connectors.list_allowance_teams': 'account-decision',
   'connectors.allow_agent_writes': 'account-decision',
   'connectors.stop_agent_allowance': 'account-decision',
   // The A1 train's account bucket (DOR-4978): behind the account-decision bar, as by hand.
@@ -58,10 +59,18 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'telemetry.set_built_in_destination': 'person',
   'telemetry.test_destination': 'person',
   'telemetry.update_destination': 'person',
+  // The DorkOS Publish key, a credential only a person sets (spec publish-and-share §13).
+  'publishing.key_status': 'person',
+  'publishing.set_key': 'person',
+  'publishing.clear_key': 'person',
   'space-computers.rename': 'person',
   'chat.view_received_message': 'chat-turn',
   'directory.create': 'person',
   'work-claims.create_program_claim': 'program',
   'work-claims.delete_program_claim': 'program',
   'work-claims.list_program_claims': 'program',
+  // The only three capabilities behind the agent-shell bar (DOR-5645).
+  'connectors.shell_list_granted_operations': 'agent-shell',
+  'connectors.shell_execute_read': 'agent-shell',
+  'connectors.shell_execute_write': 'agent-shell',
 };

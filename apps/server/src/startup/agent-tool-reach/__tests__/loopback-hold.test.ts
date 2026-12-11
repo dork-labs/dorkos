@@ -8,10 +8,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { ApprovalService, hashApprovalInput } from '../../../services/core/approvals/index.js';
-import {
-  awaitCapabilityApproval,
-  CAPABILITY_APPROVAL_HOLD_CAP_MS,
-} from '../../../services/core/capabilities/capability-approval-hold.js';
+import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '@dorkos/shared/constants';
+import { awaitCapabilityApproval } from '../../../services/core/capabilities/capability-approval-hold.js';
 import type {
   RuntimeToolCaller,
   RuntimeToolTurnFacts,

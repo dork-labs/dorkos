@@ -50,6 +50,7 @@ import { sharesApprovedOrigin, type ExtensionApprovals } from '../extension-load
 import { isPathWithin } from './approval-heir.js';
 import { writePinMoves } from './pin-moves.js';
 import { logger } from '../../../lib/logger.js';
+import { waitForExtensions } from '../boot/extension-readiness.js';
 
 /** The fixed audit line a pin moved by an approved update leaves. */
 export const PIN_MOVED_BY_UPDATE_SUMMARY = 'pin moved by an approved update';
@@ -213,6 +214,10 @@ export function createUpdateApprovals(
 ): UpdateApprovalsPort {
   const nothing: LandedCarry = { moved: 0, revert: async () => undefined };
   return {
+    // The copies come from the first scan, which runs behind the open port.
+    ready: async () => {
+      await waitForExtensions(manager);
+    },
     plan: (installRoot, priorDigest, ids) =>
       plannedApprovals({
         installRoot,

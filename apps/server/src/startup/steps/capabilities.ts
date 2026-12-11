@@ -38,6 +38,8 @@ import { bindMovedToolTiers } from '../../services/runtimes/claude-code/messagin
 import { bindDorkosToolNames } from '../../services/record/audit/record-tool-use.js';
 import { initCapabilityTierGate } from '../../services/core/capabilities/index.js';
 import { onTrustStopChange } from '../../services/core/operator/config-write.js';
+import { onAgentChatsRunning } from '../../services/core/operator/agent-chats/max-agent-chats.js';
+import { agentLaunchSlotsInUse } from '../../services/session/launch/launch-cap.js';
 import {
   recordPermissionChange,
   agentRequestWriter,
@@ -51,6 +53,7 @@ import { agentScopedPrincipals } from '../agent-tool-reach/agent-scoped-principa
 import { nativeToolTurns } from '../agent-tool-reach/native-tool-turns.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
 import { wireAllowanceGate } from './capability-wiring/allowance-gate.js';
+import { recordLinearQuery } from './capability-wiring/linear-query-audit.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
 import {
   connectorRuntimeConsumer,
@@ -81,6 +84,7 @@ import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
 import type { ServerRefs } from '../server-refs.js';
 import { globalMcpPersonDepsFor } from '../../services/mesh/global-mcp/global-mcp-person-capabilities.js';
 import { telemetryDestinationDepsFor } from './capability-wiring/telemetry-destination-deps.js';
+import { publishingDepsFor } from './capability-wiring/publishing-deps.js';
 import type { StartTelemetryExtensionsAndRuntimesResult } from './telemetry-extensions-runtimes.js';
 import { wirePrograms } from '../programs.js';
 import {
@@ -113,6 +117,7 @@ export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
   connectorRegistry: WireCoreStoresResult['connectorRegistry'];
   connectorOperatorQueries: WireConnectorServicesResult['connectorOperatorQueries'];
   connectorAuthorization: WireConnectorServicesResult['connectorAuthorization'];
+  linearQueryAuthorization: WireConnectorServicesResult['linearQueryAuthorization'];
   connectorBroker: WireDocDeliveryResult['connectorBroker'];
   connectorAccess: WireDocDeliveryResult['connectorAccess'];
   connectorHolds: WireDocDeliveryResult['connectorHolds'];
@@ -160,6 +165,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
     connectorRegistry,
     connectorOperatorQueries,
     connectorAuthorization,
+    linearQueryAuthorization,
     connectorBroker,
     connectorAccess,
     connectorHolds,
@@ -255,6 +261,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       connectorExecutionDeps: {
         authorization: connectorAuthorization,
         broker: connectorBroker,
+        // The shell's checked Linear query (DOR-5645).
+        linearQuery: { authorization: linearQueryAuthorization, audit: recordLinearQuery },
         access: connectorAccess,
         ...(refs.connectorAgentRequests && { requests: refs.connectorAgentRequests }),
         holds: connectorHolds,
@@ -275,16 +283,17 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
       // Where usage data goes, on `/api/telemetry-destinations` (DOR-5000).
       ...telemetryDestinationDepsFor(telemetryDestinations),
+      ...publishingDepsFor(() => refs.meshCore), // published pages (publish-and-share §8)
       // The owner's programs (DOR-5313); building them sweeps and says the carried-over notice.
       // A revoke ends the program's claims at once (DOR-5463). The same hook, through the real
       // `program.revoke` and `wirePrograms`: `conversations/claims/__tests__/program-claim-doors.test.ts`.
       ...wirePrograms(db, { onRevoked: (keyId) => programClaims.service.endForKey(keyId) }),
-      // The owner's connection doors, behind the account-decision bar (DOR-4978): the
-      // same services the hand routes hold.
+      // The owner's doors (DOR-4978) on the hand routes' services; teams read as allowances do.
       connectionOwnerDeps: connectionOwnerDepsFor(
         built,
         refs.connectorAgentRequests,
-        managedCloudRefusalCode
+        managedCloudRefusalCode,
+        { authorization: connectorAuthorization, broker: connectorBroker, db }
       ),
       // The owner's access doors and the app keys, on the hand routes' instances (DOR-4978).
       connectionAccessDeps: built.connectionAccessDeps,
@@ -432,6 +441,9 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
           : personWriter('local-trust'),
     });
   });
+  // How many agent chats run now, for the agent-chats-at-once card and its log
+  // line (DOR-3441 follow-up), handed in so the rule reaches no other domain.
+  onAgentChatsRunning(agentLaunchSlotsInUse);
   configureDocFrameSdkProbe(undefined);
   if (connectorRuntimePrincipals) {
     const scopedPrincipals = agentScopedPrincipals(connectorRuntimePrincipals);

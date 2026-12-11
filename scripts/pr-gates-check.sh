@@ -9,6 +9,7 @@
 # --help
 # Purpose: are the sign-off gates met at this PR's head (Security's signed review
 #          or passing cloud verdict; QA's and the designer's notes print only)?
+#          An exact auto-revert of a commit on main needs no sign-off.
 # Runs in: the required `pr-gates` check.
 # To fix:  get Security's sign-off at the current head; any push needs a new one.
 #          The reasons it prints name what is missing.
@@ -66,6 +67,21 @@
 #         signature counts.
 #       - the cloud Security lens's passing `security-verdict` status (below).
 #     A `security-reviewed` label with neither is printed as a note.
+#     An exact auto-revert needs neither (Dec 9, after PR #5451 sat red for
+#     about three hours while main stayed red: the cloud review does not run
+#     on auto-revert's bot PR). With no sign-off at the head, the check asks
+#     scripts/ci/exact-revert-check.sh (EXACT_REVERT_CHECK gives the path;
+#     pr-gates.yml sparse-checks-out main's copy) whether the PR is
+#     dorkos-merge-tail[bot]'s one-commit `auto-revert/<sha12>` branch in this
+#     repository whose tree is exactly `git revert <sha>` of a merged PR's
+#     commit on main, applied to a parent on main. Proven from git and GitHub,
+#     never from a label or a title; that script's header has the rules. Only
+#     its exit 0, with a line naming this very head, counts. Anything else (not
+#     a revert, a fork, an extra edit, a read or fetch that failed, the script
+#     missing from an older base) leaves the rule above exactly as it was, so
+#     it can never turn a failed read into a pass. Reverting puts back code
+#     that already passed review on its way in; the revert of a later fix is
+#     auto-revert's own trade-off (DOR-5122), not this check's.
 #     Outside contributions: a pull request from another repository that
 #     changes workflows, scripts, package manifests or lockfiles (the paths in
 #     OUTSIDE_REVIEW_PATHS) needs Security's signed review; the cloud verdict
@@ -79,12 +95,13 @@
 # $GITHUB_REPOSITORY, then dork-labs/dorkos. Needs scripts/arm-door.sh,
 # qa-real-data.sh and design-ok.sh beside it, ci/required-checks.json
 # (REQUIRED_CHECKS overrides the path), ci/security/signoff.sh (how Security's
-# sign-offs are counted, shared with scripts/release-gate.sh), and ssh-keygen
-# when a marker is found.
+# sign-offs are counted, shared with scripts/release-gate.sh), ssh-keygen
+# when a marker is found, and scripts/ci/exact-revert-check.sh with git when
+# a head has no sign-off (without it, no exact-revert pass).
 #
 # Exit codes: 0 gates met; 1 a gate is missing (the reasons are printed);
 # 2 usage, or something could not be read or decided.
-# Fixtures: scripts/test-pr-gates-check.sh.
+# Fixtures: scripts/test-pr-gates-check.sh (and scripts/test-exact-revert-check.sh).
 
 # --help (DOR-4950). A gate checked out alone, as the PR-side gates are, runs without it.
 gate_help="$(dirname "$0")/lib/gate-help.sh"
@@ -98,6 +115,7 @@ REPO=${REPO:-${GITHUB_REPOSITORY:-dork-labs/dorkos}}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REQUIRED_CHECKS=${REQUIRED_CHECKS:-$here/../ci/required-checks.json}
 ALLOWED_SIGNERS=${ALLOWED_SIGNERS:-$here/../ci/security/allowed_signers}
+EXACT_REVERT_CHECK=${EXACT_REVERT_CHECK:-$here/ci/exact-revert-check.sh}
 SIG_NAMESPACE=dorkos-security-review
 
 usage() {
@@ -158,10 +176,11 @@ outside_review() {
     end' "$1" 2>/dev/null || return 2
 }
 
-# SECURITY_SIGNOFF (signed | cloud | none) says whether Security signed off at
-# the head; anything else is none. SIGNED_REVIEW_ONLY=yes (an outside
-# contribution, above) means only `signed` counts. arm-door's own Security-label
-# reasons never count either way.
+# SECURITY_SIGNOFF (signed | cloud | revert | none) says whether Security signed
+# off at the head, or the head is an exact auto-revert that needs no sign-off
+# (REVERT_OF names it); anything else is none. SIGNED_REVIEW_ONLY=yes (an
+# outside contribution, above) means only `signed` counts. arm-door's own
+# Security-label reasons never count either way.
 decide() {
   local line=$1 reasons="" r out=() later=() list=()
   case "$line" in
@@ -175,6 +194,7 @@ decide() {
   case "${SECURITY_SIGNOFF:-none}:${SIGNED_REVIEW_ONLY:-no}" in
     signed:*) ;;
     cloud:no) ;;
+    revert:no) ;;
     *:no) out+=(no-security-signoff) ;;
     *) out+=(outside-contribution-needs-signed-review) ;;
   esac
@@ -193,6 +213,8 @@ decide() {
     echo "Note (not a merge gate; the daily sweep picks it up): $r: $(explain "$r")"
   done
   if [ "${#out[@]}" -eq 0 ]; then
+    [ "${SECURITY_SIGNOFF:-}" = revert ] &&
+      echo "OK: ${REVERT_OF:-an exact revert}; no Security sign-off needed for a pure revert (DOR-5122)."
     echo "OK: every sign-off gate is met at this head (the other required checks are the proof)."
     exit 0
   fi
@@ -311,6 +333,36 @@ security_signoff() {
   if [ "$SIGNED" != pass ] && jq -e '.labels | any(. == "security-reviewed")' "$payload" >/dev/null 2>&1; then
     echo "Note: the security-reviewed label is on this PR, but a label alone is not Security's sign-off. Security signs off with a signed review marker in a comment (or the cloud verdict passes)."
   fi
+  [ "$SECURITY_SIGNOFF:$SIGNED_REVIEW_ONLY" = none:no ] && exact_revert "$pr" "$head" "$w"
+  return 0
+}
+
+# exact_revert <pr> <head> <workdir>: with no sign-off at <head>, is the PR an
+# exact auto-revert of a commit on main (scripts/ci/exact-revert-check.sh)? Sets
+# SECURITY_SIGNOFF=revert and REVERT_OF only on that script's exit 0 with a
+# line naming <head>; on anything else it prints why and changes nothing.
+exact_revert() {
+  local pr=$1 head=$2 w=$3 out rc
+  REVERT_OF=
+  [ -r "$EXACT_REVERT_CHECK" ] || return 0
+  out=$(REPO="$REPO" GH="$GH" bash "$EXACT_REVERT_CHECK" "$pr" "$head" 2>"$w/exact-revert.err")
+  rc=$?
+  case "$rc:$out" in
+    0:*)
+      if [[ "$out" =~ ^exact-revert\ ([0-9a-f]{40})\ pr=([1-9][0-9]{0,9})\ head=([0-9a-f]{40})$ ]] &&
+        [ "${BASH_REMATCH[3]}" = "$head" ]; then
+        SECURITY_SIGNOFF=revert
+        REVERT_OF="exact revert of ${BASH_REMATCH[1]} (#${BASH_REMATCH[2]})"
+        echo "This head is an $REVERT_OF, auto-revert's one-commit PR, proven from git and GitHub (scripts/ci/exact-revert-check.sh), so it needs no Security sign-off."
+      else
+        echo "The exact-revert check answered something unexpected; the usual rule applies."
+      fi
+      ;;
+    1:) ;;
+    1:not-exact-revert:*) echo "Not an exact revert:${out#not-exact-revert:}; the usual rule applies." ;;
+    *) echo "The exact-revert check could not decide ($(tail -n 1 "$w/exact-revert.err" | cut -c1-300)); the usual rule applies." ;;
+  esac
+  return 0
 }
 
 # Prints arm-door's payload for <pr>, built from the same reads as
@@ -412,7 +464,7 @@ case "$mode" in
     echo "arm-door verdict for #$2: ${line:-<none>}"
     head=$(jq -r .head "$tmp/payload.json")
     security_signoff "$2" "$head" "$tmp/payload.json" "$tmp"
-    export SECURITY_SIGNOFF SIGNED_REVIEW_ONLY
+    export SECURITY_SIGNOFF SIGNED_REVIEW_ONLY REVERT_OF
     decide "$line"
     ;;
   signoff)
@@ -426,6 +478,7 @@ case "$mode" in
     case "$SECURITY_SIGNOFF:$SIGNED_REVIEW_ONLY" in
       signed:*) echo "SIGNOFF pass: Security's signed review for #$2 at ${3:0:10}" ;;
       cloud:no) echo "SIGNOFF pass: the cloud Security lens passed #$2 at ${3:0:10}" ;;
+      revert:no) echo "SIGNOFF pass: #$2 at ${3:0:10} is an $REVERT_OF, which needs no sign-off" ;;
       *:yes) echo "SIGNOFF none: #$2 at ${3:0:10} is an outside contribution and has no signed review"; exit 1 ;;
       *) echo "SIGNOFF none: #$2 at ${3:0:10} has no signed review and no passing cloud verdict"; exit 1 ;;
     esac

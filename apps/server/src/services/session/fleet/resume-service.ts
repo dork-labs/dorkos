@@ -60,7 +60,7 @@ import {
   writePlan,
 } from './limit-plans.js';
 import { getSessionLimitStore, type StoredSessionLimit } from './session-limit-store.js';
-import { ceilingForContinuation } from '../../core/turn-power/continuation-hold.js';
+import { ceilingForCarryOn } from '../../core/turn-power/carry-on-ceiling.js';
 import {
   ACCOUNT_RESUME_SOURCE,
   clearPendingResumes,
@@ -455,8 +455,9 @@ async function resume(stored: StoredSessionLimit, watch: Watch): Promise<void> {
     stored,
     previous: last,
     cwd: cwdOf(stored),
-    // Nobody asked for it: held when the chat's latest turn was (DOR-3037).
-    hold: ceilingForContinuation(sessionId),
+    // Nobody asked for it: no stronger than the chat's latest turn (its hold, DOR-3037, and a
+    // teammate's limit when one's room turn started its chain).
+    hold: ceilingForCarryOn(sessionId),
     port: deps?.port?.(),
     marks: resumeMarks,
     launch,

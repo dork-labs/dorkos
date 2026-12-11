@@ -232,6 +232,58 @@ export function pickReseatAccount(
 }
 
 /**
+ * The share of its 5-hour or weekly window an account may have used and still
+ * take an agent's chat that ran out of usage: below this, so the move does
+ * not land on an account about to run out too.
+ */
+export const AGENT_MOVE_MAX_USED_PCT = 80;
+
+/** What {@link pickAgentChatAccount} reads besides the ranking. */
+export interface AgentChatMoveRules {
+  /** The account the chat ran out on, never picked. */
+  limitedAccountId: string | null;
+  /** Whether the main sign-in may take agent work (`runtimes.agentsUseMainSignIn`). */
+  mainForAgents: boolean;
+  /** Whether a person let agents pick this account (its row's `agentsMayPick`). */
+  agentsMayPick: (accountId: string) => boolean;
+  /** Whether a Claude Code folder's sign-in may be picked; the folder's own check by default. */
+  signinHealthy?: (root: string) => boolean;
+}
+
+/**
+ * The account an agent's chat that ran out of usage moves to by itself
+ * (`session/fleet/auto-handoff.ts`): the seat move's own pick
+ * ({@link pickReseatAccount}, so never credits, a folder that bills per token,
+ * one kept out of automatic moves or not allowed in the project, one out,
+ * nearly out or signed out, or the main sign-in unless `mainForAgents`), from
+ * the accounts a person let agents pick that have used less than
+ * {@link AGENT_MOVE_MAX_USED_PCT} of their windows. Unmeasured usage is still
+ * worth trying.
+ *
+ * @param ranking - Core's ranking for the folder's project, best first.
+ * @param rules - The chat's own account and the person's settings.
+ * @returns The account's id, or `null` when none may take it.
+ */
+export function pickAgentChatAccount(
+  ranking: readonly RankedAccount[],
+  rules: AgentChatMoveRules
+): string | null {
+  const open = ranking.filter((row) => {
+    const used = highestUsedPct(row.usage);
+    return rules.agentsMayPick(row.id) && (used === null || used < AGENT_MOVE_MAX_USED_PCT);
+  });
+  const pick = pickReseatAccount(
+    open,
+    { runtime: 'claude-code', currentAccountId: rules.limitedAccountId },
+    {
+      mainForAgents: rules.mainForAgents,
+      ...(rules.signinHealthy ? { signinHealthy: rules.signinHealthy } : {}),
+    }
+  );
+  return pick.kind === 'move' ? pick.account.id : null;
+}
+
+/**
  * An account's room, as the turn account rule reads it (DOR-5190): signed out
  * (or not usable for its sign-in), out, nearly out, unmeasured or fine.
  *

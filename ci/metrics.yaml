@@ -85,6 +85,14 @@ tracked:
       security-review commit status within 10 minutes of their first
       security-review-request run (ledger 261208-100255). Read by hand from
       the runs and each head's statuses; not computed by the daily collector.
+  - id: tracked.gate-start-detect
+    unit: minutes
+    definition: >-
+      For each episode of a workflow ending in startup_failure, or a gate
+      that never ran on a pull request head, the minutes from its first such
+      run (or the head's push) to the first alarm naming it in the PM's chat
+      (ledger 261208-120500); worst case over the window. Read by hand from
+      the runs and the chat; not computed by the daily collector.
   - id: tracked.cron-start-gap
     unit: minutes
     definition: >-
@@ -94,6 +102,14 @@ tracked:
       main-red-alarm), over 7 days, from `gh run list -e schedule`
       (ledger 261206-030000). Read by hand; not computed by the daily
       collector.
+  - id: tracked.dependabot-repair-runs
+    unit: ratio
+    definition: >-
+      Share of Dependabot PR heads that change a manifest or the lockfile on
+      which dependabot-lockfile-repair's repair job runs to the end (a repair
+      pushed, or nothing to repair), rather than failing or never starting
+      (ledger 261208-150000). Read by hand from the runs; not computed by the
+      daily collector.
   - id: tracked.dependabot-npm-shards-finished
     unit: count
     definition: >-
@@ -432,6 +448,44 @@ tracked:
       nor was the PR's last build), among all queue builds in the window.
       Read by hand from the Actions runs API (ledger 261130-212813); not
       computed by the daily collector.
+  - id: tracked.gate-light-job-wait
+    unit: minutes
+    definition: >-
+      Median time an agent's git commit or git push waited in the machine's
+      load gate before it ran, over the window: the waits the gate's wait
+      notices and the chats' load-wait statuses show for those commands. Read
+      by hand from the chats and the server log (ledger 261209-134003); not
+      computed by the daily collector.
+  - id: tracked.gate-slot-idle-minutes
+    unit: minutes
+    definition: >-
+      The longest stretch one heavy-job slot was held by a job whose process
+      tree used next to no CPU, over the window: from the holder's own "used
+      next to no CPU" line and the waiters' "longest held" notices. Read by
+      hand (ledger 261209-141952); not computed by the daily collector.
+  - id: tracked.gate-memory-admissions
+    unit: count
+    definition: >-
+      Heavy jobs the load gate started past its slot count because memory,
+      pressure and disk had room, over the window: the "memory had room" lines
+      in the DorkOS server log and in pnpm heavy runs' output. Read by hand
+      (ledger 261209-141953); not computed by the daily collector.
+  - id: tracked.disk-low-incidents
+    unit: count
+    definition: >-
+      Times the shared Mac fell under 10 GB of free disk over the window: the
+      low-disk posts in the team rooms, and `disk_refused` notes in the local
+      timings beside them. Read by hand (ledger 261211-075000); not computed
+      by the daily collector.
+  - id: tracked.auto-revert-open-to-merge
+    unit: minutes
+    definition: >-
+      Per pull request auto-revert opened (head `auto-revert/<sha12>`, author
+      dorkos-merge-tail[bot]), minutes from its opening to its merge, with no
+      person arming, signing off or re-running anything; the window's max. A
+      revert still open at the window's end counts until then, and one closed
+      unmerged counts as missed. Read by hand from the PRs and their timelines
+      (ledger 261209-180000); not computed by the daily collector.
 
 slo_metrics:
   - headroom

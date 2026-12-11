@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# gate-start-alarm.sh: says when a workflow failed to start, sat in the queue,
+# or a gate never ran on a pull request head (Dec 8, 2026; ledger 261208-120500).
+#
+# From Dec 2 to Dec 8 every `pull_request_target` run in this repository ended
+# in `startup_failure` before any job ran (GitHub stopped starting that event on
+# public repositories), and nothing noticed for six days: a run that never
+# starts posts no failed check, so no red ever showed. This looks for that
+# shape directly, and for its quieter twins.
+#
+# It prints one line per problem and exits 1, or prints nothing and exits 0;
+# exit 2 means it could not read GitHub, which must not read as "all clear".
+# It never writes to GitHub. An hourly DorkOS schedule runs it and sends any
+# lines to the PM and the engineering coordinator; Actions cannot reach a
+# DorkOS chat, and a scheduled workflow here starts hours late
+# (ledger 261206-030000). Each check's window is chosen so hourly ticks name a
+# problem once, with no gap between ticks.
+#
+#   1. startup_failure: any run created in the last WINDOW_MIN + 5 minutes
+#      (the 5 covers a late tick, so a run in that overlap can be named by two
+#      ticks; within one tick each workflow and event is named once).
+#   2. stuck: any run still queued that was created between 2 and 1 windows ago,
+#      so each is named once.
+#   3. never ran: an open same-repository PR into main, not conflicting, whose
+#      head was pushed between WINDOW_MIN + GRACE_MIN and GRACE_MIN minutes ago,
+#      with no started run of a workflow in GATES on that head. The push time is
+#      the branch's activity entry for that head, or its commit date if GitHub
+#      lists none. A conflicting PR gets no `pull_request` runs at all, which
+#      queue-reentry already reports. A `startup_failure` is not a start.
+#
+# Usage: bash scripts/ci/gate-start-alarm.sh [owner/repo]
+# Env: WINDOW_MIN (default 60), GRACE_MIN (default 15), NOW (epoch seconds, for
+#      fixtures), GH (the gh binary, for fixtures).
+# Fixtures: scripts/test-gate-start-alarm.sh.
+set -uo pipefail
+
+REPO=${1:-dork-labs/dorkos}
+GH=${GH:-gh}
+WINDOW_MIN=${WINDOW_MIN:-60}
+GRACE_MIN=${GRACE_MIN:-15}
+NOW=${NOW:-$(date -u +%s)}
+
+# The workflows that run on every PR head into main, by name (an org ruleset's
+# copy has its own id but the same name, so a name counts either copy).
+# security-review-initialize is not here: it starts on `workflow_run`, and such a
+# run carries main's head sha, not the PR's; its own startup failures show in check 1.
+GATES='["security-gate","security-review-request","pr-gates","not-held","release-window"]'
+
+[[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "gate-start-alarm: bad repository '$REPO'" >&2; exit 2; }
+ago() { jq -nr --argjson now "$NOW" --argjson m "$1" '$now - $m * 60 | todate'; }
+fail_since=$(ago $((WINDOW_MIN + 5)))
+stuck_from=$(ago $((2 * WINDOW_MIN)))
+stuck_to=$(ago "$WINDOW_MIN")
+push_from=$(ago $((WINDOW_MIN + GRACE_MIN)))
+push_to=$(ago "$GRACE_MIN")
+cant() { echo "gate-start-alarm: could not $1" >&2; exit 2; }
+
+problems=0
+say() { echo "$1"; problems=$((problems + 1)); }
+# A run's name is the `name:` line of whatever workflow file ran, a fork's
+# included, and these lines reach agents' turns: keep only plain characters and
+# at most 60 of them, and print a run link only if it is this repository's.
+clean() { printf '%s' "$1" | tr -cd 'A-Za-z0-9._ -' | cut -c1-60; }
+link() {
+  if [[ "$1" =~ ^https://github\.com/${REPO//./\\.}/actions/runs/[0-9]+$ ]]; then printf '%s' "$1"; else printf 'link withheld'; fi
+}
+stamp() { if [[ "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$ ]]; then printf '%s' "$1"; else printf 'unknown time'; fi; }
+
+# 1. Runs that never started.
+failed=$("$GH" api --paginate "repos/$REPO/actions/runs?created=>=$fail_since&status=startup_failure&per_page=100" \
+  --jq '.workflow_runs[] | [.name, .event, .html_url] | @tsv') || cant "list runs since $fail_since"
+while IFS=$'\t' read -r name event url; do
+  [ -n "$name" ] && say "startup_failure: $(clean "$name") on $(clean "$event") did not start ($(link "$url"))"
+done < <(awk -F'\t' 'NF && !seen[$1 FS $2]++' <<<"$failed")
+
+# 2. Runs no runner picked up (three held main's test on Dec 7, ci-steward).
+stuck=$("$GH" api --paginate "repos/$REPO/actions/runs?status=queued&per_page=100" \
+  --jq ".workflow_runs[] | select(.created_at >= \"$stuck_from\" and .created_at < \"$stuck_to\") | [.name, .event, .created_at, .html_url] | @tsv") ||
+  cant "list queued runs"
+while IFS=$'\t' read -r name event created url; do
+  [ -n "$name" ] && say "stuck: $(clean "$name") on $(clean "$event") queued since $(stamp "$created") ($(link "$url"))"
+done <<<"$stuck"
+
+# 3. Gates that never ran on a PR head pushed in the window.
+prs=$("$GH" api "repos/$REPO/pulls?state=open&base=main&sort=updated&direction=desc&per_page=100" \
+  --jq ".[] | select(.head.repo.full_name == \"$REPO\") | .number") || cant "list pull requests"
+for number in $prs; do
+  [[ "$number" =~ ^[1-9][0-9]*$ ]] || continue
+  pr=$("$GH" api "repos/$REPO/pulls/$number" --jq '[.head.sha, .head.ref, .mergeable_state] | @tsv') ||
+    cant "read PR #$number"
+  IFS=$'\t' read -r sha ref state <<<"$pr"
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
+  [ "$state" = "dirty" ] && continue
+  ref_q=$(jq -rn --arg r "refs/heads/$ref" '$r | @uri')
+  pushed=$("$GH" api "repos/$REPO/activity?ref=$ref_q&per_page=10" \
+    --jq "[.[] | select(.after == \"$sha\")][0].timestamp // empty") || cant "read pushes to #$number"
+  if [ -z "$pushed" ]; then
+    pushed=$("$GH" api "repos/$REPO/commits/$sha" --jq '.commit.committer.date') || cant "read $sha"
+  fi
+  [[ ! "$pushed" < "$push_from" && "$pushed" < "$push_to" ]] || continue
+  missing=$("$GH" api --paginate "repos/$REPO/actions/runs?head_sha=$sha&per_page=100" --jq '.workflow_runs[]' |
+    jq -rs --argjson gates "$GATES" '
+      [.[] | select(.conclusion != "startup_failure") | .name] as $ran
+      | $gates - $ran | join(", ")') || cant "list runs on $sha"
+  [ -n "$missing" ] && say "never ran: #$number at ${sha:0:7} has no run of $missing"
+done
+
+[ "$problems" -eq 0 ]

@@ -213,13 +213,11 @@ describe('createUpdateHandler', () => {
       }),
     };
     const fetcher = {
+      readDorkosSidecar: vi.fn(async () => ({ kind: 'absent' as const })),
       fetchMarketplaceJson: vi.fn(async () => ({
         name: SOURCE.name,
         owner: { name: 'Fixture' },
-        plugins: ['alpha', 'beta', 'gamma'].map((name) => ({
-          name,
-          source: `https://example.com/${name}`,
-        })),
+        plugins: ['alpha', 'beta', 'gamma'].map((name) => ({ name, source: `./${name}` })),
       })),
       lookupCommitSha: vi.fn(async () => 'a'.repeat(40)),
     };

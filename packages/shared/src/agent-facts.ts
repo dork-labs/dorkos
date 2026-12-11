@@ -416,6 +416,11 @@ export interface AgentFactsPort extends PackageFactsPort {
   renderDocEvents(context: CanvasChannelDocEventsContext): string;
   /** The scheduler frame a task run is told. */
   taskAppend(task: Task, run: TaskRun): string;
+  /**
+   * What carries no outsider mark in this boot, as a clause after "whose turn"
+   * (for example in a prompt's rule for scheduling another agent's task).
+   */
+  unmarkedTurnClause(): string;
   /** The folder a chat's document is drawn from, or `undefined`. */
   documentFilePath(sessionId: string, documentId: string): string | undefined;
   /**
@@ -475,6 +480,7 @@ export const UNWIRED_AGENT_FACTS: AgentFactsPort = Object.freeze({
   memoryNotesLine: () => Promise.reject(new Error(AGENT_FACTS_UNWIRED)),
   renderDocEvents: unwired,
   taskAppend: unwired,
+  unmarkedTurnClause: unwired,
   documentFilePath: () => undefined,
   agentBrowserGap: unwired,
   agentBrowserNotice: unwired,

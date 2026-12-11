@@ -39,6 +39,10 @@ import { checkConnectorArguments } from '@dork-labs/connector-providers/connecto
 import { ManagedConnectorExecutionRequestSchema } from '@dork-labs/connector-providers/connector-managed-schemas';
 import { ManagedConnectorCatalogPageSchema } from '@dork-labs/connector-providers/connector-managed-discovery-schemas';
 import { ManagedConnectorUsageResponseSchema } from '@dork-labs/connector-providers/connector-managed-usage-schemas';
+
+// A checked read-only Linear query: its request shape, and the check both sides run on it.
+import { ManagedConnectorCheckedQueryRequestSchema } from '@dork-labs/connector-providers/connector-managed-checked-query-schemas';
+import { checkLinearQuery } from '@dork-labs/connector-providers/linear-query-check';
 ```
 
 The root entry (`@dork-labs/connector-providers`) re-exports the Composio adapter, the event

@@ -1,7 +1,9 @@
 /**
  * The run store's plain reads of the `turn_runs` table, kept out of
  * `run-store.ts`, which stays under the size rule. Each takes the database and
- * whatever the store would have read from its own options; none writes.
+ * whatever the store would have read from its own options; none writes. The
+ * turn usage ledger's grouped read joins its rows to the runs here, the one
+ * place besides `turn-usage/turn-usage-store.ts` that reads `turn_usage`.
  *
  * @module services/runs/run-queries
  */
@@ -10,6 +12,7 @@ import {
   desc,
   eq,
   extensionStartIntents,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -18,10 +21,12 @@ import {
   sessionStartedBy,
   sql,
   turnRuns,
+  turnUsage,
   LIVE_TURN_RUN_STATUSES,
   type Db,
   type SQL,
 } from '@dorkos/db';
+import type { TurnUsageGroup, TurnUsageGrouping, TurnUsageQuery } from '@dorkos/shared/turn-port';
 import { toRun } from './run-rows.js';
 import type { RunStoreOptions, TurnRun } from './run-types.js';
 
@@ -224,4 +229,92 @@ export function selectOwnTurnsRunning(db: Db, epoch: string): TurnRun[] {
     )
     .all()
     .map(toRun);
+}
+
+/** The turn usage columns a group totals. */
+type UsageTotal =
+  | 'inputTokens'
+  | 'outputTokens'
+  | 'cacheReadTokens'
+  | 'cacheCreationTokens'
+  | 'costUsd'
+  | 'durationMs'
+  | 'toolCalls';
+
+/** The SQL that names a turn usage row's group, by grouping. */
+function usageGroupKey(groupBy: TurnUsageGrouping): SQL<string | null> {
+  switch (groupBy) {
+    case 'agent':
+      return sql<string | null>`coalesce(${turnRuns.agentId}, ${turnRuns.folderAgentId})`;
+    case 'chat':
+      return sql<string | null>`${turnRuns.sessionId}`;
+    case 'model':
+      return sql<string | null>`${turnUsage.model}`;
+    case 'runtime':
+      return sql<string | null>`${turnUsage.runtime}`;
+    case 'day':
+      return sql<string | null>`substr(${turnUsage.createdAt}, 1, 10)`;
+  }
+}
+
+/** The turn usage rows a read counts: in its window, and in its chats when it names some. */
+function usageWindow(query: Pick<TurnUsageQuery, 'from' | 'to' | 'onlyChats'>): SQL | undefined {
+  return and(
+    gte(turnUsage.createdAt, query.from),
+    lt(turnUsage.createdAt, query.to),
+    ...(query.onlyChats ? [inArray(turnRuns.sessionId, [...query.onlyChats])] : [])
+  );
+}
+
+/**
+ * The turn usage ledger's turns in a window, grouped and totalled, biggest
+ * cost first (DOR-5015). The one place `turn_usage` meets `turn_runs`: the
+ * agent and the chat are read from the run row, never copied into the ledger.
+ *
+ * @param db - The database.
+ * @param query - The grouping, the window and, for an agent caller, its chats.
+ */
+export function selectTurnUsageGroups(
+  db: Db,
+  query: TurnUsageQuery
+): Omit<TurnUsageGroup, 'name' | 'removed'>[] {
+  if (query.onlyChats?.size === 0) return [];
+  const key = usageGroupKey(query.groupBy);
+  const sum = (column: (typeof turnUsage)[UsageTotal]) =>
+    sql<number>`coalesce(sum(${column}), 0)`.mapWith(Number);
+  return db
+    .select({
+      key,
+      turns: sql<number>`count(*)`.mapWith(Number),
+      inputTokens: sum(turnUsage.inputTokens),
+      outputTokens: sum(turnUsage.outputTokens),
+      cacheReadTokens: sum(turnUsage.cacheReadTokens),
+      cacheCreationTokens: sum(turnUsage.cacheCreationTokens),
+      costUsd: sum(turnUsage.costUsd),
+      durationMs: sum(turnUsage.durationMs),
+      toolCalls: sum(turnUsage.toolCalls),
+    })
+    .from(turnUsage)
+    .leftJoin(turnRuns, eq(turnRuns.id, turnUsage.runId))
+    .where(usageWindow(query))
+    .groupBy(key)
+    .orderBy(desc(sql`coalesce(sum(${turnUsage.costUsd}), 0)`), key)
+    .all();
+}
+
+/**
+ * The chats with turns in the ledger in a window, for a caller's visibility check.
+ *
+ * @param db - The database.
+ * @param from - ISO 8601, inclusive.
+ * @param to - ISO 8601, exclusive.
+ */
+export function selectTurnUsageChats(db: Db, from: string, to: string): string[] {
+  return db
+    .selectDistinct({ chat: turnRuns.sessionId })
+    .from(turnUsage)
+    .innerJoin(turnRuns, eq(turnRuns.id, turnUsage.runId))
+    .where(usageWindow({ from, to }))
+    .all()
+    .map((row) => row.chat);
 }

@@ -181,6 +181,10 @@
       "types": "./src/program-schemas.ts",
       "default": "./dist/program-schemas.js"
     },
+    "./publishing-schemas": {
+      "types": "./src/publishing-schemas.ts",
+      "default": "./dist/publishing-schemas.js"
+    },
     "./space-computers": {
       "types": "./src/space-computers.ts",
       "default": "./dist/space-computers.js"
@@ -209,6 +213,10 @@
       "types": "./src/telemetry-events.ts",
       "default": "./dist/telemetry-events.js"
     },
+    "./telemetry-product-events": {
+      "types": "./src/telemetry-product-events.ts",
+      "default": "./dist/telemetry-product-events.js"
+    },
     "./telemetry-payloads": {
       "types": "./src/telemetry-payloads.ts",
       "default": "./dist/telemetry-payloads.js"
@@ -220,6 +228,10 @@
     "./telemetry-registry": {
       "types": "./src/telemetry-registry.ts",
       "default": "./dist/telemetry-registry.js"
+    },
+    "./telemetry-snapshot": {
+      "types": "./src/telemetry-snapshot.ts",
+      "default": "./dist/telemetry-snapshot.js"
     },
     "./heartbeat-telemetry": {
       "types": "./src/heartbeat-telemetry.ts",

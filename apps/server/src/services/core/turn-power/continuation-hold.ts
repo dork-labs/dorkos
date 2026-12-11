@@ -142,8 +142,10 @@ export function noteBridgedSender(
 /**
  * The ids a chat's record is kept under, once each: the one in hand, the chat's first, and the
  * newest, which its durable rows were moved to (`queueKeyOf`).
+ *
+ * @param sessionId - The chat, by any id it answers to.
  */
-function chatKeys(sessionId: string): string[] {
+export function chatKeys(sessionId: string): string[] {
   return [...new Set([sessionId, primaryOf(sessionId), queueKeyOf(sessionId)])];
 }
 

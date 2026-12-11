@@ -243,6 +243,9 @@ export function createCapabilityAttributionObserver(
 ): CapabilityInvocationObserver {
   const recordPersonRead = personReadRecorder();
   return ({ capability, context, ok, error, readGroup }) => {
+    // An agent-shell door is a pass-through (DOR-5645): the real call it makes is recorded once,
+    // as its own, so the door itself writes nothing, and its card is never read as a request.
+    if (capability.surfaces.http?.callerBar === 'agent-shell') return;
     // A tool that kept its hand-gate audit name is recorded only as that gate did.
     const { auditAction } = capability;
     if (auditAction !== undefined && !context.personRead) {

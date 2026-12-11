@@ -85,6 +85,9 @@ export const marketplaceSearchSchema = z.object({
     .optional()
     .catch(undefined),
   pkg: z.string().optional(),
+  // An installation whose update the Installed view opens for a person to
+  // confirm, from the Inbox's security-fix card (DOR-3069). Spent once read.
+  update: z.string().optional(),
 });
 
 /**

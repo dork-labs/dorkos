@@ -1,6 +1,6 @@
 ---
 name: creating-pull-requests
-description: When to open a pull request in the DorkOS repo (review the pushed branch first, open the PR after it converges), how the automated review behaves (skip-review, review:light/deep, re-review), and how a PR lands through auto-merge at open and the merge queue, including what to do when it goes red or is ejected. Use when finishing a branch, opening a PR, deciding how much review a PR should get, requesting a re-review, or watching a PR until it merges.
+description: When to open a pull request in the DorkOS repo (a private security-review pass on every branch, a local review first only for review:deep or Security paths), how the automated review behaves (skip-review, review:light/deep, re-review), and how a PR lands through auto-merge at open and the merge queue, including what to do when it goes red or is ejected. Use when finishing a branch, opening a PR, deciding how much review a PR should get, requesting a re-review, or watching a PR until it merges.
 ---
 
 # Creating Pull Requests
@@ -20,13 +20,19 @@ review loop cheap.
 
 ## The order: review the branch, then open the PR
 
-The independent adversarial review runs **against a pushed branch, before a PR
-exists**. Opening the PR is the last step, not the first:
+A local fresh-context review runs **against a pushed branch, before a PR exists**,
+but only for a `review:deep` PR or one that touches a Security path
+(`security-gate.yml`). Every other PR opens without one and CI judges. Opening the
+PR is still the last step, not the first:
 
 1. Build in an isolated worktree. Locally only the fast pre-commit and pre-push
    hooks run.
 2. Push the branch. **Open nothing.**
-3. A reviewer fetches and checks out that branch. It does not need a PR.
+3. **Every PR:** a fresh helper runs the `security-review` skill on that branch.
+   Keep its findings private: fix them on the branch and never post them in a
+   GitHub comment, because this repo is public. **`review:deep` or a Security path
+   only:** a fresh-context reviewer also fetches and checks out the branch. Neither
+   needs a PR.
 4. Findings, fixes, convergence.
 5. Squash to one clean commit carrying one changelog fragment.
 6. **Open the PR with `scripts/open-pr.sh` and let CI judge.** No local check is a
@@ -237,7 +243,9 @@ building locally, or pass a P0 or CI fix with `--p0`), computes `review:light` o
 `review:deep` (the security-gate path list), `skip-changelog` and `needs-design`
 from the diff, appends the provenance line if the body has none, and opens the PR
 with every label at creation. `--hold` adds `hold` and posts `hold: <reason>`; a
-hold with no reason is never applied. `--extra-label` refuses hold and gate labels
+hold with no reason is never applied. The reason names a working owner and a
+time ("@x lifts this by 15:00"); a hold past 24 hours goes to Dorian. Never hold
+a PR to wait on Security: `pr-gates` already waits for its verdict. `--extra-label` refuses hold and gate labels
 (`security-*`, `design-ok`, `qa-*`). `--dry-run` prints the labels and the exact
 `gh` command. The header of the script is the reference; in Claude Code,
 `.claude/hooks/pr-create-guard.mjs` refuses a bare `gh pr create`.
@@ -410,7 +418,10 @@ cloud Security lens's verdict or Security's signed review. Security signs only
 where the lens can't settle a PR: Dependabot and fork PRs, outside PRs changing
 workflows, scripts, manifests or lockfiles, edits to the review's own workflow,
 lens outages, and a lens false alarm Security confirms. Those PRs wait for its
-signed review; no other PR waits for a local review.
+signed review; no other PR waits on Security. The cloud lens reviews every head on
+its own, so never ask Security again after you rebase your own PR or merge `main`
+into it, and never hold a PR for Security. Security reads a project's plan once,
+before the work.
 
 Request a re-review after pushing fixes:
 
@@ -444,14 +455,16 @@ signed review (a `security-reviewed` label alone is not one); QA's and the desig
 sweep each day's merges). `arm.sh`, `arm-door.yml` and merge-tail's arming are
 retired. The detail is in `contributing/ci.md`, "Merging".
 
-**`gh pr merge --auto <n>` has three uses left**, each once: (1) to re-queue after
+**Turning auto-merge on by hand has three uses left**, each once: (1) to re-queue after
 an ejection whose failure is plainly not yours, or after your own push disarmed it
 (below); (2) for a PR opened before Nov 24
 that has no auto-merge; (3) when a draft is marked ready or a hold is lifted
 (whoever lifts it turns it on). A maintainer does it for an outside contributor.
+Always pin the head you checked, so a later push cannot ride your arm. `<head-sha>`
+is the full 40-character SHA from `gh pr view <n> --json headRefOid --jq .headRefOid`.
 
 ```bash
-gh pr merge --auto <number>   # only in those three cases, once
+gh pr merge --auto --match-head-commit <head-sha> <number>   # only in those three cases, once
 ```
 
 Leave off the strategy flag; the queue owns it. `gh pr merge --auto --squash` prints
@@ -463,9 +476,9 @@ reacting to stderr.
 **What an auto-merging PR does not wait for.** GitHub waits only on the required
 checks. The Claude review counts only through its Security lens (`pr-gates`), and
 conversation resolution is off, so its other findings and open threads block nothing.
-That is why the order at the top of this file (review the
-branch, then open the PR) is the safeguard that actually holds: open only a branch
-that has already converged.
+That is why the private `security-review` pass at the top of this file runs on every
+branch, and the local review on every `review:deep` or Security-path branch, before
+it opens.
 
 **A new commit disarms auto-merge.** GitHub drops the armed state on every push to
 the PR branch, silently. Turn it back on yourself once the new commit's checks are
@@ -563,7 +576,7 @@ this block byte for byte, so it cannot drift quietly):
 - `pr-gates`
 - `codex-sandbox-macos`
 - `harness`
-- Required workflow: dork-labs/dorkos, `.github/workflows/security-gate.yml` from `refs/heads/main` (organization rule; no bypass actors).
+- Required workflow: dork-labs/dorkos, `.github/workflows/docs-openapi-check.yml` from `refs/heads/main` (organization rule; no bypass actors).
 <!-- ci-steward:required-checks:end -->
 <!-- prettier-ignore-end -->
 
@@ -613,6 +626,9 @@ needs. Confirm the required set (the rules API command above), then act only on 
 .agents/skills/creating-pull-requests/scripts/watch-prs.sh --interval 120 <number> [<number>...]
 # as your harness's background task, so its exit wakes you; --once for a single cycle
 ```
+
+**Never end your turn while the watcher runs.** Do other work, then wait for it in the
+same turn; a turn that ends with it running leaves nobody to answer its exit.
 
 **It exits when a PR needs you, so the exit is your wake-up.** A harness tells you about
 a background shell only when it exits. A watcher that kept looping after a PR went
@@ -727,7 +743,8 @@ catch, which corrupts the numbers the pipeline is tuned by.
   it covers a package you changed, run its tests locally (`pnpm vitest run <path>`)
   and fix only if they fail. Once the evidence says it is not yours (the same job red
   on `main` or in other groups, or a flake or infra error in its log), re-queue it
-  **once** with `gh pr merge --auto <n>` (the ejection cleared auto-merge). Green PR
+  **once** with `gh pr merge --auto --match-head-commit <head-sha> <n>` (the ejection
+  cleared auto-merge). Green PR
   checks are not that evidence: the queue tests the change on top of everything
   ahead of it, which the PR never ran, so a PR that breaks only there reads green
   everywhere else.
@@ -741,10 +758,10 @@ catch, which corrupts the numbers the pipeline is tuned by.
   exception is the same check red on `main` too (a break that landed there, like the
   wall-clock fixture of 2026-09-17): wait for the fix on `main`, then re-queue once.
   Different checks each time: still likely flaky; re-queue once with
-  `gh pr merge --auto <n>`.
+  `gh pr merge --auto --match-head-commit <head-sha> <n>`.
 - **`EJECTED(merge_conflict)`** (or `invalid_merge_commit`, `git_tree_invalid`):
   rebase onto `origin/main` and push once, then re-queue once with
-  `gh pr merge --auto <n>` when the new head is green. **`EJECTED(manual)`**: someone removed
+  `gh pr merge --auto --match-head-commit <head-sha> <n>` when the new head is green. **`EJECTED(manual)`**: someone removed
   it on purpose; read the timeline, and do not put it back yourself. **`EJECTED(checks_timed_out)`**
   and **`STALLED_IN_QUEUE`**: a queue or runner stall, not your PR; do nothing to the
   branch and check githubstatus.com if it repeats.
@@ -757,7 +774,8 @@ catch, which corrupts the numbers the pipeline is tuned by.
   cannot merge while it stands.
 - **`AUTO_MERGE_OFF`**: the remedy reads main's `ci/required-checks.json` the way
   `scripts/open-pr.sh` does. Once main requires `not-held`, `release-window` and
-  `pr-gates`, turn auto-merge on once with `gh pr merge --auto <n>` only in the three
+  `pr-gates`, turn auto-merge on once with
+  `gh pr merge --auto --match-head-commit <head-sha> <n>` only in the three
   cases above (an ejection plainly not yours or your own push, a PR opened before Nov 24, a draft
   marked ready or a hold lifted); otherwise say so on the PR. Those checks still
   stop a held, frozen or unsigned PR. If main ever stops requiring them, the remedy
@@ -795,7 +813,7 @@ schema on 2026-08-27 confirmed its input type is
 `DequeuePullRequestInput { id: ID!, clientMutationId: String }` — the required
 `id` is the PR's **node id**, not its number — and it returns a
 `DequeuePullRequestPayload { mergeQueueEntry, clientMutationId }`. Get the node id
-from `gh pr view <n> --json id`, then re-queue it with `gh pr merge --auto` so it re-enters the queue
+from `gh pr view <n> --json id`, then re-queue it with `gh pr merge --auto --match-head-commit` so it re-enters the queue
 from a clean start:
 
 ```bash
@@ -803,7 +821,7 @@ PR_ID=$(gh pr view <number> --json id --jq .id)
 gh api graphql -f query='
   mutation($id:ID!){ dequeuePullRequest(input:{id:$id}){ mergeQueueEntry { position } } }' \
   -f id="$PR_ID"
-gh pr merge --auto <number>   # re-queue once; it rejoins the queue from a clean start
+gh pr merge --auto --match-head-commit <head-sha> <number>   # re-queue once; it rejoins the queue from a clean start
 ```
 
 The watcher stays read-only — it reports `STUCK_UNMERGEABLE` and never mutates.

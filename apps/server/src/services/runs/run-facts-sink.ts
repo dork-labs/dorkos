@@ -237,6 +237,9 @@ function report(store: RunStore, fact: RunFact, notices: TurnNotices | undefined
       // Kept by recovery (T15), which reads what died with a run; nothing
       // reports it before then.
       return;
+    case 'usage':
+      // Kept by the turn usage ledger (`linkingFactsSink`); it never moves a run.
+      return;
   }
 }
 
@@ -306,6 +309,14 @@ function dispatcherFeed(
 
     stopAsked: (runId) =>
       store.get(runId)?.endingDetail.stopRequests?.some((asked) => asked.via === 'stop') === true,
+
+    // A stop the runtime answered `failed` or `not-running` stopped nothing.
+    anyStopAsked: (runId) =>
+      store
+        .get(runId)
+        ?.endingDetail.stopRequests?.some(
+          (asked) => asked.outcome !== 'failed' && asked.outcome !== 'not-running'
+        ) === true,
 
     runOfQueueRow: ({ chatKey, queueMessageId }) =>
       store.transaction(() => {

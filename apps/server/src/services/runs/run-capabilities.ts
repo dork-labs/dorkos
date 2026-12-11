@@ -15,6 +15,13 @@
  * person's read of which agents wait on which account, for a signed-out
  * account's row in Settings and the sign-in banner.
  *
+ * `runs.clear_turn_usage` (DOR-5017), on `DELETE /api/runs/turn-usage`,
+ * deletes the turn usage ledger. Security's call: any caller whose level
+ * allows an `act` may, our own agents included, with an audit record of who
+ * and how many rows; a caller on the network is refused (the mount refuses an
+ * `act` with no `network` rule), and a turn marked by an outsider's words
+ * asks a person first (`marked-turn-holds.ts`). No agent tool.
+ *
  * @module services/runs/run-capabilities
  */
 import { z } from 'zod';
@@ -31,9 +38,10 @@ import {
   type CapabilityDomain,
 } from '../core/capabilities/capability-definition.js';
 import { readerFor } from '../record/audit/audit-capabilities.js';
-import { auditTrail } from '../record/audit/audit-trail.js';
+import { auditTrail, recordAudit } from '../record/audit/audit-trail.js';
 import { readableSessionIds } from '../record/audit/session-visibility.js';
 import { getRunRecord } from './index.js';
+import { turnUsageCapability } from './turn-usage/turn-usage-capability.js';
 
 /** The most runs one page holds. */
 export const CHAT_RUNS_PAGE_LIMIT = 200;
@@ -112,6 +120,27 @@ export function accountWaits(): AccountWaits {
   };
 }
 
+/**
+ * Delete every row of the turn usage ledger (DOR-5017), and write who did it
+ * and how many rows went to the audit log.
+ */
+export function clearTurnUsage(): { removed: number } {
+  const ledger = getRunRecord()?.usage;
+  if (!ledger) {
+    throw new CapabilityToolError({ code: 'NOT_READY', error: 'DorkOS is still starting.' });
+  }
+  const removed = ledger.clear();
+  recordAudit({
+    action: 'turn_usage.cleared',
+    operation: 'remove',
+    target: { type: 'turn_usage', id: 'turn_usage', name: 'Usage history' },
+    outcome: 'ok',
+    change: [{ field: 'rows', before: removed, after: 0 }],
+    summary: `Cleared the usage history (${removed} ${removed === 1 ? 'turn' : 'turns'})`,
+  });
+  return { removed };
+}
+
 /** The run record's domain: what integrations read of a chat's runs. */
 export const runsDomain: CapabilityDomain = {
   name: 'runs',
@@ -154,6 +183,25 @@ export const runsDomain: CapabilityDomain = {
         http: { method: 'get', path: '/api/runs/account-waits', audience: 'person' },
       },
       invoke: async () => accountWaits(),
+    }),
+    defineCapability({
+      id: 'runs.clear_turn_usage',
+      title: 'Clear the usage history',
+      description:
+        'Delete every row of the turn usage ledger: what each agent turn on this computer ' +
+        'used. It cannot be undone; the audit log records who cleared it and how many turns ' +
+        'went. Callers on the network are refused.',
+      tier: 'act',
+      area: null,
+      areaNote: 'DorkOS’s own record of what turns used; it changes nothing that runs',
+      input: z.object({}).strict(),
+      output: z.object({ removed: z.number().int().nonnegative() }),
+      surfaces: { http: { method: 'delete', path: '/api/runs/turn-usage' } },
+      invoke: async () => clearTurnUsage(),
+    }),
+    turnUsageCapability((context, chats) => {
+      const reader = readerFor({ accounts: auditTrail()?.accounts }, context);
+      return reader.kind === 'agent' ? readableSessionIds(reader, chats) : undefined;
     }),
   ],
 };

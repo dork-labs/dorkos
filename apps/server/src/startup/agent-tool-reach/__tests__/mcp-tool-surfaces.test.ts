@@ -62,10 +62,11 @@ it('serves operator tools through the boot MCP factory without a Claude Code run
       runtimes
     );
     if (!refs.mcpToolDeps) throw new Error('Boot did not compose the operator tools');
-    refs.capabilityRegistry = composeDorkOsCapabilityRegistry({
+    const registry = composeDorkOsCapabilityRegistry({
       logger: noopLogger,
       operatorDeps: refs.mcpToolDeps,
     });
+    refs.capabilityRegistry = registry;
 
     const server = await factory({});
     const client = new Client({ name: 'boot-tools-test', version: '1.0.0' });
@@ -73,11 +74,34 @@ it('serves operator tools through the boot MCP factory without a Claude Code run
     try {
       await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
       const { tools } = await client.listTools();
+      // D9 (C11): every former hand tool whose service runs here is on `/mcp` with no Claude
+      // Code runtime, beside the catalog itself; none of them is Claude Code's to build.
       expect(tools.map(({ name }) => name)).toEqual(
-        expect.arrayContaining(['ping', 'get_session_count', 'session_start'])
+        expect.arrayContaining([
+          'ping',
+          'get_server_info',
+          'get_session_count',
+          'get_agent',
+          'accounts_usage',
+          'accounts_probe',
+          'session_start',
+          'create_agent',
+          'list_capabilities',
+        ])
       );
       const ping = await client.callTool({ name: 'ping', arguments: {} });
       expect(readToolResult(ping)).toMatchObject({ status: 'pong', server: 'dorkos' });
+      // The operator capabilities answer through the boot registry itself, not only on `/mcp`.
+      await expect(registry.invoke('operator.ping_server', {}, {})).resolves.toMatchObject({
+        status: 'pong',
+        server: 'dorkos',
+      });
+      const listed = readToolResult(
+        await client.callTool({ name: 'list_capabilities', arguments: { domain: 'operator' } })
+      ) as { capabilities: { id: string }[] };
+      expect(listed.capabilities.map(({ id }) => id)).toEqual(
+        expect.arrayContaining(['operator.ping_server', 'operator.get_server_info'])
+      );
       const count = async () =>
         readToolResult(await client.callTool({ name: 'get_session_count', arguments: { cwd } }));
       const healthy = { runtime: runtime.type, count: 1, complete: true };

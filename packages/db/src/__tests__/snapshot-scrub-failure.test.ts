@@ -12,6 +12,9 @@ vi.mock('../snapshot-scrub.js', () => ({
   scrubSnapshot: vi.fn(() => {
     throw new Error('made-up scrub failure');
   }),
+  scrubSnapshotOffThread: vi.fn(async () => {
+    throw new Error('made-up scrub failure');
+  }),
 }));
 
 import { createDb, runMigrations, type Db } from '../index.js';
@@ -41,9 +44,9 @@ describe('a scrub that fails', () => {
 
   it('fails a daily snapshot and leaves no file behind', async () => {
     const backups = join(dir, 'backups');
-    await expect(
-      snapshotDaily(db, { dir: backups, now: new Date('2026-11-08T12:00:00Z') })
-    ).rejects.toBeInstanceOf(SnapshotFailedError);
+    const daily = snapshotDaily(db, { dir: backups, now: new Date('2026-11-08T12:00:00Z') });
+    await expect(daily).rejects.toBeInstanceOf(SnapshotFailedError);
+    await expect(daily).rejects.toThrow(/made-up scrub failure/);
     expect(readdirSync(backups)).toEqual([]);
   });
 });

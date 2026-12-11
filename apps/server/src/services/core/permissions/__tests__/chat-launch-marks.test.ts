@@ -205,7 +205,7 @@ describe('chatLaunchMarks', () => {
     expect(chatLaunchMarks(db)('clean-chat', 'room')).toBe(false);
   });
 
-  it('a chat a Wi-Fi-held turn opened stays: the sender level carries the outsider mark', () => {
+  it('a chat a network-held turn opened stays: the sender level carries the outsider mark', () => {
     chat('network-sender', 'interactive');
     // What a turn held to 'runtime-default' records (`marksOfCeiling`), and a message stores.
     opener('by-message', 'network-sender', { asks: 'always', reach: 'everything', outsider: true });

@@ -155,6 +155,14 @@ export interface DispatcherRunFeed {
    */
   stopAsked(runId: string): boolean;
   /**
+   * Whether any stop was asked for the run, by whatever door (a Stop, a
+   * pause): how its turn is counted when it ends (DOR-5015). Unlike
+   * {@link stopAsked}, a pause counts.
+   *
+   * @param runId - The run.
+   */
+  anyStopAsked(runId: string): boolean;
+  /**
    * The run of a queue row this process is adopting: the one its acceptance
    * wrote, its `paused` wait cleared (transition 3) since a re-arm is what a
    * resume does; or, for a row an earlier build accepted, a new one

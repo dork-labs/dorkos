@@ -128,14 +128,31 @@ export function stepUpExtensionRisks(inputs: StepUpExtensionRiskInputs): StepUpE
 /** Where the live inputs come from, set once the extension manager is up. */
 let liveInputs: (() => StepUpExtensionRiskInputs) | undefined;
 
+/** Whether {@link liveInputs} can be read; see {@link setStepUpExtensionRiskInputs}. */
+let liveInputsReady: () => Promise<boolean> = () => Promise.resolve(true);
+
 /**
  * Point step-up at the running server's extensions, agents and approvals.
  * Called once at startup; before it, no extension is loaded, so none blocks.
  *
- * @param read - Reads the inputs fresh, on each step-up request.
+ * @param read - Reads the inputs fresh, on each step-up request. Throws while
+ *   the extension system's first scan runs: until then which mini apps are
+ *   loaded is unknown, and a step-up must fail rather than read "none".
+ * @param ready - Whether `read` can answer, after a bounded wait: `false`
+ *   while the first scan still runs. A step-up asks it first and, on `false`,
+ *   offers no password ({@link stepUpRiskInputsReady}).
  */
-export function setStepUpExtensionRiskInputs(read: () => StepUpExtensionRiskInputs): void {
+export function setStepUpExtensionRiskInputs(
+  read: () => StepUpExtensionRiskInputs,
+  ready: () => Promise<boolean> = () => Promise.resolve(true)
+): void {
   liveInputs = read;
+  liveInputsReady = ready;
+}
+
+/** Whether the live inputs can be read: `false` when the first scan outlasted its wait. */
+export function stepUpRiskInputsReady(): Promise<boolean> {
+  return liveInputsReady();
 }
 
 /**
