@@ -63,7 +63,7 @@ Both B and A start the new chat through `carryOverSession` (`services/session/fl
 - It writes the new chat's settings row before anything runs (`:420`).
 - It builds the seed with no model call: the advisor's seed, else the default summary (`gatherCarryOverSummary`, `carry-over-summary.ts:257`).
 - It carries the old chat's marks onto the new one (`:441`).
-- It starts the turn. At `ca7ff8f105` that is `dispatchSessionMessage` (`:442`). #4760 (DOR-5511, step T6e of `turns-survive-restarts`, open when this was written) moves it onto the turn port: `startCarriedTurn` in `services/session/fleet/carry-over-launch.ts`. **That is the one start path for B and A.** Nothing for this spec is built beside the turn port.
+- It starts the turn. At `ca7ff8f105` that is `dispatchSessionMessage` (`:442`). #4760 (DOR-5511, step T6e of `turns-survive-restarts`, merged 2026-11-30) moved it onto the turn port: `startCarriedTurn` in `services/session/fleet/carry-over-launch.ts`. **That is the one start path for B and A.** Nothing for this spec is built beside the turn port.
 
 What changes:
 
@@ -124,11 +124,11 @@ B needs neither: the person's own pick is the approval.
 
 After a move, the seat stays on the new chat. It goes back to its home runtime only when a new chat starts anyway (a new conversation, a schedule's next run). DorkOS never moves a chat back when the first runtime's usage returns.
 
-**A room seat follows the move.** After A, the room's session row (`room_sessions`, `packages/db/src/schema/rooms.ts:1025`) points the seat at the new chat, so the room's next turn lands there.
+**A room seat follows the move.** After A, the room's session row (`room_sessions`, `packages/db/src/schema/rooms.ts:1034`) points the seat at the new chat, so the room's next turn lands there.
 
 ## 7a. A's launch: once, unattended, under the cap
 
-- **One move per decision.** The move has its own key: the run admission decided it for, or the limit episode (today's in-flight marker keys a carry-over by session and `limit.since`, `services/session/fleet/continue-in-flight.ts:42`, but only in memory). The key is saved before the new chat starts, so a restart after the decision finishes the same move and never makes a second new chat. The room line's key (§5) does not cover this; it only stops a second line.
+- **One move per decision.** The move has its own key: the run admission decided it for, or the limit episode (today's in-flight marker keys a carry-over by session and `limit.since`, `services/session/fleet/continue-in-flight.ts:43`, but only in memory). The key is saved before the new chat starts, so a restart after the decision finishes the same move and never makes a second new chat. The room line's key (§5) does not cover this; it only stops a second line.
 - **Unattended.** A's first turn has nobody watching, so it runs unattended, as today's automatic carry-over does. Only Claude Code honours the unattended flag today (`claude-account-fleet` D9, second slice). **A runtime that does not honour it cannot be named in an agent's setting until it does** (architect's decision).
 - **Under the launch cap.** A counts against the same launch cap as today's automatic carry-over. When the cap is full, there is no move: the turn waits and the choice goes to the person, as today.
 
