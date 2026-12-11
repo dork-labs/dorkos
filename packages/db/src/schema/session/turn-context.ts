@@ -85,23 +85,15 @@ export const turnContextParts = sqliteTable(
  * Each distinct body, once. A body lives only while a part younger than the
  * retention window still names it: deleting the last session that uses it, or
  * ageing past 30 days, deletes the text (Security, Nov 8).
- *
- * `created_at` is indexed so the age sweep reads the index, not every body:
- * without it, finding the expired ones read all the stored text, 50 s on a
- * big install with a cold page cache (DOR-5687).
  */
-export const turnContextBodies = sqliteTable(
-  'turn_context_bodies',
-  {
-    /** sha256 (hex) of `body`. */
-    hash: text('hash').primaryKey(),
-    /** The text exactly as stored. */
-    body: text('body').notNull(),
-    /** When this body was first stored (ISO 8601). */
-    createdAt: text('created_at').notNull(),
-  },
-  (table) => [index('idx_turn_context_bodies_created').on(table.createdAt)]
-);
+export const turnContextBodies = sqliteTable('turn_context_bodies', {
+  /** sha256 (hex) of `body`. */
+  hash: text('hash').primaryKey(),
+  /** The text exactly as stored. */
+  body: text('body').notNull(),
+  /** When this body was first stored (ISO 8601). */
+  createdAt: text('created_at').notNull(),
+});
 
 /** A row of {@link turnContexts}. */
 export type TurnContextRow = typeof turnContexts.$inferSelect;

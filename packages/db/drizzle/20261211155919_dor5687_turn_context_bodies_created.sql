@@ -1,1 +1,0 @@
-CREATE INDEX `idx_turn_context_bodies_created` ON `turn_context_bodies` (`created_at`);
