@@ -18,6 +18,10 @@ export const MECHANISM_ENUMS: Record<string, string> = {
   PublishLimitKindSchema: 'which stated Publish limit a refusal met; names no amount',
   PublishMalformedReasonSchema:
     'why a Publish request could not be read; the protocol`s own refusals',
+  PublishMcpToolNameSchema:
+    'the tools the Publish MCP server offers; each is one call of the protocol',
+  PublishMcpToolErrorCodeSchema:
+    'why a Publish MCP tool refused; the protocol`s own refusals, plus one for widening',
   PublishNotPublishableReasonSchema:
     'why a file list cannot be published; rules about files, not plans',
   ScopeSchema: 'scopes are abilities the protocol defines',

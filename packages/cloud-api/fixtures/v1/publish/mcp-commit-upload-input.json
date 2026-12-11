@@ -1,0 +1,15 @@
+{
+  "uploadId": "upl_000001",
+  "expectDigest": "93a15841415a4af0c2ba77c26dfbd8d46fcf1d175f6bde3e72c7e229db6f2125",
+  "expect": {
+    "waysIn": {
+      "list": false,
+      "password": false,
+      "link": false
+    },
+    "newestVersion": 1,
+    "pinnedVersion": null,
+    "shownDigest": "93a15841415a4af0c2ba77c26dfbd8d46fcf1d175f6bde3e72c7e229db6f2125",
+    "passwordGeneration": 0
+  }
+}
