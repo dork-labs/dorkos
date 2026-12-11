@@ -150,6 +150,7 @@ export const conformancePersonDoorDeps: Pick<
     keys: { read: async () => undefined, set: async () => {}, clear: async () => {} },
     serviceUrl: () => undefined,
     copyLimits: () => ({ versionBytes: 1, versionFiles: 1 }),
+    docThread: {} as NonNullable<CapabilityDeps['publishingDeps']>['docThread'],
     agentFolderOf: () => undefined,
     agentIdOf: () => undefined,
     turnReadOutsideWords: () => false,

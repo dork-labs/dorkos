@@ -17,6 +17,7 @@ import { registerPublishCopyCheck } from '../../../startup/publishing/publishing
 import { setProtectedAccountRoots } from '../../core/protected-paths/protected-path-roots.js';
 import { checkPathsForPublish, walkFolderForPublish } from '../../publishing-copy/index.js';
 import { createLocalCopyPort, type PublishCopyPort } from '../copy-port.js';
+import { testDocThread } from './doc-thread-fixture.js';
 import { JUNIPER_ID, asAgentAt, refused, usePageHarness } from './page-fixtures.js';
 
 const SECRET_LINE = 'API_TOKEN=made-up-secret-in-dot-env';
@@ -47,10 +48,14 @@ beforeAll(async () => {
   agent = path.join(base, 'agents', 'juniper');
   const dorkHome = path.join(base, 'dork-home');
   await fs.mkdir(dorkHome);
-  real = createLocalCopyPort(dorkHome, {
-    walk: walkFolderForPublish,
-    checkPaths: checkPathsForPublish,
-  });
+  real = createLocalCopyPort(
+    dorkHome,
+    {
+      walk: walkFolderForPublish,
+      checkPaths: checkPathsForPublish,
+    },
+    testDocThread()
+  );
   await put(agent, 'site/index.html', '<h1>Q3 deck</h1>');
   await put(agent, 'site/.env', `${SECRET_LINE}\n`);
   await put(agent, 'site/deploy.pem', PEM(PEM_MARKER));

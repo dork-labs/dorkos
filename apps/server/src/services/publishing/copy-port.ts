@@ -22,7 +22,8 @@ import type {
   PublishCopyLimits,
   PublishCopyList,
 } from '../publishing-copy/index.js';
-import { docPicturePaths, docRenderRefusal } from './doc-render.js';
+import { docRenderRefusal } from './doc-render.js';
+import type { DocRenderThread } from './doc-render-thread.js';
 
 export type {
   PublishCopyFailure,
@@ -86,11 +87,11 @@ export async function confinedSourcePath(request: PublishCopyRequest): Promise<s
  * refusing the whole doc; every other rule is the copy maker's.
  *
  * @param root - The doc's own folder, real path.
- * @param markdown - The doc's source.
+ * @param named - The page-relative pictures the doc names.
  */
-async function presentPictures(root: string, markdown: string): Promise<string[]> {
+async function presentPictures(root: string, named: readonly string[]): Promise<string[]> {
   const present: string[] = [];
-  for (const rel of docPicturePaths(markdown)) {
+  for (const rel of named) {
     const there = await lstat(path.join(root, ...rel.split('/'))).catch(() => null);
     if (there !== null) present.push(rel);
   }
@@ -128,8 +129,13 @@ export interface PublishCopyMaker {
  *
  * @param dorkHome - The data directory, so the copy maker's protected list holds.
  * @param maker - The copy maker's `walkFolderForPublish` and `checkPathsForPublish`.
+ * @param docThread - Where a doc is parsed, off the server's thread, to list its pictures.
  */
-export function createLocalCopyPort(dorkHome: string, maker: PublishCopyMaker): PublishCopyPort {
+export function createLocalCopyPort(
+  dorkHome: string,
+  maker: PublishCopyMaker,
+  docThread: DocRenderThread
+): PublishCopyPort {
   return {
     async copy(request) {
       const source = await confinedSourcePath(request);
@@ -144,17 +150,13 @@ export function createLocalCopyPort(dorkHome: string, maker: PublishCopyMaker): 
       const markdown = doc.files.find((file) => file.path === name);
       if (markdown === undefined) return doc;
       const text = new TextDecoder().decode(markdown.bytes);
-      // Refused before it is parsed, so no doc can hold the server's thread.
+      // The cheap first filter; the parse itself runs on its own thread, against the clock.
       const refusal = docRenderRefusal(text);
       if (refusal) return { ok: false, code: 'not_publishable', reason: refusal, path: name };
-      let pictures: string[];
-      try {
-        pictures = await presentPictures(root, text);
-      } catch (error) {
-        // Nesting past the bounds can still run the parser out of stack: the same refusal.
-        if (!(error instanceof RangeError)) throw error;
-        return { ok: false, code: 'not_publishable', reason: 'doc_too_complex', path: name };
-      }
+      const named = await docThread.pictures(text);
+      if (!named.ok)
+        return { ok: false, code: 'not_publishable', reason: named.reason, path: name };
+      const pictures = await presentPictures(root, named.value);
       if (pictures.length === 0) return doc;
       return maker.checkPaths({ root, paths: [name, ...pictures], dorkHome, limits, kind });
     },
