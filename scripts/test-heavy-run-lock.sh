@@ -78,6 +78,8 @@ unset CI DORKOS_HEAVY_SLOT_HELD DORKOS_HEAVY_LOCK DORKOS_HEAVY_WAIT_SECONDS DORK
   DORKOS_HEAVY_DISK_DU_SECONDS
 # Nor its real free disk: plenty, unless a disk-floor case says otherwise.
 export DORKOS_HEAVY_DISK_CMD='echo 999'
+# Nor its real Docker or worktrees, when a case does look at the causes.
+export DORKOS_HEAVY_DOCKER_PS_CMD='true' DORKOS_HEAVY_WORKTREES=/nonexistent
 # This machine's real load must never decide a case: a busy host would make
 # every --job case below wait out the load bound. The load cases set their own.
 export DORKOS_HEAVY_LOADAVG_CMD='echo 0.00'
@@ -732,6 +734,27 @@ check_contains 'and its command ran' 'ran-while-low' "$out"
 check_contains 'after a warning with the free disk' 'DISK LOW: 27 GB free, under the 30 GB alert line' "$out"
 check_contains 'and the growers' '/tmp/big-image' "$out"
 check_contains 'the warning is recorded as disk_low' '"o":"disk_low","d":27' "$(cat "$notes")"
+
+# Causes du can't name: a running buildx container builder, and a worktree
+# installed with every platform's binaries.
+mkdir -p "$work/wt-forced/node_modules" "$work/wt-normal/node_modules"
+printf '  "skipped": [],\n' >"$work/wt-forced/node_modules/.modules.yaml"
+printf '  "skipped": [\n    "x"\n  ],\n' >"$work/wt-normal/node_modules/.modules.yaml"
+out=$(disk_env DORKOS_HEAVY_DISK_CMD='echo 27' DORKOS_HEAVY_LOCK_DIR="$locks" \
+  DORKOS_HEAVY_DOCKER_PS_CMD="printf 'moby/buildkit:buildx-stable-1 buildx_buildkit_cog0\npostgres:17-alpine pg\n'" \
+  DORKOS_HEAVY_WORKTREES="$work/wt-forced:$work/wt-normal" bash "$CHECK" --job true 2>&1)
+check_contains 'a running buildx container builder is named as a cause' 'Cause: a buildx container builder is running (buildx_buildkit_cog0)' "$out"
+check_lacks 'another container is not' 'postgres' "$out"
+check_contains 'a worktree with every platform binary is named as a cause' "Cause: $work/wt-forced has every platform" "$out"
+check_lacks 'a normal install is not' "$work/wt-normal has" "$out"
+# A FIFO planted where the install record goes is never opened.
+mkdir -p "$work/wt-fifo/node_modules"
+mkfifo "$work/wt-fifo/node_modules/.modules.yaml"
+started=$(date +%s)
+out=$(disk_env DORKOS_HEAVY_DISK_CMD='echo 27' DORKOS_HEAVY_LOCK_DIR="$locks" \
+  DORKOS_HEAVY_WORKTREES="$work/wt-fifo" bash "$CHECK" --job bash -c 'echo past-the-fifo' 2>&1)
+check_contains 'a FIFO install record does not hang the job' 'past-the-fifo' "$out"
+check_le 'and costs no wait' 5 "$(($(date +%s) - started))"
 
 out=$(disk_env DORKOS_HEAVY_DISK_CMD='echo 30' DORKOS_HEAVY_LOCK_DIR="$locks" \
   bash "$CHECK" --job bash -c 'echo plenty' 2>&1)
