@@ -26,11 +26,14 @@ export function PrivacyTab() {
   const updateConfig = useUpdateConfig();
 
   const telemetry = config?.telemetry;
-  const sink = useTelemetrySinkView().data;
+  const sinkView = useTelemetrySinkView();
+  const sink = sinkView.data;
   // Where a crash report goes: dorkos.ai alone, the places under Advanced sharing, or nowhere.
+  // Only the owner may read it; anyone else gets wording that names no place.
   const placesOn = sink?.destinations.filter((destination) => destination.enabled).length ?? 0;
-  const goesTo =
-    sink === undefined || (placesOn === 0 && sink.builtIn.value === 'dorkos')
+  const goesTo = sinkView.isError
+    ? 'unknown'
+    : sink === undefined || (placesOn === 0 && sink.builtIn.value === 'dorkos')
       ? 'dorkos'
       : placesOn === 0 && sink.builtIn.value === 'none'
         ? 'nowhere'
@@ -120,7 +123,9 @@ export function PrivacyTab() {
                   ? 'A scrubbed report to dorkos.ai when something breaks. No error messages or full file paths.'
                   : goesTo === 'places'
                     ? 'A scrubbed report to places under Advanced sharing. No error messages or full file paths.'
-                    : 'Nothing is sent now. Add a place under Advanced sharing.'
+                    : goesTo === 'unknown'
+                      ? 'A scrubbed report when something breaks. No error messages or full file paths.'
+                      : 'Nothing is sent now. Add a place under Advanced sharing.'
               }
               checked={telemetry?.errorReporting ?? false}
               onCheckedChange={(v) => setChannel('errorReporting', v)}

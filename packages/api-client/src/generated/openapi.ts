@@ -5255,7 +5255,7 @@ export interface paths {
          * See where usage data goes
          * @description **Preview.** This operation may change in any release.
          *
-         *     Where consented usage data goes on this server: the built-in destination and what sets it, the kill switch, the default override and the owner’s own destinations. Never a key or a header value. Only a person.
+         *     Where consented usage data goes on this server: the built-in destination and what sets it, the kill switch, the default override and the owner’s own destinations. Never a key or a header value. Only the owner, at this computer.
          */
         get: operations["telemetry.list_destinations"];
         put?: never;
