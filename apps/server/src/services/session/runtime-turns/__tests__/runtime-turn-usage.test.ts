@@ -4,7 +4,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
+import type { TelemetryEventInput } from '@dorkos/shared/telemetry-events';
 import type { RunFact } from '@dorkos/shared/turn-port';
+import { setProductEventSink } from '../../../../lib/telemetry-events/product-events.js';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { resetMessageDispatcher } from '../../message-dispatcher.js';
 import { getOrCreateProjector } from '../../session-state-projector.js';
@@ -17,17 +19,23 @@ async function flush(): Promise<void> {
 }
 
 let facts: RunFact[];
+let stopOnRun: boolean;
+let sent: TelemetryEventInput[];
 
 beforeEach(() => {
   resetMessageDispatcher();
   facts = [];
+  stopOnRun = false;
+  sent = [];
+  setProductEventSink((event) => sent.push(event));
   setTurnFactsSink({
     report: (fact) => void facts.push(fact),
-    dispatcher: { stopAsked: () => false } as unknown as TurnFactsSink['dispatcher'],
+    dispatcher: { anyStopAsked: () => stopOnRun } as unknown as TurnFactsSink['dispatcher'],
   });
 });
 
 afterEach(() => {
+  setProductEventSink(null);
   setTurnFactsSink(undefined);
   resetMessageDispatcher();
 });
@@ -62,5 +70,19 @@ describe('a runtime-opened turn’s usage', () => {
     expect(usage && 'runId' in usage ? usage.runId : undefined).toBe(
       started && 'runId' in started ? started.runId : 'missing'
     );
+  });
+
+  it('counts a turn a pause stopped as stopped, and still keeps its usage', async () => {
+    // A pause writes `via: 'pause'` on the run before it ends the runtime's session.
+    stopOnRun = true;
+    await runtimeTurn([
+      { type: 'text_delta', data: { text: 'working' } } as StreamEvent,
+      { type: 'done', data: {} } as StreamEvent,
+    ]);
+    const endings = sent
+      .filter((event) => event.event === 'agent_turn_completed')
+      .map((event) => (event.properties as { ending: string }).ending);
+    expect(endings).toEqual(['stopped']);
+    expect(facts.filter((fact) => fact.kind === 'usage')).toHaveLength(1);
   });
 });

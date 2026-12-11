@@ -89,7 +89,7 @@ let sent: TelemetryEventInput[];
 let facts: RunFact[];
 
 /** The dispatcher feed as the meter reads it: no Stop recorded on any run. */
-const NO_STOPS = { stopAsked: () => false } as unknown as TurnFactsSink['dispatcher'];
+const NO_STOPS = { anyStopAsked: () => false } as unknown as TurnFactsSink['dispatcher'];
 
 /** A facts sink that keeps every fact, or throws on each when `throws` is set. */
 function sinkOf(throws = false): TurnFactsSink {
@@ -438,8 +438,8 @@ describe('how a turn ended', () => {
   it('counts a turn as stopped when its run records a Stop', async () => {
     setTurnFactsSink({
       report: (fact) => void facts.push(fact),
-      // The Stop button (`session-interrupt.ts`) and the turn port's stop write it on the run.
-      dispatcher: { stopAsked: () => true } as unknown as TurnFactsSink['dispatcher'],
+      // The Stop button, a chat stop, the turn port's stop and a pause write it on the run.
+      dispatcher: { anyStopAsked: () => true } as unknown as TurnFactsSink['dispatcher'],
     });
     await drain(watch(fakeRuntime('codex', [ev('text_delta', { text: 'a' }), done()])));
     expect(turns().map((record) => record.ending)).toEqual(['stopped']);

@@ -9,11 +9,12 @@
  * written over. Old rows go a batch at a time, so a prune never holds the
  * store for long.
  *
- * Only this file reads or writes `turn_usage`.
+ * Only this file writes `turn_usage`; the grouped read joins it to the run
+ * rows in the run store, which alone reads them.
  *
  * @module services/runs/turn-usage/turn-usage-store
  */
-import { eq, lt, sql, turnUsage, type Db, type TurnUsageDbRow } from '@dorkos/db';
+import { agents, eq, inArray, lt, sql, turnUsage, type Db, type TurnUsageDbRow } from '@dorkos/db';
 import {
   TurnToolKindCountsSchema,
   type TurnToolKindCounts,
@@ -114,11 +115,39 @@ export function createTurnUsageStore(db: Db, runs: RunStore): TurnUsageStore {
       return row ? toRow(row) : undefined;
     },
 
+    chatsIn: (from, to) => runs.usageChats(from, to),
+
+    summarize(query) {
+      const groups = runs.usageGroups(query);
+      const names = query.groupBy === 'agent' ? agentNames(groups.map((group) => group.key)) : null;
+      return groups.map((group) => {
+        const name = names && group.key !== null ? names.get(group.key) : undefined;
+        return {
+          ...group,
+          name: name ?? null,
+          // An agent the space no longer knows: shown as removed, never by an old name.
+          removed: names !== null && group.key !== null && name === undefined,
+        };
+      });
+    },
+
     prune: (before) => pruneAll(before),
 
     // Every row, a batch at a time like a prune: no ISO time sorts after this.
     clear: () => pruneAll(CLEAR_ALL_BEFORE),
   };
+
+  /** The agents' names today, by id; an id missing from the map is an agent that was removed. */
+  function agentNames(ids: readonly (string | null)[]): Map<string, string> {
+    const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
+    if (wanted.length === 0) return new Map();
+    const rows = db
+      .select({ id: agents.id, name: agents.name, displayName: agents.displayName })
+      .from(agents)
+      .where(inArray(agents.id, wanted))
+      .all();
+    return new Map(rows.map((row) => [row.id, row.displayName || row.name]));
+  }
 
   /** Delete every row kept before `before`, each batch its own short write. */
   function pruneAll(before: string): number {

@@ -35,6 +35,8 @@ it('only the run record’s plumbing and the display helper name folderAgentId',
   expect(filesNaming(SERVER, /\bfolderAgentId\b/)).toEqual([
     'services/core/hub-relay/agent-sync/synced-agents.ts',
     'services/runs/run-facts-sink.ts',
+    // The run store's own reads: the usage history groups a turn by its folder agent (DOR-5015).
+    'services/runs/run-queries.ts',
     'services/runs/run-rows.ts',
     'services/runs/run-store.ts',
     'services/runs/run-types.ts',

@@ -310,6 +310,14 @@ function dispatcherFeed(
     stopAsked: (runId) =>
       store.get(runId)?.endingDetail.stopRequests?.some((asked) => asked.via === 'stop') === true,
 
+    // A stop the runtime answered `failed` or `not-running` stopped nothing.
+    anyStopAsked: (runId) =>
+      store
+        .get(runId)
+        ?.endingDetail.stopRequests?.some(
+          (asked) => asked.outcome !== 'failed' && asked.outcome !== 'not-running'
+        ) === true,
+
     runOfQueueRow: ({ chatKey, queueMessageId }) =>
       store.transaction(() => {
         // Read the chat's live run first, so a dead boot's `starting` run of

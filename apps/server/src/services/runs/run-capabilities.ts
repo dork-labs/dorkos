@@ -41,6 +41,7 @@ import { readerFor } from '../record/audit/audit-capabilities.js';
 import { auditTrail, recordAudit } from '../record/audit/audit-trail.js';
 import { readableSessionIds } from '../record/audit/session-visibility.js';
 import { getRunRecord } from './index.js';
+import { turnUsageCapability } from './turn-usage/turn-usage-capability.js';
 
 /** The most runs one page holds. */
 export const CHAT_RUNS_PAGE_LIMIT = 200;
@@ -197,6 +198,10 @@ export const runsDomain: CapabilityDomain = {
       output: z.object({ removed: z.number().int().nonnegative() }),
       surfaces: { http: { method: 'delete', path: '/api/runs/turn-usage' } },
       invoke: async () => clearTurnUsage(),
+    }),
+    turnUsageCapability((context, chats) => {
+      const reader = readerFor({ accounts: auditTrail()?.accounts }, context);
+      return reader.kind === 'agent' ? readableSessionIds(reader, chats) : undefined;
     }),
   ],
 };
