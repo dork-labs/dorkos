@@ -47,7 +47,8 @@ check() {
   fi
 }
 # Base facts: P (#42) then X then H on main, a green push run of browser-test
-# on P, and both required contexts green in P's merge-queue build (suite 7).
+# on P, both required contexts green in P's merge-queue build (suite 7), and
+# QA's GO for v0.150.0 at P.
 d() {
   jq -n --arg p "$P" --arg x "$X" --arg h "$H" --argjson rw "$RW" '{
     version: "0.150.0", p: $p, mainHead: $h, unreadable: [],
@@ -68,10 +69,12 @@ d() {
              {id: 10, head_branch: "gh-readonly-queue/main/pr-42-1234", app_id: 15368}],
     requiredWorkflows: $rw, queueRuns: [{id: 50, suite: 7, workflow_id: 321}],
     security: {previous: "0.149.0", base: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", releaseOk: null, tooMany: 0,
+      qaGo: {issue: 3, comment: "comment 301", version: "0.150.0", p: $p},
       merges: [{sha: $p, pr: 42, head: "1212121212121212121212121212121212121212", backmerge: false,
         verdict: "pass", review: "none", reviewWhy: "", conditions: false, checked: null, checkedWhy: ""}]}}' |
     jq --arg p "$P" --arg x "$X" --arg h "$H" --arg q "$Q" --argjson rw "$RW" "${1:-.}" >"$tmp/f.json"
-  out=$("$SCRIPT" decide "$tmp/f.json" 2>&1)
+  # stdout only: on SHIP, stderr says which sign-offs it used.
+  out=$("$SCRIPT" decide "$tmp/f.json" 2>/dev/null)
   rc=$?
 }
 p12=${P:0:12}
@@ -245,18 +248,48 @@ check 'a main commit with no merged PR refuses' \
 d '.security.merges = null | .security.tooMany = 200'
 check 'a range too long to read refuses' \
   "REFUSE the range since v0.149.0 holds 200 merges, more than the gate reads; a Security RELEASE-OK for v0.150.0 at P $p12 covers it" "$out"
-d '.security = {releaseOk: {issue: 7, comment: "comment 70"}, merges: null}'
+d '.security = {releaseOk: {issue: 7, comment: "comment 70", version: "0.150.0", p: $p}, qaGo: .security.qaGo, merges: null}'
 check 'a RELEASE-OK in the facts ships' SHIP "$("$SCRIPT" decide "$tmp/f.json" 2>/dev/null)"
 check '... and says so on stderr' 'release-gate: Security'"'"'s RELEASE-OK (issue #7, comment 70) stood in for the per-merge Security checks since the previous release (never for cherry-picks after P)' \
-  "$("$SCRIPT" decide "$tmp/f.json" 2>&1 >/dev/null)"
-d '.security = {releaseOk: {issue: 7, comment: "comment 70"}, merges: null, tip: $h, picks: [{pick: $x, source: $q, pr: 9, verdict: "none", review: "none", conditions: false}]}'
+  "$("$SCRIPT" decide "$tmp/f.json" 2>&1 >/dev/null | grep -F "RELEASE-OK")"
+d '.security = {releaseOk: {issue: 7, comment: "comment 70", version: "0.150.0", p: $p}, qaGo: .security.qaGo, merges: null, tip: $h, picks: [{pick: $x, source: $q, pr: 9, verdict: "none", review: "none", conditions: false}]}'
 check 'a RELEASE-OK in the facts does not cover a failing pick' \
   "REFUSE Security has not reviewed #9 (picked as ${X:0:12}) at the merged head (no passing security-verdict and no verified signed review); a RELEASE-OK never covers cherry-picks after P" "$out"
-d '.security = {releaseOk: {issue: 7, comment: "comment 70"}, merges: null, tip: $h, picks: null}'
+d '.security = {releaseOk: {issue: 7, comment: "comment 70", version: "0.150.0", p: $p}, qaGo: .security.qaGo, merges: null, tip: $h, picks: null}'
 check '... and picks it could not read refuse' 'REFUSE unreadable: Security release checks' "$out"
-d '.security = {releaseOk: {issue: 7, comment: "comment 70"}, merges: null} | .fullRuns.runs = []'
+d '.security = {releaseOk: {issue: 7, comment: "comment 70", version: "0.150.0", p: $p}, qaGo: .security.qaGo, merges: null} | .fullRuns.runs = []'
 check 'RELEASE-OK covers rule 4 only' "REFUSE no completed full browser-test.yml run on P $p12 from push/schedule on main" "$out"
 check '... and is not claimed when the gate refuses' '' "$("$SCRIPT" decide "$tmp/f.json" 2>&1 >/dev/null)"
+d '.security.releaseOk = {issue: 7, comment: "comment 70", version: "0.150.0", p: $x} | .security.merges[0].verdict = "none"'
+check 'a RELEASE-OK naming another P does not stand in' \
+  "REFUSE Security has not reviewed #42 at the merged head (no passing security-verdict and no verified signed review); a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+d '.security.releaseOk = {issue: 7, comment: "comment 70", version: "0.151.0", p: $p} | .security.merges[0].verdict = "none"'
+check 'a RELEASE-OK naming another version does not stand in' \
+  "REFUSE Security has not reviewed #42 at the merged head (no passing security-verdict and no verified signed review); a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+
+# --- 5. QA's GO for exactly this version and P (decide) ---
+nogo="REFUSE no QA GO for v0.150.0 at P $P; QA must post it for this exact version and full P on a release-ok issue"
+d
+check 'both sign-offs exact: ship' SHIP "$out"
+check '... and decide names the GO' "release-gate: QA's GO (issue #3, comment 301) names this version and P" \
+  "$("$SCRIPT" decide "$tmp/f.json" 2>&1 >/dev/null)"
+d '.security.qaGo = null'
+check 'no QA GO refuses, naming the P it wanted' "$nogo" "$out"
+d '.security.qaGo.p = $x'
+check 'a GO for another P refuses' "$nogo" "$out"
+d '.security.qaGo.p = ($p | .[0:12])'
+check 'a GO for a short P refuses' "$nogo" "$out"
+d '.security.qaGo.version = "0.151.0"'
+check 'a GO for another version refuses' "$nogo" "$out"
+d '.security.qaGo = "comment 301"'
+check 'a GO that is not a record refuses' "$nogo" "$out"
+d '.security = {releaseOk: {issue: 7, comment: "comment 70", version: "0.150.0", p: $p}, qaGo: null, merges: null}'
+check 'a RELEASE-OK never stands in for the GO' "$nogo" "$out"
+d '.security.merges[0].verdict = "none" | .security.qaGo = null'
+check 'a one-merge range with neither sign-off refuses on Security first' \
+  "REFUSE Security has not reviewed #42 at the merged head (no passing security-verdict and no verified signed review); a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+d '.security.qaGo = null | .fullRuns.runs = []'
+check 'the GO is checked last' "REFUSE no completed full browser-test.yml run on P $p12 from push/schedule on main" "$out"
 
 # --- facts, through a stubbed gh ---
 cat >"$tmp/gh" <<'EOF'
@@ -364,11 +397,18 @@ st() {
   jq -nc --arg c "$1" --arg s "$2" --arg l "${3:-github-actions[bot]}" --arg t "${4:-2026-11-23T08:00:00Z}" \
     '{id: 1, context: $c, state: $s, creator: {login: $l}, created_at: $t}'
 }
-# Every merge passed the cloud verdict, none carried conditions, no comments.
+go_text() { echo "dorkos-qa-go v1 repo=made-up/repo version=$1 p=$2"; }
+# qa_go <association> <body>: release-ok issue 3's one comment.
+qa_go() {
+  jq -n --arg a "$1" --arg b "$2" '[{id: 301, created_at: "2026-11-23T09:30:00Z", author_association: $a, body: $b}]' >"$fx/comments-3"
+}
+# Every merge passed the cloud verdict, none carried conditions, no comments,
+# and QA's GO for v0.150.0 at P sits on release-ok issue 3.
 sec_reset() {
   local f
   for f in "$fx"/statuses-* "$fx"/comments-* "$fx"/release-ok-*; do rm -f "$f"; done
-  echo '[]' >"$fx/release-ok-issues"
+  echo '[{"number":3}]' >"$fx/release-ok-issues"
+  qa_go MEMBER "$(go_text 0.150.0 "$P")"
   st security-verdict success | jq -s . >"$fx/statuses-$HP"
   st security-verdict success | jq -s . >"$fx/statuses-$HW"
   echo '[]' >"$fx/statuses-$P"
@@ -382,7 +422,7 @@ sec_reset
 : >"$GH_LOG"
 "$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>"$tmp/err"
 check 'facts exits 0' 0 "$?"
-out=$("$SCRIPT" decide "$tmp/facts.json")
+out=$("$SCRIPT" decide "$tmp/facts.json" 2>/dev/null)
 check 'facts feed decide end to end' SHIP "$out"
 check 'nothing unreadable' '[]' "$(jq -c .unreadable "$tmp/facts.json")"
 check 'the merged PR is P PR' 42 "$(jq -r .pr "$tmp/facts.json")"
@@ -500,7 +540,7 @@ check 'the range is P back to where v0.149.0 meets main, newest first' "$P $W" "
 check 'the previous release is the newest vX.Y.Z tag below this version' '0.149.0' "$(jq -r .security.previous "$tmp/facts.json")"
 check 'it reads main'"'"'s signers at the head it compared' yes "$(grep -qF "contents/ci/security/allowed_signers?ref=$H" "$GH_LOG" && echo yes || echo no)"
 check 'nothing past the previous release is read' no "$(grep -qF "$V" "$GH_LOG" && echo yes || echo no)"
-check 'with a verdict and no conditions, no comments are read' 0 "$(grep -c '/comments' "$GH_LOG" | tr -d ' ')"
+check 'with a verdict and no conditions, no PR comments are read' 0 "$(grep -c 'issues/4[0-9]/comments' "$GH_LOG" | tr -d ' ')"
 check 'statuses are the full list, every page' yes "$(grep -qF -- "--paginate repos/made-up/repo/commits/$HP/statuses?per_page=100" "$GH_LOG" && echo yes || echo no)"
 
 echo '[]' >"$fx/statuses-$HP"
@@ -614,7 +654,7 @@ check 'a security-conditions status only in history still counts' "REFUSE the Se
 # --- RELEASE-OK, on the newest issues labelled release-ok ---
 sec_reset
 { st security-verdict success; st security-conditions success; } | jq -s . >"$fx/statuses-$HP"
-echo '[{"number":7},{"number":5}]' >"$fx/release-ok-issues"
+echo '[{"number":7},{"number":5},{"number":3}]' >"$fx/release-ok-issues"
 comments_on 7 'not a marker'
 comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$X")")"
 sec
@@ -632,15 +672,64 @@ comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$P")")"
 : >"$GH_LOG"
 sec
 check 'a matching RELEASE-OK ships, even with a CHECKED missing' SHIP "$out"
-check '... the facts name where it was' '{"issue":5,"comment":"comment 501"}' "$(jq -c .security.releaseOk "$tmp/facts.json")"
+check '... the facts name where it was, and what it named' "{\"issue\":5,\"comment\":\"comment 501\",\"version\":\"0.150.0\",\"p\":\"$P\"}" "$(jq -c .security.releaseOk "$tmp/facts.json")"
 check '... decide says so' "release-gate: Security's RELEASE-OK (issue #5, comment 501) stood in for the per-merge Security checks since the previous release (never for cherry-picks after P)" \
-  "$("$SCRIPT" decide "$tmp/facts.json" 2>&1 >/dev/null)"
+  "$("$SCRIPT" decide "$tmp/facts.json" 2>&1 >/dev/null | grep -F "RELEASE-OK")"
 check '... and no merge is read' 0 "$(grep -c '/statuses' "$GH_LOG" | tr -d ' ')"
 check 'it reads the 10 newest release-ok issues, open or closed' yes \
   "$(grep -qF 'issues?labels=release-ok&state=all&sort=created&direction=desc&per_page=10' "$GH_LOG" && echo yes || echo no)"
 rm "$fx/comments-5"
 sec
 check 'an unreadable RELEASE-OK issue refuses' 'REFUSE unreadable: Security RELEASE-OK' "$out"
+
+# --- 5. QA's GO, on the same release-ok issues ---
+sec_reset
+: >"$GH_LOG"
+sec
+check 'a GO from a MEMBER for this version and P ships' SHIP "$out"
+check '... the facts name where it was' "{\"issue\":3,\"comment\":\"comment 301\",\"version\":\"0.150.0\",\"p\":\"$P\"}" "$(jq -c .security.qaGo "$tmp/facts.json")"
+check '... read from the issue comments' yes "$(grep -qF 'issues/3/comments' "$GH_LOG" && echo yes || echo no)"
+nogo="REFUSE no QA GO for v0.150.0 at P $P; QA must post it for this exact version and full P on a release-ok issue"
+qa_go MEMBER "$(go_text 0.150.0 "$X")"
+sec
+check 'a GO for another P refuses' "$nogo" "$out"
+qa_go MEMBER "$(go_text 0.150.0 "${P:0:12}")"
+sec
+check 'a GO for a short P refuses' "$nogo" "$out"
+qa_go MEMBER "$(go_text 0.151.0 "$P")"
+sec
+check 'a GO for another version refuses' "$nogo" "$out"
+qa_go MEMBER "dorkos-qa-go v1 repo=other/repo version=0.150.0 p=$P"
+sec
+check 'a GO for another repo refuses' "$nogo" "$out"
+qa_go NONE "$(go_text 0.150.0 "$P")"
+sec
+check 'a GO from outside the repository refuses' "$nogo" "$out"
+qa_go CONTRIBUTOR "$(go_text 0.150.0 "$P")"
+sec
+check 'a GO from a mere contributor refuses' "$nogo" "$out"
+qa_go MEMBER "not yet: $(go_text 0.150.0 "$P")"
+sec
+check 'a GO inside a longer line refuses' "$nogo" "$out"
+qa_go MEMBER "$(go_text 0.150.0 "$P") pending"
+sec
+check 'a GO with words after it refuses' "$nogo" "$out"
+qa_go OWNER "$(printf 'QA checked it.\r\n  %s  \r\nThanks' "$(go_text 0.150.0 "$P")")"
+sec
+check 'a GO on its own line among others, from the OWNER, ships' SHIP "$out"
+qa_go COLLABORATOR "$(go_text 0.150.0 "$P")"
+sec
+check 'a GO from a COLLABORATOR ships' SHIP "$out"
+echo '[]' >"$fx/release-ok-issues"
+sec
+check 'no release-ok issue: no GO, refuses' "$nogo" "$out"
+echo '[{"number":5},{"number":3}]' >"$fx/release-ok-issues"
+comments_on 5 'not a marker'
+sec
+check 'a GO on an older release-ok issue still counts' SHIP "$out"
+rm "$fx/comments-3"
+sec
+check 'an unreadable release-ok issue refuses' 'REFUSE unreadable: Security RELEASE-OK' "$out"
 
 # --- the back-merge, no PR, and reads that fail ---
 sec_reset
@@ -808,7 +897,7 @@ check "an unreadable pick source's statuses refuse" 'REFUSE unreadable: Security
 
 pick_reset
 echo '[]' >"$fx/statuses-$HM"
-echo '[{"number":5}]' >"$fx/release-ok-issues"
+echo '[{"number":5},{"number":3}]' >"$fx/release-ok-issues"
 comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$X")")"
 sect
 check 'a RELEASE-OK naming another P does not cover a failing pick' "REFUSE Security has not reviewed #47 (picked as $k12) $unreviewed_pick" "$out"
@@ -817,7 +906,7 @@ comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$P")")"
 sect
 check 'a RELEASE-OK naming this P does not cover a failing pick' "REFUSE Security has not reviewed #47 (picked as $k12) $unreviewed_pick" "$out"
 check '... the picks are read and checked anyway' "$K $M" "$(jq -r '.security.picks[0] | "\(.pick) \(.sha)"' "$tmp/facts.json")"
-check '... the facts still name the RELEASE-OK' '{"issue":5,"comment":"comment 501"}' "$(jq -c .security.releaseOk "$tmp/facts.json")"
+check '... the facts still name the RELEASE-OK' 'issue 5, comment 501' "$(jq -r '.security.releaseOk | "issue \(.issue), \(.comment)"' "$tmp/facts.json")"
 check '... and the range since the previous release is not read' no "$(grep -qF "compare/$R..." "$GH_LOG" && echo yes || echo no)"
 st security-verdict success | jq -s . >"$fx/statuses-$HM"
 echo '[]' >"$fx/statuses-$HP"
@@ -825,7 +914,7 @@ sect
 check 'a RELEASE-OK covers a failing merge in the range, with the picks clean' SHIP "$out"
 check '... and decide says what it stood in for' \
   "release-gate: Security's RELEASE-OK (issue #5, comment 501) stood in for the per-merge Security checks since the previous release (never for cherry-picks after P)" \
-  "$("$SCRIPT" decide "$tmp/facts.json" 2>&1 >/dev/null)"
+  "$("$SCRIPT" decide "$tmp/facts.json" 2>&1 >/dev/null | grep -F "RELEASE-OK")"
 { st security-verdict success; st security-conditions success; } | jq -s . >"$fx/statuses-$HM"
 sect
 check 'with a RELEASE-OK, a pick whose source carried conditions and has no CHECKED refuses' \
@@ -844,7 +933,7 @@ check 'picks count toward the most the gate reads' \
   "REFUSE the range since v0.149.0 holds 4 merges, more than the gate reads; a Security RELEASE-OK for v0.150.0 at P $p12 covers it" \
   "$("$SCRIPT" decide "$tmp/facts.json" 2>/dev/null)"
 pick_reset
-echo '[{"number":5}]' >"$fx/release-ok-issues"
+echo '[{"number":5},{"number":3}]' >"$fx/release-ok-issues"
 comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$P")")"
 rel "$(pick "$K" "$picked")" "$(pick "$X" "$picked")"
 MAX_SECURITY_MERGES=1 "$SCRIPT" facts 0.150.0 "$P" "$T" >"$tmp/facts.json" 2>/dev/null

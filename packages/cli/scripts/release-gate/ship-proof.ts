@@ -1,12 +1,15 @@
 /**
- * The ship gate the tag and publish steps run themselves. It replaces the QA GO
- * ledger (DOR-5050): QA agents are retired, so the proof is now what CI already
- * recorded on GitHub for the exact commit, read by `scripts/release-gate.sh`,
- * the same decision the daily release and the Release Publish workflow make:
+ * The ship gate the tag and publish steps run themselves. The proof is what
+ * GitHub records for the exact commit, read by `scripts/release-gate.sh`, the
+ * same decision the daily release and the Release Publish workflow make:
  *
  *   1. the commit is on main's first-parent history and nothing reverted it;
  *   2. its own full runs on main (browser-test, test) concluded success;
- *   3. every required check passed on it in the merge queue.
+ *   3. every required check passed on it in the merge queue;
+ *   4. Security read every merge since the previous release, or signed a
+ *      RELEASE-OK naming this version and the commit's full SHA;
+ *   5. QA's GO, on a release-ok issue, names this version and the commit's
+ *      full SHA (DOR-5689).
  *
  * The gate passes only on the exact line `SHIP`. Any other answer, or a gate
  * that cannot run, refuses, naming the version and the commit. The gate script
@@ -161,5 +164,5 @@ export function checkShipProof(check: ShipProofCheck): string {
   }
   if (decision !== 'SHIP')
     return refuse(decision.replace(/^REFUSE /, '') || 'the gate said nothing');
-  return `PASS: ${sha} ships as ${version} (on main, full runs green, required checks green in the merge queue).`;
+  return `PASS: ${sha} ships as ${version} (on main, full runs green, required checks green in the merge queue, Security read, QA GO for this commit).`;
 }
