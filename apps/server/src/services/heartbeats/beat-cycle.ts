@@ -374,10 +374,10 @@ export async function runTurn(
   // Checked again just before the turn starts: a person may have started typing.
   if (!chat.isNew && deps.launcher.isBusy(chat.sessionId)) return busy(deps, ctx);
   const beatTurn = { agentId: agent.id, beatId: ctx.beatId, messageId, kind: ctx.kind };
-  registerBeatTurn(chat.sessionId, beatTurn);
   // On the row before the turn starts, so a restart mid-beat still leaves it a beat
   // (DOR-3703, MD); `finish` writes it again if the launch settled on another id.
-  deps.store.setBeatChat(ctx.beatId, chat.sessionId);
+  const selected = deps.store.attachBeatChat(ctx.beatId, chat);
+  registerBeatTurn(chat.sessionId, beatTurn);
   track.chatSessionId = chat.sessionId;
   track.settled = false;
   type Settled = [outcome: 'ok' | 'failed', refusal?: string];
@@ -400,7 +400,7 @@ export async function runTurn(
   const carried = combineCeilings(ceilingCarrying(read), owed);
   // Resolves when the turn begins: after a wait, when every launch slot was taken.
   const launched = await deps.launcher.launch({
-    sessionId: chat.sessionId,
+    ...selected,
     messageId,
     agentId: agent.id,
     runtime: agent.runtime,

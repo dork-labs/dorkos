@@ -128,16 +128,11 @@ const ORIGIN_HELPERS: Readonly<Record<string, readonly string[]>> = {
  * service, pinned at the bottom. A caller that hands its run over at once
  * (T6) names it at `handOverTurn({` or, for a spin-off, `startSpinOffTurn({`; a room's
  * turn at `handTurnOver({`, the door's or the let-go's hand-over (T10b).
+ * Mini-app sends name the origin at the store's `startMessage` call, which
+ * saves the destination together with the turn.
  */
 const BINDING_CALL =
-  /(?:persistSessionRuntime|dispatchSessionMessage|door\.start)\(|(?:handOverTurn|startSpinOffTurn|port\.handOver|handTurnOver|wakeChat|\bwake)\(\s*\{/g;
-
-/**
- * A wake (spec `turns-survive-restarts` §6.3) names its run's origin where its
- * source saves it, with the request written out at the call: `wakeChat({` or
- * an injected door's `wake({`. A call that only forwards a request is not a site.
- */
-const WAKE_CALL = /(?:wakeChat|\bwake)\(\s*\{/;
+  /(?:persistSessionRuntime|dispatchSessionMessage|door\.start|\.store\.startMessage)\(|(?:handOverTurn|startSpinOffTurn|port\.handOver|handTurnOver|wakeChat|\bwake)\(\s*\{/g;
 
 /** Where a route builds the chat box's message, naming its origin (`routes/session-chat-box.ts`). */
 const CHAT_BOX_MESSAGE = 'const message: ChatBoxMessage = {';
@@ -187,17 +182,6 @@ describe('every session-binding call site declares what it is', () => {
   const found: Record<string, string[]> = {};
   for (const file of sourceFiles(SRC)) {
     const source = readFileSync(file, 'utf8');
-    if (
-      !source.includes('persistSessionRuntime(') &&
-      !source.includes('dispatchSessionMessage(') &&
-      !source.includes('door.start(') &&
-      !source.includes('handOverTurn(') &&
-      !source.includes('port.handOver(') &&
-      !source.includes('handTurnOver(') &&
-      !source.includes('startSpinOffTurn(') &&
-      !WAKE_CALL.test(source)
-    )
-      continue;
     const rel = relative(SRC, file);
     if (PASS_THROUGH.has(rel)) continue;
     const kinds = originsPassedIn(source, DECLARATIONS.has(rel));

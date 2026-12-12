@@ -3,8 +3,6 @@
  * session list broadcaster, deep health, the agent-created seam and the
  * permission service.
  *
- * Moved out of `index.ts` unchanged; it runs at the same point in `start()`.
- *
  * @module startup/steps/core-routes
  */
 import { setInstructionsReader } from '../../services/runtimes/context-preview/instructions-capability.js';
@@ -31,6 +29,7 @@ import type { SessionOriginResolvers } from '../../services/session/index.js';
 import { getSessionStartedByStore } from '../../services/conversations/chat-origin/session-started-by-store.js';
 import { getSessionTouchStore } from '../../services/conversations/chat-origin/session-touch-store.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
+import { localBirthGuard } from '../computers/agent-run-starts.js';
 import { handOverTurn, turnPort } from '../../services/runs/index.js';
 import { sessionListBroadcaster } from '../../services/session/catalog/session-list-broadcaster.js';
 import { wireSessionVisibility } from '../../services/record/audit/index.js';
@@ -283,6 +282,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   // Agents wake on a beat or an event (spec `heartbeats`); sets the beat-chat
   // label resolver, so it runs before the broadcaster takes its resolvers.
   heartbeats.startHeartbeats({
+    checkFreshChat: localBirthGuard(),
     origins,
     db,
     meshCore: () => refs.meshCore,

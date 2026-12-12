@@ -17,10 +17,16 @@ import {
   extensionAgentSends,
   inArray,
   lt,
+  sessionBirthAllocations,
+  sessionMetadata,
   type Db,
+  type DbTransaction,
   type ExtensionAgentSendRow,
   type ExtensionAgentSendStatus,
 } from '@dorkos/db';
+import { RunIdSchema, type StartTurnInput } from '@dorkos/shared/turn-port';
+import type { SpaceTurnPort } from '../../runs/index.js';
+import { sendSourceRef } from './agent-send-runs.js';
 
 /** How long a finished message's key keeps answering with its first receipt. */
 export const AGENT_SEND_KEY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -46,10 +52,12 @@ export class AgentSendStore {
    *
    * @param db - The DorkOS database.
    * @param now - Clock, in ms.
+   * @param checkFreshChat - Supplied only when this computer owns the first binding.
    */
   constructor(
     private readonly db: Db,
-    private readonly now: () => number = () => Date.now()
+    private readonly now: () => number = () => Date.now(),
+    private readonly checkFreshChat?: (tx: DbTransaction, sessionId: string) => void
   ) {}
 
   /**
@@ -121,6 +129,43 @@ export class AgentSendStore {
       .set({ ...patch, updatedAt: new Date(this.now()).toISOString() })
       .where(eq(extensionAgentSends.id, id))
       .run();
+  }
+
+  /** Save the destination with its run. Only the opening message reserves first binding. */
+  startMessage(port: SpaceTurnPort, row: AgentSendRecord, input: StartTurnInput, opening: boolean) {
+    const { sessionId } = input;
+    const sourceRef = sendSourceRef(row.id);
+    // Older messages have UUIDs. Their source still identifies them on a separately named run.
+    const options = RunIdSchema.safeParse(row.id).success ? { runId: row.id } : {};
+    const checkFreshChat = this.checkFreshChat;
+    if (!opening || !checkFreshChat) {
+      this.update(row.id, { sessionId });
+      return port.start({ ...input, sourceRef }, options);
+    }
+    return this.db.transaction((tx) => {
+      checkFreshChat(tx, sessionId);
+      const saved = this.get(row.id);
+      if (
+        !input.agentId ||
+        saved?.agentId !== input.agentId ||
+        saved.status !== 'queued' ||
+        saved.extensionId !== row.extensionId ||
+        saved.sessionId !== row.sessionId ||
+        tx.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, sessionId)).get()
+      )
+        throw new Error('Cannot reserve this app message’s new chat');
+      this.update(row.id, { sessionId });
+      tx.insert(sessionBirthAllocations)
+        .values({
+          sessionId,
+          version: 1,
+          createdAt: saved.createdAt,
+          sourceKind: 'internal',
+          internalSource: { kind: 'server-mint', owner: 'agent-send', mintedSessionId: sessionId },
+        })
+        .run();
+      return port.start({ ...input, sourceRef, startKey: sourceRef }, options);
+    });
   }
 
   /**

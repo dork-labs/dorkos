@@ -87,6 +87,7 @@ import {
   type SessionLaunchRefusal,
 } from '../launch/launch-session.js';
 import { HEARTBEAT_CLIENT_PREFIX } from '../launch/dispatch-options.js';
+import type { AgentRunBirth } from '../../core/runtime-seam/run-birth-source.js';
 import { cancelPendingDispatch } from '../message-dispatcher/queue-upkeep.js';
 import { cancelQueuedMessage } from '../queued-message-edits.js';
 import { launching, pending } from '../message-dispatcher/state.js';
@@ -115,6 +116,8 @@ export interface ComputerTurnPortDeps {
   todoLaunch?: TodoLaunchReader | undefined;
   /** The room binding port, read at call time. */
   roomSessionPlace: () => RoomSessionPlacePort | undefined;
+  /** Local first-write evidence when an agent run chose a new chat. */
+  agentRunBirth?: (request: TurnStartRequest, agentPath: string) => AgentRunBirth | undefined;
   /** The launch path; tests stand in a thinner one. */
   dispatch?: (
     opts: DispatchSessionMessageOpts
@@ -285,6 +288,11 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     const message = chatMessageLaunchOf(request, agentPath, place, deps.todoLaunch);
     const clientId =
       box?.clientId ?? message?.clientId ?? clientIdOf(request.runId, request.origin);
+    const agentRun =
+      agentPath &&
+      (request.origin.kind === 'heartbeat' || request.origin.kind === 'extension-message')
+        ? deps.agentRunBirth?.(request, agentPath)
+        : undefined;
     if (request.accountRef !== undefined) accountOfRun.set(request.runId, request.accountRef);
     const protectedTurn = request.protectedWords || prepared ? protectedTurnOf(request) : undefined;
     if (prepared && protectedTurn) {
@@ -301,6 +309,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       messageId: box?.messageId ?? request.runId,
       ...(prepared ? { preparedLaunch: prepared } : {}),
       ...message,
+      ...(agentRun ? { chatBirthSource: { agentRun } } : {}),
       ...(composer ? {} : { wordsAtSource: true as const }),
       request: {
         content: request.content,
