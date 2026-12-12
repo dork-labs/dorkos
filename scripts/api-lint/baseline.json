@@ -22,7 +22,7 @@
       "apps/server/src/services/core/hub-relay/hub-computers-openapi.ts": 5,
       "apps/server/src/services/core/hub-relay/hub-link-openapi.ts": 3,
       "apps/server/src/services/core/onboarding/onboarding-openapi.ts": 2,
-      "apps/server/src/services/core/openapi-registry.ts": 121,
+      "apps/server/src/services/core/openapi-registry.ts": 119,
       "apps/server/src/services/core/openapi/agents-openapi.ts": 2,
       "apps/server/src/services/core/openapi/browser-viewers-openapi.ts": 7,
       "apps/server/src/services/core/openapi/communities/agents-openapi.ts": 9,

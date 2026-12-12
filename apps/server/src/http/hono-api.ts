@@ -107,7 +107,6 @@ import { createRuntimesRoutes } from '../routes/runtimes.js';
 import type { PushDoorDeps } from '../services/notifications/doors/push-door-capabilities.js';
 import { createRelayRoutes, type RelayRouteDeps } from '../routes/relay.js';
 import { relayWebhookBodyRule } from '../routes/relay-webhooks.js';
-import readCursorRoutes from '../routes/read-cursors.js';
 import roomRoutes from '../routes/rooms.js';
 import { setHandleRenameActivity } from '../services/rooms/handles/rename-author-handle.js';
 import { createDirectChatRoutes } from '../routes/direct-chats.js';
@@ -130,7 +129,6 @@ import { createSessionRoutes, type SessionRouteDeps } from '../routes/sessions.j
 import { createShapesRoutes, type ShapesRouterDeps } from '../routes/shapes.js';
 import { createTasksRoutes, type TasksRouterDeps } from '../routes/tasks.js';
 import { createSystemRoutes } from '../routes/system.js';
-import { createTeamRoutes, type TeamRouterDeps } from '../routes/team.js';
 import { createTerminalRoutes } from '../routes/terminal.js';
 import type { TerminalManager } from '../services/terminal/index.js';
 import { gateCommunityConnections, gateRemoteCommunities } from '../middleware/spaces-enabled.js';
@@ -157,8 +155,6 @@ import { isAgentComputer } from '../services/core/server-role/role-checks.js';
  * answer the `/api` 404.
  */
 export interface ComposedGroupDeps {
-  /** The team roster's reads (`/api/team`). */
-  team?: TeamRouterDeps;
   /** The message index (`/api/search`). */
   search?: SearchRouterDeps;
   /** The activity feed, for the routes that record to it; the capability mount serves `/api/activity`. */
@@ -393,7 +389,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.route('/api/system', createSystemRoutes());
   app.route('/api/workspaces', workspaceRoutes);
   app.route('/api/projects', projectRoutes);
-  app.route('/api/read-cursors', readCursorRoutes);
+  // `/api/read-cursors` is `read-cursors.get` and `read-cursors.advance` on the mount (DOR-4978).
   // A person renaming an agent writes one Activity row (DOR-3156).
   setHandleRenameActivity(deps.activity);
   app.route('/api/rooms', roomRoutes);
@@ -476,7 +472,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   if (deps.marketplace) {
     app.route('/api/marketplace', createMarketplaceRoutes(deps.marketplace));
   }
-  if (deps.team) app.route('/api/team', createTeamRoutes(deps.team));
   if (deps.profile) app.route('/api/profile', createProfileRouter(deps.profile));
   if (deps.search) app.route('/api/search', createSearchRoutes(deps.search));
   if (deps.tasks) {

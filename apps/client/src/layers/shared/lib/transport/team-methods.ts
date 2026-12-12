@@ -30,11 +30,12 @@ export function createTeamMethods(baseUrl: string) {
       return { members: rows, ...(first.warnings && { warnings: first.warnings }) };
     },
 
-    listMemberRooms(memberId: string): Promise<MemberRoomsResponse> {
+    async listMemberRooms(memberId: string): Promise<MemberRoomsResponse> {
       // The client encodes the id: a roster id is opaque, and "today's ids
       // happen to be URL-safe" is not a thing a client gets to assume about an
-      // id it was handed.
-      return api.call('team.getRooms', { path: { memberId } });
+      // id it was handed. A read on the capability mount (DOR-4978), which never
+      // waits on an approval.
+      return (await api.call('team.member_rooms', { path: { memberId } })) as MemberRoomsResponse;
     },
   };
 }

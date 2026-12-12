@@ -1,7 +1,7 @@
 /**
- * Moving a person's read cursor, as the capability the mount serves on
- * `PUT /api/read-cursors/{kind}/{id}` (DOR-4978, team-room-home §D4). Reading
- * one back (`GET`) stays a hand route (`routes/read-cursors.ts`).
+ * A person's read cursors, as the capabilities the mount serves on
+ * `/api/read-cursors/{kind}/{id}` (DOR-4978, team-room-home §D4): moving one
+ * (`PUT`, `read-cursors.advance`) and reading it back (`GET`, `read-cursors.get`).
  *
  * ## Whose cursor: always the caller's room author
  *
@@ -29,6 +29,7 @@
 import { z } from 'zod';
 import {
   ReadCursorParamsSchema,
+  ReadCursorResponseSchema,
   ReadCursorSchema,
   ReadCursorThreadKindSchema,
   SetReadCursorPositionRequestSchema,
@@ -93,7 +94,7 @@ function readerOf(context: CapabilityHandlerContext): RoomAuthor {
   if (!context.roomAuthor) {
     throw new CapabilityToolError({
       code: 'NOT_ON_THIS_SURFACE',
-      error: 'Mark a thread read from the app, not through this door.',
+      error: 'Read state is reached from the app, not through this door.',
     });
   }
   const author = context.roomAuthor();
@@ -189,9 +190,42 @@ export const advanceReadCursorCapability = defineCapability({
   },
 });
 
+/**
+ * `read-cursors.get`: where the caller left off in one thread, the read half of
+ * `read-cursors.advance`. A thread never read answers `{ cursor: null }`, not a
+ * `404`: never-read is the state every thread starts in.
+ */
+export const getReadCursorCapability = defineCapability({
+  id: 'read-cursors.get',
+  title: 'Read where you left off in a thread',
+  description:
+    'Where this person left off in one thread (a room, a chat or an Inbox item): the read half ' +
+    'of `read-cursors.advance`, and how a screen that has just opened knows where to draw the ' +
+    'unread rule. A thread the caller has never read answers `{ "cursor": null }`, which is ' +
+    'not the same as a stored `0` (a thread read up to its own beginning). The cursor is always ' +
+    'the caller’s own: there is no way to name a user. Only people have read state: an agent ' +
+    'is refused. Changes nothing.',
+  tier: 'observe',
+  area: null,
+  areaNote: 'the person’s own read position, which an agent is refused',
+  roomAuthorAccess: 'read',
+  input: ReadCursorParamsSchema,
+  output: ReadCursorResponseSchema,
+  surfaces: { http: { method: 'get', path: '/api/read-cursors/{kind}/{id}' } },
+  httpErrors: {
+    400: { description: '`invalid_request`: an unknown `kind` or an empty `id`.' },
+    403: { description: '`person_only`: only people have read state.' },
+  },
+  invoke: async (deps, { kind, id }, context) => {
+    const doors = readStateDepsOf(deps);
+    const reader = readerOf(context);
+    return { cursor: doors.cursors.get(reader.id, kind, id) };
+  },
+});
+
 /** A person's read state, served on `/api/read-cursors` by the mount. */
 export const readStateDoorDomain: CapabilityDomain = {
   name: 'read-cursors',
   assertDeps: readStateDepsOf,
-  capabilities: [advanceReadCursorCapability],
+  capabilities: [getReadCursorCapability, advanceReadCursorCapability],
 };
