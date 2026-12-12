@@ -237,6 +237,7 @@ describe('sharing a page by password', () => {
         status: 501,
         code: 'sharing_off',
         title: 'Sharing pages is off.',
+        detail: 'It’s the Published pages experiment, in Settings → Advanced → Experiments.',
       });
     }
     sharing = true;

@@ -49,7 +49,7 @@ export const PUBLISHING_SENTENCES = {
   personOnly: 'Only a person can set the DorkOS Publish key, in Settings.',
   programCannotPublish: 'A program can’t publish or update a page. A person or an agent can.',
   serviceError: 'DorkOS Publish couldn’t read that call. Nothing was saved.',
-  sharingOff: 'Sharing pages is off. A person turns it on in Settings → Advanced → Experiments.',
+  sharingOff: 'It’s the Published pages experiment, in Settings → Advanced → Experiments.',
   passwordOn: 'This page’s password is already on. Ask for a new one instead.',
   passwordOff: 'This page’s password is off. Turn it on first.',
   linkOn: 'Anyone with the link can already open this page.',
