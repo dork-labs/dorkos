@@ -50,12 +50,7 @@ import { prerelease, satisfies, valid, validRange } from 'semver';
 import { PACKAGE_TEXT_MAX_BYTES, readPackageFileWithin } from '@dorkos/shared/bounded-read';
 import { EFFECT_BEARING_PATHS } from '@dorkos/marketplace';
 import type { NpmDependency } from './npm-dependencies.js';
-
-/**
- * The npm lockfiles npm obeys, in the order it looks for them: a shrinkwrap
- * wins over a package lock when a package ships both.
- */
-export const NPM_LOCKFILES = ['npm-shrinkwrap.json', 'package-lock.json'] as const;
+import { NPM_PIN_FILES } from './npm-resolution.js';
 
 /**
  * The largest lockfile read, in bytes. Lockfiles run far larger than other
@@ -156,9 +151,12 @@ async function steersNpmOtherwise(packageRoot: string): Promise<boolean> {
   }
 }
 
-/** Read the lockfile npm would use, the first of {@link NPM_LOCKFILES} that exists. */
+/**
+ * Read the lockfile npm would use, the first of {@link NPM_PIN_FILES} that
+ * exists. That list is in npm's precedence order, shrinkwrap first.
+ */
 async function readLockfile(packageRoot: string): Promise<LockfileRead> {
-  for (const file of NPM_LOCKFILES) {
+  for (const file of NPM_PIN_FILES) {
     let text: string;
     try {
       text = await readPackageFileWithin(
