@@ -546,6 +546,7 @@ export const v1Path = {
   publishUploadAddress: (token: string) => `/v1/publish/upload-addresses/${enc(token)}`,
   /**
    * DorkOS Publish: `GET` a page with its versions, or `DELETE` it to take it down.
+   * Taking it down never answers `sharing_off`.
    *
    * @param pageId - The page's identifier.
    */
@@ -568,24 +569,28 @@ export const v1Path = {
     `/v1/publish/pages/${enc(pageId)}/versions/${enc(String(version))}/download`,
   /**
    * DorkOS Publish: turn one way in on or off (`PublishSetWaysRequestSchema`).
+   * Turning the password on may answer `sharing_off`; turning a way off never does.
    *
    * @param pageId - The page's identifier.
    */
   publishPageWays: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/ways`,
   /**
-   * DorkOS Publish: a new password (`PublishNewPasswordRequestSchema`).
+   * DorkOS Publish: a new password (`PublishNewPasswordRequestSchema`). May
+   * answer `sharing_off`.
    *
    * @param pageId - The page's identifier.
    */
   publishPagePassword: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/password`,
   /**
-   * DorkOS Publish: add one list entry (`PublishListAddRequestSchema`).
+   * DorkOS Publish: add one list entry (`PublishListAddRequestSchema`). May
+   * answer `sharing_off`.
    *
    * @param pageId - The page's identifier.
    */
   publishPageList: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/list`,
   /**
    * DorkOS Publish: remove one list entry (`PublishListRemoveRequestSchema`).
+   * Never answers `sharing_off`.
    *
    * @param pageId - The page's identifier.
    */
