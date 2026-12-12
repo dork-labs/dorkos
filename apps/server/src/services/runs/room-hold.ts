@@ -26,7 +26,7 @@ export function roomTriggerRef(roomId: string, authorId: string): string {
 }
 
 /** One entry that selected the agent, with what selection gave it. */
-export const RoomTriggerSchema = z.strictObject({
+const RoomTriggerSchema = z.strictObject({
   /** The room entry. */
   entryId: z.string().min(1),
   /** Why selection picked the agent (`TriggerReason`). */

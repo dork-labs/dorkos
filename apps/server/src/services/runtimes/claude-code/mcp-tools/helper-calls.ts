@@ -32,7 +32,11 @@
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import { IN_SESSION_TOOL_PREFIX } from '../../../core/tool-names/tool-names.js';
 
-/** The `_meta` key Claude Code puts the call's `tool_use_id` under, on an in-process tool call. */
+/**
+ * The `_meta` key Claude Code puts the call's `tool_use_id` under, on an in-process tool call.
+ *
+ * @internal Exported for testing.
+ */
 export const TOOL_USE_ID_META_KEY = 'claudecode/toolUseId';
 
 /**
@@ -71,7 +75,7 @@ function pendingOf(session: object, now: number): { main: number[]; helper: numb
  *
  * @param session - The live session the launch is for.
  */
-export function createSpawnCallHook(session: object): HookCallback {
+function createSpawnCallHook(session: object): HookCallback {
   return async (hookInput) => {
     if (hookInput.hook_event_name !== 'PreToolUse' || !SPAWN_TOOLS.test(hookInput.tool_name)) {
       return {};
@@ -108,7 +112,7 @@ function callsOf(session: object): Map<string, string> {
  *
  * @param session - The live session the launch is for; the key the handler looks under.
  */
-export function createHelperCallHook(session: object): HookCallback {
+function createHelperCallHook(session: object): HookCallback {
   return async (hookInput) => {
     if (hookInput.hook_event_name !== 'PreToolUse' || !hookInput.agent_id) return {};
     if (!hookInput.tool_name.startsWith(IN_SESSION_TOOL_PREFIX)) return {};
@@ -139,7 +143,7 @@ export function helperCallMatcher(session: object): HookCallbackMatcher {
  *
  * @param session - The live session the launch is for; the key the handler looks under.
  */
-export function createHelperSpawnHook(session: object): HookCallback {
+function createHelperSpawnHook(session: object): HookCallback {
   return async (hookInput) => {
     if (hookInput.hook_event_name !== 'SubagentStart') return {};
     const now = performance.now();

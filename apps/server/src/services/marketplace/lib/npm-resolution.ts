@@ -49,7 +49,7 @@ import { lstatChain } from './records/tree-scan.js';
  * The root files npm takes exact versions from, in npm's precedence order (a
  * shrinkwrap wins when both are shipped); other readers rely on this order.
  */
-export const NPM_PIN_FILES = ['npm-shrinkwrap.json', 'package-lock.json'] as const;
+const NPM_PIN_FILES = ['npm-shrinkwrap.json', 'package-lock.json'] as const;
 
 /** A shipped library folder npm uses as it is. */
 const NODE_MODULES = 'node_modules';
@@ -73,7 +73,11 @@ function fingerprintOf(parts: readonly [string, Part][]): string {
   return `sha256:${hash.digest('hex')}`;
 }
 
-/** The fingerprint of a package that ships none of the four. */
+/**
+ * The fingerprint of a package that ships none of the four.
+ *
+ * @internal Exported for testing.
+ */
 export const NPM_RESOLUTION_NONE = fingerprintOf([
   ['lock', null],
   ['shrinkwrap', null],

@@ -77,7 +77,7 @@ function rowsOrRefuse(): ChatStarterRows {
 }
 
 /** Reserve only a new destination, before any claim or first settings insert. */
-export function allocateChatStart(tx: DbTransaction, birth: ChatStartBirth): void {
+function allocateChatStart(tx: DbTransaction, birth: ChatStartBirth): void {
   const id = birth.sessionId;
   if (
     primaryOf(id) !== id ||
@@ -98,7 +98,7 @@ export function allocateChatStart(tx: DbTransaction, birth: ChatStartBirth): voi
 }
 
 /** Check the same owner on consumption and on cancellation of a losing claim. */
-export function ownsChatStart(birth: ChatStartBirth, allocation: SessionBirthAllocation): boolean {
+function ownsChatStart(birth: ChatStartBirth, allocation: SessionBirthAllocation): boolean {
   return (
     allocation.sessionId === birth.sessionId &&
     allocation.version === 1 &&

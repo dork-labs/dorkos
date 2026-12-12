@@ -12,7 +12,7 @@ import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { fenceUntrustedBlock } from '../../core/untrusted-text/untrusted-fence.js';
 
 /** What the fence's markers are called. DorkOS's own. */
-export const WATCHER_WAKE_FENCE_LABEL = 'UNTRUSTED WATCHER WAKE';
+const WATCHER_WAKE_FENCE_LABEL = 'UNTRUSTED WATCHER WAKE';
 
 /** What a watcher's wake is made of. Every field but `nonce` is the mini app's. */
 export interface WatcherWakeWords {

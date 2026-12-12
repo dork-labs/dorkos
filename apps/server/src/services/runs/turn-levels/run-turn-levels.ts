@@ -27,10 +27,10 @@ import { logger } from '../../../lib/logger.js';
 import type { RunStore, TurnRun } from '../run-store.js';
 
 /** A turn's power without its marks. */
-export type FrozenLevel = Pick<TurnPermissionLevel, 'asks' | 'reach' | 'auto'>;
+type FrozenLevel = Pick<TurnPermissionLevel, 'asks' | 'reach' | 'auto'>;
 
 /** A turn's marks: the mark fields of its level, and nothing else. */
-export type FrozenMarks = Pick<TurnPermissionLevel, 'outsider' | 'teammate'>;
+type FrozenMarks = Pick<TurnPermissionLevel, 'outsider' | 'teammate'>;
 
 /** What a turn ended at, as the space side recorded it. */
 export interface FrozenTurnLevel {

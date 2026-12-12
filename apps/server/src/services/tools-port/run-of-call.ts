@@ -60,7 +60,7 @@ import type { FrozenTurnLevel } from '../runs/turn-levels/run-turn-levels.js';
 import type { BackgroundCalls, InProcessCaller, RunReads, ToolsPortCaller } from './types.js';
 
 /** A call from an ended run's background work, decided at the level and marks the run ended at. */
-export interface EndedRunWork {
+interface EndedRunWork {
   /** The registered item the call came from. */
   readonly backgroundWorkId: string;
   /** What the run ended at, plus marks its background work picked up since. */

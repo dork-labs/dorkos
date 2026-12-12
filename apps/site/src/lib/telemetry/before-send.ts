@@ -67,6 +67,7 @@ function isOwnHost(host: string): boolean {
  * that carries no `?` or `#`, comes back as it was.
  *
  * @param value - Any property value.
+ * @internal Exported for testing.
  */
 export function scrubUrl(value: unknown): unknown {
   if (typeof value !== 'string' || !/[?#]/.test(value)) return value;

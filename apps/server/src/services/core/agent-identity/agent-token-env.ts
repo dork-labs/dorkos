@@ -32,8 +32,6 @@ import {
   type HomeResolution,
 } from '@dorkos/shared/agent-facts';
 
-export { AGENT_TOKEN_ENV_VAR };
-
 /**
  * Mint a fresh identity token for the agent rooted at `agentPath` and return it
  * as a one-key env fragment for the spawn env.

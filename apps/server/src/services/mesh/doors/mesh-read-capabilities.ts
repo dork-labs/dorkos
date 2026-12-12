@@ -94,7 +94,7 @@ const READ_NOTE = 'reading the registry; another agent’s private fields are le
 const PERSON_READ_NOTE = 'folders on this computer; only a person reads them';
 
 /** `mesh.list_agents`: every registered agent, with its health. */
-export const meshListAgentsCapability = defineCapability({
+const meshListAgentsCapability = defineCapability({
   id: 'mesh.list_agents',
   title: 'List the agents',
   description:
@@ -132,7 +132,7 @@ export const meshListAgentsCapability = defineCapability({
 });
 
 /** `mesh.status`: the registry's counts. */
-export const meshStatusCapability = defineCapability({
+const meshStatusCapability = defineCapability({
   id: 'mesh.status',
   title: 'Read the registry’s counts',
   description:
@@ -152,7 +152,7 @@ export const meshStatusCapability = defineCapability({
 });
 
 /** `mesh.topology`: agents by namespace, and the rules on who may message whom. */
-export const meshTopologyCapability = defineCapability({
+const meshTopologyCapability = defineCapability({
   id: 'mesh.topology',
   title: 'Read the agent network',
   description:
@@ -184,7 +184,7 @@ export const meshTopologyCapability = defineCapability({
 });
 
 /** `mesh.list_denied`: the folders hidden from discovery. */
-export const meshListDeniedCapability = defineCapability({
+const meshListDeniedCapability = defineCapability({
   id: 'mesh.list_denied',
   title: 'List the folders hidden from discovery',
   description:
@@ -216,7 +216,7 @@ const AgentIdInput = z.object({
 });
 
 /** `mesh.get_agent`: one agent. */
-export const meshGetAgentCapability = defineCapability({
+const meshGetAgentCapability = defineCapability({
   id: 'mesh.get_agent',
   title: 'Read one agent',
   description:
@@ -239,7 +239,7 @@ export const meshGetAgentCapability = defineCapability({
 });
 
 /** `mesh.list_agent_paths`: every agent with the folder it lives in. */
-export const meshListAgentPathsCapability = defineCapability({
+const meshListAgentPathsCapability = defineCapability({
   id: 'mesh.list_agent_paths',
   title: 'List the agents’ folders',
   description:
@@ -271,7 +271,7 @@ export const meshListAgentPathsCapability = defineCapability({
 });
 
 /** `mesh.list_reachable_agents`: the agents one agent may reach. */
-export const meshListReachableAgentsCapability = defineCapability({
+const meshListReachableAgentsCapability = defineCapability({
   id: 'mesh.list_reachable_agents',
   title: 'List the agents one agent may reach',
   description:
@@ -295,7 +295,7 @@ export const meshListReachableAgentsCapability = defineCapability({
 });
 
 /** `mesh.agent_health`: one agent's health. */
-export const meshAgentHealthCapability = defineCapability({
+const meshAgentHealthCapability = defineCapability({
   id: 'mesh.agent_health',
   title: 'Read one agent’s health',
   description:

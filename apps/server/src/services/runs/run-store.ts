@@ -68,7 +68,7 @@ import {
 } from './run-types.js';
 
 export { isUniqueViolation } from './run-rows.js';
-export { IllegalRunTransitionError, isUndecided } from './run-types.js';
+export { isUndecided } from './run-types.js';
 // The record's types, from where they are defined.
 export type * from './run-types.js';
 

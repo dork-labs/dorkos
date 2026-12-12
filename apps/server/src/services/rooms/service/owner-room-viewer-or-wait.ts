@@ -11,7 +11,7 @@
  *
  * - **One line per streak.** The first `undefined` logs one `warn`, with a fixed code and fixed
  *   words and nothing read from the failure. Nothing more is logged until a read works.
- * - **Kept jobs.** Only the jobs named in {@link KEPT_JOBS} may wait, one per name. A kept job
+ * - **Kept jobs.** Only the jobs named in {@link KeptJobName} may wait, one per name. A kept job
  *   is an argument-free reconcile registered once at wiring ({@link keepOwnerRoomJob}); it runs
  *   once, re-entering this helper fresh, when the next read works (after that caller, never on
  *   its path) or on a 60-second retry timer that is unref'd and armed only while a job waits.
@@ -36,11 +36,8 @@ import { roomWorkSpace } from './room-work-space.js';
 /** The named state the one log line and the refusal carry. */
 const OWNER_ACCOUNT_UNREADABLE = 'owner-account-unreadable';
 
-/** The jobs that may wait for the owner account. Closed: a new one is a design question. */
-export const KEPT_JOBS = ['ensure-team-room'] as const;
-
-/** One of {@link KEPT_JOBS}. */
-export type KeptJobName = (typeof KEPT_JOBS)[number];
+/** A job that may wait for the owner account. Closed: a new one is a design question. */
+export type KeptJobName = 'ensure-team-room';
 
 /** How long a waiting job waits before it is tried again without a caller. */
 const KEPT_JOB_RETRY_MS = 60_000;

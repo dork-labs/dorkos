@@ -59,12 +59,11 @@ import type { EffectHandlers } from './effect-handler.js';
 import type { EffectLease, EffectStore, TerminalEffectState, TurnEffect } from './effect-store.js';
 import { EffectLeaseLostError } from './effect-handler.js';
 
-export {
-  EffectLeaseLostError,
-  type EffectAnswer,
-  type EffectContext,
-  type EffectHandler,
-  type EffectHandlers,
+export type {
+  EffectAnswer,
+  EffectContext,
+  EffectHandler,
+  EffectHandlers,
 } from './effect-handler.js';
 
 /** How long a lease lasts after each renewal (§6.1). */
@@ -85,7 +84,7 @@ export const EFFECT_LEASE_RENEW_MS = 20_000;
 export const EFFECT_TICK_MS = 1_000;
 
 /** The longest wait between passes while anything is open. */
-export const EFFECT_MAX_IDLE_MS = 30_000;
+const EFFECT_MAX_IDLE_MS = 30_000;
 
 /**
  * The waits between a `repeatable` effect's failed attempts; the last repeats.
@@ -110,7 +109,7 @@ export function failuresOf(effect: Pick<TurnEffect, 'outcome'>): number {
 }
 
 /** The longest a pass waits on one handler before it takes the next (see the module doc). */
-export const EFFECT_HANDLER_TIMEOUT_MS = 30_000;
+const EFFECT_HANDLER_TIMEOUT_MS = 30_000;
 
 /** How many `ended` runs one pass reads to settle. */
 const SETTLE_BATCH = 100;

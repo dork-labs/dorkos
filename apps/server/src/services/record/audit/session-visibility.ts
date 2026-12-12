@@ -92,6 +92,8 @@ function asKind(stored: string | null): TurnOrigin['kind'] | undefined {
 /**
  * How many ids one lookup binds at most: every lookup is one `IN (...)` query,
  * and SQLite caps the variables one statement may bind.
+ *
+ * @internal Exported for testing.
  */
 export const SESSION_LOOKUP_CHUNK = SQL_IN_CHUNK;
 
@@ -214,7 +216,11 @@ export function initSessionVisibility(
   resolver = { lookup, reserved };
 }
 
-/** Forget the process-wide lookup. For tests. */
+/**
+ * Forget the process-wide lookup. For tests.
+ *
+ * @internal Exported for testing.
+ */
 export function resetSessionVisibility(): void {
   resolver = undefined;
 }

@@ -115,7 +115,7 @@ export class RuntimeNotRegisteredError extends Error {
 }
 
 /** A type that would put a runtime in the wrong slot: the `remote:` prefix is reserved both ways. */
-export class ForwardingSlotError extends Error {
+class ForwardingSlotError extends Error {
   /**
    * Name the refused type and the slot it belongs in.
    *

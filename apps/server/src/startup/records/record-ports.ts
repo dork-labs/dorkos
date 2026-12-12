@@ -35,6 +35,7 @@ import { chatRekeyDeps } from '../space-views.js';
  *
  * @param db - The DorkOS database.
  * @param chatId - The chat.
+ * @internal Exported for testing.
  */
 export function chatAgentOf(db: Db, chatId: string): 'agent' | 'none' | 'unknown' {
   try {

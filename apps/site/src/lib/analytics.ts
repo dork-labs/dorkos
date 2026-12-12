@@ -228,7 +228,7 @@ export interface MarketplaceBrowseVisit {
 }
 
 /** How many packages a marketplace visit showed, coarsely. */
-export type ResultCountBucket = '0' | '1-5' | '6-20' | '21+' | 'unavailable';
+type ResultCountBucket = '0' | '1-5' | '6-20' | '21+' | 'unavailable';
 
 /**
  * Bucket a result count so `marketplace_browse` says how a search went without
@@ -239,6 +239,7 @@ export type ResultCountBucket = '0' | '1-5' | '6-20' | '21+' | 'unavailable';
  * is not the same as a search that matched nothing.
  *
  * @param count - How many packages the page showed, or `null` when it could not tell.
+ * @internal Exported for testing.
  */
 export function resultCountBucket(count: number | null): ResultCountBucket {
   if (count === null) return 'unavailable';

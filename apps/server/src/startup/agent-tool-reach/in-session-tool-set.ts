@@ -37,7 +37,7 @@ import {
 } from './in-session-call.js';
 
 /** How {@link inSessionCapabilityTools} lists and calls. */
-export interface InSessionCapabilityOptions {
+interface InSessionCapabilityOptions {
   /** Which server's tool list to project; the in-session server's by default. */
   readonly transport?: McpServerId;
   /**
@@ -62,6 +62,7 @@ export interface InSessionCapabilityOptions {
  * that moved off the hand gate, its description, as its hint always was (C9a).
  *
  * @param capability - The capability being listed.
+ * @internal Exported for testing.
  */
 export function searchHintSourceOf(
   capability: Pick<CapabilityDefinition, 'title' | 'description' | 'surfaces'>
@@ -81,6 +82,7 @@ export function searchHintSourceOf(
  *
  * @param registry - The composed capability registry.
  * @param options - Which list, the caller facts, the hold and what to leave out.
+ * @internal Exported for testing.
  */
 export function inSessionCapabilityTools(
   registry: CapabilityRegistry,

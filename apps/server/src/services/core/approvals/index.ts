@@ -59,7 +59,6 @@ export {
 export {
   initApprovalSubjectResolvers,
   resetApprovalSubjectResolvers,
-  resolveApprovalSubject,
   describeRemainingArguments,
   subjectDisplayFields,
   type ApprovalSubjectDeclaration,

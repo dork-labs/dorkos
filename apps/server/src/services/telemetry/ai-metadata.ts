@@ -154,7 +154,7 @@ function harvestEvent(event: StreamEvent, state: HarvestState): void {
  * @param harvest - What the turn used, from the shared fold.
  * @param sessionId - The opaque DorkOS session id.
  */
-export function genAiSpanAttributes(
+function genAiSpanAttributes(
   harvest: RunUsageHarvest,
   sessionId: string
 ): Record<string, string | number> {

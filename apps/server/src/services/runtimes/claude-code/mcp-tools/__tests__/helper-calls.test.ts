@@ -13,11 +13,8 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { HookInput } from '@anthropic-ai/claude-agent-sdk';
 import { helperCallMatcher, TOOL_USE_ID_META_KEY } from '../helper-calls.js';
-import {
-  registerInSessionTools,
-  type InSessionCallLive,
-  type InSessionToolSession,
-} from '../index.js';
+import { registerInSessionTools, type InSessionToolSession } from '../index.js';
+import type { InSessionCallLive } from '../types.js';
 
 const clients: Client[] = [];
 afterEach(async () => {

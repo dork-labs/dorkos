@@ -29,7 +29,7 @@ import { turnFinishedNotice } from './handlers/notify-person.js';
  * Whether a chat's turn is one no person is told about: another chat's message
  * or a beat started it. Handed in at startup, since those live in other domains.
  */
-export type QuietTurn = (chatId: string) => boolean;
+type QuietTurn = (chatId: string) => boolean;
 
 let registeredQuiet: QuietTurn = () => false;
 

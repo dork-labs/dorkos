@@ -61,7 +61,7 @@ import {
   type LineageVia,
 } from './lineage-reads.js';
 
-export type { LineageState, LineageVia } from './lineage-reads.js';
+export type { LineageState } from './lineage-reads.js';
 
 /** The deepest any lineage walk goes, up or down, whatever a caller asks. */
 export const LINEAGE_MAX_DEPTH = 64;
@@ -71,6 +71,8 @@ export const LINEAGE_MAX_DEPTH = 64;
  * chats count: one left out takes no place. A capped answer keeps the
  * shallowest levels first and, within a level, the oldest starts first, so a
  * kept chat's parent is always kept too; `truncated` is then true.
+ *
+ * @internal Exported for testing.
  */
 export const LINEAGE_MAX_CHATS = 500;
 
@@ -81,10 +83,10 @@ export const LINEAGE_MAX_CHATS = 500;
  * always fills {@link LINEAGE_MAX_CHATS}; when it stops first, `truncated`
  * is true.
  */
-export const LINEAGE_MAX_VISITED = 4 * LINEAGE_MAX_CHATS;
+const LINEAGE_MAX_VISITED = 4 * LINEAGE_MAX_CHATS;
 
 /** One chat above the asked one. */
-export interface LineageAncestor {
+interface LineageAncestor {
   /** The chat, by the id it has now. */
   chatId: string;
   /** How many steps up: 1 is the chat that started (or was carried into) the asked one. */
@@ -129,7 +131,7 @@ export interface ChatLineage {
 }
 
 /** What {@link ChatLineageReader} reads. */
-export type ChatLineageDeps = LineageReadsDeps;
+type ChatLineageDeps = LineageReadsDeps;
 
 /** How far a lineage read goes, and for whom. */
 export interface ChatLineageOptions {

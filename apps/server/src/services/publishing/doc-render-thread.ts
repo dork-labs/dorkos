@@ -55,7 +55,11 @@ export const DOC_RENDER_MAX_THREADS = 2;
  */
 export const DOC_RENDER_MAX_WAITING = 16;
 
-/** The file name the production builds emit beside the server bundle. */
+/**
+ * The file name the production builds emit beside the server bundle.
+ *
+ * @internal Exported for testing: scripts/__tests__/extension-child-build-entry.test.ts reads this line.
+ */
 export const DOC_RENDER_WORKER_FILE = 'doc-render-worker.cjs';
 
 /** Memory one thread may use. A doc is at most 256 KiB, so this is generous. */

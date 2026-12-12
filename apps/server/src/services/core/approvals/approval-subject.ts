@@ -137,6 +137,7 @@ export function resetApprovalSubjectResolvers(): void {
  * @param declaration - The action's subject declaration, when it has one.
  * @param input - The parsed input the approval binds to.
  * @returns The named subject, or `undefined` on every failure path.
+ * @internal Exported for testing.
  */
 export async function resolveApprovalSubject(
   declaration: ApprovalSubjectDeclaration | undefined,

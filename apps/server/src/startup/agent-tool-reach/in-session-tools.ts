@@ -36,12 +36,18 @@ import { inProcessToolsPort } from './agent-tools-port.js';
 import { inSessionCallFacts, inSessionHold } from './in-session-call.js';
 import { directInSessionCall, sealedInSessionTools } from './in-session-tool-set.js';
 
+/**
+ * The caller facts and hold the in-session tools read, for the tests' MCP client.
+ *
+ * @internal Exported for testing.
+ */
 export type { InSessionCallFacts, InSessionCapabilityHold } from './in-session-call.js';
-export {
-  inSessionCapabilityTools,
-  searchHintSourceOf,
-  type InSessionCapabilityOptions,
-} from './in-session-tool-set.js';
+/**
+ * The unsealed tool set and its search hints, for the tests that list and call it.
+ *
+ * @internal Exported for testing.
+ */
+export { inSessionCapabilityTools, searchHintSourceOf } from './in-session-tool-set.js';
 
 /**
  * Who reads the registry through this session: its agent, or for a folder that

@@ -148,7 +148,7 @@ export function capabilityMcpInputObject(capability: CapabilityDefinition): z.Zo
  *
  * @returns A one-key field map declaring the `approvalToken` argument.
  */
-export function approvalTokenArgument(): z.ZodRawShape {
+function approvalTokenArgument(): z.ZodRawShape {
   return {
     [APPROVAL_TOKEN_ARGUMENT]: z
       .string()

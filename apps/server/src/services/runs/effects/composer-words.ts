@@ -39,7 +39,7 @@ const CUT_AT_END = ['content', 'seedContext', 'chatBox'] as const;
  *
  * @param start - The parsed start.
  */
-export function keepsWordsInPayload(
+function keepsWordsInPayload(
   start: Pick<StartTurnInput, 'origin' | 'sourceRef' | 'chatBox'>
 ): boolean {
   return (

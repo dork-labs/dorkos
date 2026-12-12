@@ -24,7 +24,7 @@ import { logger } from '../../../../lib/logger.js';
 import { recordProducer } from '../../../core/record-producer/record-producer.js';
 
 /** How many chats' last renders are remembered. */
-export const MAX_REMEMBERED_CHATS = 500;
+const MAX_REMEMBERED_CHATS = 500;
 /** The most paths one line carries. */
 const MAX_LISTED_FILES = 20;
 /** The most characters the listed paths take as JSON: a record's metadata value holds no more. */
@@ -35,7 +35,11 @@ const report = recordProducer('codex-secret-files', ['activity']);
 /** Per chat, per base: the exact keys of its last render. */
 const lastRender = new Map<string, Map<string, ReadonlySet<string>>>();
 
-/** Forget every remembered render (tests). */
+/**
+ * Forget every remembered render (tests).
+ *
+ * @internal Exported for testing.
+ */
 export function forgetSecretFileRenders(): void {
   lastRender.clear();
 }
