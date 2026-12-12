@@ -413,6 +413,9 @@ export function conformanceSampleInputs(
     'profile.link_identity': { authorId: 'conformance-author' },
     'profile.unlink_identity': { authorId: 'conformance-author' },
     'read-cursors.advance': { kind: 'session', id: 'conformance-session', lastReadSeq: 1 },
+    'read-cursors.get': { kind: 'session', id: 'conformance-session' },
+    // A member's rooms (DOR-4978): no reader wired and no HTTP fact here, so an agent's refusal.
+    'team.member_rooms': { memberId: 'conformance-member' },
     // A canvas document's reads need its id, and a receipt its event's (DOR-5595).
     'canvas.read_doc_channel': { id: 'conformance-doc' },
     'canvas.get_doc_event': { id: 'conformance-doc', eventId: 'conformance-event' },

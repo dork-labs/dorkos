@@ -23,7 +23,7 @@ import { RoomError } from '../../services/rooms/room-errors.js';
 import { LocalAvatarStore } from '../../services/identity/local-avatar-store.js';
 import type { AvatarStore } from '../../services/identity/avatar-store.js';
 import { createProfileRouter, type ProfileRouterDeps } from '../profile.js';
-import { createTeamRoutes, teamRosterReader, type TeamRouterDeps } from '../team.js';
+import { teamRosterReader, type TeamRouterDeps } from '../team.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import type { MountedGroup } from '../../http/__tests__/hono-group-listener.js';
 import { setTeamRosterReader, teamDomain } from '../../services/identity/team-capabilities.js';
@@ -62,13 +62,10 @@ const HIGH_BIT_RIFF = Buffer.concat([
   Buffer.from('<html><script>alert(1)</script></html>'),
 ]);
 
-/**
- * The roster on the mount (`team.list`, DOR-4978) over these deps, beside the
- * hand routes, as the app serves them.
- */
+/** The roster on the mount (`team.list`, DOR-4978) over these deps, as the app serves it. */
 function teamGroups(deps: TeamRouterDeps): MountedGroup[] {
   setTeamRosterReader(teamRosterReader(deps));
-  return [capabilityGroup(teamDomain), { path: '/api/team', routes: createTeamRoutes(deps) }];
+  return [capabilityGroup(teamDomain)];
 }
 
 describe('/api/profile/avatar', () => {

@@ -1,7 +1,6 @@
 /**
- * `GET /api/team` over HTTP — the envelope, the status codes, and the two
- * things that must never be true of this route: that it writes, and that a
- * failed source turns into a failed request (ADR 260806-222535).
+ * `GET /api/team` and a member's rooms over HTTP: the envelope, the codes, no
+ * write path, and no failed source failing the request (ADR 260806-222535).
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
@@ -12,14 +11,18 @@ import { MemberRoomsResponseSchema, TeamRosterResponseSchema } from '@dorkos/sha
 import { AuthorRegistry } from '../../services/rooms/author-registry.js';
 import { RoomStore } from '../../services/rooms/room-store.js';
 import {
-  createTeamRoutes,
+  teamMemberRoomsReader,
   teamRosterReader,
   type TeamMeshReader,
   type TeamRouterDeps,
 } from '../team.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import type { MountedGroup } from '../../http/__tests__/hono-group-listener.js';
-import { setTeamRosterReader, teamDomain } from '../../services/identity/team-capabilities.js';
+import {
+  setTeamMemberRoomsReader,
+  setTeamRosterReader,
+  teamDomain,
+} from '../../services/identity/team-capabilities.js';
 
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { TeamAgentSource } from '../../services/identity/aggregate-team.js';
@@ -60,13 +63,11 @@ const DORKBOT: TeamAgentSource = {
   healthStatus: 'stale',
 };
 
-/**
- * The roster on the mount (`team.list`, DOR-4978) over these deps, beside the
- * hand routes, as the app serves them.
- */
+/** The team reads on the mount (`team.list`, `team.member_rooms`, DOR-4978) over these deps. */
 function teamGroups(deps: TeamRouterDeps): MountedGroup[] {
   setTeamRosterReader(teamRosterReader(deps));
-  return [capabilityGroup(teamDomain), { path: '/api/team', routes: createTeamRoutes(deps) }];
+  setTeamMemberRoomsReader(teamMemberRoomsReader(deps));
+  return [capabilityGroup(teamDomain)];
 }
 
 describe('GET /api/team', () => {
@@ -357,9 +358,8 @@ describe('GET /api/team/:memberId/rooms', () => {
       listWithHealth: () => [ANA, DORKBOT],
       listWithPaths: () => [{ id: ANA.id, projectPath: ANA_PATH }],
     };
-    return honoGroupListener({
-      path: '/api/team',
-      routes: createTeamRoutes({
+    return honoGroupListener(
+      teamGroups({
         authors: registry,
         rooms,
         meshCore: mesh,
@@ -372,8 +372,8 @@ describe('GET /api/team/:memberId/rooms', () => {
         configDisplayNameSource: () => null,
         defaultAgentName: () => 'ana',
         ...overrides,
-      }),
-    });
+      })
+    );
   }
 
   /** The author row an agent gets the first time it is in a room. */

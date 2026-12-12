@@ -30,6 +30,7 @@ import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
 import { PAGE_READS } from './declarations/page-reads.js';
+import { PERSON_READS } from './declarations/person-reads.js';
 import { anySecuritySummary } from './declarations/security-summary-reads.js';
 
 /**
@@ -314,6 +315,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The owner's connector doors: agents are refused every one (`declarations/connector-door-reads.ts`).
   ...CONNECTOR_OWNER_DOOR_READS,
   ...PAGE_READS,
+  ...PERSON_READS,
   // The person's extension doors (DOR-4978): agents are refused; extension records only.
   'extensions.dismiss_approval': 'local',
   'extensions.remove': 'local',
@@ -358,13 +360,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workbench.check_port': 'local',
   // Closing a terminal (DOR-4978): it answers nothing.
   'terminal.close': 'local',
-  // The person's profile writes and read cursors (DOR-4978): an agent is refused each; each
-  // answers a name the person typed, nothing, or a read position.
-  'profile.update': 'local',
-  'profile.remove_photo': 'local',
-  'profile.link_identity': 'local',
-  'profile.unlink_identity': 'local',
-  'read-cursors.advance': 'local',
   // A canvas document's reads (DOR-5595): its channel holds the events its page sent, and a
   // page may be any site, so it is outside text; a receipt, the routes, the waiting work and the
   // save evidence are ids, statuses and labels DorkOS or the team wrote.
@@ -615,9 +610,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'models.get': 'local',
   'commands.list': 'outside',
   'subagents.list': 'outside',
-  // The project list and the team roster (DOR-4978): names and statuses on this install.
+  // The project list (DOR-4978): names and statuses on this install.
   'projects.list': 'local',
-  'team.list': 'local',
   // The app's runtime setup reads (DOR-4978): settings, labels, folder names, key hints.
   'runtimes.account_usage': 'local',
   'runtimes.found_accounts': 'local',

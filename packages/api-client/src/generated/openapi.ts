@@ -4538,34 +4538,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/read-cursors/{kind}/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read the caller's own position in one thread
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Where this person left off in one thread — the read half of the PUT, and the way a screen that has just opened knows where to draw the unread rule before any event arrives. A thread the caller has never read answers `{ "cursor": null }` with a 200, because never-read is the state every thread starts in rather than a missing resource; `null` is also distinct from a stored `0`, which is a thread read up to its own beginning. As with the write, the cursor is always the caller's own — there is no way to name a user — and an agent caller is refused with 403 `person_only`, or with 401 when its token does not verify.
-         */
-        get: operations["readCursors.get"];
-        /**
-         * Mark a thread read
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Move the person’s read position in one thread (a room, a chat or an Inbox item) to `lastReadSeq`. It only moves forward: a lower value changes nothing, so a stale second device cannot un-read a thread. Answers the cursor as it now stands. A write that moves it broadcasts `read_cursor` on `GET /api/events` to the person’s own streams. A `room` cursor goes through the room, so the person must be able to see it and be a member. The cursor is always the caller’s own. Only people have read state: an agent is refused.
-         */
-        put: operations["read-cursors.advance"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -6046,6 +6018,34 @@ export interface paths {
          *     Mark one notification in the person’s Inbox read, by its id. The body is `{ "read": true }`. Answers how many rows moved (0 for one already read or not there) and the unread count after. Only the person: an agent or a program holding a key is refused.
          */
         patch: operations["notifications.mark_read"];
+        trace?: never;
+    };
+    "/api/read-cursors/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read where you left off in a thread
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Where this person left off in one thread (a room, a chat or an Inbox item): the read half of `read-cursors.advance`, and how a screen that has just opened knows where to draw the unread rule. A thread the caller has never read answers `{ "cursor": null }`, which is not the same as a stored `0` (a thread read up to its own beginning). The cursor is always the caller’s own: there is no way to name a user. Only people have read state: an agent is refused. Changes nothing.
+         */
+        get: operations["read-cursors.get"];
+        /**
+         * Mark a thread read
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Move the person’s read position in one thread (a room, a chat or an Inbox item) to `lastReadSeq`. It only moves forward: a lower value changes nothing, so a stale second device cannot un-read a thread. Answers the cursor as it now stands. A write that moves it broadcasts `read_cursor` on `GET /api/events` to the person’s own streams. A `room` cursor goes through the room, so the person must be able to see it and be a member. The cursor is always the caller’s own. Only people have read state: an agent is refused.
+         */
+        put: operations["read-cursors.advance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/canvas/docs/{id}/channel": {
@@ -12221,26 +12221,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/team/{memberId}/rooms": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the rooms one roster member is in
-         * @description Where a member can be found, for their profile (spec `profile-unification` §3.2). `memberId` is a ROSTER id, which is why this lives under `/api/team` rather than `/api/rooms`: for a person it is their `authors` row id, and for an agent — a system agent included — it is the mesh manifest ULID, whose author row is found by the generation stamp `minted_for_manifest_id`. An agent’s own author id is deliberately NOT accepted; the roster never hands one out. Archived rooms are left out, and rooms come back newest activity first. Each room carries the three fields a renderer needs to name it — `kind`, `slug` and `name` (the title) — rather than a pre-rendered `#general`: a channel reads as its slug and a direct message as its title, and the client owns that rule in one place. `slug` is null on a DM. A member who is in no rooms answers 200 with an empty list — only an id this install has never heard of is a 404, so a client can tell "nobody by that name" from "nowhere yet". A newly registered agent has no author row until it is first in a room, and is answered as the empty list rather than as unknown. **People only.** The path takes any member’s id, so an agent that could call it would read the title of every direct message the operator has — the membership scope the rooms domain imposes, walked around by asking about somebody else. An agent presenting `X-DorkOS-Agent` is refused (403 `person_only`), the same way read state is.
-         */
-        get: operations["team.getRooms"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/profile/avatar": {
         parameters: {
             query?: never;
@@ -13189,6 +13169,26 @@ export interface paths {
          * @description One read-only aggregation over the `authors` registry (people) and the mesh cache (agents). It writes nothing and mints nothing: every id it returns already existed, which is why there is no POST here (ADR 260806-222535). Exactly one row carries `isSelf: true` — the operator reading it, under their real name rather than the room-scoped `You` — and `person.email` is carried on that row and no other. `ownerId` is derived at read time: the operator on every locally-registered agent, `null` on a system agent and on every person. `agent.recentlyActive` restates `healthStatus === "active"`, which the mesh defines as "seen within the last hour" — it is not a live-turn signal. Degradation follows ADR-0310, and covers EVERY read rather than just the two registries: `authors`, `agents`, `operator` (the account lookup) and `config` each contribute a `warnings[]` entry on failure while the rest still return, so a roster that cannot say your name still lists your agents and this endpoint has no 500 path through its sources. `warnings` is omitted entirely when every source read cleanly — never sent as `[]`. A page at a time, in that order: pass `nextCursor` back as `cursor` for the next page; `warnings` rides every page. A member added or removed while paging can repeat or be missed.
          */
         get: operations["team.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/team/{memberId}/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the rooms one roster member is in
+         * @description Where a member can be found, for their profile (spec `profile-unification` §3.2). `memberId` is a ROSTER id: for a person their `authors` row id, and for an agent (a system agent included) the mesh manifest ULID. An agent’s own author id is not accepted; the roster never hands one out. Archived rooms are left out, and rooms come back newest activity first, each with its `kind`, `slug` (null on a DM) and `name`. A member who is in no rooms answers an empty list; only an id this install has never heard of is a `404`. A newly registered agent with no author row yet answers the empty list. People only: an agent is refused `person_only`. Changes nothing.
+         */
+        get: operations["team.member_rooms"];
         put?: never;
         post?: never;
         delete?: never;
@@ -18786,18 +18786,6 @@ export interface components {
             type: "revision";
             entry: components["schemas"]["RoomEntry"] & unknown;
         };
-        ReadCursorResponse: {
-            cursor: components["schemas"]["ReadCursor"];
-        };
-        ReadCursor: {
-            userId: string;
-            threadKind: components["schemas"]["ReadCursorThreadKind"];
-            threadId: string;
-            lastReadSeq: number;
-            updatedAt: string;
-        } | null;
-        /** @enum {string} */
-        ReadCursorThreadKind: "room" | "session" | "inbox" | "room-thread";
         SearchResponse: {
             results: components["schemas"]["SearchHit"][];
             warnings: components["schemas"]["SearchSourceWarning"][];
@@ -19121,6 +19109,18 @@ export interface components {
             marked: number;
             unreadCount: number;
         };
+        ReadCursorResponse: {
+            cursor: components["schemas"]["ReadCursor"];
+        };
+        ReadCursor: {
+            userId: string;
+            threadKind: components["schemas"]["ReadCursorThreadKind"];
+            threadId: string;
+            lastReadSeq: number;
+            updatedAt: string;
+        } | null;
+        /** @enum {string} */
+        ReadCursorThreadKind: "room" | "session" | "inbox" | "room-thread";
         AdapterConfig: {
             id: string;
             type: components["schemas"]["AdapterType"];
@@ -21992,16 +21992,6 @@ export interface components {
         UndoPermissionChangeBody: {
             force?: boolean;
         };
-        MemberRoomsResponse: {
-            rooms: components["schemas"]["MemberRoom"][];
-        };
-        MemberRoom: {
-            id: string;
-            name: string;
-            slug: string | null;
-            kind: components["schemas"]["RoomKind"];
-            memberCount: number;
-        };
         ProfileAvatarResponse: {
             imageUrl: string;
         };
@@ -22363,6 +22353,16 @@ export interface components {
         TeamRosterResponse: {
             members: components["schemas"]["TeamMember"][];
             warnings?: components["schemas"]["TeamSourceWarning"][];
+        };
+        MemberRoomsResponse: {
+            rooms: components["schemas"]["MemberRoom"][];
+        };
+        MemberRoom: {
+            id: string;
+            name: string;
+            slug: string | null;
+            kind: components["schemas"]["RoomKind"];
+            memberCount: number;
         };
         LanAccessStatus: {
             enabled: boolean;
@@ -46830,178 +46830,6 @@ export interface operations {
             };
         };
     };
-    "readCursors.get": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: components["schemas"]["ReadCursorThreadKind"];
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The caller's cursor, or null when they have never read this thread */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReadCursorResponse"];
-                };
-            };
-            /** @description Unknown `kind` or empty `id` */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller resolved to an agent, which has no read state here (`person_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "read-cursors.advance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description What kind of thread `id` is. */
-                kind: components["schemas"]["ReadCursorThreadKind"] & unknown;
-                /** @description The thread’s id within its kind. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    /** @description The position read up to: a whole number, 0 or more. */
-                    lastReadSeq?: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Mark a thread read result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReadCursor"];
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the path or `lastReadSeq` is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only`: only people have read state. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `room_not_found` or `not_found`: no such room, or not a member. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "search.list": {
         parameters: {
             query: {
@@ -59727,6 +59555,241 @@ export interface operations {
                 };
             };
             /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "read-cursors.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["ReadCursorThreadKind"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read where you left off in a thread result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadCursorResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: an unknown `kind` or an empty `id`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: only people have read state. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "read-cursors.advance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description What kind of thread `id` is. */
+                kind: components["schemas"]["ReadCursorThreadKind"] & unknown;
+                /** @description The thread’s id within its kind. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The position read up to: a whole number, 0 or more. */
+                    lastReadSeq?: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Mark a thread read result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadCursor"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the path or `lastReadSeq` is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: only people have read state. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `room_not_found` or `not_found`: no such room, or not a member. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -92303,55 +92366,6 @@ export interface operations {
             };
         };
     };
-    "team.getRooms": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                memberId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The member’s rooms, newest activity first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MemberRoomsResponse"];
-                };
-            };
-            /** @description The caller is an agent — a profile is read by people (`person_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No member on this install carries that id (`not_found`) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The membership read failed (`internal_error`) */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "profile.createAvatar": {
         parameters: {
             query?: never;
@@ -98374,6 +98388,119 @@ export interface operations {
                 };
             };
             /** @description The roster itself could not be assembled (not a per-source failure) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "team.member_rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The member’s roster id. */
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the rooms one roster member is in result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRoomsResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: the caller is an agent; a profile is read by people. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no member on this install carries that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the membership read failed. */
             500: {
                 headers: {
                     [name: string]: unknown;

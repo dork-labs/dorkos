@@ -117,6 +117,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'profile.remove_photo',
   'profile.link_identity',
   'profile.unlink_identity',
+  'read-cursors.get',
   'read-cursors.advance',
   // A canvas document's reads (DOR-5595).
   'canvas.read_doc_channel',
@@ -236,6 +237,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'subagents.list',
   'projects.list',
   'team.list',
+  'team.member_rooms',
   'lan-access.status',
   'remote-access.report',
   'sessions.interrupt',

@@ -42,7 +42,6 @@ const LADDER_DOORS: Readonly<Record<string, readonly string[]>> = {
   'routes/extensions-forward.ts': ['extension-forward'],
   'routes/extensions-rooms.ts': ['extension-rooms'],
   'routes/feedback.ts': ['feedback'],
-  'routes/read-cursors.ts': ['read-cursors'],
   'routes/room-author-pass.ts': ['room-author'],
   'routes/room-events-handler.ts': ['room-route'],
   'routes/room-events-socket.ts': ['room-route'],
