@@ -399,7 +399,8 @@
           "source_changed",
           "page_changed",
           "not_publishable",
-          "publish_limit"
+          "publish_limit",
+          "sharing_off"
         ],
         "description": "The machine-readable failure code. Permanent once published."
       },

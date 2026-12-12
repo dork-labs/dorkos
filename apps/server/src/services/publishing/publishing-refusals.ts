@@ -132,7 +132,7 @@ export const PUBLISHING_TOOL_REFUSALS: Readonly<Record<string, PublishingToolRef
     detail: PUBLISHING_SENTENCES.programCannotPublish,
   },
   PUBLISHING_SERVICE_ERROR: { code: 'internal_error', detail: PUBLISHING_SENTENCES.serviceError },
-  PAGE_SHARING_OFF: { code: 'not_supported', detail: PUBLISHING_SENTENCES.sharingOff },
+  PAGE_SHARING_OFF: { code: 'sharing_off', detail: PUBLISHING_SENTENCES.sharingOff },
   PAGE_PASSWORD_STATE: {
     code: 'conflict',
     detail: PUBLISHING_SENTENCES.passwordOn,

@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { publishExpectOf } from '@dork-labs/cloud-api';
 
 import { logger } from '../../../lib/logger.js';
+import { toolRefusalProblem } from '../../../routes/capability-refusals.js';
 import { createPublishClient } from '../publish-client.js';
 import type { TestPublishKey } from '../../../../../../packages/cloud-api/src/__tests__/support/publish-test-store.js';
 import type { PublishingKeyEntry } from '../publishing-key.js';
@@ -229,8 +230,13 @@ describe('sharing a page by password', () => {
     const pageId = await aPage();
     sharing = false;
     for (const id of ['page.share_password', 'page.new_password', 'page.unshare']) {
-      expect(refused(await h.call(id, { pageId }, AS_MAYA))).toMatchObject({
-        code: 'PAGE_SHARING_OFF',
+      const payload = refused(await h.call(id, { pageId }, AS_MAYA));
+      expect(payload).toMatchObject({ code: 'PAGE_SHARING_OFF' });
+      // Over HTTP the title names what is off, not the chat's program (QA, Dec 12).
+      expect(toolRefusalProblem(payload)).toMatchObject({
+        status: 501,
+        code: 'sharing_off',
+        title: 'Sharing pages is off.',
       });
     }
     sharing = true;
