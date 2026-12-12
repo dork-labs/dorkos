@@ -17,7 +17,7 @@ export type BrowserLeaseEvent =
   | { event: 'held' | 'handed-back' | 'paused' | 'resumed'; actor: 'person' }
   | { event: 'origin'; actor: 'server' | 'person'; origin: string }
   | { event: 'person-input'; actor: 'person'; input: string };
-export type BrowserLeaseAuditRecord = BrowserLeaseIdentity & BrowserLeaseEvent & { at: string };
+type BrowserLeaseAuditRecord = BrowserLeaseIdentity & BrowserLeaseEvent & { at: string };
 export type BrowserLeaseAuditWriter = (record: BrowserLeaseAuditRecord) => Promise<void>;
 
 /** Metadata-only lifecycle journal; callers never supply page text, input values or URL paths. */

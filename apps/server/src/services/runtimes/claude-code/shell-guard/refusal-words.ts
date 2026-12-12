@@ -12,7 +12,7 @@ import type { ShellWriteVerdict } from './verdict.js';
 import type { UnclearWhy } from './word-exactness.js';
 
 /** What a refused write is about, when its words should say more than the reason does. */
-export type RefusalAbout = 'database';
+type RefusalAbout = 'database';
 
 /** A refused write's reason in full: the verdict, why it is unclear, and what it is about. */
 export interface RefusalDetail {
@@ -32,6 +32,7 @@ const DATABASE = /(?:^|[/\s'"])dork[\w-]*\.db\b/;
  * @param roots - This launch's folders.
  * @param write - What the write check answered.
  * @param call - What the runtime says about this call.
+ * @internal Exported for testing.
  */
 export function refusalDetail(
   command: string,
@@ -67,7 +68,11 @@ const UNCLEAR_WORDS: Readonly<Record<UnclearWhy, string>> = {
     'DorkOS couldn’t tell which folder this command writes from, so it didn’t run. Write the path in full, from the root.',
 };
 
-/** What the agent is told for a write to DorkOS's own database. */
+/**
+ * What the agent is told for a write to DorkOS's own database.
+ *
+ * @internal Exported for testing.
+ */
 export const SHELL_DATABASE_WRITE_REASON =
   'An agent’s shell can’t open DorkOS’s database in a way that can change it, so this command didn’t run. To read it, use sqlite3 -readonly -safe <the database> "<your query>", which needs sqlite3 3.37 or later. To change it, use DorkOS’s own tools, or ask a person.';
 

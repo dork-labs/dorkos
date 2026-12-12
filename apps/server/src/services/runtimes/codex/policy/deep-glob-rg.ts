@@ -17,7 +17,11 @@ import { childEnvironment } from '../../shared/runtime-environment-config.js';
 import { codexVendoredRg } from './hidden-folder-scans.js';
 import { trackedUnchangedNpmrc } from './tracked-npmrc.js';
 
-/** What a folder watch reports. */
+/**
+ * What a folder watch reports.
+ *
+ * @internal Exported for testing.
+ */
 export interface DeepGlobWatchListener {
   /**
    * Something under the base changed.

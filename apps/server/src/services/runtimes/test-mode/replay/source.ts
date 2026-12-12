@@ -3,8 +3,12 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { ReplayHome } from './home.js';
 
 /** Visible on every recorded reply, tool display, and chat title. */
-export const RECORDED_DEMO_LABEL = 'Recorded demo';
-/** Bounds both disk reads and schema parsing, before allocating decoded objects. */
+const RECORDED_DEMO_LABEL = 'Recorded demo';
+/**
+ * Bounds both disk reads and schema parsing, before allocating decoded objects.
+ *
+ * @internal Exported for testing.
+ */
 export const MAX_RECORDING_BYTES = 1_048_576;
 const displayString = z.string().max(65_536);
 const textEvent = z

@@ -50,8 +50,6 @@ import { ripgrepScanner, type DeepGlobScanner } from './deep-glob-rg.js';
 import { codexGlobLiteral } from './codex-path-keys.js';
 import { resetTrackedLookups, settleTrackedLookups } from './tracked-npmrc.js';
 
-export { ripgrepScanner, type DeepGlobScanner } from './deep-glob-rg.js';
-
 type Access = 'read' | 'deny';
 
 /**
@@ -60,6 +58,8 @@ type Access = 'read' | 'deny';
  * 840 KB of these rules started, about 1.1 MB failed with "Argument list too
  * long". Codex may write a key twice (as given and through its real path), and
  * the rest of the profile and the environment share the same limit.
+ *
+ * @internal Exported for testing.
  */
 export const MAX_EXACT_RULE_BYTES = 320 * 1024;
 
@@ -69,19 +69,32 @@ export const MAX_EXACT_RULE_BYTES = 320 * 1024;
  * the key, and an unlink deny on each folder above it, up to `/`.
  *
  * @param key - A glob key that names one path.
+ * @internal Exported for testing.
  */
 export function exactRuleBytes(key: string): number {
   let bytes = 2 * (key.length + 40) + 75;
   for (let at = key.lastIndexOf('/'); at > 0; at = key.lastIndexOf('/', at - 1)) bytes += at + 75;
   return bytes;
 }
-/** How often, at most, a background base is scanned again. */
+/**
+ * How often, at most, a background base is scanned again.
+ *
+ * @internal Exported for testing.
+ */
 export const BACKGROUND_SCAN_EVERY_MS = 5 * 60_000;
-/** A background result older than this is not used; the base keeps its globs. */
+/**
+ * A background result older than this is not used; the base keeps its globs.
+ *
+ * @internal Exported for testing.
+ */
 export const BACKGROUND_RESULT_MAX_AGE_MS = 15 * 60_000;
 /** The most changed paths a watch holds between renders; past it, a fresh scan. */
-export const MAX_WATCHED_CHANGES = 20_000;
-/** The most entries looked through in one changed folder; past it, a fresh scan. */
+const MAX_WATCHED_CHANGES = 20_000;
+/**
+ * The most entries looked through in one changed folder; past it, a fresh scan.
+ *
+ * @internal Exported for testing.
+ */
 export const MAX_FOLDER_WALK = 2_000;
 
 /** Where a deep glob splits into its base folder and the name it matches. */

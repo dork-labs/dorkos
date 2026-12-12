@@ -8,7 +8,7 @@ import path from 'node:path';
 import type { ShellGuardRoots } from './shell-check.js';
 
 /** Where a write is read from when the call's folder isn't known: no real folder is named this. */
-export const NO_START = '.dorkos-call-folder-not-known';
+const NO_START = '.dorkos-call-folder-not-known';
 
 /**
  * The folders a command is read from: its own starting folder in place of the turn's. With no

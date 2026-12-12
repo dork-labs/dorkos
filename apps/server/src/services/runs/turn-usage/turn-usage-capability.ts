@@ -25,12 +25,12 @@ import type { CapabilityHandlerContext } from '../../core/capabilities/registry.
 import { getRunRecord } from '../index.js';
 
 /** The window a read covers when it names none: the last 30 days. */
-export const TURN_USAGE_DEFAULT_DAYS = 30;
+const TURN_USAGE_DEFAULT_DAYS = 30;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The most groups one page holds. */
-export const TURN_USAGE_PAGE_LIMIT = 500;
+const TURN_USAGE_PAGE_LIMIT = 500;
 
 /** `runs.turn_usage`'s input, raw so a bad grouping reaches the handler and gets its own 400. */
 const TurnUsageInputSchema = z.object({
@@ -135,6 +135,7 @@ export type ReadableChats = (
  * @param context - Who calls.
  * @param readableChats - Which chats the caller may read.
  * @param now - The clock, for the default window.
+ * @internal Exported for testing.
  */
 export function turnUsageReport(
   input: z.input<typeof TurnUsageInputSchema>,

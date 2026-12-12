@@ -200,8 +200,15 @@ const config: KnipConfig = {
       ],
     },
     'apps/server': {
-      // Runtime-compiled extensions loaded by the esbuild core-extension host.
-      entry: ['src/core-extensions/**/*.{ts,tsx}'],
+      entry: [
+        // Runtime-compiled extensions loaded by the esbuild core-extension host.
+        'src/core-extensions/**/*.{ts,tsx}',
+        // Forked child processes, found by path through `resolveChildBundle`
+        // (guard-child-file.ts, startup/runtimes/opencode-sidecar.ts) and bundled by
+        // packages/cli/scripts/build-server-children.ts and apps/desktop/scripts/build-guard-child.ts.
+        'src/services/runtimes/claude-code/shell-guard/guard-child.ts!',
+        'src/services/runtimes/opencode/sidecar-owner/anchor-entry.ts!',
+      ],
       ignoreDependencies: [
         '@openai/codex', // check-dependencies.ts resolves the CLI's package.json and native binary.
         '@noble/curves', // Buzz identity signing imports schnorr from the secp256k1.js subpath.
