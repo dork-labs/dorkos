@@ -282,15 +282,32 @@ describe('the gate decides once per in-process call, and audits it once (D2)', (
 });
 
 describe('the direct path, kept and counted', () => {
-  it.each([
-    ['no registered agent', false, true],
-    ['no live run', true, false],
-  ])('%s: the call runs straight through the registry', async (_case, registered, inTurn) => {
-    const call = await warmServer(registered);
-    const answer = inTurn
-      ? await turn(runningRun(), () => call('probe_read'))
-      : await call('probe_read');
+  it('no registered agent: the call runs straight through the registry', async () => {
+    const call = await warmServer(false);
+    const answer = await turn(runningRun(), () => call('probe_read'));
     expect(answer.isError).toBeFalsy();
+    expect(ran).toEqual(['read']);
+  });
+});
+
+describe('a registered agent’s call with no live run here (C11-3)', () => {
+  it('after a restart (no live run, no marker): refused through the port, never passed', async () => {
+    // A fresh process: nothing in the live-run map, as after a restart, while the record
+    // still has the chat's run from before it.
+    endRun(runningRun());
+    const call = await warmServer();
+    const answer = await call('probe_read');
+    expect(JSON.parse(textOf(answer))).toMatchObject({ code: 'not_your_run' });
+    expect(ran).toEqual([]);
+  });
+
+  it('after its turn ended (only the ended run’s marker): refused, and nothing runs', async () => {
+    const call = await warmServer();
+    const first = runningRun();
+    await turn(first, () => call('probe_read'));
+    endRun(first);
+    const answer = await call('probe_read');
+    expect(JSON.parse(textOf(answer))).toMatchObject({ code: 'not_your_run' });
     expect(ran).toEqual(['read']);
   });
 });

@@ -76,13 +76,10 @@ import { applySecretReadDeny } from '../secret-files/secret-read-deny.js';
 import { heldRuntimeNotice } from '../folder-settings/held-runtime-notice.js';
 import { applyLaunchHeldFolderDeny } from '../folder-settings/dev-link-deny.js';
 import { loadsAgentToAgentTools } from '../mcp-tools/tool-exposure.js';
+import { helperSpawnMatcher } from '../mcp-tools/helper-calls.js';
 import { IN_SESSION_TOOL_PREFIX } from '../../../core/tool-names/tool-names.js';
 import { env } from '../../../../env.js';
-import {
-  CLASSIFIER_CONTEXT_MATCHER,
-  createClassifierContextHook,
-  isClassifierContextEnabled,
-} from './classifier-context.js';
+import { classifierContextMatcher, isClassifierContextEnabled } from './classifier-context.js';
 import { buildSystemPromptAppend } from './context-builder.js';
 import { toolDocGates } from './tool-doc-gates.js';
 import { createCanUseTool, handleElicitation } from './interactive-handlers.js';
@@ -792,9 +789,10 @@ export async function resolveLaunch(args: {
   const auditHooks = auditToolHookMatchers(auditTurn);
   sdkOptions.hooks = {
     PreToolUse: [
-      // A read of outside text marks the turn first (DOR-3969); then withheld browser tools, and a
-      // server the agent no longer gets (DOR-3872).
-      ...mcpToolHookMatchers(turnAgentPath, () => session.sdkSessionId || sessionId),
+      // A read of outside text marks the turn first (DOR-3969); then withheld browser tools, a
+      // server the agent no longer gets (DOR-3872), and which helper makes each DorkOS tool call,
+      // for its handler (C11-3).
+      ...mcpToolHookMatchers(turnAgentPath, () => session.sdkSessionId || sessionId, session),
       // DorkOS's own tools and protected files (DOR-4060): refused before any card.
       protectedFileMatcher({
         sessionId: () => session.sdkSessionId || sessionId,
@@ -853,10 +851,7 @@ export async function resolveLaunch(args: {
     // at all. `CLASSIFIER_CONTEXT_MATCHER` carries the anchor that buys the
     // regex reading, and its TSDoc has the whole rule.
     PostToolUse: [
-      {
-        matcher: CLASSIFIER_CONTEXT_MATCHER,
-        hooks: [createClassifierContextHook({ sessionId, enabled: CLASSIFIER_CONTEXT_ON })],
-      },
+      classifierContextMatcher({ sessionId, enabled: CLASSIFIER_CONTEXT_ON }),
       ...auditHooks.PostToolUse,
       NOTE_WRITES_AFTER,
       loadGate.afterCall,
@@ -868,6 +863,8 @@ export async function resolveLaunch(args: {
     // heavy-job slot a refused call never gave back (`load-gate-hook.ts`).
     Stop: [{ hooks: [createStopHook(session, ownFolder.atTurnEnd)] }, loadGate.sweep],
     ...loadGate.backstops,
+    // When each helper spawns, so a later turn never takes an older turn's fork (C11-3).
+    SubagentStart: [helperSpawnMatcher(session)],
   };
   sdkOptions.onElicitation = (request, { signal }) => {
     logger.debug('[sendMessage] elicitation request', {

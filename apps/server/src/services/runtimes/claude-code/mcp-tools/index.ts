@@ -32,6 +32,7 @@ import {
 import { DORKOS_MCP_TOOL_TIMEOUT_MS } from './tool-timeout.js';
 import { recordToolSurface, type ToolSurfaceEntry } from './tool-surface.js';
 import { sessionTurnFactsOf } from './session-turn-facts.js';
+import { helperOfCall } from './helper-calls.js';
 import { gatePermissionMode, neverAsks } from '../turn-permission.js';
 import { STATUS_READ_MODES } from '../tool-gate/never-ask-status-reads.js';
 
@@ -42,9 +43,11 @@ export type {
   InSessionToolSession,
   InSessionToolSet,
   InSessionToolTurn,
+  InSessionCallLive,
   McpToolSession,
 } from './types.js';
 export { dorkosToolSurfaceOf } from './tool-surface.js';
+export { helperCallMatcher, helperSpawnMatcher } from './helper-calls.js';
 
 /**
  * Whether the session's reads answer narrowed right now, read at call time: its turn runs where the
@@ -92,13 +95,15 @@ function liveFactsOf(
  * @param server - The real `McpServer` `createSdkMcpServer` built.
  * @param set - The tools to list and how a call runs.
  * @param alwaysLoaded - The tools that ride the turn-1 prompt (see `tool-exposure.ts`).
+ * @param session - The live session, whose helper calls its hook noted (`helper-calls.ts`).
  * @returns Each registered tool as the tool-surface digest reads it.
  * @internal Exported for testing.
  */
 export function registerInSessionTools(
   server: McpServer,
   set: InSessionToolSet,
-  alwaysLoaded: ReadonlySet<string> = ALWAYS_LOADED_TOOLS
+  alwaysLoaded: ReadonlySet<string> = ALWAYS_LOADED_TOOLS,
+  session?: InSessionToolSession
 ): ToolSurfaceEntry[] {
   const registered: ToolSurfaceEntry[] = [];
   for (const listed of set.tools) {
@@ -116,8 +121,21 @@ export function registerInSessionTools(
         ...(listed.annotations ? { annotations: listed.annotations } : {}),
         ...(exposure._meta ? { _meta: exposure._meta } : {}),
       },
-      async (args: Record<string, unknown>, extra?: { signal?: AbortSignal }) =>
-        set.call(listed.name, args, extra?.signal)
+      async (
+        args: Record<string, unknown>,
+        extra?: { signal?: AbortSignal; _meta?: Record<string, unknown> }
+      ) => {
+        // Which helper made this call, if one did: a live fact, read at the call (C11-3).
+        const helper = helperOfCall(session, extra?._meta);
+        try {
+          return await set.call(listed.name, args, extra?.signal, {
+            ...(helper.helperId !== undefined ? { helperId: helper.helperId } : {}),
+            ...(helper.spawnedAt !== undefined ? { helperSpawnedAt: helper.spawnedAt } : {}),
+          });
+        } finally {
+          helper.done();
+        }
+      }
     );
     registered.push({
       name: listed.name,
@@ -170,7 +188,10 @@ export function createDorkOsToolServer(reach: InSessionToolReach, launch: InSess
   // instance so the launch fingerprint's `toolSurface` pin can tell a warm
   // process that lists something else to relaunch before its next turn
   // (DOR-2685, `tool-surface.ts`). Nothing new reaches the CLI.
-  recordToolSurface(server.instance, registerInSessionTools(server.instance, tools, alwaysLoaded));
+  recordToolSurface(
+    server.instance,
+    registerInSessionTools(server.instance, tools, alwaysLoaded, launch.session)
+  );
   // `createSdkMcpServer` hands back a real `McpServer` that it has not connected
   // yet, so resources can be registered on it here.
   tools.registerResources(server.instance);

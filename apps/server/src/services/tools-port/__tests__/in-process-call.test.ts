@@ -6,7 +6,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { eq, turnRuns, type Db } from '@dorkos/db';
+import { eq, roomSessions, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { TOOLS_PORT_REFUSALS, type ToolsPortContext } from '@dorkos/shared/tools-port';
 import type { RunStatus } from '@dorkos/shared/turn-port';
@@ -127,6 +127,16 @@ describe('the same refused call through `call` and `callInProcess` gives the sam
         const id = run();
         writeStopRequest(store, CHAT, { via: 'stop' });
         return { c: ctx(id), who: caller(id) };
+      },
+    ],
+    [
+      // No background reads wired: a seat's run cannot be checked, so it is refused (C11-3).
+      'a run created in a room seat, with nothing to check the seat against',
+      () => {
+        db.insert(roomSessions)
+          .values({ roomId: 'room-made-up', authorId: 'ana', sessionId: CHAT, createdAt: 'x' })
+          .run();
+        return ((id) => ({ c: ctx(id), who: caller(id) }))(run());
       },
     ],
     [

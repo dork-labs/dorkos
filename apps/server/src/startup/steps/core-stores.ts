@@ -42,6 +42,12 @@ import { reportLostChatMessage } from '../../services/conversations/chat-message
 import { knownChatCwd } from '../../services/core/runtime-seam/live-runtime-cwd.js';
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
 import { ulid } from 'ulidx';
+import { countBackgroundCallsInto, turnLevelAtEnd } from '../agent-tool-reach/background-calls.js';
+import { chatTurnRunOf } from '../../services/session/turn-port/live-runs.js';
+import {
+  createBackgroundCalls,
+  setBackgroundCalls,
+} from '../agent-tool-reach/background-call-reads.js';
 import {
   outboxLeases,
   setOutboxLeases,
@@ -221,6 +227,13 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   wireTurnUsage();
   const runs = installRunRecord(db, {
     epoch: ulid(),
+    // The level and marks a run's turn ended at, frozen for its background work (C11-3).
+    turnLevelAtEnd,
+    // The run a chat's ended-run marker names: where a stop after the turn lands (C11-3).
+    endedRunOf: (chatKey) => {
+      const marker = chatTurnRunOf(chatKey);
+      return marker?.ended ? marker.runId : undefined;
+    },
     extensionStarts: localExtensionSource(db),
     takeSeed: (sessionId, runId) => chatLinks.takeSeed(sessionId, runId),
     returnSeed: (sessionId, runId, seed) => chatLinks.returnSeed(sessionId, runId, seed),
@@ -483,6 +496,12 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     installId: connectorInstallationId,
     readOwnerAccount,
   });
+  // A run's background calls are counted from their audit records as they land (C11-3).
+  auditLog.observe(countBackgroundCallsInto());
+  // What the run rule reads for a call from a run's background work, at the call (C11-3).
+  setBackgroundCalls(
+    createBackgroundCalls({ db, homeOf: (agentId) => refs.meshCore?.getProjectPath(agentId) })
+  );
   // The record writers' ports, then a sink for each kind a producer reports, before turns (R4).
   wireRecordPorts(db, () => refs.meshCore);
 

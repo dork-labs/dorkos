@@ -40,6 +40,10 @@ const pairs = [
     'apps/server/src/services/runtimes/claude-code/mcp-tools/tool-exposurex.ts',
   ],
   [
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/helper-calls.ts',
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/helper-callsx.ts',
+  ],
+  [
     'apps/server/src/services/runtimes/shared/permission-tool-filter.ts',
     'apps/server/src/services/runtimes/shared/permission-tool-filterx.ts',
   ],
@@ -149,6 +153,13 @@ const pairs = [
     'scripts/__tests__/check-in-session-direct.test.ts',
     'scripts/__tests__/check-in-session-directx.test.ts',
   ],
+  // The run record's one insert, the seat it writes and the type it is read as (C11-3).
+  ['apps/server/src/services/runs/run-store.ts', 'apps/server/src/services/runsx/run-store.ts'],
+  [
+    'apps/server/src/services/runs/seat/run-seat.ts',
+    'apps/server/src/services/runsx/seat/run-seat.ts',
+  ],
+  ['apps/server/src/services/runs/run-types.ts', 'apps/server/src/services/runsx/run-types.ts'],
   ['tools/security-approve/main.swift', 'tools/security-approver/x'],
 ];
 for (const [match, miss] of pairs)
