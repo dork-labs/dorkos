@@ -395,6 +395,14 @@ const config: KnipConfig = {
           'scripts/generate.ts!', // The root `api-client:generate` package script.
         ],
       },
+      db: {
+        entry: [
+          ...DEFAULT_ENTRY,
+          // The data update's worker thread: run.ts starts it by path, and
+          // build-server-children.ts and build-server-entry.ts bundle it on its own.
+          'src/data-update/worker.ts!',
+        ],
+      },
       doe: {
         ignoreDependencies: [
           'typebox', // boundary.test.ts pins the audited schema runtime shared by the Pi packages.
