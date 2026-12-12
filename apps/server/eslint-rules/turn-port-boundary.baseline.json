@@ -18,7 +18,6 @@
     "src/services/notifications/declared-entries.ts": 1,
     "src/services/notifications/emitters/account-signin-review.ts": 1,
     "src/services/notifications/emitters/ask-resolution.ts": 1,
-    "src/services/notifications/emitters/session-lifecycle.ts": 1,
     "src/services/record/activity/plugin-reload-activity.ts": 1,
     "src/services/record/audit/outside-text-stream.ts": 2,
     "src/services/record/audit/read-transcript.ts": 1,

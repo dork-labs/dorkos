@@ -1,10 +1,10 @@
 /**
  * `notify_person` (spec `turns-survive-restarts` §6.2, §6.4, §8 K7 for this
- * kind): the projector's emitter hands a run's finished turn to the record,
- * by the turn's own `turn_start` seq, and the record tells the person once,
- * through dead boots on either side of the notification's write. A turn with
- * no run, or a boot whose worker never started, is told by the emitter as
- * before. Real SQLite and the real notification pipeline throughout.
+ * kind): the run record claims a run's finished turn at its `turn_end` and
+ * tells the person once, through dead boots on either side of the
+ * notification's write. Which turns owe it is the lifecycle suite's
+ * (`notification-emitters.integration.test.ts`). Real SQLite and the real
+ * notification pipeline throughout.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq, notifications, type Db } from '@dorkos/db';
@@ -15,24 +15,11 @@ import {
   NotificationService,
   setNotificationService,
 } from '../../notifications/notification-service.js';
-import { watchSessionLifecycle } from '../../notifications/emitters/session-lifecycle.js';
-import {
-  noteChatTurnStarted,
-  resetChatStartedTurns,
-} from '../../conversations/chat-messages/chat-started-turns.js';
-import { registerBeatTurn, resetBeatTurns } from '../../heartbeats/beat-turns.js';
-import { SessionStateProjector } from '../../session/session-state-projector.js';
-import { resetAgentPathLookup, setAgentPathLookup } from '../../mesh/agent-path-lookup.js';
-import {
-  clearTestHomes,
-  registerEveryFolderAsHome,
-} from '../../core/agent-identity/__tests__/agent-home-fixture.js';
 import {
   createRunRecord,
   getRunRecord,
   installRunRecord,
   markRunsShutdown,
-  startRunEffects,
   uninstallRunRecord,
   type RunRecord,
 } from '../index.js';
@@ -68,7 +55,6 @@ function bootB(): RunRecord {
 
 /** The emitter handed the turn over, and `turn_end` recorded it: as the dispatcher does. */
 function turnEndedAfterActing(record: RunRecord, chatKey: string, acted = true): void {
-  expect(record.notices.claim(chatKey, 1)).toBe(true);
   const { dispatcher } = createRunFactsSink(record.store, record.notices);
   if (acted) dispatcher.turnActed(record.store.liveRunOf(chatKey)!.id);
   dispatcher.turnEnded(chatKey, { ending: 'completed' });
@@ -100,12 +86,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  resetAgentPathLookup();
-  clearTestHomes();
   uninstallRunRecord();
   setNotificationService(null);
-  resetChatStartedTurns();
-  resetBeatTurns();
 });
 
 describe('a run’s finished turn tells its person once', () => {
@@ -241,162 +223,11 @@ describe('K7 for notify_person: a dead boot around the notification’s write', 
   });
 });
 
-describe('the projector’s emitter hands a run’s turn to the record, by the turn', () => {
-  /** A projector for `sessionId` whose turn opens now; answers that turn's seq. */
-  function openTurn(sessionId: string): { projector: SessionStateProjector; seq: number } {
-    const projector = new SessionStateProjector(sessionId);
-    const seq = projector.ingest({ type: 'turn_start' } as never).seq;
-    return { projector, seq };
-  }
-
-  it('a turn the record holds is not told by the emitter; the record tells it; a turn with no run is told as before', async () => {
-    installRunRecord(db, { epoch: BOOT_A, ownerHolds: () => true });
-    startRunEffects();
-    const { store, notices, worker } = getRunRecord()!;
-    const off = watchSessionLifecycle();
-    try {
-      const { projector, seq } = openTurn('sess-with-run');
-      const run = runningRun(store, 'sess-with-run', seq);
-      projector.ingest({ type: 'turn_end' } as never);
-      await flush();
-      expect(finishedRows()).toHaveLength(0);
-
-      const { dispatcher } = createRunFactsSink(store, notices);
-      dispatcher.turnActed(run.id);
-      dispatcher.turnEnded('sess-with-run', { ending: 'completed' });
-      await worker.runOnce();
-      expect(finishedRows()).toEqual([
-        expect.objectContaining({ dedupeKey: `notify:${run.id}:completed` }),
-      ]);
-
-      const loose = openTurn('sess-no-run');
-      loose.projector.ingest({ type: 'turn_end' } as never);
-      await flush();
-      expect(finishedRows().filter((row) => row.sessionId === 'sess-no-run')).toHaveLength(1);
-    } finally {
-      off();
-    }
-  });
-
-  it('a turn the emitter keeps quiet (another chat’s message, a beat) is never handed over', async () => {
-    installRunRecord(db, { epoch: BOOT_A, ownerHolds: () => true });
-    startRunEffects();
-    const { store, notices, effects } = getRunRecord()!;
-    const off = watchSessionLifecycle();
-    try {
-      noteChatTurnStarted('sess-from-chat', now);
-      registerBeatTurn('sess-beat', { agentId: 'agent-1', beatId: 'b1', messageId: 'm1' });
-      for (const chat of ['sess-from-chat', 'sess-beat']) {
-        const { projector, seq } = openTurn(chat);
-        const run = runningRun(store, chat, seq);
-        projector.ingest({ type: 'turn_end' } as never);
-        await flush();
-        const { dispatcher } = createRunFactsSink(store, notices);
-        dispatcher.turnActed(run.id);
-        dispatcher.turnEnded(chat, { ending: 'completed' });
-        expect(effects.listForRun(run.id)).toEqual([]);
-      }
-      expect(finishedRows()).toHaveLength(0);
-    } finally {
-      off();
-    }
-  });
-
-  it('a boot whose worker never started leaves every turn to the emitter', async () => {
-    installRunRecord(db, { epoch: BOOT_A, ownerHolds: () => true });
-    const { store } = getRunRecord()!;
-    const off = watchSessionLifecycle();
-    try {
-      const { projector, seq } = openTurn('sess-no-worker');
-      runningRun(store, 'sess-no-worker', seq);
-      projector.ingest({ type: 'turn_end' } as never);
-      await flush();
-      expect(finishedRows()).toEqual([
-        expect.objectContaining({
-          sessionId: 'sess-no-worker',
-          dedupeKey: expect.stringMatching(/^turn:/),
-        }),
-      ]);
-    } finally {
-      off();
-    }
-  });
-
-  it('a run on a runtime with no folder of its own is named, and its agent stamped, as the emitter would', async () => {
-    registerEveryFolderAsHome();
-    setAgentPathLookup({
-      getByPath: (dir) => (dir === '/Users/dev/acme' ? { id: 'agent-acme' } : undefined),
-    });
-    // No `placeOf`: like Codex or OpenCode, nothing but the emitter knows the folder.
-    installRunRecord(db, { epoch: BOOT_A, ownerHolds: () => true });
-    startRunEffects();
-    const { store, notices, worker } = getRunRecord()!;
-    const off = watchSessionLifecycle();
-    try {
-      const { projector, seq } = openTurn('sess-codex');
-      projector.cwd = '/Users/dev/acme';
-      const run = runningRun(store, 'sess-codex', seq); // a dispatcher run: no agent on it
-      projector.ingest({ type: 'turn_end' } as never);
-      await flush();
-      const { dispatcher } = createRunFactsSink(store, notices);
-      dispatcher.turnActed(run.id);
-      dispatcher.turnEnded('sess-codex', { ending: 'completed' });
-      await worker.runOnce();
-
-      const loose = openTurn('sess-loose');
-      loose.projector.cwd = '/Users/dev/acme';
-      loose.projector.ingest({ type: 'turn_end' } as never);
-      await flush();
-
-      const [byRun, byEmitter] = [
-        finishedRows().find((row) => row.sessionId === 'sess-codex'),
-        finishedRows().find((row) => row.sessionId === 'sess-loose'),
-      ];
-      expect(byRun).toMatchObject({ title: 'acme finished', agentId: 'agent-acme' });
-      expect(byEmitter).toMatchObject({ title: byRun!.title, agentId: byRun!.agentId });
-    } finally {
-      off();
-    }
-  });
-
-  it('a window the runtime reopened (DOR-1100) is another turn: its own row, beside the run’s', async () => {
-    installRunRecord(db, { epoch: BOOT_A, ownerHolds: () => true });
-    startRunEffects();
-    const { store, notices, worker } = getRunRecord()!;
-    const off = watchSessionLifecycle();
-    try {
-      const { projector, seq } = openTurn('sess-reopened');
-      const run = runningRun(store, 'sess-reopened', seq);
-      projector.ingest({ type: 'turn_end' } as never);
-      await flush();
-      const { dispatcher } = createRunFactsSink(store, notices);
-      dispatcher.turnActed(run.id);
-      dispatcher.turnEnded('sess-reopened', { ending: 'completed' });
-      // A background task finished and woke the agent: a new window, a new
-      // turn_start seq, on the same live run (DOR-1100).
-      projector.ingest({ type: 'turn_start', origin: 'runtime' } as never);
-      projector.ingest({ type: 'turn_end' } as never);
-      await flush();
-      await worker.runOnce();
-
-      // Two, as today: the emitter tells every window that settles to idle,
-      // and the reopened one is work the person did not see finish yet.
-      expect(finishedRows().map((row) => row.dedupeKey)).toEqual(
-        expect.arrayContaining([`notify:${run.id}:completed`, expect.stringMatching(/^turn:/)])
-      );
-      expect(finishedRows()).toHaveLength(2);
-    } finally {
-      off();
-    }
-  });
-});
-
 describe('a graceful shutdown', () => {
   it('saves the "finished" a turn past its turn_end still owes, for the next boot to tell once', async () => {
     installRunRecord(db, { epoch: BOOT_A, now: clock, ownerHolds: () => true });
     const { store, notices } = getRunRecord()!;
     const run = runningRun(store, 'sess-shutdown');
-    notices.claim('sess-shutdown', 1);
     // `turn_end` seen before the agent showed anything: the notice waited for settle.
     createRunFactsSink(store, notices).dispatcher.turnEnded('sess-shutdown', {
       ending: 'completed',

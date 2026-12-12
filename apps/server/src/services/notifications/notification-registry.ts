@@ -964,8 +964,8 @@ const ENTRIES: NotificationRegistryMap = {
   },
 
   'account.limited': {
-    // Raised by `emitters/session-lifecycle.ts` INSTEAD of `session.error` when
-    // the turn that stopped carried a usage limit. `notable`, not `blocking`:
+    // Raised by `emitters/run-lifecycle.ts` INSTEAD of `session.error` when
+    // the run that stopped ended on a usage limit. `notable`, not `blocking`:
     // a limit ends at a known time on its own, which is not breakage to page
     // somebody about, so it rides no escalation.
     kind: 'account.limited',

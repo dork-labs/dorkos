@@ -85,7 +85,7 @@ export function acceptRun(
   queueMessageId: string | undefined,
   startKey?: string
 ): string | undefined {
-  return toRuns(
+  const runId = toRuns(
     'accept',
     (feed) =>
       feed.accept({
@@ -96,6 +96,17 @@ export function acceptRun(
       }),
     undefined
   );
+  // A turn with no run tells nobody it finished (C13): only the run record owes that notice.
+  // DOR-5623 carries keeping it for a turn whose run the record refused.
+  if (runId === undefined && turnFacts()?.dispatcher) {
+    logger.warn(
+      '[MessageDispatcher] a turn will run with no run record; nobody will be told it finished',
+      {
+        sessionId: plan.sessionId,
+      }
+    );
+  }
+  return runId;
 }
 
 /**

@@ -281,10 +281,10 @@ export function rekeyRequiredSessionIdentity(
       },
       { behavior: 'immediate' }
     );
-    settled?.committed();
+    settled?.committed(db.$client);
     return rekeyed;
   } catch (error) {
-    settled?.abandoned();
+    settled?.abandoned(db.$client);
     if (error instanceof RequiredSessionIdentityError) throw error;
     throw new RequiredSessionIdentityError(error);
   }

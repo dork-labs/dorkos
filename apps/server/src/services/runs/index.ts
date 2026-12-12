@@ -41,7 +41,6 @@ import type { RunBootOptions } from './run-types.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
 import { EffectStore } from './effects/effect-store.js';
 import { TurnNotices } from './effects/turn-notices.js';
-import type { ChatPlace } from './effects/handlers/notify-person.js';
 import { effectHandlers, type EffectHandlerDeps } from './effects/handlers/index.js';
 import { EffectWorker } from './effects/worker.js';
 import { StartTurns } from './effects/start-turns.js';
@@ -78,6 +77,7 @@ export {
   type TurnRun,
 } from './run-store.js';
 export { createRunFactsSink } from './run-facts-sink.js';
+export { setQuietTurn, type QuietTurn } from './effects/turn-notices.js';
 export { ExtensionStartIntents } from './extension-start/intents.js';
 export type { ScheduleCapSource } from './schedule-cap.js';
 export type { RoomSlotHolder, RoomSlotSeat } from './room-admission.js';
@@ -390,7 +390,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     store,
     effects,
     worker,
-    notices: new TurnNotices(store, effects, now),
+    notices: new TurnNotices(effects, now),
     port,
     starts,
     view,
@@ -582,54 +582,6 @@ export function chatRuns(sessionId: string): ChatRun[] {
       error: err instanceof Error ? err.message : String(err),
     });
     return [];
-  }
-}
-
-/**
- * Whether a chat's live run is a scheduled task's (T12): its turn is told by
- * the task run's own `run.completed`, so the chat's lifecycle tells nothing of
- * it. False before startup wired the record. Never throws.
- *
- * @param sessionId - The chat, by any id it answers to.
- */
-export function scheduledRunHolds(sessionId: string): boolean {
-  if (!installed) return false;
-  try {
-    return installed.store.liveRunOf(sessionId)?.origin?.kind === 'schedule';
-  } catch (err) {
-    logger.warn('[runs] could not read a chat’s live run', {
-      sessionId,
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return false;
-  }
-}
-
-/**
- * The projector's emitter found a turn finished and worth telling (§6.2):
- * when the turn is a run's, the run's `notify_person` effect tells it, and
- * this answers `true` so the emitter writes nothing. A turn with no run (a
- * relay's, until T13), or a boot whose worker never started, answers
- * `false`, and the emitter tells it as before. Never throws.
- *
- * @param sessionId - The chat, by any id it answers to.
- * @param turnRef - The turn, by its `turn_start` seq, as the status change carries it.
- * @param place - The chat's folder and agent as the emitter knows them: the row's name and agent.
- */
-export function claimTurnFinished(
-  sessionId: string,
-  turnRef: number | undefined,
-  place: ChatPlace = {}
-): boolean {
-  if (!installed?.worker.isRunning || turnRef === undefined) return false;
-  try {
-    return installed.notices.claim(sessionId, turnRef, place);
-  } catch (err) {
-    logger.warn('[runs] could not hand a finished turn to its run', {
-      sessionId,
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return false;
   }
 }
 

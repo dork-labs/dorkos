@@ -12,18 +12,15 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
 import type { EscalationDelay } from '@dorkos/shared/config-schema';
-import {
-  SessionStateProjector,
-  disposeProjector,
-  getOrCreateProjector,
-  rekeyProjector,
-} from '../../session/session-state-projector.js';
+import { SessionStateProjector } from '../../session/session-state-projector.js';
+import type { TurnRun } from '../../runs/index.js';
+import { createChatRekey } from '../../conversations/chat-origin/chat-rekey.js';
 import { setAgentPathLookup, resetAgentPathLookup } from '../../mesh/agent-path-lookup.js';
 import { eventFanOut } from '../../core/event-fan-out.js';
 import { NotificationStore } from '../notification-store.js';
 import { NotificationService, setNotificationService } from '../notification-service.js';
 import { watchAskResolution } from '../emitters/ask-resolution.js';
-import { watchSessionLifecycle } from '../emitters/session-lifecycle.js';
+import { watchRunLifecycle } from '../emitters/run-lifecycle.js';
 import { resolveScheduleParkPayload } from '../emitters/schedule-park.js';
 import { EscalationService, armEscalation, setEscalationService } from '../escalation-service.js';
 import type { WebPushChannel } from '../channels/web-push.js';
@@ -109,7 +106,7 @@ beforeEach(() => {
       projectPath === '/Users/dev/acme' ? { id: ACME_AGENT_ID } : undefined,
   });
 
-  unsubscribes = [watchAskResolution(), watchSessionLifecycle()];
+  unsubscribes = [watchAskResolution()];
   vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
 });
 
@@ -163,16 +160,39 @@ describe('an Ask somebody answers', () => {
  * invisible: every unit test drove the service directly and therefore built its
  * own payloads, so nothing exercised the real emitter's two edges together.
  */
-describe('a session that stops on an error', () => {
-  /** Drive a real projector into (and out of) the error lifecycle. */
-  function setLifecycle(projector: SessionStateProjector, lifecycle: 'error' | 'idle'): void {
-    projector.ingest({ type: 'status_change', status: { lifecycle } } as never);
+describe('a chat whose run fails', () => {
+  let hear: (run: TurnRun) => void;
+  let seq = 0;
+
+  beforeEach(() => {
+    unsubscribes.push(
+      watchRunLifecycle({
+        watch: (listener) => {
+          hear = listener;
+          return () => undefined;
+        },
+        reads: { cwdOf: () => '/Users/dev/acme', limitOf: () => null, lastRunOf: () => undefined },
+      })
+    );
+  });
+
+  /** A run of `chatId` as the run record tells its watchers: failed, unless `fields` say. */
+  function run(chatId: string, fields: Partial<TurnRun> = {}): TurnRun {
+    seq += 1;
+    return {
+      id: `run-${seq}`,
+      sessionId: chatId,
+      agentId: ACME_AGENT_ID,
+      runtime: 'claude-code',
+      origin: { kind: 'interactive' },
+      status: 'ended',
+      ending: 'failed',
+      ...fields,
+    } as TurnRun;
   }
 
   it('escalates once nobody has fixed it inside the delay', async () => {
-    const projector = new SessionStateProjector('sess-err');
-    projector.cwd = '/Users/dev/acme';
-    setLifecycle(projector, 'error');
+    hear(run('sess-err'));
 
     await vi.advanceTimersByTimeAsync(3 * ONE_MINUTE);
     await flush();
@@ -185,13 +205,11 @@ describe('a session that stops on an error', () => {
     });
   });
 
-  it('never escalates when the error clears inside the delay', async () => {
-    const projector = new SessionStateProjector('sess-err');
-    projector.cwd = '/Users/dev/acme';
-    setLifecycle(projector, 'error');
+  it('never escalates when the chat’s next run starts inside the delay', async () => {
+    hear(run('sess-err'));
 
     await vi.advanceTimersByTimeAsync(ONE_MINUTE);
-    setLifecycle(projector, 'idle');
+    hear(run('sess-err', { status: 'started', ending: null }));
     await flush();
     await vi.advanceTimersByTimeAsync(10 * ONE_MINUTE);
 
@@ -199,31 +217,34 @@ describe('a session that stops on an error', () => {
   });
 
   /**
-   * DOR-2136: an error that lands before the canonical id resolves is armed
-   * under the request id. The rekey must carry the episode to the new id, or the
+   * DOR-2136: a failure that lands before the canonical id resolves is armed
+   * under the request id. The re-key must carry the episode to the new id, or the
    * old timer is one nothing can ever resolve, and a second one is armed beside it.
    */
-  describe('across the first-turn rekey', () => {
-    afterEach(() => disposeProjector('sess-canon'));
-
-    function erroredThenRekeyed(): SessionStateProjector {
-      const projector = getOrCreateProjector('sess-request');
-      projector.cwd = '/Users/dev/acme';
-      setLifecycle(projector, 'error');
-      rekeyProjector('sess-request', 'sess-canon');
-      return projector;
-    }
-
-    it('never pings once the error clears under the new id', async () => {
-      const projector = erroredThenRekeyed();
-      await vi.advanceTimersByTimeAsync(ONE_MINUTE);
-      setLifecycle(projector, 'idle');
-      await flush();
-      await vi.advanceTimersByTimeAsync(10 * ONE_MINUTE);
-      await flush();
-
-      expect(sendToAll).not.toHaveBeenCalled();
+  it('across a re-key, never pings once the chat’s next run starts under the new id', async () => {
+    hear(run('sess-request'));
+    const rekey = createChatRekey(db, {
+      requiredLaunchOf: () => null,
+      moveScheduledChats: () => undefined,
     });
+    rekey(
+      {
+        kind: 'chat_rekeyed',
+        actor: { kind: 'runtime', runtime: 'claude-code' },
+        at: Date.now(),
+        fromChatId: 'sess-request',
+        toChatId: 'sess-canon',
+        required: false,
+      },
+      { local: true }
+    );
+    await vi.advanceTimersByTimeAsync(ONE_MINUTE);
+    hear(run('sess-canon', { status: 'started', ending: null }));
+    await flush();
+    await vi.advanceTimersByTimeAsync(10 * ONE_MINUTE);
+    await flush();
+
+    expect(sendToAll).not.toHaveBeenCalled();
   });
 });
 
