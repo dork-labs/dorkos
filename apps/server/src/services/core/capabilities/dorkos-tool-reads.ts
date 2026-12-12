@@ -30,6 +30,7 @@ import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
 import { PAGE_READS } from './declarations/page-reads.js';
+import { SYSTEM_READS } from './declarations/system-reads.js';
 import { anySecuritySummary } from './declarations/security-summary-reads.js';
 
 /**
@@ -630,9 +631,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.openrouter_sign_in_status': 'local',
   'debug.auto_mode_stops': 'local',
   'debug.chat_spine': 'local',
-  'system.requirements': 'local',
-  'system.memory': 'local',
-  'system.shell_check': 'local',
+  ...SYSTEM_READS,
   'keep-awake.status': 'local',
   'git.status': 'local',
   // The DorkOS account's reads (DOR-4978): what DorkOS's own service keeps for this account.

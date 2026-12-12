@@ -85,4 +85,15 @@ export const RUNTIME_TOOL_REFUSALS: Readonly<Record<string, RuntimeToolRefusal>>
   TURNS_UNAVAILABLE: { code: 'temporarily_unavailable', detail: S.turnsNotReady },
   TASK_NOT_RUNNING: { code: 'task_not_running', detail: S.taskNotRunning },
   TASK_STOP_FAILED: { code: 'internal_error', detail: S.taskStopFailed },
+  // A person's switches at this computer (`this-computer-switches.ts`), as the hand routes said them.
+  LOAD_GATE_JOB_INVALID: { code: 'invalid_request', detail: 'That isn’t a waiting job’s id.' },
+  LOAD_GATE_JOB_GONE: { code: 'not_found', detail: 'That job isn’t waiting anymore.' },
+  LOAD_GATE_UNREACHABLE: {
+    code: 'temporarily_unavailable',
+    detail: 'Couldn’t reach the waiting jobs. Try again.',
+  },
+  SHELL_CHECK_NOT_OPEN: {
+    code: 'conflict',
+    detail: 'The check isn’t down, or a restart hasn’t been tried.',
+  },
 };

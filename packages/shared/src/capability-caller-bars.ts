@@ -28,8 +28,26 @@
  *   `context.caller` names a program. A person in the app, an agent (by its header or
  *   its token), an approval retry and a browser session are refused with one fixed
  *   sentence; a session cookie beside a key never gets this far (the gate answers `401`).
+ * - `this-computer`: the `person` bar, with its copy, then the place (`lib/http/this-computer-bar.ts`,
+ *   DOR-4978): the request must be classed `this-computer`, so the LAN, a tunnel, remote access, a
+ *   forwarding header, a hub and an agent computer are refused with {@link THIS_COMPUTER_ONLY}.
+ *   Strict: a container-port request with a cookie is refused too.
  */
-export type HttpCallerBar = 'account-decision' | 'person' | 'chat-turn' | 'agent-shell' | 'program';
+export type HttpCallerBar =
+  'account-decision' | 'person' | 'chat-turn' | 'agent-shell' | 'program' | 'this-computer';
+
+/** The one sentence the `this-computer` bar refuses a caller elsewhere with (`operator_only`). */
+export const THIS_COMPUTER_ONLY = 'Do this at the computer running DorkOS.';
+
+/**
+ * Whether a caller bar runs the person bar with its own copy (`HttpSurface.personCopy`), and so
+ * stands in for the person proof: `person` and `this-computer`.
+ *
+ * @param bar - A capability's declared bar, if any.
+ */
+export function runsPersonBar(bar: HttpCallerBar | undefined): boolean {
+  return bar === 'person' || bar === 'this-computer';
+}
 
 /** The codes the person bar's origin and agent refusals answer with. */
 export type PersonBarCode = 'person_only' | 'operator_only';

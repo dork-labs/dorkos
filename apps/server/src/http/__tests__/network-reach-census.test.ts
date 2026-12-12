@@ -12,7 +12,8 @@
  * edit to the central list that would change a row's answer.
  *
  * A moved `refused` row declares no caller bar and no front-door confirm-first
- * hold. Every rule a moved `handler-rules` handler keeps names a runnable test
+ * hold, but for the `this-computer` bar on a row whose handler refused every
+ * other caller itself. Every rule a moved `handler-rules` handler keeps names a runnable test
  * on the REST path and one on `/invoke` (`network-reach-proofs.ts`), and no
  * `handler-rules` capability has an MCP surface.
  *
@@ -196,8 +197,12 @@ describe('a moved route keeps its network reach', () => {
     if (row.reach === 'handler-rules') expect(capability.network).toBe('handler-rules');
     else if (row.reach !== 'observe') expect(capability.network).toBeUndefined();
     // Nothing may answer before the network line on a refused row: it must say not_from_network.
+    // Except the `this-computer` bar on a row whose handler refused every other caller itself: the
+    // bar refuses every network caller first, in the hand route's own words (DOR-4978, Security).
     if (row.reach === 'refused') {
-      expect(capability.surfaces.http?.callerBar, 'caller bar').toBeUndefined();
+      const ownRefusal = row.reason.startsWith('This computer only: the handler refuses');
+      const bar = capability.surfaces.http?.callerBar;
+      expect(ownRefusal && bar === 'this-computer' ? undefined : bar, 'caller bar').toBeUndefined();
       expect(capability.confirmFirst?.bar, 'front-door hold').not.toBe('front-door');
     }
     // Security t2d term 4: a bar keeps its route's reach only where the row says so.

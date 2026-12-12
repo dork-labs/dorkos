@@ -4,7 +4,7 @@
  *
  * **Going on without the check is a person's, for this run only.** It lives in this module's memory
  * and in no file, so a restart ends it and nothing an agent can write brings it back. The only way
- * to set it is the person-only route (`routes/system-shell-check.ts`), and only once a restart has
+ * to set it is the person-only door at this computer (`system.continue_without_shell_check`), and only once a restart has
  * already been tried: an open row from an earlier run is how this knows one was.
  *
  * @module services/runtimes/claude-code/shell-guard/guard-service

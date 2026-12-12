@@ -125,6 +125,7 @@
   "space-computers.get GET /api/space-computers/{hostId} (observe)",
   "space-computers.list GET /api/space-computers (observe)",
   "subagents.list GET /api/subagents (observe)",
+  "system.load_gate_waiting GET /api/system/load-gate/waiting (observe)",
   "system.memory GET /api/system/memory (observe)",
   "system.requirements GET /api/system/requirements (observe)",
   "system.shell_check GET /api/system/shell-check (observe)",
