@@ -44,8 +44,8 @@ function refuse(code: WelcomeRefusal): never {
   throw new CapabilityToolError({ code, error: ONBOARDING_TOOL_REFUSALS[code].detail });
 }
 
-/** What both of the bar's refusals say, as the hand route said them. */
-const OWNER_ONLY_SETUP: AccountOwnerCopy = {
+/** What both of the bar's refusals say, as the hand route said them; first-run says it too. */
+export const OWNER_ONLY_SETUP: AccountOwnerCopy = {
   personOnly: 'Only the owner can set up DorkOS.',
   ownerOnly: 'Only the owner can set up DorkOS.',
 };

@@ -20,9 +20,9 @@ import type { MeshCore } from '@dorkos/mesh';
 import { FirstRunRequestSchema, type FirstRunRefusalCode } from '@dorkos/shared/onboarding-schemas';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody } from '@dorkos/http-kit';
+import { problem, readJsonBody, sendProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { refuseUnlessAccountOwner } from '../lib/caller-authority.js';
+import { assessAccountOwner } from '../lib/http/account-owner-bar.js';
 import { resolveDorkHome } from '../lib/dork-home.js';
 import { logger, logError } from '../lib/logger.js';
 import { configManager } from '../services/core/config-manager.js';
@@ -37,7 +37,10 @@ import {
   type FirstRunDeps,
 } from '../services/core/onboarding/first-run.js';
 import type { WelcomeDeps } from '../services/core/onboarding/welcome.js';
-import { setWelcomeDeps } from '../services/core/onboarding/welcome-capability.js';
+import {
+  OWNER_ONLY_SETUP,
+  setWelcomeDeps,
+} from '../services/core/onboarding/welcome-capability.js';
 import { DORKBOT_AGENT_NAME } from '../services/mesh/ensure-dorkbot.js';
 import { getRoomService } from '../services/rooms/index.js';
 import { storeDoeCredential } from '../services/runtimes/connect/doe-credentials.js';
@@ -52,13 +55,13 @@ export interface OnboardingRouterDeps {
   welcome: () => WelcomeDeps;
 }
 
-/** The person bar, then the owner bar: the 403 with the sentence, or `undefined`. */
+/**
+ * The person bar, then the owner bar: the 403 with the sentence, or `undefined`. The same
+ * decision and words as the welcome's `account-owner` bar (`lib/http/account-owner-bar.ts`).
+ */
 function refuseUnlessOwner(c: Context<ApiEnv>): Response | undefined {
-  const refusal = refuseUnlessAccountOwner(honoRequestFacts(c));
-  if (!refusal) return undefined;
-  return problem(c, refusal === 'not-a-person' ? 'person_only' : 'owner_only', {
-    detail: 'Only the owner can set up DorkOS.',
-  });
+  const refused = assessAccountOwner(honoRequestFacts(c), OWNER_ONLY_SETUP);
+  return refused ? sendProblem(c, refused) : undefined;
 }
 
 /**
