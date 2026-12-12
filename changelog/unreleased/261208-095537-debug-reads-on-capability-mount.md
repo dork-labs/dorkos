@@ -4,6 +4,7 @@ covers:
   - "fix(api): the doc metrics read takes the mount's owner bar; files under 500 lines (DOR-4978)"
   - 'fix(api): debug read wording passes the vocabulary gate (DOR-4978)'
   - 'fix(api): every app composition hands the doors the owner-bar policy (DOR-4978)'
+  - 'fix(api): tests follow the debug-reads move after the merge (DOR-4978)'
 ---
 
 ### Changed

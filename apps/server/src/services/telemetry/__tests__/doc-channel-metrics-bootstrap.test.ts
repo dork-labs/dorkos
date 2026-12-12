@@ -67,9 +67,20 @@ describe('production document metrics bootstrap', () => {
       .filter((node) => node.name.getText(source) === 'metrics');
     expect(metrics).toHaveLength(1);
     expect(metrics[0]!.initializer.getText(source)).toBe(name);
-    const debug = handedOver('debug');
+    // The diagnostic reads take their live parts from `debugDeps`, handed to the capability
+    // mount's reader (`setDebugReader`, DOR-4978).
+    const debugDeps = collect(ts.isVariableDeclaration).filter(
+      (node) => node.name.getText(source) === 'debugDeps'
+    );
+    expect(debugDeps).toHaveLength(1);
+    const initializer = debugDeps[0]!.initializer!;
+    const debug = ts.isSatisfiesExpression(initializer) ? initializer.expression : initializer;
+    expect(ts.isObjectLiteralExpression(debug)).toBe(true);
     expect(
-      debug.properties
+      calls.filter((node) => node.expression.getText(source) === 'setDebugReader')
+    ).toHaveLength(1);
+    expect(
+      (debug as ts.ObjectLiteralExpression).properties
         .filter(ts.isShorthandPropertyAssignment)
         .map((node) => node.name.getText(source))
     ).toContain(name);

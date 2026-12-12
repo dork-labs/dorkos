@@ -37,7 +37,6 @@ const CREDENTIAL_GATED_ALLOWED: Record<string, string> = {
   'services/core/auth/gate-policy.ts': 'defines it, and builds the person question on it',
   'lib/caller-authority.ts': 'isPersonAtTheApp: only ordering rides on it, never power',
   'lib/person-without-session.ts': 'tells the open gate apart, to answer with the step-up',
-  'routes/debug.ts': 'a read: which owner-only flags a view shows',
   'routes/relay-delivery-receipts.ts': 'a read: whose receipts a view shows',
   'services/core/browser-registry/owner/owner-scope-resolver.ts':
     'a locality check beside refuseUnlessAccountOwner, which asks the person question',
