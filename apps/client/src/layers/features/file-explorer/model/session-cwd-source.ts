@@ -13,7 +13,7 @@ import type { Transport } from '@dorkos/shared/transport';
 import type { ExplorerListing, FileExplorerSource } from './source';
 
 /** What {@link createSessionCwdSource} needs. */
-export interface SessionCwdSourceDeps {
+interface SessionCwdSourceDeps {
   /** The port the listing is read through. */
   transport: Transport;
   /** The session working directory to browse. */

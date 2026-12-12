@@ -27,7 +27,7 @@ import { launchingWords, neverStartedWords } from './chat-tree-words';
  * - `never-started`: its run ended before its turn began.
  * - `private`: a chat you may not read, kept because one you may hangs below.
  */
-export type ChatTreeNodeKind =
+type ChatTreeNodeKind =
   'chat' | 'elsewhere' | 'unknown' | 'launching' | 'never-started' | 'private';
 
 /** One chat in the tree. */

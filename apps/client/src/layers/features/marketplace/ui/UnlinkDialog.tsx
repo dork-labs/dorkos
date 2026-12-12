@@ -39,7 +39,7 @@ export interface UnlinkTarget {
 }
 
 /** Props for {@link UnlinkDialog}. */
-export interface UnlinkDialogProps {
+interface UnlinkDialogProps {
   /** The dev link to unlink, or `null` when closed. */
   target: UnlinkTarget | null;
   /** Close without unlinking, or after it is done. */

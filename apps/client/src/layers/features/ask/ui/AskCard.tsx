@@ -56,7 +56,7 @@ export const WARN_AT_S = 120;
 export const URGENT_AT_S = 60;
 
 /** Seconds left at which the countdown turns red; neutral before that (DOR-4117). */
-export const RED_AT_S = 30;
+const RED_AT_S = 30;
 
 /**
  * Which band a countdown is in.

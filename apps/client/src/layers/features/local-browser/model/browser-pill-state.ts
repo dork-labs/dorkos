@@ -35,7 +35,11 @@ export type BrowserPillState =
   | { kind: 'paused-sign-in'; sessionId: string }
   | { kind: 'waiting' };
 
-/** Every pill state's kind, in spec order (P1 to P9). */
+/**
+ * Every pill state's kind, in spec order (P1 to P9).
+ *
+ * @internal Exported for testing.
+ */
 export const BROWSER_PILL_KINDS = [
   'driving',
   'paused',

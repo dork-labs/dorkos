@@ -26,7 +26,7 @@ import { cn } from '@/layers/shared/lib';
 import { teamMemberFace } from '@/layers/entities/team';
 import { AccountMenuRows } from './AccountMenuRows';
 
-export interface AccountMenuProps {
+interface AccountMenuProps {
   /** The operator's own roster row — the one with `isSelf`. */
   member: TeamMember;
   /**

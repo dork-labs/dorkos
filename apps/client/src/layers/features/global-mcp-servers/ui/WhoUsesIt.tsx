@@ -15,7 +15,7 @@ import { Badge, Button } from '@/layers/shared/ui';
 import { changeError } from '../lib/server-lines';
 
 /** How long "Atlas now asks first." stays where its row was. */
-export const MADE_TO_ASK_MS = 4000;
+const MADE_TO_ASK_MS = 4000;
 /** How long that line takes to collapse once it goes. */
 const COLLAPSE_MS = 200;
 

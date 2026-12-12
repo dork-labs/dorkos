@@ -8,7 +8,7 @@ import { getActionStepUpShowing, subscribeActionStepUp } from '@/layers/shared/l
 import { useTransport } from '@/layers/shared/model';
 
 /** Where usage data goes: the one view every destination change refreshes. */
-export const TELEMETRY_SINK_KEY = ['telemetry-destinations'] as const;
+const TELEMETRY_SINK_KEY = ['telemetry-destinations'] as const;
 
 /**
  * What every change here shares. DorkOS runs on this computer, so `navigator.onLine` says nothing

@@ -14,7 +14,11 @@
 import { DURATION, EASE } from '@/layers/shared/lib/motion';
 import { resetGestureFence, spendGesture } from './gesture-fence';
 
-/** How long input is dropped after an app opens another app's page. */
+/**
+ * How long input is dropped after an app opens another app's page.
+ *
+ * @internal Exported for testing.
+ */
 export const ARRIVAL_PAUSE_MS = 500;
 
 /**
@@ -97,7 +101,11 @@ function fadeIn(): void {
   });
 }
 
-/** End any pause, and any spent gesture, now. Test seam; nothing in the app calls it. */
+/**
+ * End any pause, and any spent gesture, now. Test seam; nothing in the app calls it.
+ *
+ * @internal Exported for testing.
+ */
 export function resetArrivalPause(): void {
   if (release !== undefined) clearTimeout(release);
   endPause();

@@ -492,9 +492,7 @@ vi.mock('@/layers/features/right-panel', () => ({
 // with the panel they open — stubbed here so the shell mounts without a router.
 vi.mock('@/layers/features/profile', () => ({
   useProfileShortcut: () => {},
-  useProfileDockDeepLink: () => {},
   useProfileRootLinks: () => {},
-  useLegacyProfileLinkRedirect: () => {},
 }));
 
 vi.mock('@/layers/shared/model/use-favicon', () => ({

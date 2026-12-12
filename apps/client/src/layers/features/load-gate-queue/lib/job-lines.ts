@@ -24,6 +24,7 @@ export function jobOwner(job: LoadGateWaitingJob): string {
  * The job as a phrase inside a sentence: "Scout’s pnpm", "another app’s tsc".
  *
  * @param job - The waiting job.
+ * @internal Exported for testing.
  */
 export function jobPhrase(job: LoadGateWaitingJob): string {
   if (!job.ownedHere) return `another app’s ${job.label}`;

@@ -49,7 +49,7 @@ function baseName(pathLike: string): string {
 }
 
 /** What {@link RoomWorktreeDiff} draws. */
-export interface RoomWorktreeDiffProps {
+interface RoomWorktreeDiffProps {
   /** The room whose `main` this is compared against. */
   roomId: string;
   /** The diff document's content, for the file name and the syntax. */

@@ -10,7 +10,11 @@ import { toast } from 'sonner';
 import type { SteerQueuedChatMessageResponse } from '@dorkos/shared/schemas';
 import { useTransport } from '@/layers/shared/model';
 
-/** What a row says after Send now could only move it to the front. */
+/**
+ * What a row says after Send now could only move it to the front.
+ *
+ * @internal Exported for testing.
+ */
 export function sendNowNotice(result: SteerQueuedChatMessageResponse): string | null {
   if (result.outcome === 'steered') return null;
   return result.reason === 'no-running-turn'
@@ -22,6 +26,7 @@ export function sendNowNotice(result: SteerQueuedChatMessageResponse): string | 
  * What the person is told once a message is taken off the queue.
  *
  * @param senderName - The sending agent, or `null` when nobody knows who sent it.
+ * @internal Exported for testing.
  */
 export function notDeliveredLine(senderName: string | null): string {
   return senderName === null

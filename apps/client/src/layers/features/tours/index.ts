@@ -9,12 +9,9 @@
 
 export { TourHost } from './ui/TourHost';
 export { TourOfferChips } from './ui/TourOfferChips';
-export { useTours, type UseToursResult } from './model/use-tours';
-export { useTourOccasions } from './model/use-tour-occasions';
-export {
-  TOUR_DEFINITIONS,
-  type TourId,
-  type TourOccasion,
-  type TourDefinition,
-  type TourDeepLink,
-} from './model/tour-definitions';
+/**
+ * Every tour and its ids, for the app test that checks each tour's anchors exist.
+ *
+ * @internal Exported for testing.
+ */
+export { TOUR_DEFINITIONS, type TourId } from './model/tour-definitions';

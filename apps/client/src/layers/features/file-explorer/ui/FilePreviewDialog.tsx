@@ -84,7 +84,7 @@ function canEdit(source: FileExplorerSource, file: ExplorerFile | undefined): bo
 }
 
 /** What {@link FilePreviewDialog} shows. */
-export interface FilePreviewDialogProps {
+interface FilePreviewDialogProps {
   /** The source the file is read from. Must offer `read`. */
   source: FileExplorerSource;
   /** The file to show, or `null` when nothing is open. */

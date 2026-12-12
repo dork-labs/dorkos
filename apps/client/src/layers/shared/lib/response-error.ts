@@ -12,7 +12,7 @@
 import { readErrorBody, type ErrorBodyReading } from '@dorkos/shared/problem';
 
 /** What a failed response said, plus the parsed body as it came. */
-export interface ResponseErrorReading extends ErrorBodyReading {
+interface ResponseErrorReading extends ErrorBodyReading {
   /** The HTTP status of the response. */
   status: number;
   /** The parsed JSON body, or `undefined` when it was not JSON. */

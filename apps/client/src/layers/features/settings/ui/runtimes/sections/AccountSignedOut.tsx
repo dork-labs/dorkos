@@ -16,7 +16,7 @@ import {
 } from '@/layers/shared/ui';
 
 /** "1 agent waiting", "4 agents waiting". */
-export function agentsWaitingLabel(count: number): string {
+function agentsWaitingLabel(count: number): string {
   return `${count} ${count === 1 ? 'agent' : 'agents'} waiting`;
 }
 

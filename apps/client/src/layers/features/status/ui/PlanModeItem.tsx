@@ -4,7 +4,7 @@ import { cn } from '@/layers/shared/lib';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/layers/shared/ui';
 import { STATUS_ITEM_TRIGGER_CLASS } from '../lib/status-item-classes';
 
-export interface PlanModeItemProps {
+interface PlanModeItemProps {
   /** The way of working this runtime offers, as it declared it. */
   descriptor: PermissionModeDescriptor;
   /** Whether the session is in it right now. */

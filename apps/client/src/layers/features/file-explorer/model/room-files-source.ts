@@ -65,7 +65,7 @@ function bodyOf(file: RoomFileContentResponse, imageSrc: string): ExplorerFileBo
 }
 
 /** What {@link createRoomFilesSource} needs. */
-export interface RoomFilesSourceDeps {
+interface RoomFilesSourceDeps {
   /** The port the listing is read through. */
   transport: Transport;
   /** The cache the room's stream writes arriving entries into. */

@@ -41,7 +41,7 @@ function describeWriteFailure(err: unknown): string {
 }
 
 /** What {@link useMakeDefaultStop} hands back. */
-export interface MakeDefaultStop {
+interface MakeDefaultStop {
   /**
    * Props for the line, or `null` when nothing on this install could store the
    * answer. `stop` inside it is `null` whenever there is nothing to offer, which

@@ -6,7 +6,9 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import type { WorkItem } from '@dorkos/shared/work-graph-reads';
-import { WorkItemList, WORK_ITEM_ROW_SLOT, type PullRequestsQuery } from '../index';
+import { WorkItemList } from '../index';
+import type { PullRequestsQuery } from '../model/use-pull-requests';
+import { WORK_ITEM_ROW_SLOT } from '../ui/WorkItemList';
 
 afterEach(() => cleanup());
 

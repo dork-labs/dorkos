@@ -13,7 +13,7 @@ import { useTourStore } from './tour-store';
 import { configKeys, CONFIG_STALE_TIME_MS } from '@/layers/entities/config';
 
 /** The engine's public surface. */
-export interface UseToursResult {
+interface UseToursResult {
   /** Ids of tours the user has run (accepted or launched on demand). */
   seen: string[];
   /** Ids of occasion tours the user declined. */

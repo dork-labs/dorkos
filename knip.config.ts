@@ -163,7 +163,21 @@ const config: KnipConfig = {
       // shadcn/ui add-on-demand registry (main.tsx + test-setup are auto-detected).
       // The space's own website (server-merge step 7e) is a second entry, built by
       // vite.space.config.ts.
-      entry: ['src/layers/shared/ui/**/*.{ts,tsx}', 'src/space/main.tsx', 'vite.space.config.ts'],
+      entry: [
+        // A production entry (`!`), or `--production` drops the registry and everything
+        // only it imports; its tests' helpers stay out.
+        'src/layers/shared/ui/**/*.{ts,tsx}!',
+        '!src/layers/shared/ui/**/__tests__/**!',
+        'src/space/main.tsx',
+        'vite.space.config.ts',
+        // vite.config.ts and apps/desktop's electron.vite.config.ts load this plugin to
+        // build the app frame; it bundles frame/runtime.tsx with esbuild as the frame's script.
+        'extension-frame-plugin.ts!',
+        'src/layers/features/extensions/frame/runtime.tsx!',
+      ],
+      // Production source, as in the packages: helpers and fixtures under `__tests__/` and
+      // `src/test-helpers/`, and the lint rules eslint.config.js loads, are not production code.
+      project: [...PRODUCTION_PROJECT, '!src/test-helpers/**!', '!eslint-rules/**!'],
       ignoreDependencies: [
         '@radix-ui/react-alert-dialog', // Settings tests import the real primitive behind their mocks.
         '@radix-ui/react-dialog', // Settings tests import the real primitive behind their mocks.

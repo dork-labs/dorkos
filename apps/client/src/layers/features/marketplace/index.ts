@@ -16,10 +16,15 @@ export { MarketplaceSourcesView } from './ui/MarketplaceSourcesView';
 // The unlink confirmation, for surfaces outside the Marketplace that show a
 // dev link (the extension page strip, DOR-2696).
 export { UnlinkDialog } from './ui/UnlinkDialog';
-export type { UnlinkTarget, UnlinkDialogProps } from './ui/UnlinkDialog';
+export type { UnlinkTarget } from './ui/UnlinkDialog';
 export { useMarketplaceStore } from './model/marketplace-store';
 export { useMarketplaceParams } from './model/use-marketplace-params';
 export { marketplaceSearchSchema } from './model/marketplace-search';
-export type { MarketplaceTypeFilter, MarketplaceSort } from './model/marketplace-search';
-export { cutOnWord, securityFixSummary, SECURITY_SUMMARY_SHOWN_MAX } from './lib/security-fix-copy';
+export { securityFixSummary } from './lib/security-fix-copy';
+/**
+ * The word-boundary cut, for the inbox bell's security-update copy tests.
+ *
+ * @internal Exported for testing.
+ */
+export { cutOnWord } from './lib/security-fix-copy';
 export { formatCheckVersion, installationPlace } from './lib/installed-updates';

@@ -60,7 +60,7 @@ export function fieldValueOf(micro: string | null | undefined): string {
  *
  * @param resetsAt - The reset instant, ISO.
  */
-export function resetDayOf(resetsAt: string): string {
+function resetDayOf(resetsAt: string): string {
   return new Date(resetsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
@@ -127,7 +127,7 @@ export interface WhereItWentRow {
 }
 
 /** How many "Where it went" rows show before "+N more" (spec §2.1). */
-export const WHERE_IT_WENT_LIMIT = 5;
+const WHERE_IT_WENT_LIMIT = 5;
 
 /**
  * "Where it went": one row per app, largest first (spec §2.1, §7.8).
