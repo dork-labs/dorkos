@@ -42,9 +42,12 @@ export interface StartupWatchdog {
  * Start watching a child that was just spawned.
  *
  * @param giveUp - Called at most once when a timer fires, with why (for the
- *   person) and a log line naming the last boot step the server reported.
+ *   person), a log line naming the last boot step the server reported, and
+ *   which timer it was.
  */
-export function watchStartup(giveUp: (reason: string, logLine: string) => void): StartupWatchdog {
+export function watchStartup(
+  giveUp: (reason: string, logLine: string, kind: 'silent' | 'cap') => void
+): StartupWatchdog {
   let migrating = false;
   let lastStep = 'none reported';
   let silence: NodeJS.Timeout | null = null;
@@ -58,7 +61,8 @@ export function watchStartup(giveUp: (reason: string, logLine: string) => void):
       () =>
         giveUp(
           STARTUP_SILENT,
-          `Gave up after ${STARTUP_SILENCE_MS / 60_000} min of silence; last step: ${lastStep}`
+          `Gave up after ${STARTUP_SILENCE_MS / 60_000} min of silence; last step: ${lastStep}`,
+          'silent'
         ),
       STARTUP_SILENCE_MS
     );
@@ -68,7 +72,8 @@ export function watchStartup(giveUp: (reason: string, logLine: string) => void):
       giveUp(
         STARTUP_TOO_LONG,
         `Gave up at the ${STARTUP_TIMEOUT_MS / 60_000} min cap` +
-          `${migrating ? ' during a data update' : ''}; last step: ${lastStep}`
+          `${migrating ? ' during a data update' : ''}; last step: ${lastStep}`,
+        'cap'
       ),
     STARTUP_TIMEOUT_MS
   );

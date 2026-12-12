@@ -226,9 +226,10 @@ export function isWebLink(url: string): boolean {
  * Without it every launch flashed Chromium's default white before the dark
  * app painted. The OS theme is the best proxy the main process has for the
  * app's theme; combined with the hidden-until-`ready-to-show` window below it
- * is only ever seen during a resize repaint.
+ * is only ever seen during a resize repaint. The data update's window
+ * (`data-update/`) paints the same colour.
  */
-function shellBackgroundColor(): string {
+export function shellBackgroundColor(): string {
   return nativeTheme.shouldUseDarkColors ? '#0a0a0a' : '#fafafa';
 }
 
