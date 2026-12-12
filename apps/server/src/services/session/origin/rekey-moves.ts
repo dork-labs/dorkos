@@ -10,7 +10,7 @@
  */
 import type { ComputerRecord } from '@dorkos/shared/computer-records';
 import { logger } from '../../../lib/logger.js';
-import { recordProducer } from '../turn-port/facts.js';
+import { recordProducer } from '../../core/record-producer/record-producer.js';
 
 const report = recordProducer('chat-rekey', ['chat_rekeyed']);
 
