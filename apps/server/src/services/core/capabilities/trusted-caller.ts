@@ -113,7 +113,7 @@
  *
  * @module services/core/capabilities/trusted-caller
  */
-import { PERSON_ONLY_CODE, PERSON_ONLY_MESSAGE } from '@dorkos/shared/capabilities';
+import { PERSON_ONLY_CODE, PERSON_ONLY_MESSAGE, runsPersonBar } from '@dorkos/shared/capabilities';
 import type { CapabilityDefinition } from './capability-definition.js';
 import { CapabilityToolError } from './mcp-envelope.js';
 import {
@@ -335,10 +335,10 @@ export function assertCallerProofs(
         `made; these cannot both hold.`
     );
   }
-  // A capability behind the person bar is checked by the bar's own pass
+  // A capability behind the person bar (or `this-computer`) is checked by the bar's own pass
   // instead (`context/owner-authority.ts`), never by a person proof.
   const http = capability.surfaces.http;
-  const personOnly = http?.audience === 'person' && http.callerBar !== 'person';
+  const personOnly = http?.audience === 'person' && !runsPersonBar(http.callerBar);
   if (personOnly && !isPersonCaller(supplied.person) && !supplied.trusted) {
     // The surface may name the tool an agent uses instead: a fixed sentence, never free text.
     const error = capability.surfaces.http?.agentsUse ?? PERSON_ONLY_MESSAGE;

@@ -34,6 +34,7 @@ import { MESH_READS } from './declarations/mesh-reads.js';
 import { PAGE_READS } from './declarations/page-reads.js';
 import { PERSON_READS } from './declarations/person-reads.js';
 import { PERSON_TOOL_READS } from './declarations/person-tool-reads.js';
+import { SYSTEM_READS } from './declarations/system-reads.js';
 import { TEMPLATE_READS } from './declarations/template-reads.js';
 import { anySecuritySummary } from './declarations/security-summary-reads.js';
 
@@ -600,6 +601,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.opencode_key_setup': 'local',
   'runtimes.doe_model_setup': 'local',
   ...COMPUTER_READS,
+  ...SYSTEM_READS,
   // The DorkOS account's reads (DOR-4978): what DorkOS's own service keeps for this account.
   'cloud.link_summary': 'local',
   'cloud.plan': 'local',

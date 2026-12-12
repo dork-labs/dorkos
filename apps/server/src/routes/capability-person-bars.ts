@@ -1,0 +1,60 @@
+/**
+ * The caller bars the capability mount runs with a surface's person copy (`http.personCopy`,
+ * DOR-4978): `person` and `this-computer`. Each runs on the real inbound request the dispatcher
+ * hands it (`capability-dispatch.ts`), on the REST path and on `/invoke` alike, and on a pass mints
+ * that bar's own pass, never a person proof.
+ *
+ * @module routes/capability-person-bars
+ */
+import type { HttpSurface } from '@dorkos/shared/capabilities';
+import type { Problem } from '@dorkos/shared/problem';
+
+import type { RequestFacts } from '../http/request-facts.js';
+import { presentsProgramCredential } from '../lib/http/program-credential.js';
+import { assessPerson } from '../lib/http/person-bar.js';
+import { assessThisComputer } from '../lib/http/this-computer-bar.js';
+import {
+  personBarPassed,
+  thisComputerPassed,
+  type AccountDecisionPass,
+  type PersonBarPass,
+} from '../services/core/capabilities/context/owner-authority.js';
+
+/** The passes a caller bar mints, as `registry.invoke` takes them. */
+export interface CallerBarPasses {
+  accountDecision?: AccountDecisionPass;
+  personBar?: PersonBarPass;
+}
+
+/**
+ * What a caller bar decided for one request: its pass and the caller's kind
+ * tag, or its refusal. The tag is all a held call keeps (DOR-4978, Security
+ * t1j): `person` or `program` behind a person bar, the owner (hashed) behind
+ * the account-decision bar.
+ */
+export type CallerBarOutcome =
+  | { readonly ok: true; readonly tag: string; readonly passes: CallerBarPasses }
+  | { readonly ok: false; readonly problem: Problem };
+
+/** A capability's caller bar, run in full on whichever request it is handed. */
+export type CallerBarCheck = (facts: RequestFacts) => CallerBarOutcome;
+
+/**
+ * The `person` or `this-computer` bar for a surface that declares one, or `undefined`.
+ *
+ * @param http - The capability's HTTP surface; its copy is the definition's own (compose requires it).
+ */
+export function personBarCheck(http: HttpSurface): CallerBarCheck | undefined {
+  const bar = http.callerBar;
+  if (bar !== 'person' && bar !== 'this-computer') return undefined;
+  const assess = bar === 'person' ? assessPerson : assessThisComputer;
+  return (facts) => {
+    const refused = assess(facts, http.personCopy!);
+    if (refused) return { ok: false, problem: refused.body };
+    // Who it let through, never more: a key is a program, even with login off.
+    const program = presentsProgramCredential(facts) || facts.user?.credential === 'api-key';
+    const caller = program ? 'program' : 'person';
+    const personBar = bar === 'person' ? personBarPassed(caller) : thisComputerPassed(caller);
+    return { ok: true, tag: `${bar}-bar:${caller}`, passes: { personBar } };
+  };
+}
