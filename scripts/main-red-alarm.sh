@@ -91,6 +91,11 @@ SCHEDULE_PAGES=3
 # triage and hand on.
 SCHEDULE_OWNERS='codeql|security-auditor'
 SCHEDULE_OWNER_DEFAULT=ci-steward
+# Workflow files that keep their own red issue, one per line: the sweep below
+# never reads them, so they never get a second issue from here.
+# windows-package-dry-run.yml opens "Windows packaging dry run is red" on its
+# first red run on main (a daily run cannot wait for SCHEDULE_STREAK).
+SELF_ALERTING='windows-package-dry-run.yml'
 
 # Workflow name|file[|event]. The names must match main-red-alarm.yml's
 # `workflow_run.workflows:` (scripts/test-main-red-alarm.sh checks): the
@@ -309,7 +314,8 @@ act() {
   [ "${DISCOVER:-1}" = 1 ] || return "$rc"
   # Every other workflow with scheduled runs on main, from the newest
   # SCHEDULE_PAGES pages of them (a weekly run is in there too). A workflow
-  # WORKFLOWS already reads by its schedule runs is not read twice.
+  # WORKFLOWS already reads by its schedule runs is not read twice, and a
+  # SELF_ALERTING workflow is not read at all.
   local found page list
   found='[]'
   for ((page = 1; page <= SCHEDULE_PAGES; page++)); do
@@ -319,7 +325,7 @@ act() {
     found=$(jq -c --argjson more "$list" '. + $more' <<<"$found") || { rc=2; break; }
     [ "$(jq 'length' <<<"$list")" -ge 100 ] || break
   done
-  found=$(jq -r --arg skip "$(printf '%s\n' "$WORKFLOWS" | awk -F'|' '$3 == "schedule" {print $2}')" '
+  found=$(jq -r --arg skip "$(printf '%s\n' "$WORKFLOWS" | awk -F'|' '$3 == "schedule" {print $2}'; printf '%s\n' "$SELF_ALERTING")" '
     ($skip | split("\n")) as $s
     | [ .[] | select((.name | type) == "string" and (.name | test("^[A-Za-z0-9 _.()/-]{1,80}$"))
           and (.file | type) == "string" and (.file | test("^[A-Za-z0-9_.-]{1,80}\\.ya?ml$"))
