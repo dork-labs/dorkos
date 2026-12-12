@@ -101,7 +101,8 @@ export function ShareDialog({ page, open, onOpenChange, onStopSharing }: ShareDi
           {shared && !password ? (
             <Button
               variant="ghost"
-              className="text-destructive hover:text-destructive"
+              // Pulled out by its own padding, so its label lines up with the body text.
+              className="text-destructive hover:text-destructive sm:-ml-4"
               disabled={busy}
               onClick={() => {
                 close(false);

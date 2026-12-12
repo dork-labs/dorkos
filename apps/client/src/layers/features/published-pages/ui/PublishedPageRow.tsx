@@ -23,8 +23,8 @@ import { pinnedText, updatedText, versionText, whoCanOpen } from '../lib/page-co
 import { usePageShare, useTakeDownPage, useUpdatePage } from '../model/use-published-pages';
 import { ShareDialog } from './ShareDialog';
 
-/** Phone rows are cards: each action fills its share of the row at a 44px target. */
-const ACTION = 'max-sm:min-h-11 max-sm:flex-1';
+/** Phone rows are cards: each action keeps its label's width, at a 44px target. */
+const ACTION = 'max-sm:min-h-11';
 
 /**
  * A page's address with a break chance after each slash and dot, so a long one
@@ -173,7 +173,7 @@ export function PublishedPageRow({ page }: { page: PageRow }) {
             <AlertDialogTitle>Stop sharing “{page.title}”?</AlertDialogTitle>
             <AlertDialogDescription>
               {page.waysIn.password
-                ? 'People with the password can’t open it. Sharing again makes a new password.'
+                ? 'People with the password won’t get in. Sharing again makes a new password.'
                 : 'Only you will be able to open it.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
