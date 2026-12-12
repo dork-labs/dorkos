@@ -44,7 +44,7 @@ import { UNNAMED_PROPOSER } from '../../notifications/emitters/schedule-park.js'
 import type { TaskStore } from '../task-store.js';
 
 /** The audit action for a move that kept its approval. */
-export const TASK_ACCOUNT_MOVE_ACTION = 'tasks.account_moved';
+const TASK_ACCOUNT_MOVE_ACTION = 'tasks.account_moved';
 
 /**
  * Whether an agent's account-only change to this account keeps the
@@ -73,6 +73,7 @@ export function accountMayTakeMovedWork(
  * @param to - The account the schedule now names.
  * @param from - The account it named before.
  * @param accounts - The Claude accounts this computer knows; read live by default.
+ * @internal Exported for testing.
  */
 export function agentMayMoveAccount(
   to: string | null,
@@ -121,7 +122,11 @@ export async function priorAccountOf(
   }
 }
 
-/** The sentence a schedule parks with when an account move could not be told (DOR-5097). */
+/**
+ * The sentence a schedule parks with when an account move could not be told (DOR-5097).
+ *
+ * @internal Exported for testing.
+ */
 export const UNTOLD_ACCOUNT_MOVE_REASON =
   'An agent moved this to another account. DorkOS couldn’t tell you, so it waits.';
 
@@ -134,7 +139,7 @@ export interface AccountMove {
 }
 
 /** An account by the name a person gave it, else its id; never the raw credits id. */
-export function accountName(id: string | null): string {
+function accountName(id: string | null): string {
   if (id === null) return 'its agent’s account';
   if (id === CREDITS_ACCOUNT_ID) return 'DorkOS credits';
   const row = getAccountUsageStore()
@@ -190,7 +195,11 @@ export async function announceAccountMove(
   return false;
 }
 
-/** The sentence a schedule parks with when an agent took its pin off on Careful (DOR-5097). */
+/**
+ * The sentence a schedule parks with when an agent took its pin off on Careful (DOR-5097).
+ *
+ * @internal Exported for testing.
+ */
 export const CAREFUL_UNPIN_REASON =
   'An agent let this move to other accounts. On Careful, that waits for you.';
 

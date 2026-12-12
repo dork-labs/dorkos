@@ -17,7 +17,7 @@ import type { ToolCallEscalation } from '../../core/capabilities/tool-call-escal
 import { agentEditRaisesCredits, type CreditsEdit } from './credits-work.js';
 
 /** The card's line: what the person approves. */
-export const CREDITS_EDIT_CHANGE = 'Change a scheduled task that runs on DorkOS credits.';
+const CREDITS_EDIT_CHANGE = 'Change a scheduled task that runs on DorkOS credits.';
 
 /** Each field a credits raise can change, in the order the card shows it, and its words. */
 const CREDITS_FIELDS = [
@@ -40,7 +40,7 @@ const CREDITS_FIELDS = [
  *
  * @param body - The tool call's fields.
  */
-export function creditsEditCard(body: CreditsEdit): { fields: string[]; change: string } {
+function creditsEditCard(body: CreditsEdit): { fields: string[]; change: string } {
   const named = CREDITS_FIELDS.filter(([key]) => Object.hasOwn(body, key));
   const what = named.map(([, words]) => words);
   const list = what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what.at(-1)}` : what[0];

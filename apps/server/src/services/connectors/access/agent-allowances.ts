@@ -40,7 +40,11 @@ import {
 } from '../every-agent-activity.js';
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
 
-/** Event type for an agent's allowance set, changed or lifted. */
+/**
+ * Event type for an agent's allowance set, changed or lifted.
+ *
+ * @internal Exported for testing.
+ */
 export const AGENT_ALLOWANCE_CHANGED_EVENT = 'connectors.agent_allowance_changed';
 
 /**

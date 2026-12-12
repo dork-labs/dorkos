@@ -62,7 +62,7 @@ export class WritesBackUnsupportedAppError extends Error {
 }
 
 /** The connection a change was made on, for the Activity line. */
-export interface WritesBackConnection {
+interface WritesBackConnection {
   /** The connection. */
   readonly id: string;
   /** Its app. */
@@ -112,7 +112,7 @@ function ownedRow(db: Db | DbTransaction, owner: ConnectorOwnerAuthority, connec
  * @param connectionId - The connection.
  * @throws {WritesBackConnectionNotFoundError} When the owner has no such live connection.
  */
-export function readWritesBack(
+function readWritesBack(
   db: Db,
   owner: ConnectorOwnerAuthority,
   connectionId: string
@@ -141,6 +141,7 @@ export function readWritesBack(
  * @returns What the change did, and the connection it was made on.
  * @throws {WritesBackConnectionNotFoundError} When the owner has no such live connection.
  * @throws {WritesBackUnsupportedAppError} When turning it on for an app not on the list.
+ * @internal Exported for testing.
  */
 export function setWritesBack(
   db: Db,

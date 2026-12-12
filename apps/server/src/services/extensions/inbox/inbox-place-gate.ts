@@ -7,11 +7,19 @@
 import type { InboxApi } from '@dorkos/extension-api/server';
 import { logger } from '../../../lib/logger.js';
 
-/** What every `ctx.inbox` call says to an app that did not declare Inbox cards. */
+/**
+ * What every `ctx.inbox` call says to an app that did not declare Inbox cards.
+ *
+ * @internal Exported for testing.
+ */
 export const INBOX_NOT_DECLARED =
   'This app has not declared Inbox cards. Add "inbox": true to contributions in extension.json.';
 
-/** What `ctx.inbox` says while the person has not allowed this app's Inbox cards yet. */
+/**
+ * What `ctx.inbox` says while the person has not allowed this app's Inbox cards yet.
+ *
+ * @internal Exported for testing.
+ */
 export const INBOX_NOT_ALLOWED =
   'Inbox cards for this app wait for a person to allow them. The rest of the app keeps running.';
 
@@ -37,7 +45,7 @@ function allowedInbox(inbox: InboxApi, allowed: () => boolean): InboxApi {
 }
 
 /** The one line an undeclared `onAction` logs. Fixed text: nothing the app wrote goes in it. */
-export const INBOX_ON_ACTION_UNDECLARED_LOG =
+const INBOX_ON_ACTION_UNDECLARED_LOG =
   'An app without declared Inbox cards set an Inbox action handler. It was not registered.';
 
 /** Apps whose undeclared `onAction` was logged since this server started. */

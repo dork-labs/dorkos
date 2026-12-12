@@ -45,7 +45,7 @@ import { fileSha256Hex } from '../../marketplace/lib/records/tree-scan.js';
 import { isInsideFolder } from './extension-path-trust.js';
 
 /** One file's content as the record keeps it: `sha256:<hex>`, or `absent` for no file. */
-export type FileContent = string;
+type FileContent = string;
 
 /**
  * The bytes a write was asked to leave, worked out from the file's bytes before it (`null` when
@@ -100,7 +100,11 @@ let droppedThrough = 0;
 /** Copy id → when its files were last trusted: the last write then, and the time. */
 const trustedAt = new Map<string, { seq: number; at: number }>();
 
-/** Whether a path names something inside some `.dork/extensions/` folder. */
+/**
+ * Whether a path names something inside some `.dork/extensions/` folder.
+ *
+ * @internal Exported for testing.
+ */
 export function isInsideAnExtensionsFolder(file: string): boolean {
   const parts = path.resolve(file).split(path.sep);
   return parts.some((part, i) => part === '.dork' && parts[i + 1] === 'extensions');
@@ -111,6 +115,7 @@ export function isInsideAnExtensionsFolder(file: string): boolean {
  * cannot be read is `unreadable`, which never matches anything, so it can only make an edit wait.
  *
  * @param file - The file's path.
+ * @internal Exported for testing.
  */
 export async function contentOf(file: string): Promise<FileContent> {
   try {

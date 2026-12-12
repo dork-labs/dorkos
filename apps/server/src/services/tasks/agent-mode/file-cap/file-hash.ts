@@ -48,6 +48,7 @@ const FENCE_CLOSE = /^[ \t]*(`{3,}|~{3,})[ \t]*$/;
  * zero-width one included, and a fenced block keeps its blank lines.
  *
  * @param body - The body the task reads.
+ * @internal Exported for testing.
  */
 export function normalizedBody(body: string): string {
   const out: string[] = [];

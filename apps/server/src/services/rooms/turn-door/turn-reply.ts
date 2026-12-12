@@ -125,7 +125,7 @@ function applyRoomCanvasCommand(
 }
 
 /** One turn's output, once it has closed one way or another. */
-export interface CollectedTurn {
+interface CollectedTurn {
   /** The agent's text, or `null` if it said nothing worth posting. */
   text: string | null;
   /** The turn ended in an error, or was given up on at the ceiling. */

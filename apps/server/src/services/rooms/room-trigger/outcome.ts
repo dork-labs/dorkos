@@ -155,7 +155,7 @@ export function frameDecided(self: RoomTriggerDispatcher, target: TriggerTarget)
  * @param answered - Whether any attempt answered.
  * @param cut - Set when the chain ended cut and was not carried on.
  */
-export function savedFacts(run: TurnRun, answered: boolean, cut?: TurnCut): OutcomeFacts {
+function savedFacts(run: TurnRun, answered: boolean, cut?: TurnCut): OutcomeFacts {
   // A halt or a leave that took a continuation back wrote its own line (M1).
   const tookBack = run.endingDetail.cancelledBecause;
   const halted =
@@ -181,7 +181,7 @@ export function savedFacts(run: TurnRun, answered: boolean, cut?: TurnCut): Outc
  * @param self - The dispatcher.
  * @param owed - The chain, its last run, and what cut it.
  */
-export function postSavedOutcome(
+function postSavedOutcome(
   self: RoomTriggerDispatcher,
   owed: RoomOutcomePayload
 ): 'posted' | 'later' {

@@ -14,7 +14,7 @@
  */
 
 /** Where the connector routes are mounted. */
-export const CONNECTORS_MOUNT = '/api/connectors';
+const CONNECTORS_MOUNT = '/api/connectors';
 
 /** One route only a personal API key may call, relative to {@link CONNECTORS_MOUNT}. */
 export interface ProgramKeyRoute {

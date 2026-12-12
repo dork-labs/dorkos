@@ -269,8 +269,6 @@ export interface CreateContextDeps {
   inbox?: InboxApi;
 }
 
-export { INBOX_NOT_ALLOWED, INBOX_NOT_DECLARED } from './inbox/inbox-place-gate.js';
-
 /**
  * Build a {@link DataProviderContext} for a server-side extension.
  *

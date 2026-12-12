@@ -72,10 +72,10 @@ export const REMOVE_REFUSAL_COPY = {
 } as const;
 
 /** What a stale copy is told when nothing was turned off or dismissed. */
-export const CHANGED_NOTHING = 'This extension changed since you saw it. Nothing changed.';
+const CHANGED_NOTHING = 'This extension changed since you saw it. Nothing changed.';
 
 /** What a person is told when the copy on disk is not the one they approved. */
-export const NEEDS_APPROVAL = 'It changed or waits for your approval. Review it in Settings.';
+const NEEDS_APPROVAL = 'It changed or waits for your approval. Review it in Settings.';
 
 /**
  * What a caller is told while the extension system's first start has not

@@ -16,6 +16,7 @@ import { roomTurnLaunchStep, type RoomTurnLaunch, type RoomTurnPlace } from './r
  * caller counts as running: the safe answer is to leave the copy alone.
  *
  * @param sessionId - The chat, by any id it has held.
+ * @internal Exported for testing.
  */
 export async function isChatRunning(sessionId: string): Promise<boolean> {
   return (await chatBusy(sessionId)) ?? true;

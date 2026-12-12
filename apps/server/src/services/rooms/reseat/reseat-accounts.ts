@@ -51,6 +51,7 @@ export type ReseatPick =
  * nobody has measured yet is still worth trying.
  *
  * @param usage - The account's usage.
+ * @internal Exported for testing.
  */
 export function nearlyOut(usage: AccountUsage): boolean {
   if (usage.state === 'limited') return true;
@@ -235,6 +236,8 @@ export function pickReseatAccount(
  * The share of its 5-hour or weekly window an account may have used and still
  * take an agent's chat that ran out of usage: below this, so the move does
  * not land on an account about to run out too.
+ *
+ * @internal Exported for testing.
  */
 export const AGENT_MOVE_MAX_USED_PCT = 80;
 

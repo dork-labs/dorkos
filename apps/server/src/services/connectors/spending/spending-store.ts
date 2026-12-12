@@ -23,7 +23,7 @@ import {
 } from '@dorkos/db';
 
 /** One micro-unit is a millionth of the currency's major unit. */
-export const MICRO_PER_DOLLAR = 1_000_000;
+const MICRO_PER_DOLLAR = 1_000_000;
 
 /** The largest monthly limit a person may set: $10,000 (Security Q5). */
 export const SPENDING_LIMIT_MAX_MICRO = 10_000 * MICRO_PER_DOLLAR;
@@ -32,10 +32,10 @@ export const SPENDING_LIMIT_MAX_MICRO = 10_000 * MICRO_PER_DOLLAR;
 export const SPENDING_MIN_MICRO = 10_000;
 
 /** Where a run's amount came from. */
-export type SpendSource = 'person' | 'reported' | 'unknown';
+type SpendSource = 'person' | 'reported' | 'unknown';
 
 /** One app's share of the month. */
-export interface SpendingAppShare {
+interface SpendingAppShare {
   toolkit: string;
   runs: number;
   amountMicro: number;

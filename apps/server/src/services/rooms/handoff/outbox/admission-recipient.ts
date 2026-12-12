@@ -75,5 +75,3 @@ export function captureAdmissionRecipient(
     digest: createHash('sha256').update(stableStringify(facts)).digest('hex'),
   });
 }
-/** Immutable recipient facts captured before public handoff admission. */
-export type AdmissionRecipient = NonNullable<ReturnType<typeof captureAdmissionRecipient>>;

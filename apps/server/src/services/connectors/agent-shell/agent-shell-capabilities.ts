@@ -200,7 +200,7 @@ const WHO =
   'Only for a command in a DorkOS chat’s own shell, during that chat’s turn, by its agent token.';
 
 /** The three agent-shell connector doors. */
-export const AGENT_SHELL_CAPABILITIES = [
+const AGENT_SHELL_CAPABILITIES = [
   shellDoor({
     id: 'connectors.shell_list_granted_operations',
     target: () => 'connectors.list_granted_operations',

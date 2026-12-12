@@ -36,7 +36,7 @@ import type { RankedAccount } from '../../core/usage/account-ranking.js';
 export type ForcedLimitAt = 'turn-start' | 'after-post';
 
 /** One account in the test world. */
-export interface TestWorldAccount {
+interface TestWorldAccount {
   id: string;
   label?: string;
   /** Share of the 5-hour window used; 95 or more reads as nearly out. */

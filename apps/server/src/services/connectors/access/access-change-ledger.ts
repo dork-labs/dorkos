@@ -27,7 +27,7 @@ import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index
 import { encodePageCursor, openPageCursor, type PageKey } from '../../../lib/paging/keyset-page.js';
 
 /** What {@link listAccessChangesForOwner} narrows by. */
-export interface AccessChangeFilters {
+interface AccessChangeFilters {
   /** One app. */
   connectionId?: string;
   /** One agent, as actor or target. */
@@ -47,6 +47,7 @@ export interface AccessChangeFilters {
  * @param db - Canonical connector database.
  * @param owner - The verified owner.
  * @param filters - An app, an agent (as actor or target), a page size and where to go on from.
+ * @internal Exported for testing.
  */
 export function listAccessChangesForOwner(
   db: Db,
@@ -116,6 +117,7 @@ export function listAccessChangesForOwner(
  * @param db - Canonical connector database.
  * @param owner - The verified owner.
  * @param changeId - The ledger row.
+ * @internal Exported for testing.
  */
 export function findAccessChangeForOwner(
   db: Db,
@@ -135,7 +137,7 @@ export function findAccessChangeForOwner(
  * @param query - The filters, the cursor and the page size.
  * @param refuse - The error for a cursor this list did not give.
  */
-export function pageAccessChangesForOwner(
+function pageAccessChangesForOwner(
   db: Db,
   owner: ConnectorOwnerAuthority,
   query: ConnectorAccessChangeListQuery,

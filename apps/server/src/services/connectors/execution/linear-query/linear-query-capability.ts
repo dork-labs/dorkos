@@ -56,10 +56,10 @@ import {
 export const LINEAR_QUERY_CAPABILITY_ID = LINEAR_QUERY_BINDING_ID;
 
 /** How long one query may take, start to finish. Linear and the hosted service use the same. */
-export const LINEAR_QUERY_TIMEOUT_MS = 30_000;
+const LINEAR_QUERY_TIMEOUT_MS = 30_000;
 
 /** The largest answer, as JSON, that reaches the turn. */
-export const LINEAR_QUERY_MAX_RESPONSE_BYTES = 1_048_576;
+const LINEAR_QUERY_MAX_RESPONSE_BYTES = 1_048_576;
 
 /**
  * Writes the one audit row for a call, as the calling agent (startup wires it to the audit trail,

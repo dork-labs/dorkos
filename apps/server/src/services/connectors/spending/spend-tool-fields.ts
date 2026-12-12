@@ -24,7 +24,7 @@ import { nextMonthStart } from './spending-store.js';
 const Micro = z.string().regex(/^\d+$/);
 
 /** One operation an agent may run, with what it costs. */
-export const AgentOperationSchema = AccessibleConnectorOperationSchema.extend({
+const AgentOperationSchema = AccessibleConnectorOperationSchema.extend({
   /** Whether running it spends money. */
   spendsMoney: z.boolean(),
   /** One run's price, when a person set one; null when unknown or free. */

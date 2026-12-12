@@ -48,7 +48,7 @@ export interface TaskToolDefinition {
 }
 
 /** What a tasks handler answers: JSON text, flagged on failure, sometimes structured too. */
-export type TaskToolResult = {
+type TaskToolResult = {
   content: { type: 'text'; text: string }[];
   isError?: boolean;
   structuredContent?: Record<string, unknown>;

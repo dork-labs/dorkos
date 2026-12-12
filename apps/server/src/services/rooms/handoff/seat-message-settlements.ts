@@ -22,7 +22,11 @@ import { HANDOFF_SEAT_WAIT_MS } from './seat-stand-in.js';
  * chat whose runtime refused it as busy gives no release signal, so without that last try a
  * chat that frees late in the window would never be tried again.
  */
-/** How long a plain private note waits for a busy room chat, from when it was accepted. */
+/**
+ * How long a plain private note waits for a busy room chat, from when it was accepted.
+ *
+ * @internal Exported for testing.
+ */
 export const SEAT_MESSAGE_WAIT_MS = HANDOFF_SEAT_WAIT_MS;
 /** How long an answer to the room chat's own question waits for it. */
 const SEAT_ANSWER_WAIT_MS = SEAT_REPORT_WAIT_MAX_MS;

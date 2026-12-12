@@ -63,7 +63,7 @@ function signalOf(context: CapabilityHandlerContext): AbortSignal {
 }
 
 /** `connectors.list_connections`: the owner's connected accounts, a page at a time. */
-export const listConnectionsCapability = defineCapability({
+const listConnectionsCapability = defineCapability({
   id: 'connectors.list_connections',
   title: 'See your connected accounts',
   description:
@@ -101,7 +101,7 @@ export const listConnectionsCapability = defineCapability({
 });
 
 /** `connectors.get_connection`: one connected account and who may use it. */
-export const getConnectionCapability = defineCapability({
+const getConnectionCapability = defineCapability({
   id: 'connectors.get_connection',
   title: 'See a connected account',
   description:
@@ -128,7 +128,7 @@ export const getConnectionCapability = defineCapability({
 });
 
 /** `connectors.disconnect_connection`: end one account's access. */
-export const disconnectConnectionCapability = defineCapability({
+const disconnectConnectionCapability = defineCapability({
   id: 'connectors.disconnect_connection',
   title: 'Disconnect an account',
   description:
@@ -157,7 +157,7 @@ export const disconnectConnectionCapability = defineCapability({
 });
 
 /** `connectors.pause_connection`: stop every agent using one account for now. */
-export const pauseConnectionCapability = defineCapability({
+const pauseConnectionCapability = defineCapability({
   id: 'connectors.pause_connection',
   title: 'Pause an account',
   description:

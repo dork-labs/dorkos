@@ -206,8 +206,17 @@ const config: KnipConfig = {
         '@openai/codex', // check-dependencies.ts resolves the CLI's package.json and native binary.
         '@noble/curves', // Buzz identity signing imports schnorr from the secp256k1.js subpath.
       ],
-      // Marketplace install fixtures are intentionally standalone sample packages.
-      ignore: ['src/services/marketplace/fixtures/**'],
+      // Production source, as in the packages: test helpers and fixtures under `__tests__/`.
+      project: PRODUCTION_PROJECT,
+      ignore: [
+        // Marketplace install fixtures are intentionally standalone sample packages.
+        'src/services/marketplace/fixtures/**',
+        // C11/C13 staging: writer ports and tools-port pieces nothing calls yet. Remove when C13-5 merges.
+        'src/services/runs/records/**',
+        'src/services/session/turn-port/**',
+        // The record-producer leaf port (from #5567) that C13-4 and C13-5 import. Remove once they use it.
+        'src/services/core/record-producer/**',
+      ],
     },
     'apps/desktop': {
       entry: [
@@ -358,6 +367,10 @@ const config: KnipConfig = {
           // selected-docker-guardian.ts forks it by URL, so no import names it.
           'src/runner/isolation/selected-docker-guardian-worker.ts!',
         ],
+      },
+      shared: {
+        // C11/C13 staging: writer ports and tools-port pieces nothing calls yet. Remove when C13-5 merges.
+        ignore: ['src/computer-records.ts', 'src/computer-records/**'],
       },
       'operating-skills': {
         // Run by hand when the vendored App Builder Pack moves (its header).

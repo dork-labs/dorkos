@@ -34,7 +34,7 @@ import type { CompilationError } from './extension-build-cache.js';
 import { installRootOf } from './extension-trusted-origin.js';
 
 /** The code a pinned-digest refusal carries. */
-export const PLUGIN_CHANGED_CODE = 'plugin_changed_since_check';
+const PLUGIN_CHANGED_CODE = 'plugin_changed_since_check';
 
 /**
  * The folder a copy's bundle is contained to: a plugin-carried copy's install

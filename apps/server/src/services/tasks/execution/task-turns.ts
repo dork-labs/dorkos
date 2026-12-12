@@ -39,10 +39,10 @@ import type { RunExecutionSettings } from './resolve-run-execution.js';
 import { endTaskRun, notStartedReading, taskRunAccountMove } from './task-run-endings.js';
 
 /** The source kind a task's run keeps its words under: the scheduler's watch of it. */
-export const TASK_RUN_SOURCE = 'task-run';
+const TASK_RUN_SOURCE = 'task-run';
 
 /** What a task's run asks its turn to be. */
-export interface TaskTurnRequest {
+interface TaskTurnRequest {
   /** The task's run (`pulse_runs.id`). */
   runId: string;
   /** The chat the turn runs in. */
@@ -76,7 +76,7 @@ export interface TaskTurnRequest {
 }
 
 /** One task turn, started. */
-export interface TaskTurn {
+interface TaskTurn {
   /** The turn's events; ends when the turn is over, and throws when it never started. */
   events: AsyncIterable<StreamEvent>;
   /** Stop the turn: the operator's cancel, or the run's time limit. */

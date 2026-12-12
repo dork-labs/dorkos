@@ -17,7 +17,11 @@ type RunDirCopy = Pick<
   'path' | 'runPath' | 'pinnedDigest' | 'originPinnedDigest' | 'sourcePlugin' | 'trustedOrigin'
 >;
 
-/** The code a refusal for a pinned copy with no snapshot carries. */
+/**
+ * The code a refusal for a pinned copy with no snapshot carries.
+ *
+ * @internal Exported for testing.
+ */
 export const RUN_DIR_MISSING_CODE = 'run_copy_missing';
 
 /**

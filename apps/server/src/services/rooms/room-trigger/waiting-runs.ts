@@ -364,7 +364,7 @@ export function markStarted(self: RoomTriggerDispatcher, run: TurnRun): void {
 }
 
 /** How many heard endings {@link RoomTriggerDispatcher.heard} keeps. */
-export const HEARD_KEPT = 1_000;
+const HEARD_KEPT = 1_000;
 
 /**
  * A run's ending is heard, or its frame has spoken for it: no later move of the
@@ -688,6 +688,6 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
 }
 
 /** The room key of a hold, as the dispatcher's maps are keyed. */
-export function holdKey(hold: Pick<RoomHold, 'roomId' | 'authorId'>): string {
+function holdKey(hold: Pick<RoomHold, 'roomId' | 'authorId'>): string {
   return agentKey(hold.roomId, hold.authorId);
 }

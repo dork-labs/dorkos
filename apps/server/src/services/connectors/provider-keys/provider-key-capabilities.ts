@@ -22,7 +22,7 @@ import {
 import type { ConnectorProviderBootstrapper } from '../bootstrap.js';
 
 /** What the statuses read: the bootstrapper the providers group holds. */
-export interface ProviderKeyDeps {
+interface ProviderKeyDeps {
   /** The provider lifecycle owner, which reports each provider's status. */
   readonly bootstrapper: Pick<ConnectorProviderBootstrapper, 'listStatuses' | 'appConnections'>;
 }
@@ -45,7 +45,7 @@ function providerKeyDepsOf(deps: CapabilityDeps): ProviderKeyDeps {
 }
 
 /** `connectors.list_providers`: every provider's setup status and the ways to reach apps. */
-export const listProvidersCapability = defineCapability({
+const listProvidersCapability = defineCapability({
   id: 'connectors.list_providers',
   title: 'See how DorkOS reaches apps',
   description:

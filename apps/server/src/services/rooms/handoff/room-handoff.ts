@@ -9,7 +9,7 @@ import {
   type RoomHandoff,
   type HandoffOutcome,
 } from './handoff-presentation.js';
-export type { RoomHandoff, HandoffOrigin, HandoffOutcome } from './handoff-presentation.js';
+export type { RoomHandoff, HandoffOutcome } from './handoff-presentation.js';
 import {
   admissionRefusalOf,
   admitPublicHandoff,

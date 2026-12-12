@@ -87,10 +87,7 @@ import {
   ReconciliationNeedsConfirmationError,
 } from './reconciliation/reconciliation-error.js';
 
-export {
-  ConnectorReconciliationError,
-  type ConnectorReconciliationErrorCode,
-} from './reconciliation/reconciliation-error.js';
+export { ConnectorReconciliationError } from './reconciliation/reconciliation-error.js';
 
 /** Current agent identity safe to include in an owner-only preview. */
 export interface ConnectorReconciliationAgentSource {

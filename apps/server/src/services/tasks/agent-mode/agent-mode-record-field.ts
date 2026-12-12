@@ -68,7 +68,7 @@ export interface PromptUndo {
 }
 
 /** What an agent's account-only move replaced, for a person's Undo (DOR-5097). */
-export interface AccountUndo {
+interface AccountUndo {
   /** The account before the move; `null` followed the agent. */
   previous: string | null;
   /** The account the move wrote: Undo applies only while the task still names it. */

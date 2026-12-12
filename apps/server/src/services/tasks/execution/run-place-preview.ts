@@ -69,6 +69,7 @@ const PRODUCTION_DEPS: RunPlacePreviewDeps = {
  * @param task - The schedule; only its id and agent matter.
  * @param mesh - The agent registry.
  * @param deps - See {@link RunPlacePreviewDeps}.
+ * @internal Exported for testing.
  */
 export async function previewRunPlace(
   task: Pick<Task, 'id' | 'agentId'>,

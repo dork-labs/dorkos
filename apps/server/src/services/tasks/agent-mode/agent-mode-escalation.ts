@@ -90,6 +90,7 @@ const CARD_FIELDS = {
  * @param outer - The tool's own permission for this caller.
  * @param change - What the person approves, content hash included
  *   (`agentModeChangeOf`): bound into the card and shown on it.
+ * @internal Exported for testing.
  */
 export function escalationFor(
   decision: AgentModeDecision,
