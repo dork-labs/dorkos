@@ -269,7 +269,7 @@ case "$1" in
   facts) echo "{\"p\":\"$3\"}"; [ "$3" != "${GATE_UNREADABLE:-}" ] || exit 2 ;;
   decide) p=$(jq -r .p "$2")
     if grep -qxF "$p" "$FX/ship"; then echo SHIP
-    elif [ -f "$FX/signoffs" ] && grep -qxF "$p" "$FX/signoffs"; then echo "REFUSE ${SIGNOFF_REFUSAL:-no QA GO} for v0.141.0 at P $p; QA must post it for this exact version and full P on a release-ok issue"
+    elif [ -f "$FX/signoffs" ] && grep -qxF "$p" "$FX/signoffs"; then echo "REFUSE ${SIGNOFF_REFUSAL:-no QA GO} for v0.141.0 at P $p; QA must post it for this exact version and full P on a release-ok issue, with its provenance line"
     else echo "REFUSE required check typecheck has no merge-queue run on P ${p:0:12}"; fi ;;
 esac
 EOF
@@ -339,7 +339,7 @@ check 'in flight, no tag: tag' 'TAG 0.142.0' "$("$SCRIPT" decide "$tmp/facts.jso
 printf '%s\n' "$A" >"$tmp/fx/signoffs"
 facts
 check 'in flight, no tag, no QA GO for P: no tag' \
-  "WAIT the tag for v0.142.0 waits for release-gate.sh at P $A: no QA GO for v0.141.0 at P $A; QA must post it for this exact version and full P on a release-ok issue" \
+  "WAIT the tag for v0.142.0 waits for release-gate.sh at P $A: no QA GO for v0.141.0 at P $A; QA must post it for this exact version and full P on a release-ok issue, with its provenance line" \
   "$("$SCRIPT" decide "$tmp/facts.json")"
 rm "$tmp/fx/signoffs"
 check 'facts makes no write call' no "$(grep -qE -- '--method|-X |-f ' "$GH_LOG" && echo yes || echo no)"
@@ -494,10 +494,10 @@ out=$("$SCRIPT" pick 0.141.0)
 check 'a gate missing only the QA GO still cuts' "P $B" "$out"
 out=$(SIGNOFF_REFUSAL='no Security RELEASE-OK' "$SCRIPT" pick 0.141.0)
 check 'a gate missing a Security proof does not cut' \
-  "NONE none of the newest 2 main commits with a green full run passed the gate (newest, ${B:0:12}: no Security RELEASE-OK for v0.141.0 at P $B; QA must post it for this exact version and full P on a release-ok issue)" "$out"
+  "NONE none of the newest 2 main commits with a green full run passed the gate (newest, ${B:0:12}: no Security RELEASE-OK for v0.141.0 at P $B; QA must post it for this exact version and full P on a release-ok issue, with its provenance line)" "$out"
 out=$(SIGNOFF_REFUSAL='the QA GO is missing; no QA GO' "$SCRIPT" pick 0.141.0)
 check 'another refusal that names the QA GO later does not cut' \
-  "NONE none of the newest 2 main commits with a green full run passed the gate (newest, ${B:0:12}: the QA GO is missing; no QA GO for v0.141.0 at P $B; QA must post it for this exact version and full P on a release-ok issue)" "$out"
+  "NONE none of the newest 2 main commits with a green full run passed the gate (newest, ${B:0:12}: the QA GO is missing; no QA GO for v0.141.0 at P $B; QA must post it for this exact version and full P on a release-ok issue, with its provenance line)" "$out"
 out=$("$SCRIPT" pin 0.142.1 "$B")
 check 'pin: a gate missing only the QA GO still cuts' "P $B" "$out"
 rm "$tmp/fx/signoffs"

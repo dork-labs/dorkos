@@ -631,7 +631,8 @@ P.
 However few commits the release holds, the gate refuses without both:
 
 - **QA's GO, always.** A comment from the repo's owner, a member or a
-  collaborator, with this line on a line of its own:
+  collaborator, carrying QA's agent provenance line, with this line on a line
+  of its own:
   `dorkos-qa-go v1 repo=dork-labs/dorkos version=X.Y.Z p=<full 40-hex P>`
 - **Security, one of two ways.** Either Security's signed marker
   `dorkos-security-release-ok v1 repo=dork-labs/dorkos version=X.Y.Z p=<full 40-hex P>`,
@@ -653,7 +654,39 @@ paste the GO line itself when you ask: on a line of its own it counts); ask
 Security for a RELEASE-OK only when the gate says the range needs it. When the
 gate refuses, it names what is missing and the P it wanted. The daily cut picks
 P before QA can check it, so it cuts without the GO; the daily `tag` step and
-Release Publish's gate then wait for it.
+Release Publish's gate then wait for it. While the daily tag waits for the GO
+alone, the run opens (or finds) a `release-ok` issue titled
+`QA GO needed: vX.Y.Z at <P>` and links it from its summary: QA posts the GO
+there.
+
+**QA's GO, exactly as the gate reads it.** QA gets this same text.
+
+1. **Where:** a new comment on an issue labelled `release-ok`, one of the 10
+   newest, open or closed. The `QA GO needed: vX.Y.Z at <P>` issue is the
+   one to use. Not the issue body, not a PR, not a room.
+2. **Who:** an account with OWNER, MEMBER or COLLABORATOR standing on the
+   repo, and the comment must also carry DorkOS QA's agent provenance line on a
+   line of its own: `<!-- agent:provenance {...} -->` (or the older
+   `flow:provenance` name) whose `"agent"` is
+   `dork:agent:01M57RQ2F88MFMBCEQF1CF70DH`. Every agent posts through the same
+   GitHub login, so that line says which agent posted it. Build it with
+   `pnpm exec tsx scripts/provenance/provenance-line.ts --visibility public`.
+3. **The line:** on a line of its own (spaces around it are fine), exactly
+   `dorkos-qa-go v1 repo=dork-labs/dorkos version=<X.Y.Z> p=<P>`, with
+   `<X.Y.Z>` the version with no `v`, and `<P>` all 40 lowercase hex
+   characters of the commit QA checked. Other lines in the same comment are
+   fine.
+4. **What does not count:** a short SHA, another version, another repo, any
+   other words or backticks on the same line, or a comment over 16,384
+   characters. A line of its own inside a code block does count, so never
+   quote the line when asking for a GO.
+5. **When the release moves off it:** a GO names one commit. If the release
+   ends up at another P (main moved after QA checked, as #5538 did after
+   0.151.0's P), the gate refuses, names the commit QA checked and every PR
+   that merged after it, and asks QA to check the new P or the release to go
+   back. Main never freezes for a release; this is how the gate holds the line.
+6. **After posting:** close the `QA GO needed` issue. The release tags on its
+   next run.
 
 **If main moved fast, P's full run may never have run.** The `browser-test` and
 `test` push runs on main share one concurrency group per workflow that does not

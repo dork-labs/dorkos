@@ -270,7 +270,7 @@ check 'a RELEASE-OK naming another version does not stand in' \
   "REFUSE Security has not reviewed #42 at the merged head (no passing security-verdict and no verified signed review); a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
 
 # --- 5. QA's GO for exactly this version and P (decide) ---
-nogo="REFUSE no QA GO for v0.150.0 at P $P; QA must post it for this exact version and full P on a release-ok issue"
+nogo="REFUSE no QA GO for v0.150.0 at P $P; QA must post it for this exact version and full P on a release-ok issue, with its provenance line"
 d
 check 'both sign-offs exact: ship' SHIP "$out"
 check '... and decide names the GO' "release-gate: QA's GO (issue #3, comment 301) names this version and P" \
@@ -338,6 +338,7 @@ case "$*" in
   *"/compare/$R..."*) f=compare-sec ;;
   *"/compare/$P...$T"*) f=compare-rel ;;
   *"/compare/main..."*) f=compare-mainbase ;;
+  *"/compare/"*"...$P?"*) f=compare-drift ;;
   *"/compare/"*) f=compare ;;
   *"/contents/ci/security/allowed_signers"*) f=signers ;;
   *"/git/matching-refs/tags/v"*) f=tags ;;
@@ -421,6 +422,8 @@ jq -nc --arg p "$P" --arg w "$W" --arg v "$V" '{status: "diverged", ahead_by: 2,
   commits: [{sha: $w, parents: [{sha: $v}], commit: {message: "fix(w): w (#41)"}},
             {sha: $p, parents: [{sha: $w}], commit: {message: "fix(x): a thing (#42)\n\nbody"}}]}' >"$fx/compare-sec"
 echo '[]' >"$fx/release-ok-issues"
+# Where a GO for this version at another commit stands against P (DOR-5689).
+jq -nc '{status: "behind", ahead_by: 0, behind_by: 1, commits: []}' >"$fx/compare-drift"
 # st <context> <state> [<login> [<time>]]: one commit status.
 st() {
   jq -nc --arg c "$1" --arg s "$2" --arg l "${3:-github-actions[bot]}" --arg t "${4:-2026-11-23T08:00:00Z}" \
@@ -436,8 +439,17 @@ gates() {
   done | jq -s '{total_count: length, check_runs: .}'
 }
 # qa_go <association> <body>: release-ok issue 3's one comment.
+# prov <agent> [<name>]: an agent provenance line, as @dorkos/shared/provenance writes it.
+prov() {
+  printf '<!-- %s {"v":2,"harness":"claude-code","agent":"%s","chat":"dork:chat:1a2b3c4d"} -->' "${2:-agent:provenance}" "$1"
+}
+QA=dork:agent:01M57RQ2F88MFMBCEQF1CF70DH
+# qa_go <association> <body> [<last line>]: release-ok issue 3's one comment,
+# ending with QA's provenance line unless another last line is given.
 qa_go() {
-  jq -n --arg a "$1" --arg b "$2" '[{id: 301, created_at: "2026-11-23T09:30:00Z", author_association: $a, body: $b}]' >"$fx/comments-3"
+  local b
+  b=$(printf '%s\n%s' "$2" "${3-$(prov "$QA")}")
+  jq -n --arg a "$1" --arg b "$b" '[{id: 301, created_at: "2026-11-23T09:30:00Z", author_association: $a, body: $b}]' >"$fx/comments-3"
 }
 # Every merge passed the cloud verdict, none carried conditions, no comments,
 # and QA's GO for v0.150.0 at P sits on release-ok issue 3.
@@ -728,10 +740,36 @@ sec
 check 'a GO from a MEMBER for this version and P ships' SHIP "$out"
 check '... the facts name where it was' "{\"issue\":3,\"comment\":\"comment 301\",\"version\":\"0.150.0\",\"p\":\"$P\"}" "$(jq -c .security.qaGo "$tmp/facts.json")"
 check '... read from the issue comments' yes "$(grep -qF 'issues/3/comments' "$GH_LOG" && echo yes || echo no)"
-nogo="REFUSE no QA GO for v0.150.0 at P $P; QA must post it for this exact version and full P on a release-ok issue"
+nogo="REFUSE no QA GO for v0.150.0 at P $P; QA must post it for this exact version and full P on a release-ok issue, with its provenance line"
 qa_go MEMBER "$(go_text 0.150.0 "$X")"
+: >"$GH_LOG"
 sec
-check 'a GO for another P refuses' "$nogo" "$out"
+check 'a GO for a later commit than P refuses, saying so' \
+  "REFUSE no QA GO for v0.150.0 at P $P; QA's GO for v0.150.0 names ${X:0:12}, and this P is not after it (compare says behind), so it does not cover this release; QA must check this P, or the release must go back to ${X:0:12}" "$out"
+check '... compared against P' yes "$(grep -qF "compare/$X...$P" "$GH_LOG" && echo yes || echo no)"
+# The #5538 case: QA checked W, then #42 merged and P moved to it.
+qa_go MEMBER "$(go_text 0.150.0 "$W")"
+jq -nc --arg p "$P" '{status: "ahead", ahead_by: 1, behind_by: 0, commits: [{sha: $p, commit: {message: "fix(x): a thing (#42)\n\nbody"}}]}' >"$fx/compare-drift"
+sec
+check 'main moved past the commit QA checked: refuses, naming what merged after it' \
+  "REFUSE no QA GO for v0.150.0 at P $P; QA's GO for v0.150.0 names ${W:0:12}, and main moved past it by 1 commit (#42), so it does not cover this release; QA must check this P, or the release must go back to ${W:0:12}" "$out"
+check '... the facts say where QA checked and what moved' "${W} ahead [42]" "$(jq -r '.security.qaDrift | "\(.p) \(.status) \(.prs | tojson)"' "$tmp/facts.json")"
+jq -nc '{status: "ahead", ahead_by: 3, behind_by: 0, commits: [{commit: {message: "a (#1)"}}, {commit: {message: "b, no PR"}}, {commit: {message: "c (#3)"}}]}' >"$fx/compare-drift"
+sec
+check '... counting every commit, naming every PR' \
+  "REFUSE no QA GO for v0.150.0 at P $P; QA's GO for v0.150.0 names ${W:0:12}, and main moved past it by 3 commits (#1, #3), so it does not cover this release; QA must check this P, or the release must go back to ${W:0:12}" "$out"
+qa_go MEMBER "$(printf '%s\n%s' "$(go_text 0.150.0 "$W")" "$(go_text 0.150.0 "$P")")"
+sec
+check 'a GO for the old commit beside one for this P: ships' SHIP "$out"
+check '... no drift read' null "$(jq -c '.security.qaDrift' "$tmp/facts.json")"
+qa_go MEMBER "$(go_text 0.151.0 "$W")"
+sec
+check 'a GO for another version at another commit is no drift' "$nogo" "$out"
+qa_go MEMBER "$(go_text 0.150.0 "$W")"
+rm "$fx/compare-drift"
+sec
+check 'an unreadable drift read refuses' 'REFUSE unreadable: QA GO: what moved since QA checked' "$out"
+jq -nc '{status: "behind", ahead_by: 0, behind_by: 1, commits: []}' >"$fx/compare-drift"
 qa_go MEMBER "$(go_text 0.150.0 "${P:0:12}")"
 sec
 check 'a GO for a short P refuses' "$nogo" "$out"
@@ -766,6 +804,31 @@ check 'a GO in a comment over 16384 characters is not read' "$nogo" "$out"
 echo 'not json' >"$fx/release-ok-issues"
 sec
 check 'an unreadable release-ok issue list refuses' 'REFUSE unreadable: release-ok issues (Security RELEASE-OK, QA GO)' "$out"
+echo '[{"number":3}]' >"$fx/release-ok-issues"
+qa_go MEMBER "$(go_text 0.150.0 "$P")" ''
+sec
+check 'a GO with no provenance line refuses' "$nogo" "$out"
+qa_go MEMBER "$(go_text 0.150.0 "$P")" "$(prov dork:agent:01KJXYKJYW4N8QGQ5W4GB6YM9J)"
+sec
+check 'a GO carrying another agent'"'"'s provenance line refuses' "$nogo" "$out"
+qa_go MEMBER "$(go_text 0.150.0 "$P")" "$(prov "$QA" flow:provenance)"
+sec
+check 'the legacy flow:provenance name counts' SHIP "$out"
+qa_go MEMBER "$(go_text 0.150.0 "$P")" "<!-- agent:provenance {\"agent\":\"$QA\" -->"
+sec
+check 'a provenance line that is not JSON refuses' "$nogo" "$out"
+qa_go MEMBER "$(go_text 0.150.0 "$P")" "$(prov "$QA") and more"
+sec
+check 'a provenance line with words after it refuses' "$nogo" "$out"
+qa_go MEMBER "$(go_text 0.150.0 "$P")" "signed: $(prov "$QA")"
+sec
+check 'a provenance line with words before it refuses' "$nogo" "$out"
+qa_go MEMBER "$(go_text 0.150.0 "$P")" "  $(prov "$QA")  "
+sec
+check 'spaces around the provenance line are fine' SHIP "$out"
+comments_on_by 3 MEMBER "$(go_text 0.150.0 "$P")" MEMBER "$(prov "$QA")"
+sec
+check 'the provenance line in another comment does not count' "$nogo" "$out"
 echo '[]' >"$fx/release-ok-issues"
 sec
 check 'no release-ok issue: no GO, refuses' "$nogo" "$out"
