@@ -133,7 +133,8 @@ import { approvalsDomain } from '../approvals/approval-withdraw-capability.js';
 import { linkDomain } from '../links/link-capabilities.js';
 import { createLocalBrowserDomain } from '../../session/local-browser/capabilities.js';
 import { directoryDomain } from '../directory/directory-capabilities.js';
-import { documentsDomain } from '../../docs/doors/doc-link-capabilities.js';
+import { createDocumentsDomain } from '../../docs/doors/doc-link-capabilities.js';
+import { docReads } from '../../docs/doc-reads.js';
 import { diffDomain } from '../../diff/diff-capabilities.js';
 import { workspacesDomain } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
@@ -401,7 +402,13 @@ export function composeDorkOsCapabilityRegistry(
   // Unconditional too: the folder picker, the diff review, the workspace reads, the file browser
   // and the docs read what every server has, so their paths answer wherever the hand routes did
   // (DOR-4978); the file save says so itself until boot hands it the writer.
-  domains.push(directoryDomain, diffDomain, workspacesDomain, filesDomain, documentsDomain);
+  domains.push(
+    directoryDomain,
+    diffDomain,
+    workspacesDomain,
+    filesDomain,
+    createDocumentsDomain(docReads)
+  );
   // The crash-report intake, the dev-server port check, closing a terminal and the default
   // agent, each where its hand route answered (DOR-4978); the template list reads the data
   // directory the template routes write.
@@ -549,7 +556,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     diffDomain,
     workspacesDomain,
     filesDomain,
-    documentsDomain,
+    createDocumentsDomain(docReads),
     defaultAgentDomain,
     templatesDomain,
     harnessStatusDomain,

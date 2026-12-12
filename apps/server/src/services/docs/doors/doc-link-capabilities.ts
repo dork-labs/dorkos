@@ -15,6 +15,10 @@
  * off, both doors answer the `/api` 404 before the query is read. Every other
  * answer carries `Cache-Control: no-store`, as the hand routes' did.
  *
+ * The reads themselves are computer-side (`services/docs/doc-reads.ts`) and are
+ * handed in through {@link DocReads}: this folder holds only the definitions
+ * and imports nothing from the rest of `services/docs`.
+ *
  * @module services/docs/doors/doc-link-capabilities
  */
 import {
@@ -22,6 +26,8 @@ import {
   DocIndexSchema,
   DocResolveQuerySchema,
   DocResolveSchema,
+  type DocIndex,
+  type DocResolve,
 } from '@dorkos/shared/doc-links';
 import type { HttpSurface } from '@dorkos/shared/capabilities';
 import { BoundaryError } from '../../../lib/boundary.js';
@@ -32,9 +38,28 @@ import {
   type CapabilityDomain,
   type CapabilityHttpError,
 } from '../../core/capabilities/capability-definition.js';
-import { DocPathError, resolveDocSpace, type DocSpace } from '../doc-space.js';
-import { buildDocIndex, DOC_INDEX_LIMITS } from '../links/doc-index.js';
-import { resolveDocTarget, DOC_RESOLVE_LIMITS } from '../links/doc-resolve.js';
+
+/** How far one walk through a space may go before it stops. */
+interface DocWalkLimits {
+  readonly maxDocs: number;
+  readonly maxFolders: number;
+  readonly maxDepth: number;
+  readonly budgetMs: number;
+}
+
+/** The docs reads the doors call, handed in by the registry. */
+export interface DocReads {
+  /** Where the index walk stops. */
+  readonly indexLimits: DocWalkLimits;
+  /** Where the lookup walk stops. */
+  readonly resolveLimits: DocWalkLimits;
+  /** Every doc reached from `cwd`. */
+  list(cwd: string): Promise<DocIndex>;
+  /** The doc `target` names, looked for through the space `cwd` names. */
+  find(cwd: string, target: string, from: string | null): Promise<DocResolve>;
+  /** Whether a read failed because `cwd` is not an existing folder. */
+  isMissingFolder(err: unknown): boolean;
+}
 
 /**
  * The tool code for a path the boundary refused, each with the hand route's problem in the
@@ -77,26 +102,28 @@ function docsSurface(path: string): HttpSurface {
 }
 
 /**
- * Run one read over the space `cwd` names, turning a refused or missing folder
- * into its refusal and any other failure into the plain 500.
+ * Run one read, turning a refused or missing folder into its refusal and any
+ * other failure into the plain 500.
  *
+ * @param reads - The docs reads, for telling a missing folder apart.
  * @param route - The path, for the log.
- * @param cwd - The working directory.
- * @param read - The read, over the resolved space.
+ * @param cwd - The working directory, for the log.
+ * @param read - The read.
  */
-async function inSpace<T>(
+async function guarded<T>(
+  reads: DocReads,
   route: string,
   cwd: string,
-  read: (space: DocSpace) => Promise<T>
+  read: () => Promise<T>
 ): Promise<T> {
   try {
-    return await read(await resolveDocSpace(cwd));
+    return await read();
   } catch (err) {
     if (err instanceof BoundaryError) {
       const code = BOUNDARY_CODES[err.code] ?? 'FOLDER_NOT_READABLE';
       throw new CapabilityToolError({ error: err.message, code });
     }
-    if (err instanceof DocPathError) {
+    if (reads.isMissingFolder(err)) {
       throw new CapabilityToolError({
         error: 'Docs need an existing folder.',
         code: FOLDER_MISSING,
@@ -108,63 +135,70 @@ async function inSpace<T>(
 }
 
 /** `documents.list_docs`: every doc reached from a working directory. */
-const listDocsCapability = defineCapability({
-  id: 'documents.list_docs',
-  title: 'List the docs in a space',
-  description:
-    'Every `.md` file under `cwd`, with its path (relative, forward slashes), title ' +
-    '(frontmatter `title:`, else the first `# ` heading, else the file name) and slug (the ' +
-    'file name without `.md`, lowercased, spaces as `-`), sorted by path. Wiki links and the ' +
-    '`[[` menu resolve against it with the rules in `@dorkos/shared/doc-links`. Dot-folders, ' +
-    'dependency and build folders and symlinks are skipped. The walk goes breadth first and ' +
-    `stops at ${DOC_INDEX_LIMITS.maxDocs} docs, ${DOC_INDEX_LIMITS.maxFolders} folders, ` +
-    `${DOC_INDEX_LIMITS.maxDepth} levels deep or ${DOC_INDEX_LIMITS.budgetMs} ms, and then ` +
-    'answers `truncated: true`; a target the truncated list cannot place is asked about at ' +
-    '`/api/documents/lookup`. `root` is the space folder with symlinks resolved. Part of the ' +
-    'Docs experiment (`docs.enabled`).',
-  tier: 'observe',
-  area: null,
-  areaNote: 'reading doc names inside the boundary, as the files routes do',
-  input: DocIndexQuerySchema,
-  output: DocIndexSchema,
-  surfaces: { http: docsSurface('/api/documents/index') },
-  httpErrors: docErrors(
-    '`invalid_request`: `cwd` is missing, not absolute, or not an existing folder',
-    '`internal_error`: the docs could not be listed'
-  ),
-  invoke: async (_deps, { cwd }) => inSpace('/index', cwd, buildDocIndex),
-});
+function listDocsCapability(reads: DocReads) {
+  const limits = reads.indexLimits;
+  return defineCapability({
+    id: 'documents.list_docs',
+    title: 'List the docs in a space',
+    description:
+      'Every `.md` file under `cwd`, with its path (relative, forward slashes), title ' +
+      '(frontmatter `title:`, else the first `# ` heading, else the file name) and slug (the ' +
+      'file name without `.md`, lowercased, spaces as `-`), sorted by path. Wiki links and the ' +
+      '`[[` menu resolve against it with the rules in `@dorkos/shared/doc-links`. Dot-folders, ' +
+      'dependency and build folders and symlinks are skipped. The walk goes breadth first and ' +
+      `stops at ${limits.maxDocs} docs, ${limits.maxFolders} folders, ` +
+      `${limits.maxDepth} levels deep or ${limits.budgetMs} ms, and then ` +
+      'answers `truncated: true`; a target the truncated list cannot place is asked about at ' +
+      '`/api/documents/lookup`. `root` is the space folder with symlinks resolved. Part of the ' +
+      'Docs experiment (`docs.enabled`).',
+    tier: 'observe',
+    area: null,
+    areaNote: 'reading doc names inside the boundary, as the files routes do',
+    input: DocIndexQuerySchema,
+    output: DocIndexSchema,
+    surfaces: { http: docsSurface('/api/documents/index') },
+    httpErrors: docErrors(
+      '`invalid_request`: `cwd` is missing, not absolute, or not an existing folder',
+      '`internal_error`: the docs could not be listed'
+    ),
+    invoke: async (_deps, { cwd }) => guarded(reads, '/index', cwd, () => reads.list(cwd)),
+  });
+}
 
 /** `documents.find_doc`: the doc one wiki-link target names, looked for through the whole space. */
-const findDocCapability = defineCapability({
-  id: 'documents.find_doc',
-  title: 'Find the doc a wiki-link target names',
-  description:
-    'Looks for one target through the whole space, with the same rules as the index, for a ' +
-    'link the truncated index could not place. The walk stops at ' +
-    `${DOC_RESOLVE_LIMITS.maxDocs} docs, ${DOC_RESOLVE_LIMITS.maxFolders} folders, ` +
-    `${DOC_RESOLVE_LIMITS.maxDepth} levels deep or ${DOC_RESOLVE_LIMITS.budgetMs} ms; ` +
-    '`complete: false` then says a `null` doc may not be missing. `from` is the linking ' +
-    "doc's path, so the nearest of several matches wins. Part of the Docs experiment " +
-    '(`docs.enabled`).',
-  tier: 'observe',
-  area: null,
-  areaNote: 'reading doc names inside the boundary, as the files routes do',
-  input: DocResolveQuerySchema,
-  output: DocResolveSchema,
-  surfaces: { http: docsSurface('/api/documents/lookup') },
-  httpErrors: docErrors(
-    '`invalid_request`: `cwd` or `target` is missing, or `cwd` is not an existing folder',
-    '`internal_error`: the docs could not be looked through'
-  ),
-  invoke: async (_deps, { cwd, target, from }) =>
-    inSpace('/lookup', cwd, (space) =>
-      resolveDocTarget(space, target, from?.normalize('NFC') ?? null)
+function findDocCapability(reads: DocReads) {
+  const limits = reads.resolveLimits;
+  return defineCapability({
+    id: 'documents.find_doc',
+    title: 'Find the doc a wiki-link target names',
+    description:
+      'Looks for one target through the whole space, with the same rules as the index, for a ' +
+      'link the truncated index could not place. The walk stops at ' +
+      `${limits.maxDocs} docs, ${limits.maxFolders} folders, ` +
+      `${limits.maxDepth} levels deep or ${limits.budgetMs} ms; ` +
+      '`complete: false` then says a `null` doc may not be missing. `from` is the linking ' +
+      "doc's path, so the nearest of several matches wins. Part of the Docs experiment " +
+      '(`docs.enabled`).',
+    tier: 'observe',
+    area: null,
+    areaNote: 'reading doc names inside the boundary, as the files routes do',
+    input: DocResolveQuerySchema,
+    output: DocResolveSchema,
+    surfaces: { http: docsSurface('/api/documents/lookup') },
+    httpErrors: docErrors(
+      '`invalid_request`: `cwd` or `target` is missing, or `cwd` is not an existing folder',
+      '`internal_error`: the docs could not be looked through'
     ),
-});
+    invoke: async (_deps, { cwd, target, from }) =>
+      guarded(reads, '/lookup', cwd, () => reads.find(cwd, target, from?.normalize('NFC') ?? null)),
+  });
+}
 
-/** The docs in a space; on every server, since every server has a boundary. */
-export const documentsDomain: CapabilityDomain = {
-  name: 'documents',
-  capabilities: [listDocsCapability, findDocCapability],
-};
+/**
+ * The docs in a space; on every server, since every server has a boundary.
+ *
+ * @param reads - The computer-side docs reads (`services/docs/doc-reads.ts`).
+ */
+export function createDocumentsDomain(reads: DocReads): CapabilityDomain {
+  return { name: 'documents', capabilities: [listDocsCapability(reads), findDocCapability(reads)] };
+}

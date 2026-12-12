@@ -7,9 +7,18 @@
  * `POST /api/capabilities/{id}/invoke`, while it is off (`http.experiment`),
  * before the query is read. The space is a real temporary folder.
  */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
@@ -20,11 +29,13 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { initBoundary } from '../../lib/boundary.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
-import { documentsDomain } from '../../services/docs/doors/doc-link-capabilities.js';
+import { createDocumentsDomain } from '../../services/docs/doors/doc-link-capabilities.js';
+import { docReads } from '../../services/docs/doc-reads.js';
 import { resetDocIndexCacheForTests } from '../../services/docs/links/doc-index.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 
+const documentsDomain = createDocumentsDomain(docReads);
 const registry = composeRegistry([documentsDomain], { logger: noopLogger });
 const server = listeningServer(
   honoGroupListener([
@@ -170,5 +181,27 @@ describe('GET /api/documents/lookup', () => {
     expect((await lookup({ cwd: space })).status).toBe(400);
     expect((await lookup({ cwd: 'space', target: 'plan' })).status).toBe(400);
     expect((await lookup({ cwd: base, target: 'plan' })).status).toBe(403);
+  });
+});
+
+// The side map places docs/doors on the space side (architect, DOR-4978), and
+// computer-wall checks only computer-side files, so this holds the folder to
+// definitions only: nothing from the computer-side rest of services/docs.
+describe('the docs doors folder', () => {
+  it('imports nothing from the rest of services/docs', () => {
+    const docs = fileURLToPath(new URL('../../services/docs/', import.meta.url));
+    const doors = path.join(docs, 'doors');
+    const reaches = readdirSync(doors)
+      .filter((file) => file.endsWith('.ts'))
+      .flatMap((file) =>
+        [...readFileSync(path.join(doors, file), 'utf8').matchAll(/from '(\.[^']+)'/g)]
+          .map((match) => match[1]!)
+          .filter((specifier) => {
+            const target = path.resolve(doors, specifier);
+            return target.startsWith(docs) && !target.startsWith(`${doors}${path.sep}`);
+          })
+          .map((specifier) => `${file}: ${specifier}`)
+      );
+    expect(reaches).toEqual([]);
   });
 });
