@@ -6,6 +6,11 @@ type Artifact = {
   readonly mtimeNs: string;
   readonly size: string;
 };
+/**
+ * Build only on explicit invocation, in a new private artifact directory.
+ *
+ * @internal Exported for testing.
+ */
 export function buildDarwinObserver(options: {
   parent: string;
   signal?: AbortSignal;

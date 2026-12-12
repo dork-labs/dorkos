@@ -25,7 +25,7 @@ const RESOURCE_KEY = {
 const SAFE_VALUE = /^[A-Za-z0-9][A-Za-z0-9._:+=/-]{0,255}$/u;
 
 /** How often the gate reads the launch journal while the launcher runs. */
-export const CREATE_WATCH_INTERVAL_MS = 200;
+const CREATE_WATCH_INTERVAL_MS = 200;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -36,14 +36,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  *
  * @param value - Anything read from a journal or a service.
  */
-export function safeTime(value: unknown): string | null {
+function safeTime(value: unknown): string | null {
   return typeof value === 'string' && SAFE_VALUE.test(value) && Number.isFinite(Date.parse(value))
     ? value
     : null;
 }
 
 /** What the gate saw of one create while the launcher ran. */
-export interface ObservedCreate {
+interface ObservedCreate {
   /**
    * The `requestedAt` the journal recorded with this create's intent, or `null` when no read saw
    * the intent (the create finished between two reads).
@@ -71,6 +71,8 @@ export interface ObservedCreates {
  * Collect create timings from successive journal revisions. Keeps the first value seen for each,
  * since a later revision can only be further from the moment it describes, and a resumed create
  * writes a new intent with a later request time.
+ *
+ * @internal Exported for testing.
  */
 export function createIntentObserver(): {
   observe(journal: unknown): void;

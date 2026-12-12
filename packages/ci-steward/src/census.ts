@@ -344,6 +344,7 @@ function checkDocBlocks(root: string, files: HandFiles, fix: boolean, fixed: str
  *
  * @param root - Repo root.
  * @param dir - The workflows directory, repo-relative.
+ * @internal Exported for testing.
  */
 export function checkKnownFailuresHomes(root: string, dir: string): Finding[] {
   const names = (rel: string) =>
