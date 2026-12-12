@@ -30,7 +30,6 @@ import { resolveAgentLaunchLevel } from '../../services/session/resolution/agent
 import type { BackgroundCalls } from '../../services/tools-port/index.js';
 import { recordBackgroundToolCall, recordLiveHelperToolCall } from './background-calls.js';
 import { chatHasEnded } from './chat-ended.js';
-import { createHelperFirstRuns } from './helper-first-runs.js';
 
 /** The runtime whose in-process calls these reads answer: only Claude Code's reach here. */
 const IN_PROCESS_RUNTIME = 'claude-code';
@@ -73,10 +72,8 @@ export function createBackgroundCalls(deps: BackgroundCallsDeps): BackgroundCall
       const declared = capabilities.permissionModes;
       return levelOfMode(declared, mode ?? declared.default);
     });
-  const firstRunOf = createHelperFirstRuns();
   return {
     runOfChat: (chatId, runId) => storeNow().getForChat(runId, chatId),
-    firstRunOf,
     registered: (runId, backgroundWorkId) =>
       createRunBackgroundWork(db, storeNow()).registered(runId, backgroundWorkId) !== undefined,
     runsRegistering: (chatId, backgroundWorkId) => {

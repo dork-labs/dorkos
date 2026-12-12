@@ -118,6 +118,8 @@ export interface InSessionLiveFacts {
 export interface InSessionCallLive {
   /** The helper's `agent_id`, when a helper made the call. */
   readonly helperId?: string;
+  /** When that helper was seen spawning (`performance.now()`), when its `SubagentStart` was seen. */
+  readonly helperSpawnedAt?: number;
 }
 
 /** One build of the in-session server, as the glue hands it to startup. */

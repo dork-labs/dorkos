@@ -81,6 +81,12 @@ export interface InProcessCaller {
    * name it, read at the call. Absent for a call on the main thread.
    */
   readonly backgroundWorkId?: string;
+  /**
+   * The helper was seen spawning (Claude Code's `SubagentStart`) after the
+   * chat's running turn took its entry (C11-3): a helper the run never
+   * registered counts as that run's only then.
+   */
+  readonly helperSpawnedInRun?: true;
   /** The caller facts each call carries, resolved per call. */
   readonly facts: InProcessCallFacts;
   /** The in-session hold, without the call's own signal, when the session can hold. */
@@ -212,16 +218,6 @@ export interface BackgroundCalls {
    * @param backgroundWorkId - The runtime's id for the item.
    */
   runsRegistering(chatId: string, backgroundWorkId: string): readonly string[];
-  /**
-   * The run a helper of the chat was first seen calling under, recording
-   * `runId` when it was never seen: a later run never inherits a helper no run
-   * registered.
-   *
-   * @param chatId - The chat, by any id it answers to.
-   * @param backgroundWorkId - The helper's id.
-   * @param runId - The run the call is decided as now.
-   */
-  firstRunOf(chatId: string, backgroundWorkId: string, runId: string): string;
   /**
    * The level and marks the run's turn ended at, with any marks its background
    * work picked up since; `undefined` when none was frozen.

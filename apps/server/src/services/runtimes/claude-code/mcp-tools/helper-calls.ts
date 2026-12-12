@@ -12,6 +12,11 @@
  * `task_started` registered (`task_id`); not found, it is the main thread's.
  * The handler forgets the entry once its call is done.
  *
+ * A `SubagentStart` hook also notes when each helper was seen spawning
+ * (`performance.now()`, this process's monotonic clock), so a helper no run
+ * registered counts as the live turn's only when it spawned inside that turn:
+ * an older turn's fork that first calls after a newer turn started is refused.
+ *
  * A live fact for the call, like the session's other live facts: the glue
  * hands it on and decides nothing with it. Measured on SDK 0.3.304, the hook
  * fires before the handler, also with helpers running side by side.
@@ -32,6 +37,9 @@ const MAX_NOTED_CALLS = 256;
 
 /** Per session (its live object), each helper call's `tool_use_id` → the helper's `agent_id`. */
 const noted = new WeakMap<object, Map<string, string>>();
+
+/** Per session, each helper's `agent_id` → when it was seen spawning (`performance.now()`). */
+const spawned = new WeakMap<object, Map<string, number>>();
 
 /** The calls a session has noted, made on first use. */
 function callsOf(session: object): Map<string, string> {
@@ -74,10 +82,45 @@ export function helperCallMatcher(session: object): HookCallbackMatcher {
   return { matcher: `^${IN_SESSION_TOOL_PREFIX}.*`, hooks: [createHelperCallHook(session)] };
 }
 
+/**
+ * The `SubagentStart` hook that notes when each helper of the session was seen
+ * spawning. Observe-only: it answers `{}`.
+ *
+ * @param session - The live session the launch is for; the key the handler looks under.
+ */
+export function createHelperSpawnHook(session: object): HookCallback {
+  return async (hookInput) => {
+    if (hookInput.hook_event_name !== 'SubagentStart') return {};
+    let helpers = spawned.get(session);
+    if (!helpers) {
+      helpers = new Map();
+      spawned.set(session, helpers);
+    }
+    helpers.delete(hookInput.agent_id);
+    helpers.set(hookInput.agent_id, performance.now());
+    if (helpers.size > MAX_NOTED_CALLS) {
+      const oldest = helpers.keys().next().value;
+      if (oldest !== undefined) helpers.delete(oldest);
+    }
+    return {};
+  };
+}
+
+/**
+ * The matcher entry a launch puts in its `SubagentStart` list.
+ *
+ * @param session - The live session the launch is for.
+ */
+export function helperSpawnMatcher(session: object): HookCallbackMatcher {
+  return { hooks: [createHelperSpawnHook(session)] };
+}
+
 /** One call's helper, read by the handler and forgotten once the call is done. */
 export interface HelperOfCall {
   /** The helper's `agent_id`, or `undefined` for a call on the main thread. */
   readonly helperId: string | undefined;
+  /** When that helper was seen spawning (`performance.now()`), if the hook saw it. */
+  readonly spawnedAt: number | undefined;
   /** Forget the call's entry. */
   readonly done: () => void;
 }
@@ -95,11 +138,13 @@ export function helperOfCall(
 ): HelperOfCall {
   const toolUseId = meta?.[TOOL_USE_ID_META_KEY];
   if (session === undefined || typeof toolUseId !== 'string') {
-    return { helperId: undefined, done: () => {} };
+    return { helperId: undefined, spawnedAt: undefined, done: () => {} };
   }
   const calls = noted.get(session);
+  const helperId = calls?.get(toolUseId);
   return {
-    helperId: calls?.get(toolUseId),
+    helperId,
+    spawnedAt: helperId !== undefined ? spawned.get(session)?.get(helperId) : undefined,
     done: () => calls?.delete(toolUseId),
   };
 }

@@ -32,6 +32,7 @@ import {
   makeWorld,
   refusalsIn,
   runningRun,
+  spawn,
   turn,
   warmServer,
   type Call,
@@ -211,11 +212,16 @@ describe('D7: refused, nothing runs, the refusal logged', () => {
 });
 
 describe('a helper of the chat’s live run, registered or not (Security S4 a)', () => {
-  it('is that run’s own call while the turn runs, audited as the helper’s; refused once it ends', async () => {
+  it('spawned in the live run: that run’s own call while the turn runs, audited as the helper’s; refused once it ends', async () => {
     const runId = runningRun(world);
     let during: string | undefined = 'not called';
     // Its `task_started` never registered it: a fork, a workflow agent, or one that raced.
-    await turn(runId, { during: async () => void (during = codeOf(await call(HELPER))) });
+    await turn(runId, {
+      during: async () => {
+        await spawn(world, HELPER);
+        during = codeOf(await call(HELPER));
+      },
+    });
     endRun(world, runId);
     const warn = vi.spyOn(logger, 'warn');
     expect(during).toBeUndefined();
@@ -256,17 +262,30 @@ describe('a helper of the chat’s live run, registered or not (Security S4 a)',
     expect(world.ran).toEqual([]);
   });
 
-  it('an unregistered helper first seen under one run is refused during the next', async () => {
+  it('an older turn’s fork, first calling during a newer turn, is refused', async () => {
     const first = runningRun(world);
-    const answers: (string | undefined)[] = [];
-    await turn(first, { during: async () => void answers.push(codeOf(await call(HELPER))) });
+    // Spawned in the first turn, never registered, and silent until the next turn runs.
+    await turn(first, { during: () => spawn(world, HELPER) });
     endRun(world, first);
     const next = runningRun(world);
+    let during: string | undefined;
     const warn = vi.spyOn(logger, 'warn');
-    await turn(next, { during: async () => void answers.push(codeOf(await call(HELPER))) });
-    expect(answers).toEqual([undefined, 'not_your_run']);
-    expect(refusalsIn(warn)).toEqual(['an older run’s helper']);
-    expect(world.ran).toHaveLength(1);
+    await turn(next, { during: async () => void (during = codeOf(await call(HELPER))) });
+    expect(during).toBe('not_your_run');
+    expect(refusalsIn(warn)).toEqual(['a helper not seen spawning in this run']);
+    expect(world.ran).toEqual([]);
+  });
+
+  it('a main-thread call is unchanged while an unregistered helper runs', async () => {
+    const runId = runningRun(world);
+    let during: string | undefined = 'not called';
+    await turn(runId, {
+      during: async () => {
+        await spawn(world, HELPER);
+        during = codeOf(await call());
+      },
+    });
+    expect(during).toBeUndefined();
   });
 
   it('is decided per call from the live run: a stop written mid-turn refuses the next one', async () => {
@@ -274,6 +293,7 @@ describe('a helper of the chat’s live run, registered or not (Security S4 a)',
     const answers: (string | undefined)[] = [];
     await turn(runId, {
       during: async () => {
+        await spawn(world, HELPER);
         answers.push(codeOf(await call(HELPER)));
         recordStopRequest(CHAT, { via: 'stop' });
         answers.push(codeOf(await call(HELPER)));

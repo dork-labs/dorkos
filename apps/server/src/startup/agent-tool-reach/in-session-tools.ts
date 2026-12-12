@@ -24,7 +24,7 @@ import type { CapabilityRegistry } from '../../services/core/capabilities/index.
 import { registerDorkOsResources } from '../../services/core/mcp-resources/index.js';
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
 import type { MarketplaceMcpDeps } from '../../services/marketplace-mcp/marketplace-mcp-tools.js';
-import { chatTurnRunOf } from '../../services/session/turn-port/live-runs.js';
+import { chatTurnRunOf, type ChatTurnRun } from '../../services/session/turn-port/live-runs.js';
 import {
   createDorkOsToolServer,
   type InSessionToolLaunch,
@@ -66,11 +66,11 @@ const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
  * that never registered them and are refused for good, even after that newer
  * turn ends (the strict later-helper rule, settled with Security for C11-3).
  */
-function runOfTurn(turn: InSessionToolTurn): { sessionId: string; runId: string } | undefined {
+function runOfTurn(turn: InSessionToolTurn): ({ sessionId: string } & ChatTurnRun) | undefined {
   for (const sessionId of [turn.session?.sdkSessionId, turn.sessionId]) {
     if (!sessionId) continue;
     const named = chatTurnRunOf(sessionId);
-    if (named !== undefined) return { sessionId, runId: named.runId };
+    if (named !== undefined) return { sessionId, ...named };
   }
   return undefined;
 }
@@ -149,11 +149,18 @@ export function inSessionToolReach(wiring: InSessionToolWiring): InSessionToolRe
           ...(named ? { runId: named.runId } : {}),
           ...(named && live?.helperId !== undefined ? { backgroundWorkId: live.helperId } : {}),
         };
+        // Seen spawning inside the turn running now: a fork no run registered may count as its.
+        const spawnedInRun =
+          run.backgroundWorkId !== undefined &&
+          named !== undefined &&
+          !named.ended &&
+          (live?.helperSpawnedAt ?? -1) >= named.heldAt;
         return inProcessToolsPort(registry).callInProcess(
           run,
           {
             transport: 'in-process',
             ...run,
+            ...(spawnedInRun ? { helperSpawnedInRun: true as const } : {}),
             facts,
             ...(hold ? { hold } : {}),
             // Claude Code is shown every tool its launch lists; a Blocked one is the gate's.

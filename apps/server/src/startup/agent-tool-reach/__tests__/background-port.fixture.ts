@@ -29,7 +29,10 @@ import { initAuditTrail } from '../../../services/record/audit/audit-trail.js';
 import { RoomStore } from '../../../services/rooms/room-store.js';
 import { installRunRecord, type RunStore } from '../../../services/runs/index.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../services/runtimes/claude-code/runtime-constants.js';
-import { helperCallMatcher } from '../../../services/runtimes/claude-code/mcp-tools/helper-calls.js';
+import {
+  helperCallMatcher,
+  helperSpawnMatcher,
+} from '../../../services/runtimes/claude-code/mcp-tools/helper-calls.js';
 import { withRunTurn } from '../../../services/session/message-dispatcher/turn-deps.js';
 import { chatTurnRunOf } from '../../../services/session/turn-port/live-runs.js';
 import type { TriggerTurnDeps } from '../../../services/session/trigger-turn.js';
@@ -232,6 +235,22 @@ export async function turn(
   for await (const _event of withRunTurn(deps, runId, {}).sendMessage(CHAT, 'hi', {})) {
     // drained
   }
+}
+
+/** Claude Code's `SubagentStart` for a helper of the chat: it is seen spawning now. */
+export async function spawn(world: World, helper: string): Promise<void> {
+  await helperSpawnMatcher(world.session).hooks[0]!(
+    {
+      hook_event_name: 'SubagentStart',
+      session_id: CHAT,
+      transcript_path: '/tmp/none.jsonl',
+      cwd: HOME,
+      agent_id: helper,
+      agent_type: 'general-purpose',
+    } as unknown as HookInput,
+    undefined,
+    { signal: new AbortController().signal }
+  );
 }
 
 /** The port's refusal code, when the answer is one. */

@@ -3,6 +3,7 @@ covers:
   - "feat(server): C11-3, background work's DorkOS tool calls go through the run rule (DOR-5485)"
   - 'fix(server): C11-3 review fixes, seat check from live membership and first helper calls (DOR-5485)'
   - 'fix(server): C11-3 second review fixes (DOR-5485)'
+  - "fix(server): C11-3 an older fork's first call is refused during a newer run (DOR-5485)"
 ---
 
 ### Changed

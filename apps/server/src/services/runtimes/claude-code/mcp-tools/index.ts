@@ -47,7 +47,7 @@ export type {
   McpToolSession,
 } from './types.js';
 export { dorkosToolSurfaceOf } from './tool-surface.js';
-export { helperCallMatcher } from './helper-calls.js';
+export { helperCallMatcher, helperSpawnMatcher } from './helper-calls.js';
 
 /**
  * Whether the session's reads answer narrowed right now, read at call time: its turn runs where the
@@ -128,12 +128,10 @@ export function registerInSessionTools(
         // Which helper made this call, if one did: a live fact, read at the call (C11-3).
         const helper = helperOfCall(session, extra?._meta);
         try {
-          return await set.call(
-            listed.name,
-            args,
-            extra?.signal,
-            helper.helperId !== undefined ? { helperId: helper.helperId } : {}
-          );
+          return await set.call(listed.name, args, extra?.signal, {
+            ...(helper.helperId !== undefined ? { helperId: helper.helperId } : {}),
+            ...(helper.spawnedAt !== undefined ? { helperSpawnedAt: helper.spawnedAt } : {}),
+          });
         } finally {
           helper.done();
         }

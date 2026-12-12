@@ -46,7 +46,7 @@ describe('the live run of a chat', () => {
     expect(await throwingTurn('chat-live-1', RUN_A)).toBe(RUN_A);
     expect(liveRunOf('chat-live-1')).toBeUndefined();
     // The ended run's marker (C11-3): a later call names it, and the port judges it.
-    expect(chatTurnRunOf('chat-live-1')).toEqual({ runId: RUN_A, ended: true });
+    expect(chatTurnRunOf('chat-live-1')).toMatchObject({ runId: RUN_A, ended: true });
   });
 
   it('is never cleared by an earlier turn letting go after a later one began', () => {
@@ -56,10 +56,10 @@ describe('the live run of a chat', () => {
     expect(liveRunOf('chat-live-2')).toBe(RUN_B);
     letGoB();
     expect(liveRunOf('chat-live-2')).toBeUndefined();
-    expect(chatTurnRunOf('chat-live-2')).toEqual({ runId: RUN_B, ended: true });
+    expect(chatTurnRunOf('chat-live-2')).toMatchObject({ runId: RUN_B, ended: true });
     // The next turn overwrites the marker.
     holdLiveRun('chat-live-2', RUN_A);
-    expect(chatTurnRunOf('chat-live-2')).toEqual({ runId: RUN_A, ended: false });
+    expect(chatTurnRunOf('chat-live-2')).toMatchObject({ runId: RUN_A, ended: false });
   });
 
   it('follows the chat’s canonical rename, and its turn still lets go of it there', () => {
@@ -69,7 +69,7 @@ describe('the live run of a chat', () => {
     expect(liveRunOf('canonical-1')).toBe(RUN_A);
     letGo();
     expect(liveRunOf('canonical-1')).toBeUndefined();
-    expect(chatTurnRunOf('canonical-1')).toEqual({ runId: RUN_A, ended: true });
+    expect(chatTurnRunOf('canonical-1')).toMatchObject({ runId: RUN_A, ended: true });
     disposeProjector('canonical-1');
   });
 });

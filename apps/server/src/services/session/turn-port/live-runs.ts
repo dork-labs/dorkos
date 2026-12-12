@@ -42,6 +42,8 @@ interface LiveRun {
   readonly runId: string;
   /** Whether the turn has let go: the entry is then only a marker of the run that ended. */
   readonly ended: boolean;
+  /** When the turn took the entry (`performance.now()`): a helper spawned before it is older. */
+  readonly heldAt: number;
   /** The key it is kept under now; moves on a rename. */
   key: string;
 }
@@ -52,6 +54,8 @@ export interface ChatTurnRun {
   readonly runId: string;
   /** True when the turn ended and only its marker is left. */
   readonly ended: boolean;
+  /** When the turn took the entry (`performance.now()`). */
+  readonly heldAt: number;
 }
 
 /** The most entries kept; past this the oldest marker goes first, never a running turn's entry. */
@@ -76,7 +80,12 @@ function dropOldMarkers(): void {
  * @returns Lets go of this entry, only while it is still the chat's, leaving the run's marker.
  */
 export function holdLiveRun(sessionId: string, runId: string): () => void {
-  const entry: LiveRun = { runId, ended: false, key: queueKeyOf(sessionId) };
+  const entry: LiveRun = {
+    runId,
+    ended: false,
+    heldAt: performance.now(),
+    key: queueKeyOf(sessionId),
+  };
   // Newest last, so the bound drops the oldest markers first.
   live.delete(entry.key);
   live.set(entry.key, entry);
@@ -84,7 +93,7 @@ export function holdLiveRun(sessionId: string, runId: string): () => void {
   return () => {
     if (live.get(entry.key) !== entry) return;
     live.delete(entry.key);
-    live.set(entry.key, { runId, ended: true, key: entry.key });
+    live.set(entry.key, { runId, ended: true, heldAt: entry.heldAt, key: entry.key });
   };
 }
 
@@ -107,7 +116,7 @@ export function liveRunOf(sessionId: string): string | undefined {
  */
 export function chatTurnRunOf(sessionId: string): ChatTurnRun | undefined {
   const entry = live.get(queueKeyOf(sessionId));
-  return entry ? { runId: entry.runId, ended: entry.ended } : undefined;
+  return entry ? { runId: entry.runId, ended: entry.ended, heldAt: entry.heldAt } : undefined;
 }
 
 /** Follow a chat's rename, as the projector does. */

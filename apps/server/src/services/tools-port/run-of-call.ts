@@ -203,9 +203,10 @@ async function runOfBackgroundCall(
     // An older run's helper stays refused for good once a newer run starts (ruling B).
     const owners = background.runsRegistering(caller.sessionId, named.backgroundWorkId);
     if (owners.some((owner) => owner !== live.id)) return { refused: 'an older run’s helper' };
-    // And one no run registered (a fork, a workflow agent): the run it first called under keeps it.
-    if (background.firstRunOf(caller.sessionId, named.backgroundWorkId, live.id) !== live.id) {
-      return { refused: 'an older run’s helper' };
+    // One no run registered (a fork, a workflow agent) is this run's only if it was seen
+    // spawning inside this run's turn; an older turn's fork is refused, however late it calls.
+    if (!owners.includes(live.id) && caller.helperSpawnedInRun !== true) {
+      return { refused: 'a helper not seen spawning in this run' };
     }
     const why = liveRunRefusal(live);
     return why !== undefined
