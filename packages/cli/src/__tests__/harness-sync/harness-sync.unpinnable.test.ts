@@ -96,7 +96,7 @@ describe('runHarnessSync --allow-hooks — a package no yes could let run', () =
     );
     expect(errors()).toContain('To run them, install the package through DorkOS.');
     expect(errors()).toContain(
-      "If it's your own package and you're working on it, link its folder instead: dorkos marketplace link <folder>"
+      "If it's a package you're developing, link its folder instead: dorkos marketplace link <folder>"
     );
     expect(errors()).not.toContain('Nothing else was recorded');
   });
@@ -133,7 +133,22 @@ describe('runHarnessSync --allow-hooks — a package no yes could let run', () =
     expect(printed()).not.toContain('Allowed');
     expect(errors()).toContain('hooks from "acme" can\'t be allowed');
     expect(errors()).not.toContain('"beta"');
-    expect(errors()).toContain('Nothing else was recorded either.');
+    // Names the refused package, so "without" can't be read as the other names.
+    expect(errors()).toContain(
+      'Nothing else was recorded either. Run it again without "acme" to allow the rest.'
+    );
+  });
+
+  it('names every refused package, in one sentence', async () => {
+    writeHookPackage('gamma', 'echo gamma');
+
+    const result = await runHarnessSync(
+      syncArgs({ fix: true, allowHooks: ['acme', 'beta', 'gamma'] })
+    );
+
+    expect(result.exitCode).toBe(1);
+    expect(errors()).toContain(`hooks from "acme" and "gamma" can't be allowed`);
+    expect(errors()).toContain('Run it again without "acme" and "gamma" to allow the rest.');
   });
 
   it('still allows a package whose hooks run a file DorkOS can check, and counts only it', async () => {

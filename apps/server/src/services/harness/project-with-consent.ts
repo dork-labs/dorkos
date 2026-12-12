@@ -706,7 +706,8 @@ function reportWithheldAtFull(withheld: readonly WithheldHooks[]): void {
       summary: unpinnable
         ? `Held back ${commands} from "${request.packageName}" in ${request.projectPath}: DorkOS ` +
           'did not install it, and they name no file DorkOS can check. To run them, install ' +
-          'the package through DorkOS, or link its folder as a dev link'
+          "the package through DorkOS, or, if it's a package you're developing, link its " +
+          'folder as a dev link'
         : `Held back ${commands} from "${request.packageName}" in ${request.projectPath}: it is ` +
           'in the project but DorkOS did not install it. Allow it under Needs you',
       facts: {
