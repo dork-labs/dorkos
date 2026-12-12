@@ -29,6 +29,8 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { initBoundary } from '../../lib/boundary.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { findRequestedAction } from '../../services/core/permissions/permission-capabilities.js';
+import { experimentOn } from '../../services/core/config/describe-experiments.js';
 import { createDocumentsDomain } from '../../services/docs/doors/doc-link-capabilities.js';
 import { docReads } from '../../services/docs/doc-reads.js';
 import { resetDocIndexCacheForTests } from '../../services/docs/links/doc-index.js';
@@ -203,5 +205,20 @@ describe('the docs doors folder', () => {
           .map((specifier) => `${file}: ${specifier}`)
       );
     expect(reaches).toEqual([]);
+  });
+});
+
+// Security review (DOR-4978): a permission request runs its action in-process, past the doors,
+// so it must not find a capability whose experiment is off.
+describe('a permission request for a docs read', () => {
+  it('finds the read only while the Docs experiment is on', () => {
+    docs(false);
+    expect(
+      findRequestedAction(registry, 'documents.list_docs', null, experimentOn)
+    ).toBeUndefined();
+    docs(true);
+    expect(findRequestedAction(registry, 'documents.list_docs', null, experimentOn)?.id).toBe(
+      'documents.list_docs'
+    );
   });
 });

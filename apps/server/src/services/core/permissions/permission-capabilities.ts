@@ -77,6 +77,11 @@ declare module '../capabilities/capability-definition.js' {
   interface CapabilityDeps {
     /** The permission write owner. */
     permissionService?: Pick<PermissionService, 'setDefaults' | 'setAgent' | 'agentByPath'>;
+    /**
+     * Whether a Settings experiment is on, read at call time, so a request never finds a
+     * capability behind one that is off (`http.experiment`). Absent, every experiment reads off.
+     */
+    experimentOn?: (experiment: string) => boolean;
   }
 }
 
@@ -123,15 +128,20 @@ function refuse(code: string, message: string): never {
  * @param named - What the agent passed as `action`.
  * @param surface - The MCP server the request arrived on, or `null` for HTTP
  *   and the CLI.
+ * @param experimentOn - Whether a Settings experiment is on; absent, every one reads off.
  */
 export function findRequestedAction(
   registry: CapabilityRegistry,
   named: string,
-  surface: McpServerId | null
+  surface: McpServerId | null,
+  experimentOn: (experiment: string) => boolean = () => false
 ): CapabilityDefinition | undefined {
-  // A person-only capability is never an agent's to ask for, on any surface.
+  // A person-only capability is never an agent's to ask for, on any surface, and one behind an
+  // experiment that is off is not there to ask for (`http.experiment`, DOR-4978).
+  const experiment = (capability: CapabilityDefinition) => capability.surfaces.http?.experiment;
   const reachable = (capability: CapabilityDefinition) =>
     capability.surfaces.http?.audience !== 'person' &&
+    (experiment(capability) === undefined || experimentOn(experiment(capability)!)) &&
     (surface === null || capability.surfaces.mcp?.servers.includes(surface) === true);
   const byId = registry.get(named);
   if (byId) return reachable(byId) ? byId : undefined;
@@ -309,7 +319,12 @@ async function requestAccess(
     );
   }
   const registry = requireRegistry(deps);
-  const found = findRequestedAction(registry, input.action, callingSurface(context));
+  const found = findRequestedAction(
+    registry,
+    input.action,
+    callingSurface(context),
+    deps.experimentOn
+  );
   // A tool this caller's runtime is not shown is not callable (security M3), so asking for it
   // reads exactly like asking for one that does not exist (C10-5, W1). A Blocked tool is not
   // in this set: asking past Blocked is this tool's job (W1b).
