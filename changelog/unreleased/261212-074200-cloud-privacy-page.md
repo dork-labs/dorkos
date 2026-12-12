@@ -4,6 +4,7 @@ covers:
   - 'fix(site): the Cloud privacy notice says what a passkey keeps, and gives sign-in counts a row'
   - 'fix(site): the Cloud privacy notice covers agent keys and says only the secret part of a key is hashed'
   - "fix(site): the Cloud privacy notice's retention table stacks on a phone"
+  - 'fix(site): the Cloud privacy notice says Last updated, and when ended agent keys lose their names'
 ---
 
 ### Added

@@ -16,8 +16,8 @@ import { LINK, List, P, RetentionTable, Section, Sub, Support } from './_notice/
 const description =
   'What DorkOS Cloud keeps about you, why, for how long, who else handles it, and what you can do about it.';
 
-/** The date shown at the top; each version of the notice carries its own date. */
-const LAST_CHANGED = 'December 12, 2026';
+/** The date shown at the top; each version carries its own. Set to the publish day at merge. */
+const LAST_UPDATED = 'December 12, 2026';
 
 export const metadata: Metadata = {
   title: 'Privacy notice for DorkOS Cloud',
@@ -40,7 +40,7 @@ export default function CloudPrivacyPage() {
           <h1 className="text-charcoal font-mono text-3xl font-bold">
             Privacy notice for DorkOS Cloud
           </h1>
-          <p className="text-warm-gray text-lg">Last changed: {LAST_CHANGED}</p>
+          <p className="text-warm-gray text-lg">Last updated: {LAST_UPDATED}</p>
         </header>
 
         <P>

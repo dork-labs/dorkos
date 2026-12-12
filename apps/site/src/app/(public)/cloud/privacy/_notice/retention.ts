@@ -22,7 +22,7 @@ export const RETENTION: ReadonlyArray<readonly [what: string, howLong: string]> 
   ],
   [
     'Keys you make for outside agents',
-    'Until you revoke them or they expire. An ended key leaves your list after 30 days, or when you remove it, but its record (the hash, the label and the dates) is kept with no fixed period yet, also after you delete your account',
+    'Until you revoke them or they expire. When an agent key ends, its name and the last 4 characters we show you are deleted 30 days later, or straight away if you delete your account. We keep a record that the key existed and what was published with it',
   ],
   [
     'Linked computers',
