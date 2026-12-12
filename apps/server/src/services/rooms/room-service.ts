@@ -306,7 +306,7 @@ export class RoomService {
     seed: { slug: string; topic?: string },
     viewer: RoomViewer
   ): { room: Room; created: boolean } {
-    return this.parts.lifecycle.ensureSystemChannel(wellKnown, seed, viewer.authorId);
+    return this.parts.lifecycle.ensureSystemChannel(wellKnown, seed, viewer);
   }
   /** Open a room for a claimed chat. See {@link RoomBridgeCreation.createBridgedRoom}. */
   createBridgedRoom(request: Bridged<CreateBridgedRoomRequest>, viewer: RoomViewer): OpenedRoom {

@@ -212,24 +212,6 @@
           "reason": "a member check of space data: room capabilities: the error detail the owner sees"
         }
       ]
-    },
-    "services/rooms/service/room-authority.ts": {
-      "isOwnerAuthor": [
-        {
-          "class": "a",
-          "n": 4,
-          "step": "G8b",
-          "reason": "a member check of space data: room authority (view/post/seed)"
-        }
-      ],
-      "isOwnerRecord": [
-        {
-          "class": "a",
-          "n": 2,
-          "step": "G8b",
-          "reason": "a member check of space data: room authority (view/post/seed)"
-        }
-      ]
     }
   },
   "allowed": {

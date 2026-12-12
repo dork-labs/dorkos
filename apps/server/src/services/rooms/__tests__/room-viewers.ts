@@ -11,6 +11,8 @@ import { authorRoomViewer, type RoomViewer } from '../../core/member-checks/memb
 import type { AuthorRecord, AuthorRegistry } from '../author-registry.js';
 import type { RoomService } from '../room-service.js';
 import { roomAuthorFacts } from '../service/room-author-facts.js';
+// A viewer's answers come from the member directory (G8b), so a test that makes one has it wired.
+import '../../../__tests__/wire-member-directory.js';
 
 /** The space a test's rooms act in: this computer's private space. */
 const SPACE: SpaceInCall = { private: true };
