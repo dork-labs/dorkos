@@ -28,7 +28,11 @@ export function setHarnessAsks(next: ComputerAsks | undefined): void {
   slot.set(next);
 }
 
-/** The asks port, or the fail-closed one before startup hands it over. */
+/**
+ * The asks port, or the fail-closed one before startup hands it over.
+ *
+ * @internal Exported for testing.
+ */
 export function harnessAsks(): ComputerAsks {
   return slot.get();
 }

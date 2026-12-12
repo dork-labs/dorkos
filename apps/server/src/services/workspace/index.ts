@@ -240,7 +240,7 @@ export { WorkspaceStore } from './workspace-store.js';
 export { WorkspaceReconciler } from './workspace-reconciler.js';
 export { WorkspaceReconcilerLifecycle } from './workspace-reconciler-lifecycle.js';
 export { scanWorktrees } from './worktree-scan.js';
-export { onWorkspaceWorktreeCreated, type WorktreeCreatedForChat } from './worktree-created.js';
+export { onWorkspaceWorktreeCreated } from './worktree-created.js';
 export {
   WorkspaceApprovalPendingError,
   WorkspaceDeclinedError,

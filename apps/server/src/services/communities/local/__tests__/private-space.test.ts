@@ -67,7 +67,10 @@ describe('the private space on a hub', () => {
   it('serves no invite, join or share link for its own rooms', () => {
     // `/api/communities/:ref/…` is the person's membership of OTHER spaces,
     // never a way into this one.
-    const local = routeCensus.routes.filter((route) => !route.includes('/api/communities/'));
+    // Stopping sharing a published page only closes that page; it opens nothing in this space.
+    const local = routeCensus.routes.filter(
+      (route) => !route.includes('/api/communities/') && route !== 'POST /api/pages/:pageId/unshare'
+    );
     const ways_in = local.filter((route) => /invit|join|share|guest|public-link/i.test(route));
     expect(ways_in).toEqual([]);
   });

@@ -14,7 +14,7 @@ import type { CapabilityDeps } from '../../core/capabilities/capability-definiti
 import { ProgramClaimService } from './program-claim-service.js';
 
 /** How often the sweep runs. */
-export const PROGRAM_CLAIM_SWEEP_MS = 10 * 60 * 1000;
+const PROGRAM_CLAIM_SWEEP_MS = 10 * 60 * 1000;
 
 /** What {@link wireProgramClaims} hands back. */
 export interface ProgramClaimWiring {

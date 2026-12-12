@@ -100,11 +100,13 @@ function noteCreditsRefused(runtime: string, sessionId: string, message: string)
 /**
  * How long one sign-in failure waits before anybody is told. A blip that a
  * re-check, a later turn or a sign-in repairs inside it raises nothing.
+ *
+ * @internal Exported for testing.
  */
 export const SIGNIN_RECHECK_WINDOW_MS = 30_000;
 
 /** What one re-check learned, for the log only: `ok` means its probe read the plan. */
-export type SigninRecheckResult = 'ok' | 'failed' | 'unknown';
+type SigninRecheckResult = 'ok' | 'failed' | 'unknown';
 
 /**
  * Re-checks one account after its first failure, never inside the turn. What
@@ -112,13 +114,13 @@ export type SigninRecheckResult = 'ok' | 'failed' | 'unknown';
  * through {@link noteSigninProven} with its own start time, so a shared probe
  * that began before the failure cannot clear it.
  */
-export type SigninRecheck = (
+type SigninRecheck = (
   runtime: string,
   accountRoot: string | undefined
 ) => Promise<SigninRecheckResult>;
 
 /** What proved a sign-in works again, for the one log line a clear writes. */
-export type SigninClearCause = 'turn' | 'probe' | 'login' | 'accept';
+type SigninClearCause = 'turn' | 'probe' | 'login' | 'accept';
 
 /** The re-check until boot wires one: it learns nothing. */
 const noRecheck: SigninRecheck = async () => 'unknown';

@@ -11,7 +11,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { publishContentTypeFor, type PublishLimits } from '@dork-labs/cloud-api';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { noopLogger } from '@dorkos/shared/logger';
+import type { Logger } from '@dorkos/shared/logger';
 
 import {
   createPublishTestService,
@@ -194,6 +194,8 @@ export class PageHarness {
   audits: AuditCall[] = [];
   /** Every turn marked as one that read outside words. */
   marked: unknown[] = [];
+  /** Every line logged, so a test can check what never reaches a log. */
+  logs: unknown[][] = [];
   /** DorkOS Publish's test service. */
   service!: ReturnType<typeof createPublishTestService>;
   /** The keys the test service knows; a test may add one, or end one. */
@@ -211,6 +213,7 @@ export class PageHarness {
     this.readOutside = false;
     this.audits = [];
     this.marked = [];
+    this.logs = [];
   }
 
   /**
@@ -239,7 +242,7 @@ export class PageHarness {
     this.service = createPublishTestService({ keys: this.serviceKeys, limits: o.limits ?? {} });
     const agents = o.agents ?? { [JUNIPER_ID]: JUNIPER_FOLDER };
     this.registry = composeRegistry([pageDomain, publishingDomain], {
-      logger: noopLogger,
+      logger: this.recordingLogger(),
       publishingDeps: {
         copy: o.copy,
         records: o.records ? o.records(this.home) : createPageRecordStore(this.home),
@@ -260,6 +263,12 @@ export class PageHarness {
         ...o.deps?.(this),
       },
     });
+  }
+
+  /** A logger that keeps every line in {@link logs}. */
+  private recordingLogger(): Logger {
+    const keep = (...args: unknown[]) => void this.logs.push(args);
+    return { info: keep, warn: keep, error: keep, debug: keep };
   }
 
   /**

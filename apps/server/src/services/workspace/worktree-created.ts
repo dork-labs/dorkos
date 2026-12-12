@@ -9,7 +9,7 @@
 import { logger } from '../../lib/logger.js';
 
 /** A worktree the workspace service made for a chat. */
-export interface WorktreeCreatedForChat {
+interface WorktreeCreatedForChat {
   /** The chat it was made for, as its caller named it. */
   chatId: string;
   /** The worktree's folder name, never a path. */

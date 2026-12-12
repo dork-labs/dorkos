@@ -49,7 +49,7 @@ declare module '../core/capabilities/capability-definition.js' {
  *
  * @param deps - The registry's deps.
  */
-export function shapeListDepsOf(deps: CapabilityDeps): ShapeListDeps {
+function shapeListDepsOf(deps: CapabilityDeps): ShapeListDeps {
   if (!deps.shapeListDeps) throw new Error('Shapes are unavailable.');
   return deps.shapeListDeps;
 }
@@ -87,7 +87,7 @@ const InstalledShapeSummarySchema = z.object({
 });
 
 /** `shapes.list`: every installed Shape, A to Z. */
-export const listShapesCapability = defineCapability({
+const listShapesCapability = defineCapability({
   id: 'shapes.list',
   title: 'List installed Shapes',
   description:

@@ -37,7 +37,7 @@ export const SEEDED_SOURCES: readonly SeededSource[] = [
  *
  * @param address - The address as configured.
  */
-export function normalizeSourceAddress(address: string): string {
+function normalizeSourceAddress(address: string): string {
   return address
     .trim()
     .toLowerCase()

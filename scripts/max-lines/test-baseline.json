@@ -156,7 +156,7 @@
     "apps/server/src/services/connectors/principal/__tests__/runtime-principal-service.test.ts": 636,
     "apps/server/src/services/conversations/chat-messages/__tests__/chat-message-service.test.ts": 1090,
     "apps/server/src/services/conversations/chat-messages/__tests__/chat-report-back.test.ts": 883,
-    "apps/server/src/services/conversations/chat-messages/__tests__/report-back-restart.test.ts": 898,
+    "apps/server/src/services/conversations/chat-messages/__tests__/report-back-restart.test.ts": 896,
     "apps/server/src/services/conversations/chat-messages/spin-off/__tests__/session-tools.test.ts": 2024,
     "apps/server/src/services/core/__tests__/runtime-registry.test.ts": 675,
     "apps/server/src/services/core/agent-computer/__tests__/agent-writes-census.test.ts": 601,

@@ -50,7 +50,7 @@ const REF_MAX_LENGTH = 300;
  *
  * @param raw - The ref as sent.
  */
-export function workRefOf(raw: string): EntityRef<WorkKind> | null {
+function workRefOf(raw: string): EntityRef<WorkKind> | null {
   return parseWorkItemRef(raw);
 }
 

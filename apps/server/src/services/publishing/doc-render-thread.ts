@@ -31,16 +31,28 @@ import { Worker } from 'node:worker_threads';
 import type { ChildBundle } from '../core/child-bundle/child-bundle.js';
 import type { DocRenderJob, DocRenderMessage } from './doc-render-worker.js';
 
-/** The most time one doc's parse and render may take, in ms. */
+/**
+ * The most time one doc's parse and render may take, in ms.
+ *
+ * @internal Exported for testing.
+ */
 export const DOC_RENDER_BUDGET_MS = 2_000;
 
 /** The most time a thread may take to load its libraries, in ms. No doc is in it yet. */
-export const DOC_RENDER_START_MS = 15_000;
+const DOC_RENDER_START_MS = 15_000;
 
-/** The most threads that render at once. */
+/**
+ * The most threads that render at once.
+ *
+ * @internal Exported for testing.
+ */
 export const DOC_RENDER_MAX_THREADS = 2;
 
-/** The most jobs that wait for a thread; one past it is refused. */
+/**
+ * The most jobs that wait for a thread; one past it is refused.
+ *
+ * @internal Exported for testing.
+ */
 export const DOC_RENDER_MAX_WAITING = 16;
 
 /** The file name the production builds emit beside the server bundle. */
@@ -50,10 +62,10 @@ export const DOC_RENDER_WORKER_FILE = 'doc-render-worker.cjs';
 const RESOURCE_LIMITS = { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32 };
 
 /** Why a doc could not be rendered on its thread. */
-export type DocThreadRefusal = 'doc_too_complex' | 'doc_render_unavailable' | 'page_too_large';
+type DocThreadRefusal = 'doc_too_complex' | 'doc_render_unavailable' | 'page_too_large';
 
 /** A job's answer, or why there is none. */
-export type DocThreadResult<T> =
+type DocThreadResult<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly reason: DocThreadRefusal };
 
@@ -102,7 +114,11 @@ let live = 0;
 let running = 0;
 const waiting: Array<() => void> = [];
 
-/** How many render threads are running now: zero once every job has ended. */
+/**
+ * How many render threads are running now: zero once every job has ended.
+ *
+ * @internal Exported for testing.
+ */
 export function liveDocRenderThreads(): number {
   return live;
 }

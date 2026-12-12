@@ -28,12 +28,15 @@ import type { DocRenderThread } from './doc-render-thread.js';
 export type {
   PublishCopyFailure,
   PublishCopyFile,
-  PublishCopyLeftOut,
   PublishCopyLimits,
   PublishCopyList,
 } from '../publishing-copy/index.js';
 
-/** One copy the capabilities ask for: a path inside one agent's folder. */
+/**
+ * One copy the capabilities ask for: a path inside one agent's folder.
+ *
+ * @internal Exported for testing.
+ */
 export interface PublishCopyRequest {
   /** The agent's folder, absolute: the root the copy may not leave. */
   readonly agentFolder: string;
@@ -66,7 +69,7 @@ const NOT_FOUND: PublishCopyFailure = { ok: false, code: 'not_found' };
  * @param request - The copy asked for.
  * @returns The real path, or `undefined` for anything this caller may not copy.
  */
-export async function confinedSourcePath(request: PublishCopyRequest): Promise<string | undefined> {
+async function confinedSourcePath(request: PublishCopyRequest): Promise<string | undefined> {
   if (path.isAbsolute(request.path)) return undefined;
   try {
     const root = await realpath(request.agentFolder);
@@ -99,7 +102,7 @@ async function presentPictures(root: string, named: readonly string[]): Promise<
 }
 
 /** The copy maker's folder walk, as `services/publishing-copy/` exports it. */
-export type PublishFolderWalk = (opts: {
+type PublishFolderWalk = (opts: {
   root: string;
   dorkHome: string;
   limits: PublishCopyLimits;
@@ -107,7 +110,7 @@ export type PublishFolderWalk = (opts: {
 }) => Promise<PublishCopyList | PublishCopyFailure>;
 
 /** The copy maker's path-list check, as `services/publishing-copy/` exports it. */
-export type PublishPathsCheck = (opts: {
+type PublishPathsCheck = (opts: {
   root: string;
   paths: readonly string[];
   dorkHome: string;

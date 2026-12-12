@@ -79,7 +79,7 @@ declare module '../../core/capabilities/capability-definition.js' {
  *
  * @param deps - The registry's deps.
  */
-export function chatRouteManagerOf(deps: CapabilityDeps): ChatRouteManager {
+function chatRouteManagerOf(deps: CapabilityDeps): ChatRouteManager {
   const manager = deps.relaySetupReadDeps?.adapterManager ?? deps.operatorDeps?.adapterManager;
   if (!manager) refuseChatRoute('RELAY_CHAT_ROUTES_STARTING');
   return manager;

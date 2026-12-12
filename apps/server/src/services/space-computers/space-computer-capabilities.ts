@@ -66,7 +66,7 @@ function notFound(): CapabilityToolError {
 }
 
 /** `space-computers.list`: the space's computers, newest linked first. */
-export const listSpaceComputersCapability = defineCapability({
+const listSpaceComputersCapability = defineCapability({
   id: 'space-computers.list',
   title: 'See the space’s computers',
   description:
@@ -100,7 +100,7 @@ export const listSpaceComputersCapability = defineCapability({
 });
 
 /** `space-computers.get`: one computer, linked or not. */
-export const getSpaceComputerCapability = defineCapability({
+const getSpaceComputerCapability = defineCapability({
   id: 'space-computers.get',
   title: 'See one computer',
   description: 'One computer of this space by its id, linked or not, with the agents placed on it.',
@@ -118,7 +118,7 @@ export const getSpaceComputerCapability = defineCapability({
 });
 
 /** `space-computers.rename`: a person gives a computer a new name. */
-export const renameSpaceComputerCapability = defineCapability({
+const renameSpaceComputerCapability = defineCapability({
   id: 'space-computers.rename',
   title: 'Rename a computer',
   description:

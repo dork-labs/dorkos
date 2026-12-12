@@ -12,15 +12,17 @@ import {
   DEFER_MAX_MS,
   DELIVERY_RETRY_MS,
   REPORT_SETTLE_MS,
-  REPORT_DETAIL_MAX,
-  REPORT_TEXT_MAX,
   composeReport,
-  cutReportDetail,
   lastTurnText,
   reasonOf,
   spinOffBriefing,
   type ChatReportBackDeps,
 } from '../chat-report-back.js';
+import {
+  REPORT_DETAIL_MAX,
+  REPORT_TEXT_MAX,
+  cutReportDetail,
+} from '../report-back/report-words.js';
 
 vi.mock('../../../../lib/logger.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../lib/logger.js')>();
@@ -155,9 +157,7 @@ describe('ChatReportBack.onTurnEnd', () => {
   });
 
   it('a send that throws is logged, never thrown at the projector', async () => {
-    const { end } = harness({
-      service: { send: vi.fn().mockRejectedValue(new Error('no room')) },
-    });
+    const { end } = harness({ service: { send: vi.fn().mockRejectedValue(new Error('no room')) } });
     await expect(end()).resolves.toBe('finished');
   });
 });

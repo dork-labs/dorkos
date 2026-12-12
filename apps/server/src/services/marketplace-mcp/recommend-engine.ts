@@ -162,6 +162,7 @@ export function tokenize(context: string): string[] {
  *
  * @param word - A lowercase word with no punctuation
  * @returns The stem; the word itself when no suffix applies
+ * @internal Exported for testing.
  */
 export function stem(word: string): string {
   for (const suffix of SUFFIXES) {

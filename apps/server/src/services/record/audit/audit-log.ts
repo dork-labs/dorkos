@@ -12,7 +12,7 @@
  *
  * `hash = sha256(prev_hash + canonicalJson(columns))`, lowercase hex, where
  * `columns` is every stored column of the row except `hash`, keyed by its SQL
- * column name, with SQL NULL as JSON `null` ({@link hashInput}), but for the three
+ * column name, with SQL NULL as JSON `null` (`hashInput` in `audit-append.ts`), but for the three
  * columns added after rows existed, `actor_program_id`, `member` (spec
  * `member-checks` §7.2) and `approver` (DOR-5626): each is keyed only when it is
  * set, so every row from before a column existed hashes as it did when it was written. The first row
@@ -82,7 +82,7 @@ const STARTUP_TAIL_ROWS = 1_000;
 /** Something that wants to know an event landed, as it landed. */
 export type AuditObserver = (event: AuditEvent) => void;
 
-export { computeAuditHash, GENESIS_HASH, hashInput, type AuditInput } from './audit-append.js';
+export { computeAuditHash, GENESIS_HASH, type AuditInput } from './audit-append.js';
 
 /** Parse a JSON column back, or `undefined` when it is NULL. */
 function parse<T>(value: string | null): T | undefined {
