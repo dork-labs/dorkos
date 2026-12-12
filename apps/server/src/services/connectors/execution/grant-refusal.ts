@@ -44,7 +44,7 @@ export interface GrantRefusalOperation {
 const NOT_GRANTED = 'This agent is not granted the selected operation.';
 
 /** Why a paid operation was refused. */
-export const PAID_NEEDS_OWN_GRANT =
+const PAID_NEEDS_OWN_GRANT =
   'This action spends money, so it needs to be given to this agent on its own.';
 
 /**
@@ -113,7 +113,7 @@ function notGrantedRefusal(
  * @param agentId - The agent.
  * @param connectionId - The connection.
  */
-export function agentHoldsLevel(db: Db, agentId: string, connectionId: string): boolean {
+function agentHoldsLevel(db: Db, agentId: string, connectionId: string): boolean {
   return (
     db
       .select({ level: connectionAccessLevels.level })

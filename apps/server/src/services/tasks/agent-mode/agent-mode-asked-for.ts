@@ -39,6 +39,7 @@ const UNSAFE = /[\p{Cc}\p{Cf}\u2028\u2029]/gu;
  * could reorder or hide text shown as `\u{…}`.
  *
  * @param value - The raw value.
+ * @internal Exported for testing.
  */
 export function inertText(value: string): string {
   return value

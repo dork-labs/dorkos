@@ -54,6 +54,7 @@ export interface Watchdog {
  *
  * @param options - See {@link WatchdogOptions}.
  * @returns The handle the host feeds pongs to and stops.
+ * @internal Exported for testing.
  */
 export function startWatchdog(options: WatchdogOptions): Watchdog {
   const now = options.now ?? Date.now;

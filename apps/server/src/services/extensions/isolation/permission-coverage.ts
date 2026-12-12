@@ -71,7 +71,7 @@ import {
 } from '@dorkos/extension-api';
 
 /** What a target shares with a caller: `reads`, `changes`, `both`, or nothing. */
-export type CalledAppAccess = 'reads' | 'changes' | 'both';
+type CalledAppAccess = 'reads' | 'changes' | 'both';
 
 /** How a caller's targets are looked up: what one target shares with it now, or `null`. */
 export type CalledAppAccessLookup = (callerId: string, targetId: string) => CalledAppAccess | null;
@@ -125,7 +125,7 @@ export interface PermissionSetAdditions {
  * (read by `whyLine` there), which named only `right-panel` ("<name> tab")
  * and `settings.tabs` ("<name> settings page") and nothing else.
  */
-export const LEGACY_APPROVED_SLOTS: readonly string[] = ['right-panel', 'settings.tabs'];
+const LEGACY_APPROVED_SLOTS: readonly string[] = ['right-panel', 'settings.tabs'];
 
 /** Words that turn a sentence around, so it is never read as a yes to a page. */
 const NEGATING_WORDS = /\b(?:no|not|never|none|nor|without|neither|cannot)\b|n['’]t\b/i;
@@ -142,6 +142,7 @@ const ADDS_A_PAGE = /^(?:this|it) adds a page(?:$| and\b| that\b|,)/i;
  * as no.
  *
  * @param text - Card text stored with the approval, never the manifest now.
+ * @internal Exported for testing.
  */
 export function cardTextAddsAPage(text: string | undefined): boolean {
   if (!text || NEGATING_WORDS.test(text)) return false;
@@ -289,6 +290,7 @@ export function addedSince(
  * otherwise.
  *
  * @param added - What {@link addedSince} found.
+ * @internal Exported for testing.
  */
 export function addsOnlyPlaces(added: PermissionSetAdditions): boolean {
   const { slots, ...rest } = added;

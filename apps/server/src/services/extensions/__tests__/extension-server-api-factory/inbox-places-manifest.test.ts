@@ -3,11 +3,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs/promises';
 import path from 'path';
 import { type AccountUsage } from '@dorkos/shared/account-usage';
-import {
-  createDataProviderContext,
-  INBOX_NOT_ALLOWED,
-  INBOX_NOT_DECLARED,
-} from '../../extension-server-api-factory.js';
+import { createDataProviderContext } from '../../extension-server-api-factory.js';
+import { INBOX_NOT_ALLOWED, INBOX_NOT_DECLARED } from '../../inbox/inbox-place-gate.js';
 import type { InboxApi } from '@dorkos/extension-api/server';
 import { recordContextDeps } from '../../server-bundle/extension-context-deps.js';
 import {

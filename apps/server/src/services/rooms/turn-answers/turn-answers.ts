@@ -17,7 +17,7 @@ import type { RoomEntry } from '@dorkos/shared/room-schemas';
 import { toEntry } from '../room-rows.js';
 
 /** How a turn answered; `settled` records that its frame decided the line. */
-export type TurnAnswerHow = 'post' | 'reaction' | 'private' | 'settled';
+type TurnAnswerHow = 'post' | 'reaction' | 'private' | 'settled';
 
 /** One answer to stamp. */
 export interface TurnAnswerStamp {

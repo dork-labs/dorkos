@@ -25,7 +25,7 @@ import {
   limitRefusal,
 } from './spend-copy.js';
 
-export type { SpendAskReason, SpendPreflight } from '../../core/capabilities/spend-permission.js';
+export type { SpendPreflight } from '../../core/capabilities/spend-permission.js';
 
 /** What {@link decideSpend} answers. */
 export type SpendDecision =
@@ -88,7 +88,7 @@ export function decideSpend(facts: SpendFacts): SpendDecision {
  *
  * @param facts - What the decision read.
  */
-export function spendCard(facts: SpendFacts): ApprovalSpend {
+function spendCard(facts: SpendFacts): ApprovalSpend {
   const used = facts.usedMicro === 'unreadable' ? null : facts.usedMicro;
   return {
     priceMicro: facts.priceMicro === null ? null : String(facts.priceMicro),

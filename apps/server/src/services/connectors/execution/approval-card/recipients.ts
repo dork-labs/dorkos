@@ -36,7 +36,7 @@ import {
  * `_`, are one of these, or when any one word is in {@link RECIPIENT_WORDS}.
  * DOR-4780 grows it from the connectors' real schemas.
  */
-export const RECIPIENT_ARGUMENT_NAMES: ReadonlySet<string> = new Set([
+const RECIPIENT_ARGUMENT_NAMES: ReadonlySet<string> = new Set([
   'to',
   'to_email',
   'email',
@@ -46,7 +46,7 @@ export const RECIPIENT_ARGUMENT_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 /** Words that make any argument name a recipient (`recipient_email`, `extra_recipients`). */
-export const RECIPIENT_WORDS: ReadonlySet<string> = new Set([
+const RECIPIENT_WORDS: ReadonlySet<string> = new Set([
   'cc',
   'bcc',
   'recipient',
@@ -59,6 +59,7 @@ export const RECIPIENT_WORDS: ReadonlySet<string> = new Set([
  * Whether an argument's name says it holds who a send goes to.
  *
  * @param key - The argument's name as the call sent it.
+ * @internal Exported for testing.
  */
 export function isRecipientArgumentName(key: string): boolean {
   // A secret stays hidden, whatever else its name says.
@@ -72,6 +73,7 @@ export function isRecipientArgumentName(key: string): boolean {
  * marker, then shortened with "…" only past a length no real address reaches.
  *
  * @param value - The address as the call would send it.
+ * @internal Exported for testing.
  */
 export function inertRecipient(value: string): { text: string; shortened: boolean } {
   return inertRecipientText(redactConnectedAppArgument(value, false));

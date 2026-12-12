@@ -10,7 +10,11 @@
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import type { RunExecutionRuntimes } from './resolve-run-execution.js';
 
-/** What the scheduler reads of the runtime a run resolved to. */
+/**
+ * What the scheduler reads of the runtime a run resolved to.
+ *
+ * @internal Exported for testing.
+ */
 export interface SchedulerAgentManager {
   /**
    * The runtime's OWN session id for a session key, after the SDK has minted or
@@ -67,6 +71,7 @@ export interface SchedulerRuntimes extends RunExecutionRuntimes {
  * Production never takes this path: `index.ts` hands over the registry itself.
  *
  * @param agentManager - The single manager to answer every lookup with.
+ * @internal Exported for testing.
  */
 export function singleRuntimeSource(agentManager: SchedulerAgentManager): SchedulerRuntimes {
   return {

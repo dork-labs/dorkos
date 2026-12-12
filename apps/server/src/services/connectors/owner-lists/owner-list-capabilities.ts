@@ -93,7 +93,7 @@ async function ownerList<T>(
 }
 
 /** `connectors.list_every_agent_grants`: what every agent, a new one too, inherits. */
-export const everyAgentGrantsCapability = defineCapability({
+const everyAgentGrantsCapability = defineCapability({
   id: 'connectors.list_every_agent_grants',
   title: 'See what every agent inherits',
   description:
@@ -114,7 +114,7 @@ export const everyAgentGrantsCapability = defineCapability({
 });
 
 /** `connectors.list_agent_connections`: the accounts one agent was given. */
-export const agentConnectionsCapability = defineCapability({
+const agentConnectionsCapability = defineCapability({
   id: 'connectors.list_agent_connections',
   title: 'See an agent’s connected accounts',
   description:
@@ -137,7 +137,7 @@ export const agentConnectionsCapability = defineCapability({
 });
 
 /** `connectors.list_session_connections`: the accounts one chat's agent can use. */
-export const sessionConnectionsCapability = defineCapability({
+const sessionConnectionsCapability = defineCapability({
   id: 'connectors.list_session_connections',
   title: 'See a chat’s connected accounts',
   description:
@@ -162,7 +162,7 @@ export const sessionConnectionsCapability = defineCapability({
 });
 
 /** `connectors.list_reviews`: programs' requested changes, for the owner to review. */
-export const reviewsCapability = defineCapability({
+const reviewsCapability = defineCapability({
   id: 'connectors.list_reviews',
   title: 'See requested account changes',
   description:
@@ -200,7 +200,7 @@ export const reviewsCapability = defineCapability({
 });
 
 /** `connectors.list_exclusions`: the agents left out of an account shared with every agent. */
-export const exclusionsCapability = defineCapability({
+const exclusionsCapability = defineCapability({
   id: 'connectors.list_exclusions',
   title: 'See agents left out of a shared account',
   description:

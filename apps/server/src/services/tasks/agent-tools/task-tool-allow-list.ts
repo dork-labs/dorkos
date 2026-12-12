@@ -54,7 +54,7 @@ export interface AllowListWrite {
 }
 
 /** How an agent-set list change was allowed, as its audit row records it. */
-export type AllowListVia = 'narrowing' | 'one_shot' | 'narrow_from_bypass';
+type AllowListVia = 'narrowing' | 'one_shot' | 'narrow_from_bypass';
 
 /** A refusal, in the envelope every task tool answers with. */
 export interface AllowListRefusal {
@@ -84,7 +84,7 @@ export interface AllowListCall {
 }
 
 /** What an agent reads about `allowList`. */
-export const ALLOW_LIST_DESCRIPTION =
+const ALLOW_LIST_DESCRIPTION =
   'Only with `runOnce: true` and `permissionMode: "dontAsk"` on tasks_create: the exact commands ' +
   'its one run may run without asking, each `Bash(/absolute/path/to/program --its --flags)`. No ' +
   'wildcards, no `:*`, no shell characters (; | & $ < >, backticks, quotes), no `..`, and no ' +
@@ -96,7 +96,7 @@ export const ALLOW_LIST_DESCRIPTION =
   '"dontAsk"` to move it to Don’t ask with those commands. Every change is recorded.';
 
 /** What an agent reads about `runOnce`. */
-export const RUN_ONCE_DESCRIPTION =
+const RUN_ONCE_DESCRIPTION =
   'Make this a one-shot task: no cron, it runs once as soon as it is on, then never again. Leave ' +
   '`cron` out. When it is done, remove its commands with tasks_update and `allowList: []`.';
 
@@ -234,6 +234,7 @@ function movesOffBypass(call: AllowListCall, declared: DeclaredModes, mode: stri
  *
  * @param caller - Who is calling.
  * @param owner - The home of the agent the task belongs to, when known.
+ * @internal Exported for testing.
  */
 export function ownChatOwnTask(caller: AgentModeCaller, owner: string | undefined): boolean {
   if (!caller.structural || caller.marked || !caller.agentPath) return false;
@@ -345,7 +346,7 @@ export function auditAllowListAborted(
  * @param write - The settled change.
  * @param caller - Who made it.
  */
-export function writeAllowList(
+function writeAllowList(
   deps: AgentToolDeps,
   task: Task,
   write: AllowListWrite,

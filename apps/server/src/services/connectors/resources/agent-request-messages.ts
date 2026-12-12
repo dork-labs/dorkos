@@ -183,7 +183,7 @@ export function grantedLine(
 }
 
 /** What a granted agent can now do in an app, in words. */
-export function grantedVerb(held: ReadonlySet<string>): string {
+function grantedVerb(held: ReadonlySet<string>): string {
   if (held.has('read') && held.has('write')) return 'read and change things in';
   if (held.has('read')) return 'read';
   if (held.has('write')) return 'change things in';

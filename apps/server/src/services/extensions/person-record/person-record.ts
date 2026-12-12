@@ -24,7 +24,11 @@ import type { PersonRecordApi, PersonRecordReceipt } from '@dorkos/extension-api
 /** The longest content one record takes, in characters. */
 const MAX_PERSON_RECORD_CHARS = 16_000;
 
-/** How many records one person request may make. */
+/**
+ * How many records one person request may make.
+ *
+ * @internal Exported for testing.
+ */
 export const MAX_RECORDS_PER_REQUEST = 16;
 
 /** One person request, as the host opened it. */

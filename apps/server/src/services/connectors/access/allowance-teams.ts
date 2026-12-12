@@ -181,6 +181,7 @@ export async function listAllowanceTeams(
  * `nodes`, `data`), and keeps only those three fields.
  *
  * @param data - The read's data, untrusted.
+ * @internal Exported for testing.
  */
 export function teamsIn(data: unknown): ConnectorAllowanceTeam[] | null {
   const list = firstTeamList(data, 0);

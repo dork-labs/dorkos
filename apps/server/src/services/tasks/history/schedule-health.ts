@@ -36,6 +36,8 @@ export const HEALTHY: TaskHealth = {
  * release, which shipped the fails-twice notice (#3602; floor added by DOR-4127). Runs from
  * before it never raise a card, so an upgrade does not surface weeks-old
  * failures nobody can act on.
+ *
+ * @internal Exported for testing.
  */
 export const STREAKS_COUNTED_FROM = '2026-11-10T17:32:57.000Z';
 

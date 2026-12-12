@@ -95,7 +95,7 @@ export function heldTo<T>(schema: z.ZodType<T>, answer: unknown): T {
 }
 
 /** `connectors.get_review`: one program's request for an account change. */
-export const reviewCapability = defineCapability({
+const reviewCapability = defineCapability({
   id: 'connectors.get_review',
   title: 'See a requested account change',
   description:
@@ -119,7 +119,7 @@ export const reviewCapability = defineCapability({
 });
 
 /** `connectors.get_agent_request_sign_in`: where the sign-in an agent's request started stands. */
-export const agentRequestSignInCapability = defineCapability({
+const agentRequestSignInCapability = defineCapability({
   id: 'connectors.get_agent_request_sign_in',
   title: 'Check the sign-in for an agent’s request',
   description:
@@ -154,7 +154,7 @@ export const agentRequestSignInCapability = defineCapability({
 });
 
 /** `connectors.stop_every_agent_share`: stop sharing one account with every agent. */
-export const stopEveryAgentShareCapability = defineCapability({
+const stopEveryAgentShareCapability = defineCapability({
   id: 'connectors.stop_every_agent_share',
   title: 'Stop sharing an account with every agent',
   description:
@@ -189,7 +189,7 @@ export const stopEveryAgentShareCapability = defineCapability({
 });
 
 /** `connectors.leave_agent_out`: leave one agent out of an account's every-agent share. */
-export const leaveAgentOutCapability = defineCapability({
+const leaveAgentOutCapability = defineCapability({
   id: 'connectors.leave_agent_out',
   title: 'Leave an agent out of a shared account',
   description:
@@ -228,7 +228,7 @@ export const leaveAgentOutCapability = defineCapability({
 });
 
 /** `connectors.list_usage`: the owner's use of connected apps, a page at a time. */
-export const operatorUsageCapability = defineCapability({
+const operatorUsageCapability = defineCapability({
   id: 'connectors.list_usage',
   title: 'See how connected apps were used',
   description:
@@ -278,7 +278,7 @@ function agentRequestsOf(deps: CapabilityDeps) {
 const RequestId = z.string().min(1).describe('The agent’s request.');
 
 /** `connectors.let_agent_back_in`: give one agent an every-agent share again. */
-export const letAgentBackInCapability = defineCapability({
+const letAgentBackInCapability = defineCapability({
   id: 'connectors.let_agent_back_in',
   title: 'Let an agent back into a shared account',
   description:
@@ -347,7 +347,7 @@ function decisionOf({ requestId: _requestId, ...decision }: z.infer<typeof Decis
 }
 
 /** `connectors.answer_agent_request`: answer one agent's request for an app. */
-export const answerAgentRequestCapability = defineCapability({
+const answerAgentRequestCapability = defineCapability({
   id: 'connectors.answer_agent_request',
   title: 'Answer an agent’s request for an app',
   description:
@@ -399,7 +399,7 @@ export const answerAgentRequestCapability = defineCapability({
 });
 
 /** `connectors.start_agent_request_sign_in`: connect an account for one agent's request. */
-export const startAgentRequestSignInCapability = defineCapability({
+const startAgentRequestSignInCapability = defineCapability({
   id: 'connectors.start_agent_request_sign_in',
   title: 'Connect an account for an agent’s request',
   description:

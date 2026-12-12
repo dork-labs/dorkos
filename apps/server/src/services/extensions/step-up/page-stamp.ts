@@ -35,7 +35,7 @@ import { logger } from '../../../lib/logger.js';
 const VERSION = 'v1';
 
 /** What a valid stamp says. */
-export interface PageStamp {
+interface PageStamp {
   /** When the page went out, in ms. */
   loadedAt: number;
   /** The sign-in the page went out under, as a fingerprint; null when signed out. */
@@ -121,6 +121,7 @@ export function pageStampsEnforced(): boolean {
  * session token in it, sorted, hashed. Null when it carries none.
  *
  * @param cookieHeader - The raw `Cookie` header.
+ * @internal Exported for testing.
  */
 export function sessionFingerprint(cookieHeader: string | undefined): string | null {
   if (!cookieHeader) return null;
@@ -170,6 +171,7 @@ export function mintPageStamp(cookieHeader: string | undefined, now: number = Da
  * key but this server's own.
  *
  * @param stamp - The stamp a confirm carried.
+ * @internal Exported for testing.
  */
 export function readPageStamp(stamp: string | string[] | undefined): PageStamp | null {
   const value = first(stamp);

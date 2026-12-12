@@ -138,6 +138,7 @@ export function placesOnlyManifestMove(before: string, after: string): ManifestM
  *
  * @param before - The approved `extension.json`, as text.
  * @param after - The one installed now, as text.
+ * @internal Exported for testing.
  */
 export function manifestOnlyAddsPlaces(before: string, after: string): boolean {
   const move = placesOnlyManifestMove(before, after);

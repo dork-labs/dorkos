@@ -164,10 +164,6 @@ function freeze<T>(value: T): DeepReadonly<T> {
 export function decodeHandoffEnvelope(json: string): HandoffEnvelope {
   return freeze(envelope.parse(JSON.parse(json) as unknown));
 }
-/** Also revalidates callers at the write boundary; JSON roundtrip detaches mutable originals. */
-export function encodeHandoffEnvelope(value: HandoffEnvelope): string {
-  return JSON.stringify(decodeHandoffEnvelope(JSON.stringify(value)));
-}
 /** Existing carry union owns semantics: every true flag and old/current bound survives. */
 export function joinHandoffCurrentCarry(saved: HandoffEnvelope, current: AsideCarry): AsideCarry {
   // The existing join drops []; the runtime treats it as restrictive/unknown.

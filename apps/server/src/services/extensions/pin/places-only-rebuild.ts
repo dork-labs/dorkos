@@ -101,6 +101,7 @@ export interface RebuildCommits {
  * @param line - Line 1, without its `\n`.
  * @param id - The manifest id.
  * @param version - That side's manifest version.
+ * @internal Exported for testing.
  */
 export function bannerCommitOf(line: Buffer, id: string, version: string): string | null {
   if (!DORK_APPS_BUILD_RULE.version.test(version)) return null;

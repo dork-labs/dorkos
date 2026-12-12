@@ -53,6 +53,7 @@ export function roomAudience(
  * @param moved - The cursor that moved: whose it is, and in what thread.
  * @param rooms - Author and membership lookups, read when the frame is sent.
  * @returns A stream predicate that refuses anything it cannot resolve.
+ * @internal Exported for testing.
  */
 export function readCursorAudience(
   moved: ReadCursorMoved,

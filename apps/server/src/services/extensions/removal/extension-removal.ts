@@ -56,7 +56,7 @@ export interface StaleApproval {
 }
 
 /** Why {@link removeExtension} refused. */
-export type RemoveRefusal = 'not_found' | 'core' | 'plugin' | 'dev_link' | 'unexpected_folder';
+type RemoveRefusal = 'not_found' | 'core' | 'plugin' | 'dev_link' | 'unexpected_folder';
 
 /** What {@link removeExtension} answers. */
 export type RemoveResult =

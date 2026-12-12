@@ -92,7 +92,7 @@ import { createTaggedLogger } from '../../lib/logger.js';
 const logger = createTaggedLogger('Tasks');
 
 /** What one sweep did, for the caller to log. */
-export interface InterruptedRunSweep {
+interface InterruptedRunSweep {
   /** Runs marked failed. */
   swept: number;
   /**
@@ -114,6 +114,7 @@ export interface InterruptedRunSweep {
  * @param clock - Sees the computer sleep, so rule 3 counts awake time.
  * @param turns - Answers which runs the run record still owes their ending; never swept.
  * @returns How many runs were ended and how many were left alone.
+ * @internal Exported for testing.
  */
 export function sweepInterruptedRuns(
   store: TaskStore,

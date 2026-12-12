@@ -239,7 +239,7 @@ export const PERSON_ONLY_NOTE =
 export const ConnectionId = z.string().min(1).describe('The connected account’s id.');
 
 /** `connectors.disconnect_impact`: what disconnecting one account would touch. */
-export const disconnectImpactCapability = defineCapability({
+const disconnectImpactCapability = defineCapability({
   id: 'connectors.disconnect_impact',
   title: 'See what disconnecting an account would touch',
   description:
@@ -267,7 +267,7 @@ export const disconnectImpactCapability = defineCapability({
 });
 
 /** `connectors.rename_connection`: give one account a new name. */
-export const renameConnectionCapability = defineCapability({
+const renameConnectionCapability = defineCapability({
   id: 'connectors.rename_connection',
   title: 'Rename a connected account',
   description: 'Give one connected account a new name in DorkOS. Only the owner of this DorkOS.',
@@ -289,7 +289,7 @@ export const renameConnectionCapability = defineCapability({
 });
 
 /** `connectors.remove_connection`: take a disconnected account off the list. */
-export const removeConnectionCapability = defineCapability({
+const removeConnectionCapability = defineCapability({
   id: 'connectors.remove_connection',
   title: 'Remove a disconnected account',
   description:
@@ -318,7 +318,7 @@ export const removeConnectionCapability = defineCapability({
 });
 
 /** `connectors.get_sign_in`: where one sign-in to an app stands. */
-export const signInCapability = defineCapability({
+const signInCapability = defineCapability({
   id: 'connectors.get_sign_in',
   title: 'Check a sign-in to an app',
   description:

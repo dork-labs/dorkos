@@ -73,7 +73,7 @@ import {
 type CheckedCopy = Pick<ExtensionRecord, 'path' | 'sourcePlugin'>;
 
 /** What a places-only update moved between, for its audit line. */
-export interface PlacesOnlyMove {
+interface PlacesOnlyMove {
   /** The approved and new manifest versions. */
   version: { from: string; to: string };
   /** How many places the new manifest adds; none only for a dork-apps rebuild. */
@@ -98,6 +98,7 @@ export interface PlacesOnlyMove {
  * @returns What moved, `false` when more changed, or `null` when either tree
  *   could not be read whole, so the answer is not settled and must not be
  *   remembered.
+ * @internal Exported for testing.
  */
 export async function snapshotsOnlyAddPlaces(
   before: string,
@@ -275,7 +276,11 @@ function carriedDismissals(
   return carried;
 }
 
-/** The fixed audit line a moved pin leaves, whatever app it was. */
+/**
+ * The fixed audit line a moved pin leaves, whatever app it was.
+ *
+ * @internal Exported for testing.
+ */
 export const PIN_MOVED_SUMMARY = 'pin moved by places-only update';
 
 /**

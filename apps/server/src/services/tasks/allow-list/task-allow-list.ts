@@ -34,7 +34,7 @@ import { isSpecificPermissionRule } from '@dorkos/shared/permission-rules';
 import { runsAnotherProgram } from './allow-list-pins.js';
 
 /** The longest entry kept, the same bound as an agent folder's rules. */
-export const MAX_TASK_ALLOW_RULE_LENGTH = 200;
+const MAX_TASK_ALLOW_RULE_LENGTH = 200;
 
 /** The most entries one task's list may hold. */
 export const MAX_TASK_ALLOW_ENTRIES = 20;
@@ -66,6 +66,7 @@ const BASH_RULE = /^Bash\((.+)\)$/;
  * Whether one entry is an exact command, and why not when it isn't.
  *
  * @param entry - One proposed allow-list entry.
+ * @internal Exported for testing.
  */
 export function judgeTaskAllowEntry(
   entry: unknown

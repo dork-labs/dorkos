@@ -57,7 +57,7 @@ export function cancellerOf(context: CapabilityHandlerContext): HoldCanceller {
 }
 
 /** The sentence a refused cancel answers with, by why. */
-export const CANCEL_REFUSALS: Record<Exclude<CancelHoldResult, { ok: true }>['code'], string> = {
+const CANCEL_REFUSALS: Record<Exclude<CancelHoldResult, { ok: true }>['code'], string> = {
   HOLD_NOT_FOUND:
     'No action is waiting under that id. It already ran, was already cancelled, or DorkOS restarted.',
   HOLD_REQUESTER: 'The agent that asked for this action cannot cancel it. Anyone else can.',
