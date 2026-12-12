@@ -3,22 +3,17 @@
  * declared on the capability's `httpErrors`, filled by the mount only from the
  * input the capability's own schema accepted, cleaned and cut.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-
-vi.mock('../../lib/logger.js', () => ({
-  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
-}));
-// The mount is served through the `/api` chain, whose host guard and session
-// gate read the login setting: off, as on a fresh install.
-vi.mock('../../services/core/config-manager.js', () => ({
-  configManager: { get: vi.fn(() => undefined), set: vi.fn() },
-}));
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 import { z } from 'zod';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { initConfigManager } from '../../services/core/config-manager.js';
 import {
   CapabilityToolError,
   defineCapability,
@@ -63,6 +58,14 @@ const domain: CapabilityDomain = { name: 'widgets', capabilities: [widgetAdd] };
 const target = swappableServer();
 
 describe('a declared refusal sentence over the mount', () => {
+  // The `/api` chain reads the login setting: a real config in a throwaway home, as on a fresh install.
+  let home: string;
+  beforeAll(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'refusal-sentences-'));
+    initConfigManager(home);
+  });
+  afterAll(() => fs.rmSync(home, { recursive: true, force: true }));
+
   beforeEach(() => {
     target.mount(honoGroupListener([capabilityGroup(domain)]));
   });
