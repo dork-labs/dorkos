@@ -18,6 +18,7 @@ import { Route as ShellChannelsRouteImport } from './routes/_shell.channels'
 import { Route as ShellConnectionsRouteImport } from './routes/_shell.connections'
 import { Route as ShellFeedbackRequestsRouteImport } from './routes/_shell.feedback-requests'
 import { Route as ShellMarketplaceRouteImport } from './routes/_shell.marketplace'
+import { Route as ShellPublishedPagesRouteImport } from './routes/_shell.published-pages'
 import { Route as ShellSessionRouteImport } from './routes/_shell.session'
 import { Route as ShellTeamRouteImport } from './routes/_shell.team'
 import { Route as ShellThreadsRouteImport } from './routes/_shell.threads'
@@ -72,6 +73,11 @@ const ShellFeedbackRequestsRoute = ShellFeedbackRequestsRouteImport.update({
 const ShellMarketplaceRoute = ShellMarketplaceRouteImport.update({
   id: '/marketplace',
   path: '/marketplace',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellPublishedPagesRoute = ShellPublishedPagesRouteImport.update({
+  id: '/published-pages',
+  path: '/published-pages',
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellSessionRoute = ShellSessionRouteImport.update({
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/connections': typeof ShellConnectionsRoute
   '/feedback-requests': typeof ShellFeedbackRequestsRoute
   '/marketplace': typeof ShellMarketplaceRoute
+  '/published-pages': typeof ShellPublishedPagesRoute
   '/session': typeof ShellSessionRoute
   '/team': typeof ShellTeamRoute
   '/threads': typeof ShellThreadsRoute
@@ -165,6 +172,7 @@ export interface FileRoutesByTo {
   '/connections': typeof ShellConnectionsRoute
   '/feedback-requests': typeof ShellFeedbackRequestsRoute
   '/marketplace': typeof ShellMarketplaceRoute
+  '/published-pages': typeof ShellPublishedPagesRoute
   '/session': typeof ShellSessionRoute
   '/team': typeof ShellTeamRoute
   '/threads': typeof ShellThreadsRoute
@@ -188,6 +196,7 @@ export interface FileRoutesById {
   '/_shell/connections': typeof ShellConnectionsRoute
   '/_shell/feedback-requests': typeof ShellFeedbackRequestsRoute
   '/_shell/marketplace': typeof ShellMarketplaceRoute
+  '/_shell/published-pages': typeof ShellPublishedPagesRoute
   '/_shell/session': typeof ShellSessionRoute
   '/_shell/team': typeof ShellTeamRoute
   '/_shell/threads': typeof ShellThreadsRoute
@@ -212,6 +221,7 @@ export interface FileRouteTypes {
     | '/connections'
     | '/feedback-requests'
     | '/marketplace'
+    | '/published-pages'
     | '/session'
     | '/team'
     | '/threads'
@@ -233,6 +243,7 @@ export interface FileRouteTypes {
     | '/connections'
     | '/feedback-requests'
     | '/marketplace'
+    | '/published-pages'
     | '/session'
     | '/team'
     | '/threads'
@@ -255,6 +266,7 @@ export interface FileRouteTypes {
     | '/_shell/connections'
     | '/_shell/feedback-requests'
     | '/_shell/marketplace'
+    | '/_shell/published-pages'
     | '/_shell/session'
     | '/_shell/team'
     | '/_shell/threads'
@@ -338,6 +350,13 @@ declare module '@tanstack/react-router' {
       path: '/marketplace'
       fullPath: '/marketplace'
       preLoaderRoute: typeof ShellMarketplaceRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/published-pages': {
+      id: '/_shell/published-pages'
+      path: '/published-pages'
+      fullPath: '/published-pages'
+      preLoaderRoute: typeof ShellPublishedPagesRouteImport
       parentRoute: typeof ShellRoute
     }
     '/_shell/session': {
@@ -453,6 +472,7 @@ interface ShellRouteChildren {
   ShellConnectionsRoute: typeof ShellConnectionsRoute
   ShellFeedbackRequestsRoute: typeof ShellFeedbackRequestsRoute
   ShellMarketplaceRoute: typeof ShellMarketplaceRoute
+  ShellPublishedPagesRoute: typeof ShellPublishedPagesRoute
   ShellSessionRoute: typeof ShellSessionRoute
   ShellTeamRoute: typeof ShellTeamRoute
   ShellThreadsRoute: typeof ShellThreadsRoute
@@ -470,6 +490,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellConnectionsRoute: ShellConnectionsRoute,
   ShellFeedbackRequestsRoute: ShellFeedbackRequestsRoute,
   ShellMarketplaceRoute: ShellMarketplaceRoute,
+  ShellPublishedPagesRoute: ShellPublishedPagesRoute,
   ShellSessionRoute: ShellSessionRoute,
   ShellTeamRoute: ShellTeamRoute,
   ShellThreadsRoute: ShellThreadsRoute,

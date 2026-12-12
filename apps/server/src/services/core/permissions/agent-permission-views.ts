@@ -60,7 +60,7 @@ export function setAgentPermissionViews(next: AgentPermissionViews | undefined):
 }
 
 /** The tool code an id no agent has answers with: `404 agent_not_found`. */
-export const UNKNOWN_AGENT_CODE = 'PERMISSIONS_UNKNOWN_AGENT';
+const UNKNOWN_AGENT_CODE = 'PERMISSIONS_UNKNOWN_AGENT';
 
 /** The agent a path names. */
 const AgentIdInput = z.object({
@@ -85,7 +85,7 @@ function wiredViews(): AgentPermissionViews {
 }
 
 /** `permissions.view_agent`: one agent's permissions, where each came from. */
-export const viewAgentPermissionsCapability = defineCapability({
+const viewAgentPermissionsCapability = defineCapability({
   id: 'permissions.view_agent',
   title: 'Read one agent’s permissions',
   description:
@@ -111,7 +111,7 @@ export const viewAgentPermissionsCapability = defineCapability({
 });
 
 /** `permissions.view_agent_level`: the Files & commands level an agent starts at. */
-export const viewAgentLevelCapability = defineCapability({
+const viewAgentLevelCapability = defineCapability({
   id: 'permissions.view_agent_level',
   title: 'Read the level an agent runs at',
   description:
@@ -141,7 +141,7 @@ export const viewAgentLevelCapability = defineCapability({
 const HISTORY_LIST = 'permission-history';
 
 /** `permissions.view_history`: every permission change, newest first, a page at a time. */
-export const viewPermissionHistoryCapability = defineCapability({
+const viewPermissionHistoryCapability = defineCapability({
   id: 'permissions.view_history',
   title: 'Read the permission history',
   description:
@@ -172,7 +172,7 @@ export const viewPermissionHistoryCapability = defineCapability({
 });
 
 /** `permissions.get`: what agents may do by default, and who is set differently. */
-export const viewPermissionsCapability = defineCapability({
+const viewPermissionsCapability = defineCapability({
   id: 'permissions.get',
   title: 'Read what agents may do by default',
   description:

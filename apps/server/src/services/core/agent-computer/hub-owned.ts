@@ -105,6 +105,8 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
  * door they come through. The account is the hub's: the agent gate refuses
  * `/api/cloud/*` (`./agent-gate.ts`), and these are the same reads reached
  * through `POST /api/capabilities/{id}/invoke` or `dorkos call`.
+ *
+ * @internal Exported for testing.
  */
 export const HUB_ACCOUNT_READS: ReadonlySet<string> = new Set([
   'cloud.link_summary',

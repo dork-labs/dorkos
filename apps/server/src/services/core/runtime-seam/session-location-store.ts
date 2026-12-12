@@ -18,7 +18,7 @@ import {
 import { chatIdInUse, readDraftSource, readRegisteredAgent } from './person-draft-settings.js';
 
 /** One saved chat folder. */
-export type SessionLocation = typeof sessionLocations.$inferSelect;
+type SessionLocation = typeof sessionLocations.$inferSelect;
 
 /** Where a person's new chat comes from: a saved folder, or a registered agent. */
 type PersonAllocationSource =
@@ -26,7 +26,7 @@ type PersonAllocationSource =
   | { sourceKind: 'person-agent'; registeredAgentId: string; recordedRegisteredPath: string };
 
 /** What allocating a person's chat did: made one, collided with an id in use, or lost its source. */
-export type PersonAllocation =
+type PersonAllocation =
   { kind: 'created'; sessionId: string } | { kind: 'conflict' } | { kind: 'missing' };
 
 /** The saved folders and person allocations, bound to one database. */

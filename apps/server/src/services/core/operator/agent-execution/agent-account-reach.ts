@@ -10,7 +10,7 @@
 import type { AgentIdentity } from '../../agent-identity/agent-identity-service.js';
 
 /** An account as a card and a record name it. */
-export interface NamedAccount {
+interface NamedAccount {
   id: string;
   label: string;
 }

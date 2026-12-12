@@ -50,7 +50,7 @@ import {
 } from './owner-factors.js';
 
 /** How long a passkey challenge lives. */
-export const PASSKEY_CHALLENGE_TTL_MS = 2 * 60 * 1000;
+const PASSKEY_CHALLENGE_TTL_MS = 2 * 60 * 1000;
 
 /** Most challenges kept at once; the oldest goes first. */
 const MAX_CHALLENGES = 50;
@@ -92,13 +92,15 @@ const challenges = new Map<string, LiveChallenge>();
  * addresses and the live tunnel or managed address. Network addresses are never
  * here: a browser offers passkeys only on a secure page, and plain `http` on a
  * network address is not one.
+ *
+ * @internal Exported for testing.
  */
 export function passkeyOrigins(): string[] {
   return [...new Set([...getStaticLocalOrigins(), ...getTunnelOrigins()])];
 }
 
 /** This computer's own origins, where confirming an action by passkey happens. */
-export function thisComputerPasskeyOrigins(): string[] {
+function thisComputerPasskeyOrigins(): string[] {
   return getStaticLocalOrigins();
 }
 

@@ -77,7 +77,8 @@ const EXPECTED_TOOL_NAMES = [
 
 /**
  * The exact four-hint annotation each tool carried under the phase-1 descriptor
- * tables (`ToolAnnotationPresets`). The migration must regenerate these from
+ * tables (the former `ToolAnnotationPresets` in mcp-tool-metadata.ts, now in git
+ * history). The migration must regenerate these from
  * tier + per-tool overrides without a single hint changing.
  */
 const EXPECTED_ANNOTATIONS: Record<string, ToolAnnotations> = {

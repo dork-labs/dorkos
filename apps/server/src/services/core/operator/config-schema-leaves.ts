@@ -22,11 +22,13 @@ import { UserConfigSchema } from '@dorkos/shared/config-schema';
  * - `unsupported` — the walk could not prove any of the above: a record of
  *   objects, an untyped node, a `$ref`, an `allOf`, a tuple, or a union whose
  *   branches disagree. Never disclosable without teaching the walker first.
+ *
+ * @internal Exported for testing.
  */
 export type SchemaLeafShape = 'scalar' | 'scalar-array' | 'record' | 'unsupported';
 
 /** One classified leaf of a JSON Schema: where it lives, and what it is. */
-export interface SchemaLeaf {
+interface SchemaLeaf {
   /** Dot-path from the schema root; `[]` marks a descent into array elements. */
   path: string;
   /** What the node reduces to. */
@@ -106,6 +108,7 @@ function mergeLeaves(leaves: SchemaLeaf[]): SchemaLeaf[] {
  * @param root - A generated JSON Schema node (the walk never follows `$ref`).
  * @param path - Dot-path of `root`; defaults to the schema root.
  * @returns The classified leaves, in schema order.
+ * @internal Exported for testing.
  */
 export function classifySchemaLeaves(root: unknown, path = ''): SchemaLeaf[] {
   const node = asSchemaNode(root);
@@ -175,6 +178,7 @@ export function classifySchemaLeaves(root: unknown, path = ''): SchemaLeaf[] {
  * this, so the cost is never paid at request time.
  *
  * @returns Classified leaves in schema order.
+ * @internal Exported for testing.
  */
 export function configSchemaLeaves(): SchemaLeaf[] {
   return classifySchemaLeaves(z.toJSONSchema(UserConfigSchema, { target: 'jsonSchema2019-09' }));
@@ -184,6 +188,7 @@ export function configSchemaLeaves(): SchemaLeaf[] {
  * Every leaf dot-path of {@link UserConfigSchema}, in schema order.
  *
  * @returns The {@link configSchemaLeaves} paths, without their shapes.
+ * @internal Exported for testing.
  */
 export function configSchemaLeafPaths(): string[] {
   return configSchemaLeaves().map((leaf) => leaf.path);

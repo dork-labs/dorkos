@@ -15,7 +15,7 @@ import type { ExtensionApprovalAdditions } from '@dorkos/shared/extension-approv
 import { namesThisCopy, type ExtensionApprovals } from '../extension-load-policy.js';
 
 /** The longest a version may be inside a row: the manifest's author wrote it. */
-export const VERSION_MAX_LENGTH = 20;
+const VERSION_MAX_LENGTH = 20;
 
 /** The most hosts or programs one sentence names before "and N more". */
 const NAMED_ITEMS = 3;
@@ -36,7 +36,7 @@ export function cut(text: string, max: number): string {
  *
  * @param version - The manifest version.
  */
-export function cappedVersion(version: string): string {
+function cappedVersion(version: string): string {
   return cut(version, VERSION_MAX_LENGTH);
 }
 
@@ -143,7 +143,7 @@ export function alsoWantsSentence(added: ExtensionApprovalAdditions | null): str
  *
  * @param version - The manifest version.
  */
-export function versionLabel(version: string): string {
+function versionLabel(version: string): string {
   return /^\d/.test(version) ? `v${version}` : version;
 }
 

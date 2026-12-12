@@ -23,7 +23,7 @@
 import type { AgentIdentity } from '../../agent-identity/agent-identity-service.js';
 
 /** A chat's live run, as the run record holds it. */
-export interface LiveRun {
+interface LiveRun {
   /** The Mesh id of the agent it runs for, or `null` when unrecorded. */
   agentId: string | null;
 }

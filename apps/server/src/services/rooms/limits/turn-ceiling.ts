@@ -46,7 +46,7 @@ export function isEntryAuthorExternal(authors: AuthorRegistry, authorId: string)
  * @param owner - The room subsystem's authoritative owner predicate. Its registry method delegates
  *   to `isOwnerRecord`; a platform identity's `linkedOwnerKey` does not affect it.
  */
-export function answersStranger(
+function answersStranger(
   authors: AuthorRegistry,
   entries: readonly Pick<RoomEntry, 'authorId'>[],
   owner: (authorId: string) => boolean

@@ -36,6 +36,8 @@ import { isAgentComputer } from '../server-role/role-checks.js';
  * contract the client (task 1.5) matches on to route the operator into
  * owner-account creation from the tunnel settings flow. Do not change it without
  * updating the client.
+ *
+ * @internal Exported for testing.
  */
 export const AUTH_REQUIRED_FOR_EXPOSURE = 'AUTH_REQUIRED_FOR_EXPOSURE';
 

@@ -22,7 +22,7 @@ import {
 } from '../../capabilities/capability-definition.js';
 
 /** What the default agent's door writes with. */
-export interface DefaultAgentDeps {
+interface DefaultAgentDeps {
   /** Store `name` (trimmed, non-empty) as the default agent, with its audit line. */
   readonly write: (name: string) => void;
 }
@@ -53,7 +53,7 @@ export const DEFAULT_AGENT_TOOL_REFUSALS = {
 } as const;
 
 /** `config.set_default_agent`: set the agent a new chat starts with, by name. */
-export const setDefaultAgentCapability = defineCapability({
+const setDefaultAgentCapability = defineCapability({
   id: 'config.set_default_agent',
   title: 'Set the default agent',
   description:

@@ -300,7 +300,7 @@ async function verifyApiKeyBearer(
 }
 
 /** Why a presented key was refused, for the log only. Never in an answer. */
-export type PresentedKeyRefusal =
+type PresentedKeyRefusal =
   /** Not one bearer key: another scheme, `x-api-key`, a malformed value. */
   | 'not-one-bearer'
   /** More than one `Authorization` header. */
@@ -489,6 +489,8 @@ export async function decideSessionGate(
  * and the fake Cloud's inference stream, called with the fake token
  * (`startup/test-composition/compose-test-cloud.ts`). Mounted only in test
  * mode; anywhere else the path answers `404`.
+ *
+ * @internal Exported for testing.
  */
 export const TEST_SERVICES_WITH_OWN_BEARERS: readonly string[] = [
   '/api/test/mcp-oauth',

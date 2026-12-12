@@ -31,10 +31,10 @@ import { recordFolderAllowApproval, recordFolderAllowRefusal } from './folder-de
  * `connector-events-approvals.ts` resolves its title from
  * {@link describeFolderAllowCapability}.
  */
-export const FOLDER_ALLOWS_CAPABILITY_ID = 'runtime.apply_folder_allows';
+const FOLDER_ALLOWS_CAPABILITY_ID = 'runtime.apply_folder_allows';
 
 /** The card's title, fixed like the hook card's; the summary names the agent. */
-export const FOLDER_ALLOWS_CAPABILITY_TITLE = 'Let an agent run commands without asking';
+const FOLDER_ALLOWS_CAPABILITY_TITLE = 'Let an agent run commands without asking';
 
 /**
  * Describe {@link FOLDER_ALLOWS_CAPABILITY_ID} for an approval card.
@@ -57,7 +57,11 @@ export interface FolderAllowApprovalGateway {
   consume(token: string, binding: ApprovalBinding): ApprovalConsumeResult;
 }
 
-/** Seams the wait loop uses, injectable so tests do not sleep in real time. */
+/**
+ * Seams the wait loop uses, injectable so tests do not sleep in real time.
+ *
+ * @internal Exported for testing.
+ */
 export const _internal = {
   sleep: (ms: number): Promise<void> =>
     new Promise((resolve) => {

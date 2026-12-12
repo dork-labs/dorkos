@@ -130,7 +130,7 @@ export interface RelayRequestServerDeps extends RelayApprovalDeps {
 }
 
 /** Writes a Stop on a chat's run and, later, the runtime's receipt beside it. */
-export interface RelayStopRecord {
+interface RelayStopRecord {
   /** Write the request; returns what to hand back with the receipt. */
   request(sessionId: string): unknown;
   /** Write the receipt beside the request `request` returned. */

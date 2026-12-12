@@ -71,7 +71,11 @@ import {
 } from '../resources/owner-capabilities.js';
 import { CONNECTION_GONE, type ConnectorProblem } from '../resources/owner-refusals.js';
 
-/** What the doors read: the same instances the hand routes held. */
+/**
+ * What the doors read: the same instances the hand routes held.
+ *
+ * @internal Exported for testing.
+ */
 export interface ConnectionAccessDeps {
   /** The owner's reads of the access-change ledger. */
   readonly ledger: AccessChangeReads;
@@ -126,7 +130,7 @@ function refuse(code: keyof typeof CONNECTION_ACCESS_TOOL_REFUSALS & string): ne
 }
 
 /** `connectors.list_owner_access_changes`: what agents took away, a page at a time. */
-export const listAccessChangesCapability = defineCapability({
+const listAccessChangesCapability = defineCapability({
   id: 'connectors.list_owner_access_changes',
   title: 'See what agents took away from connected apps',
   description:
@@ -146,7 +150,7 @@ export const listAccessChangesCapability = defineCapability({
 });
 
 /** `connectors.get_owner_access_change`: one change, with the agent's reason. */
-export const getAccessChangeCapability = defineCapability({
+const getAccessChangeCapability = defineCapability({
   id: 'connectors.get_owner_access_change',
   title: 'See one access change an agent made',
   description:
@@ -168,7 +172,7 @@ export const getAccessChangeCapability = defineCapability({
 });
 
 /** `connectors.get_writes_back`: whether a read-only agent may write back to one app unasked. */
-export const getWritesBackCapability = defineCapability({
+const getWritesBackCapability = defineCapability({
   id: 'connectors.get_writes_back',
   title: 'See whether agents write back to an app without asking',
   description:
@@ -202,7 +206,7 @@ export const getWritesBackCapability = defineCapability({
 });
 
 /** `connectors.list_mini_app_access`: what mini apps wait to read, and every yes. */
-export const listMiniAppAccessCapability = defineCapability({
+const listMiniAppAccessCapability = defineCapability({
   id: 'connectors.list_mini_app_access',
   title: 'See what mini apps may read in connected apps',
   description:
@@ -222,7 +226,7 @@ export const listMiniAppAccessCapability = defineCapability({
 });
 
 /** `connectors.revoke_mini_app_access`: take back one yes a mini app holds. */
-export const revokeMiniAppAccessCapability = defineCapability({
+const revokeMiniAppAccessCapability = defineCapability({
   id: 'connectors.revoke_mini_app_access',
   title: 'Take back a mini app’s access to a connected app',
   description:
@@ -259,7 +263,7 @@ export const revokeMiniAppAccessCapability = defineCapability({
 });
 
 /** `connectors.set_chat_connection`: turn one app on or off for one chat's agent. */
-export const setChatConnectionCapability = defineCapability({
+const setChatConnectionCapability = defineCapability({
   id: 'connectors.set_chat_connection',
   title: 'Turn one app on or off for one chat',
   description:

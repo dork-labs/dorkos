@@ -214,6 +214,9 @@ export const PageUpdateInputSchema = z
   })
   .strict();
 
+/** `page.update`'s input. */
+export type PageUpdateInput = z.infer<typeof PageUpdateInputSchema>;
+
 /** `page.update`'s answer; `shown` says whether viewers now see the new version. */
 export const PageUpdateOutputSchema = z.object({
   page: PageRowSchema,
@@ -221,6 +224,9 @@ export const PageUpdateOutputSchema = z.object({
   shown: z.boolean(),
   versionsDeleted: z.array(z.number().int().min(1)),
 });
+
+/** `page.update`'s answer. */
+export type PageUpdateOutput = z.infer<typeof PageUpdateOutputSchema>;
 
 /** `page.list`: one page of the owner's pages. */
 export const PageListInputSchema = PageQuerySchema;
@@ -230,6 +236,9 @@ export const PageListOutputSchema = z.object({
   items: z.array(PageRowSchema),
   nextCursor: nextCursorOutput,
 });
+
+/** One page of the owner's pages. */
+export type PageListPage = z.infer<typeof PageListOutputSchema>;
 
 /** `page.get` and `page.take_down`: one page. */
 export const PageIdInputSchema = z.object({ pageId: PageIdSchema }).strict();

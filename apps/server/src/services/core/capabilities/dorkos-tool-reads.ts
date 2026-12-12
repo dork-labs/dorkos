@@ -32,6 +32,7 @@ import { COMPUTER_READS } from './declarations/computer-reads.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
 import { MESH_READS } from './declarations/mesh-reads.js';
 import { PAGE_READS } from './declarations/page-reads.js';
+import { PERSON_TOOL_READS } from './declarations/person-tool-reads.js';
 import { TEMPLATE_READS } from './declarations/template-reads.js';
 import { anySecuritySummary } from './declarations/security-summary-reads.js';
 
@@ -315,6 +316,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   ...CONNECTOR_OWNER_DOOR_READS,
   ...PAGE_READS,
   ...MESH_READS,
+  ...PERSON_TOOL_READS,
   ...TEMPLATE_READS,
   // The person's extension doors (DOR-4978): agents are refused; extension records only.
   'extensions.dismiss_approval': 'local',
@@ -561,18 +563,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workspaces.read_ports': 'local',
   // The default agent (DOR-4978): the name the caller sent.
   'config.set_default_agent': 'local',
-  // The file browser (DOR-4978): a file's text can come from anywhere.
-  'files.read_text': 'outside',
   // A project's agent-file status (DOR-4978): file, skill and package names from its folder.
   'harness.status': 'outside',
-  'files.save': 'local',
-  'files.create': 'local',
-  'files.delete': 'local',
-  'files.rename': 'local',
-  'files.reveal': 'local',
-  // The file lists (DOR-4978): names are labels, as folder names are.
-  'files.list': 'local',
-  'files.list_tree': 'local',
   ping: 'local',
   get_server_info: 'local',
   get_session_count: 'local',
