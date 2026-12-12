@@ -184,7 +184,9 @@ describe('who declares a bar, and who mints its proof', () => {
         if (statSync(file).isDirectory()) walk(file);
         else if (
           /\.ts$/.test(name) &&
-          /accountDecisionPassed\(|personBarPassed\(/.test(readFileSync(file, 'utf8'))
+          /accountDecisionPassed\(|personBarPassed\(|thisComputerPassed\(/.test(
+            readFileSync(file, 'utf8')
+          )
         ) {
           minters.push(path.relative(src, file));
         }
@@ -193,6 +195,7 @@ describe('who declares a bar, and who mints its proof', () => {
     walk(src);
     expect(minters.sort()).toEqual([
       'routes/capability-dispatch.ts',
+      'routes/capability-person-bars.ts',
       'services/core/capabilities/context/owner-authority.ts',
     ]);
   });

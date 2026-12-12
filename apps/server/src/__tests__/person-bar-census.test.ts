@@ -61,8 +61,6 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   'routes/extensions-approval.ts': ['refusedNotAPerson'],
   'routes/extensions.ts': ['refusedNotAPerson'],
   'routes/extensions-trusted-sources.ts': ['refusedNotAPerson'],
-  // The person's view of the load gate's waiting line, reads included (DOR-4209).
-  'routes/system-load-gate.ts': ['refusedNotAPerson'],
   'routes/extensions-person-bar.ts': ['assessPerson'],
   // The person bar itself, run by the hand routes and the mount (DOR-4978).
   'lib/http/person-bar.ts': ['requireOperatorCookieUnderLogin', 'trustedCaller'],
@@ -98,7 +96,10 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
     "audience: 'person'",
     'clearsAgentBar',
   ],
-  'routes/capability-dispatch.ts': ['frontDoorRefusal(facts)', 'assessPerson(facts'],
+  'routes/capability-dispatch.ts': ['frontDoorRefusal(facts)', 'personBarCheck(http)'],
+  // The mount's `person` and `this-computer` bars, each the person bar first (DOR-4978).
+  'routes/capability-person-bars.ts': ['assessPerson', 'assessThisComputer'],
+  'lib/http/this-computer-bar.ts': ['assessPerson(facts, copy)'],
   // A person's Heartbeat page and persona move are person-only capabilities (DOR-4978); the
   // page shows held words only to the owner, a request fact the dispatcher works out.
   'services/heartbeats/measures/page-capability.ts': ["audience: 'person'", 'accountOwner'],

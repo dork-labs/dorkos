@@ -23,7 +23,8 @@
  * - a confirm-first hold with no condition: it waits for the owner's password
  *   at this computer, which a key never gives;
  * - the person bar, run as the mount runs it (`assessPerson`, on the
- *   capability's own method): with login off and an owner present it lets a
+ *   capability's own method; behind `this-computer` the place after it, which
+ *   this computer's request meets): with login off and an owner present it lets a
  *   key through on a read (GET or HEAD) only, and asks a write for the owner's
  *   signed-in session, which a key is not;
  * - past the person bar, the handler: each such capability is invoked through
@@ -56,6 +57,9 @@ import { noopLogger } from '@dorkos/shared/logger';
 import type { PreparedStartOwner } from '../../../../conversations/chat-messages/spin-off/prepared-start-owner.js';
 import type { RequestFacts } from '../../../../../http/request-facts.js';
 import { assessPerson } from '../../../../../lib/http/person-bar.js';
+import { assessThisComputer } from '../../../../../lib/http/this-computer-bar.js';
+import { runsPersonBar } from '@dorkos/shared/capabilities';
+import { thisComputerSwitches } from '../../../runtime-doors/this-computer-switches.js';
 import { configManager, initConfigManager } from '../../../config-manager.js';
 import { initAuth } from '../../index.js';
 import {
@@ -69,6 +73,7 @@ import { assertCallerProofs } from '../../../capabilities/trusted-caller.js';
 import {
   callerBarContext,
   personBarPassed,
+  thisComputerPassed,
 } from '../../../capabilities/context/owner-authority.js';
 import { composeCapabilityRegistryForDocs } from '../../../self-description/dorkos-registry.js';
 import { extensionPersonDomain } from '../../../../extensions/http-capabilities/extension-person-capabilities.js';
@@ -88,6 +93,17 @@ const BARRED_DOMAINS = [
   spaceComputersDomain,
   telemetryDestinationDomain,
   publishingDomain,
+  // A person's switches at this computer (DOR-4978), over an empty line.
+  {
+    name: 'system',
+    capabilities: thisComputerSwitches(() => ({
+      loadGateLine: () => ({ jobs: [] }),
+      actOnLoadGateJob: () => ({ result: 'not-found' }),
+      shellCheck: () => ({ down: false, full: false, canContinue: false, continuing: false }),
+      continueWithoutShellCheck: () => false,
+      recordSwitch: () => undefined,
+    })),
+  },
 ];
 
 const SNAPSHOT = new URL('./carried-over-reach.snapshot.json', import.meta.url);
@@ -184,11 +200,14 @@ async function verdictOf(
     }
     return 'reached';
   }
-  if (http.callerBar !== 'person') return 'reached';
-  if (assessPerson(keyFacts(http.method), http.personCopy!) !== null) return 'person-bar';
+  if (!runsPersonBar(http.callerBar)) return 'reached';
+  // `this-computer` is the person bar, then the place: the key's request is from this computer.
+  const here = http.callerBar === 'this-computer';
+  const assess = here ? assessThisComputer : assessPerson;
+  if (assess(keyFacts(http.method), http.personCopy!) !== null) return 'person-bar';
   try {
     await barred.invoke(capability.id, SAMPLES[capability.id] ?? {}, {
-      personBar: personBarPassed('program'),
+      personBar: here ? thisComputerPassed('program') : personBarPassed('program'),
     });
   } catch (error) {
     return refusesTheCaller(error) ? 'handler' : 'reached';
@@ -265,7 +284,7 @@ describe('what a carried-over program can reach (Security t2d, condition a)', ()
     const barredIds = (domains: readonly { capabilities: readonly CapabilityDefinition[] }[]) =>
       domains
         .flatMap((d) => d.capabilities)
-        .filter((c) => c.surfaces.http?.callerBar === 'person')
+        .filter((c) => runsPersonBar(c.surfaces.http?.callerBar))
         .map((c) => c.id)
         .sort();
     expect(barredIds([{ capabilities: all }])).toEqual(barredIds(BARRED_DOMAINS));

@@ -55,7 +55,6 @@ export const RUNTIME_ALLOWED = [
   'src/routes/runtimes-account-eligibility.ts',
   'src/routes/runtimes.ts',
   'src/routes/sessions.ts',
-  'src/routes/system-shell-check.ts',
   'src/routes/task-approval-rules.ts',
 ];
 

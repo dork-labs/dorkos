@@ -1,25 +1,40 @@
 /**
  * `/api/system/load-gate` (DOR-4209): only a person at this computer sees the
  * line of waiting heavy jobs or changes it, and each change is recorded.
- * Driven through the real `/api` chain, over a real load gate on a temp folder
- * with the machine held busy, so every job waits.
+ * Served by the capability mount behind the `this-computer` bar (DOR-4978,
+ * `this-computer-switches.ts`), over a real load gate on a temp folder with
+ * the machine held busy, so every job waits.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Hono } from 'hono';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import type { LoadGateSettings } from '@dorkos/shared/config-schema';
-import type { ApiEnv } from '../../http/api-chain.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { createLoadGate, type LoadGate } from '../../services/core/load-gate/load-gate.js';
 import { fixedLoadSource } from '../../services/core/load-gate/load-source.js';
 import { TicketQueue } from '../../services/core/load-gate/ticket-queue.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
-import { mountLoadGateRoutes } from '../system-load-gate.js';
+import { thisComputerSwitches } from '../../services/core/runtime-doors/this-computer-switches.js';
+import { loadGateForPerson } from '../../services/core/load-gate/person-actions.js';
+
+/** The switches as the mount serves them, over this test's gate and audit trail. */
+const switchesGroup = () =>
+  capabilityGroup({
+    name: 'system',
+    capabilities: thisComputerSwitches(() => ({
+      ...loadGateForPerson(() => gate),
+      recordSwitch: audit,
+      shellCheck: () => {
+        throw new Error('The shell check is not part of this test.');
+      },
+      continueWithoutShellCheck: () => false,
+    })),
+  });
 
 const SETTINGS: LoadGateSettings = {
   enabled: true,
@@ -66,9 +81,7 @@ beforeEach(async () => {
     sleep: sleepUntilStopped,
     log: () => {},
   });
-  const router = new Hono<ApiEnv>();
-  mountLoadGateRoutes(router, { gate: () => gate, audit });
-  target.mount(honoGroupListener({ path: '/api/system', routes: router }));
+  target.mount(honoGroupListener(switchesGroup()));
   // Swallowed: each wait rejects once the test stops it.
   gate
     .waitForSlot(
@@ -191,18 +204,14 @@ describe('who can reach the line at all', () => {
       .sort();
   }
 
-  it('is read and changed only by the gate itself and the person’s routes: no agent tool', () => {
-    expect(callers().filter((file) => !file.startsWith('services/core/load-gate/'))).toEqual([
-      'routes/system-load-gate.ts',
-    ]);
+  it('is read and changed only by the gate itself and the person’s doors: no agent tool', () => {
+    expect(callers().filter((file) => !file.startsWith('services/core/load-gate/'))).toEqual([]);
   });
 });
 
 /** Mounts the routes behind a listener that marks every request as coming through the tunnel. */
 function mountOverTunnel(options: Parameters<typeof honoGroupListener>[1] = {}): void {
-  const router = new Hono<ApiEnv>();
-  mountLoadGateRoutes(router, { gate: () => gate, audit });
-  const listener = honoGroupListener({ path: '/api/system', routes: router }, options);
+  const listener = honoGroupListener(switchesGroup(), options);
   target.mount((incoming, response) => {
     // The real mark the tunnel puts on a request from a phone or another computer.
     markIngress(incoming, 'managed');
@@ -235,7 +244,7 @@ async function expectEveryRouteRefused(
 }
 
 describe('anyone but a person at this computer', () => {
-  it('refuses an agent on every route, at the route’s own person check', async () => {
+  it('refuses an agent on every route, at the bar’s person check', async () => {
     await expectEveryRouteRefused(403, 'person_only', { 'x-dorkos-agent': 'agent-a' });
   });
 
@@ -252,18 +261,17 @@ describe('anyone but a person at this computer', () => {
     await expectEveryRouteRefused(401, undefined);
   });
 
-  it('refuses a signed-in person on another device, at the route’s own this-computer check', async () => {
+  it('refuses a signed-in person on another device, at the bar’s this-computer check', async () => {
     // Mounted ahead of the chain's sign-in gate, with a signed-in person set, so only
-    // the route's own checks stand between the tunnel and the line.
+    // the bar stands between the tunnel and the line.
     mountOverTunnel({
       beforeBodyParsing: (app) => {
         app.use(async (c, next) => {
           c.set('user', { userId: 'user_owner', credential: 'cookie' });
           await next();
         });
-        const router = new Hono<ApiEnv>();
-        mountLoadGateRoutes(router, { gate: () => gate, audit });
-        app.route('/api/system', router);
+        const { routes } = switchesGroup();
+        app.route('/', routes);
       },
     });
     await expectEveryRouteRefused(403, 'operator_only');

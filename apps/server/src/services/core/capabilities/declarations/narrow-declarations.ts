@@ -5,6 +5,7 @@
  *
  * @module services/core/capabilities/declarations/narrow-declarations
  */
+import { runsPersonBar } from '@dorkos/shared/capabilities';
 import { assertRaisedHintsOnly } from './annotation-hints.js';
 import type { CapabilityDefinition, CapabilityNetworkMode } from '../capability-definition.js';
 import type { ConfirmFirstBar } from './confirm-first.js';
@@ -211,7 +212,7 @@ export function assertNarrowDeclarations(
  * no pass with the hold (`routes/capability-confirm-first.ts`). Never with the
  * `account-owner` hold, which runs its own owner bar in its own words. Each
  * bar names its own fixed words: `account-decision` its `owner_only`
- * sentence, `person` its copy; neither takes the other's.
+ * sentence, `person` and `this-computer` their person copy; neither kind takes the other's.
  *
  * @param capability - The capability being composed.
  * @throws Naming what the declaration may not have.
@@ -228,7 +229,7 @@ function assertCallerBar(
   if (http?.ownerOnly !== undefined && bar !== 'account-decision') {
     fail('names an owner sentence but not the account-decision bar');
   }
-  if (http?.personCopy !== undefined && bar !== 'person') {
+  if (http?.personCopy !== undefined && !runsPersonBar(bar)) {
     fail('names person bar copy but not the person bar');
   }
   if (bar === undefined) return;
@@ -238,8 +239,8 @@ function assertCallerBar(
   if (bar === 'account-decision' && http!.ownerOnly === undefined) {
     fail('has the account-decision bar, so it names its own sentence');
   }
-  if (bar === 'person' && http!.personCopy === undefined) {
-    fail('has the person bar, so it names its own copy');
+  if (runsPersonBar(bar) && http!.personCopy === undefined) {
+    fail(`has the ${bar} bar, so it names its own copy`);
   }
   if (surfaces.mcp !== undefined) fail('has a caller bar, so it has no MCP surface');
   // A hand route behind its bar that answered the network keeps doing so (Security

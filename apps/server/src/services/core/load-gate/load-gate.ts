@@ -440,7 +440,7 @@ export function createLoadGate(options: LoadGateOptions): LoadGate {
       if (result === 'slot') return heldSlot(ticket, 'ran', waitedMs, settings);
       if (result !== 'let-through') return null;
       // Not "by a person": any program running as this user can write the mark. The route a
-      // person uses (`routes/system-load-gate.ts`) is where who did it gets recorded.
+      // person uses (`runtime-doors/this-computer-switches.ts`) is where who did it gets recorded.
       log(`[LoadGate] ${jobPhrase(ticket.job)} was let through`);
       return heldSlot(ticket, 'let-through', waitedMs, settings);
     },
