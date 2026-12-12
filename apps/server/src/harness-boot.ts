@@ -39,6 +39,8 @@ import { wireMemberDirectory } from './startup/member-directory.js';
 import { wireComputerOwner } from './startup/steps/computer-owner.js';
 import { wireAgentFacts } from './startup/agent-facts.js';
 import { initConfigManager } from './services/core/config-manager.js';
+import { personSessionRequired } from './services/core/auth/gate-policy.js';
+import { getOrCreateInstanceId } from './lib/instance-id.js';
 import { initAgentIdentityService } from './services/core/agent-identity/index.js';
 import { wireProcessTokenPort } from './startup/steps/work-graph.js';
 import { composeDorkOsCapabilityRegistry } from './services/core/self-description/dorkos-registry.js';
@@ -295,6 +297,16 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
     logger,
     roomDeps: { rooms: rooms.service },
   });
+  // The account-decision bar's policy, as boot hands it to the doors (`core-routes.ts`):
+  // the document metrics (`debug.doc_channel_metrics`) declare that bar, and the mount
+  // refuses to compose a barred capability without it (DOR-4978).
+  const installationId = await getOrCreateInstanceId(dorkHome);
+  const capabilityPorts = {
+    accountDecision: {
+      resolveOwner: () => ({ kind: 'local_install', installationId }) as const,
+      loginEnabled: personSessionRequired,
+    },
+  };
 
   // **The test-control routes, mounted by handing them their deps.**
   // `env.ts` validates the environment ONCE at module load, so a gate on
@@ -320,6 +332,7 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
           turns: { handOver: (input) => handOverTurn(input), port: turnPort },
         },
         capabilities,
+        capabilityPorts,
         onboarding: { meshCore: () => mesh },
         testControl: { meshCore: () => mesh },
       })
