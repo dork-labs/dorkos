@@ -59,6 +59,8 @@ const START_TIME_TOLERANCE_SECONDS = 2;
  * How long one pid's start time is reused: just under the gate's 5-second poll,
  * so a poll costs at most one `ps` per pid, and a pid that dies and is reused is
  * read afresh by the next poll.
+ *
+ * @internal Exported for testing.
  */
 export const START_TIME_CACHE_MS = 4_000;
 
@@ -69,6 +71,8 @@ export const START_TIME_CACHE_MS = 4_000;
  * DorkOS process a machine plausibly runs. Past it, a pid's start time is
  * unknown for now: the owner counts as alive, nothing is reclaimed on that
  * check, and the next window asks again.
+ *
+ * @internal Exported for testing.
  */
 export const MAX_PS_PER_WINDOW = 16;
 
@@ -95,6 +99,7 @@ const LSTART = /^[A-Z][a-z]{2} ([A-Z][a-z]{2}) (\d{1,2}) (\d{2}):(\d{2}):(\d{2})
  *
  * @param raw - What `ps` printed.
  * @returns Whole seconds since the epoch, or `null` when it is not that format.
+ * @internal Exported for testing.
  */
 export function parseUtcLstart(raw: string): number | null {
   const match = LSTART.exec(raw.trim().replace(/\s+/g, ' '));
@@ -134,7 +139,7 @@ function psStartedAt(pid: number): number | null {
 }
 
 /** What a probe is built from, each replaceable in tests. */
-export interface HolderProbeOptions {
+interface HolderProbeOptions {
   /** Reads one pid's start time; defaults to `ps`. Its answers are cached. */
   lookupStartedAt?: (pid: number) => number | null;
   /** Whether a pid exists; defaults to signal 0. */
@@ -159,6 +164,7 @@ function signalZero(pid: number): boolean {
  * A probe that keeps each pid's start time for {@link START_TIME_CACHE_MS}.
  *
  * @param options - The lookups and clock to use.
+ * @internal Exported for testing.
  */
 export function createHolderProbe(options: HolderProbeOptions = {}): HolderProbe {
   const lookup = options.lookupStartedAt ?? psStartedAt;

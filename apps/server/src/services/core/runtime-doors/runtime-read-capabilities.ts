@@ -138,7 +138,7 @@ const PERSON_ONLY_NOTE =
   'a person’s own runtime settings screen; agents read account usage with accounts_usage';
 
 /** `runtimes.account_usage`: how much of each of a runtime's accounts is used. */
-export const accountUsageCapability = defineCapability({
+const accountUsageCapability = defineCapability({
   id: 'runtimes.account_usage',
   title: 'Read account usage',
   description:
@@ -172,7 +172,7 @@ export const accountUsageCapability = defineCapability({
 });
 
 /** `runtimes.found_accounts`: the Claude account folders found on this computer. */
-export const foundAccountsCapability = defineCapability({
+const foundAccountsCapability = defineCapability({
   id: 'runtimes.found_accounts',
   title: 'List the Claude account folders found on this computer',
   description:
@@ -193,7 +193,7 @@ export const foundAccountsCapability = defineCapability({
 });
 
 /** `runtimes.account_eligibility`: which Claude accounts may work in a folder's project. */
-export const accountEligibilityCapability = defineCapability({
+const accountEligibilityCapability = defineCapability({
   id: 'runtimes.account_eligibility',
   title: 'Read which Claude accounts may work in a project',
   description:
@@ -228,7 +228,7 @@ export const accountEligibilityCapability = defineCapability({
 });
 
 /** `runtimes.key_status`: whether a runtime's own key is saved. */
-export const runtimeKeyStatusCapability = defineCapability({
+const runtimeKeyStatusCapability = defineCapability({
   id: 'runtimes.key_status',
   title: 'Read whether a runtime’s key is saved',
   description:
@@ -250,7 +250,7 @@ export const runtimeKeyStatusCapability = defineCapability({
 });
 
 /** `runtimes.opencode_key_setup`: what the OpenCode "your own key" form shows when reopened. */
-export const openCodeKeySetupCapability = defineCapability({
+const openCodeKeySetupCapability = defineCapability({
   id: 'runtimes.opencode_key_setup',
   title: 'Read the OpenCode key setup',
   description:
@@ -271,7 +271,7 @@ export const openCodeKeySetupCapability = defineCapability({
 });
 
 /** `runtimes.doe_model_setup`: the saved DorkOS model setup. */
-export const doeModelSetupCapability = defineCapability({
+const doeModelSetupCapability = defineCapability({
   id: 'runtimes.doe_model_setup',
   title: 'Read the DorkOS model setup',
   description:

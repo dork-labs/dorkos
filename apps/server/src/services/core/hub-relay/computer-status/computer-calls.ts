@@ -24,10 +24,18 @@ import {
   AGENT_COMPUTER_MAX_INFLIGHT_CALLS,
 } from '@dorkos/shared/wire/limits';
 
-/** Most protocol refusals one computer may draw in one window before its connection closes. */
+/**
+ * Most protocol refusals one computer may draw in one window before its connection closes.
+ *
+ * @internal Exported for testing.
+ */
 export const HOME_MAX_REFUSALS = 32;
 
-/** The window {@link HOME_MAX_REFUSALS} is counted over. */
+/**
+ * The window {@link HOME_MAX_REFUSALS} is counted over.
+ *
+ * @internal Exported for testing.
+ */
 export const HOME_REFUSAL_WINDOW_MS = 60_000;
 
 interface RunningCall {

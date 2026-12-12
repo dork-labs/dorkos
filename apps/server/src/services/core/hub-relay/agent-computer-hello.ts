@@ -73,6 +73,11 @@ import {
   type HomeComputers,
 } from './computer-status/home-computers.js';
 
+/**
+ * The refusal limits, for the agent computer tests that pass them.
+ *
+ * @internal Exported for testing.
+ */
 export { HOME_MAX_REFUSALS, HOME_REFUSAL_WINDOW_MS } from './computer-status/computer-calls.js';
 
 /** A call past `AGENT_COMPUTER_MAX_INFLIGHT_CALLS` for this computer, on any of its connections. */

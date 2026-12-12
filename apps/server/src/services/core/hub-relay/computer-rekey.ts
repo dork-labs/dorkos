@@ -36,7 +36,11 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { rekeyTranscript, type RekeyRequest } from '@dorkos/shared/wire/rekey';
 import { readLinkedComputersChecked, rekeyLinkedComputer } from './computer-store.js';
 
-/** How long a challenge works. */
+/**
+ * How long a challenge works.
+ *
+ * @internal Exported for testing.
+ */
 export const REKEY_CHALLENGE_TTL_MS = 60_000;
 
 /** Bytes of a challenge: a 6-byte expiry (seconds), 10 random bytes, 16 bytes of MAC. */
@@ -48,10 +52,16 @@ const MAC_BYTES = 16;
  * Most spent challenges remembered. Past it a new try is turned away as
  * "busy, try again" (503), never as a refused re-key, so a book filled on
  * purpose delays computers rather than making them give up.
+ *
+ * @internal Exported for testing.
  */
 export const REKEY_SPENT_MAX = 10_000;
 
-/** A hub's re-key challenges: minted with no state, spent once each. */
+/**
+ * A hub's re-key challenges: minted with no state, spent once each.
+ *
+ * @internal Exported for testing.
+ */
 export class RekeyChallengeBook {
   private readonly key = randomBytes(32);
   /** Spent challenges, until they would have expired anyway. */
@@ -115,7 +125,7 @@ export class RekeyChallengeBook {
 }
 
 /** The live hub's challenges. */
-export const hubRekeyChallenges = new RekeyChallengeBook();
+const hubRekeyChallenges = new RekeyChallengeBook();
 
 /** What a re-key answer reads and writes, injectable for tests. */
 export interface RekeyDeps {

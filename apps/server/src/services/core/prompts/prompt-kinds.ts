@@ -24,13 +24,13 @@
  */
 
 /** Which part of the server decides a kind. */
-export type PromptKindEngine = 'capability';
+type PromptKindEngine = 'capability';
 
 /** What a kind answers when nothing changes it. */
 export type PromptDecision = 'ask' | 'allow' | 'refuse';
 
 /** Where in Settings a person finds a kind. */
-export interface PromptKindSettingsHome {
+interface PromptKindSettingsHome {
   /** The settings page. */
   readonly page: 'permissions';
   /** The group on that page. */
@@ -38,7 +38,7 @@ export interface PromptKindSettingsHome {
 }
 
 /** The person's switch that changes a kind's answer: a config key, or a field on one app's row. */
-export type PromptKindSwitch =
+type PromptKindSwitch =
   | {
       /** A key in the person's config. Must be an operator-only config path. */
       readonly store: 'config';
@@ -73,7 +73,7 @@ interface PromptKindBase {
 }
 
 /** A kind a person may change, with the switch that changes it. */
-export interface SwitchablePromptKind extends PromptKindBase {
+interface SwitchablePromptKind extends PromptKindBase {
   /** Not a floor. */
   readonly floor: false;
   /** The person's switch. */
@@ -81,7 +81,7 @@ export interface SwitchablePromptKind extends PromptKindBase {
 }
 
 /** A kind that always asks: no setting may lower it, so it names no switch. */
-export interface FloorPromptKind extends PromptKindBase {
+interface FloorPromptKind extends PromptKindBase {
   /** A floor. */
   readonly floor: true;
   /** Never present on a floor. */
@@ -118,13 +118,18 @@ export const PROMPT_KINDS = {
 /** The key of one prompt kind. */
 export type PromptKindKey = keyof typeof PROMPT_KINDS;
 
-/** Every prompt kind's key, in registry order. */
+/**
+ * Every prompt kind's key, in registry order.
+ *
+ * @internal Exported for testing.
+ */
 export const PROMPT_KIND_KEYS = Object.keys(PROMPT_KINDS) as PromptKindKey[];
 
 /**
  * One prompt kind, by key.
  *
  * @param key - The kind's key.
+ * @internal Exported for testing.
  */
 export function promptKind(key: PromptKindKey): PromptKind {
   return PROMPT_KINDS[key];

@@ -24,7 +24,11 @@ import type { DorkOsEventType } from '@dorkos/shared/dorkos-events';
 import { operatorAudience } from '../../../notifications/notification-entitlement.js';
 import type { BroadcastAudience } from '../../event-fan-out.js';
 
-/** What a settings write reports — the shape `ConfigManager.onChange` hands out. */
+/**
+ * What a settings write reports — the shape `ConfigManager.onChange` hands out.
+ *
+ * @internal Exported for testing.
+ */
 export interface ConfigChange {
   /** Top-level sections this write touched. */
   sections: readonly string[];
@@ -57,19 +61,31 @@ function isNavigationOnlyWrite(paths: readonly string[]): boolean {
   );
 }
 
-/** The narrow slice of `MeshCore` this wiring needs. */
+/**
+ * The narrow slice of `MeshCore` this wiring needs.
+ *
+ * @internal Exported for testing.
+ */
 export interface AgentsChangedSource {
   /** Subscribe to committed agent identity writes. */
   onAgentsChanged(callback: (change: AgentIdentityChange) => void): void;
 }
 
-/** The narrow slice of `ConfigManager` this wiring needs. */
+/**
+ * The narrow slice of `ConfigManager` this wiring needs.
+ *
+ * @internal Exported for testing.
+ */
 export interface ConfigChangeSource {
   /** Subscribe to settings writes. Returns an unsubscribe. */
   onChange(listener: (change: ConfigChange) => void): () => void;
 }
 
-/** The narrow slice of `RemoteConnectionStore` this wiring needs. */
+/**
+ * The narrow slice of `RemoteConnectionStore` this wiring needs.
+ *
+ * @internal Exported for testing.
+ */
 export interface CommunityConnectionsSource {
   /**
    * Subscribe to committed connection-list writes, one call per write with
@@ -80,7 +96,7 @@ export interface CommunityConnectionsSource {
 }
 
 /** What one connection change says about where it points: enough to tell the official space. */
-export interface CommunityConnectionChangeView {
+interface CommunityConnectionChangeView {
   /** The local owner whose list changed. */
   ownerKey: string;
   /** The origin the connection is pinned to. */
@@ -135,7 +151,7 @@ export interface LiveChangeBroadcastDeps {
  * for being there. A server-side subscriber that wants the path takes it from
  * `MeshCore.onAgentsChanged` directly, where it still is.
  */
-export interface AgentsChangedEvent {
+interface AgentsChangedEvent {
   /** What happened to the agent. */
   kind: AgentIdentityChange['kind'];
   /** The agent's ULID. */
@@ -149,7 +165,7 @@ export interface AgentsChangedEvent {
 }
 
 /** What `config_changed` puts on the wire: section names and a stamp, never a value. */
-export interface ConfigChangedEvent {
+interface ConfigChangedEvent {
   /** Top-level sections the write touched. */
   sections: readonly string[];
   /** When the write committed. */
@@ -168,7 +184,7 @@ export interface ConfigChangedEvent {
  * the owner it is signed in as, and learns only its own state. A window whose
  * owner nothing happened to re-reads an unchanged list.
  */
-export interface CommunityConnectionsChangedEvent {
+interface CommunityConnectionsChangedEvent {
   /** When the change committed. */
   changedAt: string;
 }
@@ -270,7 +286,7 @@ export function wireLiveChangeBroadcasts(deps: LiveChangeBroadcastDeps): void {
  * is what keeps the chat card, the room card and the Connections page's Needs you strip in
  * step across windows: answering in one retires the card in the others.
  */
-export interface ConnectorAgentRequestsChangedEvent {
+interface ConnectorAgentRequestsChangedEvent {
   /** When the change committed. */
   changedAt: string;
 }
@@ -300,7 +316,7 @@ export function connectorAgentRequestsChangedAnnouncer(
  * What `local_browser_changed` puts on the wire: a stamp, never the site, the
  * agent or the folder. Each window re-reads the state, which only a person gets.
  */
-export interface LocalBrowserChangedEvent {
+interface LocalBrowserChangedEvent {
   /** When the change happened. */
   changedAt: string;
 }
@@ -337,7 +353,7 @@ export interface CapabilitiesChangeSource {
  * version and nothing else. Each reader re-fetches what it shows (the
  * permissions page, the catalog) rather than trusting a payload to describe it.
  */
-export interface CapabilitiesChangedEvent {
+interface CapabilitiesChangedEvent {
   /** The registry's surface version after the change; it only ever grows. */
   version: number;
 }

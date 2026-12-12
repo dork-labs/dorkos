@@ -366,6 +366,7 @@ function classifyWords(words: Words, overrides: HeavyCommandOverrides): string |
  *
  * @param segments - The parsed commands.
  * @param overrides - A person's additions to and removals from the built-in list.
+ * @internal Exported for testing.
  */
 export function classifySegments(
   segments: readonly ShellSegment[],

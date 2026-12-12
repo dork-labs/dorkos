@@ -36,13 +36,29 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 
-/** The most heavy jobs that run at once by this rule; a larger slot setting still wins. */
+/**
+ * The most heavy jobs that run at once by this rule; a larger slot setting still wins.
+ *
+ * @internal Exported for testing.
+ */
 export const ROOMY_MAX_RUNNING = 3;
-/** Free memory, in percent, at or above which one more job may start. */
+/**
+ * Free memory, in percent, at or above which one more job may start.
+ *
+ * @internal Exported for testing.
+ */
 export const ROOMY_FREE_MIN_PERCENT = 40;
-/** Free disk, in GB, at or above which one more job may start, unless the caller passes its own. */
+/**
+ * Free disk, in GB, at or above which one more job may start, unless the caller passes its own.
+ *
+ * @internal Exported for testing.
+ */
 export const ROOMY_DISK_MIN_GB = 50;
-/** How long the newest running job has run before memory is read for the next one. */
+/**
+ * How long the newest running job has run before memory is read for the next one.
+ *
+ * @internal Exported for testing.
+ */
 export const ROOMY_SETTLE_MS = 60_000;
 /** The pressure level macOS reports when memory is not under pressure. */
 const NORMAL_PRESSURE = 1;
@@ -68,6 +84,7 @@ const BYTES_PER_GB = 1024 ** 3;
  *
  * @param printed - What it printed.
  * @returns The percentage, or `null` when the line is not there.
+ * @internal Exported for testing.
  */
 export function parseMemoryPressure(printed: string): number | null {
   const match = /free percentage:\s*(\d+(?:\.\d+)?)%/.exec(printed);
@@ -79,6 +96,7 @@ export function parseMemoryPressure(printed: string): number | null {
  *
  * @param printed - What it printed.
  * @returns The level, or `null` when it is not a number.
+ * @internal Exported for testing.
  */
 export function parsePressureLevel(printed: string): number | null {
   const match = /^\s*(\d+)\s*$/.exec(printed);

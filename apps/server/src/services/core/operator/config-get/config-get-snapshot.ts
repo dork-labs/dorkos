@@ -38,7 +38,7 @@ export const CONFIG_GET_DESCRIPTION =
   'while this computer is linked to a DorkOS account.';
 
 /** Where the telemetry switches shown in `telemetry` come from. */
-export interface TelemetrySource {
+interface TelemetrySource {
   /** The switches as stored in config.json, before the answer rule and env kill switches. */
   stored: Record<string, unknown>;
   /** True when `DO_NOT_TRACK` or `DORKOS_TELEMETRY_DISABLED` turns every channel off. */

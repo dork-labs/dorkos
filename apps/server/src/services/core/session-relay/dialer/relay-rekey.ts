@@ -46,7 +46,7 @@ import {
 } from '../pin-store.js';
 
 /** How long one re-key request may take. */
-export const RELAY_REKEY_TIMEOUT_MS = 15_000;
+const RELAY_REKEY_TIMEOUT_MS = 15_000;
 
 /** The most a hub's answer may be; a re-key answer is a few dozen bytes. */
 const MAX_ANSWER_BYTES = 4096;
@@ -182,6 +182,7 @@ async function post<T>(
  *
  * @param cause - Why the dialer asks.
  * @param deps - Override for tests.
+ * @internal Exported for testing.
  */
 export async function rekeyWithHub(
   cause: RelayRekeyCause,

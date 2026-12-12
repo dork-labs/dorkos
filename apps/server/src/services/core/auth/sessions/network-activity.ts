@@ -15,7 +15,7 @@ import { and, eq, isNotNull, session } from '@dorkos/db';
 import { readAuthDb } from '../index.js';
 
 /** How often one sign-in's last use is written, at most: once a minute. */
-export const NETWORK_ACTIVITY_WRITE_MS = 60_000;
+const NETWORK_ACTIVITY_WRITE_MS = 60_000;
 
 /** The last write per session id, so a busy device writes once a minute. */
 const lastWrite = new Map<string, number>();

@@ -65,6 +65,7 @@ export function setSessionAgentSources(port: SessionAgentSources | undefined): v
  *
  * @param recorded - The `agent_path` recorded for the chat at launch.
  * @param cwd - The folder the chat runs in, when one is known.
+ * @internal Exported for testing.
  */
 export function agentOfChat(
   recorded: string | null | undefined,
@@ -154,6 +155,7 @@ export function chatFactsOf(
  *
  * @param db - The database or open transaction.
  * @param sessionId - The chat.
+ * @internal Exported for testing.
  */
 export function chatFolderOf(db: Db | DbTransaction, sessionId: string): string | undefined {
   const stored = db

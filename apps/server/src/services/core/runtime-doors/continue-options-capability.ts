@@ -66,7 +66,7 @@ export const CONTINUE_OPTIONS_TOOL_REFUSALS: Readonly<
 };
 
 /** `sessions.get_continue_options`: where a chat that ran out of usage could go on. */
-export const continueOptionsCapability = defineCapability({
+const continueOptionsCapability = defineCapability({
   id: 'sessions.get_continue_options',
   title: 'List the accounts a chat that ran out of usage could continue on',
   description:

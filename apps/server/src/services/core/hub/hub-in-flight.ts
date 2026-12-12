@@ -15,7 +15,7 @@
 import { currentServerRole } from '../../../lib/server-role.js';
 
 /** How long signing everyone out waits for requests in flight. */
-export const HUB_DRAIN_TIMEOUT_MS = 30_000;
+const HUB_DRAIN_TIMEOUT_MS = 30_000;
 
 /** Requests admitted and not yet answered. */
 let inFlight = 0;
