@@ -100,6 +100,18 @@ describe('a carried level from another computer is exactly carryTurnLevel', () =
     expect(teamTurnOriginOn(to)).toBe('unknown');
   });
 
+  it('leaves a new id’s own turn serial as it was', async () => {
+    const from = fresh();
+    const to = fresh();
+    await turn(from);
+    await turn(to);
+    const own = turnSerialOf(to);
+    expect(own).toBeDefined();
+    expect(own).not.toBe(turnSerialOf(from));
+    writer({ [from]: 'reporter' })(from, to, { local: false });
+    expect(turnSerialOf(to)).toBe(own);
+  });
+
   it('keeps every mark of both ids', async () => {
     const from = fresh();
     const to = fresh();
@@ -155,6 +167,43 @@ describe('its new id must be free or that computer’s own alias (M3)', () => {
         ? createCarriedLevel(db, { requiredLaunchOf: () => null }, carryTurnLevel)
         : writer(placed);
     expect(() => carry(from, to, { local: false })).toThrow(CarriedLevelRefusedError);
+    expect(marksOf(to, undefined).outsider).toBeUndefined();
+  });
+
+  it('refuses a new id another required launch holds, and carries nothing', async () => {
+    const from = fresh();
+    const to = fresh();
+    await turn(from);
+    markRunningTurnOutsider(from);
+    const held = { id: 'launch-other', destinationSessionId: to };
+    const carry = createCarriedLevel(
+      db,
+      {
+        requiredLaunchOf: (_tx, chatId) => (chatId === to ? (held as never) : null),
+        placements: { of: (chatId) => (chatId === from ? 'reporter' : 'none') },
+      },
+      carryTurnLevel
+    );
+    expect(() => carry(from, to, { local: false })).toThrow(CarriedLevelRefusedError);
+    expect(marksOf(to, undefined).outsider).toBeUndefined();
+  });
+
+  it('carries nothing when the required launch cannot be read', async () => {
+    const from = fresh();
+    const to = fresh();
+    await turn(from);
+    markRunningTurnOutsider(from);
+    const carry = createCarriedLevel(
+      db,
+      {
+        requiredLaunchOf: () => {
+          throw new Error('the launch store is unreadable');
+        },
+        placements: { of: () => 'reporter' },
+      },
+      carryTurnLevel
+    );
+    expect(() => carry(from, to, { local: false })).toThrow(/unreadable/);
     expect(marksOf(to, undefined).outsider).toBeUndefined();
   });
 

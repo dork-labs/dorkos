@@ -11,8 +11,8 @@ field-changes: []
 ---
 
 DOR-5152 (step C13-5). `apps/server/src/startup/records/record-ports.ts` hands the run
-record's writers their mark, seat, beat and config ports and the record
-producers their record keys; `services/conversations/chat-origin/carried-level.ts`
+record's writers their agent directory, notice, mark, seat, beat and config
+ports; `services/conversations/chat-origin/carried-level.ts`
 decides a carried level's new id from the space's own data. Both join
 `SECURITY_PATH_PATTERN` (workflow, reference fixture and `Policy.swift`,
 byte-identical) on their own lines, after the record producer port, each with a

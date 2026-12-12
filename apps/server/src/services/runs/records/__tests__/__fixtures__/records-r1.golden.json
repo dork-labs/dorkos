@@ -172,18 +172,18 @@
       }
     ]
   },
-  "a Doe key setup’s two config writes, by the computer": {
+  "a Doe key setup’s two config writes, inside a request’s audit scope": {
     "activity": [],
     "audit": [
       {
         "spaceId": null,
-        "actorId": "system",
-        "actorKind": "system",
-        "actorName": "DorkOS",
+        "actorId": "user-demo",
+        "actorKind": "person",
+        "actorName": "Demo Person",
         "actorProgramId": null,
         "onBehalfOf": null,
         "credential": null,
-        "source": "{\"surface\":\"system\"}",
+        "source": "{\"surface\":\"http\"}",
         "sessionId": null,
         "action": "config.changed",
         "operation": "modify",
@@ -204,13 +204,13 @@
       },
       {
         "spaceId": null,
-        "actorId": "system",
-        "actorKind": "system",
-        "actorName": "DorkOS",
+        "actorId": "user-demo",
+        "actorKind": "person",
+        "actorName": "Demo Person",
         "actorProgramId": null,
         "onBehalfOf": null,
         "credential": null,
-        "source": "{\"surface\":\"system\"}",
+        "source": "{\"surface\":\"http\"}",
         "sessionId": null,
         "action": "config.changed",
         "operation": "modify",

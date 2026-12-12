@@ -419,8 +419,9 @@ describe('a notice about an agentless chat, from its runtime (C11 K5, C13-3)', (
     expect(write({ ...beat(live.sessionId), runId: live.id })).toBe(false);
   });
 
-  // A run that recorded no agent is not that fact: only the chat's own record is (S-A).
-  it.each(['agent', 'unknown', undefined] as const)('refuses when its record says %s', (answer) => {
+  // A run that recorded no agent is not that fact: only the chat's own record is (S-A). An
+  // undetermined record on this Mac is C13-5b's case (`agentless-notices.test.ts`).
+  it.each(['agent', undefined] as const)('refuses when its record says %s', (answer) => {
     setRecordPorts({ chatAgent: answer && (() => answer) });
     expect(write(reset(agentless()))).toBe(false);
   });

@@ -7,8 +7,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { sessionMetadata } from '@dorkos/db';
+import { sessionMetadata, sessionNativeBindings, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { registerTestHomes } from '../../../services/core/agent-identity/__tests__/agent-home-fixture.js';
+import { setAgentHomeRegistry } from '../../../services/core/agent-identity/agent-home.js';
 import { resetRecordPorts } from '../../../services/runs/records/index.js';
 import { recordPorts } from '../../../services/runs/records/ports.js';
 import { setTurnFactsSink } from '../../../services/session/turn-port/facts.js';
@@ -18,6 +20,7 @@ const CREATED = '2026-12-12T00:00:00.000Z';
 const SRC = path.resolve(fileURLToPath(import.meta.url), '../../../..');
 
 afterEach(() => {
+  setAgentHomeRegistry(undefined);
   resetRecordPorts();
   setTurnFactsSink(undefined);
 });
@@ -76,5 +79,29 @@ describe('whether a chat’s own session record names an agent (S-A)', () => {
       })
       .run();
     expect(chatAgentOf(db, 'chat-demo-3')).toBe('agent');
+  });
+
+  /** A started chat with no recorded agent, running in `cwd`. */
+  function storedIn(db: Db, chatId: string, cwd: string): void {
+    db.insert(sessionMetadata)
+      .values({ sessionId: chatId, runtime: 'codex', createdAt: CREATED })
+      .run();
+    db.insert(sessionNativeBindings)
+      .values({ sessionId: chatId, runtime: 'codex', cwd, createdAt: CREATED })
+      .run();
+  }
+
+  it('says none for a chat whose folder is no agent’s (nobody)', () => {
+    const db = createTestDb();
+    registerTestHomes(['/agents/demo']);
+    storedIn(db, 'chat-demo-4', '/projects/plain');
+    expect(chatAgentOf(db, 'chat-demo-4')).toBe('none');
+  });
+
+  it('says unknown for a chat whose folder the resolver refuses (refused)', () => {
+    const db = createTestDb();
+    registerTestHomes(['/agents/demo'], { managed: { '/work/orphan': '/agents/gone' } });
+    storedIn(db, 'chat-demo-5', '/work/orphan');
+    expect(chatAgentOf(db, 'chat-demo-5')).toBe('unknown');
   });
 });

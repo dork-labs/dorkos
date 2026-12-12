@@ -27,6 +27,9 @@ export interface RecordAgent {
   path: string;
 }
 
+/** What a chat's own session record says about its agent. */
+export type ChatAgentState = 'agent' | 'none' | 'unknown';
+
 /** What a writer knows beyond the record: the run it was checked against, if it names one. */
 export interface RecordContext {
   /** The record's run, live and this computer's. */
@@ -40,10 +43,11 @@ export interface RecordPorts {
   /**
    * Whether the chat's own session record names an agent: `'agent'` when it
    * names one or the chat runs in an agent's folder, `'none'` when it
-   * positively names none, `'unknown'` when the record cannot say. Only
-   * `'none'` lets a runtime act for a chat (C11 K5, Security S-A on C13-3).
+   * positively names none, `'unknown'` when the record cannot say. A runtime
+   * acts for a chat only on `'none'`, or on `'unknown'` in an account notice
+   * from this Mac's own sink (C11 K5, Security S-A on C13-3, `agentless.ts`).
    */
-  chatAgent?: (chatId: string) => 'agent' | 'none' | 'unknown';
+  chatAgent?: (chatId: string) => ChatAgentState;
   /** The agent directory: a record's agent actor by its id, or `undefined` when unknown. */
   agentOf?: (agentId: string) => RecordAgent | undefined;
   /** The Activity feed. */

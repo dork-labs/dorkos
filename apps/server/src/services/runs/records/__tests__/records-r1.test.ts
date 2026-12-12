@@ -234,7 +234,8 @@ const cases: Array<{
     }),
   },
   {
-    name: 'a Doe key setup’s two config writes, by the computer',
+    name: 'a Doe key setup’s two config writes, inside a request’s audit scope',
+    scoped: true,
     // Today's calls in `storeDoeCredential`, at the pinned base.
     direct: async () => {
       const { before, saved } = await doeSetup();
