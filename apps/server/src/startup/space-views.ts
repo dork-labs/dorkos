@@ -14,13 +14,17 @@
 import { isPersonPrincipal } from '../lib/caller-principal.js';
 import { operatorAudience } from '../services/notifications/notification-entitlement.js';
 import { projectRegistry } from '../services/projects/project-registry.js';
-import { moveRunSessions } from '../services/tasks/session/active-run-sessions.js';
-import { moveBeatChats } from '../services/heartbeats/heartbeat-store.js';
 import { setSessionListSpaceView } from '../services/session/catalog/session-list-space-view.js';
 import { setChatRowsPort } from '../services/session/chat-rows/chat-rows-port.js';
 import { computerChatRows } from '../services/conversations/chat-messages/computer-chat-rows.js';
 import type { ChatMessageStore } from '../services/conversations/chat-messages/chat-message-store.js';
-import { setScheduledChatMoves } from '../services/session/origin/rekey-moves.js';
+import type { Db } from '@dorkos/db';
+import { setChatRekeySettled } from '../services/session/origin/rekey-moves.js';
+import {
+  chatRekeySettle,
+  createChatRekey,
+  type ChatRekeyDeps,
+} from '../services/conversations/chat-origin/chat-rekey.js';
 import { deliverSessionStream } from '../services/core/streams/screen/session-stream-delivery.js';
 import {
   agentSyncServer,
@@ -37,6 +41,10 @@ import {
   recordStopRequest,
   type StopRequestRef,
 } from '../services/runs/index.js';
+import { setRecordPorts } from '../services/runs/records/index.js';
+import { RequiredRoomLaunchStore } from '../services/rooms/reseat/required-launch-store.js';
+import { moveRunSessions } from '../services/tasks/session/active-run-sessions.js';
+import { moveBeatChats } from '../services/heartbeats/heartbeat-store.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { computerReport } from '../services/core/session-relay/wire-clients/computer-report.js';
 
@@ -67,14 +75,31 @@ export function wireChatRowsPort(store: ChatMessageStore): void {
 }
 
 /**
- * Hand the session rekey how a scheduled chat's rows move with it: the task
- * run's and the beat's (DOR-3703).
+ * Hand the record writers the space side's re-key: a chat's `chat_rekeyed`
+ * record moves who started it, its touches, and a task run's or beat's chat
+ * (DOR-3703), decided from the space's own data. A required rekey's moves join
+ * the computer's own transaction and settle with it, which only this Mac's
+ * composition can do, so the settle is registered here and nowhere else.
+ *
+ * @param db - The DorkOS database, the same one the computer's rekey writes.
  */
-export function wireScheduledChatMoves(): void {
-  setScheduledChatMoves((db, fromId, toId) => {
-    moveRunSessions(db, fromId, toId);
-    moveBeatChats(db, fromId, toId);
-  });
+export function wireChatRekey(db: Db): void {
+  setRecordPorts({ chatRekeyed: createChatRekey(db, chatRekeyDeps()) });
+  setChatRekeySettled(chatRekeySettle);
+}
+
+/**
+ * The space's reads and moves the re-key writer takes from other domains: the
+ * required launch that holds a chat, and a task run's and a beat's rows.
+ */
+export function chatRekeyDeps(): ChatRekeyDeps {
+  return {
+    requiredLaunchOf: (tx, chatId) => new RequiredRoomLaunchStore(tx).forSession(chatId),
+    moveScheduledChats: (tx, fromId, toId) => {
+      moveRunSessions(tx, fromId, toId);
+      moveBeatChats(tx, fromId, toId);
+    },
+  };
 }
 
 /**

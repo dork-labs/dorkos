@@ -170,7 +170,7 @@ export interface UserTierSubject {
 }
 
 /** The four questions a user-tier round can put to a binary. */
-export type UserTierSubjectId =
+type UserTierSubjectId =
   /** Does the harness read its own user-scope skills directory at all? */
   | 'user-tier-listed'
   /** Does it read `~/.agents/skills`, the directory five other agent tools share? */
@@ -233,6 +233,7 @@ export interface SmokeFixture {
  * @param harness - the harness the fixture is for.
  * @param nonces - the two absolute paths the two hooks must write.
  * @returns the `stageRepo` spec.
+ * @internal Exported for testing.
  */
 export function fixtureSpecFor(
   harness: SmokeHarness,
@@ -317,6 +318,7 @@ function instructionsBody(): string {
  *
  * @param skillNonce - absolute path to touch.
  * @returns the whole `SKILL.md`.
+ * @internal Exported for testing.
  */
 export function probeSkillBody(skillNonce: string): string {
   return (
@@ -348,6 +350,7 @@ function quote(path: string): string {
  *
  * @param configHome - the run's own sandbox.
  * @returns the two absolute directories.
+ * @internal Exported for testing.
  */
 export function userTierRoots(configHome: string): {
   claudeSkillsDir: string;
@@ -382,6 +385,7 @@ export function userTierRoots(configHome: string): {
  * @param target - absolute path of the link.
  * @param source - absolute path of the skill directory it points at.
  * @returns the relative link text.
+ * @internal Exported for testing.
  */
 export function userTierLinkText(target: string, source: string): string {
   return relative(dirname(target), source);
@@ -399,6 +403,7 @@ export function userTierLinkText(target: string, source: string): string {
  * @param dorkHome - the run's own DorkOS data directory.
  * @param roots - the two user-tier directories, from {@link userTierRoots}.
  * @returns every subject, in report order.
+ * @internal Exported for testing.
  */
 export function userTierSubjects(
   round: UserTierRound,

@@ -55,10 +55,14 @@ function baseUrlFor(deps: PublishingDeps, entry: PublishingKeyEntry): string | u
   return entry.apiOrigin;
 }
 
-/** A fresh key from DorkOS Cloud, as a kept entry; `undefined` when Cloud gave none. */
+/**
+ * A fresh key from DorkOS Cloud, as a kept entry; `undefined` when Cloud gave
+ * none. Refuses `plan_required` when the account has no active plan now.
+ */
 async function fromCloud(deps: PublishingDeps): Promise<PublishingKeyEntry | undefined> {
-  const kept = await deps.cloudKey?.fetch();
-  return kept ? { source: 'cloud', ...kept } : undefined;
+  const answer = await deps.cloudKey?.fetch();
+  if (answer && 'refused' in answer) throw publishingUnavailable(answer.refused);
+  return answer ? { source: 'cloud', ...answer } : undefined;
 }
 
 /**
@@ -109,6 +113,8 @@ async function runWith<T>(
  * Publish refuses a key before any write. A newer key another call kept
  * meanwhile is used before Cloud is asked again, since each ask ends the key
  * before it. A second refusal, and any refusal of a person's key, stands.
+ * When Cloud answers that the account needs an active plan, that is the
+ * refusal, `plan_required`, at the first ask or the second.
  *
  * @param deps - The capabilities' deps.
  * @param work - What the capability does with the client.

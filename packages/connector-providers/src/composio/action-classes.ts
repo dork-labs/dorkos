@@ -4,10 +4,16 @@ import { normalizeSlug } from './slug.js';
 /**
  * Whether otherwise clean deletes belong to Read and write. Flipping this
  * constant is the whole production change for the delete decision (DOR-4451).
+ *
+ * @internal Exported for testing.
  */
 export const WRITE_INCLUDES_DELETES = false;
 
-/** Verified Composio money apps; every change needs a hand-picked action. */
+/**
+ * Verified Composio money apps; every change needs a hand-picked action.
+ *
+ * @internal Exported for testing.
+ */
 export const MONEY_TOOLKITS: ReadonlySet<string> = new Set([
   // Ads.
   'adroll',

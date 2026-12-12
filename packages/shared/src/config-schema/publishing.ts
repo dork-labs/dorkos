@@ -38,7 +38,11 @@ export const PUBLISHING_LIMIT_MAX: Readonly<PublishingLimits> = Object.freeze({
   versionFiles: 100,
 });
 
-/** The copy maker's limits on a new install: the highest allowed. */
+/**
+ * The copy maker's limits on a new install: the highest allowed.
+ *
+ * @alias PUBLISHING_LIMIT_MAX
+ */
 export const PUBLISHING_LIMIT_DEFAULTS: Readonly<PublishingLimits> = PUBLISHING_LIMIT_MAX;
 
 /**

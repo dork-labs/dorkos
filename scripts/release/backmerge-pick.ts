@@ -35,6 +35,7 @@ const VERSION = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 /**
  * Every git call leads with these: no hook, no fsmonitor program, no
  * submodule recursion, no automatic housekeeping, no LFS filter.
+ * @internal Exported for testing.
  */
 export const HARDENED_GIT_ARGS: readonly string[] = [
   '-c',
@@ -138,7 +139,7 @@ export interface PreparedBackmerge {
 }
 
 /** The fixed commit message: no text from the notes or the release. */
-export function backmergeMessage(version: string, release: string): string {
+function backmergeMessage(version: string, release: string): string {
   return `chore(release): back-merge v${version}\n\nThe release commit ${release} of v${version}, picked onto main, with the agent release notes it shipped stamped ${version}.\n`;
 }
 

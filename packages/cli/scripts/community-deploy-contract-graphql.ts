@@ -45,7 +45,7 @@ export const FLY_SCHEMA_SNAPSHOT = resolve(
 );
 
 /** A type reference as introspection reports it. */
-export interface IntrospectedTypeRef {
+interface IntrospectedTypeRef {
   /** `NON_NULL`, `LIST`, or the named type's kind. */
   kind: string;
   /** Named type, or null for a wrapper. */
@@ -55,7 +55,7 @@ export interface IntrospectedTypeRef {
 }
 
 /** One field or input field. */
-export interface IntrospectedField {
+interface IntrospectedField {
   /** Field name. */
   name: string;
   /** Arguments (fields only). */
@@ -65,7 +65,7 @@ export interface IntrospectedField {
 }
 
 /** One named type. */
-export interface IntrospectedType {
+interface IntrospectedType {
   /** `OBJECT`, `INTERFACE`, `UNION`, `INPUT_OBJECT`, `SCALAR` or `ENUM`. */
   kind: string;
   /** Type name. */

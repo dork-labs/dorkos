@@ -129,7 +129,6 @@ import { createSessionRoutes, type SessionRouteDeps } from '../routes/sessions.j
 import { createShapesRoutes, type ShapesRouterDeps } from '../routes/shapes.js';
 import { createTasksRoutes, type TasksRouterDeps } from '../routes/tasks.js';
 import { createSystemRoutes } from '../routes/system.js';
-import { createTemplateRoutes } from '../routes/templates.js';
 import { createTerminalRoutes } from '../routes/terminal.js';
 import type { TerminalManager } from '../services/terminal/index.js';
 import { gateCommunityConnections, gateRemoteCommunities } from '../middleware/spaces-enabled.js';
@@ -468,7 +467,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
       createSessionLocationsRoutes(deps.sessionLocations, { ...(meshCore && { meshCore }) })
     );
   }
-  if (deps.templates) app.route('/api/templates', createTemplateRoutes(deps.templates.dorkHome));
   if (deps.harness) app.route('/api/harness', createHarnessRoutes(deps.harness));
   if (deps.shapes) app.route('/api/shapes', createShapesRoutes(deps.shapes));
   if (deps.marketplace) {

@@ -67,7 +67,7 @@ export interface CherryPickInput {
 }
 
 /** A stable code for each way a commit can break the cherry-pick rule. */
-export type CherryPickCode =
+type CherryPickCode =
   | 'no-commits'
   | 'bad-sha'
   | 'not-linear'

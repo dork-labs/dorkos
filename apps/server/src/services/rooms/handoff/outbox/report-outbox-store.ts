@@ -13,7 +13,7 @@ import {
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
-import { SessionStartedByStore } from '../../../session/origin/session-started-by-store.js';
+import { SessionStartedByStore } from '../../../conversations/chat-origin/session-started-by-store.js';
 import {
   reportStartedAtFromStore,
   reportTargetFromStore,

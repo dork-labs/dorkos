@@ -62,7 +62,7 @@ const RELINTS_ROOT =
   /^(eslint\.config\.js$|packages\/eslint-config\/|package\.json$|pnpm-lock\.yaml$)/;
 
 /** Past this many changed files the list stops being cheaper than `eslint .` itself. */
-export const MAX_LINT_FILES = 200;
+const MAX_LINT_FILES = 200;
 
 /**
  * Where the change starts: the merge base with `origin/main`, or with `main`
@@ -72,7 +72,7 @@ export const MAX_LINT_FILES = 200;
  * @returns The merge-base commit.
  * @throws When neither `origin/main` nor `main` shares history with HEAD.
  */
-export function preopenBase(cwd: string): string {
+function preopenBase(cwd: string): string {
   for (const ref of ['origin/main', 'main']) {
     try {
       return git(cwd, 'merge-base', ref, 'HEAD').trim();
@@ -91,7 +91,7 @@ export function preopenBase(cwd: string): string {
  * @param base - The commit the change starts from.
  * @returns The paths, each once, sorted.
  */
-export function changedPaths(cwd: string, base: string): string[] {
+function changedPaths(cwd: string, base: string): string[] {
   const split = (out: string) => out.split('\0').filter((entry) => entry !== '');
   const tracked = split(git(cwd, 'diff', '--no-renames', '--name-only', '-z', base, '--'));
   const untracked = split(git(cwd, 'ls-files', '--others', '--exclude-standard', '-z'));
@@ -107,7 +107,7 @@ export function changedPaths(cwd: string, base: string): string[] {
  * @returns `true` when `pnpm test:scripts` must run. A scope script that fails also
  *   answers `true`, so a broken check runs more, never less.
  */
-export function needsScriptsSuite(root: string, changed: readonly string[]): boolean {
+function needsScriptsSuite(root: string, changed: readonly string[]): boolean {
   if (changed.some((file) => ALSO_RUNS_SCRIPTS.test(file))) return true;
   const result = spawnSync('bash', [path.join(root, 'scripts/scripts-test-scope.sh')], {
     input: changed.join('\n'),
@@ -131,7 +131,7 @@ export function needsScriptsSuite(root: string, changed: readonly string[]): boo
  * @param changed - Repository-relative changed paths.
  * @returns Absolute paths, in the order given.
  */
-export function lintableFiles(cwd: string, changed: readonly string[]): string[] {
+function lintableFiles(cwd: string, changed: readonly string[]): string[] {
   const top = realpathSync(cwd);
   return changed
     .filter((file) => LINTABLE.test(file))

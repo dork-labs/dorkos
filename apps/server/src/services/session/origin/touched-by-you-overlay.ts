@@ -1,5 +1,5 @@
 import type { Session } from '@dorkos/shared/types';
-import { laterIso, type SessionTouch } from './session-touch-store.js';
+import { laterIso, type SessionTouch } from '@dorkos/shared/chat-origin';
 
 /**
  * Batched lookup of when you touched these chats, injected from the

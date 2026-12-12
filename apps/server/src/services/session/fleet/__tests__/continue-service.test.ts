@@ -78,7 +78,7 @@ import {
   clearTestHomes,
   registerTestHomes,
 } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
-import { SessionStartedByStore } from '../../origin/session-started-by-store.js';
+import { SessionStartedByStore } from '../../../conversations/chat-origin/session-started-by-store.js';
 import { StartWorkService, setStartWorkService } from '../../../extensions/start-work.js';
 
 const NOW = new Date('2026-09-27T12:00:00.000Z');

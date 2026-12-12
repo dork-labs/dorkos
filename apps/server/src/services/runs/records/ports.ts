@@ -31,6 +31,8 @@ export interface RecordAgent {
 export interface RecordContext {
   /** The record's run, live and this computer's. */
   run?: TurnRun;
+  /** Whether the record came from this Mac's own in-process sink (compared by identity). */
+  local?: boolean;
 }
 
 /** The services, each absent until its boot step registers it. */
@@ -85,8 +87,11 @@ export interface RecordPorts {
   notice?: (record: ComputerRecordOf<'notice'>) => void;
   /** Counts what a teammate turn cost against the rooms in the run's own marks. */
   teammateCost?: (run: TurnRun, costUsd: number | undefined) => void;
-  /** Moves the space rows a re-key moves; throws to refuse a required one. */
-  chatRekeyed?: (record: ComputerRecordOf<'chat_rekeyed'>) => void;
+  /**
+   * Moves the space rows a re-key moves, deciding from the space's own data
+   * (`conversations/chat-origin/chat-rekey.ts`); throws to refuse.
+   */
+  chatRekeyed?: (record: ComputerRecordOf<'chat_rekeyed'>, source: { local: boolean }) => void;
 }
 
 /** A record's writer needs a port no boot step has registered. */
