@@ -20,6 +20,8 @@ import { logger } from '../../../../lib/logger.js';
 /**
  * The one message the agent gets after a hand back. Fixed text, with nothing from
  * the page in it: the agent reads the page through its own tools.
+ *
+ * @internal Exported for testing.
  */
 export const HANDED_BACK_MESSAGE = 'I’m done in the browser. Please continue.';
 

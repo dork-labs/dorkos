@@ -308,7 +308,7 @@ export interface HttpSurface {
    * says: one of a fixed list ({@link ACCOUNT_DECISION_OWNER_ONLY}).
    */
   ownerOnly?: AccountDecisionOwnerOnly;
-  /** With `callerBar: 'person'`, what its refusals say. See {@link PersonBarCopy}. */
+  /** With `callerBar: 'person'` or `'this-computer'`, what its person refusals say. */
   personCopy?: PersonBarCopy;
   /** A check that answers first, before any bar. See {@link HttpPrecheck}. */
   precheck?: HttpPrecheck;

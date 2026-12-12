@@ -8,7 +8,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { auditEvents, eq, type Db } from '@dorkos/db';
-import { AuditLog, computeAuditHash, hashInput, type AuditInput } from '../audit-log.js';
+import { hashInput } from '../audit-append.js';
+import { AuditLog, computeAuditHash, type AuditInput } from '../audit-log.js';
 
 /** A signed-in person: only a signed-in approver names an account of their own. */
 const PERSON = { accountId: 'user-7', name: 'Person' } as const;

@@ -53,13 +53,21 @@ import { turnAgentOf } from '../agent-identity/agent-home.js';
 import { countWhileRunning, runningMarksOf } from './live-outsider-turns.js';
 import { teammateTurnRefusal } from './teammate-mark.js';
 
-/** Every kind of mark, each a field of `TurnPermissionLevel`. */
+/**
+ * Every kind of mark, each a field of `TurnPermissionLevel`.
+ *
+ * @internal Exported for testing.
+ */
 export const TURN_MARK_KINDS = [
   'outsider',
   'teammate',
 ] as const satisfies readonly (keyof TurnPermissionLevel)[];
 
-/** One kind of mark. */
+/**
+ * One kind of mark.
+ *
+ * @internal Exported for testing.
+ */
 export type TurnMarkKind = (typeof TURN_MARK_KINDS)[number];
 
 /** The marks a turn carries: the mark fields of its level, and nothing else. */
@@ -223,6 +231,7 @@ export function marksHold(marks: TurnMarks): boolean {
  *
  * @param receiver - The marks of the turn being joined.
  * @param sender - The marks of the turn whose words would join it.
+ * @internal Exported for testing.
  */
 export function carriesAllMarks(receiver: TurnMarks, sender: TurnMarks): boolean {
   return TURN_MARK_KINDS.every((kind) =>

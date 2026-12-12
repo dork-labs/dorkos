@@ -25,7 +25,11 @@ import { scheduleContentKey, taskWorkOf } from '../schedule-permission-clamp.js'
 import { undoFileCapLift } from './file-cap/file-cap-person.js';
 import { attestWrittenBody, fileEditsRunCapped } from './file-cap/file-cap-rule.js';
 
-/** The sentence a task parks with when Undo puts back an account that needs approval (DOR-5097). */
+/**
+ * The sentence a task parks with when Undo puts back an account that needs approval (DOR-5097).
+ *
+ * @internal Exported for testing.
+ */
 export const RESTORED_ACCOUNT_REASON =
   'Put back on an account that needs your approval. Approve it to run again.';
 

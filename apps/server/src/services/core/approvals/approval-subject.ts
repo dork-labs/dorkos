@@ -183,6 +183,7 @@ export async function resolveApprovalSubject(
  * @param kind - Which kind of thing it is.
  * @param named - Its name, id and, when the card checks it by folder, where it
  *   lives, as an absolute folder the card shows in short form (`approvalSubjectPlace`).
+ * @internal Exported for testing.
  */
 export function namedSubject(
   kind: ApprovalSubjectKind,
@@ -220,7 +221,7 @@ export type SubjectBinding = { id: string; place: string | null } | null;
  * @param kind - Which kind of thing it is.
  * @param describe - The action's own read of its subject.
  */
-export async function describedSubject(
+async function describedSubject(
   kind: ApprovalSubjectKind,
   describe: () => Promise<NamedSubject | undefined>
 ): Promise<{ subject: ApprovalSubject | undefined; binding: SubjectBinding }> {

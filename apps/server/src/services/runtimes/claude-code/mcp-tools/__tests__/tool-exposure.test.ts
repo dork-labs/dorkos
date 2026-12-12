@@ -30,6 +30,7 @@
  */
 import { createTaskToolReach } from '../../../../../startup/agent-tool-reach/task-tool-reach.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { ALPHA, endLiveTurns, liveTurnOf } from './live-turn.fixture.js';
 import { tool } from '@anthropic-ai/claude-agent-sdk';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -53,8 +54,8 @@ import {
   AGENT_TO_AGENT_TOOLS,
   alwaysLoadedToolsFor,
   searchHintFrom,
-  toolExposure,
 } from '../tool-exposure.js';
+import { toolExposure } from '../../../shared/tools/tool-exposure-policy.js';
 import {
   HOME_SKILL_TOOL_NAME,
   IN_SESSION_TOOL_PREFIX,
@@ -83,6 +84,8 @@ import {
 // mocked mesh decides who is an agent, as it did before homes (DOR-2355).
 beforeEach(() => registerEveryFolderAsHome());
 afterEach(() => clearTestHomes());
+// A registered agent's calls go through the tools port, so they run inside a live turn (C11-3).
+afterEach(endLiveTurns);
 
 /** The SDK's private spelling of the two loading controls. */
 const ALWAYS_LOAD_META = 'anthropic/alwaysLoad';
@@ -161,9 +164,7 @@ function createAgentSessionDeps(overrides: Partial<AgentToolDeps> = {}): AgentTo
     ...createFullDeps(),
     meshCore: {
       getSubjectByPath: (cwd: string) =>
-        cwd === '/agents/alpha'
-          ? { subject: 'relay.agent.team.alpha', agentId: 'alpha' }
-          : undefined,
+        cwd === '/agents/alpha' ? { subject: 'relay.agent.team.alpha', agentId: ALPHA } : undefined,
     } as unknown as AgentToolDeps['meshCore'],
     ...overrides,
   };
@@ -235,6 +236,7 @@ describe('in-session tool exposure', () => {
     const resolvePrincipal = vi.fn().mockResolvedValue(runtimePrincipal('binding-a'));
     const session = {
       cwd: '/agents/alpha',
+      ...liveTurnOf(ALPHA),
       connectorTurn: {
         isConnectorCapabilityId: (id: string) =>
           CONNECTOR_RUNTIME_CAPABILITY_IDS.some((candidate) => candidate === id),
@@ -286,6 +288,7 @@ describe('in-session tool exposure', () => {
     const second = vi.fn().mockResolvedValue(runtimePrincipal('binding-second'));
     const session = {
       cwd: '/agents/alpha',
+      ...liveTurnOf(ALPHA),
       connectorTurn: {
         isConnectorCapabilityId: () => true,
         resolvePrincipal: first,
@@ -349,7 +352,7 @@ describe('in-session tool exposure', () => {
         arguments: { service: 'gmail' },
       }
     ) => {
-      const session = { cwd: '/agents/alpha', ...(connectorTurn && { connectorTurn }) };
+      const session = { cwd: '/agents/alpha', ...chat, ...(connectorTurn && { connectorTurn }) };
       const server = composeDorkOsToolServer(
         createAgentSessionDeps(),
         session as unknown as NonNullable<Parameters<typeof composeDorkOsToolServer>[1]>,
@@ -370,6 +373,7 @@ describe('in-session tool exposure', () => {
       await Promise.all([client.close(), server.instance.close()]);
       return JSON.parse(result.content[0]!.text) as { connected?: boolean };
     };
+    const chat = liveTurnOf(ALPHA);
     const turn = (resolvePrincipal: () => Promise<unknown>) => ({
       isConnectorCapabilityId: (id: string) =>
         CONNECTOR_RUNTIME_CAPABILITY_IDS.some((candidate) => candidate === id),

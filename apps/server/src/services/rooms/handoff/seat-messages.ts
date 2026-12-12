@@ -39,9 +39,17 @@ import type {
   SeatMessagePending as Pending,
 } from './seat-message-types.js';
 
-/** Resource defaults, not calibrated ideal values; active rows count toward both bounds. */
+/**
+ * Resource defaults, not calibrated ideal values; active rows count toward both bounds.
+ *
+ * @internal Exported for testing.
+ */
 export const SEAT_MESSAGE_PENDING_MAX = 25;
-/** Maximum pending/active receipt references owned by this inbox across all seats. */
+/**
+ * Maximum pending/active receipt references owned by this inbox across all seats.
+ *
+ * @internal Exported for testing.
+ */
 export const SEAT_MESSAGE_GLOBAL_MAX = 1_000;
 const DEFAULT_LIMITS: SeatMessageLimits = {
   pendingMax: SEAT_MESSAGE_PENDING_MAX,

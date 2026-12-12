@@ -27,7 +27,7 @@ import { setDorkosToolTest } from '../../../services/session/turn-port/usage/run
  * cancel a run still starting, which the Stop button's own path handles with
  * its queue (DOR-5566).
  */
-export const CHAT_STOP_RECORD: ChatStopRecord = {
+const CHAT_STOP_RECORD: ChatStopRecord = {
   request: (sessionId) => {
     const live = getRunRecord()?.store.liveRunOf(chatKeyOf(sessionId));
     if (live?.status !== 'started' && live?.status !== 'running') return undefined;

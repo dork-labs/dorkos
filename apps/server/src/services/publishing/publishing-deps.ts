@@ -51,6 +51,12 @@ export interface PublishingDeps {
   readonly markOutside: (context: CapabilityHandlerContext) => void;
   /** Record one audit row as the caller (`runAsAgent` for an agent's turn). */
   readonly audit: (context: CapabilityHandlerContext, input: RecordAuditInput) => void;
+  /**
+   * Whether sharing a page is on: the Published pages experiment
+   * (`publishedPages.enabled`). Absent is off, so no share call reaches DorkOS
+   * Publish, nor asks Cloud for a new key, while the experiment is off.
+   */
+  readonly sharingOn?: () => boolean;
   /** The fetch the contract client calls with; the global one by default. */
   readonly fetch?: typeof fetch;
   /** The clock, for the app's records. */

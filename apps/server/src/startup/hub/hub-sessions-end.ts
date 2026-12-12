@@ -73,10 +73,7 @@ const configSource: HeldSecretSource = {
 };
 
 /** Every place a live hub holds secrets in. */
-export const liveHeldSecretSources: readonly HeldSecretSource[] = [
-  encryptedStoresSource,
-  configSource,
-];
+const liveHeldSecretSources: readonly HeldSecretSource[] = [encryptedStoresSource, configSource];
 
 /**
  * Note every secret saved in `config.json` in the hub's ledger, as it is
@@ -121,6 +118,7 @@ function recordSessionsEndAudit(
  * Every step a live hub runs to sign everyone out.
  *
  * @param dorkHome - The data directory the computer store lives in.
+ * @internal Exported for testing.
  */
 export function liveHubSessionsEndSteps(dorkHome: string): HubSessionsEndSteps {
   return {

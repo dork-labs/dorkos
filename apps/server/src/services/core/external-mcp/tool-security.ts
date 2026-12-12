@@ -168,6 +168,7 @@ const setsByList = new WeakMap<readonly unknown[], ReadonlySet<string>>();
  * boot is judged by its own declaration too.
  *
  * @param registry - The composed registry.
+ * @internal Exported for testing.
  */
 export function readOnlyMcpToolNamesOf(
   registry: Pick<CapabilityRegistry, 'capabilities'>

@@ -37,6 +37,7 @@ export interface ShellGuardLaunch {
  * process sees an agent registered after it started.
  *
  * @param launch - What this launch knows.
+ * @internal Exported for testing.
  */
 export function launchShellRoots(
   launch: Pick<ShellGuardLaunch, 'cwd' | 'accountRoot' | 'env' | 'registry' | 'openHome'>
@@ -64,6 +65,7 @@ export function launchShellRoots(
  * login shell. Anything else is unknown, so the forms that depend on the shell stay unclear (Z1).
  *
  * @param env - The environment the launch's shell starts with.
+ * @internal Exported for testing.
  */
 export function launchShell(
   env: Readonly<Record<string, string | undefined>>

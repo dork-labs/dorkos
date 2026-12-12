@@ -12,7 +12,7 @@
  * their writes are sends, and a send must always ask. Server-only; adding an app here is a
  * security decision, reviewed like any other.
  */
-export const WRITES_BACK_TOOLKITS: ReadonlySet<string> = new Set(['linear']);
+const WRITES_BACK_TOOLKITS: ReadonlySet<string> = new Set(['linear']);
 
 /**
  * Whether the writes-back switch is offered for an app.

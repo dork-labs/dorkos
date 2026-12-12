@@ -76,7 +76,11 @@ export class CarriedAccountRefusal extends Error {
   }
 }
 
-/** A move's start-work reservation, as the move tells it how its run went. */
+/**
+ * A move's start-work reservation, as the move tells it how its run went.
+ *
+ * @internal Exported for testing.
+ */
 export interface MoveReservation {
   /** The run ended: the reservation is done. */
   settle(): void;

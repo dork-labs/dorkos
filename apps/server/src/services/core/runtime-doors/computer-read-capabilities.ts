@@ -6,6 +6,7 @@
  * | ----------------------------------- | --------------------------------------------------- |
  * | `debug.auto_mode_stops`             | `GET /api/debug/auto-mode-stops`                    |
  * | `debug.chat_spine`                  | `GET /api/debug/sessions/{sessionId}`               |
+ * | the diagnostic reads (`debug-read-capabilities.ts`) | `GET /api/debug/*`                     |
  * | `system.requirements`               | `GET /api/system/requirements`                      |
  * | `system.memory`                     | `GET /api/system/memory`                            |
  * | `system.shell_check`                | `GET /api/system/shell-check`                       |
@@ -49,6 +50,12 @@ import {
 } from '../capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../capabilities/index.js';
 import { runtimeMenuDomains } from './runtime-menu-capabilities.js';
+import { debugReadCapabilities } from './debug-read-capabilities.js';
+import {
+  ShellCheckStatusSchema,
+  thisComputerSwitches,
+  type ThisComputerSwitchPort,
+} from './this-computer-switches.js';
 import {
   COMPUTER_READ_SENTENCES as SAYS,
   RUNTIME_READ_SENTENCES,
@@ -128,14 +135,6 @@ const MemoryProviderStatusSchema = z.object({
   benchReason: z.string().nullable(),
 });
 
-/** DorkOS's check on agents' shell commands, as the app shows it. */
-const ShellCheckStatusSchema = z.object({
-  down: z.boolean(),
-  full: z.boolean(),
-  canContinue: z.boolean(),
-  continuing: z.boolean(),
-});
-
 /** An OpenRouter sign-in in flight, by its `state`. */
 const OpenRouterSignInStatusSchema = z.object({
   status: z.enum(['pending', 'connected', 'error']),
@@ -144,9 +143,12 @@ const OpenRouterSignInStatusSchema = z.object({
 
 /**
  * What the reads ask this computer. Each answers content-free; the git read
- * throws the shared path refusal for a folder DorkOS may not use.
+ * throws the shared path refusal for a folder DorkOS may not use. It also
+ * answers a person's switches at this computer (`this-computer-switches.ts`):
+ * the shell check's state, the load gate's line and the few writes behind the
+ * `this-computer` bar.
  */
-export interface ComputerReader {
+export interface ComputerReader extends ThisComputerSwitchPort {
   /** What auto mode stopped since this process started. */
   autoModeStops(): z.infer<typeof AutoModeStopStatsSchema>;
   /**
@@ -166,8 +168,6 @@ export interface ComputerReader {
   requirements(): Promise<z.infer<typeof SystemRequirementsSchema>>;
   /** Which memory backend is configured and which one serves. */
   memory(): z.infer<typeof MemoryProviderStatusSchema>;
-  /** The shell check's state. */
-  shellCheck(): z.infer<typeof ShellCheckStatusSchema>;
   /** Whether this computer is being kept awake, and for what. */
   keepAwake(): KeepAwakeStatus;
   /**
@@ -367,10 +367,20 @@ const openRouterSignInStatusCapability = defineCapability({
  * order the mount serves them.
  */
 export const computerReadsDomains: readonly CapabilityDomain[] = [
-  { name: 'debug', capabilities: [autoModeStopsCapability, chatSpineCapability] },
+  // The operator's diagnostic reads join this domain (`debug-read-capabilities.ts`, DOR-4978).
+  {
+    name: 'debug',
+    capabilities: [autoModeStopsCapability, chatSpineCapability, ...debugReadCapabilities],
+  },
   {
     name: 'system',
-    capabilities: [requirementsCapability, memoryStatusCapability, shellCheckCapability],
+    capabilities: [
+      requirementsCapability,
+      memoryStatusCapability,
+      shellCheckCapability,
+      // A person's switches at this computer (`this-computer-switches.ts`, DOR-4978).
+      ...thisComputerSwitches(readerOf),
+    ],
   },
   { name: 'keep-awake', capabilities: [keepAwakeCapability] },
   { name: 'git', capabilities: [gitStatusCapability] },

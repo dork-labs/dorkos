@@ -125,7 +125,7 @@ async function projectInView(raw: string | string[] | undefined): Promise<string
 const READ_NOTE = 'reading the marketplace; agents read the same with the marketplace_ tools';
 
 /** `marketplace.list_sources`: every configured source and how its last fetch went. */
-export const marketplaceListSourcesCapability = defineCapability({
+const marketplaceListSourcesCapability = defineCapability({
   id: 'marketplace.list_sources',
   title: 'List package sources',
   description:
@@ -160,7 +160,7 @@ export const marketplaceListSourcesCapability = defineCapability({
 });
 
 /** `marketplace.cache_status`: the package cache's counts and size. */
-export const marketplaceCacheStatusCapability = defineCapability({
+const marketplaceCacheStatusCapability = defineCapability({
   id: 'marketplace.cache_status',
   title: 'Read the package cache',
   description:
@@ -183,7 +183,7 @@ export const marketplaceCacheStatusCapability = defineCapability({
 });
 
 /** `marketplace.browse`: every package every enabled source lists. */
-export const marketplaceBrowseCapability = defineCapability({
+const marketplaceBrowseCapability = defineCapability({
   id: 'marketplace.browse',
   title: 'Browse packages',
   description:
@@ -229,7 +229,7 @@ export const marketplaceBrowseCapability = defineCapability({
 });
 
 /** `marketplace.list_installations`: every installation, or one project's view. */
-export const marketplaceListInstallationsCapability = defineCapability({
+const marketplaceListInstallationsCapability = defineCapability({
   id: 'marketplace.list_installations',
   title: 'List installations',
   description:
@@ -280,7 +280,7 @@ export const marketplaceListInstallationsCapability = defineCapability({
 });
 
 /** `marketplace.read_installed`: every installation of one package, with what it provides. */
-export const marketplaceReadInstalledCapability = defineCapability({
+const marketplaceReadInstalledCapability = defineCapability({
   id: 'marketplace.read_installed',
   title: 'Read one installed package',
   description:
@@ -313,7 +313,7 @@ export const marketplaceReadInstalledCapability = defineCapability({
 });
 
 /** `marketplace.check_updates`: an advisory update check of every installation in view. */
-export const marketplaceCheckUpdatesCapability = defineCapability({
+const marketplaceCheckUpdatesCapability = defineCapability({
   id: 'marketplace.check_updates',
   title: 'Check installations for updates',
   description:
@@ -339,7 +339,7 @@ export const marketplaceCheckUpdatesCapability = defineCapability({
 });
 
 /** `marketplace.list_held_back`: global packages held back from every session, and why. */
-export const marketplaceListHeldBackCapability = defineCapability({
+const marketplaceListHeldBackCapability = defineCapability({
   id: 'marketplace.list_held_back',
   title: 'List held-back packages',
   description:
@@ -364,7 +364,7 @@ export const marketplaceListHeldBackCapability = defineCapability({
 });
 
 /** `marketplace.list_dev_links`: every package running from a folder, a person's read. */
-export const marketplaceListDevLinksCapability = defineCapability({
+const marketplaceListDevLinksCapability = defineCapability({
   id: 'marketplace.list_dev_links',
   title: 'List dev links',
   description:
@@ -412,7 +412,7 @@ const NoticedUpdateSchema = z.object({
  * that the person still hears about (DOR-3069, DOR-3829). Read from disk:
  * no marketplace is reached.
  */
-export const marketplaceListUpdateNoticesCapability = defineCapability({
+const marketplaceListUpdateNoticesCapability = defineCapability({
   id: 'marketplace.list_update_notices',
   title: 'List update notices',
   description:

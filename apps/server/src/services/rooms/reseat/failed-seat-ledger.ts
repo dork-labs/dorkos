@@ -41,6 +41,8 @@ import type { AsideCarry } from '../room-trigger/aside.js';
  * How long after a failure a later process may still restore it: the hand-off wait bound
  * (`HANDOFF_WAIT_MAX_MS`), since a waiting hand-off is what asks for the recovery. Pinned equal
  * by a test rather than imported, so this storage module stays free of the hand-off service.
+ *
+ * @internal Exported for testing.
  */
 export const FAILED_SEAT_RESTORE_MAX_MS = 60 * 60_000;
 

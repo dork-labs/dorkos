@@ -59,6 +59,8 @@ import { readQuery } from '../http/request-query.js';
  * reason. The mount skips them, so the hand route is the only claim on the path.
  * Each entry leaves this list in the change that deletes its hand route; none
  * may join it.
+ *
+ * @internal Exported for testing.
  */
 export const HAND_SERVED_CAPABILITIES: Readonly<Record<string, string>> = Object.freeze({
   'rooms.reseat_options': 'routes/room-reseat.ts; moves onto the mount with the rooms domain',
@@ -97,6 +99,8 @@ const EXTENSION_ID_BEFORE_MEDIA =
  * app ({@link assertNoCapabilityRouteCollisions}). Add one only when the
  * middleware could never act on the path; otherwise fold its check into the
  * capability.
+ *
+ * @internal Exported for testing.
  */
 export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.freeze({
   'GET /api/sessions/running skips ALL /api/sessions/:id/*':
@@ -230,7 +234,11 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   ),
 });
 
-/** What a declared path answers when its capability did not start on this server. */
+/**
+ * What a declared path answers when its capability did not start on this server.
+ *
+ * @internal Exported for testing.
+ */
 export const NOT_ON_THIS_COMPUTER = "This isn't available on this computer.";
 
 /** A capability the mount serves: one that declares an `http` surface. */
@@ -247,6 +255,7 @@ function pathSegments(path: string): string[] {
  *
  * @param path - The surface's path.
  * @returns The Hono path.
+ * @internal Exported for testing.
  */
 export function honoPath(path: string): string {
   return path.replace(/\{([^}]+)\}/g, ':$1');
@@ -260,6 +269,7 @@ export function honoPath(path: string): string {
  * @param method - The route's method.
  * @param path - The route's Hono path.
  * @returns `METHOD /path/:/…`.
+ * @internal Exported for testing.
  */
 export function routeKey(method: string, path: string): string {
   const shape = path.replace(/:[^/{]+(\{[^}]*\})?/g, ':').replace(/(.)\/$/, '$1');
@@ -482,6 +492,7 @@ function segmentRank(segment: PatternSegment | undefined): number {
  * @param a - One path.
  * @param b - The other.
  * @returns Negative when `a` is more specific, positive when `b` is, else 0.
+ * @internal Exported for testing.
  */
 export function compareRouteSpecificity(a: string, b: string): number {
   const [x, y] = [patternSegments(a), patternSegments(b)];

@@ -86,7 +86,6 @@ export {
   classifySchemaLeaves,
   configSchemaLeafPaths,
   configSchemaLeaves,
-  type SchemaLeaf,
   type SchemaLeafShape,
 } from './config-schema-leaves.js';
 

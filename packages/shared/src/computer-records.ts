@@ -62,6 +62,7 @@ const BackgroundWorkRegisteredSchema = z.strictObject({
   workKind: BackgroundTaskTypeSchema,
   label: z.string().min(1).max(500),
   startedAt: ComputerTimeSchema,
+  /** The event's `subagentSessionId`: on Claude Code the parent chat's id, never the helper's (C11-3). */
   subagentSessionId: z.string().min(1).max(200).optional(),
   toolUseId: z.string().min(1).max(200).optional(),
 });

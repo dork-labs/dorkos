@@ -9,25 +9,7 @@
  *
  * @module services/core/mac-home
  */
-export {
-  MacHome,
-  type MacHomeCodes,
-  type MacHomeDeps,
-  type MacHomeKey,
-  type MacHomeKeyState,
-  type MacHomeMint,
-  type MacHomeMinter,
-} from './mac-home.js';
-export { openPipeListener, pipeOf, type PipeHandlers, type PipeListener } from './pipe-listener.js';
-export {
-  MAC_HOME_MAX_PIPES,
-  MacHomePipeSchema,
-  PipeIdSchema,
-  bindPipeComputer,
-  readPipes,
-  savePipe,
-  type MacHomePipe,
-} from './pipe-store.js';
+export { MacHome } from './mac-home.js';
 
 import type { MacHome } from './mac-home.js';
 

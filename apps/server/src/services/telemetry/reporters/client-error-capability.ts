@@ -30,7 +30,11 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 
-/** What the intake reads. */
+/**
+ * What the intake reads.
+ *
+ * @internal Exported for testing.
+ */
 export interface ClientErrorDeps {
   /** Scrub and send one report, or drop it when crash reports are off (`captureClientError`). */
   readonly capture: (report: { name?: string; message?: string; stack?: string }) => Promise<void>;
@@ -76,7 +80,7 @@ const ClientErrorInputSchema = z
   .catchall(z.unknown());
 
 /** `errors.report`: relay one of the app's crashes for the opted-in crash reports. */
-export const reportClientErrorCapability = defineCapability({
+const reportClientErrorCapability = defineCapability({
   id: 'errors.report',
   title: 'Report an app crash',
   description:

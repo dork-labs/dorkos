@@ -41,7 +41,11 @@ import {
 } from '../turn-permission.js';
 import type { ToolApprovalContext } from '../messaging/interactive-handlers.js';
 
-/** Each status read, by bare tool name, and why a run with nobody there may call it. */
+/**
+ * Each status read, by bare tool name, and why a run with nobody there may call it.
+ *
+ * @internal Exported for testing.
+ */
 export const NEVER_ASK_STATUS_READS: Readonly<Record<string, string>> = {
   running_chats:
     'Which chats run right now, per agent: links and states, with every title left out; a person’s own chat is only counted.',

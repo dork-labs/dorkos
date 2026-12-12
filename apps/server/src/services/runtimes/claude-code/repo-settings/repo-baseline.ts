@@ -65,9 +65,6 @@ import {
 import { listTreeThroughLinks } from './repo-tree-links.js';
 import { realOrResolved } from './repo-files.js';
 
-// Why there is no trusted commit to compare against: a trust card carries it.
-export type { UntrustedReason };
-
 /** One file as the baseline has it. */
 export interface BaselineFile {
   /** Its blob id. */

@@ -27,7 +27,7 @@ const OUTSIDER: TurnMarks = Object.freeze({ outsider: true });
  *
  * @param actor - Who is writing.
  */
-export function wordMarksOf(actor: TodoPromiseActor): TurnMarks {
+function wordMarksOf(actor: TodoPromiseActor): TurnMarks {
   if (actor.kind === 'agent') return agentWordsMarks(actor.level, actor.marks ?? NO_MARKS);
   return speaksAsPerson(actor) ? NO_MARKS : OUTSIDER;
 }

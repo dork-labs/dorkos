@@ -340,6 +340,8 @@ export async function respondPermission(
  * How long a refusal waits on the reason route before it rejects plainly
  * (DOR-5248). The route answers in milliseconds when it is addressed right; the
  * bound is for a sidecar that is slow or wedged, so a refusal never stalls.
+ *
+ * @internal Exported for testing.
  */
 export const REASON_REPLY_TIMEOUT_MS = 2_000;
 
@@ -367,6 +369,7 @@ export const REASON_REPLY_TIMEOUT_MS = 2_000;
  *   and the folder OpenCode stores the session under (`Session.directory`)
  * @param permissionID - `Permission.id` to answer (the reply route's `requestID`)
  * @param message - Why it was refused, for the model
+ * @internal Exported for testing.
  */
 export async function rejectPermissionWithReason(
   provider: OpenCodeClientProvider,
@@ -481,6 +484,7 @@ async function shellGuardVerdict(
  * @param input - The ask's input, as the event mapper wrote it.
  * @param input.dorkosWorkdir - The call's `workdir`; `null` for none; absent when unseen.
  * @param turn - The turn, for the session's folder.
+ * @internal Exported for testing.
  */
 export function shellStartFolder(
   input: { dorkosWorkdir?: unknown },
@@ -554,7 +558,11 @@ export async function* enforceApprovals(
   );
 }
 
-/** What the person and the model read about a heavy command whose chat was stopped while it waited. */
+/**
+ * What the person and the model read about a heavy command whose chat was stopped while it waited.
+ *
+ * @internal Exported for testing.
+ */
 export const STOPPED_WHILE_WAITING_REASON = 'The chat was stopped, so this command did not run.';
 
 /**

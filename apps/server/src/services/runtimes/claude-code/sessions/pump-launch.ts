@@ -162,6 +162,7 @@ export function pumpLaunchCallbacks(slot: LiveProcessSlot): PumpLaunchCallbacks 
  * @param options - The options the process is launched with.
  * @param chatId - The chat it runs.
  * @returns What to call when this process exits.
+ * @internal Exported for testing.
  */
 export function startLaunchedProcess(
   options: Pick<Options, 'hooks' | 'env'>,

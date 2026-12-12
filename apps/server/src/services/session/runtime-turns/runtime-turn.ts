@@ -80,6 +80,7 @@ import { reportRun } from '../message-dispatcher/run-feed.js';
 import { watchPersonWaits } from '../message-dispatcher/person-wait.js';
 import { folderAgentField, holdRun, releaseRun } from '../turn-port/facts.js';
 import { holdLiveRun } from '../turn-port/live-runs.js';
+import { reportBackgroundWork } from '../turn-port/background-work.js';
 import { runEventTeller } from '../turn-port/run-events.js';
 import { meterRunUsage, type RunUsageMeter } from '../turn-port/usage/run-usage.js';
 import { failureLine } from '../turn-port/failure-line.js';
@@ -257,6 +258,9 @@ async function projectRuntimeTurn(
         warnOnRuntimeError(event, sessionId, runtime.type);
         tellRun(event);
         usage.see(event);
+        // Its background work registers with its run, as a dispatched run's does (C11-3); only
+        // once the run is open, since the record registers work only for a live run.
+        if (opened) reportBackgroundWork(runId, runtime.type, event);
       }
       // Proof of life for the write-lock: a turn visibly producing events must
       // never be declared abandoned and stolen mid-flight (DOR-782).

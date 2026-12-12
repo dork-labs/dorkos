@@ -34,7 +34,7 @@ import { roomAuthorFacts } from './room-author-facts.js';
 import { roomWorkSpace } from './room-work-space.js';
 
 /** The named state the one log line and the refusal carry. */
-export const OWNER_ACCOUNT_UNREADABLE = 'owner-account-unreadable';
+const OWNER_ACCOUNT_UNREADABLE = 'owner-account-unreadable';
 
 /** The jobs that may wait for the owner account. Closed: a new one is a design question. */
 export const KEPT_JOBS = ['ensure-team-room'] as const;
@@ -43,7 +43,7 @@ export const KEPT_JOBS = ['ensure-team-room'] as const;
 export type KeptJobName = (typeof KEPT_JOBS)[number];
 
 /** How long a waiting job waits before it is tried again without a caller. */
-export const KEPT_JOB_RETRY_MS = 60_000;
+const KEPT_JOB_RETRY_MS = 60_000;
 
 const bodies = new Map<KeptJobName, () => void>();
 const waiting = new Set<KeptJobName>();
@@ -109,7 +109,7 @@ export function ownerRoomViewerOrRefuse(registry: AuthorRegistry): RoomViewer {
 }
 
 /** The one refusal owner-only room work answers while the owner account cannot be read. */
-export function ownerAccountUnreadableRefusal(): RoomError {
+function ownerAccountUnreadableRefusal(): RoomError {
   return new RoomError(
     'OWNER_ACCOUNT_UNREADABLE',
     'DorkOS can’t read your account right now. Try again in a moment.'

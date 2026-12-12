@@ -441,6 +441,7 @@ function agentWriter(identity?: AgentIdentity): DisplayNameWriter {
  * @param call - How the call came in. Unless a person (`trusted`) made it, it
  *   is an agent's turn, whose raise of agent chats at once goes to its own action.
  * @returns The bound handler (no deps; writes via the config singleton).
+ * @internal Exported for testing.
  */
 export function createConfigPatchHandler(
   identity?: AgentIdentity,

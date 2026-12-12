@@ -17,7 +17,7 @@ import { SpaceComputerStore } from './record-store.js';
 import type { ComputerPresenceReader } from './views.js';
 
 export { SpaceComputerStore, type SpaceComputerRecord } from './record-store.js';
-export { PlacementSync, type SyncedPaths, type SyncedPlacement } from './placement-sync.js';
+export { PlacementSync } from './placement-sync.js';
 export type { ComputerPresenceReader } from './views.js';
 export {
   ComputerLinkRefusedError,
@@ -27,9 +27,6 @@ export {
   recordForChannel,
   recordUnlinked,
   repairLinkedComputers,
-  type ChannelRow,
-  type ChannelRows,
-  type RepairResult,
 } from './records.js';
 
 /** The store; `none` on an agent computer, which is no home and keeps no records. */

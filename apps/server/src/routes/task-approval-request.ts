@@ -13,7 +13,7 @@ export interface TaskApprovalRequestRefusal {
 }
 
 /** A PATCH refusal and the status it answers with. */
-export interface TaskPatchRefusal {
+interface TaskPatchRefusal {
   status: 400 | 409 | 412;
   body: { error: string; code: string };
 }
@@ -77,6 +77,8 @@ export async function prepareTaskApprovalRequest(
  * outsider floor. So a request never widens what one click grants, even one for
  * Full access. An applied allow list may be equal to or narrower than the
  * proposal; adding any rule needs the same explicit choice.
+ *
+ * @internal Exported for testing.
  */
 export function taskApprovalRequestRefusal(
   task: Task,

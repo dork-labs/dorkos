@@ -14,8 +14,9 @@
  * queue store's, or the run store's for a re-key), so a registration moves in
  * the same transaction as the fact that moved it.
  *
- * Firing a wake (`fire`, §5.2), the deadline sweep and the ended notice
- * (§6.5) are a later step's; they write through this store too.
+ * It fires a wake (`fire`, §5.2) under the chat's lock, and answers and
+ * records what delivery needs of a fire (§5.3). The deadline sweep and the
+ * ended notice (§6.5) are a later step's; they write through this store too.
  *
  * @module services/runs/wakes/wake-store
  */
@@ -27,6 +28,8 @@ import {
   eq,
   gt,
   inArray,
+  isNull,
+  lt,
   wakeFires,
   wakeRegistrations,
   type Db,
@@ -35,6 +38,17 @@ import {
 import { formatEntityRef, parseEntityRef } from '@dorkos/shared/entity-ref';
 import { CONTROL_CHARACTER, INVISIBLE_CHARACTER } from '@dorkos/shared/untrusted-text';
 import { logger } from '../../../lib/logger.js';
+import {
+  checkedEventId,
+  fireInTransaction,
+  toWakeFire,
+  WATCHER_WAKE_KEY_PREFIX,
+  watcherWakeKey,
+  type WakeFire,
+  type WakeFireAnswer,
+  type WakeFireInput,
+  type WakeOutbox,
+} from './wake-fire.js';
 import {
   canMoveWake,
   FIRE_RATE_WINDOW_MS,
@@ -49,18 +63,37 @@ import {
 } from './wake-types.js';
 
 export * from './wake-types.js';
+export type { WakeFire, WakeFireAnswer, WakeFireInput } from './wake-fire.js';
 
 const nextWakeId = monotonicFactory();
+
+/**
+ * Run `fn` holding a chat's lock: every write to `turn_effects` for one chat
+ * is made inside it (step 5 §5). The run record hands in `withDispatchMutex`.
+ */
+export type ChatLock = <T>(chatKey: string, fn: () => T) => Promise<T>;
 
 /** Options for {@link WakeStore}. */
 export interface WakeStoreOptions {
   /** The clock, epoch ms. Injected by tests. */
   now?: () => number;
+  /**
+   * The outbox: where a fire saves its `wake_chat` effect, and where a moved
+   * chat's waiting wakes follow it (§6.7). Without it `fire` refuses.
+   */
+  effects?: WakeOutbox;
+  /** The chat's lock, taken around a fire's transaction (§5.2). */
+  chatLock?: ChatLock;
 }
+
+/** The lock when none is handed in: the transaction alone. */
+const NO_LOCK: ChatLock = (_chatKey, fn) => Promise.resolve(fn());
 
 /** The registrations over the machine store's `wake_registrations` and `wake_fires` tables. */
 export class WakeStore {
   private readonly now: () => number;
+  private readonly effects: WakeStoreOptions['effects'];
+  private readonly chatLock: ChatLock;
   // One factory for every instance, so ids made in the same millisecond still sort in save order.
   private readonly nextId = nextWakeId;
 
@@ -75,6 +108,8 @@ export class WakeStore {
     opts: WakeStoreOptions = {}
   ) {
     this.now = opts.now ?? Date.now;
+    this.effects = opts.effects;
+    this.chatLock = opts.chatLock ?? NO_LOCK;
   }
 
   /**
@@ -254,8 +289,184 @@ export class WakeStore {
   }
 
   /**
+   * Fire a wake (§5.1, §5.2): one immediate transaction under the chat's lock
+   * that saves the fire, its `wake_chat` effect (references only) and the
+   * registration's count, and ends it for a `once` registration or a `final`
+   * fire (move 2). The effect's insert wakes the worker. A fire with an event
+   * id this registration already fired answers `repeat`, whatever its state now.
+   *
+   * @param input - The fire, from the mini app that holds the registration.
+   * @returns `saved` or `repeat`, with the fire's id.
+   * @throws {WakeStoreError} `not_found` for an id this mini app does not hold;
+   *   `ended`; `rate_limited`; `invalid_input` for an event id or words that break §4.1 or §4.4.
+   */
+  async fire(input: WakeFireInput): Promise<WakeFireAnswer> {
+    const eventId = checkedEventId(input.eventId);
+    const effects = this.effects;
+    if (!effects)
+      throw new Error('This wake store was opened without the outbox, so it cannot fire.');
+    const held = this.get(input.registrationId, input.extensionId);
+    if (!held) throw new WakeStoreError('not_found', 'No such registration.');
+    const answer = await this.fireLocked(held.sessionId, input, eventId, effects);
+    if (answer !== 'moved') return answer;
+    // Re-keyed or carried while it waited for the lock: once more, under the chat it moved to.
+    const moved = this.get(input.registrationId, input.extensionId);
+    if (!moved) throw new WakeStoreError('not_found', 'No such registration.');
+    const again = await this.fireLocked(moved.sessionId, input, eventId, effects);
+    if (again === 'moved')
+      throw new Error('This registration moved twice while firing. Fire again.');
+    return again;
+  }
+
+  /**
+   * One fire's transaction under `chatKey`'s lock, or `moved` when the
+   * registration no longer names that chat: nothing is written outside its chat's lock.
+   */
+  private fireLocked(
+    chatKey: string,
+    input: WakeFireInput,
+    eventId: string,
+    effects: WakeOutbox
+  ): Promise<WakeFireAnswer | 'moved'> {
+    return this.chatLock(chatKey, () =>
+      this.transaction(() => {
+        const registration = this.get(input.registrationId, input.extensionId);
+        if (registration && registration.sessionId !== chatKey) return 'moved' as const;
+        return fireInTransaction(
+          {
+            db: this.db,
+            effects,
+            now: this.now(),
+            nextId: this.nextId,
+            registration,
+            repeatOf: this.fireOf(input.registrationId, eventId)?.id,
+            rateReached: () => this.fireRateReached(input.registrationId),
+          },
+          { ...input, eventId }
+        );
+      })
+    );
+  }
+
+  /**
+   * One fire, or `undefined`.
+   *
+   * @param fireId - The fire.
+   */
+  fireById(fireId: string): WakeFire | undefined {
+    const row = this.db.select().from(wakeFires).where(eq(wakeFires.id, fireId)).get();
+    return row ? toWakeFire(row) : undefined;
+  }
+
+  /**
+   * Whether an earlier fire of the same registration has neither a run nor an
+   * outcome, so this one must wait behind it (§5.3 step 2): every fire of one
+   * registration reaches its chat in the order it was saved.
+   *
+   * @param fire - The fire about to be delivered.
+   */
+  earlierFireWaits(fire: Pick<WakeFire, 'id' | 'registrationId'>): boolean {
+    return (
+      this.db
+        .select({ id: wakeFires.id })
+        .from(wakeFires)
+        .where(
+          and(
+            eq(wakeFires.registrationId, fire.registrationId),
+            lt(wakeFires.id, fire.id),
+            isNull(wakeFires.runId),
+            isNull(wakeFires.outcome)
+          )
+        )
+        .get() !== undefined
+    );
+  }
+
+  /**
+   * Write the run a fire's wake made (§5.3 step 6), inside the transaction
+   * that made it. A fire that already has a run or an outcome keeps it.
+   *
+   * @param fireId - The fire.
+   * @param runId - Its run.
+   */
+  recordFireRun(fireId: string, runId: string): void {
+    this.db
+      .update(wakeFires)
+      .set({ runId })
+      .where(and(eq(wakeFires.id, fireId), isNull(wakeFires.runId), isNull(wakeFires.outcome)))
+      .run();
+  }
+
+  /**
+   * Drop a fire that will never have a run (§5.3 steps 3 and 5): its chat may
+   * not be woken, or the space face refused its start.
+   *
+   * @param fireId - The fire.
+   */
+  dropFire(fireId: string): void {
+    this.db
+      .update(wakeFires)
+      .set({ outcome: 'dropped' })
+      .where(and(eq(wakeFires.id, fireId), isNull(wakeFires.runId), isNull(wakeFires.outcome)))
+      .run();
+  }
+
+  /**
+   * Mark a fire whose `wake_chat` effect passed its deadline before it made a
+   * run (§5.4): outcome `expired`, inside the expiry's transaction, so it never
+   * holds a later fire of its registration.
+   *
+   * @param fireId - The fire.
+   */
+  expireFire(fireId: string): void {
+    this.db
+      .update(wakeFires)
+      .set({ outcome: 'expired' })
+      .where(and(eq(wakeFires.id, fireId), isNull(wakeFires.runId), isNull(wakeFires.outcome)))
+      .run();
+  }
+
+  /**
+   * End one registration `chat_gone` when it is still `active` (move 5): its
+   * chat is bound to a room, or the computer refused its wake because the chat
+   * is not there or may not be woken (§5.3). Nobody is told.
+   *
+   * @param id - The registration.
+   * @returns Whether it ended now.
+   */
+  endForUnreachableChat(id: string): boolean {
+    const ended =
+      this.transaction(
+        () =>
+          this.db
+            .update(wakeRegistrations)
+            .set({
+              state: 'ended',
+              endedBy: 'chat_gone',
+              endedAt: new Date(this.now()).toISOString(),
+            })
+            .where(and(eq(wakeRegistrations.id, id), eq(wakeRegistrations.state, 'active')))
+            .run().changes
+      ) > 0;
+    if (ended)
+      logger.info('[wakes] a watch ended: its chat cannot be woken', { registrationId: id });
+    return ended;
+  }
+
+  /** A registration's fire for one event id, read inside the fire's transaction. */
+  private fireOf(registrationId: string, eventId: string): WakeFire | undefined {
+    const row = this.db
+      .select()
+      .from(wakeFires)
+      .where(and(eq(wakeFires.registrationId, registrationId), eq(wakeFires.eventId, eventId)))
+      .get();
+    return row ? toWakeFire(row) : undefined;
+  }
+
+  /**
    * The chat's canonical key changed: every registration of it, ended ones
-   * too, follows the new key (§6.7, "Re-keyed").
+   * too, follows the new key, and so do the open `wake_chat` effects of its
+   * fires, in the same transaction (§6.7, "Re-keyed").
    *
    * @param fromChatKey - The key they were kept under.
    * @param toChatKey - The key they are kept under now.
@@ -264,20 +475,21 @@ export class WakeStore {
   rekeyChat(fromChatKey: string, toChatKey: string): number {
     if (fromChatKey === toChatKey) return 0;
     // A merge may leave the key above 20 active; accepted, since a re-key is the same chat.
-    return this.transaction(
-      () =>
-        this.db
-          .update(wakeRegistrations)
-          .set({ sessionId: toChatKey })
-          .where(eq(wakeRegistrations.sessionId, fromChatKey))
-          .run().changes
-    );
+    return this.transaction(() => {
+      this.effects?.moveOpenWakes(fromChatKey, toChatKey, [WATCHER_WAKE_KEY_PREFIX]);
+      return this.db
+        .update(wakeRegistrations)
+        .set({ sessionId: toChatKey })
+        .where(eq(wakeRegistrations.sessionId, fromChatKey))
+        .run().changes;
+    });
   }
 
   /**
    * The chat's work went on in a new chat on another account: its `active`
    * registrations move there, in one transaction, so later fires wake the new
-   * chat (§6.7, "Carried"). Ended ones stay where they ended.
+   * chat (§6.7, "Carried"), with the open `wake_chat` effects of their fires.
+   * Ended ones, and their waiting wakes, stay where they ended.
    *
    * @param fromChatKey - The old chat.
    * @param toChatKey - The new chat.
@@ -285,16 +497,25 @@ export class WakeStore {
    */
   carryChat(fromChatKey: string, toChatKey: string): number {
     if (fromChatKey === toChatKey) return 0;
-    return this.transaction(
-      () =>
-        this.db
-          .update(wakeRegistrations)
-          .set({ sessionId: toChatKey })
-          .where(
-            and(eq(wakeRegistrations.sessionId, fromChatKey), eq(wakeRegistrations.state, 'active'))
-          )
-          .run().changes
-    );
+    return this.transaction(() => {
+      const active = and(
+        eq(wakeRegistrations.sessionId, fromChatKey),
+        eq(wakeRegistrations.state, 'active')
+      );
+      const ids = this.db
+        .select({ id: wakeRegistrations.id })
+        .from(wakeRegistrations)
+        .where(active)
+        .all()
+        .map((row) => row.id);
+      this.effects?.moveOpenWakes(
+        fromChatKey,
+        toChatKey,
+        ids.map((id) => watcherWakeKey(id, ''))
+      );
+      return this.db.update(wakeRegistrations).set({ sessionId: toChatKey }).where(active).run()
+        .changes;
+    });
   }
 
   /**

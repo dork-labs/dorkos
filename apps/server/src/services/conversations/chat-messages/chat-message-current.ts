@@ -35,6 +35,7 @@ let seatReports: RoomSeatReportsPort | undefined;
  * started from a room's seat reports back into it (DOR-3488).
  *
  * @param port - The room service's seat reports, or undefined.
+ * @internal Exported for testing.
  */
 export function setRoomSeatReports(port: RoomSeatReportsPort | undefined): void {
   seatReports = port;
@@ -54,7 +55,11 @@ let seatMessageStore: import('./chat-message-store.js').ChatMessageStore | undef
 let seatMessageEmit: ((sessionId: string) => void) | undefined;
 let seatLifetime: object | undefined;
 
-/** Dispose the current peer route coherently; stale lifetime owners cannot dispose a successor. */
+/**
+ * Dispose the current peer route coherently; stale lifetime owners cannot dispose a successor.
+ *
+ * @internal Exported for testing.
+ */
 export function disposeRoomSeatMessages(expected?: object): void {
   if (expected && expected !== seatLifetime) return;
   const previous = seatMessages;
@@ -66,7 +71,11 @@ export function disposeRoomSeatMessages(expected?: object): void {
   previous?.stop();
 }
 
-/** Register the rooms-owned private route factory before serving chat tools. */
+/**
+ * Register the rooms-owned private route factory before serving chat tools.
+ *
+ * @internal Exported for testing.
+ */
 export function setRoomSeatMessageFactory(factory: typeof seatMessageFactory): void {
   if (!factory) {
     disposeRoomSeatMessages();

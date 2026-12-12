@@ -65,13 +65,12 @@ import { configManager } from '../../../core/config-manager.js';
 import { dispatchMessage } from '../../message-dispatcher.js';
 import { resolveSessionCwdWithRoom } from '../../../workspace/room-session-place.js';
 import {
-  AGENT_LAUNCH_MAX_LIVE,
-  agentLaunchCapMessage,
   dispatchSessionMessage,
   isAgentLaunchCapFull,
   isSessionLaunchRefusal,
   resolveRuntimeTypeForNewSession,
 } from '../launch-session.js';
+import { AGENT_LAUNCH_MAX_LIVE, agentLaunchCapMessage } from '../launch-cap.js';
 import {
   clearTestHomes,
   registerTestHomes,

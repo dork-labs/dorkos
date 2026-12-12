@@ -79,6 +79,8 @@ export interface WaitStatus {
  * Why a job is running: its turn came (or the gate is off), a person let it
  * through, it reached the hard cap, or the shared queue failed and it ran
  * through a fallback.
+ *
+ * @internal Exported for testing.
  */
 export type WaitOutcome = 'ran' | 'let-through' | 'hard-cap' | 'gate-error';
 
@@ -135,11 +137,15 @@ export interface WaitOptions {
   onWait?: (status: WaitStatus) => void | Promise<void>;
 }
 
-/** How a wait for the computer to calm down is doing, as its caller sees it. Counts only. */
+/**
+ * How a wait for the computer to calm down is doing, as its caller sees it. Counts only.
+ *
+ * @internal Exported for testing.
+ */
 export type BusyStatus = Pick<WaitStatus, 'load' | 'maxLoad' | 'waitedMs'>;
 
 /** How one {@link LoadGate.waitWhileBusy} is run. */
-export interface BusyWaitOptions {
+interface BusyWaitOptions {
   /** Stops the wait: it rejects with an `AbortError`. */
   signal?: AbortSignal;
   /** Hears how the wait is going: once when it starts waiting, then every minute or so. */
@@ -440,7 +446,7 @@ export function createLoadGate(options: LoadGateOptions): LoadGate {
       if (result === 'slot') return heldSlot(ticket, 'ran', waitedMs, settings);
       if (result !== 'let-through') return null;
       // Not "by a person": any program running as this user can write the mark. The route a
-      // person uses (`routes/system-load-gate.ts`) is where who did it gets recorded.
+      // person uses (`runtime-doors/this-computer-switches.ts`) is where who did it gets recorded.
       log(`[LoadGate] ${jobPhrase(ticket.job)} was let through`);
       return heldSlot(ticket, 'let-through', waitedMs, settings);
     },

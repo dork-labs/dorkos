@@ -200,14 +200,40 @@ const config: KnipConfig = {
       ],
     },
     'apps/server': {
-      // Runtime-compiled extensions loaded by the esbuild core-extension host.
-      entry: ['src/core-extensions/**/*.{ts,tsx}'],
+      entry: [
+        // Shipped extensions that ensure-core-extensions.ts copies into the data folder on
+        // every start, where the extension host compiles and loads them; nothing imports them.
+        'src/core-extensions/**/*.{ts,tsx}!',
+        // Package scripts: `build` runs copy-assets.mjs after tsc, and `shell-guard:dry-run`
+        // and `migrate:claude-memory` start the two scripts with tsx.
+        'scripts/copy-assets.mjs!',
+        'src/scripts/{shell-guard-dry-run,migrate-claude-memory}.ts!',
+        // Forked child processes, found by path through `resolveChildBundle`
+        // (guard-child-file.ts, startup/runtimes/opencode-sidecar.ts) and bundled by
+        // packages/cli/scripts/build-server-children.ts and apps/desktop/scripts/build-guard-child.ts.
+        'src/services/runtimes/claude-code/shell-guard/guard-child.ts!',
+        'src/services/runtimes/opencode/sidecar-owner/anchor-entry.ts!',
+      ],
       ignoreDependencies: [
         '@openai/codex', // check-dependencies.ts resolves the CLI's package.json and native binary.
         '@noble/curves', // Buzz identity signing imports schnorr from the secp256k1.js subpath.
+        // services/spaces/sign-in/auth-database.ts imports it. The space's sources are built by
+        // apps/space and checked by `typecheck` (tsconfig.spaces.json), not reached from the server.
+        'kysely',
       ],
-      // Marketplace install fixtures are intentionally standalone sample packages.
-      ignore: ['src/services/marketplace/fixtures/**'],
+      // Production source, as in the packages: test helpers and fixtures under `__tests__/`, the
+      // lint rules eslint.config.js loads (and the ratchet scripts read), and the vitest config
+      // runner-parent-exit.test.ts starts for its child run, are not production code.
+      project: [...PRODUCTION_PROJECT, '!eslint-rules/**!', '!vitest.*.config.ts!'],
+      ignore: [
+        // Marketplace install fixtures are intentionally standalone sample packages.
+        'src/services/marketplace/fixtures/**',
+        // C11/C13 staging: writer ports and tools-port pieces nothing calls yet. Remove when C13-5 merges.
+        'src/services/runs/records/**',
+        'src/services/session/turn-port/**',
+        // The record-producer leaf port (from #5567) that C13-4 and C13-5 import. Remove once they use it.
+        'src/services/core/record-producer/**',
+      ],
     },
     'apps/desktop': {
       entry: [
@@ -358,6 +384,10 @@ const config: KnipConfig = {
           // selected-docker-guardian.ts forks it by URL, so no import names it.
           'src/runner/isolation/selected-docker-guardian-worker.ts!',
         ],
+      },
+      shared: {
+        // C11/C13 staging: writer ports and tools-port pieces nothing calls yet. Remove when C13-5 merges.
+        ignore: ['src/computer-records.ts', 'src/computer-records/**'],
       },
       'operating-skills': {
         // Run by hand when the vendored App Builder Pack moves (its header).

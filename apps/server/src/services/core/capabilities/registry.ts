@@ -247,7 +247,7 @@ export interface CapabilityRegistry {
 }
 
 /** What the member gate answered for one call, as the registry hands it on. */
-export type MemberGateVerdict =
+type MemberGateVerdict =
   | { readonly allowed: true; readonly member: GateMember }
   | {
       readonly allowed: false;

@@ -112,6 +112,8 @@ export async function* mapSystemEvent(
           taskType,
           ...(runtimeTaskType ? { runtimeTaskType } : {}),
           startedAt: Date.now(),
+          // The PARENT chat's id: a `task_started` message carries the session that started the
+          // task, not the helper's. The helper is `task_id`, its hooks' `agent_id` (C11-3).
           subagentSessionId: message.session_id,
           // A shell's or a Monitor's command, when known; a helper has none.
           command:

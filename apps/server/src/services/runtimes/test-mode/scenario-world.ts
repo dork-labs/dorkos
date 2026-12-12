@@ -20,7 +20,7 @@ import type { ScenarioContext } from './interaction-gate.js';
 import type { ScenarioFn } from './scenario-store.js';
 
 /** Who a scripted turn acts as when it calls a capability, and from where. */
-export interface ScenarioCallContext {
+interface ScenarioCallContext {
   /** The agent the call is made as. */
   identity?: { agentPath: string; displayName: string; createdAt: string };
   /** The session the call comes from. */
@@ -43,7 +43,7 @@ export type ScenarioInvoke = (
 ) => Promise<unknown>;
 
 /** A room author, as a scripted turn reads one. */
-export interface ScenarioRoomAuthor {
+interface ScenarioRoomAuthor {
   /** The author's natural key: an agent's home folder for an agent. */
   naturalKey: string;
   /** The name the room shows. */
@@ -51,7 +51,7 @@ export interface ScenarioRoomAuthor {
 }
 
 /** A picture a capability answered with, beside the JSON that describes it. */
-export interface ScenarioImage {
+interface ScenarioImage {
   /** The picture: base64 bytes and the media type they are. */
   image: { data: string; mimeType: string };
   /** The JSON the model is shown beside it. */

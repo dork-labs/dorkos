@@ -42,6 +42,12 @@ import { reportLostChatMessage } from '../../services/conversations/chat-message
 import { knownChatCwd } from '../../services/core/runtime-seam/live-runtime-cwd.js';
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
 import { ulid } from 'ulidx';
+import { countBackgroundCallsInto, turnLevelAtEnd } from '../agent-tool-reach/background-calls.js';
+import { chatTurnRunOf } from '../../services/session/turn-port/live-runs.js';
+import {
+  createBackgroundCalls,
+  setBackgroundCalls,
+} from '../agent-tool-reach/background-call-reads.js';
 import {
   outboxLeases,
   setOutboxLeases,
@@ -126,7 +132,7 @@ import { startSpaceComputers } from '../space-computers.js';
 import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
 import { localExtensionSource } from '../computers/extension-starts.js';
 import { currentServerRole } from '../../lib/server-role.js';
-import { requireRecordSink } from '../../services/session/turn-port/index.js';
+import { wireRecordPorts } from '../records/record-ports.js';
 import { wireTurnUsage } from './capability-wiring/turn-usage-wiring.js';
 import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
 import { setStoredUsageLimitReader } from '../../services/rooms/notices/usage-limit.js';
@@ -221,6 +227,13 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   wireTurnUsage();
   const runs = installRunRecord(db, {
     epoch: ulid(),
+    // The level and marks a run's turn ended at, frozen for its background work (C11-3).
+    turnLevelAtEnd,
+    // The run a chat's ended-run marker names: where a stop after the turn lands (C11-3).
+    endedRunOf: (chatKey) => {
+      const marker = chatTurnRunOf(chatKey);
+      return marker?.ended ? marker.runId : undefined;
+    },
     extensionStarts: localExtensionSource(db),
     takeSeed: (sessionId, runId) => chatLinks.takeSeed(sessionId, runId),
     returnSeed: (sessionId, runId, seed) => chatLinks.returnSeed(sessionId, runId, seed),
@@ -266,6 +279,9 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
         const runtime = await runtimeRegistry.resolveForSession(sessionId);
         return runtime.hasSession(sessionId) || (await runtime.getSession(cwd, sessionId)) != null;
       },
+      // A watcher's wake into a room's chat is dropped by the space side (one-wake §5.3). Read at
+      // call time: the room binding port is wired later in boot.
+      roomForSession: (sessionId) => refs.roomSessionPlacePort?.roomFor(sessionId)?.roomId,
     },
   });
   // Which boot carries out a room hand-off or a report is the outbox worker's lease on the
@@ -480,8 +496,14 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     installId: connectorInstallationId,
     readOwnerAccount,
   });
-  // Each record kind a producer reports needs a sink, after audit and Activity, before turns (R4).
-  requireRecordSink();
+  // A run's background calls are counted from their audit records as they land (C11-3).
+  auditLog.observe(countBackgroundCallsInto());
+  // What the run rule reads for a call from a run's background work, at the call (C11-3).
+  setBackgroundCalls(
+    createBackgroundCalls({ db, homeOf: (agentId) => refs.meshCore?.getProjectPath(agentId) })
+  );
+  // The record writers' ports, then a sink for each kind a producer reports, before turns (R4).
+  wireRecordPorts(db, () => refs.meshCore);
 
   // Pausing an agent everywhere (spec `audit-trail` PR5). Read before any
   // runtime registers, so the hold at the runtime seam sees a pause that

@@ -57,12 +57,17 @@ export function carryWriterChats(
  * A room post's chain origin, or `unknown` when none was kept.
  *
  * @param entryId - The post's id.
+ * @internal Exported for testing.
  */
 export function entryChainOriginOf(entryId: string): ChainOrigin {
   return posts.get(entryId) ?? 'unknown';
 }
 
-/** Forget every post's origin, as a restart does. For tests. */
+/**
+ * Forget every post's origin, as a restart does. For tests.
+ *
+ * @internal Exported for testing.
+ */
 export function resetPostChainOrigins(): void {
   posts.clear();
 }

@@ -65,7 +65,7 @@ export interface OwnTunnelIngress {
 }
 
 /** The stable code a tunnel aimed past this ingress is refused with (DOR-4263). */
-export const TUNNEL_PORT_MISMATCH = 'TUNNEL_PORT_MISMATCH';
+const TUNNEL_PORT_MISMATCH = 'TUNNEL_PORT_MISMATCH';
 
 /**
  * A tunnel aimed at a port this ingress doesn't front (DOR-3650): a setting to

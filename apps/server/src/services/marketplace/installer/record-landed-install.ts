@@ -49,7 +49,7 @@ export async function recordLandedInstall(input: {
   projectPath: string | undefined;
   staged: StagedPackage;
   result: InstallResult;
-  shippedHash: { contentHash?: string };
+  shippedHash: { contentHash?: string; npmResolutionFingerprint?: string };
   stagedScheduleWarnings: string[];
   approvedSkills: ApprovedSkills | undefined;
 }): Promise<void> {
@@ -130,7 +130,8 @@ export async function recordLandedInstall(input: {
       // What was installed, as it arrived (hashed above, never re-hashed
       // after npm wrote into it): what a person's approval of a global
       // package binds (DOR-2306). Left out if it could not be hashed, which
-      // holds the package back until someone reviews it.
+      // holds the package back until someone reviews it. With it, from the
+      // same walk, what steered npm to exact library versions (DOR-2393).
       ...shippedHash,
       ...(generation !== undefined && { installGeneration: generation }),
     });

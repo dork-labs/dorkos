@@ -125,7 +125,7 @@ async function seedNewAgentFiles(
  * left as it is and the identity it describes is registered, so the answer's
  * name and id can differ from what was asked for (DOR-1019).
  */
-export const meshRegisterAgentCapability = defineCapability({
+const meshRegisterAgentCapability = defineCapability({
   id: 'mesh.register_agent',
   title: 'Register an agent',
   description:
@@ -222,7 +222,7 @@ export const meshRegisterAgentCapability = defineCapability({
 });
 
 /** `mesh.remove_agent`: take an agent off the team. */
-export const meshRemoveAgentCapability = defineCapability({
+const meshRemoveAgentCapability = defineCapability({
   id: 'mesh.remove_agent',
   title: 'Remove an agent',
   description:
@@ -270,7 +270,7 @@ export const meshRemoveAgentCapability = defineCapability({
 });
 
 /** `mesh.delete_agent_data`: take an agent off the team and delete its `.dork` folder. */
-export const meshDeleteAgentDataCapability = defineCapability({
+const meshDeleteAgentDataCapability = defineCapability({
   id: 'mesh.delete_agent_data',
   title: 'Remove an agent and its data',
   description:
@@ -322,7 +322,7 @@ export const meshDeleteAgentDataCapability = defineCapability({
 });
 
 /** `mesh.deny_folder`: hide a folder from discovery. */
-export const meshDenyFolderCapability = defineCapability({
+const meshDenyFolderCapability = defineCapability({
   id: 'mesh.deny_folder',
   title: 'Hide a folder from discovery',
   description: 'Hide a folder from agent discovery, with an optional reason.',
@@ -358,7 +358,7 @@ export const meshDenyFolderCapability = defineCapability({
  * the query string, never a path segment: an encoded `/` in a path is refused
  * over Remote Access (DOR-4212).
  */
-export const meshClearDenialCapability = defineCapability({
+const meshClearDenialCapability = defineCapability({
   id: 'mesh.clear_denial',
   title: 'Show a folder to discovery again',
   description: 'Clear a folder’s denial, so discovery sees it again. The folder goes in `path`.',
@@ -386,7 +386,7 @@ export const meshClearDenialCapability = defineCapability({
  * `mesh.set_access_rule`: allow or deny one namespace messaging another. `*`
  * on BOTH sides is the "Let all my agents talk to each other" switch.
  */
-export const meshSetAccessRuleCapability = defineCapability({
+const meshSetAccessRuleCapability = defineCapability({
   id: 'mesh.set_access_rule',
   title: 'Change who may message whom',
   description:

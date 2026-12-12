@@ -381,8 +381,14 @@ export class AgentPauseService {
       });
       reportAgentPaused();
     }
-    const stoppedSessions = await this.interruptTurnsOf(agentId);
-    for (const sessionId of await this.endSessionsOf(agentId)) stoppedSessions.add(sessionId);
+    const interrupted = await this.interruptTurnsOf(agentId);
+    const stoppedSessions = new Set(interrupted);
+    for (const sessionId of await this.endSessionsOf(agentId)) {
+      // A chat whose turn already ended: the pause is written on that run, for its
+      // background work (C11-3). An interrupted turn's was written as it was asked.
+      if (!interrupted.has(sessionId)) recordStopRequest(sessionId, { via: 'pause' });
+      stoppedSessions.add(sessionId);
+    }
     const stoppedTurns = stoppedSessions.size;
     const stoppedRuns = await this.stopRunsOf(agentId);
     if (changed) this.changed();

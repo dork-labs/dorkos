@@ -30,7 +30,7 @@
 import { and, eq, lt, spaceComputerAgents, sql, type Db } from '@dorkos/db';
 
 /** One placed agent, as its sync stands. */
-export interface SyncedPlacement {
+interface SyncedPlacement {
   readonly agentId: string;
   /** The computer it is placed on. */
   readonly hostId: string;
@@ -42,7 +42,7 @@ export interface SyncedPlacement {
 }
 
 /** The answered folders. */
-export interface SyncedPaths {
+interface SyncedPaths {
   readonly homePath: string;
   readonly deskPath: string;
 }

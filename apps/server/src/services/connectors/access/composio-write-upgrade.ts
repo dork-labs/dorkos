@@ -38,6 +38,8 @@ const VERSION = 20261115;
  * `resources/managed-authority-sync-service.ts` reads it through
  * {@link setAsideByWriteUpgrade}: if this one-time upgrade is ever retired,
  * move both there first.
+ *
+ * @internal Exported for testing.
  */
 export const WRITE_UPGRADE_SET_ASIDE =
   'Read and write went back to Read for this app, so this older change was set aside.';

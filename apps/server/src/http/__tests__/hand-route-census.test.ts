@@ -40,7 +40,12 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
  * change that shrinks the pending list. A route added to the pending list fails
  * here, and a PR that raises this number needs the API lead's OK first.
  */
-const PENDING_CEILING = 409;
+// +10: existing /api/computers routes the census could not see before (conditional mount); not new routes.
+// 411 -> 404: the seven /api/debug reads moved to the capability mount (DOR-4978).
+// 404 -> 402: the read cursor and a member's rooms moved onto the capability mount (DOR-4978).
+// 402 -> 397: the load gate and the shell check moved onto the capability mount (DOR-4978).
+// 397 -> 393: four room-caller routes stay hand routes, allowlisted as caller-shape-held (DOR-4978).
+const PENDING_CEILING = 393;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

@@ -17,7 +17,7 @@ import { EFFECT_LEASE_MS } from './worker.js';
  * @param kind - The row's kind.
  * @param rowId - The row.
  */
-export function roomOutboxKey(kind: OutboxKind, rowId: string): string {
+function roomOutboxKey(kind: OutboxKind, rowId: string): string {
   return `${kind === 'deliver_room_handoff' ? 'handoff' : 'report'}:${rowId}`;
 }
 

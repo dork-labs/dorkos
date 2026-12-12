@@ -27,7 +27,7 @@ import { readHeartbeatFile } from '../heartbeat-file.js';
 import type { HeartbeatStore } from '../heartbeat-store.js';
 
 /** A schedule row as the list reads it. */
-export interface OffScheduleRow {
+interface OffScheduleRow {
   id: string;
   name: string;
   displayName: string | null;
@@ -39,7 +39,11 @@ export interface OffScheduleRow {
   projectOnly: boolean;
 }
 
-/** What {@link listWakersOff} reads. */
+/**
+ * What {@link listWakersOff} reads.
+ *
+ * @internal Exported for testing.
+ */
 export interface WakersOffInput {
   /** Every schedule that cannot run now. */
   schedules: OffScheduleRow[];
@@ -61,6 +65,7 @@ export interface WakersOffInput {
  * Read every schedule that cannot run now: switched off, or not `active`.
  *
  * @param db - The server database.
+ * @internal Exported for testing.
  */
 export function readOffSchedules(db: Db): OffScheduleRow[] {
   return (
@@ -101,6 +106,7 @@ function scheduleState(row: OffScheduleRow): WakerOff['state'] {
  * known time last.
  *
  * @param input - What the list reads.
+ * @internal Exported for testing.
  */
 export async function listWakersOff(input: WakersOffInput): Promise<WakersOff> {
   const person = (accountId: string) => ({ accountId, name: input.nameOf(accountId) });
@@ -175,6 +181,7 @@ export async function listWakersOff(input: WakersOffInput): Promise<WakersOff> {
  *
  * @param read - What one read of `HEARTBEAT.md` found.
  * @param inForce - The frontmatter the runner holds in force for it.
+ * @internal Exported for testing.
  */
 export function heartbeatWakeOf(
   read: { kind: 'absent' } | { kind: 'valid' | 'invalid'; mtimeMs: number },

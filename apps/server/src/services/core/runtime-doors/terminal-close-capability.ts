@@ -25,7 +25,7 @@ import {
 } from '../capabilities/capability-definition.js';
 
 /** What closing a terminal needs. */
-export interface TerminalCloseDeps {
+interface TerminalCloseDeps {
   /** Tear one terminal down; nothing happens for an id with none. */
   readonly destroy: (id: string) => void;
 }
@@ -48,7 +48,7 @@ function terminalCloseDepsOf(deps: CapabilityDeps): TerminalCloseDeps {
 }
 
 /** `terminal.close`: close one embedded terminal by its id. */
-export const closeTerminalCapability = defineCapability({
+const closeTerminalCapability = defineCapability({
   id: 'terminal.close',
   title: 'Close a terminal',
   description:

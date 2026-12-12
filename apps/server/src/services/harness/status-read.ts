@@ -41,7 +41,7 @@ export interface HarnessStatusReadOptions {
  * failed, a file where a folder was asked for, no folder there, a folder that
  * would not stat, and a status read that failed.
  */
-export type HarnessStatusRefusal =
+type HarnessStatusRefusal =
   | 'null-byte'
   | 'outside'
   | 'not-readable'
@@ -99,7 +99,7 @@ async function resolveProject(
  * @param projectPath - An absolute path; the caller checks that it is.
  * @param options - See {@link HarnessStatusReadOptions}.
  */
-export async function readHarnessStatus(
+async function readHarnessStatus(
   projectPath: string,
   options: HarnessStatusReadOptions
 ): Promise<HarnessStatusOutcome> {

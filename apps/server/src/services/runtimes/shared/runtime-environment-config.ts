@@ -95,7 +95,7 @@ export function runtimeInheritedNames(runtime: EnvironmentRuntime): string[] {
  * starts; a directory that is missing (or not a directory) is left out rather
  * than failing the turn.
  */
-export function runtimePathPrepend(): string[] {
+function runtimePathPrepend(): string[] {
   const configured = configManager?.get('runtimes')?.environment?.pathPrepend ?? [];
   return configured.filter((dir) => {
     try {

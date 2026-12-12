@@ -21,11 +21,8 @@ import {
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createOpencodeClient, type OpencodeClient } from '@opencode-ai/sdk';
 import type { UserConfig } from '@dorkos/shared/config-schema';
-import {
-  OpenCodeServerManager,
-  OPENCODE_SIDECAR_CONFIG,
-  SIDECAR_TIMING,
-} from '../server-manager.js';
+import { OpenCodeServerManager, OPENCODE_SIDECAR_CONFIG } from '../server-manager.js';
+import { SIDECAR_TIMING } from '../sidecar-owner/timing.js';
 import { resolveOpenCodeBinaryPath } from '../providers/check-dependencies.js';
 import { configManager } from '../../../core/config-manager.js';
 import { resolveOpenCodeProviderEnv } from '../../../core/credential-env.js';

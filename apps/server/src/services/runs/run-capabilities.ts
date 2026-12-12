@@ -44,7 +44,7 @@ import { getRunRecord } from './index.js';
 import { turnUsageCapability } from './turn-usage/turn-usage-capability.js';
 
 /** The most runs one page holds. */
-export const CHAT_RUNS_PAGE_LIMIT = 200;
+const CHAT_RUNS_PAGE_LIMIT = 200;
 
 /** `runs.chat_runs`'s input: the chat, and where this page starts. */
 const ChatRunsInputSchema = z.object({
@@ -71,6 +71,7 @@ const ChatRunsInputSchema = z.object({
  *
  * @param input - The chat, the cursor and the page size.
  * @param context - Who calls: an agent reads only a chat it may read.
+ * @internal Exported for testing.
  */
 export function chatRunsPage(
   input: z.infer<typeof ChatRunsInputSchema>,
@@ -102,7 +103,7 @@ export function chatRunsPage(
  * account's row can say how many agents wait on it. A run with no agent, or
  * one that began waiting before the account was recorded, is left out.
  */
-export function accountWaits(): AccountWaits {
+function accountWaits(): AccountWaits {
   const record = getRunRecord();
   if (!record) {
     throw new CapabilityToolError({ code: 'NOT_READY', error: 'DorkOS is still starting.' });
@@ -123,6 +124,8 @@ export function accountWaits(): AccountWaits {
 /**
  * Delete every row of the turn usage ledger (DOR-5017), and write who did it
  * and how many rows went to the audit log.
+ *
+ * @internal Exported for testing.
  */
 export function clearTurnUsage(): { removed: number } {
   const ledger = getRunRecord()?.usage;

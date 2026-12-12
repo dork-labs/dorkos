@@ -28,7 +28,7 @@ import type { WordSource } from '../turn-port.js';
 import type { EffectStore } from './effect-store.js';
 
 /** How long a wake whose source set no deadline may wait to make its run (§6.2). */
-export const WAKE_NOT_AFTER_MS = 24 * 60 * 60_000;
+const WAKE_NOT_AFTER_MS = 24 * 60 * 60_000;
 
 /** The source kind a wake's run keeps its words under; its id is the wake effect's. */
 export const WAKE_SOURCE = 'wake';

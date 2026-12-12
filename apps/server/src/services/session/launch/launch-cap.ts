@@ -16,11 +16,13 @@ import { logger } from '../../../lib/logger.js';
  * at once, when `runtimes.maxAgentChats` cannot be read. The 2026-09-25 drain
  * reached a machine load near 500 (spec `claude-account-fleet` D5 "Load cap",
  * D9 "Automatic handoff").
+ *
+ * @internal Exported for testing.
  */
 export const AGENT_LAUNCH_MAX_LIVE = 8;
 
 /** The setting a person raises the cap with, as the refusals name it. */
-export const AGENT_LAUNCH_CAP_SETTING = 'runtimes.maxAgentChats';
+const AGENT_LAUNCH_CAP_SETTING = 'runtimes.maxAgentChats';
 
 /**
  * The cap in force right now: `runtimes.maxAgentChats` (DOR-3413), read at each

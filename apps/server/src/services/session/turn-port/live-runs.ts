@@ -20,36 +20,80 @@
  *
  * Read per call, the entry names the turn running when the call is made. A
  * background helper an earlier turn started, calling during a later turn, is
- * therefore judged at the later run: inherent to a per-call read. Background
- * work gets its own rule in C11 part 3, from the run that registered it.
+ * therefore judged at the later run: inherent to a per-call read.
+ *
+ * **The ended-run marker (C11-3, Security's S1 on C11-2b).** When a turn lets go
+ * of its entry, the entry is not deleted: it becomes a marker naming the run
+ * that ended, until the chat's next turn overwrites it. A call that finds only
+ * a marker names that ended run and goes through the tools port, which refuses
+ * it unless it is registered background work of that run inside every
+ * condition; it never goes straight to the registry. The marker is in memory:
+ * after a restart a call finds neither a live run nor a marker, and is refused.
+ * Markers are bounded, the oldest dropped first; a dropped marker reads like a
+ * restart, so its call is refused too.
  *
  * @module services/session/turn-port/live-runs
  */
 import { queueKeyOf } from '../resolution/session-key-registry.js';
 import { onProjectorRekey } from '../session-state-projector.js';
 
-/** One turn's hold on its chat's entry. */
+/** One turn's hold on its chat's entry, or the marker it left when it ended. */
 interface LiveRun {
   readonly runId: string;
+  /** Whether the turn has let go: the entry is then only a marker of the run that ended. */
+  readonly ended: boolean;
+  /** When the turn took the entry (`performance.now()`): a helper spawned before it is older. */
+  readonly heldAt: number;
   /** The key it is kept under now; moves on a rename. */
   key: string;
 }
 
-/** Each chat's live run, by queue key. */
+/** The run a chat's entry names, and whether its turn is still running. */
+export interface ChatTurnRun {
+  /** The run. */
+  readonly runId: string;
+  /** True when the turn ended and only its marker is left. */
+  readonly ended: boolean;
+  /** When the turn took the entry (`performance.now()`). */
+  readonly heldAt: number;
+}
+
+/** The most entries kept; past this the oldest marker goes first, never a running turn's entry. */
+const MAX_ENTRIES = 10_000;
+
+/** Each chat's live run or ended-run marker, by queue key, oldest first. */
 const live = new Map<string, LiveRun>();
+
+/** Drop the oldest markers past the bound. */
+function dropOldMarkers(): void {
+  for (const [key, entry] of live) {
+    if (live.size <= MAX_ENTRIES) return;
+    if (entry.ended) live.delete(key);
+  }
+}
 
 /**
  * Hold a chat's entry for one turn's run, until the returned function is called.
  *
  * @param sessionId - The chat, by any id it answers to.
  * @param runId - The turn's run.
- * @returns Lets go of this entry, only while it is still the chat's.
+ * @returns Lets go of this entry, only while it is still the chat's, leaving the run's marker.
  */
 export function holdLiveRun(sessionId: string, runId: string): () => void {
-  const entry: LiveRun = { runId, key: queueKeyOf(sessionId) };
+  const entry: LiveRun = {
+    runId,
+    ended: false,
+    heldAt: performance.now(),
+    key: queueKeyOf(sessionId),
+  };
+  // Newest last, so the bound drops the oldest markers first.
+  live.delete(entry.key);
   live.set(entry.key, entry);
+  dropOldMarkers();
   return () => {
-    if (live.get(entry.key) === entry) live.delete(entry.key);
+    if (live.get(entry.key) !== entry) return;
+    live.delete(entry.key);
+    live.set(entry.key, { runId, ended: true, heldAt: entry.heldAt, key: entry.key });
   };
 }
 
@@ -59,7 +103,20 @@ export function holdLiveRun(sessionId: string, runId: string): () => void {
  * @param sessionId - The chat, by any id it answers to.
  */
 export function liveRunOf(sessionId: string): string | undefined {
-  return live.get(queueKeyOf(sessionId))?.runId;
+  const entry = live.get(queueKeyOf(sessionId));
+  return entry && !entry.ended ? entry.runId : undefined;
+}
+
+/**
+ * The run a chat's entry names: the turn running now, or the marker of the
+ * turn that ended last. `undefined` when this process holds neither (no turn
+ * yet since it started, or a marker past the bound).
+ *
+ * @param sessionId - The chat, by any id it answers to.
+ */
+export function chatTurnRunOf(sessionId: string): ChatTurnRun | undefined {
+  const entry = live.get(queueKeyOf(sessionId));
+  return entry ? { runId: entry.runId, ended: entry.ended, heldAt: entry.heldAt } : undefined;
 }
 
 /** Follow a chat's rename, as the projector does. */

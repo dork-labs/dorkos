@@ -31,11 +31,14 @@ import {
   watchRunEvents,
   watchRunSessionEvents,
   runTurnWaitsOnPerson,
+  withDispatchMutex,
   type ComputerTurnPort,
 } from '../session/turn-port/index.js';
 import { logger } from '../../lib/logger.js';
 import { linkingFactsSink } from './run-bindings.js';
 import { createTurnUsageStore } from './turn-usage/turn-usage-store.js';
+import { freezingAtEnd } from './turn-levels/run-turn-levels.js';
+import { afterEndStopWriter } from './turn-levels/after-end-stops.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import type { RunBootOptions } from './run-types.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
@@ -47,6 +50,9 @@ import { StartTurns } from './effects/start-turns.js';
 import { startTurnHandler, type StartTurnDeps } from './effects/handlers/start-turn.js';
 import { wakeChatHandler } from './effects/handlers/wake-chat.js';
 import { saveWake, WAKE_SOURCE, wakeWords } from './effects/wakes.js';
+import { WakeStore } from './wakes/wake-store.js';
+import { WAKE_FIRE_SOURCE } from './wakes/wake-fire.js';
+import { wakeFireWords, watchWakeRuns } from './wakes/wake-delivery.js';
 import { admit } from './admission.js';
 import { SpaceTurnPort, type SpaceTurnPortDeps } from './turn-port.js';
 import { chatRunsOf, RunAnnouncer } from './run-view.js';
@@ -136,6 +142,10 @@ export interface RunRecord {
   line: RoomLine;
   /** The turn usage ledger: what each run's turn used (DOR-5015). */
   usage: TurnUsageStore;
+  /** Watchers' registrations and fires (spec `one-wake-and-watchers` §4, §5). */
+  wakes: WakeStore;
+  /** A stop or pause asked after a chat's turn ended, onto that run, for its background work (C11-3). */
+  afterEndStop: (chatKey: string, request: Pick<RunStopRequest, 'by' | 'via'>) => undefined;
   /**
    * Make the room's slots again from the record, after a restart and before the
    * worker's first pass: one for every live room run (§3.10).
@@ -236,8 +246,14 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
   const store: RunStore = new RunStore(db, {
     ownerHolds: isRunHeld,
     ...storeOpts,
-    // A run with nothing to follow it settles on the worker's next pass.
-    onEnded: () => effects.announceWork(),
+    // Its turn's level and marks are frozen for the background work it leaves (C11-3); then a
+    // run with nothing to follow it settles on the worker's next pass.
+    onEnded: freezingAtEnd(
+      () => store,
+      now,
+      opts.turnLevelAtEnd,
+      () => effects.announceWork()
+    ),
     // Its `start_turn` settles, goes back to `pending`, or wakes the waiting (read at call time).
     onMoved: (run, from, cause) => {
       // A protected source hears every move back in line with its cause, and
@@ -338,6 +354,15 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
   port.registerSource(RESTART_SOURCE, restartWordSource(store));
   // A wake's run reads its words back from the wake (§6.3).
   port.registerSource(WAKE_SOURCE, wakeWords(effects));
+  // A watcher's fire takes its chat's lock, as every outbox write for one chat does (step 5 §5).
+  const wakes = new WakeStore(db, {
+    now,
+    effects,
+    chatLock: (chatKey, fn) => withDispatchMutex(chatKeyOf(chatKey), fn),
+  });
+  // A watcher's run reads its words from its fire; a refused one ends its watch (one-wake §5.3).
+  port.registerSource(WAKE_FIRE_SOURCE, wakeFireWords(wakes));
+  watchWakeRuns(port, wakes);
   const worker = new EffectWorker({
     effects,
     ...dispatch,
@@ -350,7 +375,9 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         runs: store,
         effects,
         port,
+        wakes,
         ...(handlerDeps?.chatExists ? { chatExists: handlerDeps.chatExists } : {}),
+        ...(handlerDeps?.roomForSession ? { roomForSession: handlerDeps.roomForSession } : {}),
       }),
       ...restartHandlers({
         runs: store,
@@ -398,6 +425,8 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     scheduleCap,
     line,
     usage: createTurnUsageStore(db, store),
+    wakes,
+    afterEndStop: afterEndStopWriter(db, store, opts.endedRunOf),
     rebuildRoomSlots: () => {
       const slotted = seat();
       if (!slotted) return;
@@ -442,7 +471,9 @@ export function installRunRecord(db: Db, opts: RunRecordOptions): RunStore {
   uninstallRunRecord();
   const record = createRunRecord(db, opts);
   const { store } = record;
-  setTurnFactsSink(linkingFactsSink(db, store, record.notices, record.starts, record.usage));
+  setTurnFactsSink(
+    linkingFactsSink(db, store, record.notices, record.starts, record.usage, record.wakes)
+  );
   // Every launch path asks the gate first (§7.5): turn code reaches it through its seat.
   setLaunchGate(record.recovery);
   const renew = setInterval(() => {
@@ -487,9 +518,7 @@ export function startRunEffects(): void {
 /** The rooms domain's slots, registered by startup once rooms are wired (T10b). */
 let roomSeat: RoomSlotSeat | undefined;
 
-function registeredRoomSlots(): RoomSlotSeat | undefined {
-  return roomSeat;
-}
+const registeredRoomSlots = (): RoomSlotSeat | undefined => roomSeat;
 
 /**
  * Register the rooms domain's slots, which admission asks about a room run and
@@ -515,10 +544,8 @@ export function setRoomSlotSeat(seat: RoomSlotSeat | undefined): void {
  */
 export function wakeChat(request: WakeRequest, claim?: () => boolean): boolean {
   if (!installed) {
-    logger.warn('[runs] a wake came before the run record was built', {
-      sourceKind: request.sourceKind,
-      eventId: request.eventId,
-    });
+    const { sourceKind, eventId } = request;
+    logger.warn('[runs] a wake came before the run record was built', { sourceKind, eventId });
     return false;
   }
   return installed.wake(request, claim);
@@ -553,9 +580,8 @@ export function handOverTurn(
  *
  * @param source - The scheduler's limit and its other live runs.
  */
-export function setScheduleCap(source: ScheduleCapSource | undefined): void {
+export const setScheduleCap = (source: ScheduleCapSource | undefined): void =>
   installed?.scheduleCap.setSource(source);
-}
 
 /** The installed run record and its outbox, or `undefined` before startup wired them. */
 export function getRunRecord(): RunRecord | undefined {
@@ -598,7 +624,9 @@ export function uninstallRunRecord(): void {
 
 /**
  * Write a stop request on a chat's running turn, before the runtime is asked
- * (§4.4). Never throws: a record that cannot be written must not stop a Stop.
+ * (§4.4), or, with no turn running, on the run that ended last while its
+ * background work may still call (C11-3). Never throws: a record that cannot be
+ * written must not stop a Stop.
  *
  * @param sessionId - The chat, by any id it answers to.
  * @param request - Who asked, and through which door.
@@ -611,7 +639,9 @@ export function recordStopRequest(
   const store = installed?.store;
   if (!store) return undefined;
   try {
-    return writeStopRequest(store, chatKeyOf(sessionId), request);
+    const chatKey = chatKeyOf(sessionId);
+    // With no live turn, onto the run that ended last, for its background work (C11-3).
+    return writeStopRequest(store, chatKey, request) ?? installed?.afterEndStop(chatKey, request);
   } catch (err) {
     logger.warn('[runs] could not record a stop request', {
       sessionId,

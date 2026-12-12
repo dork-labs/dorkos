@@ -2,7 +2,11 @@ import { factsRateLimit, type RateLimitVerdict } from '../../../http/rate-limite
 import type { RequestFacts } from '../../../http/request-facts.js';
 import { problemBody } from '@dorkos/http-kit';
 
-/** Default requests per minute per IP through one extension's data proxy. */
+/**
+ * Default requests per minute per IP through one extension's data proxy.
+ *
+ * @internal Exported for testing.
+ */
 export const EXTENSION_PROXY_RATE_LIMIT_DEFAULT = 120;
 
 /** Rate-limit window: one minute. */
