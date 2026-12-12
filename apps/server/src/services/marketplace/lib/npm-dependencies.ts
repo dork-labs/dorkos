@@ -113,6 +113,12 @@ export interface NpmDependency {
    * that this one is allowed to fail without failing the install.
    */
   optional?: boolean;
+  /**
+   * The exact version the package's own npm lockfile pins, `null` when nothing
+   * pins it, absent when unknown. Set by `npm-lockfile.ts` (DOR-2394), never
+   * by {@link readNpmDependencies}.
+   */
+  locked?: string | null;
 }
 
 /** A fully-resolved npm invocation: what to run, with which arguments, where. */
@@ -156,6 +162,11 @@ export type NpmInstallRunner = (command: NpmInstallCommand) => Promise<NpmInstal
  * - `--no-workspaces` — only the package root is installed, which is what the
  *   permission preview disclosed.
  *
+ * `--package-lock=true` keeps the card honest: when it says a library is
+ * pinned by the package's lockfile, npm must read that lockfile, and a
+ * person's own `package-lock=false` would otherwise make npm ignore it
+ * (DOR-2394).
+ *
  * The rest are hygiene: `--omit=dev` keeps build-time tooling out of an
  * installed package, and `--no-audit --no-fund --loglevel=error` cut the output
  * down to what actually went wrong. `--no-audit` only stops npm printing its
@@ -175,6 +186,7 @@ export function npmInstallCommand(dir: string): NpmInstallCommand {
       '--ignore-scripts',
       '--global=false',
       '--no-workspaces',
+      '--package-lock=true',
       '--no-audit',
       '--no-fund',
       '--loglevel=error',

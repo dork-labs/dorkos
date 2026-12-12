@@ -35000,6 +35000,8 @@ export interface operations {
                                 name: string;
                                 range: string;
                                 optional?: boolean;
+                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
+                                locked?: string | null;
                             }[];
                             externalHosts: string[];
                             requires: {
@@ -35265,6 +35267,8 @@ export interface operations {
                                 name: string;
                                 range: string;
                                 optional?: boolean;
+                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
+                                locked?: string | null;
                             }[];
                             externalHosts: string[];
                             requires: {
@@ -35575,6 +35579,8 @@ export interface operations {
                                 name: string;
                                 range: string;
                                 optional?: boolean;
+                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
+                                locked?: string | null;
                             }[];
                             externalHosts: string[];
                             requires: {
@@ -36101,12 +36107,16 @@ export interface operations {
                                 name: string;
                                 range: string;
                                 optional?: boolean;
+                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
+                                locked?: string | null;
                             }[];
                             /** @description The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new. */
                             installedNpmDependencies?: {
                                 name: string;
                                 range: string;
                                 optional?: boolean;
+                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
+                                locked?: string | null;
                             }[];
                         }[];
                     };
@@ -36442,12 +36452,16 @@ export interface operations {
                                 name: string;
                                 range: string;
                                 optional?: boolean;
+                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
+                                locked?: string | null;
                             }[];
                             /** @description The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new. */
                             installedNpmDependencies?: {
                                 name: string;
                                 range: string;
                                 optional?: boolean;
+                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
+                                locked?: string | null;
                             }[];
                             /** @description Set when the new version leaves its apps out of this project because they are installed for all agents: this project's version, the version installed for all agents (null when none), and one sentence to show. */
                             appsLeftOut?: {
