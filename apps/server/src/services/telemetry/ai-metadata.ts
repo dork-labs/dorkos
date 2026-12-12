@@ -14,18 +14,24 @@
  *   here by {@link setAiMetadataBridge}; when it is null the bridge is off.
  *
  * The two are wired independently: tracing gates the span, the bridge callback
- * gates the event. Either, both, or neither can be active. The harvest reads
- * ONLY specific numeric/enum fields off the runtime-neutral `session_status`
- * StreamEvent — never a prompt, a path, or content — so nothing content-shaped
- * can reach a span attribute or a bridge event even if a runtime were to attach
- * extra fields to a status event.
+ * gates the event. Either, both, or neither can be active. Both read the shared
+ * turn usage fold (`lib/telemetry-events/turn-usage-fold.ts`), the same one the
+ * usage ledger reads, which keeps only numbers, the model id and coarse flags —
+ * never a prompt, a path, or content — so nothing content-shaped can reach a
+ * span attribute or a bridge event even if a runtime were to attach extra
+ * fields to an event.
  *
  * @module services/telemetry/ai-metadata
  */
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
+import {
+  createTurnUsageFold,
+  type RunUsageHarvest,
+  type StreamEnd,
+} from '../../lib/telemetry-events/turn-usage-fold.js';
 import { startSpan, isTracingEnabled } from './otel.js';
-import { SPAN, ATTR } from './attributes.js';
+import { SPAN, ATTR, GEN_AI, GEN_AI_OPERATION, genAiProviderName } from './attributes.js';
 
 /**
  * The non-content metadata harvested from one completed runtime turn. Every
@@ -95,8 +101,10 @@ function turnCostOf(runningTotal: boolean, state: HarvestState): number | undefi
 }
 
 /**
- * Read one turn's own cost off its events as they pass, the way the trace and the telemetry bridge
- * read it: `see` each event, then `costUsd` once the turn ends (`undefined` when none was reported).
+ * Read one turn's own cost off its events as they pass: `see` each event, then `costUsd` once the
+ * turn ends (`undefined` when none was reported). Used by the teammate turn cost
+ * (`core/turn-power/teammate-turn-cost.ts`). The last status wins, so unlike the shared usage fold
+ * the trace and the bridge read, it does not sum OpenCode's per-message costs.
  *
  * @param runtime - The runtime the turn ran on.
  */
@@ -117,49 +125,63 @@ export function isAiObservabilityActive(): boolean {
   return isTracingEnabled() || bridge !== null;
 }
 
-/** Mutable accumulator for the harvest loop; the last-seen value of each field wins. */
+/** The two cost fields {@link turnCostReader} reads; the last value of each wins. */
 interface HarvestState {
-  model?: string;
-  inputTokens?: number;
-  outputTokens?: number;
-  thinkingTokens?: number;
   costUsd?: number;
   /** The turn's own cost, when the runtime separates it from the running cost. */
   turnCostUsd?: number;
 }
 
 /**
- * Fold one StreamEvent into the harvest. Reads ONLY the allowlisted numeric/enum
- * fields off a `session_status` event's data — the model, the turn-total token
- * counts, and the cost — and nothing else. Any other event type, and any other
- * field on a status event, is ignored, so no content can enter the harvest.
+ * Fold one StreamEvent into the cost reading. Reads ONLY the two cost numbers
+ * off a `session_status` event's data; any other event or field is ignored.
  *
  * @param event - A StreamEvent from the turn.
  * @param state - The mutable accumulator (last value wins).
  */
 function harvestEvent(event: StreamEvent, state: HarvestState): void {
   if (event.type !== 'session_status') return;
-  const data = event.data as {
-    model?: unknown;
-    costUsd?: unknown;
-    turnInputTokens?: unknown;
-    turnOutputTokens?: unknown;
-    turnThinkingTokens?: unknown;
-    turnCostUsd?: unknown;
-  };
-  if (typeof data.model === 'string') state.model = data.model;
+  const data = event.data as { costUsd?: unknown; turnCostUsd?: unknown };
   if (typeof data.costUsd === 'number') state.costUsd = data.costUsd;
-  if (typeof data.turnInputTokens === 'number') state.inputTokens = data.turnInputTokens;
-  if (typeof data.turnOutputTokens === 'number') state.outputTokens = data.turnOutputTokens;
-  if (typeof data.turnThinkingTokens === 'number') state.thinkingTokens = data.turnThinkingTokens;
   if (typeof data.turnCostUsd === 'number') state.turnCostUsd = data.turnCostUsd;
+}
+
+/**
+ * The `gen_ai.*` attributes for one turn, from the run-level usage fold, so the
+ * span carries the numbers the usage ledger and `agent_turn_completed` carry
+ * (DOR-5006). Pure; a value the runtime did not report is left off, never zero.
+ *
+ * @param harvest - What the turn used, from the shared fold.
+ * @param sessionId - The opaque DorkOS session id.
+ */
+export function genAiSpanAttributes(
+  harvest: RunUsageHarvest,
+  sessionId: string
+): Record<string, string | number> {
+  const optional: Array<[string, string | number | undefined]> = [
+    [GEN_AI.RESPONSE_MODEL, harvest.model],
+    [GEN_AI.USAGE_INPUT_TOKENS, harvest.inputTokens],
+    [GEN_AI.USAGE_OUTPUT_TOKENS, harvest.outputTokens],
+    [GEN_AI.USAGE_CACHE_READ_INPUT_TOKENS, harvest.cacheReadTokens],
+    [GEN_AI.USAGE_CACHE_CREATION_INPUT_TOKENS, harvest.cacheCreationTokens],
+    [GEN_AI.USAGE_REASONING_OUTPUT_TOKENS, harvest.thinkingTokens],
+    [GEN_AI.COST_USD, harvest.costUsd],
+  ];
+  return {
+    [GEN_AI.OPERATION_NAME]: GEN_AI_OPERATION.INVOKE_AGENT,
+    [GEN_AI.PROVIDER_NAME]: genAiProviderName(harvest.runtime),
+    [GEN_AI.SYSTEM]: harvest.runtime,
+    [GEN_AI.CONVERSATION_ID]: sessionId,
+    ...Object.fromEntries(optional.filter(([, value]) => value !== undefined)),
+  };
 }
 
 /**
  * Wrap one runtime `sendMessage` turn so its AI-run metadata is harvested. Items
  * pass through untouched. On completion (or error), sets the `gen_ai.*`
  * attributes on the `runtime.send_message` span when tracing is on, and hands
- * the metadata to the opt-in bridge when it is installed.
+ * the metadata to the opt-in bridge when it is installed. Both read the shared
+ * turn usage fold, the one the usage ledger reads.
  *
  * Only called from {@link import('./trace-runtime.js').traceRuntime} when at
  * least one output is active, so the off-path pays nothing.
@@ -183,52 +205,50 @@ export async function* observeRuntimeTurn(
       })
     : null;
   const startedAt = Date.now();
-  const state: HarvestState = {};
+  // Only token and cost numbers are read off this fold here, so tool kinds
+  // (which need the space side's DorkOS-tool test) do not matter to it.
+  const fold = createTurnUsageFold({
+    runtime: runtimeType,
+    isDorkosTool: () => false,
+    costIsRunningTotal: reportsRunningCost(runtime),
+  });
   let count = 0;
+  let end: StreamEnd = 'abandoned';
   try {
     for await (const item of source) {
       count++;
-      harvestEvent(item, state);
+      fold.see(item);
       yield item;
     }
+    end = 'finished';
   } catch (err) {
+    end = 'threw';
     span?.markError();
     throw err;
   } finally {
     const latencyMs = Date.now() - startedAt;
-    // The turn's own cost when the runtime reports it apart from the status
-    // `costUsd`. For a runtime whose `costUsd` is a session RUNNING total there
-    // is no fallback: a turn whose share could not be derived (the first result
-    // of a resumed session after a restart, `sdk/turn-usage.ts`) reports no cost
-    // rather than the whole session's.
-    const costUsd = turnCostOf(reportsRunningCost(runtime), state);
+    // The cost follows the fold's rule: for a runtime whose `costUsd` is a
+    // session RUNNING total there is no fallback, so a turn whose share could
+    // not be derived reports no cost rather than the whole session's.
+    const harvest = fold.harvest(end, latencyMs, false);
     if (span) {
       span.setAttr(ATTR.EVENT_COUNT, count);
-      span.setAttr(ATTR.GEN_AI_SYSTEM, runtimeType);
-      if (state.model !== undefined) span.setAttr(ATTR.GEN_AI_RESPONSE_MODEL, state.model);
-      if (state.inputTokens !== undefined)
-        span.setAttr(ATTR.GEN_AI_USAGE_INPUT_TOKENS, state.inputTokens);
-      if (state.outputTokens !== undefined)
-        span.setAttr(ATTR.GEN_AI_USAGE_OUTPUT_TOKENS, state.outputTokens);
-      // Span only, deliberately: the thinking count goes to the OPERATOR's own
-      // trace (plane 2, which leaves nothing with DorkOS) and NOT to the
-      // consent-gated bridge below. `docs/self-hosting/telemetry.mdx` enumerates
-      // what that bridge sends — "the input and output token counts" — and a
-      // person who read that sentence and said yes did not say yes to a third
-      // count. Widening it is a consent decision with a docs edit attached, not
-      // a field read.
-      if (state.thinkingTokens !== undefined)
-        span.setAttr(ATTR.GEN_AI_THINKING_TOKENS, state.thinkingTokens);
-      if (costUsd !== undefined) span.setAttr(ATTR.GEN_AI_COST_USD, costUsd);
+      // The thinking and cache counts go only to the OPERATOR's own trace
+      // (plane 2, which leaves nothing with DorkOS), never to the consent-gated
+      // bridge below: `docs/self-hosting/telemetry.mdx` lists what that bridge
+      // sends, and widening it is a consent decision with a docs edit attached.
+      for (const [key, value] of Object.entries(genAiSpanAttributes(harvest, sessionId))) {
+        span.setAttr(key, value);
+      }
       span.end();
     }
     if (bridge) {
       bridge({
         runtime: runtimeType,
-        ...(state.model !== undefined ? { model: state.model } : {}),
-        ...(state.inputTokens !== undefined ? { inputTokens: state.inputTokens } : {}),
-        ...(state.outputTokens !== undefined ? { outputTokens: state.outputTokens } : {}),
-        ...(costUsd !== undefined ? { costUsd } : {}),
+        ...(harvest.model !== undefined ? { model: harvest.model } : {}),
+        ...(harvest.inputTokens !== undefined ? { inputTokens: harvest.inputTokens } : {}),
+        ...(harvest.outputTokens !== undefined ? { outputTokens: harvest.outputTokens } : {}),
+        ...(harvest.costUsd !== undefined ? { costUsd: harvest.costUsd } : {}),
         latencyMs,
       });
     }

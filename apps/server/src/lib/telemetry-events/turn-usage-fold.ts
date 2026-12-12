@@ -1,7 +1,8 @@
 /**
  * Folds one run's turn into what it used, the same way for every runtime: the
- * one harvest both the `usage` run fact (the turn usage ledger, DOR-5015) and
- * `agent_turn_completed` (DOR-5004) are built from.
+ * one harvest the `usage` run fact (the turn usage ledger, DOR-5015),
+ * `agent_turn_completed` (DOR-5004) and the operator's own `gen_ai.*` trace
+ * span (DOR-5006) are all built from, so the three agree on every number.
  *
  * Each event is reduced the moment it passes: a status event to its numbers, a
  * tool call to its kind, an error to a few flags. No prompt, no output, no
@@ -12,7 +13,10 @@
  * (the last window decides; a stop is not a failure; a recovered error is not
  * a failure), read from the reason and the error's code alone.
  *
- * @module services/session/turn-port/usage/turn-usage-fold
+ * In `lib/` because two server domains fold turns, the session side (the run
+ * meter) and telemetry (the trace span), and neither may import the other.
+ *
+ * @module lib/telemetry-events/turn-usage-fold
  */
 import {
   isAbsolvingTerminalReason,
@@ -32,13 +36,20 @@ import type { StreamEvent } from '@dorkos/shared/types';
 
 /**
  * What one turn used: the telemetry harvest, plus what only the local ledger
- * keeps. The extra fields never reach `buildTurnUsageRecord`'s output.
+ * and the operator's trace keep. The extra fields never reach
+ * `buildTurnUsageRecord`'s output.
  */
 export interface RunUsageHarvest extends TurnUsageHarvest {
   /** Turn-total tokens read from a prompt cache, when the runtime reported them. */
   cacheReadTokens?: number;
   /** Turn-total tokens written to a prompt cache, when the runtime reported them. */
   cacheCreationTokens?: number;
+  /**
+   * Turn-total thinking tokens, when the runtime reported them: a SHARE of
+   * `outputTokens`, never an addition to it. Absent means "not reported",
+   * which is not zero. Only the operator's trace carries it.
+   */
+  thinkingTokens?: number;
   /** How many calls of each tool kind the turn started. */
   toolCallsByKind: TurnToolKindCounts;
 }
@@ -95,6 +106,7 @@ export function createTurnUsageFold(options: TurnUsageFoldOptions): TurnUsageFol
   let model: string | undefined;
   let inputTokens: number | undefined;
   let outputTokens: number | undefined;
+  let thinkingTokens: number | undefined;
   let turnCostUsd: number | undefined;
   let statusCostUsd: number | undefined;
   let cacheReadTokens: number | undefined;
@@ -120,6 +132,7 @@ export function createTurnUsageFold(options: TurnUsageFoldOptions): TurnUsageFol
     if (typeof data.model === 'string') model = data.model;
     inputTokens = count(data.turnInputTokens) ?? inputTokens;
     outputTokens = count(data.turnOutputTokens) ?? outputTokens;
+    thinkingTokens = count(data.turnThinkingTokens) ?? thinkingTokens;
     turnCostUsd = count(data.turnCostUsd) ?? turnCostUsd;
     statusCostUsd = count(data.costUsd) ?? statusCostUsd;
     // Turn totals; a status's own cache figures describe one request's window.
@@ -228,6 +241,7 @@ export function createTurnUsageFold(options: TurnUsageFoldOptions): TurnUsageFol
         durationMs,
         ...(inputTokens !== undefined ? { inputTokens } : {}),
         ...(output !== undefined ? { outputTokens: output } : {}),
+        ...(thinkingTokens !== undefined ? { thinkingTokens } : {}),
         ...(cacheRead !== undefined ? { cacheReadTokens: cacheRead } : {}),
         ...(cacheCreation !== undefined ? { cacheCreationTokens: cacheCreation } : {}),
         cacheUsed,
