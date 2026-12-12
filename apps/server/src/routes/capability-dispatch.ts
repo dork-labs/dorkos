@@ -405,7 +405,7 @@ interface HeldCall {
  * @param template - The surface's `location`, e.g. `/api/pages/{pageId}`.
  * @param result - The capability's answer.
  */
-export function locationOf(template: string | undefined, result: unknown): string | undefined {
+function locationOf(template: string | undefined, result: unknown): string | undefined {
   if (!template || typeof result !== 'object' || result === null) return undefined;
   const fields = result as Record<string, unknown>;
   let missing = false;

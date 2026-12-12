@@ -50,16 +50,16 @@ import { ingressOf } from '../services/core/remote/ingress-mark.js';
 import { readCappedBody } from './auth-rate-limit.js';
 
 /** Refusal code when a sign-in from another device needs the second factor. */
-export const SECOND_FACTOR_REQUIRED = 'SECOND_FACTOR_REQUIRED';
+const SECOND_FACTOR_REQUIRED = 'SECOND_FACTOR_REQUIRED';
 
 /** Refusal code when a sign-in's body is too large or not plain JSON. */
-export const SIGN_IN_UNREADABLE = 'SIGN_IN_UNREADABLE';
+const SIGN_IN_UNREADABLE = 'SIGN_IN_UNREADABLE';
 
 /** Refusal code when the second factor given did not check out. */
-export const SECOND_FACTOR_REFUSED = 'SECOND_FACTOR_REFUSED';
+const SECOND_FACTOR_REFUSED = 'SECOND_FACTOR_REFUSED';
 
 /** Refusal code when every factor that worked from another device was removed. */
-export const SECOND_FACTOR_GONE = 'SECOND_FACTOR_GONE';
+const SECOND_FACTOR_GONE = 'SECOND_FACTOR_GONE';
 
 /**
  * A path the way a lenient router might read it: lower case, single slashes,

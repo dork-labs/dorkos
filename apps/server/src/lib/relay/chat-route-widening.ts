@@ -121,6 +121,7 @@ function same(a: unknown, b: unknown): boolean {
  *
  * @param before - The route as stored, or {@link NEW_CHAT_ROUTE} for a new one.
  * @param after - The route as it would be after the change.
+ * @internal Exported for testing.
  */
 export function wideningFields(
   before: Readonly<Record<string, unknown>>,
@@ -143,7 +144,7 @@ export function wideningFields(
  * @param stored - The route as stored.
  * @param change - The fields the change names.
  */
-export function routeAfterChange(
+function routeAfterChange(
   stored: Readonly<Record<string, unknown>>,
   change: Readonly<Record<string, unknown>>
 ): Record<string, unknown> {

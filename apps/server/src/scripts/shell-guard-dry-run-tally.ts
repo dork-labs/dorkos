@@ -575,6 +575,7 @@ export function summarise(tally: DryRunTally) {
  * never part of a verdict.
  *
  * @param command - The command line.
+ * @internal Exported for testing.
  */
 export function oldPatternContext(command: string): PatternContext | undefined {
   const match = /[*?\]](?=\([^)]*\))/.exec(command);

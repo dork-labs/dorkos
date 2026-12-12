@@ -45,7 +45,7 @@ export class UnfitAgentFolderError extends Error {
  * when set, where workspace checkouts live. Before config loads (a bare test
  * harness), the agents folder is the default one.
  */
-export function configuredSharedFolders(): string[] {
+function configuredSharedFolders(): string[] {
   const agents = configManager?.get('agents');
   const rootPath = configManager?.get('workspace')?.rootPath;
   return [resolveAgentsDirectory(agents?.defaultDirectory), ...(rootPath ? [rootPath] : [])];
@@ -61,6 +61,7 @@ export function configuredSharedFolders(): string[] {
  * @param resolved - The folder, already real-pathed (symlinks and `..` resolved).
  * @param alsoShared - Folders the person set that hold every agent, such as a
  *   configured agents or workspaces folder.
+ * @internal Exported for testing.
  */
 export async function isUnfitAgentFolder(
   resolved: string,

@@ -84,7 +84,7 @@ function composeAgentToolsPort(
  *
  * @param wiring - The machine store (for the binding links), the registry, and the hold.
  */
-export function agentToolsPort(wiring: AgentToolsWiring): {
+function agentToolsPort(wiring: AgentToolsWiring): {
   port: ToolsPort<LoopbackCaller>;
   shapes: ToolShapes;
 } {

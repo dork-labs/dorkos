@@ -47,7 +47,7 @@ const COPY: PersonBarCopy = {
 };
 
 /** The part of the gate these routes use. */
-export type LoadGateForPerson = Pick<
+type LoadGateForPerson = Pick<
   LoadGate,
   'waitingJobs' | 'letThrough' | 'markUrgent' | 'moveToFront'
 >;
