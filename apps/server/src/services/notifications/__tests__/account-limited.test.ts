@@ -123,6 +123,7 @@ beforeEach(() => {
       cwdOf: (chatId) => `/Users/dev/${chatId}`,
       limitOf: (chatId) => limits.get(chatId) ?? null,
       lastRunOf: (chatId) => runs.get(chatId)?.at(-1),
+      frozenMarksOf: () => undefined,
     },
   });
 });

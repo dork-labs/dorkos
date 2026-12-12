@@ -88,6 +88,59 @@ export function recordProducer(
   };
 }
 
+/**
+ * The actor of a record this computer's own DorkOS code reports, where no
+ * runtime and no agent acted (a relay pin's upkeep, a profile's Forget). With
+ * no run and no chat it is attributed to the computer, never to an agent.
+ */
+export const THIS_COMPUTER: ComputerRecordActor = Object.freeze({
+  kind: 'runtime',
+  runtime: 'dorkos',
+});
+
+/** One audit row, as an audit producer hands it over: `recordAudit`'s input, minus who and where. */
+export type AuditEntry = Omit<
+  Extract<ComputerRecordOf<'tool_use'>['entry'], { via: 'audit' }>,
+  'via'
+>;
+
+/**
+ * Declare an audit producer (step C13-4) and get the function it reports
+ * through. Each row is the computer's own `tool_use` record, with no run or
+ * chat; on a Mac the space side writes it with the ambient audit scope's actor,
+ * as the direct call did. Recording never fails the work that raised it: a
+ * report that throws goes to `warn`.
+ *
+ * @param name - The producer, as boot's check names it.
+ * @param warn - The producer's own logger.
+ * @param now - The computer's clock.
+ * @returns Report one audit row; never throws.
+ */
+export function auditProducer(
+  name: string,
+  warn: NoticeWarn,
+  now: () => number = Date.now
+): (entry: AuditEntry) => void {
+  const report = recordProducer(name, ['tool_use']);
+  return (entry) => {
+    try {
+      report({
+        kind: 'tool_use',
+        actor: THIS_COMPUTER,
+        at: now(),
+        entry: { via: 'audit', ...entry },
+      });
+    } catch (error) {
+      warn('[record-producer] an audit row could not be recorded', {
+        producer: name,
+        kind: 'tool_use',
+        action: entry.action,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+}
+
 /** One notice, as a producer hands it over: its kind and that kind's payload. */
 export type Notice = ComputerRecordOf<'notice'>['notice'];
 

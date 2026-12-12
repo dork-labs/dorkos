@@ -1,6 +1,7 @@
 /**
- * The space services a computer's notice, mark, seat, beat and config records
- * reach (steps C13-3 and C13-5), registered as the run record's writer ports.
+ * The space services a computer's notice, mark, seat, beat, config, audit,
+ * tool-call and Full-autonomy records reach (steps C13-3, C13-4 and C13-5),
+ * registered as the run record's writer ports.
  *
  * Each port is the function the producer called before it reported a record,
  * so a record leaves exactly the rows the direct call did (R1). A carried
@@ -13,6 +14,8 @@ import type { Db } from '@dorkos/db';
 import type { MeshCore } from '@dorkos/mesh';
 import { chatAgentStateOf } from '../../services/core/agent-identity/session-agent.js';
 import { logConfigWrite } from '../../services/core/operator/config-write.js';
+import { recordFullAction } from '../../services/core/turn-power/full-autonomy.js';
+import { accountAdvisorOwner } from '../../services/core/usage/account-advisor.js';
 import { noteRoomTurnWords } from '../../services/core/turn-power/outside-words.js';
 import {
   carryTurnLevel,
@@ -22,8 +25,10 @@ import { createCarriedLevel } from '../../services/conversations/chat-origin/car
 import { noteNonBeatMessage } from '../../services/heartbeats/beat-turns.js';
 import { writeComputerNotice } from '../../services/notifications/computer-records/notice-port.js';
 import { markChatTurnOutsideText } from '../../services/record/audit/outside-text-stream.js';
+import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
+import { recordRuntimeToolCall } from '../../services/record/audit/record-tool-use.js';
 import { recordFailedSeatTurn } from '../../services/rooms/reseat/failed-seat-record.js';
-import { setRecordPorts } from '../../services/runs/records/index.js';
+import { setRecordPorts, type RecordPorts } from '../../services/runs/records/index.js';
 import { requireRecordSink } from '../../services/session/turn-port/index.js';
 import { chatRekeyDeps } from '../space-views.js';
 
@@ -47,8 +52,31 @@ export function chatAgentOf(db: Db, chatId: string): 'agent' | 'none' | 'unknown
 }
 
 /**
- * Register the record writers' agent directory, notice, mark, seat, beat and
- * config ports, then check that every record
+ * A computer's tool call, recorded as `recordRuntimeToolCall` records it: by the
+ * agent at its home, or, with no home, by an agent DorkOS cannot name, named
+ * as `toolActorOf` names one.
+ *
+ * @param call - The call, with the checked agent's home when it has one.
+ * @param outcome - How it came out.
+ * @param error - What went wrong, when it failed.
+ */
+export const writeRuntimeToolCall: NonNullable<RecordPorts['toolCall']> = (
+  { agentPath, ...call },
+  outcome,
+  error
+) => {
+  const accounts = auditTrail()?.accounts;
+  if (!accounts) return;
+  const actor =
+    agentPath !== undefined
+      ? accounts.agentAtHome(agentPath)
+      : accounts.unidentified(`A ${call.runtime} session outside any agent's home`);
+  recordRuntimeToolCall({ ...call, actor }, outcome, error);
+};
+
+/**
+ * Register the record writers' agent directory, notice, mark, seat, beat,
+ * config, audit, tool-call, Full-autonomy and advisor ports, then check that every record
  * kind a producer reports has a sink (R4). Called once by each boot, after
  * the audit trail and Activity are wired and before any runtime registers, so
  * no producer reports before its writer can write (the shell guard's first
@@ -68,6 +96,10 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     chatAgent: (chatId) => chatAgentOf(db, chatId),
     notice: writeComputerNotice,
     configWrite: logConfigWrite,
+    audit: (input) => recordAudit(input) !== undefined,
+    toolCall: writeRuntimeToolCall,
+    fullAction: recordFullAction,
+    advisor: accountAdvisorOwner,
     outsider: markRunningTurnOutsider,
     outsideText: markChatTurnOutsideText,
     roomWords: (chatId) => noteRoomTurnWords(chatId, true),

@@ -44,6 +44,7 @@ import {
   type StopRequestRef,
 } from '../services/runs/index.js';
 import { setRecordPorts } from '../services/runs/records/index.js';
+import { createRunTurnLevels } from '../services/runs/turn-levels/run-turn-levels.js';
 import { RequiredRoomLaunchStore } from '../services/rooms/reseat/required-launch-store.js';
 import { moveRunSessions } from '../services/tasks/session/active-run-sessions.js';
 import { moveBeatChats } from '../services/heartbeats/heartbeat-store.js';
@@ -183,6 +184,11 @@ export function wireRunLifecycle(db: Db): () => void {
         return { accountId, window, resetsAt, since, accountPath: stored.accountPath };
       },
       lastRunOf: (chatId) => getRunRecord()?.store.listForChat(chatId).at(-1),
+      // The failed run's own frozen marks (C11-3), never the chat's now (M6).
+      frozenMarksOf: (runId) => {
+        const store = getRunRecord()?.store;
+        return store ? createRunTurnLevels(store).of(runId)?.marks : undefined;
+      },
     },
   });
 }
