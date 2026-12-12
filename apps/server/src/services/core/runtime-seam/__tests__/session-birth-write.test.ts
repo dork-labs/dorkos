@@ -11,7 +11,7 @@ import {
   sessionMetadata,
   type Db,
 } from '@dorkos/db';
-import { SessionStartedByStore } from '../../../session/origin/session-started-by-store.js';
+import { SessionStartedByStore } from '../../../conversations/chat-origin/session-started-by-store.js';
 import { writeSessionSettings } from '../save-session-settings.js';
 import {
   SessionBirthWriteError,

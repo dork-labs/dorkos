@@ -24,7 +24,7 @@
  * @module services/work-graph/lineage-reads
  */
 import type { Db } from '@dorkos/db';
-import type { SessionStartedByStore } from '../session/origin/session-started-by-store.js';
+import type { SessionStartedByStore } from '../conversations/chat-origin/session-started-by-store.js';
 import type { RunStore, TurnRun } from '../runs/index.js';
 import { REKEY_MAX_DEPTH, type WorkLinkStore } from './work-link-store.js';
 import { boundChatIds } from './reads/chat-bindings.js';

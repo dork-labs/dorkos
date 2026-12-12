@@ -6,7 +6,7 @@
  */
 import type { MeshCore } from '@dorkos/mesh';
 import { permissionGateSources } from '../../core/capabilities/permission-enforcement.js';
-import { getSessionStartedByStore } from '../../session/origin/session-started-by-store.js';
+import { getSessionStartedByStore } from '../../conversations/chat-origin/session-started-by-store.js';
 import { launchFacts } from '../../core/computer-reads/computer-reads.js';
 import { capabilitiesForTaskRuntime, taskRuntimeName } from '../scheduled-run-power.js';
 import { lastTurnLevelOf } from '../../core/turn-power/turn-levels.js';

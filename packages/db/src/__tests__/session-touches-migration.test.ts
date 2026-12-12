@@ -1,7 +1,7 @@
 /**
  * What `session_touches` holds on its own (spec `your-activity-first` D1): one
  * row per chat, both times optional. Which time wins is decided by the store in
- * `apps/server/src/services/session/origin/session-touch-store.ts`.
+ * `apps/server/src/services/conversations/chat-origin/session-touch-store.ts`.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createDb, runMigrations, type Db } from '../index.js';

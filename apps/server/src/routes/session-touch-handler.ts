@@ -20,7 +20,10 @@ import { logger } from '../lib/logger.js';
 import { parseSessionId } from '../lib/route-utils.js';
 import { invalidSessionId } from './session-route-replies.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
-import { getSessionTouchStore, laterIso } from '../services/session/origin/session-touch-store.js';
+import {
+  getSessionTouchStore,
+  laterIso,
+} from '../services/conversations/chat-origin/session-touch-store.js';
 import type { ResolveTouches } from '../services/session/origin/touched-by-you-overlay.js';
 
 /**

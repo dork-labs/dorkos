@@ -18,39 +18,18 @@
  * so deleting on it could quietly stop a live chat being yours. A row for a
  * chat that really is gone is three short columns no list will ever match.
  *
- * @module services/session/origin/session-touch-store
+ * Space side (spec `computer-side-starts-alone` §6, step C13): a re-key moves
+ * its rows through the `chat_rekeyed` writer (`chat-rekey.ts`).
+ *
+ * @module services/conversations/chat-origin/session-touch-store
  */
 import { eq, inArray, sessionTouches, sql, type Db, type DbTransaction } from '@dorkos/db';
+import { laterIso, type SessionTouch } from '@dorkos/shared/chat-origin';
 
-/** What the store knows about one chat; either time may be missing. */
-export interface SessionTouch {
-  /** When you last opened it on the chat page (ISO 8601), or null. */
-  openedAt: string | null;
-  /** When you last wrote in it from the app (ISO 8601), or null. */
-  wroteAt: string | null;
-}
+export { laterIso, type SessionTouch } from '@dorkos/shared/chat-origin';
 
 /** Most ids one batched read asks SQLite for at once, well under its variable limit. */
 const BATCH = 500;
-
-/**
- * The later of two ISO times, by instant rather than by string, so a time
- * written with an offset still compares correctly against one written in UTC.
- * A missing or unreadable side loses.
- *
- * @param a - One time, or null.
- * @param b - The other, or null.
- */
-export function laterIso(
-  a: string | null | undefined,
-  b: string | null | undefined
-): string | null {
-  const at = a ? Date.parse(a) : Number.NaN;
-  const bt = b ? Date.parse(b) : Number.NaN;
-  if (Number.isNaN(at)) return Number.isNaN(bt) ? null : (b ?? null);
-  if (Number.isNaN(bt)) return a ?? null;
-  return bt > at ? b! : a!;
-}
 
 /** Reads and writes `session_touches`. */
 export class SessionTouchStore {
@@ -124,18 +103,10 @@ export class SessionTouchStore {
   }
 
   /**
-   * Move a chat's touches to the id the runtime settled on. When the
-   * canonical id already has a row, the later of each time is kept.
-   *
-   * @param fromId - The id the chat was known by.
-   * @param toId - Its canonical id.
+   * Move a chat's touches to the id the runtime settled on, inside the caller's
+   * transaction: a re-key's `chat_rekeyed` writer (`chat-rekey.ts`) is the one
+   * caller. When the canonical id already has a row, the later of each time is kept.
    */
-  move(fromId: string, toId: string): void {
-    if (fromId === toId) return;
-    this.db.transaction((tx) => this.moveWithin(tx, fromId, toId));
-  }
-
-  /** Contribute to the caller's actual SQLite transaction; no global store lookup. */
   moveWithin(tx: DbTransaction, fromId: string, toId: string): void {
     if (fromId === toId) return;
     const source = tx
