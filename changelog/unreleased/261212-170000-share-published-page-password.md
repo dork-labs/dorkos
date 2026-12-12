@@ -4,6 +4,7 @@ covers:
   - 'fix(publishing): review fixes for page sharing (DOR-5302)'
   - 'fix(client): share dialog fits its content and aligns with its title (DOR-5302)'
   - 'fix(client): share dialog design nits (DOR-5302)'
+  - 'fix(publishing): classify the share routes in every census (DOR-5302)'
 ---
 
 ### Added

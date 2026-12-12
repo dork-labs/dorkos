@@ -27,8 +27,8 @@
  *   encrypted connection;
  * - **the host itself**, including its private prepared-chat controls.
  * - **MCP tokens and app keys**, plus **signing out everywhere**.
- * - **Publishing pages** and the DorkOS Publish key, which put this computer's
- *   files on the web and hold the account's credential.
+ * - **Publishing and sharing pages** and the DorkOS Publish key, which put this
+ *   computer's files on the web, let people open them, and hold the account's credential.
  *
  * A few connection writes that only take power away pass the list on to
  * their route, which keeps them to the owner's own sign-in
@@ -352,12 +352,14 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
   {
     // Publishing puts a copy of this computer's files on the web with the account's
     // DorkOS Publish key (DOR-4841): a preview, a publish and a new version, and the
-    // key set or removed, happen where the owner is. A take-down only takes a page
-    // off the web, so it follows the usual rule (Security, PS5 item 3).
+    // key set or removed, happen where the owner is. So does sharing a page by password or
+    // making a new one, which lets new people in. A take-down and stopping sharing only
+    // narrow who can open a page, so they follow the usual rule (Security, PS5 item 3).
     surface: 'publishing',
     methods: 'writes',
-    pattern: /^\/api\/(?:(?:page-previews|publishing-key)(?:\/|$)|pages(?:\/[^/]+\/versions)?$)/,
-    reason: `Publish pages and change the DorkOS Publish key ${ON_THE_COMPUTER}`,
+    pattern:
+      /^\/api\/(?:(?:page-previews|publishing-key)(?:\/|$)|pages(?:\/[^/]+\/(?:versions|password|new-password))?$)/,
+    reason: `Publish and share pages and change the DorkOS Publish key ${ON_THE_COMPUTER}`,
   },
   {
     // A promise's due beat runs at the agent's own level (DOR-3037).
