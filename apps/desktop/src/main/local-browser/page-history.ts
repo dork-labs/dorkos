@@ -51,6 +51,7 @@ function portOf(url: URL): string {
  *
  * @param url - The address to check.
  * @param rules - The app's own origin and the server's list.
+ * @internal Exported for testing.
  */
 export function isAppAddress(url: string, rules: AddressRules = {}): boolean {
   let target: URL;
@@ -102,6 +103,7 @@ export function guestNavigationAllowed(url: string, rules: AddressRules = {}): b
  *
  * @param url - The entry's address.
  * @param rules - The app's own origin and the server's list.
+ * @internal Exported for testing.
  */
 export function historyEntryAllowed(url: string, rules: AddressRules = {}): boolean {
   return url === 'about:blank' || guestNavigationAllowed(url, rules);

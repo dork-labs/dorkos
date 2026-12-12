@@ -27,13 +27,17 @@ import path from 'path';
  */
 
 /** The switch both launches carry. Port 0 lets Chromium pick a free one. */
-export const PROBE_SWITCH = '--remote-debugging-port=0';
+const PROBE_SWITCH = '--remote-debugging-port=0';
 
-/** The file Chromium writes into the profile once its debugging port is open. */
+/**
+ * The file Chromium writes into the profile once its debugging port is open.
+ *
+ * @internal Exported for testing.
+ */
 export const DEVTOOLS_PORT_FILE = 'DevToolsActivePort';
 
 /** How long the packaged app may take to refuse and exit. */
-export const EXIT_DEADLINE_MS = 10_000;
+const EXIT_DEADLINE_MS = 10_000;
 
 /** How long stock Electron may take to open its port. */
 const CONTROL_DEADLINE_MS = 30_000;
@@ -44,7 +48,11 @@ const POLL_MS = 100;
 /** launchd's PATH, so nothing from the runner's shell answers for the app. */
 const LAUNCHD_PATH = '/usr/bin:/bin:/usr/sbin:/sbin';
 
-/** What one launch with {@link PROBE_SWITCH} did. */
+/**
+ * What one launch with {@link PROBE_SWITCH} did.
+ *
+ * @internal Exported for testing.
+ */
 export interface LaunchObservation {
   /** Exit code, or `null` when it was still running at the deadline or died on a signal. */
   exitCode: number | null;
@@ -62,6 +70,7 @@ export interface LaunchObservation {
  * Read the port out of a `DevToolsActivePort` file: the first line is the port.
  *
  * @returns The port, or `null` when the file does not start with one.
+ * @internal Exported for testing.
  */
 export function readDevToolsPort(contents: string): number | null {
   const port = Number.parseInt(contents.split('\n')[0] ?? '', 10);
@@ -72,6 +81,7 @@ export function readDevToolsPort(contents: string): number | null {
  * Read `lsof -F n` output into the ports listed on its `n` lines.
  *
  * @param output - `lsof -nP -a -p <pid> -iTCP -sTCP:LISTEN -Fn` standard output.
+ * @internal Exported for testing.
  */
 export function parseListeningPorts(output: string): number[] {
   return output
@@ -86,6 +96,7 @@ export function parseListeningPorts(output: string): number[] {
  *
  * @returns One line per thing it did that it should not have; empty when it
  *   refused cleanly.
+ * @internal Exported for testing.
  */
 export function refusalProblems(observed: LaunchObservation): string[] {
   const problems: string[] = [];

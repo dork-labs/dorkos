@@ -1,6 +1,10 @@
 import type { BrowserWindow, WebContentsView } from 'electron';
 
-/** JPEG quality for the still: high enough that the swap can't be seen. */
+/**
+ * JPEG quality for the still: high enough that the swap can't be seen.
+ *
+ * @internal Exported for testing.
+ */
 export const PAGE_STILL_QUALITY = 95;
 
 /**
