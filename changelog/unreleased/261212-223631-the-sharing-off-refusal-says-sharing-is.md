@@ -2,8 +2,10 @@
 covers:
   - 'fix(publishing): the sharing-off refusal says sharing is off'
   - 'fix(publishing): the sharing-off detail names the experiment'
+  - 'fix(publishing): stopping a share works with the experiment off'
 ---
 
 ### Fixed
 
 - With Published pages off, sharing a page now says "Sharing pages is off."
+- Stopping sharing a page now works even with Published pages off.
