@@ -28,6 +28,10 @@ export const RUNTIME_READ_SENTENCES = {
   invalidChatId: 'That chat id isn’t valid.',
   taskNotRunning: 'That task already stopped.',
   taskStopFailed: 'The task couldn’t be stopped. Try again.',
+  // A folder's MCP servers (`mcp-config-capability.ts`), as the hand route said them.
+  mcpConfigNoPath: 'Send the folder as `path`.',
+  noRuntime: 'There is no runtime by that name.',
+  mcpConfigFailed: "Couldn't read this folder's MCP servers.",
 } as const;
 
 /**
@@ -85,4 +89,7 @@ export const RUNTIME_TOOL_REFUSALS: Readonly<Record<string, RuntimeToolRefusal>>
   TURNS_UNAVAILABLE: { code: 'temporarily_unavailable', detail: S.turnsNotReady },
   TASK_NOT_RUNNING: { code: 'task_not_running', detail: S.taskNotRunning },
   TASK_STOP_FAILED: { code: 'internal_error', detail: S.taskStopFailed },
+  MCP_CONFIG_NO_PATH: { code: 'invalid_request', detail: S.mcpConfigNoPath },
+  MCP_CONFIG_NO_SUCH_RUNTIME: { code: 'invalid_request', detail: S.noRuntime },
+  MCP_CONFIG_READ_FAILED: { code: 'internal_error', detail: S.mcpConfigFailed },
 };
