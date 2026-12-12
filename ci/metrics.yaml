@@ -486,6 +486,14 @@ tracked:
       revert still open at the window's end counts until then, and one closed
       unmerged counts as missed. Read by hand from the PRs and their timelines
       (ledger 261209-180000); not computed by the daily collector.
+  - id: tracked.db-test-load-timeouts
+    unit: count
+    definition: >-
+      Required test shards on pull request runs that went red only because a
+      `packages/db` test timed out or missed its timing ratio, then passed on
+      re-run at the same head, over the window. Read by hand from the PR runs
+      (ledger 261212-212107); `pnpm ci:flaky` samples merge_group builds
+      only, so it does not see these.
 
 slo_metrics:
   - headroom
