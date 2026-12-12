@@ -8,7 +8,11 @@ import { describeError } from '../../lib/describe-error.js';
 import { carriesUnsealedNewChat, sealedNewChatPlace } from '../../lib/carried-turn-limits.js';
 import type { ChatPlaceRecall, RecalledChatPlace } from './types.js';
 
-/** Why a new chat whose place the server did not seal for this sender does not start. */
+/**
+ * Why a new chat whose place the server did not seal for this sender does not start.
+ *
+ * @internal Exported for testing.
+ */
 export const NEW_CHAT_PLACE_UNCHECKED =
   "This new chat's folder couldn't be checked, so it didn't start. Send the message again.";
 
@@ -65,7 +69,7 @@ export interface TurnPlaceInput {
  *
  * @param input - The payload, its sender, and the turn's key and context.
  */
-export function turnPlaceOf(input: TurnPlaceInput): TurnPlace {
+function turnPlaceOf(input: TurnPlaceInput): TurnPlace {
   const { shaping, contextDirectory } = input;
   const senderCwd = shaping?.cwd as string | undefined;
   const senderForAgent =

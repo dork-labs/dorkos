@@ -31,6 +31,7 @@ import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
 import { PAGE_READS } from './declarations/page-reads.js';
 import { PERSON_TOOL_READS } from './declarations/person-tool-reads.js';
+import { TEMPLATE_READS } from './declarations/template-reads.js';
 import { anySecuritySummary } from './declarations/security-summary-reads.js';
 
 /**
@@ -316,6 +317,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   ...CONNECTOR_OWNER_DOOR_READS,
   ...PAGE_READS,
   ...PERSON_TOOL_READS,
+  ...TEMPLATE_READS,
   // The person's extension doors (DOR-4978): agents are refused; extension records only.
   'extensions.dismiss_approval': 'local',
   'extensions.remove': 'local',
@@ -552,8 +554,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'mesh.deny_folder': 'local',
   'mesh.clear_denial': 'local',
   'mesh.set_access_rule': 'local',
-  // Folder names, workspaces and the template catalog: what is on this
-  // computer, written by the team.
+  // Folder names and workspaces: what is on this computer, written by the team.
   'directory.browse': 'local',
   'directory.default': 'local',
   'directory.create': 'local',
@@ -574,9 +575,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'config.set_default_agent': 'local',
   // A project's agent-file status (DOR-4978): file, skill and package names from its folder.
   'harness.status': 'outside',
-  'templates.list': 'local',
-  // The installed Shapes on `/api/shapes` (DOR-4978): names and flags of what the team installed.
-  'shapes.list': 'local',
   ping: 'local',
   get_server_info: 'local',
   get_session_count: 'local',

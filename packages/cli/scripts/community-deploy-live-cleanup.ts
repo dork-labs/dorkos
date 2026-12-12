@@ -23,7 +23,7 @@ export interface CommunityLiveGateJournal {
 }
 
 /** Sanitized resource identity returned by the provider wrappers. */
-export interface CommunityLiveGateResource {
+interface CommunityLiveGateResource {
   id: string;
   name: string;
   organization: string;

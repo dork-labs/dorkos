@@ -19,7 +19,7 @@ import { normalizeDeviceName } from '@dorkos/shared/device-name';
 import type { ConfigStore } from '../config-commands.js';
 
 /** What a heartbeat reports: what this computer runs, never what it is called. */
-export interface InstanceReport {
+interface InstanceReport {
   platform: string;
   dorkosVersion: string;
 }

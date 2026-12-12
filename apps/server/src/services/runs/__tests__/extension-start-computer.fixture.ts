@@ -1,5 +1,5 @@
 import { StartWorkService } from '../../extensions/start-work.js';
-import { SessionStartedByStore } from '../../session/origin/session-started-by-store.js';
+import { SessionStartedByStore } from '../../conversations/chat-origin/session-started-by-store.js';
 import type { Db } from '@dorkos/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { bindSessionWrite } from '../../core/runtime-seam/bind-session-write.js';

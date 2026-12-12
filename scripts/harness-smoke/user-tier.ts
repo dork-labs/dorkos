@@ -57,7 +57,7 @@ function consequenceOf(subject: UserTierSubject): string {
 }
 
 /** One listing entry the runner attributed to a user-tier subject. */
-export interface UserTierMatch {
+interface UserTierMatch {
   /** The identifier the harness printed, verbatim. */
   entry: string;
   /** The absolute `SKILL.md` path beside it, where the harness reports one. */
@@ -91,6 +91,7 @@ export interface UserTierMatch {
  * @param subject - the staged package the count is about.
  * @param observed - what the harness listed.
  * @returns every matching entry, verbatim, in the order the harness printed them.
+ * @internal Exported for testing.
  */
 export function userTierMatches(
   subject: UserTierSubject,
@@ -134,7 +135,7 @@ function samePath(left: string, right: string): boolean {
 }
 
 /** How a match list reads in a report — the raw entries, never a count on its own. */
-export function renderMatches(matches: readonly UserTierMatch[]): string {
+function renderMatches(matches: readonly UserTierMatch[]): string {
   if (matches.length === 0) return '(nothing)';
   return matches
     .map((match) => `\`${match.entry}\`${match.path === undefined ? '' : ` (${match.path})`}`)
@@ -161,6 +162,7 @@ export function renderMatches(matches: readonly UserTierMatch[]): string {
  *
  * @param subject - the subject whose link was staged.
  * @returns the fault, in a sentence, or `undefined` when the link is live.
+ * @internal Exported for testing.
  */
 export function userTierLinkFault(subject: UserTierSubject): string | undefined {
   if (!subject.link) return undefined;

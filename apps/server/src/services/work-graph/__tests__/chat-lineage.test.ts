@@ -4,10 +4,11 @@
  */
 import { startServices } from '../../../startup/agent-tool-reach/session-start.js';
 import { describe, expect, it } from 'vitest';
+import '../../conversations/chat-origin/__tests__/starter-rows.fixture.js'; // a new chat's birth writes its starter row, as on a Mac
 import { sessionBirthAllocations, sessionMetadata, sessionStartedBy, workLinks } from '@dorkos/db';
 import { RuntimeRegistry } from '../../core/runtime-registry.js';
 import { setStartWorkService } from '../../extensions/start-work.js';
-import { setSessionStartedByStore } from '../../session/origin/session-started-by-store.js';
+import { setSessionStartedByStore } from '../../conversations/chat-origin/session-started-by-store.js';
 import { WorkClaimService } from '../../conversations/claims/work-claim-service.js';
 import { setWorkClaims } from '../../conversations/claims/work-claim-current.js';
 import { claimSpinOff } from '../../conversations/claims/work-claim-start.js';

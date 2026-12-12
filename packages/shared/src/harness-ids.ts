@@ -51,6 +51,3 @@ export const HARNESS_IDS = [
   'copilot',
   'opencode',
 ] as const;
-
-/** A supported agent harness identifier. */
-export type HarnessId = (typeof HARNESS_IDS)[number];

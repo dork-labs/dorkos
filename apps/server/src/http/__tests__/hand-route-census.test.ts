@@ -41,7 +41,7 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
  * here, and a PR that raises this number needs the API lead's OK first.
  */
 // +10: existing /api/computers routes the census could not see before (conditional mount); not new routes.
-const PENDING_CEILING = 417;
+const PENDING_CEILING = 415;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

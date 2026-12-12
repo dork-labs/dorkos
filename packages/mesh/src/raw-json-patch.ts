@@ -31,7 +31,11 @@ export interface RawJsonPatch {
   readonly addAfter?: string;
 }
 
-/** Thrown when the text is not one JSON object. */
+/**
+ * Thrown when the text is not one JSON object.
+ *
+ * @internal Exported for testing.
+ */
 export class NotAJsonObjectError extends Error {
   constructor() {
     super('The file is not one JSON object');

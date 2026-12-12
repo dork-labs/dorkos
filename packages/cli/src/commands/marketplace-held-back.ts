@@ -88,6 +88,7 @@ async function fetchHeldBack(): Promise<HeldBackPackage[]> {
  *
  * @param packages - The held-back packages.
  * @returns Printable lines; empty when nothing is held back.
+ * @internal Exported for testing.
  */
 export function describeHeldBack(packages: readonly HeldBackPackage[]): string[] {
   if (packages.length === 0) return [];

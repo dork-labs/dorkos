@@ -26,9 +26,9 @@ import { execFileSync } from 'node:child_process';
 /** How long a job's tree may stay idle before its turn gives the slot back. */
 export const IDLE_MINUTES = 10;
 /** The share of one core under which a tree counts as idle: 1%, or 6 CPU-seconds in 10 min. */
-export const IDLE_CPU_SHARE = 0.01;
+const IDLE_CPU_SHARE = 0.01;
 /** How often the tree's CPU time is read: once a minute, or a tenth of a shorter idle window. */
-export const IDLE_SAMPLE_MS = 60_000;
+const IDLE_SAMPLE_MS = 60_000;
 /**
  * Programs whose work runs in another process tree: `docker build` hands the build to the
  * Docker daemon, so the client this turn started sits idle while the machine works hard.
@@ -45,7 +45,7 @@ const SECONDS_PER_HOUR = 3_600;
 const SECONDS_PER_DAY = 86_400;
 
 /** One row of the process table: a pid's parent and the CPU it has used, in seconds. */
-export interface ProcessRow {
+interface ProcessRow {
   /** The parent's pid. */
   ppid: number;
   /** User and system CPU time used so far, in seconds. */
@@ -57,6 +57,7 @@ export interface ProcessRow {
  *
  * @param text - One `time` field.
  * @returns Seconds, or `null` when it is not that shape.
+ * @internal Exported for testing.
  */
 export function parseCpuTime(text: string): number | null {
   const match = /^(?:(\d+)-)?(\d+):(\d+(?:\.\d+)?)(?::(\d+(?:\.\d+)?))?$/.exec(text.trim());
@@ -80,6 +81,7 @@ export function parseCpuTime(text: string): number | null {
  * for (a row without it uses no CPU as far as this knows).
  *
  * @param psOutput - What `ps` printed: `pid ppid [time]` per line.
+ * @internal Exported for testing.
  */
 export function processTable(psOutput: string): Map<number, ProcessRow> {
   const rows = new Map<number, ProcessRow>();
@@ -96,6 +98,7 @@ export function processTable(psOutput: string): Map<number, ProcessRow> {
  * Each pid's parent, from `ps -A -o pid=,ppid=` output.
  *
  * @param psOutput - What `ps` printed: one `pid ppid` pair per line.
+ * @internal Exported for testing.
  */
 export function parentMap(psOutput: string): Map<number, number> {
   return parentsOf(processTable(psOutput));
@@ -112,6 +115,7 @@ function parentsOf(table: ReadonlyMap<number, ProcessRow>): Map<number, number> 
  *
  * @param parent - The process's own parent, where the walk starts.
  * @param parents - Each pid's parent.
+ * @internal Exported for testing.
  */
 export function ancestorsFrom(
   parent: number,
@@ -135,6 +139,7 @@ export function ancestorsFrom(
  * @param root - The tree's top process.
  * @param table - The process table.
  * @returns Seconds used by each pid in the tree, or `null` when `root` is not listed.
+ * @internal Exported for testing.
  */
 export function treeCpu(
   root: number,
@@ -189,6 +194,7 @@ export function readAncestors(parent: number): Set<number> | null {
  * the last reading; a pid seen for the first time (or whose time went down: a
  * new process under a reused pid) counts with everything it has used. A reading
  * that could not be had starts the window again, so an unknown never evicts.
+ * @internal Exported for testing.
  */
 export class IdleWatch {
   private last = new Map<number, number>();

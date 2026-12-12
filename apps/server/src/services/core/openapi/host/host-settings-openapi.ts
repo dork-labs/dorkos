@@ -1,7 +1,7 @@
 /**
  * The host's own settings in the API document: the person's own tunnel, DorkOS
- * managed remote access, the settings read, the switches on an MCP server every
- * agent gets and agent templates. These entries
+ * managed remote access, the settings read and the switches on an MCP server
+ * every agent gets. These entries
  * describe what the hand routes answer today; they validate nothing (the
  * routes in `routes/` do).
  *
@@ -23,7 +23,6 @@ import {
   GlobalMcpServerPatchSchema,
   GlobalMcpServerViewSchema,
 } from '@dorkos/shared/global-mcp-schemas';
-import { TemplateEntrySchema } from '@dorkos/shared/template-catalog';
 import { problemResponse as error } from '../problem-openapi.js';
 
 /** The login gate's answer to a read with no sign-in or key. */
@@ -211,60 +210,9 @@ function registerGlobalMcpPatchOpenApi(registry: OpenAPIRegistry): void {
   });
 }
 
-/** Adding and removing a user agent template. */
-function registerTemplateWritesOpenApi(registry: OpenAPIRegistry): void {
-  const templateFields = TemplateEntrySchema.omit({ builtin: true });
-  registry.registerPath({
-    method: 'post',
-    path: '/api/templates',
-    tags: ['Templates'],
-    summary: 'Add an agent template',
-    description:
-      'Adds a template of your own to the catalog `GET /api/templates` lists. Its id may not be ' +
-      'a built-in template’s or one already added. Any caller the login gate lets in may add ' +
-      'one. ' +
-      NOT_FROM_NETWORK,
-    request: {
-      body: { required: true, content: { 'application/json': { schema: templateFields } } },
-    },
-    responses: {
-      201: { description: 'The template as saved', ...json(TemplateEntrySchema) },
-      400: { $ref: '#/components/responses/ValidationProblem' },
-      401: WRITE_401,
-      403: error('From another device on your network over plain `http` (`not_from_network`)'),
-      409: error('A built-in or added template already has that id (`conflict`)'),
-      500: error('The template could not be saved (`internal_error`)'),
-    },
-  });
-  registry.registerPath({
-    method: 'delete',
-    path: '/api/templates/{id}',
-    tags: ['Templates'],
-    summary: 'Remove an agent template',
-    description:
-      'Removes a template you added. Built-in templates stay. Any caller the login gate lets in ' +
-      'may remove one. ' +
-      NOT_FROM_NETWORK,
-    request: { params: z.object({ id: z.string().describe('The template’s id.') }) },
-    responses: {
-      200: {
-        description: 'Removed',
-        ...json(z.object({ deleted: z.string().describe('The removed template’s id.') })),
-      },
-      401: WRITE_401,
-      403: error(
-        'A built-in template (`forbidden`), or from another device on your network over plain ' +
-          '`http` (`not_from_network`)'
-      ),
-      404: error('No template you added has that id (`not_found`)'),
-      500: error('The template could not be removed (`internal_error`)'),
-    },
-  });
-}
-
 /**
  * Register the host settings routes: the own tunnel, managed remote access, the
- * settings read, an MCP server's switches and template writes.
+ * settings read and an MCP server's switches.
  *
  * @param registry - The server's OpenAPI registry.
  */
@@ -273,5 +221,4 @@ export function registerHostSettingsOpenApi(registry: OpenAPIRegistry): void {
   registerRemoteAccessOpenApi(registry);
   registerSettingsReadsOpenApi(registry);
   registerGlobalMcpPatchOpenApi(registry);
-  registerTemplateWritesOpenApi(registry);
 }

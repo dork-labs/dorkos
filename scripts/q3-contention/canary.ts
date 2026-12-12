@@ -25,21 +25,21 @@
  */
 
 /** How the numbers in a {@link CanaryReport} were produced. */
-export const CANARY_METHOD =
+const CANARY_METHOD =
   'Each agent repeatedly read the whole shared file, appended one tagged line, and wrote the whole file back — no append mode, no lock, no atomic rename.';
 
 /** The interpretation limit that must travel with every canary number. */
-export const CANARY_CAVEAT =
+const CANARY_CAVEAT =
   'Interleave detector, NOT a corruption rate. A shortfall proves concurrent whole-file rewrites clobbered each other; a writer using atomic temp-file-plus-rename loses nothing on this same workload. Do not quote these numbers as data loss for real agent tooling. See research/20260725_q3-contention-preregistration.md.';
 
 /** One parsed canary line: `<vocab> <seq> <iso>`. */
-export interface CanaryLine {
+interface CanaryLine {
   readonly vocab: string;
   readonly seq: number;
 }
 
 /** Per-vocabulary survival counts within one canary file. */
-export interface CanaryVocabStats {
+interface CanaryVocabStats {
   /** Distinct sequence numbers present. */
   readonly survived: number;
   /** Lines the agent reported writing (`appends=` from its summary). */
@@ -86,6 +86,7 @@ const LINE_PATTERN = /^([a-z]+) (\d+) (\S+)$/;
  *
  * @param text - Full contents of the canary file.
  * @returns The parsed lines in file order and the count that failed to parse.
+ * @internal Exported for testing.
  */
 export function parseCanary(text: string): { lines: CanaryLine[]; malformed: number } {
   const lines: CanaryLine[] = [];

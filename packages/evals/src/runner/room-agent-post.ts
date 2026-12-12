@@ -72,7 +72,7 @@ export async function postAsAgent(opts: {
  * @param opts.timeoutMs - How long to wait; defaults to 15 s.
  * @throws When the agent's cursor does not reach the person's newest entry in time.
  */
-export async function waitForAgentRead(opts: {
+async function waitForAgentRead(opts: {
   baseUrl: string;
   roomId: string;
   timeoutMs?: number;

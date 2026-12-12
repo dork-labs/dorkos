@@ -10,7 +10,7 @@ import { READ_FEATURES, isReadOp } from '@dorkos/shared/wire/reads';
 import type { WireReadChannel, WireStreamFrame } from './wire-conformance.js';
 
 /** The connection ended before or while a read was open. */
-export const IN_PROCESS_OFFLINE: RelayError = {
+const IN_PROCESS_OFFLINE: RelayError = {
   status: 503,
   code: 'internal',
   message: 'That computer is not connected right now.',

@@ -136,6 +136,19 @@ const pairs = [
     (p) => [`packages/${p}/x.ts`, `packages/${p}x/x.ts`]
   ),
   ['scripts/security-paths-check.mjs', 'scripts/other-security-paths-check.mjs'],
+  // The whole turn-port folder is listed too, so the miss sits beside the folder, not in it.
+  [
+    'apps/server/src/services/session/turn-port/live-runs.ts',
+    'apps/server/src/services/session/turn-portx/live-runsx.ts',
+  ],
+  [
+    'scripts/in-session-direct/check-in-session-direct.ts',
+    'scripts/in-session-directx/check-in-session-direct.ts',
+  ],
+  [
+    'scripts/__tests__/check-in-session-direct.test.ts',
+    'scripts/__tests__/check-in-session-directx.test.ts',
+  ],
   ['tools/security-approve/main.swift', 'tools/security-approver/x'],
 ];
 for (const [match, miss] of pairs)

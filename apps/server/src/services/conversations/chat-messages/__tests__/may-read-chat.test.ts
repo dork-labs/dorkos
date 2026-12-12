@@ -9,7 +9,7 @@ import type { Db } from '@dorkos/db';
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../../session/origin/session-started-by-store.js';
+} from '../../chat-origin/session-started-by-store.js';
 import {
   initSessionVisibility,
   resetSessionVisibility,

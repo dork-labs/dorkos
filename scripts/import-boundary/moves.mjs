@@ -31,10 +31,10 @@ import {
 } from '../../apps/server/eslint-rules/import-boundary.js';
 
 /** Where moves are declared, relative to the root. */
-export const MOVES_PATH = 'apps/server/eslint-rules/import-boundary.moves.json';
+const MOVES_PATH = 'apps/server/eslint-rules/import-boundary.moves.json';
 
 /** The role that owns what a move means, named in a stale entry's warning. */
-export const MOVES_OWNER = 'architecture (t1m)';
+const MOVES_OWNER = 'architecture (t1m)';
 
 const SERVICES = 'apps/server/src/services';
 
@@ -83,7 +83,7 @@ const SERVICES = 'apps/server/src/services';
  * @param {string} root - The tree to read.
  * @returns {Move[]}
  */
-export function readMoves(root) {
+function readMoves(root) {
   let text;
   try {
     text = readFileSync(join(root, MOVES_PATH), 'utf8');
@@ -99,7 +99,7 @@ export function readMoves(root) {
  * @param {string} text - The file's text.
  * @returns {Move[]}
  */
-export function parseMoves(text) {
+function parseMoves(text) {
   const moves = JSON.parse(text)?.moves;
   if (!Array.isArray(moves)) throw new Error(`${MOVES_PATH} has no moves list`);
   return moves.map((m, i) => {
@@ -133,7 +133,7 @@ const fromKey = (from) => from.replace(/\.(?:[cm]?js|tsx?)$/u, '');
  * @param {readonly Move[]} moves - The moves to apply.
  * @returns {string | null}
  */
-export function movedDomainOf(path, moves) {
+function movedDomainOf(path, moves) {
   const rel = inServices(path);
   if (rel === null) return null;
   return moves.find((m) => under(rel, fromKey(m.from)))?.to ?? domainOf(path);
@@ -150,6 +150,7 @@ const ROOT_PATHS = new Set(COMPOSITION_ROOTS.map((entry) => entry.path));
  * @param {string} specifier - The import's specifier, as written.
  * @param {readonly Move[]} moves - The moves to apply.
  * @returns {string | null}
+ * @internal Exported for testing.
  */
 export function movedEdgeOf(file, specifier, moves) {
   if (!specifier.startsWith('.') || isTestPath(file)) return null;
@@ -203,6 +204,7 @@ function filesAt(root, ref) {
  * @param {readonly Move[]} moves - The moves to apply.
  * @param {SpecifiersOf} specifiersOf - The statements of a file that carry code.
  * @returns {{ plain: Edges, moved: Edges }}
+ * @internal Exported for testing.
  */
 export function countBoth(root, files, moves, specifiersOf) {
   /** @type {Edges} */
@@ -243,6 +245,7 @@ const sameMove = (a, b) => a.from === b.from && a.to === b.to && a.ticket === b.
  * @param {ReadonlySet<string | null>} baseDomains - The domains the base's files are in.
  * @param {readonly string[]} herePaths - This tree's files, as paths under `services/`.
  * @returns {MoveVerdict}
+ * @internal Exported for testing.
  */
 export function judgeMoves(moves, baseMoves, basePaths, baseDomains, herePaths) {
   /** @type {MoveVerdict} */
@@ -283,6 +286,7 @@ export function judgeMoves(moves, baseMoves, basePaths, baseDomains, herePaths) 
  * @param {Edges} plain - The base tree's pairs as written.
  * @param {Edges} moved - The base tree's pairs with the moves applied.
  * @returns {Edges}
+ * @internal Exported for testing.
  */
 export function relabel(before, plain, moved) {
   /** @type {Edges} */

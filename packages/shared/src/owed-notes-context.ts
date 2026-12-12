@@ -69,7 +69,11 @@ export interface ChatStopCutoff {
  */
 export type TurnCutoffData = StalledTurnCutoff | ChatStopCutoff;
 
-/** Zod schema for {@link TurnCutoffData}. */
+/**
+ * Zod schema for {@link TurnCutoffData}.
+ *
+ * @internal Exported for testing.
+ */
 export const TurnCutoffDataSchema = z.union([
   z.object({
     windowMs: z.number().int().positive(),
@@ -100,7 +104,11 @@ export interface TimersStoppedData {
   at: number;
 }
 
-/** Zod schema for {@link TimersStoppedData}. */
+/**
+ * Zod schema for {@link TimersStoppedData}.
+ *
+ * @internal Exported for testing.
+ */
 export const TimersStoppedDataSchema = z.object({
   timers: z.number().int().positive(),
   at: z.number().int().nonnegative(),
@@ -143,7 +151,7 @@ export interface BackgroundStoppedData {
 }
 
 /** Zod schema for {@link BackgroundStoppedData}. */
-export const BackgroundStoppedDataSchema = z.object({
+const BackgroundStoppedDataSchema = z.object({
   answer: z.enum(['ended', 'may-remain']),
   at: z.number().int().nonnegative(),
   reason: BackgroundEndReasonSchema.optional(),

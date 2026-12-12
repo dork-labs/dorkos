@@ -493,6 +493,10 @@ function dispatcherFeed(
 
     rekeyChat: (fromChatKey, toChatKey) => store.rekeyChat(fromChatKey, toChatKey),
 
+    // The run record keeps nothing for these; the wake store does (`wakes/wake-facts.ts`).
+    chatCarried: () => undefined,
+    chatGone: () => undefined,
+
     queueReordered: (chatKey) => store.noteChatChanged(chatKey),
   };
 }

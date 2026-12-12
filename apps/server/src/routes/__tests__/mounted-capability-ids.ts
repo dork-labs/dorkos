@@ -292,6 +292,8 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'files.reveal',
   'config.set_default_agent',
   'templates.list',
+  'templates.create',
+  'templates.delete',
   'harness.status',
   'mcp.config',
   'shapes.list',
