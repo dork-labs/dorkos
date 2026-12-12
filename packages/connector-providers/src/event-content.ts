@@ -37,7 +37,7 @@ const SECRET_KEY_WORDS = [
   'password',
   'passwd',
   'apikey',
-  'auth',
+  'authorization',
   'cookie',
   'session',
   'signature',
@@ -45,11 +45,23 @@ const SECRET_KEY_WORDS = [
   'credential',
   'bearer',
 ];
+/**
+ * Words that mark a secret only as a whole word of the key, since inside
+ * another word they mean something else: `auth` drops `X-Auth` and
+ * `authHeader`, never `author` or `author_association`.
+ */
+const SECRET_WHOLE_WORDS = ['auth'];
 
 /** Whether `key` looks like it names a secret (`access_token`, `X-Api-Key`, `refreshToken`). */
 function isSecretKey(key: string): boolean {
   const folded = key.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return SECRET_KEY_WORDS.some((word) => folded.includes(word));
+  if (SECRET_KEY_WORDS.some((word) => folded.includes(word))) return true;
+  // Words split at separators and at a lower-to-upper case change.
+  const words = key
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/);
+  return words.some((word) => SECRET_WHOLE_WORDS.includes(word));
 }
 
 type FieldValue = string | number | boolean;

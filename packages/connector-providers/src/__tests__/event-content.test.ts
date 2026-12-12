@@ -89,8 +89,24 @@ describe('event content protection', () => {
       sessionId: 'j',
       webhook_signature: 'k',
       repository: { name: 'site', passwd_hint: 'l' },
+      'X-Auth': 'm',
+      authHeader: 'n',
     });
     expect(result.fields).toEqual({ 'repository.name': 'site' });
+  });
+  it('keeps a key where auth is only part of another word', () => {
+    // Fails if `auth` matches inside a word: a pull request's author would be dropped.
+    const result = fieldsOf({
+      pull_request: { author_association: 'MEMBER', user: { login: 'someone' } },
+      commit: { author: { name: 'A. Person' } },
+      authored_at: '2026-12-12',
+    });
+    expect(result.fields).toEqual({
+      authored_at: '2026-12-12',
+      'commit.author.name': 'A. Person',
+      'pull_request.author_association': 'MEMBER',
+      'pull_request.user.login': 'someone',
+    });
   });
   it('supports old-key reads during rotation while new writes use the active key', () => {
     const old = protector().protect(content, scope);

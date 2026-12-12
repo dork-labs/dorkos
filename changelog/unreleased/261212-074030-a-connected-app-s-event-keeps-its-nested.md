@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(connectors): a connected app's event keeps its nested fields, as content version 2"
+  - 'fix(connectors): auth marks a secret only as a whole word, so author fields stay'
 ---
 
 ### Changed
