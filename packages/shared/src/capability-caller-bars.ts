@@ -32,9 +32,20 @@
  *   DOR-4978): the request must be classed `this-computer`, so the LAN, a tunnel, remote access, a
  *   forwarding header, a hub and an agent computer are refused with {@link THIS_COMPUTER_ONLY}.
  *   Strict: a container-port request with a cookie is refused too.
+ * - `account-owner`: the install's owner (`refuseUnlessAccountOwner`, `lib/http/account-owner-bar.ts`,
+ *   DOR-4978): never an agent, an approval token or an API key, with login on the owner's own
+ *   browser session. Unlike `account-decision` it has no origin rung, no program-header rung and no
+ *   `401`; it refuses `person_only` or `owner_only` in the capability's own whole sentences
+ *   ({@link AccountOwnerCopy}).
  */
 export type HttpCallerBar =
-  'account-decision' | 'person' | 'chat-turn' | 'agent-shell' | 'program' | 'this-computer';
+  | 'account-decision'
+  | 'person'
+  | 'chat-turn'
+  | 'agent-shell'
+  | 'program'
+  | 'this-computer'
+  | 'account-owner';
 
 /** The one sentence the `this-computer` bar refuses a caller elsewhere with (`operator_only`). */
 export const THIS_COMPUTER_ONLY = 'Do this at the computer running DorkOS.';
@@ -47,6 +58,17 @@ export const THIS_COMPUTER_ONLY = 'Do this at the computer running DorkOS.';
  */
 export function runsPersonBar(bar: HttpCallerBar | undefined): boolean {
   return bar === 'person' || bar === 'this-computer';
+}
+
+/**
+ * Whether a caller bar's own pass stands in for the person proof, so the mount mints none and the
+ * audience check reads the pass instead: the person bars ({@link runsPersonBar}) and
+ * `account-owner`.
+ *
+ * @param bar - A capability's declared bar, if any.
+ */
+export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
+  return runsPersonBar(bar) || bar === 'account-owner';
 }
 
 /** The codes the person bar's origin and agent refusals answer with. */
@@ -86,3 +108,20 @@ export const ACCOUNT_DECISION_OWNER_ONLY = [
 
 /** One of {@link ACCOUNT_DECISION_OWNER_ONLY}. */
 export type AccountDecisionOwnerOnly = (typeof ACCOUNT_DECISION_OWNER_ONLY)[number];
+
+/**
+ * The whole sentences an `account-owner` bar may refuse with (`HttpSurface.accountOwnerCopy`), one
+ * or two per area. Only these are ever sent, so a new one is an edit here.
+ */
+export const ACCOUNT_OWNER_SENTENCES = ['Only the owner can set up DorkOS.'] as const;
+
+/** One of {@link ACCOUNT_OWNER_SENTENCES}. */
+export type AccountOwnerSentence = (typeof ACCOUNT_OWNER_SENTENCES)[number];
+
+/** What one surface behind the `account-owner` bar says, as two whole sentences. */
+export interface AccountOwnerCopy {
+  /** The `person_only` refusal: an agent, an approval token, a key, or no session with login on. */
+  readonly personOnly: AccountOwnerSentence;
+  /** The `owner_only` refusal: a person signed in to an account that does not own this install. */
+  readonly ownerOnly: AccountOwnerSentence;
+}

@@ -303,6 +303,15 @@
         }
       ]
     },
+    "lib/http/account-owner-bar.ts": {
+      "refuseUnlessAccountOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: the account-owner caller bar, the onboarding welcome's owner bar on the capability mount (DOR-4978)"
+        }
+      ]
+    },
     "middleware/audit-actor.ts": {
       "owner": [
         {

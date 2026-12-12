@@ -5,7 +5,10 @@
  *   screen and sets it up. It saves keys and moves the default runtime, so it
  *   sits behind the same bars as the DorkOS model setup
  *   (`routes/runtimes-doe-setup.ts`): this computer, and a person who owns the install.
- * - `POST /api/onboarding/welcome` posts DorkBot's welcome into #team, once.
+ *
+ * DorkBot's welcome (`POST /api/onboarding/welcome`) is a capability the mount serves, behind the
+ * `account-owner` bar (`services/core/onboarding/welcome-capability.ts`, DOR-4978); these routes
+ * install its deps.
  *
  * Mounted on the Hono `/api` app by `http/hono-api.ts`.
  *
@@ -33,11 +36,8 @@ import {
   applyFirstRun,
   type FirstRunDeps,
 } from '../services/core/onboarding/first-run.js';
-import {
-  WelcomeUnavailableError,
-  postFirstRunWelcome,
-  type WelcomeDeps,
-} from '../services/core/onboarding/welcome.js';
+import type { WelcomeDeps } from '../services/core/onboarding/welcome.js';
+import { setWelcomeDeps } from '../services/core/onboarding/welcome-capability.js';
 import { DORKBOT_AGENT_NAME } from '../services/mesh/ensure-dorkbot.js';
 import { getRoomService } from '../services/rooms/index.js';
 import { storeDoeCredential } from '../services/runtimes/connect/doe-credentials.js';
@@ -48,7 +48,7 @@ import { isAtThisComputer, isOnEncryptedConnection } from '../services/core/auth
 export interface OnboardingRouterDeps {
   /** The first-run writers, for one request. */
   firstRun: () => FirstRunDeps;
-  /** The welcome's config, rooms and name, for one request. */
+  /** The welcome's config, rooms and name, for one call (`welcome-capability.ts`). */
   welcome: () => WelcomeDeps;
 }
 
@@ -134,13 +134,15 @@ export function productionOnboardingDeps(
 }
 
 /**
- * Build the first-run routes.
+ * Build the first-run route, and install the welcome capability's deps.
  *
  * @param deps - Where each request's writers come from.
  * @returns The routes, to mount at `/api/onboarding`.
  */
 export function createOnboardingRoutes(deps: OnboardingRouterDeps): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
+  // The welcome is served by the capability mount; until this runs it says #team isn't ready.
+  setWelcomeDeps(deps.welcome);
 
   router.post('/first-run', async (c) => {
     // Where the owner is changes nothing over an encrypted connection (DOR-3172).
@@ -160,25 +162,6 @@ export function createOnboardingRoutes(deps: OnboardingRouterDeps): Hono<ApiEnv>
       if (error instanceof FirstRunError) return firstRunProblem(c, error);
       logger.warn('[Onboarding] first-run setup failed', logError(error));
       return problem(c, 'internal_error', { detail: 'Couldn’t finish setup. Try again.' });
-    }
-  });
-
-  router.post('/welcome', (c) => {
-    const refused = refuseUnlessOwner(c);
-    if (refused) return refused;
-    try {
-      return c.json(postFirstRunWelcome(deps.welcome()));
-    } catch (error) {
-      if (error instanceof FirstRunError) return firstRunProblem(c, error);
-      if (error instanceof WelcomeUnavailableError) {
-        return problem(c, 'temporarily_unavailable', {
-          detail: '#team or DorkBot isn’t ready yet. Try again.',
-        });
-      }
-      logger.warn('[Onboarding] welcome failed', logError(error));
-      return problem(c, 'internal_error', {
-        detail: 'Couldn’t post DorkBot’s welcome. Try again.',
-      });
     }
   });
 

@@ -108,6 +108,7 @@ import { projectsDomain } from '../../projects/project-capabilities.js';
 import { teamDomain } from '../../identity/team-capabilities.js';
 import { CLOUD_FOLDER_READS, createCloudReadDomain } from '../cloud/cloud-read-capabilities.js';
 import { createCloudAccountDomain } from '../cloud/cloud-account-capabilities.js';
+import { onboardingDomain } from '../onboarding/welcome-capability.js';
 import { spendingReadDomain } from '../../connectors/spending/spending-read-capability.js';
 import { getCloudLinkManager } from '../auth/cloud-link.js';
 import { connectionAccessDomain } from '../../connectors/owner-access/owner-access-capabilities.js';
@@ -165,10 +166,7 @@ async function readLanAccessStatus() {
   return lanAccess.status();
 }
 
-/**
- * Where remote access stands, read through a late import for the same reason: the
- * coordinator is built when its module loads (DOR-4978).
- */
+/** Where remote access stands, late-imported too: its coordinator is built on load (DOR-4978). */
 async function readRemoteAccessReport() {
   const { managedRemoteCoordinator } = await import('../remote/managed-remote-coordinator.js');
   return managedRemoteCoordinator.report();
@@ -398,8 +396,8 @@ export function composeDorkOsCapabilityRegistry(
   // chat that ran out of usage could continue, a person's read on every server (DOR-4978).
   domains.push(turnControlDomain, chatWindowDomain);
   if (deps.continueOptionsDeps) domains.push(continueOptionsDomain);
-  // The DorkOS account's reads and doors, on every server as the hand routes were (DOR-4978).
-  domains.push(cloudReadDomain, cloudAccountDomain);
+  // The DorkOS account's reads and doors, and DorkBot's first-run welcome, on every server (DOR-4978).
+  domains.push(cloudReadDomain, cloudAccountDomain, onboardingDomain);
   // Unconditional too: the folder picker, the diff review and the workspace
   // reads read the filesystem and process-wide stores every server has, so
   // their paths answer wherever the hand routes used to. The file browser too
@@ -545,6 +543,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     continueOptionsDomain,
     cloudReadDomain,
     cloudAccountDomain,
+    onboardingDomain,
     spendingReadDomain,
     connectionAccessDomain,
     providerKeyDomain,

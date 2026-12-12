@@ -1,6 +1,7 @@
 /**
  * The caller bars the capability mount runs with a surface's person copy (`http.personCopy`,
- * DOR-4978): `person` and `this-computer`. Each runs on the real inbound request the dispatcher
+ * DOR-4978): `person` and `this-computer`; and the `account-owner` bar, with the surface's own
+ * two sentences (`http.accountOwnerCopy`). Each runs on the real inbound request the dispatcher
  * hands it (`capability-dispatch.ts`), on the REST path and on `/invoke` alike, and on a pass mints
  * that bar's own pass, never a person proof.
  *
@@ -13,7 +14,9 @@ import type { RequestFacts } from '../http/request-facts.js';
 import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { assessPerson } from '../lib/http/person-bar.js';
 import { assessThisComputer } from '../lib/http/this-computer-bar.js';
+import { assessAccountOwner } from '../lib/http/account-owner-bar.js';
 import {
+  accountOwnerPassed,
   personBarPassed,
   thisComputerPassed,
   type AccountDecisionPass,
@@ -39,21 +42,46 @@ export type CallerBarOutcome =
 /** A capability's caller bar, run in full on whichever request it is handed. */
 export type CallerBarCheck = (facts: RequestFacts) => CallerBarOutcome;
 
+/** Who a bar let through, never more: a key is a program, even with login off. */
+function callerOf(facts: RequestFacts): 'person' | 'program' {
+  return presentsProgramCredential(facts) || facts.user?.credential === 'api-key'
+    ? 'program'
+    : 'person';
+}
+
 /**
- * The `person` or `this-computer` bar for a surface that declares one, or `undefined`.
+ * The `account-owner` bar: `refuseUnlessAccountOwner` on the real request, in the surface's own
+ * sentences (compose requires them).
+ *
+ * @param http - The capability's HTTP surface.
+ */
+function accountOwnerCheck(http: HttpSurface): CallerBarCheck {
+  return (facts) => {
+    const refused = assessAccountOwner(facts, http.accountOwnerCopy!);
+    if (refused) return { ok: false, problem: refused };
+    const caller = callerOf(facts);
+    return {
+      ok: true,
+      tag: `account-owner-bar:${caller}`,
+      passes: { personBar: accountOwnerPassed(caller) },
+    };
+  };
+}
+
+/**
+ * The `person`, `this-computer` or `account-owner` bar for a surface that declares one, or `undefined`.
  *
  * @param http - The capability's HTTP surface; its copy is the definition's own (compose requires it).
  */
 export function personBarCheck(http: HttpSurface): CallerBarCheck | undefined {
   const bar = http.callerBar;
+  if (bar === 'account-owner') return accountOwnerCheck(http);
   if (bar !== 'person' && bar !== 'this-computer') return undefined;
   const assess = bar === 'person' ? assessPerson : assessThisComputer;
   return (facts) => {
     const refused = assess(facts, http.personCopy!);
     if (refused) return { ok: false, problem: refused.body };
-    // Who it let through, never more: a key is a program, even with login off.
-    const program = presentsProgramCredential(facts) || facts.user?.credential === 'api-key';
-    const caller = program ? 'program' : 'person';
+    const caller = callerOf(facts);
     const personBar = bar === 'person' ? personBarPassed(caller) : thisComputerPassed(caller);
     return { ok: true, tag: `${bar}-bar:${caller}`, passes: { personBar } };
   };

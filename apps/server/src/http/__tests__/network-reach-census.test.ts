@@ -54,6 +54,8 @@ interface Row {
 }
 
 const rows = Object.entries(baseline.routes as Record<string, Row>);
+/** The `handler-rules` rows whose hand route ran only the owner bar, pinned by key (DOR-4978). */
+const OWNER_BAR_ROWS: ReadonlySet<string> = new Set(['POST /api/onboarding/welcome']);
 const pending = new Set(pendingFile.routes);
 /** The rows held by hand until a ruled ticket lands; each keeps its signed row for then. */
 const heldByHand = new Set(
@@ -205,10 +207,12 @@ describe('a moved route keeps its network reach', () => {
       expect(ownRefusal && bar === 'this-computer' ? undefined : bar, 'caller bar').toBeUndefined();
       expect(capability.confirmFirst?.bar, 'front-door hold').not.toBe('front-door');
     }
-    // Security t2d term 4: a bar keeps its route's reach only where the row says so.
-    expect(capability.surfaces.http?.callerBar === row.bar || row.reach !== 'handler-rules').toBe(
-      true
-    );
+    // Security t2d term 4: a bar keeps its route's reach only where the row says so. The row's
+    // `bar` names only the two bars Security signed it with; the welcome's row says in its reason
+    // that it keeps the owner bar, which is now the declared `account-owner` bar (DOR-4978).
+    const bar = capability.surfaces.http?.callerBar;
+    const ownerBarRow = OWNER_BAR_ROWS.has(entry) && bar === 'account-owner';
+    expect(bar === row.bar || ownerBarRow || row.reach !== 'handler-rules').toBe(true);
   });
 
   it('proves every rule a moved handler keeps, on the REST path and on /invoke (term 2)', () => {
@@ -287,7 +291,9 @@ describe('network modes', () => {
       .filter((capability) => capability.network === 'handler-rules')
       .filter((capability) => {
         const row = capability.surfaces.http ? rowOf.get(shapeOf(capability)) : undefined;
-        return row?.reach !== 'handler-rules' || capability.surfaces.http?.callerBar !== row.bar;
+        const bar = capability.surfaces.http?.callerBar;
+        const ownerBarRow = OWNER_BAR_ROWS.has(shapeOf(capability)) && bar === 'account-owner';
+        return row?.reach !== 'handler-rules' || (bar !== row.bar && !ownerBarRow);
       });
     expect(strays.map((capability) => capability.id)).toEqual([]);
   });

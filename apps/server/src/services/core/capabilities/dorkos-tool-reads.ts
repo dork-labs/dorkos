@@ -31,6 +31,7 @@ import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
 import { PAGE_READS } from './declarations/page-reads.js';
 import { SYSTEM_READS } from './declarations/system-reads.js';
+import { ACCOUNT_READS } from './declarations/account-reads.js';
 import { anySecuritySummary } from './declarations/security-summary-reads.js';
 
 /**
@@ -634,23 +635,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   ...SYSTEM_READS,
   'keep-awake.status': 'local',
   'git.status': 'local',
-  // The DorkOS account's reads (DOR-4978): what DorkOS's own service keeps for this account.
-  'cloud.link_summary': 'local',
-  'cloud.plan': 'local',
-  'cloud.usage': 'local',
-  'cloud.nudge': 'local',
-  'cloud.offers': 'local',
-  'cloud.check_community_name': 'local',
-  // Its held writes (DOR-4978): the account's own answers, or the service's refusal.
-  'cloud.start_link_flow': 'local',
-  'cloud.assign_seat': 'local',
-  'cloud.open_billing_page': 'local',
-  'cloud.request_account_export': 'local',
-  'cloud.request_account_deletion': 'local',
-  'cloud.start_community': 'local',
-  'cloud.take_community_claim_link': 'local',
-  'cloud.keep_community': 'local',
-  'cloud.restore_community': 'local',
+  ...ACCOUNT_READS,
   relay_list_endpoints: 'local',
   relay_notify_user: 'local',
   relay_list_adapters: 'local',

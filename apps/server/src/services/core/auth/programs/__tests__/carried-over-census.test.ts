@@ -58,6 +58,7 @@ import type { PreparedStartOwner } from '../../../../conversations/chat-messages
 import type { RequestFacts } from '../../../../../http/request-facts.js';
 import { assessPerson } from '../../../../../lib/http/person-bar.js';
 import { assessThisComputer } from '../../../../../lib/http/this-computer-bar.js';
+import { assessAccountOwner } from '../../../../../lib/http/account-owner-bar.js';
 import { runsPersonBar } from '@dorkos/shared/capabilities';
 import { thisComputerSwitches } from '../../../runtime-doors/this-computer-switches.js';
 import { configManager, initConfigManager } from '../../../config-manager.js';
@@ -145,6 +146,7 @@ type Verdict =
   | 'no-door'
   | 'person-proof'
   | 'account-decision'
+  | 'account-owner'
   | 'chat-turn'
   | 'agent-shell'
   | 'held'
@@ -199,6 +201,11 @@ async function verdictOf(
       throw error;
     }
     return 'reached';
+  }
+  // The install's owner (DOR-4978): a key is never the owner's browser session.
+  if (http.callerBar === 'account-owner') {
+    const refused = assessAccountOwner(keyFacts(http.method), http.accountOwnerCopy!);
+    return refused ? 'account-owner' : 'reached';
   }
   if (!runsPersonBar(http.callerBar)) return 'reached';
   // `this-computer` is the person bar, then the place: the key's request is from this computer.

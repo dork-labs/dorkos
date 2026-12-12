@@ -36,7 +36,6 @@ let config: UserConfig;
 const setDorkBotRuntime = vi.fn(async () => {});
 const storeCredential = vi.fn();
 const fetchList = vi.fn();
-const postAgentGreeting = vi.fn();
 
 const firstRunDeps = (): FirstRunDeps => ({
   config: {
@@ -57,7 +56,7 @@ const welcomeDeps = (): WelcomeDeps => ({
   rooms: {
     findWellKnownRoom: () => null,
     listAgentMembers: () => [],
-    postAgentGreeting,
+    postAgentGreeting: vi.fn(),
     hasEntry: () => false,
   },
   dorkbotPath: '/dork/agents/dorkbot',
@@ -141,19 +140,5 @@ describe('POST /api/onboarding/first-run', () => {
       code: 'already_resolved',
       detail: 'Setup is already finished.',
     });
-  });
-});
-
-describe('POST /api/onboarding/welcome', () => {
-  it('refuses an agent before posting anything', async () => {
-    const res = await request(server).post('/api/onboarding/welcome').set('X-DorkOS-Agent', 'x');
-    expect(res.status).toBe(403);
-    expect(postAgentGreeting).not.toHaveBeenCalled();
-  });
-
-  it('answers 503 while #team is not there yet', async () => {
-    const res = await request(server).post('/api/onboarding/welcome');
-    expect(res.status).toBe(503);
-    expect(res.body.code).toBe('temporarily_unavailable');
   });
 });

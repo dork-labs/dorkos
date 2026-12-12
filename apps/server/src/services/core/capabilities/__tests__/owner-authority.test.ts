@@ -184,7 +184,7 @@ describe('who declares a bar, and who mints its proof', () => {
         if (statSync(file).isDirectory()) walk(file);
         else if (
           /\.ts$/.test(name) &&
-          /accountDecisionPassed\(|personBarPassed\(|thisComputerPassed\(/.test(
+          /accountDecisionPassed\(|personBarPassed\(|thisComputerPassed\(|accountOwnerPassed\(/.test(
             readFileSync(file, 'utf8')
           )
         ) {
