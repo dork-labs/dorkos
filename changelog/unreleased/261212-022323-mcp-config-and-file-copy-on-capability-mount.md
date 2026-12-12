@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): the file copy and the MCP config move onto the capability mount (DOR-4978)'
+  - 'fix(api): tests follow the mcp-config and file-copy move (DOR-4978)'
 ---
 
 ### Changed
