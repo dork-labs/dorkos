@@ -13,14 +13,16 @@
  *
  * @module services/core/member-checks
  */
+export { memberDirectoryWired, type MemberDirectory } from './member-directory.js';
+/**
+ * The port and the shapes it answers with, for the member-checks tests.
+ *
+ * @internal Exported for testing.
+ */
 export {
   memberDirectory,
-  memberDirectoryWired,
-  type ActsAs,
   type MemberCaller,
-  type MemberDirectory,
-  type NotAMember,
   type RefusalReason,
   type Resolution,
 } from './member-directory.js';
-export { createPrivateSpaceDirectory, type PrivateSpaceReads } from './private-space-directory.js';
+export { createPrivateSpaceDirectory } from './private-space-directory.js';

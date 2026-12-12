@@ -119,7 +119,7 @@ export function dialablePin(read: () => RelayPin | null = () => readRelayPin()):
  * Whether the dial may go on past the pin: an owner account exists, or this
  * is an agent computer's own link to its home, which has no owner of its own.
  */
-export function dialOwnerFact(): boolean {
+function dialOwnerFact(): boolean {
   return relayDialGate(liveDialFacts()).ownerOk;
 }
 
@@ -163,6 +163,7 @@ export function sessionRelayDevices(): RelayDeviceStore {
  * §5.12).
  *
  * @param principal - What the connection registered itself as.
+ * @internal Exported for testing.
  */
 export const sessionRelayPresenceAudience: BroadcastAudience = (principal) =>
   (wiring?.ownerAudience ?? ownerOnlyAudience)(principal);
@@ -248,6 +249,7 @@ function recordHomeRefusal(refusal: RelayHomeRefusal): void {
  * `viewer_open`, a redial) reads these same facts.
  *
  * @param connect - Opens the socket; the real WebSocket by default.
+ * @internal Exported for testing.
  */
 export function createSessionRelayDialer(
   connect: RelayDialerDeps['connect'] = connectRelaySocket
@@ -368,6 +370,7 @@ function attachedNow(dorkHome?: string): boolean {
  * @param ticket - The code, the Mac's origin and key, and the pipe.
  * @param computerName - The name to link with.
  * @param deps - Seams for tests.
+ * @internal Exported for testing.
  */
 export async function linkAgentComputer(
   ticket: PipeLinkTicket,

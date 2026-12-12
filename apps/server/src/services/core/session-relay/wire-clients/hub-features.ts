@@ -87,7 +87,7 @@ import { CallLanes } from './call-lanes.js';
 import { StatusReporter, type ComputerReportSource } from './status-reporter.js';
 
 /** How long one call that the home answers at once waits for its `call.result`. */
-export const RELAY_CALL_TIMEOUT_MS = 30_000;
+const RELAY_CALL_TIMEOUT_MS = 30_000;
 
 /** The connection ended, or never opened, before the call was answered. */
 export const RELAY_HUB_OFFLINE: RelayError = {
@@ -135,7 +135,7 @@ const mintCallId = monotonicFactory();
  * server serves, only by an agent-computer pin with something to report. A
  * `computer` pin's hello is today's.
  */
-export const COMPUTER_REPORT_FEATURES = [
+const COMPUTER_REPORT_FEATURES = [
   'computer.status',
   'computer.status.runs',
   'computer.status.refusals',

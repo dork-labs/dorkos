@@ -119,7 +119,7 @@ export async function writeUserTemplates(
 }
 
 /** `templates.list`: the built-in templates, then the ones a person added. */
-export const templatesListCapability = defineCapability({
+const templatesListCapability = defineCapability({
   id: 'templates.list',
   title: 'List agent templates',
   description:

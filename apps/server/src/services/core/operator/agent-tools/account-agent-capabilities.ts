@@ -56,7 +56,11 @@ export const ACCOUNT_TOOL_NAMES = ['accounts_usage', 'accounts_probe'] as const;
 /** `create_agent`'s MCP name, which the loopback listener hides until C12j. */
 export const CREATE_AGENT_TOOL_NAMES = ['create_agent'] as const;
 
-/** Every tool this file converts. */
+/**
+ * Every tool this file converts.
+ *
+ * @internal Exported for testing.
+ */
 export const ACCOUNT_AGENT_TOOL_NAMES = [
   ...ACCOUNT_TOOL_NAMES,
   ...CREATE_AGENT_TOOL_NAMES,

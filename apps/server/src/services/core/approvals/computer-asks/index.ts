@@ -102,7 +102,7 @@ function raise(
  *
  * @param decision - The decision and why.
  */
-export function recordStandingDecision(decision: StandingDecision): void {
+function recordStandingDecision(decision: StandingDecision): void {
   switch (decision.kind) {
     case 'folder_allows_approved':
       return recordFolderAllowApproval(decision, decision.reason);
@@ -162,47 +162,39 @@ export function describeComputerAskCapability(
   );
 }
 
-export {
-  describeFolderAllowCapability,
-  describeFolderConfigCapability,
-  describeHookProjectionCapability,
-  describeRepoConfigCapability,
-};
-export {
-  FOLDER_ALLOWS_CAPABILITY_ID,
-  FOLDER_ALLOWS_CAPABILITY_TITLE,
-  type FolderAllowApprovalGateway,
-} from './folder-allows-card-ask.js';
-export {
-  FOLDER_CONFIG_CAPABILITY_ID,
-  FOLDER_CONFIG_CAPABILITY_TITLE,
-} from './folder-config-card-ask.js';
-export {
-  HOOK_PROJECTION_CAPABILITY_ID,
-  HOOK_PROJECTION_CAPABILITY_TITLE,
-  hookProjectionBinding,
-  type HookApprovalGateway,
-} from './hook-card-ask.js';
-export {
-  isRepoPinCapabilityId,
-  REPO_CONFIG_CAPABILITY_IDS,
-  REPO_TOOLS_CAPABILITY_ID,
-  type RepoConfigApprovalGateway,
-} from './repo-config-card-ask.js';
-export {
-  forgetApprovedEntries,
-  recordApprovedEntry,
-  recordHookApproval,
-  recordHookRefusal,
-  recordRefusedEntry,
-  revokeHookDecisions,
-  type RevokedHookDecision,
-} from './hook-decisions.js';
+/**
+ * Two card describers, for the asks port tests that check a card's title.
+ *
+ * @internal Exported for testing.
+ */
+export { describeFolderAllowCapability, describeHookProjectionCapability };
+/**
+ * The folder allow-list card's gateway shape, for the asks port tests.
+ *
+ * @internal Exported for testing.
+ */
+export type { FolderAllowApprovalGateway } from './folder-allows-card-ask.js';
+export { hookProjectionBinding, type HookApprovalGateway } from './hook-card-ask.js';
+/**
+ * The hook card's id, for the harness and approval tests that answer one.
+ *
+ * @internal Exported for testing.
+ */
+export { HOOK_PROJECTION_CAPABILITY_ID } from './hook-card-ask.js';
+export { isRepoPinCapabilityId } from './repo-config-card-ask.js';
+/**
+ * The decision writers a card's answer reaches, for the asks port tests.
+ *
+ * @internal Exported for testing.
+ */
 export {
   recordFolderAllowApproval,
   recordFolderAllowRefusal,
   recordFolderConfigApproval,
-  recordFolderConfigRefusal,
 } from './folder-decisions.js';
-export { recordRepoConfigApproval, recordRepoConfigRefusal } from './repo-decisions.js';
-export { writeGlobalSharing } from './global-sharing.js';
+/**
+ * The repo settings decision writer, for the asks port tests.
+ *
+ * @internal Exported for testing.
+ */
+export { recordRepoConfigApproval } from './repo-decisions.js';

@@ -100,7 +100,7 @@ export class AgentCreationError extends Error {
 }
 
 /** Metadata returned alongside the manifest after creation. */
-export interface AgentCreationMeta {
+interface AgentCreationMeta {
   hasPostInstall: boolean;
   templateMethod: string;
 }

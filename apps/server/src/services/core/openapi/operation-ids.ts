@@ -93,7 +93,7 @@ const OPERATION_METHODS = ['get', 'put', 'post', 'delete', 'patch', 'head', 'opt
  * Static path segments that name an action. Kept in step with the API lint's
  * own list (its `COMMAND_WORDS` plus the state-change verbs it allows).
  */
-export const COMMAND_WORDS: ReadonlySet<string> = new Set(
+const COMMAND_WORDS: ReadonlySet<string> = new Set(
   (
     'get set create update delete remove list start stop run send add mark reset enable disable ' +
     'toggle check fetch execute cancel approve deny reject register unregister refresh read write ' +
@@ -109,7 +109,7 @@ export const COMMAND_WORDS: ReadonlySet<string> = new Set(
  * thing, not an action: a `POST` to one creates that thing (rule 2 in the
  * module doc).
  */
-export const NAMED_SEGMENTS: ReadonlySet<string> = new Set([
+const NAMED_SEGMENTS: ReadonlySet<string> = new Set([
   'link-code',
   'claim-link',
   'stream-health',
@@ -130,7 +130,7 @@ export interface OperationIdDocument {
 }
 
 /** What {@link deriveOperationId} knows about the operation besides its own path. */
-export interface DeriveOptions {
+interface DeriveOptions {
   /**
    * Whether the document also has this path with one `{param}` segment added
    * (see {@link isCollectionPath}).
@@ -190,6 +190,7 @@ function methodVerb(method: string, isList: boolean): string {
  * @param path - The OpenAPI path, with `{param}` segments.
  * @param options - Whether the path is a collection (see {@link DeriveOptions}).
  * @returns The derived id, `${group}.${verb}${Resource}`.
+ * @internal Exported for testing.
  */
 export function deriveOperationId(
   method: string,
@@ -216,6 +217,7 @@ export function deriveOperationId(
  *
  * @param path - The path to ask about.
  * @param paths - Every path in the document.
+ * @internal Exported for testing.
  */
 export function isCollectionPath(path: string, paths: ReadonlySet<string>): boolean {
   const prefix = `${path.replace(/\/$/, '')}/`;

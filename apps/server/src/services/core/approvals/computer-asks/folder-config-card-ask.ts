@@ -31,10 +31,10 @@ import { recordFolderConfigApproval, recordFolderConfigRefusal } from './folder-
  * `connector-events-approvals.ts` resolves its title from
  * {@link describeFolderConfigCapability}.
  */
-export const FOLDER_CONFIG_CAPABILITY_ID = 'runtime.apply_folder_config';
+const FOLDER_CONFIG_CAPABILITY_ID = 'runtime.apply_folder_config';
 
 /** The card's title; the summary names the agent and what changed. */
-export const FOLDER_CONFIG_CAPABILITY_TITLE = "Let an agent's folder settings run";
+const FOLDER_CONFIG_CAPABILITY_TITLE = "Let an agent's folder settings run";
 
 /**
  * Describe {@link FOLDER_CONFIG_CAPABILITY_ID} for an approval card.
@@ -67,6 +67,7 @@ function listOf(items: readonly string[]): string {
  * answers. Never the settings themselves.
  *
  * @param request - The agent and the parts that changed.
+ * @internal Exported for testing.
  */
 export function summariseFolderConfig(request: FolderConfigRequest): string {
   const name = quoteSummaryValue(request.agentName);
@@ -74,7 +75,11 @@ export function summariseFolderConfig(request: FolderConfigRequest): string {
   return `${name} changed ${changed}. Its turns run without the change until you allow it.`;
 }
 
-/** Seams the wait loop uses, injectable so tests do not sleep in real time. */
+/**
+ * Seams the wait loop uses, injectable so tests do not sleep in real time.
+ *
+ * @internal Exported for testing.
+ */
 export const _internal = {
   sleep: (ms: number): Promise<void> =>
     new Promise((resolve) => {

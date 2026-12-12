@@ -52,7 +52,11 @@ import {
   stripHiddenCharacters,
 } from '@dorkos/shared/untrusted-text';
 
-/** Hex characters in a fence nonce. */
+/**
+ * Hex characters in a fence nonce.
+ *
+ * @internal Exported for testing.
+ */
 export const NONCE_CHARS = 8;
 
 /*
@@ -80,7 +84,11 @@ const SYSTEM_TAGS = [
   ...new Set([...Object.values(CONTEXT_TAG), ...AGENT_CONTEXT_BLOCK_TAGS, 'system-reminder']),
 ];
 
-/** Every tag {@link fenceUntrustedBlock} neutralizes. Exported for the drift guard. */
+/**
+ * Every tag {@link fenceUntrustedBlock} neutralizes. Exported for the drift guard.
+ *
+ * @internal Exported for testing.
+ */
 export const DEFUSED_TAGS: readonly string[] = SYSTEM_TAGS;
 
 /**

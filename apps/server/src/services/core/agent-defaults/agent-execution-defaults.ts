@@ -23,6 +23,8 @@ export type AgentPermissionsReader = (
  * Thrown while the permission gate's module has not loaded. Fail closed: without
  * the gate's narrowing reader nobody can say what an agent may do, so a turn
  * that starts that early is refused rather than run at the defaults.
+ *
+ * @internal Exported for testing.
  */
 export class PermissionGateNotLoadedError extends Error {
   constructor() {

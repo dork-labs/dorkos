@@ -12,10 +12,10 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 /** Seconds per step. */
-export const TOTP_STEP_SECONDS = 30;
+const TOTP_STEP_SECONDS = 30;
 
 /** Digits per code. */
-export const TOTP_DIGITS = 6;
+const TOTP_DIGITS = 6;
 
 /** Steps either side of now a code may come from. */
 const DRIFT_STEPS = 1;
@@ -26,6 +26,7 @@ const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
  * Base32 (RFC 4648, no padding) of some bytes.
  *
  * @param bytes - The bytes.
+ * @internal Exported for testing.
  */
 export function base32Encode(bytes: Uint8Array): string {
   let bits = 0;
@@ -50,6 +51,7 @@ export function base32Encode(bytes: Uint8Array): string {
  *
  * @param text - The base32 text.
  * @throws When it holds a character base32 does not.
+ * @internal Exported for testing.
  */
 export function base32Decode(text: string): Buffer {
   const clean = text.toUpperCase().replace(/[\s=]/g, '');
@@ -80,6 +82,7 @@ export function newTotpSecret(): string {
  *
  * @param secret - The base32 secret.
  * @param step - The step number.
+ * @internal Exported for testing.
  */
 export function totpCodeAt(secret: string, step: number): string {
   const counter = Buffer.alloc(8);
@@ -94,6 +97,7 @@ export function totpCodeAt(secret: string, step: number): string {
  * The step a moment falls in.
  *
  * @param now - The time in ms.
+ * @internal Exported for testing.
  */
 export function totpStepOf(now: number): number {
   return Math.floor(now / 1000 / TOTP_STEP_SECONDS);
