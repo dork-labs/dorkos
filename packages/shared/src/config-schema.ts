@@ -730,6 +730,21 @@ export const UserConfigSchema = z.object({
     })
     .default(() => ({ enabled: false })),
   /**
+   * Published pages: the app's screen listing the pages on the person's
+   * DorkOS Publish account, with Open, Update and Take down (DOR-5302,
+   * spec `publish-and-share` §12.2).
+   *
+   * An experiment, OFF by default: while it is off the `/published-pages` screen says
+   * how to turn it on and the sidebar has no entry for it. It gates only the
+   * screen; the `page.*` capabilities answer either way. A new top-level
+   * section, so no migration key.
+   */
+  publishedPages: z
+    .object({
+      enabled: z.boolean().default(false),
+    })
+    .default(() => ({ enabled: false })),
+  /**
    * Scheduled tasks, as agents may handle them (DOR-3703).
    *
    * `agentModeControl` ships ON, as a kill switch. On, both become permission

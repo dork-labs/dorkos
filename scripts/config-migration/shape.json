@@ -229,6 +229,8 @@
   "profile.workingHours.start": "string where {\"pattern\":\"^([01]\\\\d|2[0-3]):[0-5]\\\\d$\"}",
   "providers": "object (default)",
   "providers.*": "string | undefined where {\"pattern\":\"^(?:keychain|env|file):.+\"}",
+  "publishedPages": "object (default)",
+  "publishedPages.enabled": "boolean (default)",
   "publishing": "object (default)",
   "publishing.limits": "object (default)",
   "publishing.limits.versionBytes": "integer where {\"maximum\":1000000,\"minimum\":1} (default)",

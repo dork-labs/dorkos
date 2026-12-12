@@ -393,6 +393,8 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   'remoteComputers.enabled': false,
   // Docs stay off until a person tries them (DOR-2993).
   'docs.enabled': false,
+  // The published pages screen stays hidden until a person tries it (DOR-5302).
+  'publishedPages.enabled': false,
   // Spaces stay hidden until a person opts in (DOR-2740).
   'spaces.enabled': false,
   // No account is open to agents' own picks until a person opens it
