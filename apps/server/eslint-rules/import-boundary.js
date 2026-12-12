@@ -122,6 +122,15 @@ export const PORTS = [
     record:
       'spec computer-side-starts-alone §5.5 (C13: computer records on the facts sink); approved by the architect for the D3 secret-file record (DOR-5152)',
   },
+  {
+    // Must stay a leaf: @dorkos/shared and node:crypto only. A domain import here would let every
+    // fenced outsider's words depend on that domain (ledger 261212-114311).
+    path: 'core/untrusted-text/untrusted-fence',
+    reason:
+      "The one fence around words somebody else wrote (fenceUntrustedBlock, mintFenceNonce): rooms, mini apps, the session's context blocks and the wake store's watcher words are all fenced by it, and it imports no domain, only packages/shared and node:crypto.",
+    record:
+      'spec one-wake-and-watchers §6.3 (O7b: the wake store fences a watcher’s words once, at fire); approved by the architect (ledger 261212-114311)',
+  },
 ];
 
 /**

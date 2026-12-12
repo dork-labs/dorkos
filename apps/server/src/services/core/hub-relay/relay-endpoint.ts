@@ -152,6 +152,7 @@ export function liveServingOrigin(): string | null {
  * @param computer - The record the secret matched.
  * @param agentComputers - Whether `remoteComputers.enabled` is on; the live
  *   reader by default.
+ * @internal Exported for testing.
  */
 export function recordedConnection(
   computer: LinkedComputer,

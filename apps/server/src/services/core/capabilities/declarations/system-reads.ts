@@ -9,10 +9,7 @@ import type { DorkosToolRead } from '../dorkos-tool-reads.js';
 
 /** This computer's own reads and a person's switches at it (DOR-4978), each with what it returns. */
 export const SYSTEM_READS: Readonly<Record<string, DorkosToolRead>> = {
-  // Counts, statuses and settings DorkOS wrote.
-  'system.requirements': 'local',
-  'system.memory': 'local',
-  'system.shell_check': 'local',
+  // `system.requirements`, `system.memory` and `system.shell_check` are in `COMPUTER_READS`.
   // A person's switches at this computer: the waiting line names a job by its program only, beside
   // the agent's name and the chat's title this server holds; the shell check answers its own state.
   'system.load_gate_waiting': 'local',

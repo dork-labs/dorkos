@@ -29,7 +29,11 @@ export class PreparedSettingsWriteError extends Error {
     super('Prepared settings mutation is unavailable.');
   }
 }
-/** The durable write already committed; this error must never be reported as a stale no-write. */
+/**
+ * The durable write already committed; this error must never be reported as a stale no-write.
+ *
+ * @internal Exported for testing.
+ */
 export class SettingsPublicationError extends Error {
   readonly code = 'SETTINGS_PUBLICATION_FAILED';
   readonly committed = true;

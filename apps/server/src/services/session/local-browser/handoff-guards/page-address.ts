@@ -37,7 +37,7 @@ export function assertSignInUrl(value: string): URL {
  *
  * @param value - The tab's address.
  */
-export function siteOnly(value: string): string {
+function siteOnly(value: string): string {
   try {
     const url = new URL(value);
     if (url.origin !== 'null') return url.origin;

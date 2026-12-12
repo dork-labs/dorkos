@@ -126,7 +126,7 @@ import { startSpaceComputers } from '../space-computers.js';
 import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
 import { localExtensionSource } from '../computers/extension-starts.js';
 import { currentServerRole } from '../../lib/server-role.js';
-import { requireRecordSink } from '../../services/session/turn-port/index.js';
+import { wireRecordPorts } from '../records/record-ports.js';
 import { wireTurnUsage } from './capability-wiring/turn-usage-wiring.js';
 import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
 import { setStoredUsageLimitReader } from '../../services/rooms/notices/usage-limit.js';
@@ -266,6 +266,9 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
         const runtime = await runtimeRegistry.resolveForSession(sessionId);
         return runtime.hasSession(sessionId) || (await runtime.getSession(cwd, sessionId)) != null;
       },
+      // A watcher's wake into a room's chat is dropped by the space side (one-wake §5.3). Read at
+      // call time: the room binding port is wired later in boot.
+      roomForSession: (sessionId) => refs.roomSessionPlacePort?.roomFor(sessionId)?.roomId,
     },
   });
   // Which boot carries out a room hand-off or a report is the outbox worker's lease on the
@@ -480,8 +483,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     installId: connectorInstallationId,
     readOwnerAccount,
   });
-  // Each record kind a producer reports needs a sink, after audit and Activity, before turns (R4).
-  requireRecordSink();
+  // The record writers' ports, then a sink for each kind a producer reports, before turns (R4).
+  wireRecordPorts(db, () => refs.meshCore);
 
   // Pausing an agent everywhere (spec `audit-trail` PR5). Read before any
   // runtime registers, so the hold at the runtime seam sees a pause that

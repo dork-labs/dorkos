@@ -42,7 +42,13 @@ import {
   type FramePlace,
 } from '../../lib/event-stream/global-event-frames.js';
 
-export { encodeBroadcast, type BroadcastAudience, type EncodedBroadcast };
+export { encodeBroadcast, type BroadcastAudience };
+/**
+ * An encoded broadcast's shape, for the event stream tests.
+ *
+ * @internal Exported for testing.
+ */
+export type { EncodedBroadcast };
 
 /**
  * One connected reader of the global stream.
@@ -77,7 +83,7 @@ export interface FanOutClient {
 type EventFanOutListener = (eventName: string, data: unknown) => void;
 
 /** Every event whose name starts with this is a room event, and must name an audience. */
-export const ROOM_EVENT_PREFIX = 'room_';
+const ROOM_EVENT_PREFIX = 'room_';
 
 /**
  * The other event names that must name an audience, as keys. The one list both
@@ -87,6 +93,8 @@ export const ROOM_EVENT_PREFIX = 'room_';
  * ({@link EventFanOut.subscribe}, contract 3). `tunnel_status` is here because
  * it carries this computer's public address, which an agent must never read
  * (DOR-3650): an unaddressed one fails the typecheck and is dropped.
+ *
+ * @internal Exported for testing.
  */
 export const SCOPED_EXACT_EVENTS = { read_cursor: true, tunnel_status: true } as const;
 
@@ -100,6 +108,7 @@ type ScopedEventLiteral =
  *
  * @param eventName - The event name.
  * @returns True for a room event or one of {@link SCOPED_EXACT_EVENTS}.
+ * @internal Exported for testing.
  */
 export function requiresAudience(eventName: string): boolean {
   return eventName.startsWith(ROOM_EVENT_PREFIX) || Object.hasOwn(SCOPED_EXACT_EVENTS, eventName);

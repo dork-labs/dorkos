@@ -16,7 +16,7 @@ import { assertRequires } from './requires.js';
  * The only capabilities that may declare `cancelWindow`, the 60-second hold
  * that stands in for an approval card (spec `trusted-by-default-flip` §5.6).
  */
-export const CANCEL_WINDOW_CAPABILITY_IDS: ReadonlySet<string> = new Set([
+const CANCEL_WINDOW_CAPABILITY_IDS: ReadonlySet<string> = new Set([
   'connectors.execute_destructive',
 ]);
 
@@ -41,6 +41,8 @@ export const CANCEL_WINDOW_CAPABILITY_IDS: ReadonlySet<string> = new Set([
  *   a `handler-rules` row of `http/hand-routes/network-reach.baseline.json`,
  *   which holds the one-line reason and the rules its handler keeps
  *   (`http/__tests__/network-reach-census.test.ts`).
+ *
+ * @internal Exported for testing.
  */
 export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkMode> = new Map([
   ['agent.pause', 'lowers-power'],
@@ -107,6 +109,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
  *   only), `connectors.start_agent_request_sign_in` (`front-door`, behind the
  *   account-decision caller bar): giving an agent access to a connected app
  *   (DOR-4355, DOR-4978).
+ *
+ * @internal Exported for testing.
  */
 export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> = new Map([
   ['heartbeat.choose_triage_credits', 'account-owner'],

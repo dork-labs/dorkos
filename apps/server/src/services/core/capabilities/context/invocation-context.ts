@@ -23,7 +23,7 @@ import type { CapabilityAuthorityBindingProof } from '../../../connectors/princi
  * whether its chat is set to Full and held to a ceiling, and, for `session_start`, the runtime
  * the chat runs on, the mode its turn really runs at, and whether the chat is set to never ask.
  */
-export type SessionTurnFacts = Readonly<{
+type SessionTurnFacts = Readonly<{
   chosenFull: boolean;
   ceilinged: boolean;
   runtime?: string;

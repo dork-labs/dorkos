@@ -63,7 +63,7 @@ import type { AgentAllowanceTool } from '@dorkos/shared/connector-agent-allowanc
 export type { ConnectorGateFacts } from './connector-gate-facts.js';
 
 /** The one action a same-source write can be. */
-export const SAME_SOURCE_WRITE_ACTION = 'connectors.execute_write';
+const SAME_SOURCE_WRITE_ACTION = 'connectors.execute_write';
 
 /** The call a same-source write is decided on, as the permission gate holds it. */
 export interface SameSourceWriteFacts extends ConnectorGateFacts {
@@ -78,7 +78,7 @@ export interface SameSourceWriteFacts extends ConnectorGateFacts {
 }
 
 /** What each prompt kind is decided on. */
-export interface PromptKindFacts {
+interface PromptKindFacts {
   /** A connected-app write in a marked turn. */
   'connector.write.marked-same-source': SameSourceWriteFacts;
   /** A Linear write by an agent a person let change issues there unasked. */
@@ -86,7 +86,7 @@ export interface PromptKindFacts {
 }
 
 /** Why a kind answered as it did, for logs and tests; never shown to a person. */
-export type ShouldAskWhy =
+type ShouldAskWhy =
   | 'unknown-kind'
   | 'not-this-kind'
   | 'not-write-class'
@@ -99,7 +99,7 @@ export type ShouldAskWhy =
   | AllowanceWhy;
 
 /** A kind's answer for one call. */
-export interface ShouldAskAnswer {
+interface ShouldAskAnswer {
   /** Ask a person, go ahead without asking, or refuse. */
   readonly decision: PromptDecision;
   /** Why. */
@@ -114,6 +114,7 @@ export interface ShouldAskAnswer {
  * @param kind - The prompt kind.
  * @param facts - What the call is decided on, from what the server verified.
  * @returns The decision, and why.
+ * @internal Exported for testing.
  */
 export function shouldAsk<K extends PromptKindKey>(
   kind: K,

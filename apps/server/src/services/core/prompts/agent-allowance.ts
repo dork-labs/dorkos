@@ -49,22 +49,22 @@ import {
 export const ALLOWANCE_WRITE_ACTION = 'connectors.execute_write';
 
 /** The one app an allowance covers today (`@dorkos/shared/connector-agent-allowance-schemas`). */
-export const ALLOWANCE_TOOLKIT = AGENT_ALLOWANCE_TOOLKIT;
+const ALLOWANCE_TOOLKIT = AGENT_ALLOWANCE_TOOLKIT;
 
 /** The writes an allowance covers, by exact operation name; everything else asks. */
-export const ALLOWANCE_WRITE_SLUGS: ReadonlySet<string> = new Set(AGENT_ALLOWANCE_WRITE_OPERATIONS);
+const ALLOWANCE_WRITE_SLUGS: ReadonlySet<string> = new Set(AGENT_ALLOWANCE_WRITE_OPERATIONS);
 
 /** The most allowed writes one agent makes on one connection in a rolling hour. */
-export const ALLOWANCE_WRITES_PER_HOUR = AGENT_ALLOWANCE_WRITES_PER_HOUR;
+const ALLOWANCE_WRITES_PER_HOUR = AGENT_ALLOWANCE_WRITES_PER_HOUR;
 
 /** The one action an allowed archive can be. */
 export const ALLOWANCE_ARCHIVE_ACTION = 'connectors.execute_destructive';
 
 /** The one destructive operation an allowance covers: archiving an issue. */
-export const ALLOWANCE_ARCHIVE_SLUG = AGENT_ALLOWANCE_ARCHIVE_OPERATION;
+const ALLOWANCE_ARCHIVE_SLUG = AGENT_ALLOWANCE_ARCHIVE_OPERATION;
 
 /** The most allowed archives one agent makes on one connection in a rolling hour. */
-export const ALLOWANCE_ARCHIVES_PER_HOUR = AGENT_ALLOWANCE_ARCHIVES_PER_HOUR;
+const ALLOWANCE_ARCHIVES_PER_HOUR = AGENT_ALLOWANCE_ARCHIVES_PER_HOUR;
 
 /** Who started the chain a turn belongs to (DOR-5645, Security's ruling B2). */
 export type AllowanceChainOrigin = 'stranger' | 'team' | 'unknown';
@@ -289,7 +289,11 @@ export function recordAllowance(
   });
 }
 
-/** Forget which lines were written. For tests. */
+/**
+ * Forget which lines were written. For tests.
+ *
+ * @internal Exported for testing.
+ */
 export function resetAllowanceLines(): void {
   runtimeLines.clear();
 }

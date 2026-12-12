@@ -60,11 +60,15 @@ import {
 } from '@dorkos/shared/wire/status';
 import { logger } from '../../../../lib/logger.js';
 
-/** The folder under the data folder that holds every synced copy. */
+/**
+ * The folder under the data folder that holds every synced copy.
+ *
+ * @internal Exported for testing.
+ */
 export const SYNCED_COPIES_DIR = path.join('agent-computer', 'synced');
 
 /** The folder under the data folder that holds each agent's own folders. */
-export const AGENT_FOLDERS_DIR = path.join('agent-computer', 'agents');
+const AGENT_FOLDERS_DIR = path.join('agent-computer', 'agents');
 
 /** What one copy holds on disk. */
 interface StoredCopy {

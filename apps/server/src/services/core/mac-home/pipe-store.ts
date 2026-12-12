@@ -30,10 +30,10 @@ const FILE_MODE = 0o600;
 const FOLDER_MODE = 0o700;
 
 /** Most pipes one Mac keeps: one per computer it can link, as the hub's cap. */
-export const MAC_HOME_MAX_PIPES = 32;
+const MAC_HOME_MAX_PIPES = 32;
 
 /** A pipe's id, as this Mac names it: never read from a request. */
-export const PipeIdSchema = z
+const PipeIdSchema = z
   .string()
   .min(1)
   .max(64)

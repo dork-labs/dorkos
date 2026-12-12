@@ -24,7 +24,11 @@ const PROJECT_CONFIG = path.join('.codex', 'config.toml');
 /** The largest file hashed; past it the line is still written, once per size. */
 const MAX_HASHED_BYTES = 256 * 1024;
 
-/** One line for the feed. */
+/**
+ * One line for the feed.
+ *
+ * @internal Exported for testing.
+ */
 export interface ProjectConfigActivityEntry {
   /** The folder, by real path. */
   cwd: string;
@@ -71,7 +75,11 @@ export function createProjectConfigActivityWriter(
   };
 }
 
-/** Forget every remembered folder (tests). */
+/**
+ * Forget every remembered folder (tests).
+ *
+ * @internal Exported for testing.
+ */
 export function forgetProjectConfigActivity(): void {
   said.clear();
 }

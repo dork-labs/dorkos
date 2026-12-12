@@ -221,8 +221,6 @@ import type {
 // The dispatcher's public surface is this module; its parts live in
 // `./message-dispatcher/` and are re-exported here so no caller changes.
 export {
-  isQueuedMessageArmed,
-  isQueuedMessageLaunching,
   onDispatchLifecycle,
   setQueuedChatCeilingResolver,
   setQueuedChatHoldResolver,

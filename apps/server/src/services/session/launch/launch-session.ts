@@ -174,13 +174,7 @@ export interface DispatchSessionMessageOpts extends Pick<
   >;
 }
 
-export {
-  AGENT_LAUNCH_CAP_SETTING,
-  AGENT_LAUNCH_MAX_LIVE,
-  agentLaunchCapMessage,
-  agentLaunchMaxLive,
-  isAgentLaunchCapFull,
-} from './launch-cap.js';
+export { agentLaunchMaxLive, isAgentLaunchCapFull } from './launch-cap.js';
 
 /**
  * Why {@link dispatchSessionMessage} started nothing, with the sentence the

@@ -5,7 +5,6 @@ import type {
   Session,
   PermissionMode,
   HistoryMessage,
-  HistoryToolCall,
   TaskItem,
   SessionListWarning,
 } from '@dorkos/shared/types';
@@ -36,7 +35,7 @@ import { validateBoundaryOrDorkHome } from '../../../../lib/boundary.js';
 import { dropUserLastMessageAtWithoutOperator } from '../../../session/origin/user-last-message-origin.js';
 import { logger } from '../../../../lib/logger.js';
 
-export type { HistoryMessage, HistoryToolCall };
+export type { HistoryMessage };
 
 /**
  * Translate the permission mode the SDK recorded in a transcript into the

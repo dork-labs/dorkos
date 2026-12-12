@@ -88,7 +88,7 @@ async function readOrRefuse<T>(code: string, what: string, read: () => T | Promi
 }
 
 /** `extensions.list_pending_approvals`: every mini app waiting for a first yes. */
-export const listPendingApprovalsCapability = defineCapability({
+const listPendingApprovalsCapability = defineCapability({
   id: 'extensions.list_pending_approvals',
   title: 'List the mini apps waiting to be turned on',
   description:
@@ -126,7 +126,7 @@ export const listPendingApprovalsCapability = defineCapability({
 });
 
 /** `extensions.list_stale_approvals`: approvals whose mini app is gone. */
-export const listStaleApprovalsCapability = defineCapability({
+const listStaleApprovalsCapability = defineCapability({
   id: 'extensions.list_stale_approvals',
   title: 'List approvals whose mini app is gone',
   description:
@@ -164,7 +164,7 @@ export const listStaleApprovalsCapability = defineCapability({
 });
 
 /** `extensions.list_step_up_risks`: the loaded mini apps that keep "Confirm it's you" off. */
-export const listStepUpRisksCapability = defineCapability({
+const listStepUpRisksCapability = defineCapability({
   id: 'extensions.list_step_up_risks',
   title: 'List the mini apps that keep confirming off',
   description:

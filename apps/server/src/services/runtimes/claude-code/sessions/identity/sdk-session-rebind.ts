@@ -5,12 +5,16 @@ import { logger } from '../../../../../lib/logger.js';
 import { aliasRoomTurnWords } from '../../../../core/turn-power/outside-words.js';
 
 /** Server-only ownership observation; absent from tool and HTTP contracts. */
-export type NativeIdentityOwnerGuard = () => boolean;
+type NativeIdentityOwnerGuard = () => boolean;
 interface NativeRekeySettings {
   rekeySessionSettings(from: string, to: string, owner?: NativeIdentityOwnerGuard): Promise<void>;
 }
 
-/** Optional settings loss keeps legacy streaming; a required billing constraint cannot be lost. */
+/**
+ * Optional settings loss keeps legacy streaming; a required billing constraint cannot be lost.
+ *
+ * @internal Exported for testing.
+ */
 export async function persistSdkSessionRebind(
   settings: NativeRekeySettings | undefined,
   previousSdkSessionId: string,

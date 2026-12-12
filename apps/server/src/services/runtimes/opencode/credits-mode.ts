@@ -72,7 +72,7 @@ export async function planOpenCodeTurn(): Promise<OpenCodeSidecarPlan> {
  *
  * @param selected - The session's model setting (`provider/model`), if any.
  */
-export function creditsModelIdOf(selected: string | undefined): string | undefined {
+function creditsModelIdOf(selected: string | undefined): string | undefined {
   const prefix = `${CREDITS_PROVIDER_ID}/`;
   return selected?.startsWith(prefix) ? selected.slice(prefix.length) : selected;
 }
@@ -82,7 +82,7 @@ export function creditsModelIdOf(selected: string | undefined): string | undefin
  *
  * @param id - A credits model id.
  */
-export function creditsSelection(id: string): string {
+function creditsSelection(id: string): string {
   return `${CREDITS_PROVIDER_ID}/${id}`;
 }
 

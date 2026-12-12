@@ -43,7 +43,11 @@ import { logger } from '../../../../lib/logger.js';
 import type { FolderAllowApprovalGateway } from './folder-allows-card-ask.js';
 import { recordRepoConfigApproval, recordRepoConfigRefusal } from './repo-decisions.js';
 
-/** The card for each kind. Not capabilities anyone can invoke. */
+/**
+ * The card for each kind. Not capabilities anyone can invoke.
+ *
+ * @internal Exported for testing.
+ */
 export const REPO_CONFIG_CAPABILITY_IDS: Record<RepoConfigKind, string> = {
   hooks: 'runtime.apply_repo_hooks',
   local: 'runtime.apply_repo_local_settings',
@@ -54,6 +58,8 @@ export const REPO_CONFIG_CAPABILITY_IDS: Record<RepoConfigKind, string> = {
  * The hooks card's sibling for a change that only widens what agents can run:
  * a skill, subagent or command, never a hook or a setting (DOR-3359). Its own
  * id so its badge can say so; the stored yes is the hooks kind's either way.
+ *
+ * @internal Exported for testing.
  */
 export const REPO_TOOLS_CAPABILITY_ID = 'runtime.apply_repo_tools';
 
@@ -138,7 +144,7 @@ const TITLE_WORKTREE_MAX = 40;
  *
  * @param cwd - The worktree's folder.
  */
-export function worktreeTitleName(cwd: string): string {
+function worktreeTitleName(cwd: string): string {
   const clean = sanitizeIdentity(redactSecretsInText(worktreeName(cwd)), Infinity) ?? 'worktree';
   const points = Array.from(clean.replace(/["“”]/g, "'"));
   if (points.length <= TITLE_WORKTREE_MAX) return `"${points.join('')}"`;
@@ -181,7 +187,7 @@ function onlyWidens(request: RepoConfigRequest): boolean {
  *
  * @param request - The setting and what changed.
  */
-export function repoConfigCapabilityId(request: RepoConfigRequest): string {
+function repoConfigCapabilityId(request: RepoConfigRequest): string {
   return onlyWidens(request) ? REPO_TOOLS_CAPABILITY_ID : REPO_CONFIG_CAPABILITY_IDS[request.kind];
 }
 
@@ -190,6 +196,7 @@ export function repoConfigCapabilityId(request: RepoConfigRequest): string {
  * local-settings and MCP cards keep their capability's title.
  *
  * @param request - The setting and what changed.
+ * @internal Exported for testing.
  */
 export function repoConfigTitle(request: RepoConfigRequest): string | undefined {
   if (request.kind !== 'hooks') return undefined;
@@ -206,7 +213,7 @@ export function repoConfigTitle(request: RepoConfigRequest): string | undefined 
  *
  * @param request - The setting and what changed.
  */
-export function summariseRepoConfig(request: RepoConfigRequest): string {
+function summariseRepoConfig(request: RepoConfigRequest): string {
   const wt = quoteSummaryValue(worktreeName(request.cwd));
   const agent = request.agentName ? quoteSummaryValue(request.agentName) : undefined;
   const lines: string[] = [];
@@ -279,7 +286,11 @@ const TRUST_REASONS: Record<string, string> = {
   moved: "This repo's default branch moved somewhere DorkOS can't confirm.",
 };
 
-/** Seams the wait loop uses, injectable so tests do not sleep in real time. */
+/**
+ * Seams the wait loop uses, injectable so tests do not sleep in real time.
+ *
+ * @internal Exported for testing.
+ */
 export const _internal = {
   sleep: (ms: number): Promise<void> =>
     new Promise((resolve) => {

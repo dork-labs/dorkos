@@ -139,6 +139,8 @@ function clampSeed(text: string): string {
  * with `contributing/turn-context-blocks.md` and a line in its Change log
  * section (DOR-5656). {@link assembleAdditionalContext} sorts its bag by it, so
  * this list, not the order of the pushes below, is what decides.
+ *
+ * @internal Exported for testing.
  */
 export const ASSEMBLED_CONTEXT_ORDER: readonly ContextKind[] = [
   'git_status',

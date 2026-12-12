@@ -336,9 +336,8 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/owner-factors');
     // 92 -> 93: the person's own backup copies, ahead of `/api/config` (DOR-4253).
     expect(mounts).toContain('/api/config/backups');
-    // 93 -> 90: the activity feed, the audit reads and every chat running now
-    // are capabilities the mount serves (DOR-4978), so they are asked for by
-    // hand below. 90 -> 88: a person's work queue doors moved there too.
+    // 93 -> 90: the activity feed, the audit reads and every chat running now are capabilities
+    // the mount serves (DOR-4978), asked for by hand below. 90 -> 88: work queue doors too.
     // 88 -> 86: what cannot wake and a person's "add a promise" moved there
     // too (DOR-4978). 86 -> 84: a person's to-do writes and promise changes
     // moved there too, so `/api/todos` and `/api/todo-promises` are asked for by hand.
@@ -350,13 +349,15 @@ describe('main HTTP admission through the real app', () => {
     // asked for by hand. 77 -> 74: the runtime menus moved there too (DOR-4978), so
     // `/api/models`, `/api/commands`, `/api/subagents` and `/api/capabilities` are asked
     // for by hand. 74 -> 73: the push reads moved there too (DOR-4978), so `/api/push`
-    // is asked for by hand. The prepared chat body guard adds one mount. 74 -> 75: the
-    // first-run sharing card's report, `/api/sharing-card` (DOR-4999). 75 -> 74: the
-    // template writes moved there too (DOR-4978), so `/api/templates` is asked for by hand.
-    // 74 -> 73: the load gate and the shell check moved there too (DOR-4978), so
-    // `/api/system` is asked for by hand.
+    // is asked for by hand. The prepared chat body guard adds one mount. 74 -> 75: the sharing
+    // card's report (DOR-4999). 75 -> 74: template writes moved there too, so `/api/templates`
+    // is asked for by hand. 74 -> 73: `/api/mcp-config` moved there too, asked for by hand.
+    // 73 -> 72: the diagnostic reads moved there too, so `/api/debug/*` is asked for by hand.
+    // 72 -> 70: the read cursor and a member's rooms moved there too (DOR-4978), so
+    // `/api/read-cursors` and `/api/team` are asked for by hand. 70 -> 69: the load gate and
+    // the shell check moved there too (DOR-4978), so `/api/system` is asked for by hand.
     expect(mounts).toContain('/api/runtime-control/starts/admission-fixture');
-    expect(mounts).toHaveLength(73);
+    expect(mounts).toHaveLength(69);
     const byHand = [
       '/',
       '/x/fixture',
@@ -390,6 +391,11 @@ describe('main HTTP admission through the real app', () => {
       '/api/push/subscriptions',
       '/api/system/load-gate/waiting',
       '/api/templates',
+      '/api/mcp-config',
+      '/api/debug/dispatches',
+      '/api/debug/doc-channels',
+      '/api/read-cursors/room/admission-fixture',
+      '/api/team/admission-fixture/rooms',
     ];
     for (const mount of [...mounts, ...byHand, '/unknown']) {
       expectTerminal(

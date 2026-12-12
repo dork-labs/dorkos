@@ -54,6 +54,8 @@ let dir: string;
 let db: Db;
 /** What the composed routes read; each test hands over its own channel and metrics. */
 const deps: HonoApiDeps = {};
+/** What the diagnostic reads read (`GET /api/debug/doc-channels` is `debug.doc_channel_metrics`). */
+let debugReads: { docChannelMetrics: DocChannelMetrics } | undefined;
 const fixture = swappableServer();
 const server = fixture.server;
 let cookies: string[];
@@ -87,6 +89,12 @@ function operator() {
       owner: { kind: 'user', userId: readOwnerAccount()!.id },
     }),
   };
+}
+function urlDocument(slug: string) {
+  documentId = rooms.canvas.open(`session:${sessionId}`, 'owner', {
+    type: 'url',
+    url: `https://example.test/${slug}`,
+  }).id;
 }
 function localDocument() {
   documentId = rooms.canvas.open(`session:${sessionId}`, 'owner', {
@@ -142,7 +150,12 @@ beforeAll(async () => {
   initAuth(db, dir);
   configManager.set('auth', { enabled: false });
   const admission = new MainRequestAdmission();
-  fixture.mount(composedListener(admission, withCanvasDocReads(deps)));
+  fixture.mount(
+    composedListener(
+      admission,
+      withCanvasDocReads(deps, undefined, () => debugReads)
+    )
+  );
   const signup = await request(server)
     .post('/api/auth/sign-up/email')
     .set('Origin', origin)
@@ -190,7 +203,7 @@ beforeEach(() => {
   });
   metrics = new DocChannelMetrics(db);
   deps.docChannel = { ...http, metrics };
-  deps.debug = { docChannelMetrics: metrics };
+  debugReads = { docChannelMetrics: metrics };
   project = fs.mkdtempSync(path.join(dir, 'source-'));
   fs.writeFileSync(path.join(project, 'tasks.md'), 'Tasks');
   sessionId = randomUUID();
@@ -209,10 +222,7 @@ beforeEach(() => {
   db.insert(sessionMetadata)
     .values({ sessionId, runtime: 'claude-code', agentPath: project, createdAt: now })
     .run();
-  documentId = rooms.canvas.open(`session:${sessionId}`, 'owner', {
-    type: 'url',
-    url: `https://example.test/${sessionId}`,
-  }).id;
+  urlDocument(sessionId);
 });
 afterEach(() => {
   configManager.set('auth', { enabled: false });
@@ -226,34 +236,39 @@ afterAll(() => {
 
 const debug = () => request(server).get('/api/debug/doc-channels');
 const attempts = () => metrics.readCommittedSnapshot().requestAttempts;
-const unavailable = {
-  type: 'urn:dorkos:problem:temporarily_unavailable',
-  title: 'That’s not available right now. Try again soon.',
-  status: 503,
-  code: 'temporarily_unavailable',
+const unavailable = problemBody('temporarily_unavailable', {
   detail: 'Document metrics are not available.',
+});
+/** A refusal as `<status> <code>`, so one line says both. */
+const refusal = async (req: ReturnType<typeof debug>) => {
+  const res = await req;
+  return `${res.status} ${res.body.code}`;
 };
 
 describe('document metrics through the full app', () => {
+  // The mount's account-decision bar (`lib/http/account-decision-bar.ts`) decides who reads.
   it('allows the real owner cookie and denies member, API key, agent and approval credentials', async () => {
     configManager.set('auth', { enabled: true });
     expect((await debug()).status).toBe(401);
     expect((await debug().set('Cookie', cookies)).body.window).toBe('retained_current_state');
-    expect((await debug().set('Cookie', memberCookies)).status).toBe(403);
-    expect((await debug().set('Authorization', `Bearer ${apiKey}`)).status).toBe(403);
-    expect((await debug().set('Cookie', cookies).set('X-DorkOS-Agent', 'forged')).status).toBe(403);
+    expect(await refusal(debug().set('Cookie', memberCookies))).toBe('403 owner_only');
+    expect(await refusal(debug().set('Authorization', `Bearer ${apiKey}`))).toBe('403 person_only');
+    const owner = () => debug().set('Cookie', cookies);
+    expect(await refusal(owner().set('X-DorkOS-Agent', 'forged'))).toBe('403 person_only');
     const identity = initAgentIdentityService(db);
     const token = await identity.mint({ agentPath: project, displayName: 'test' });
-    expect((await debug().set('Cookie', cookies).set('X-DorkOS-Agent', token)).status).toBe(403);
-    expect((await debug().set('Cookie', cookies).set('X-DorkOS-Approval', 'token')).status).toBe(
-      403
+    expect(await refusal(owner().set('X-DorkOS-Agent', token))).toBe('403 person_only');
+    expect(await refusal(owner().set('X-DorkOS-Approval', 'token'))).toBe('403 person_only');
+    expect(await refusal(owner().set('Origin', 'https://attacker.test'))).toBe(
+      '403 origin_not_allowed'
     );
   });
-  it('keeps login-off local access behind HostGuard and the same agent bar', async () => {
+  it('keeps login-off local access behind HostGuard and the same person bar', async () => {
     expect((await debug()).status).toBe(200);
     expect((await debug().set('Host', 'attacker.test')).status).toBe(403);
-    expect((await debug().set('X-DorkOS-Agent', 'forged')).status).toBe(403);
-    expect((await debug().set('X-DorkOS-Approval', 'token')).status).toBe(403);
+    expect(await refusal(debug().set('X-DorkOS-Agent', 'forged'))).toBe('403 person_only');
+    expect(await refusal(debug().set('X-DorkOS-Approval', 'token'))).toBe('403 person_only');
+    expect(await refusal(debug().set('Authorization', `Bearer ${apiKey}`))).toBe('403 person_only');
   });
   it('fails closed when the real owner lookup is empty, even with a cached owner cookie', async () => {
     configManager.set('auth', { enabled: true });
@@ -266,28 +281,24 @@ describe('document metrics through the full app', () => {
     db.delete(user).run();
     try {
       expect(readOwnerAccount()).toBeNull();
-      expect((await debug().set('Cookie', cachedCookies)).status).toBe(403);
+      expect(await refusal(debug().set('Cookie', cachedCookies))).toBe('403 owner_only');
     } finally {
       db.$client.exec('ROLLBACK');
     }
   });
   it('returns the same constant 503 for absent instance, native transaction and failed SQL', async () => {
-    delete deps.debug;
+    debugReads = undefined;
     expect((await debug()).body).toEqual(unavailable);
-    deps.debug = { docChannelMetrics: metrics };
+    debugReads = { docChannelMetrics: metrics };
     db.$client.exec('BEGIN');
     try {
-      const res = await debug();
-      expect(res.status).toBe(503);
-      expect(res.body).toEqual(unavailable);
+      expect((await debug()).body).toEqual(unavailable);
     } finally {
       db.$client.exec('ROLLBACK');
     }
     db.$client.exec('ALTER TABLE canvas_doc_batches RENAME TO temporarily_missing_batches');
     try {
-      const res = await debug();
-      expect(res.status).toBe(503);
-      expect(res.body).toEqual(unavailable);
+      expect((await debug()).body).toEqual(unavailable);
     } finally {
       db.$client.exec('ALTER TABLE temporarily_missing_batches RENAME TO canvas_doc_batches');
     }
@@ -345,10 +356,7 @@ describe('document metrics through the full app', () => {
     // case-sensitively on the Hono chain (`http/api-chain.ts`), so the uppercase
     // spelling the body limit still applied to is the `/api` 404, and counts
     // nothing.
-    const valid = await request(server)
-      .post(`${endpoint()}/events`)
-      .set('Cookie', cookies)
-      .send({});
+    const valid = await write().send({});
     expect(valid.status).toBe(400);
     expect(valid.body).toMatchObject({ code: 'invalid_request' });
     const uppercase = await request(server)
@@ -382,10 +390,7 @@ describe('document metrics through the full app', () => {
     expect(limited.status).toBe(429);
     expect(limited.headers['retry-after']).toBe('60');
     expect((await post(event({ wrong: true }))).status).toBe(422);
-    documentId = rooms.canvas.open(`session:${sessionId}`, 'owner', {
-      type: 'url',
-      url: 'https://example.test/storage',
-    }).id;
+    urlDocument('storage');
     db.$client.exec(
       "CREATE TRIGGER fail_metrics_input BEFORE INSERT ON canvas_doc_events BEGIN SELECT RAISE(ABORT,'forced'); END;"
     );
@@ -413,10 +418,7 @@ describe('document metrics through the full app', () => {
       .where(eq(canvasDocChannels.documentId, documentId))
       .run();
     expect((await post(event())).status).toBe(404);
-    documentId = rooms.canvas.open(`session:${sessionId}`, 'owner', {
-      type: 'url',
-      url: 'https://example.test/not-composed',
-    }).id;
+    urlDocument('not-composed');
     deps.docChannel = {
       ...http,
       metrics,
@@ -493,14 +495,7 @@ describe('document metrics through the full app', () => {
       }),
     ]);
     expect((await post({ ...input, payload: { different: true } })).status).toBe(409);
-    expect(
-      (
-        await request(server)
-          .post(`${endpoint()}/events`)
-          .set('Content-Type', 'application/json')
-          .send('{')
-      ).status
-    ).toBe(400);
+    expect((await write().set('Content-Type', 'application/json').send('{')).status).toBe(400);
     const limited = await post(event());
     expect(limited.status).toBe(429);
     expect(limited.headers['retry-after']).toBe('60');

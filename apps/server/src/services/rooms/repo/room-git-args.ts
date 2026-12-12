@@ -20,6 +20,8 @@ const execFileAsync = promisify(execFile);
  * git command DorkOS runs carries (`internalGitArgs`, DOR-2326), which also
  * refuses a bare repository git merely finds. See the module doc for what
  * the hook and fsmonitor settings were measured to stop.
+ *
+ * @internal Exported for testing.
  */
 export const ROOM_GIT_CONFIG_ARGS: readonly string[] = [
   ...internalGitArgs(),
@@ -87,6 +89,7 @@ const WORKTREE_READERS = new Set(['status', 'diff', 'diff-files', 'diff-index'])
  * @param args - Arguments after `git`, without the shared config prefix.
  * @returns The arguments to run.
  * @throws When a caller asks git to look inside submodules.
+ * @internal Exported for testing.
  */
 export function withSubmodulesSkipped(args: string[]): string[] {
   if (

@@ -13,11 +13,11 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import {
   adoptQueuedMessages,
   dispatchMessage,
-  isQueuedMessageArmed,
   listQueuedMessages,
   resetMessageDispatcher,
   setQueuedChatCeilingResolver,
 } from '../message-dispatcher.js';
+import { isQueuedMessageArmed } from '../message-dispatcher/state.js';
 import { rearmChatQueues } from '../message-dispatcher/queue-upkeep.js';
 import { RECOVERED_START_TRIES } from '../message-dispatcher/launch.js';
 import { ChatMessageService } from '../../conversations/chat-messages/chat-message-service.js';

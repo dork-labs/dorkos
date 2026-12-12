@@ -27,7 +27,7 @@ export type { ChatTokens };
  * them relative to a fresh input token: output 5×, a cache write 1.25×, a
  * cache read 0.1×.
  */
-export const TOKEN_WEIGHTS: Readonly<Record<keyof ChatTokens, number>> = {
+const TOKEN_WEIGHTS: Readonly<Record<keyof ChatTokens, number>> = {
   input: 1,
   output: 5,
   cacheWrite: 1.25,
@@ -38,13 +38,13 @@ export const TOKEN_WEIGHTS: Readonly<Record<keyof ChatTokens, number>> = {
 export const MAX_CHAIN_DEPTH = 16;
 
 /** A chat's tokens with their total. */
-export interface TokenCounts extends ChatTokens {
+interface TokenCounts extends ChatTokens {
   /** Every kind added together. */
   total: number;
 }
 
 /** One agent's part of the window. */
-export interface AgentUsageRow {
+interface AgentUsageRow {
   /** The agent's id, or `null` for chats no registered agent owns. */
   agentId: string | null;
   /** The agent's name, or `null` with no agent. */
@@ -72,7 +72,7 @@ export interface ChatUsageRow {
 }
 
 /** The chats left off the list: their count, tokens and share. */
-export interface MoreChatsRow {
+interface MoreChatsRow {
   chats: number;
   tokens: TokenCounts;
   sharePct: number | null;
@@ -120,7 +120,7 @@ function add(into: TokenCounts, more: ChatTokens): void {
 }
 
 /** Tokens weighted as the API prices them. */
-export function weightOf(tokens: ChatTokens): number {
+function weightOf(tokens: ChatTokens): number {
   return (
     tokens.input * TOKEN_WEIGHTS.input +
     tokens.output * TOKEN_WEIGHTS.output +

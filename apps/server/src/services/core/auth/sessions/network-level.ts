@@ -413,7 +413,7 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
 ];
 
 /** One connection write the owner's own sign-in may make from the network. */
-export interface NetworkOwnerLoweringRoute {
+interface NetworkOwnerLoweringRoute {
   /** The one method it covers. */
   readonly method: 'POST' | 'PUT' | 'DELETE';
   /** Matched against the normalized path, as {@link NetworkRefusedRoute.pattern}. */
@@ -430,7 +430,7 @@ export interface NetworkOwnerLoweringRoute {
  * any raise (`routes/network-owner-lowers.ts`). Disconnecting stays refused: undoing
  * it needs a new sign-in.
  */
-export const NETWORK_OWNER_LOWERING_ROUTES: readonly NetworkOwnerLoweringRoute[] = [
+const NETWORK_OWNER_LOWERING_ROUTES: readonly NetworkOwnerLoweringRoute[] = [
   { method: 'POST', pattern: /^\/api\/connectors\/connections\/[^/]+\/pause$/ },
   { method: 'PUT', pattern: /^\/api\/connectors\/connections\/[^/]+\/exclusions\/[^/]+$/ },
   { method: 'DELETE', pattern: /^\/api\/connectors\/connections\/[^/]+\/every-agent$/ },

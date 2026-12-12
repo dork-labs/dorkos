@@ -26,7 +26,7 @@ import {
 import type { ShellGuardRoots } from './shell-check.js';
 
 /** What a command's earlier steps changed: the paths they wrote, and whether one ran `cd`. */
-export interface EarlierSteps {
+interface EarlierSteps {
   readonly changed: readonly string[];
   readonly folderMoved: boolean;
 }

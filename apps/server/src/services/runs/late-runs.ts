@@ -34,7 +34,11 @@ export type LateRunsPort = Pick<
   'watch' | 'watchEvents' | 'list' | 'holdsBackgroundWork' | 'lateRunWords'
 >;
 
-/** One later turn, as handed to a follower. */
+/**
+ * One later turn, as handed to a follower.
+ *
+ * @internal Exported for testing.
+ */
 export interface LateRun {
   /** Everything the agent said in the turn. */
   text: string;
@@ -48,6 +52,8 @@ export interface LateRun {
  * Why a follow ended: `final`, the agent ended a turn holding no more work;
  * `expired`, its window passed; `superseded`, other work reached the chat;
  * `stopped`, the caller ended it.
+ *
+ * @internal Exported for testing.
  */
 export type LateFollowEnd = 'final' | 'expired' | 'superseded' | 'stopped';
 
@@ -215,7 +221,11 @@ export function followLateRuns(port: LateRunsPort, opts: FollowLateRunsOptions):
   return () => end('stopped');
 }
 
-/** The most words kept for one later turn: as much as one relay message may carry. */
+/**
+ * The most words kept for one later turn: as much as one relay message may carry.
+ *
+ * @internal Exported for testing.
+ */
 export const LATE_RUN_WORDS_MAX_CHARS = SESSION_RELAY_MAX_MESSAGE_LENGTH;
 
 /** Add what one event of a later turn said: its words, or the error it ended on. */
@@ -232,7 +242,11 @@ function readWords(said: { text: string; error?: string }, event: StreamEvent): 
   }
 }
 
-/** Drop every follower. Tests only. */
+/**
+ * Drop every follower. Tests only.
+ *
+ * @internal Exported for testing.
+ */
 export function resetLateRunFollowers(): void {
   for (const end of [...followers.values()]) end('stopped');
 }

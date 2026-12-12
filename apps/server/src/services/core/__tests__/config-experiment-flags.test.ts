@@ -18,6 +18,7 @@ import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
 /** Each flag, with the last release before the one that added it, and whether a leafless section was ever written. */
 const FLAGS = [
   { key: 'docs', before: '0.119.0', leafless: false },
+  { key: 'publishedPages', before: '0.152.0', leafless: false },
   { key: 'sessionRelay', before: '0.119.0', leafless: true },
   { key: 'remoteComputers', before: '0.142.0', leafless: true },
   // Its own migration (0.114.0) is below the upgrade floor (0.115.0), so no healing to hold.

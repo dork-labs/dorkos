@@ -55,7 +55,7 @@ import { STREAM_EPOCH, parseResumeCursor, streamFrameId } from '../../../lib/str
 import { RELAY_INTERNAL, RELAY_NOT_FOUND, RELAY_RATE_LIMITED } from './relay-errors.js';
 
 /** A chat on this computer, as its own records place it. */
-export interface LocatedChat {
+interface LocatedChat {
   /** The runtime that holds it. */
   runtime: AgentRuntime;
   /** Its folder on this computer. */

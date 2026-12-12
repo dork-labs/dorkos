@@ -16,7 +16,7 @@ import {
   resumeChatQueue,
 } from '../../extensions/agent-send/agent-send-defaults.js';
 import { initAgentPause, resetAgentPause } from '../../mesh/pause/agent-pause.js';
-import type { VerifyChatAgentDeps } from '../launch/verify-chat-agent.js';
+import type { VerifyChatAgentDeps } from '@dorkos/shared/verify-chat-agent';
 import type { ResolveChatPlaceDeps } from '../launch/resolve-chat-place.js';
 import { askWith } from './launch-ask.fixture.js';
 import {

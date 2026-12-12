@@ -440,9 +440,10 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
     area: 'safety',
     // Not `attention` (nothing here says something is waiting on you) and not
     // `navigation` (no saved place). What the chat on screen shows you about
-    // the work behind it, and how a chat with one agent is drawn (DOR-3074).
-    description: 'How your chats are drawn, and what they show you about the work behind them',
-    paths: ['ui.dmView', 'ui.showSessions'],
+    // the work behind it, and how a chat with one agent is drawn (DOR-3074);
+    // and which screens the app shows, such as Published pages (DOR-5302).
+    description: 'What the app shows you, and how your chats are drawn',
+    paths: ['ui.dmView', 'ui.showSessions', 'publishedPages.enabled'],
   },
   {
     stake: 'attention',
