@@ -53,10 +53,31 @@ export function Support() {
   );
 }
 
-/** The "How long we keep it" table, one row per record. */
+/**
+ * The "How long we keep it" table, one row per record. Below `sm` the same
+ * rows render as a stacked list instead, so a phone gets a readable line
+ * length; only one of the two is ever shown, or exposed to a screen reader.
+ */
 export function RetentionTable() {
   return (
-    <div className="overflow-x-auto">
+    <>
+      <RetentionWide />
+      <dl className="text-warm-gray text-sm leading-relaxed sm:hidden">
+        {RETENTION.map(([what, howLong]) => (
+          <div key={what} className="border-warm-gray-light/20 border-b py-2">
+            <dt className="text-charcoal font-medium">{what}</dt>
+            <dd>{howLong}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
+/** The table form of the retention rows, from `sm` up. */
+function RetentionWide() {
+  return (
+    <div className="hidden overflow-x-auto sm:block">
       <table className="text-warm-gray w-full border-collapse text-left text-sm leading-relaxed">
         <caption className="sr-only">How long we keep each record</caption>
         <thead>

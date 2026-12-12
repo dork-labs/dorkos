@@ -57,4 +57,21 @@ describe('the privacy notice for DorkOS Cloud page', () => {
       expect(row.querySelector('td')?.textContent?.trim()).toBeTruthy();
     }
   });
+
+  // A phone reads the stacked list and a wider screen the table: one must
+  // never say something the other does not.
+  it('shows a phone the same retention rows as the table', () => {
+    const { container } = render(<CloudPrivacyPage />);
+    const tableRows = [...container.querySelectorAll('tbody tr')].map((row) => [
+      row.querySelector('th')?.textContent,
+      row.querySelector('td')?.textContent,
+    ]);
+    const listRows = [...container.querySelectorAll('dl > div')].map((row) => [
+      row.querySelector('dt')?.textContent,
+      row.querySelector('dd')?.textContent,
+    ]);
+    expect(listRows).toEqual(tableRows);
+    expect(container.querySelector('dl')?.className).toContain('sm:hidden');
+    expect(container.querySelector('table')?.parentElement?.className).toContain('hidden');
+  });
 });
