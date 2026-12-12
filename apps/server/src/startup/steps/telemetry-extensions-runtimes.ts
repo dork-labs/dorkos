@@ -81,6 +81,7 @@ import { fileLister } from '../../services/core/file-lister.js';
 import { getAgentSendService } from '../../services/extensions/agent-send/agent-send.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
+import { dataUpdateSteps } from '../boot-watch/migration-phase.js';
 import type { ServerRefs } from '../server-refs.js';
 import type { installSweepLogger } from '../../services/marketplace/recovery/install-sweep-log.js';
 
@@ -102,6 +103,9 @@ export async function startTelemetryExtensionsAndRuntimes(
   built: StartTelemetryExtensionsAndRuntimesInput
 ) {
   const { logInstallSweep, dorkHome, db } = built;
+  // A data update's step 3, the open chats (the session stores and services before
+  // this), is over; step 4, starting DorkOS, runs from here until the server listens.
+  dataUpdateSteps.starting();
   // Settle marketplace installs a crash interrupted (DOR-2273): restore the
   // previous version of a package whose reinstall never finished, remove a
   // half-written fresh install, and delete leftovers of finished ones. Runs

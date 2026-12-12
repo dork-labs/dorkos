@@ -2,7 +2,8 @@
  * Where the generated Drizzle migrations live on disk.
  *
  * Its own module because two things need it and neither should own it: the
- * migrator in `index.ts` reads the `.sql` files, and `backup.ts` reads the same
+ * migrator (`runMigrations`, and the server's data update, which passes it to
+ * its worker) reads the `.sql` files, and `backup.ts` reads the same
  * folder's `meta/_journal.json` to work out which migrations a database has yet
  * to apply. Importing it from either of those would make the two modules
  * circular at runtime.

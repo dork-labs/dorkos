@@ -1,5 +1,16 @@
 import path from 'node:path';
 import { build, type Plugin } from 'esbuild';
+// The name the server resolves beside its own bundle, preferring an
+// `app.asar.unpacked` twin (electron-builder.yml unpacks it).
+import { DATA_UPDATE_WORKER_FILE } from '../../../packages/db/src/data-update/worker-file.js';
+
+/**
+ * Shims `require` and `__filename`, the two CJS globals real ESM lacks that a
+ * handful of bundled dependencies still reach for. Shared by every ESM bundle
+ * here, the same as packages/cli/scripts/build.ts's server bundle.
+ */
+const ESM_CJS_BANNER =
+  "import { createRequire as __cjsRequire } from 'module'; import { fileURLToPath as __fup } from 'url'; const require = __cjsRequire(import.meta.url); const __filename = __fup(import.meta.url);";
 
 /** Emit just the server entry and its map, leaving other packaged assets in place. */
 export async function emitDesktopServerEntry({
@@ -47,9 +58,7 @@ export async function emitDesktopServerEntry({
     target: 'node22.22',
     format: 'esm',
     outfile,
-    banner: {
-      js: "import { createRequire as __cjsRequire } from 'module'; import { fileURLToPath as __fup } from 'url'; const require = __cjsRequire(import.meta.url); const __filename = __fup(import.meta.url);",
-    },
+    banner: { js: ESM_CJS_BANNER },
     external: [
       // Runtime SDKs — each ships a native/vendored binary that can't be
       // inlined, so keep them external (resolved at runtime from this
@@ -87,5 +96,41 @@ export async function emitDesktopServerEntry({
     metafile: true,
   });
 
+  return { outfile, result };
+}
+
+/**
+ * Emit the data update's worker thread beside the server entry: the migrations
+ * run there on their own SQLite connection, so the server's
+ * main thread stays free to send heartbeats. ESM with the server entry's
+ * banner; `better-sqlite3` stays external through the caller's plugins, as in
+ * the server entry.
+ *
+ * @param root - The repo's root.
+ * @param desktop - The desktop package's folder.
+ * @param plugins - The server entry's plugins (DorkOS source, native externals).
+ */
+export async function emitDataUpdateWorker({
+  root,
+  desktop,
+  plugins,
+}: {
+  root: string;
+  desktop: string;
+  plugins: Plugin[];
+}) {
+  const outfile = path.join(desktop, 'dist/server', DATA_UPDATE_WORKER_FILE);
+  const result = await build({
+    entryPoints: [path.join(root, 'packages/db/src/data-update/worker.ts')],
+    bundle: true,
+    platform: 'node',
+    target: 'node22.22',
+    format: 'esm',
+    outfile,
+    banner: { js: ESM_CJS_BANNER },
+    plugins,
+    // Read by verifyBundleLoadable, as for the server entry.
+    metafile: true,
+  });
   return { outfile, result };
 }

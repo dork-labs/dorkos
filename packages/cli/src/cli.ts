@@ -1,4 +1,4 @@
-import os, { networkInterfaces } from 'os';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
@@ -7,7 +7,6 @@ import { checkCoreExtensions } from './check-core-extensions.js';
 import { checkExtensionCompilation } from './check-extension-compilation.js';
 import { checkForUpdate } from './update-check.js';
 import { maybeShowNewsletterTip } from './newsletter-tip.js';
-import { link } from './terminal-link.js';
 import { DEFAULT_PORT } from '@dorkos/shared/constants';
 import { LOG_LEVEL_MAP } from '@dorkos/shared/config-schema';
 import { attachTunnelPrintout } from './tunnel-printout.js';
@@ -23,6 +22,8 @@ import { defaultDorkHome } from './lib/dork-home.js';
 import { stampCliLaunch } from './lib/distribution.js';
 import { loadProjectEnv } from './lib/project-env.js';
 import { openInBrowser } from './lib/open-browser.js';
+import { installDataUpdateProgress } from './lib/data-update-progress.js';
+import { printStartupBanner } from './lib/startup-banner.js';
 import { parseCliArgs } from './parse-cli-args.js';
 import { recordInstallRef } from '@dorkos/shared/install-ref';
 
@@ -835,6 +836,8 @@ uninstallCliErrorHandlers?.();
 // Only this bootstrap establishes the current distribution for agent CLI fallback.
 // It also says which kind of DorkOS this is, so agents' update steps fit it.
 stampCliLaunch(process.env, fileURLToPath(import.meta.url), __CLI_VERSION__);
+// Prints the data update the first start after an upgrade runs, if there is one.
+installDataUpdateProgress();
 let server: typeof import('../server/index.js');
 try {
   server = await import('../server/index.js');
@@ -848,42 +851,14 @@ try {
   process.exit(1);
 }
 
-// Print startup banner
+// Everything below waits for the server to listen, so a data update's progress
+// lines come first and the banner never claims a failed start is up. A failed
+// start never gets past this: the server prints why and exits (`serverListening`).
+const listening = server.serverListening;
+await new Promise<void>((resolve) => void listening.then(resolve, () => {}));
 const port = process.env.DORKOS_PORT || String(DEFAULT_PORT);
 const localUrl = `http://localhost:${port}`;
-const logo = [
-  '  ██████╗  ██████╗ ██████╗ ██╗  ██╗',
-  '  ██╔══██╗██╔═══██╗██╔══██╗██║ ██╔╝',
-  '  ██║  ██║██║   ██║██████╔╝█████╔╝ ',
-  '  ██║  ██║██║   ██║██╔══██╗██╔═██╗ ',
-  '  ██████╔╝╚██████╔╝██║  ██║██║  ██╗',
-  '  ╚═════╝  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝',
-].join('\n');
-const purple = '\x1b[35m';
-const ansiReset = '\x1b[0m';
-console.log('');
-console.log(`${purple}${logo}${ansiReset}`);
-console.log('');
-console.log(`  DorkOS v${__CLI_VERSION__}`);
-console.log(`  Local:   ${link(localUrl, localUrl)}`);
-
-// Find first non-internal IPv4 address
-const nets = networkInterfaces();
-let networkUrl: string | null = null;
-for (const name of Object.keys(nets)) {
-  for (const net of nets[name] ?? []) {
-    if (net.family === 'IPv4' && !net.internal) {
-      networkUrl = `http://${net.address}:${port}`;
-      break;
-    }
-  }
-  if (networkUrl) break;
-}
-if (networkUrl) {
-  console.log(`  Network: ${link(networkUrl, networkUrl)}`);
-}
-
-console.log('');
+printStartupBanner(__CLI_VERSION__, localUrl, port);
 
 // Warn about a missing Claude Code without waiting: a cold `--version` held the port ~8 s.
 void checkClaude();

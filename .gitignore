@@ -20,6 +20,8 @@ dist-server/
 *.tsbuildinfo
 *.tgz
 .source/
+# Swift Package Manager's build folder
+.build/
 
 # Generated docs (openapi.json is committed for Vercel builds)
 

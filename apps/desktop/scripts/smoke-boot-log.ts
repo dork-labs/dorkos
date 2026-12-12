@@ -21,6 +21,10 @@ const FORBIDDEN_LOG_LINES: ReadonlyArray<{ pattern: string; why: string }> = [
     pattern: 'runtime listing degraded',
     why: 'the session list was refused — almost always a default working directory outside the boundary (DORKOS_DEFAULT_CWD)',
   },
+  {
+    pattern: 'so the data update runs on the main thread',
+    why: "the data update's worker (dist/server/data-update-worker.mjs) did not load, so an update blocks the server's main thread and sends no progress between steps",
+  },
 ];
 
 /**

@@ -38,8 +38,10 @@ reads it as well, for the small mark in the installer window's corner. Both
 read the `<path>` out of `icon.svg` at generation time rather than copying it,
 so neither can drift from the app icon by hand.
 
-**The tray PNGs are read at runtime, unlike everything else here.** This
-directory is electron-builder's `buildResources`, which is _not_ packaged into
+**The tray PNGs and `icon.svg` are read at runtime, unlike everything else
+here.** `icon.svg` is copied to `dist/main/data-update-icon.svg` for the
+"Updating your data" window (`src/main/data-update/`); both get there the same
+way. This directory is electron-builder's `buildResources`, which is _not_ packaged into
 the app, so `electron.vite.config.ts` copies the four PNGs into `dist/main/`
 alongside the compiled main process (where `electron-builder.yml`'s `dist/**`
 allowlist ships them). `src/main/tray.ts` resolves them from there; the `@2x`

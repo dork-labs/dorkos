@@ -37,6 +37,12 @@ import { getActiveAgentCount, watchAgentActivity } from './agent-activity';
 import { watchNotifications } from './notifications';
 import { announceBackgroundRunning } from './background-notice';
 import { armQuitGuard } from './quit-guard';
+import {
+  confirmStoppingDataUpdate,
+  focusDataUpdateWindow,
+  handOffDataUpdateWindow,
+  startServerShowingUpdate,
+} from './data-update';
 import { setupCloseTab } from './close-tab';
 import { setupAdminActions } from './admin';
 import { setupAppViewCapture } from './capture';
@@ -131,6 +137,12 @@ function createTrackedWindow(): void {
   registerReadinessReset(mainWindow);
 }
 
+/** The tray's actions, the same whether it appears with the app or with a data update. */
+const trayOptions = {
+  showWindow: () => showMainWindow(),
+  openActivity: () => requestNavigate(getMainWindow, showMainWindow, ACTIVITY_ROUTE),
+};
+
 /**
  * Point-in-time accessor for the tracked main window. Passed to the menu
  * (rather than a captured `BrowserWindow`) so click handlers always see the
@@ -213,7 +225,7 @@ function showMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
     if (getServerPort()) {
       createTrackedWindow();
-    } else {
+    } else if (!focusDataUpdateWindow()) {
       // Narrow window (DOR-564): a second-instance launch, a Dock click, or
       // a deep link arriving before the server has a port to serve from.
       // Silent otherwise — someone double-clicking the icon during a slow
@@ -343,6 +355,7 @@ if (refusedSwitch !== null) {
     },
     consumeUpdateRestart,
     recordUpdateInstallIntent,
+    confirmStoppingDataUpdate,
   });
 
   // Register IPC handlers for the preload bridge.
@@ -531,7 +544,11 @@ if (refusedSwitch !== null) {
     // guaranteed to be seen before the app quits.
     try {
       localBrowserBridge = await startLocalBrowserBridge(getRendererUrl, getMainWindow);
-      await startServer();
+      // A slow start (a data update, or a big install) shows its own window, with
+      // the tray to reach it; a failed one waits there (data-update/). `false`:
+      // the app is quitting.
+      const onWindowOpened = () => setupTray(trayOptions);
+      if (!(await startServerShowingUpdate({ startServer, onWindowOpened }))) return;
       // Before any window loads: the person at their own Mac never types a
       // password (F3). Never throws; a failure leaves the sign-in screen.
       // Again twice a day, so a window left open keeps a live session.
@@ -549,8 +566,10 @@ if (refusedSwitch !== null) {
     // version can serve a shell naming bundles this build does not ship.
     await clearHttpCacheOnVersionChange();
 
-    // 2. Create the main window (the renderer fetches the server port via IPC)
+    // 2. Create the main window (the renderer fetches the server port via IPC);
+    // the data update's window, if one is up, goes as it appears.
     createTrackedWindow();
+    handOffDataUpdateWindow(mainWindow);
 
     // 3. Set up the native menu bar, macOS About panel, and Dock menu
     setupMenu(getMainWindow, showMainWindow);
@@ -560,10 +579,7 @@ if (refusedSwitch !== null) {
     // 4. Put DorkOS in the menu bar / system tray. This is what makes closing
     // the window safe: the app stays running, and the tray is how you get it
     // back and how you see whether anything is happening.
-    setupTray({
-      showWindow: showMainWindow,
-      openActivity: () => requestNavigate(getMainWindow, showMainWindow, ACTIVITY_ROUTE),
-    });
+    setupTray(trayOptions);
 
     // 5. Follow the server's own event stream so the tray — and the quit
     // confirmation — know how many agents are mid-run, with no window open and

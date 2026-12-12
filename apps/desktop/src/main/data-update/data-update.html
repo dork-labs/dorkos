@@ -1,0 +1,253 @@
+<!doctype html>
+<!--
+  DorkOS desktop: the start-up window ("Updating your data", "Starting DorkOS"),
+  shown before the app loads when the start is slow.
+  Self-contained: no React, no server, no web fonts. No script runs in this
+  page: its preload fills it in (src/preload/data-update.ts).
+  It opens in the running state with the kind of start and its step not yet known.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' file:; form-action 'none'; base-uri 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>DorkOS</title>
+    <style>
+      :root {
+        --bg: hsl(0 0% 98%);
+        --fg: hsl(0 0% 9%);
+        --muted: hsl(0 0% 32%);
+        /* Information, not decoration: about 2:1 against the page. Darker would
+           blur the line between the track and the current (orange) segment. */
+        --track: hsl(0 0% 9% / 0.3);
+        --done: hsl(0 0% 9%);
+        --now: hsl(23 97% 46%);
+        /* The app's own notice values (--status-warning-*), copied: this page loads nothing. */
+        --warn-fg: hsl(38 92% 28%);
+        --warn-bg: hsl(38 92% 96%);
+        --warn-border: hsl(38 92% 80%);
+        --btn-bg: hsl(0 0% 9%);
+        --btn-fg: hsl(0 0% 98%);
+        --btn2-bg: hsl(0 0% 9% / 0.07);
+        --ring: hsl(23 97% 46%);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: hsl(0 0% 4%);
+          --fg: hsl(0 0% 87%);
+          --muted: hsl(0 0% 64%);
+          --track: hsl(0 0% 87% / 0.3);
+          --done: hsl(0 0% 87%);
+          --warn-fg: hsl(38 92% 56%);
+          --warn-bg: hsl(38 92% 12%);
+          --warn-border: hsl(38 92% 25%);
+          --btn-bg: hsl(0 0% 87%);
+          --btn-fg: hsl(0 0% 9%);
+          --btn2-bg: hsl(0 0% 87% / 0.1);
+        }
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          14px/1.45 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+        display: flex;
+        justify-content: center;
+        -webkit-app-region: drag; /* frameless window: whole page drags */
+        user-select: none;
+      }
+      /* Fills the window, anchored at the top so the icon sits at the same place
+     in every state; when the failed screen runs long the error box gives way so
+     the buttons always stay in view. */
+      .mp {
+        width: 100%;
+        max-width: 360px;
+        height: 100%;
+        padding: 32px 32px 24px;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+      }
+      .mp-mark {
+        flex-shrink: 0;
+      }
+      #failed:not([hidden]) {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .mp-mark {
+        display: block;
+        width: 28px;
+        height: 28px;
+        margin-bottom: 20px;
+      }
+      h1 {
+        font-size: 17px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .mp-meta {
+        margin-top: 4px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .mp-steps {
+        display: flex;
+        gap: 4px;
+        margin-top: 20px;
+      }
+      .mp-steps span {
+        flex: 1;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--track);
+      }
+      .mp-steps .done {
+        background: var(--done);
+      }
+      .mp-steps .now {
+        background: var(--now);
+      }
+      .mp-note {
+        margin-top: 16px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .mp-warn {
+        margin-top: 16px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--warn-border);
+        background: var(--warn-bg);
+        color: var(--warn-fg);
+        font-size: 13px;
+        min-height: 0;
+        overflow: hidden;
+      }
+      /* The error's first line only, at most three lines; Copy details has all of it. */
+      .mp-detail {
+        margin-top: 8px;
+        font:
+          12px/1.4 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+        user-select: text;
+        -webkit-app-region: no-drag;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        overflow: hidden;
+      }
+      .mp-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 20px;
+        flex-shrink: 0;
+        -webkit-app-region: no-drag;
+      }
+      button {
+        font: inherit;
+        font-weight: 500;
+        height: 32px;
+        padding: 0 14px;
+        border-radius: 8px;
+        border: 0;
+        cursor: default;
+      }
+      .primary {
+        background: var(--btn-bg);
+        color: var(--btn-fg);
+      }
+      .secondary {
+        background: var(--btn2-bg);
+        color: var(--fg);
+      }
+      /* Wide enough for both labels, so "Copied" never moves Quit. */
+      #copy-details {
+        min-width: 8.5em;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+      }
+      @media (forced-colors: active) {
+        .mp-steps span {
+          border: 1px solid CanvasText;
+        }
+        .mp-steps .done,
+        .mp-steps .now {
+          background: Highlight;
+        }
+        button {
+          border: 1px solid ButtonText;
+        }
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="mp">
+      <img class="mp-mark" src="data-update-icon.svg" alt="" width="28" height="28" />
+
+      <!-- RUNNING -->
+      <section id="running">
+        <h1 id="running-title">Starting DorkOS</h1>
+        <p class="mp-meta">
+          <span id="step" role="status"
+            ><span id="step-name"></span
+            ><span id="step-name-separator" aria-hidden="true" hidden> · </span
+            ><span id="step-count"></span
+          ></span>
+          <span id="step-separator" aria-hidden="true" hidden> · </span>
+          <span id="elapsed" hidden></span>
+        </p>
+        <div
+          id="bar"
+          class="mp-steps"
+          role="progressbar"
+          aria-label="Update progress"
+          aria-valuemin="0"
+          hidden
+        ></div>
+        <p class="mp-note" id="note" hidden></p>
+      </section>
+
+      <!-- FAILED -->
+      <section id="failed" hidden>
+        <h1 id="failed-title"></h1>
+        <p class="mp-meta" id="data-note" hidden></p>
+        <div class="mp-warn" role="alert">
+          <span id="failed-notice"></span>
+          <p class="mp-detail" id="detail"></p>
+        </div>
+        <div class="mp-actions">
+          <button id="try-again" class="primary">Try again</button>
+          <button id="copy-details" class="secondary">Copy details</button>
+          <button id="quit" class="secondary">Quit</button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
