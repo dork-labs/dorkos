@@ -26,6 +26,7 @@ import { eq, turnRunBindings, LIVE_TURN_RUN_STATUSES, type Db } from '@dorkos/db
 import type { RunFact, TurnUsageStore } from '@dorkos/shared/turn-port';
 import { logger } from '../../lib/logger.js';
 import type { TurnFactsSink } from '../session/turn-port/index.js';
+import { EffectStore } from './effects/effect-store.js';
 import type { TurnNotices } from './effects/turn-notices.js';
 import { createRunBackgroundWork } from './run-background-work.js';
 import { createRunFactsSink, type HandedStarts } from './run-facts-sink.js';
@@ -151,13 +152,15 @@ function keepUsage(usage: TurnUsageStore, store: RunStore, fact: RunFact): void 
  * @param notices - The runs that owe a "finished" notice, when the outbox is wired.
  * @param starts - The turn port's hand-overs, when the outbox is wired.
  * @param usage - The turn usage ledger; one over `db` when not given.
+ * @param wakes - The wake store; one over `db` and its outbox when not given.
  */
 export function linkingFactsSink(
   db: Db,
   store: RunStore,
   notices?: TurnNotices,
   starts?: HandedStarts,
-  usage: TurnUsageStore = createTurnUsageStore(db, store)
+  usage: TurnUsageStore = createTurnUsageStore(db, store),
+  wakes: WakeStore = new WakeStore(db, { effects: new EffectStore(db) })
 ): TurnFactsSink {
   const sink = createRunFactsSink(store, notices, starts);
   const bindings = createRunBindings(db, store);
@@ -170,7 +173,7 @@ export function linkingFactsSink(
           ? keepUsage(usage, store, fact)
           : sink.report(fact),
     // A chat's registrations follow it when it is re-keyed, carried or gone (§6.7).
-    dispatcher: withWakeFacts(sink.dispatcher, new WakeStore(db)),
+    dispatcher: withWakeFacts(sink.dispatcher, wakes),
     record: (record) => void records.write(record, LOCAL_FROM),
     takes: (kind) => records.takes(kind),
   };

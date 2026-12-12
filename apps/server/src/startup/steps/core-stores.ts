@@ -266,6 +266,9 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
         const runtime = await runtimeRegistry.resolveForSession(sessionId);
         return runtime.hasSession(sessionId) || (await runtime.getSession(cwd, sessionId)) != null;
       },
+      // A watcher's wake into a room's chat is dropped by the space side (one-wake §5.3). Read at
+      // call time: the room binding port is wired later in boot.
+      roomForSession: (sessionId) => refs.roomSessionPlacePort?.roomFor(sessionId)?.roomId,
     },
   });
   // Which boot carries out a room hand-off or a report is the outbox worker's lease on the

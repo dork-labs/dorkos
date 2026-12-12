@@ -31,6 +31,7 @@ import {
   watchRunEvents,
   watchRunSessionEvents,
   runTurnWaitsOnPerson,
+  withDispatchMutex,
   type ComputerTurnPort,
 } from '../session/turn-port/index.js';
 import { logger } from '../../lib/logger.js';
@@ -47,6 +48,9 @@ import { StartTurns } from './effects/start-turns.js';
 import { startTurnHandler, type StartTurnDeps } from './effects/handlers/start-turn.js';
 import { wakeChatHandler } from './effects/handlers/wake-chat.js';
 import { saveWake, WAKE_SOURCE, wakeWords } from './effects/wakes.js';
+import { WakeStore } from './wakes/wake-store.js';
+import { WAKE_FIRE_SOURCE } from './wakes/wake-fire.js';
+import { wakeFireWords, watchWakeRuns } from './wakes/wake-delivery.js';
 import { admit } from './admission.js';
 import { SpaceTurnPort, type SpaceTurnPortDeps } from './turn-port.js';
 import { chatRunsOf, RunAnnouncer } from './run-view.js';
@@ -136,6 +140,8 @@ export interface RunRecord {
   line: RoomLine;
   /** The turn usage ledger: what each run's turn used (DOR-5015). */
   usage: TurnUsageStore;
+  /** Watchers' registrations and fires (spec `one-wake-and-watchers` §4, §5). */
+  wakes: WakeStore;
   /**
    * Make the room's slots again from the record, after a restart and before the
    * worker's first pass: one for every live room run (§3.10).
@@ -338,6 +344,15 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
   port.registerSource(RESTART_SOURCE, restartWordSource(store));
   // A wake's run reads its words back from the wake (§6.3).
   port.registerSource(WAKE_SOURCE, wakeWords(effects));
+  // A watcher's fire takes its chat's lock, as every outbox write for one chat does (step 5 §5).
+  const wakes = new WakeStore(db, {
+    now,
+    effects,
+    chatLock: (chatKey, fn) => withDispatchMutex(chatKeyOf(chatKey), fn),
+  });
+  // A watcher's run reads its words from its fire; a refused one ends its watch (one-wake §5.3).
+  port.registerSource(WAKE_FIRE_SOURCE, wakeFireWords(wakes));
+  watchWakeRuns(port, wakes);
   const worker = new EffectWorker({
     effects,
     ...dispatch,
@@ -350,7 +365,9 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         runs: store,
         effects,
         port,
+        wakes,
         ...(handlerDeps?.chatExists ? { chatExists: handlerDeps.chatExists } : {}),
+        ...(handlerDeps?.roomForSession ? { roomForSession: handlerDeps.roomForSession } : {}),
       }),
       ...restartHandlers({
         runs: store,
@@ -398,6 +415,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     scheduleCap,
     line,
     usage: createTurnUsageStore(db, store),
+    wakes,
     rebuildRoomSlots: () => {
       const slotted = seat();
       if (!slotted) return;
@@ -442,7 +460,9 @@ export function installRunRecord(db: Db, opts: RunRecordOptions): RunStore {
   uninstallRunRecord();
   const record = createRunRecord(db, opts);
   const { store } = record;
-  setTurnFactsSink(linkingFactsSink(db, store, record.notices, record.starts, record.usage));
+  setTurnFactsSink(
+    linkingFactsSink(db, store, record.notices, record.starts, record.usage, record.wakes)
+  );
   // Every launch path asks the gate first (§7.5): turn code reaches it through its seat.
   setLaunchGate(record.recovery);
   const renew = setInterval(() => {
