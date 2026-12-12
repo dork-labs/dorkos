@@ -21,7 +21,11 @@ describe('formatWithheldBlock', () => {
     ).join('\n');
 
     expect(out).toContain("These can't be allowed, because DorkOS can't check what they run.");
-    expect(out).toContain('dorkos marketplace link <folder>');
+    expect(out).toContain('  To run them, install the package through DorkOS.\n');
+    // A dev link pins nothing, so it is offered only for a package of your own.
+    expect(out).toContain(
+      "  If it's a package you're developing, link its folder instead: dorkos marketplace link <folder>"
+    );
     expect(out).not.toContain('--allow-hooks');
     expect(out).not.toContain('not allowed this package yet');
   });
