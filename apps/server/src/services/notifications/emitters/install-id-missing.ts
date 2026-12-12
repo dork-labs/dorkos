@@ -103,6 +103,7 @@ export const INSTALL_ID_MISSING_ENTRIES: {
  * The notice this start owes the person, or `undefined` when the id is there.
  *
  * @returns The payload to raise as `install.id_missing`.
+ * @internal Exported for testing.
  */
 export function installIdMissingNotice():
   InstallIdMissingPayloads['install.id_missing'] | undefined {
@@ -120,7 +121,11 @@ export function noteAgentIdFoldConflict(folders: readonly string[]): void {
   foldConflict = [...new Set(folders)];
 }
 
-/** Forget a noted conflict. For tests only. */
+/**
+ * Forget a noted conflict. For tests only.
+ *
+ * @internal Exported for testing.
+ */
 export function resetAgentIdFoldConflictForTests(): void {
   foldConflict = undefined;
 }
@@ -129,6 +134,7 @@ export function resetAgentIdFoldConflictForTests(): void {
  * The notice a noted conflict owes the person, or `undefined` when none was.
  *
  * @returns The payload to raise as `install.id_missing`.
+ * @internal Exported for testing.
  */
 export function agentIdFoldConflictNotice():
   InstallIdMissingPayloads['install.id_missing'] | undefined {

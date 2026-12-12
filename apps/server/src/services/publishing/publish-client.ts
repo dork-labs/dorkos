@@ -81,6 +81,8 @@ export function sha256Hex(text: string): string {
 /**
  * The longest wait DorkOS Publish may ask a caller to pass on: an hour, as for
  * a Community's `Retry-After` (`communities/remote/pinned-origin.ts`).
+ *
+ * @internal Exported for testing.
  */
 export const MAX_SERVICE_WAIT_MS = 3_600_000;
 
@@ -92,10 +94,7 @@ export const MAX_SERVICE_WAIT_MS = 3_600_000;
  * @param record - The refusal body.
  * @param header - The `Retry-After` header, when sent.
  */
-export function serviceWaitMs(
-  record: Record<string, unknown>,
-  header: string | null
-): number | undefined {
+function serviceWaitMs(record: Record<string, unknown>, header: string | null): number | undefined {
   const asked =
     typeof record.retryAfterMs === 'number'
       ? record.retryAfterMs

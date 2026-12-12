@@ -24,7 +24,6 @@ import {
 } from './publishing-key-capabilities.js';
 import { publishingDepsOf } from './publishing-deps.js';
 
-export type { PublishingDeps } from './publishing-deps.js';
 export { createPageRecordStore } from './page-records.js';
 export { createPublishingKeyStore } from './publishing-key.js';
 

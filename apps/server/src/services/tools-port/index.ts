@@ -190,7 +190,11 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
   };
 }
 
-/** The port when nothing is wired: no tools, and every call refused. */
+/**
+ * The port when nothing is wired: no tools, and every call refused.
+ *
+ * @internal Exported for testing.
+ */
 export const unwiredToolsPort: ToolsPort<unknown> = {
   list: async () => [],
   call: async () => toolsPortRefusal('tools_unavailable'),

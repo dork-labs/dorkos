@@ -70,16 +70,32 @@ export const USAGE_QUEUE_MAX = 500;
 /** Max events sent in a single batch POST (matches the ingest's batch bound). */
 export const USAGE_BATCH_MAX = 100;
 
-/** Most usage events one install sends per UTC day. */
+/**
+ * Most usage events one install sends per UTC day.
+ *
+ * @internal Exported for testing.
+ */
 export const USAGE_DAILY_CAP = 60;
 
-/** Most `server_restarted` events one install sends per UTC day, on their own allowance. */
+/**
+ * Most `server_restarted` events one install sends per UTC day, on their own allowance.
+ *
+ * @internal Exported for testing.
+ */
 export const SERVER_RESTARTED_DAILY_CAP = 10;
 
-/** Most `telemetry_choice_made` events one install sends per UTC day, on their own allowance. */
+/**
+ * Most `telemetry_choice_made` events one install sends per UTC day, on their own allowance.
+ *
+ * @internal Exported for testing.
+ */
 export const TELEMETRY_CHOICE_DAILY_CAP = 3;
 
-/** Most `agent_turn_completed` events one install sends per UTC day, on their own allowance. */
+/**
+ * Most `agent_turn_completed` events one install sends per UTC day, on their own allowance.
+ *
+ * @internal Exported for testing.
+ */
 export const AGENT_TURN_DAILY_CAP = 100;
 
 /**

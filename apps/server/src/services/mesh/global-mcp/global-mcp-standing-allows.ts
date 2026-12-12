@@ -16,7 +16,7 @@ import { readFolderAllowEntries } from '../../runtimes/claude-code/folder-settin
 import { ruleMayAllow } from '../../runtimes/claude-code/tool-gate/folder-rule-match.js';
 
 /** The settings files a standing yes can live in. Undo reaches only the local one. */
-export type StandingAllowFile = 'settings.json' | 'settings.local.json';
+type StandingAllowFile = 'settings.json' | 'settings.local.json';
 
 /** One agent the reader looks in. */
 export interface StandingAllowAgent {
@@ -126,6 +126,7 @@ export function readServerStandingAllows(
  * @param agents - The registered agents to look in.
  * @param servers - Every global server's name, so a server whose name holds
  *   `__` stays off a shorter server's sheet.
+ * @internal Exported for testing.
  */
 export async function readStandingAllows(
   server: string,

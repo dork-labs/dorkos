@@ -12,7 +12,11 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 
-/** The file's name, under `{dorkHome}/marketplace/`. */
+/**
+ * The file's name, under `{dorkHome}/marketplace/`.
+ *
+ * @internal Exported for testing.
+ */
 export const UPDATE_NOTICES_FILE = 'update-notices.json';
 
 /** One offered update, as the last check found it. */
@@ -54,7 +58,11 @@ const NoticesFileSchema = z.object({
 /** The whole record. */
 export type NoticesFile = z.infer<typeof NoticesFileSchema>;
 
-/** A record with nothing in it, for a first check or an unreadable file. */
+/**
+ * A record with nothing in it, for a first check or an unreadable file.
+ *
+ * @internal Exported for testing.
+ */
 export function emptyNotices(): NoticesFile {
   return { version: 1, updates: [], notified: {}, notifiedSecurity: {}, skipped: {} };
 }

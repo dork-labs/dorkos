@@ -47,12 +47,7 @@ import { monotonicFactory } from 'ulidx';
 import type { TurnMarks } from '../core/turn-power/turn-marks.js';
 import { decodeWorkLinkRef, encodeWorkLinkRef } from './work-link-ref.js';
 
-export {
-  WORK_LINK_RELATIONS,
-  WORK_LINK_SPAN_RELATIONS,
-  type WorkLinkRelation,
-  type WorkLinkSpanRelation,
-} from '@dorkos/db';
+export { WORK_LINK_RELATIONS, WORK_LINK_SPAN_RELATIONS, type WorkLinkRelation } from '@dorkos/db';
 
 /**
  * What may write a `claims` or `released` row (DOR-4972), a closed list: the

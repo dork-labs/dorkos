@@ -23,16 +23,24 @@ import { z } from 'zod';
 import { runProbe, type ProbedTool, type ProbeOutcome } from '../agent-mcp-probe.js';
 import type { McpServerTransport } from '@dorkos/shared/mesh-schemas';
 
-/** How long a tool the server added after its first check reads as new. */
+/**
+ * How long a tool the server added after its first check reads as new.
+ *
+ * @internal Exported for testing.
+ */
 export const NEW_TOOL_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /** The most tools one check keeps; the rest are counted, not kept. */
-export const MAX_CHECKED_TOOLS = 200;
+const MAX_CHECKED_TOOLS = 200;
 
 /** A tool whose name is longer than this is counted, not kept. */
-export const MAX_TOOL_NAME_LENGTH = 128;
+const MAX_TOOL_NAME_LENGTH = 128;
 
-/** A description is cut to this many characters. */
+/**
+ * A description is cut to this many characters.
+ *
+ * @internal Exported for testing.
+ */
 export const MAX_TOOL_DESCRIPTION_LENGTH = 500;
 
 /** One tool as the sheet shows it. */
@@ -75,7 +83,11 @@ const LedgerSchema = z.object({
 });
 type Ledger = z.infer<typeof LedgerSchema>;
 
-/** The file a server's tools are remembered in, under the data directory. */
+/**
+ * The file a server's tools are remembered in, under the data directory.
+ *
+ * @internal Exported for testing.
+ */
 export function toolLedgerPath(dorkHome: string): string {
   return path.join(dorkHome, 'mcp', 'global-server-tools.json');
 }
@@ -161,7 +173,7 @@ export class GlobalMcpToolLedger {
  * @param tools - What the server listed.
  * @returns The kept tools, and how many were left out.
  */
-export function capProbedTools(tools: readonly ProbedTool[]): {
+function capProbedTools(tools: readonly ProbedTool[]): {
   kept: ProbedTool[];
   omitted: number;
 } {
