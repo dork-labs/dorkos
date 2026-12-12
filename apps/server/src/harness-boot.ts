@@ -77,11 +77,8 @@ import {
   turnPort,
   uninstallRunRecord,
 } from './services/runs/index.js';
-import {
-  getComputerTurnPort,
-  requireRecordSink,
-  setComputerTurnPort,
-} from './services/session/turn-port/index.js';
+import { getComputerTurnPort, setComputerTurnPort } from './services/session/turn-port/index.js';
+import { wireRecordPorts } from './startup/records/record-ports.js';
 import { setComputerReads } from './services/core/computer-reads/computer-reads.js';
 import { createComputerTurnPort } from './services/session/turn-port/computer-turn-port.js';
 import { isAgentLaunchCapFull } from './services/session/launch/launch-cap.js';
@@ -254,8 +251,9 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
     withdraw: (runId, why) => turnPort()?.withdraw(runId, why) ?? false,
     waitsOnPerson: (runId) => turnPort()?.waitsOnPerson(runId) ?? false,
   });
-  // Turn code that reports records needs a sink that takes them, before any turn starts (R4).
-  requireRecordSink();
+  // The record writers' ports, then a sink for each kind a producer reports, before any turn
+  // starts (R4), as `core-stores.ts` does in `start()`.
+  wireRecordPorts(db, () => mesh);
   // The registry answers the computer's launch reads (T17c), as in `start()`; without it every
   // read falls back to its most cautious answer and quietly changes room and file evals.
   setComputerTurnPort(

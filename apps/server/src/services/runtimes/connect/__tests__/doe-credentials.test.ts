@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { UserConfigSchema } from '@dorkos/shared/config-schema';
 import type { ConfigReadWrite } from '../persist-provider-credential.js';
 vi.mock('../../../record/audit/audit-trail.js', async (original) => ({
@@ -8,7 +8,16 @@ vi.mock('../../../record/audit/audit-trail.js', async (original) => ({
 }));
 import { recordAudit } from '../../../record/audit/audit-trail.js';
 import { logger } from '../../../../lib/logger.js';
+import { logConfigWrite } from '../../../core/operator/config-write.js';
+import {
+  stopWritingRecords,
+  writeRecordsThrough,
+} from '../../../session/turn-port/__tests__/record-capture.js';
 import { storeDoeCredential } from '../doe-credentials.js';
+
+// Each section written is a `config_write` record; the run record's writers log it as today.
+beforeEach(() => writeRecordsThrough({ configWrite: logConfigWrite }));
+afterEach(() => stopWritingRecords());
 const inference = {
   source: 'api-key' as const,
   provider: 'fixture',

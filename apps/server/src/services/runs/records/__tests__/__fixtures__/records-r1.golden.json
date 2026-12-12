@@ -171,5 +171,64 @@
         "approver": null
       }
     ]
+  },
+  "a Doe key setup’s two config writes, by the computer": {
+    "activity": [],
+    "audit": [
+      {
+        "spaceId": null,
+        "actorId": "system",
+        "actorKind": "system",
+        "actorName": "DorkOS",
+        "actorProgramId": null,
+        "onBehalfOf": null,
+        "credential": null,
+        "source": "{\"surface\":\"system\"}",
+        "sessionId": null,
+        "action": "config.changed",
+        "operation": "modify",
+        "targetType": "config",
+        "targetId": "config.json",
+        "targetName": "Settings",
+        "containerId": null,
+        "outcome": "ok",
+        "error": null,
+        "change": "[{\"after\":\"file:fixture-key\",\"before\":null,\"field\":\"providers.doe-c21baedee95f59a340df596ca9eada5fe6391262dba1092e7eb0909da31785f0\"}]",
+        "reason": null,
+        "links": null,
+        "summary": "Changed settings through the DorkOS API key setup: providers.\"doe-(hidden)…\"",
+        "visibility": "space",
+        "participants": null,
+        "member": null,
+        "approver": null
+      },
+      {
+        "spaceId": null,
+        "actorId": "system",
+        "actorKind": "system",
+        "actorName": "DorkOS",
+        "actorProgramId": null,
+        "onBehalfOf": null,
+        "credential": null,
+        "source": "{\"surface\":\"system\"}",
+        "sessionId": null,
+        "action": "config.changed",
+        "operation": "modify",
+        "targetType": "config",
+        "targetId": "config.json",
+        "targetName": "Settings",
+        "containerId": null,
+        "outcome": "ok",
+        "error": null,
+        "change": "[{\"after\":{\"contextWindow\":8192,\"credentialEndpoint\":\"[redacted]\",\"credentialRef\":\"[redacted]\",\"endpoint\":\"http://127.0.0.1:4444/v1\",\"maxOutputTokens\":100,\"model\":\"fixture\",\"protocol\":\"openai-chat-completions\",\"provider\":\"fixture\",\"source\":\"api-key\"},\"before\":null,\"field\":\"runtimes.doe.inference\"}]",
+        "reason": null,
+        "links": null,
+        "summary": "Changed settings through the DorkOS API key setup: runtimes.doe.inference",
+        "visibility": "space",
+        "participants": null,
+        "member": null,
+        "approver": null
+      }
+    ]
   }
 }
