@@ -1,6 +1,6 @@
 /**
  * The work queue slice of the mock Transport (DOR-3462), and the one spread that
- * brings it, the promises, to-dos, global MCP and programs slices into `createMockTransport`,
+ * brings it, the promises, to-dos, global MCP, programs and published pages slices into `createMockTransport`,
  * so that file stays inside its line limit.
  *
  * @module test-utils/mock-work-queue
@@ -8,6 +8,7 @@
 import { vi } from 'vitest';
 import type { Transport } from '@dorkos/shared/transport';
 import { globalMcpTransportMocks } from './mock-global-mcp.js';
+import { pagesTransportMocks } from './mock-pages.js';
 import { programsTransportMocks } from './mock-programs.js';
 import { todoPromiseTransportMocks } from './mock-todo-promises.js';
 import { todoTransportMocks } from './mock-todos.js';
@@ -52,7 +53,7 @@ function workQueueTransportMocks(): WorkQueueMethods {
   };
 }
 
-/** The promises, to-dos, work queue, global MCP and programs methods, for `createMockTransport` to spread. */
+/** The promises, to-dos, work queue, global MCP, programs and published pages methods, for `createMockTransport` to spread. */
 export function agentWorkTransportMocks() {
   return {
     ...todoPromiseTransportMocks(),
@@ -60,5 +61,6 @@ export function agentWorkTransportMocks() {
     ...workQueueTransportMocks(),
     ...globalMcpTransportMocks(),
     ...programsTransportMocks(),
+    ...pagesTransportMocks(),
   };
 }

@@ -58,6 +58,7 @@ export {
 export {
   SPACES_EXPERIMENT,
   DOCS_EXPERIMENT,
+  PUBLISHED_PAGES_EXPERIMENT,
   isExperimentEnabled,
   readExperimentEnabled,
   readDmViewEnabled,

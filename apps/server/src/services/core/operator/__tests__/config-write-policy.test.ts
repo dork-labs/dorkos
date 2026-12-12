@@ -195,6 +195,8 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       'profile.displayNameSource.agentName',
       'profile.displayNameSource.kind',
       'providers',
+      // Whether the Published pages experiment is on (DOR-5302).
+      'publishedPages.enabled',
       // How much one published page may copy off this machine (DOR-5405).
       'publishing.limits.versionBytes',
       'publishing.limits.versionFiles',

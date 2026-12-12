@@ -1669,6 +1669,20 @@ Click a link while reading to open that doc in the canvas. While editing, Cmd-cl
 
 Links find the `.md` files in the folder your chat works in and every folder inside it, skipping hidden folders and folders such as `node_modules`. In a very large folder, the `[[` list holds only the docs nearest the top: it stops after 2,000 docs, 2,000 folders, or 8 folders deep. A link to a doc past that is still looked for across the whole folder. If even that takes too long, the link says the folder is too big to check, rather than calling the doc missing. When two docs share a name, the one nearest the doc you are writing in wins. Agents can read this setting but cannot change it.
 
+### Published pages experiment
+
+<TypeTable
+  type={{
+    'publishedPages.enabled': {
+      description: 'Show the list of pages you published. Off by default.',
+      type: 'boolean',
+      default: 'false',
+    },
+  }}
+/>
+
+Settings → Advanced → Experiments lists **Published pages**, off by default. Turn it on, and **Published pages** appears in the sidebar. It lists the pages on your DorkOS Publish account. For each page you see its title, its address, who can open it and when it last changed. You can open a page, update it from the same files, or take it down. A page someone else can open can't be updated here yet. Agents can read this setting but cannot change it.
+
 ### Agents setting how a scheduled task runs
 
 <TypeTable

@@ -149,6 +149,8 @@ export interface SidebarState {
   apps: SidebarApps;
   /** The To-dos door, or `null` while to-dos are off and the door is absent. */
   todos: SidebarTodosDoor | null;
+  /** Whether the Published pages door shows: its experiment is on (DOR-5302). Absent is off. */
+  publishedPages?: boolean;
   /** What the operator has open right now, from the router. `null` off-route. */
   activeTarget: SidebarTarget | null;
 }

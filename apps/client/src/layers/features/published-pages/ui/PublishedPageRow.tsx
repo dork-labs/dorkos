@@ -1,0 +1,160 @@
+import { useState, type ReactNode } from 'react';
+import { ExternalLink, MoreHorizontal } from 'lucide-react';
+import { toast } from 'sonner';
+import type { PageRow } from '@dorkos/shared/publishing-schemas';
+import { formatRelativeTime } from '@/layers/shared/lib';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  ExternalLinkAnchor,
+} from '@/layers/shared/ui';
+import { pinnedText, updatedText, versionText, whoCanOpen } from '../lib/page-copy';
+import { useTakeDownPage, useUpdatePage } from '../model/use-published-pages';
+
+/** Phone rows are cards: each action fills its share of the row at a 44px target. */
+const ACTION = 'max-sm:min-h-11 max-sm:flex-1';
+
+/**
+ * A page's address with a break chance after each slash and dot, so a long one
+ * wraps at its parts and is never cut short.
+ *
+ * @param link - The address, as shown.
+ */
+function withBreaks(link: string): ReactNode[] {
+  return link
+    .split(/(?<=[./])/)
+    .flatMap((part, index) => (index === 0 ? [part] : [<wbr key={index} />, part]));
+}
+
+/**
+ * One published page (spec `publish-and-share` §12.2): its title, address, who
+ * can open it, the version shown and when it last changed, with Open, Update
+ * and Take down. On a phone the actions sit under the text.
+ *
+ * Share goes between Open and Update once Security rules on where sharing
+ * happens; nothing stands in its place until then.
+ */
+export function PublishedPageRow({ page }: { page: PageRow }) {
+  const update = useUpdatePage();
+  const takeDown = useTakeDownPage();
+  const [confirming, setConfirming] = useState(false);
+  const changed = new Date(page.lastChangedAt);
+  const changedOk = !Number.isNaN(changed.getTime());
+
+  async function handleUpdate() {
+    const result = await update.run(page);
+    if (result) toast.success(updatedText(result));
+  }
+
+  async function handleTakeDown() {
+    setConfirming(false);
+    if (await takeDown.run(page)) toast.success(`“${page.title}” was taken down.`);
+  }
+
+  const error = update.error ?? takeDown.error;
+  // DorkOS refuses a new version of a page anyone else can open until sharing lands (PS6).
+  const shared = Object.values(page.waysIn).some(Boolean);
+  return (
+    <li className="flex flex-col gap-3 rounded-lg border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0 space-y-0.5">
+        <p className="text-sm font-medium [overflow-wrap:anywhere]">{page.title}</p>
+        <p className="text-muted-foreground font-mono text-xs [overflow-wrap:break-word]">
+          {withBreaks(page.link)}
+        </p>
+        <p className="text-muted-foreground text-xs">
+          {whoCanOpen(page.waysIn)}
+          {/* A pinned page names its version in its own line below, so not twice. */}
+          {page.pinnedVersion === null && ` · ${versionText(page)}`}
+          {changedOk && (
+            <>
+              {' · '}
+              <time dateTime={page.lastChangedAt} title={changed.toLocaleString()}>
+                Updated{' '}
+                {formatRelativeTime(page.lastChangedAt).replace(/^(Just now|Yesterday)/, (word) =>
+                  word.toLowerCase()
+                )}
+              </time>
+            </>
+          )}
+        </p>
+        {shared && (
+          <p className="text-muted-foreground text-xs">Shared pages can’t be updated here yet.</p>
+        )}
+        {page.pinnedVersion !== null && (
+          <p className="text-muted-foreground text-xs">{pinnedText(page.shownVersion)}</p>
+        )}
+        {/* Amber, not red: none of these refusals is the person's doing. */}
+        {error && (
+          <p className="text-status-warning-fg text-xs" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <div className="flex items-center gap-2 sm:shrink-0">
+        <Button asChild variant="ghost" size="sm" className={ACTION}>
+          <ExternalLinkAnchor href={page.link} aria-label={`Open ${page.title}`}>
+            <ExternalLink className="size-(--size-icon-xs)" />
+            Open
+          </ExternalLinkAnchor>
+        </Button>
+        {!shared && (
+          <Button
+            variant="outline"
+            size="sm"
+            className={ACTION}
+            disabled={update.isPending || takeDown.isPending}
+            onClick={() => void handleUpdate()}
+            aria-label={`Update ${page.title}`}
+          >
+            {update.isPending ? 'Updating…' : 'Update'}
+          </Button>
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="max-sm:min-h-11 max-sm:min-w-11"
+              disabled={takeDown.isPending}
+              aria-label={`More for ${page.title}`}
+            >
+              <MoreHorizontal className="size-(--size-icon-sm)" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
+              {takeDown.isPending ? 'Taking down…' : 'Take down'}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Take down “{page.title}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Its link stops working and its files are deleted.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => void handleTakeDown()}>
+              Take down
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </li>
+  );
+}

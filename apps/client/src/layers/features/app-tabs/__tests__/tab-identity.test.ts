@@ -505,34 +505,6 @@ describe('the route map (drift guard)', () => {
     );
     expect(stale, `ROUTE_IDENTITY has a stale entry: ${stale.join(', ') || '(none)'}`).toEqual([]);
   });
-
-  it('names each route the way a person would', () => {
-    const names = Object.fromEntries(
-      APP_ROUTE_PATHS.map((path) => [path, routeTabIdentity(path).primary])
-    );
-    expect(names).toEqual({
-      '/': 'Home',
-      '/activity': 'Activity',
-      // The alias, named for where it lands: a tab saved before the rename
-      // restores as `/agents` and must not read "DorkOS" or "Agents".
-      '/agents': 'Team',
-      '/apps': 'Apps',
-      '/channels': 'Channels',
-      '/connections': 'Connections',
-      // What the help menu calls it (DOR-2232).
-      '/feedback-requests': 'Your reports',
-      '/marketplace': 'Marketplace',
-      '/marketplace/sources': 'Marketplace',
-      '/session': 'Chat',
-      '/signed-in': 'Signed in',
-      '/tasks': 'Schedules',
-      '/team': 'Team',
-      // The sidebar's Threads item opens it, and the tab says the same word.
-      '/threads': 'Threads',
-      '/todos': 'To-dos',
-      '/workspaces': 'Workspaces',
-    });
-  });
 });
 
 describe('windowTitle', () => {

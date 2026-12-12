@@ -17,4 +17,5 @@ export const appRoutes = {
   threads: () => linkOptions({ to: '/threads' }),
   apps: () => linkOptions({ to: '/apps' }),
   todos: () => linkOptions({ to: '/todos' }),
+  publishedPages: () => linkOptions({ to: '/published-pages' }),
 };
