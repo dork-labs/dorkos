@@ -3,6 +3,8 @@ import type { JsonValue, ModelMessage } from './contracts.js';
 /**
  * The words a cut tool call's stand-in result carries. They match what the Claude Code CLI writes
  * for a call a restart cut (`turns-survive-restarts` §7.6), so the agent checks before re-running.
+ *
+ * @internal Exported for testing.
  */
 export const INTERRUPTED_TOOL_RESULT_TEXT =
   "[Tool call interrupted: the session ended before this call's result was recorded, so its outcome is unknown. Check whether it took effect before relying on it or running it again.]";

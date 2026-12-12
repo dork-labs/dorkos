@@ -946,7 +946,6 @@
     "@asteasolutions/zod-to-openapi": "9.1.0",
     "@dork-labs/cloud-api": "workspace:*",
     "@dork-labs/connector-providers": "workspace:*",
-    "ajv": "^8.20.0",
     "semver": "^7.8.5",
     "tldts": "7.0.28",
     "zod": "^4.6.6"
@@ -959,6 +958,7 @@
     "@types/node": "^24",
     "@types/semver": "^7.8.0",
     "@vitest/coverage-v8": "^4.1.11",
+    "ajv": "^8.20.0",
     "vitest": "^4.1.11"
   }
 }

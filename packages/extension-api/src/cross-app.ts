@@ -35,7 +35,7 @@ export const APP_ROUTE_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as co
 export type AppRouteMethod = (typeof APP_ROUTE_METHODS)[number];
 
 /** The most apps one app may call. */
-export const MAX_CALLED_APPS = 20;
+const MAX_CALLED_APPS = 20;
 
 /**
  * A route pattern: `/` then segments, each a literal (`items`, `q3.v2`) or a
@@ -71,7 +71,7 @@ const MethodsSchema = z
   .refine((methods) => new Set(methods).size === methods.length, 'List each method once');
 
 /** One route a target lets other apps call. */
-export const AppExportRouteSchema = z
+const AppExportRouteSchema = z
   .object({
     /** The route, e.g. `/briefs` or `/briefs/:id`. */
     path: RoutePatternSchema,
@@ -86,7 +86,7 @@ export const AppExportRouteSchema = z
  * A route only the target's own screens may call: a path, for every method
  * there, or a path and the methods it covers.
  */
-export const PersonOnlyRuleSchema = z.union([
+const PersonOnlyRuleSchema = z.union([
   RoutePatternSchema,
   z
     .object({
@@ -116,7 +116,7 @@ export const ExtensionExportsSchema = z
  * One app this one uses: its exact id, to call its exported routes, or
  * `{ id, navigate: true }` to also open its pages.
  */
-export const CalledAppEntrySchema = z.union([
+const CalledAppEntrySchema = z.union([
   AppIdSchema,
   z
     .object({
@@ -229,7 +229,7 @@ export function routeMatches(pattern: string, path: string): boolean {
 }
 
 /** Whether two route patterns can match the same path. */
-export function routesOverlap(a: string, b: string): boolean {
+function routesOverlap(a: string, b: string): boolean {
   const left = segmentsOf(a);
   const right = segmentsOf(b);
   if (left.length !== right.length) return false;

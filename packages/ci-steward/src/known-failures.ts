@@ -76,7 +76,7 @@ import {
 } from './known-list.ts';
 import { testId, type Runner } from './test-id.ts';
 
-export { readKnownList, type KnownEntry, type KnownList } from './known-list.ts';
+export type { KnownList } from './known-list.ts';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);

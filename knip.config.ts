@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { KnipConfig } from 'knip';
+import type { KnipConfig, WorkspaceProjectConfig } from 'knip';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 
@@ -44,6 +44,34 @@ function scriptsRunDirectly(): string[] {
   return [...named].sort().map((path) => `${path}!`);
 }
 
+/** Knip's default entries, kept by a package that adds its own (`entry` replaces them). */
+const DEFAULT_ENTRY = [
+  '{index,cli,main}.{js,mjs,cjs,jsx,ts,tsx,mts,cts}!',
+  'src/{index,cli,main}.{js,mjs,cjs,jsx,ts,tsx,mts,cts}!',
+];
+
+/** Production source: test helpers and fixtures under `__tests__/` are not production code. */
+const PRODUCTION_PROJECT = ['**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}!', '!**/__tests__/**!'];
+
+/**
+ * One workspace entry per `packages/*` package, each measuring {@link PRODUCTION_PROJECT}
+ * the way the root workspace does. Knip uses only the most specific matching key, so a
+ * package's own settings in `own` are merged here rather than written beside it.
+ */
+function packageWorkspaces(
+  own: Record<string, WorkspaceProjectConfig>
+): Record<string, WorkspaceProjectConfig> {
+  const names = readdirSync(join(ROOT, 'packages')).filter((name) =>
+    existsSync(join(ROOT, 'packages', name, 'package.json'))
+  );
+  for (const key of Object.keys(own)) {
+    if (!names.includes(key)) throw new Error(`knip.config.ts: no package at packages/${key}`);
+  }
+  return Object.fromEntries(
+    names.map((name) => [`packages/${name}`, { project: PRODUCTION_PROJECT, ...own[name] }])
+  );
+}
+
 /**
  * Knip configuration for the DorkOS Turborepo.
  *
@@ -81,6 +109,12 @@ const config: KnipConfig = {
   // External system commands: GitHub CLI for templates; Linux's desktop URL opener.
   ignoreBinaries: ['gh', 'xdg-open'],
 
+  ignoreIssues: {
+    // openapi-typescript always emits the unused `webhooks` and `$defs` aliases, and
+    // `pnpm api-client:generate` rewrites the file, so its type findings are ignored file-wide.
+    'packages/api-client/src/generated/openapi.ts': ['types'],
+  },
+
   workspaces: {
     '.': {
       // Entries need `!`: the ratchet runs `knip --production`, which ignores the others.
@@ -113,8 +147,7 @@ const config: KnipConfig = {
         // records a run of qualify-app-runtime.ts).
         'scripts/agent-computer/{qualify,qualify-app-runtime}.ts!',
       ],
-      // Test helpers and fixtures under __tests__ are not production code.
-      project: ['**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}!', '!**/__tests__/**!'],
+      project: PRODUCTION_PROJECT,
       // Production mode skips devDependencies, but these CI scripts run with them installed:
       // .github/scripts/coverage-unique/run-chunk.mjs starts the root devDependency vitest.
       ignoreBinaries: ['vitest'],
@@ -259,50 +292,103 @@ const config: KnipConfig = {
         'zod', // The space build compiles the server's request validators.
       ],
     },
-    'packages/a2a-gateway': {
-      ignoreDependencies: [
-        '@dorkos/mesh', // Executor tests import AgentRegistryEntry from Mesh.
-      ],
-    },
-    'packages/doe': {
-      ignoreDependencies: [
-        'typebox', // boundary.test.ts pins the audited schema runtime shared by the Pi packages.
-      ],
-    },
-    'packages/cli': {
-      // Bundled into the CLI through `@dorkos/server` (esbuild), or required by
-      // the bundled server at runtime; the CLI's own source never imports these
-      // directly, so static analysis cannot see the usage.
-      ignoreDependencies: [
-        // Build-graph edges, not imports: scripts/build.ts copies the client's
-        // dist and esbuild-inlines the server's source, so turbo must build
-        // both (and their transitive deps) before the CLI (DOR-190).
-        '@dorkos/client',
-        '@dorkos/server',
-        '@anthropic-ai/claude-agent-sdk',
-        '@anthropic-ai/sdk',
-        '@asteasolutions/zod-to-openapi',
-        '@composio/core', // scripts/build.ts server-bundle external.
-        '@modelcontextprotocol/sdk',
-        '@ngrok/ngrok',
-        '@openai/codex', // The bundled server resolves the CLI package and its native binary.
-        '@openai/codex-sdk', // scripts/build.ts server-bundle external.
-        '@opencode-ai/sdk', // scripts/build.ts server-bundle external.
-        'conf',
-        'express',
-        // Read from disk by the extension compiler, which bundles DorkOS's own
-        // copy into every extension's server half (`server-bundle/host-hono.ts`).
-        'hono',
-        'node-pty', // scripts/build.ts external for the native terminal addon.
-        'playwright-core', // scripts/build.ts external for browser installation and runtime assets.
-        'uuid',
-      ],
-      // No `ignoreUnresolved: [/^\.\.\/server\//]` any more. The CLI still
-      // reaches the server by a dist-layout relative path, but those specifiers
-      // now resolve on disk against the declaration mirror in
-      // `packages/cli/server/` (added so tsc can check them), so knip finds
-      // them the same way tsc does.
-    },
+    ...packageWorkspaces({
+      'a2a-gateway': {
+        ignoreDependencies: [
+          '@dorkos/mesh', // Executor tests import AgentRegistryEntry from Mesh.
+        ],
+      },
+      'api-client': {
+        entry: [
+          ...DEFAULT_ENTRY,
+          'scripts/generate.ts!', // The root `api-client:generate` package script.
+        ],
+      },
+      doe: {
+        ignoreDependencies: [
+          'typebox', // boundary.test.ts pins the audited schema runtime shared by the Pi packages.
+        ],
+      },
+      evals: {
+        entry: [
+          ...DEFAULT_ENTRY,
+          'bin/evals.ts!', // The `evals` and `sweep` package scripts.
+          // selected-docker-guardian.ts forks it by URL, so no import names it.
+          'src/runner/isolation/selected-docker-guardian-worker.ts!',
+        ],
+      },
+      'operating-skills': {
+        // Run by hand when the vendored App Builder Pack moves (its header).
+        entry: [...DEFAULT_ENTRY, 'scripts/sync-app-builder-pack.ts!'],
+        // That script formats its output with the root devDependency, in a dev checkout.
+        ignoreBinaries: ['prettier'],
+      },
+      'test-utils': {
+        entry: [
+          ...DEFAULT_ENTRY,
+          // The native Windows custody suite. windows-custody-witness.yml runs
+          // `node --test tests/*.test.mjs`; .github/scripts/windows-custody-witness.mjs and
+          // windows-ordinary-smoke-witness.mjs start the rest by path, and
+          // run-windows-witnesses.mjs starts the two in witness-reporter.mjs's `witnessFiles`.
+          'native/windows-run-custody/tests/*.test.mjs!',
+          'native/windows-run-custody/tests/{guardian-launcher-witness,ordinary-smoke-witness,owner-attempt-witness,prepare-arm64-witness-companion,prepare-ordinary-smoke-fixture,run-windows-witnesses,standalone-harness-witness}.mjs!',
+          'native/windows-run-custody/inbox/inbox-witness.mjs!',
+        ],
+      },
+      cli: {
+        entry: [
+          ...DEFAULT_ENTRY,
+          // Package scripts: build (and prepublishOnly), test:community-package,
+          // test:community-live, pack:community-live, replay:community-contract.
+          'scripts/{build,test-community-deploy-package,test-community-deploy-live,pack-community-live-tarball,community-deploy-contract-replay}.ts!',
+          // Root package scripts: doctor:dev, publish:cli and release:cli:prepare, release:dispatch,
+          // release:tag, publish:cloud-api and publish:connector-providers.
+          'scripts/{doctor-dev,release-cli}.ts!',
+          'scripts/release-gate/{release-dispatch,release-tag,publish-package}.ts!',
+          // Workflows: desktop-release.yml, browser-native-release-artifact.yml, release-publish.yml,
+          // windows-custody-witness.yml; check-picks.ts through scripts/ci/release-branch-contents.sh.
+          'scripts/{build-stamp,browser-native-artifact}.ts!',
+          'scripts/release-branch/{check-picks,proof,publish-gate}.ts!',
+          'scripts/release-gate/windows-owner-artifact.mjs!',
+          // apps/desktop/scripts/build-guard-child.ts bundles it with esbuild.
+          'src/desktop/terminal-command-main.ts!',
+        ],
+        // community-deploy-contract-replay.ts drives the operator's own signed-in flyctl.
+        ignoreBinaries: ['fly'],
+        // Bundled into the CLI through `@dorkos/server` (esbuild), or required by
+        // the bundled server at runtime; the CLI's own source never imports these
+        // directly, so static analysis cannot see the usage.
+        ignoreDependencies: [
+          // Build-graph edges, not imports: scripts/build.ts copies the client's
+          // dist and esbuild-inlines the server's source, so turbo must build
+          // both (and their transitive deps) before the CLI (DOR-190).
+          '@dorkos/client',
+          '@dorkos/server',
+          '@anthropic-ai/claude-agent-sdk',
+          '@anthropic-ai/sdk',
+          '@asteasolutions/zod-to-openapi',
+          '@composio/core', // scripts/build.ts server-bundle external.
+          '@modelcontextprotocol/sdk',
+          '@ngrok/ngrok',
+          '@openai/codex', // The bundled server resolves the CLI package and its native binary.
+          '@openai/codex-sdk', // scripts/build.ts server-bundle external.
+          '@opencode-ai/sdk', // scripts/build.ts server-bundle external.
+          'conf',
+          'express',
+          // Read from disk by the extension compiler, which bundles DorkOS's own
+          // copy into every extension's server half (`server-bundle/host-hono.ts`).
+          'hono',
+          'node-pty', // scripts/build.ts external for the native terminal addon.
+          'playwright-core', // scripts/build.ts external for browser installation and runtime assets.
+          'uuid',
+        ],
+        // No `ignoreUnresolved: [/^\.\.\/server\//]` any more. The CLI still
+        // reaches the server by a dist-layout relative path, but those specifiers
+        // now resolve on disk against the declaration mirror in
+        // `packages/cli/server/` (added so tsc can check them), so knip finds
+        // them the same way tsc does.
+      },
+    }),
   },
 };
 

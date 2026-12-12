@@ -16,12 +16,18 @@ import { CommunityLiveGateCleanupError } from './community-deploy-live-cleanup.j
 import { CommunityLiveGateNotArmedError } from './community-deploy-live-config.js';
 import { CommunityLiveHeldPhaseError } from './community-deploy-live-hold.js';
 
-/** Step a failure after cleanup is reported as. */
+/**
+ * Step a failure after cleanup is reported as.
+ *
+ * @internal Exported for testing.
+ */
 export const AFTER_CLEANUP_STEP = 'after-cleanup';
 
 /**
  * What a failure after cleanup did and did not leave behind. Cleanup deletes the bucket but never
  * its Tigris access key (DOR-2646); the gate prints the steps to delete that key before this.
+ *
+ * @internal Exported for testing.
  */
 export const CLEANED_UP_DETAIL =
   "cleanup finished, apart from the bucket's Tigris access key (see the steps above); a later step failed";
@@ -69,13 +75,10 @@ export function describeLauncherStop(journal: unknown): string | null {
  * DOR-2653, `Community setup failed:` before it. Drop the old one only once no version the gate may
  * still run prints it.
  */
-export const LAUNCHER_FAILURE_PREFIXES = [
-  'Space setup failed:',
-  'Community setup failed:',
-] as const;
+const LAUNCHER_FAILURE_PREFIXES = ['Space setup failed:', 'Community setup failed:'] as const;
 
 /** Added only when the run has no launch journal, so the stop cannot have created anything. */
-export const NO_LAUNCH_RECORD_SUFFIX = ' before writing a launch record';
+const NO_LAUNCH_RECORD_SUFFIX = ' before writing a launch record';
 
 /**
  * Say which error the launcher exited with, from its own terminal output. This is what explains a

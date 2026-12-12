@@ -20,6 +20,3 @@ export const RelayCancelFrameSchema = z.strictObject({
   type: z.literal('cancel'),
   id: RelayRequestIdSchema,
 });
-
-/** See {@link RelayCancelFrameSchema}. */
-export type RelayCancelFrame = z.infer<typeof RelayCancelFrameSchema>;

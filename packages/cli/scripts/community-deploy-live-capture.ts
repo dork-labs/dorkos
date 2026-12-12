@@ -33,7 +33,7 @@ export class CommunityLiveGateError extends Error {
 }
 
 /** Shape a clipboard value must have to be a bootstrap secret. */
-export const BOOTSTRAP_SECRET_PATTERN = /^[A-Za-z0-9_-]{32,}$/u;
+const BOOTSTRAP_SECRET_PATTERN = /^[A-Za-z0-9_-]{32,}$/u;
 
 /**
  * Values the published launcher copies that are not the bootstrap secret, and must still succeed.
@@ -44,7 +44,7 @@ export const BOOTSTRAP_SECRET_PATTERN = /^[A-Za-z0-9_-]{32,}$/u;
  * instead of letting the gate wait on a secret that was dropped. If a future launcher changes its
  * test text, that failure lands at the capability check, before anything is created.
  */
-export const CLIPBOARD_SHIM_PASSTHROUGH = ['', 'DorkOS clipboard capability check'] as const;
+const CLIPBOARD_SHIM_PASSTHROUGH = ['', 'DorkOS clipboard capability check'] as const;
 
 /**
  * Write an executable `pbcopy` stand-in that forwards a bootstrap secret to `socketPath`.

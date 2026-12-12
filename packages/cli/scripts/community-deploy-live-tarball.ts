@@ -35,10 +35,10 @@ export const CommunityLiveTarballProvenanceSchema = z
   .strict();
 
 /** The sidecar's contents. */
-export type CommunityLiveTarballProvenance = z.infer<typeof CommunityLiveTarballProvenanceSchema>;
+type CommunityLiveTarballProvenance = z.infer<typeof CommunityLiveTarballProvenanceSchema>;
 
 /** The receipt's `source` block for a run from an unreleased tarball. */
-export interface CommunityLiveTarballReceipt {
+interface CommunityLiveTarballReceipt {
   kind: 'tarball';
   /** Always false: this run did not test a published release. */
   released: false;
@@ -292,6 +292,7 @@ function releaseCheckInputs(git: (args: string[]) => string, ref: string): Map<s
  * @param tag - The release tag, `v<version>`.
  * @returns The changed paths, sorted; empty when nothing the check reads changed.
  * @throws When the tag is not in this checkout.
+ * @internal Exported for testing.
  */
 export function changedCommunityMigrations(git: (args: string[]) => string, tag: string): string[] {
   try {
