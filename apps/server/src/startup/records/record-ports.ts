@@ -60,6 +60,8 @@ export function chatAgentOf(db: Db, chatId: string): 'agent' | 'none' | 'unknown
  * @param call - The call, with the checked agent's home when it has one.
  * @param outcome - How it came out.
  * @param error - What went wrong, when it failed.
+ * @public C13's tool-call record writer (specs/computer-side-starts-alone/02-specification.md
+ *   §5.5, DOR-5152). {@link wireRecordPorts} wires it here; its own test imports it.
  */
 export const writeRuntimeToolCall: NonNullable<RecordPorts['toolCall']> = (
   { agentPath, ...call },
