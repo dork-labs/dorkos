@@ -91,6 +91,19 @@
       "reason": "The DorkOS installs connected to a space stay revoked after a suspension: the same approved-connection entity the space's pairing page grants, not network health."
     },
     {
+      "path": "apps/site/src/app/(public)/cloud/privacy/page.tsx",
+      "terms": [
+        "community",
+        "communities",
+        "connection",
+        "conversation",
+        "provider",
+        "session",
+        "sessions"
+      ],
+      "reason": "The DorkOS Cloud privacy notice, published as approved. Each word names a record the service keeps, in the notice's plain-English terms: hosted communities, managed connections and an encrypted connection, the AI provider and a sign-in provider, sign-in sessions and a session's access key, and the conversation fingerprint. Rewording a privacy promise needs the operator's approval."
+    },
+    {
       "path": "apps/site/src/app/(public)/cloud/terms/page.tsx",
       "terms": ["community", "communities", "connection"],
       "reason": "The approved DorkOS Cloud terms, published word for word (DOR-2556). 'Hosted communities' and 'the hosting terms for DorkOS communities' are the approved legal wording, and 'in connection with' is a legal idiom, not a Connections noun. Rewording needs the operator's approval."

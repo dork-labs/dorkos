@@ -62,6 +62,10 @@ export default function CloudTermsPage() {
             <Link href="/terms" className={LINK}>
               Terms of Service
             </Link>
+            . What we keep about you, and why, is in the{' '}
+            <Link href="/cloud/privacy" className={LINK}>
+              privacy notice for DorkOS Cloud
+            </Link>
             .
           </p>
         </header>
