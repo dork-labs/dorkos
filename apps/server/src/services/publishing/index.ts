@@ -18,6 +18,11 @@ import {
   pageUpdateCapability,
 } from './page-write-capabilities.js';
 import {
+  pageNewPasswordCapability,
+  pageSharePasswordCapability,
+  pageUnshareCapability,
+} from './page-share-capabilities.js';
+import {
   publishingClearKeyCapability,
   publishingKeyStatusCapability,
   publishingSetKeyCapability,
@@ -38,6 +43,9 @@ export const pageDomain: CapabilityDomain = {
     pageListCapability,
     pageGetCapability,
     pageTakeDownCapability,
+    pageSharePasswordCapability,
+    pageNewPasswordCapability,
+    pageUnshareCapability,
   ],
 };
 

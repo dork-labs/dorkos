@@ -3,14 +3,15 @@
  * `publish-and-share` §12.2): the person's pages on DorkOS Publish, on
  * `/api/pages`, for the Published pages screen.
  *
- * Only reading, updating from the page's own source, and taking down. Who can
- * open a page is not changed here.
+ * Reading, updating from the page's own source, taking down, and sharing by
+ * password: on, a new one, and off. A new password comes back to a person once.
  *
  * @module shared/transport-pages
  */
 import type {
   PageListPage,
   PagePreview,
+  PageShareOutput,
   PageUpdateInput,
   PageUpdateOutput,
 } from './publishing-schemas.js';
@@ -45,4 +46,25 @@ export interface PagesTransport {
    * @param pageId - The page.
    */
   takeDownPage(pageId: string): Promise<void>;
+
+  /**
+   * Turn on a password for a page; the answer carries it, once.
+   *
+   * @param pageId - The page.
+   */
+  sharePagePassword(pageId: string): Promise<PageShareOutput>;
+
+  /**
+   * Give a shared page a new password; the old one stops working.
+   *
+   * @param pageId - The page.
+   */
+  newPagePassword(pageId: string): Promise<PageShareOutput>;
+
+  /**
+   * Stop sharing a page: only its owner can open it again.
+   *
+   * @param pageId - The page.
+   */
+  unsharePage(pageId: string): Promise<PageShareOutput>;
 }

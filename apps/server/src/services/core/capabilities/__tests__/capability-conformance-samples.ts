@@ -136,6 +136,9 @@ export function conformanceSampleInputs(
       },
     },
     'page.take_down': { pageId: 'conformance-page' },
+    'page.share_password': { pageId: 'conformance-page' },
+    'page.new_password': { pageId: 'conformance-page' },
+    'page.unshare': { pageId: 'conformance-page' },
     'page.publish': {
       source: { kind: 'web_files', path: 'conformance' },
       expectDigest: 'a'.repeat(64),
