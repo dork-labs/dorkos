@@ -27,7 +27,7 @@
  * `config-patch` (config snapshot/merge), `update-checker` (npm fetch), and the
  * filesystem boundary — are mocked so the `invoke` assertions touch no real
  * `~/.dork` and hit no network. The MCP tool-name fixtures come from the REAL
- * adapters (`registerClaudeCapabilityTools` for in-session; `registerCapabilitiesAsMcpTools`
+ * adapters (`inSessionCapabilityTools` for in-session; `registerCapabilitiesAsMcpTools`
  * onto a real `McpServer` for external), so a bug in either adapter is caught.
  *
  * @vitest-environment node
@@ -134,6 +134,8 @@ const { registerCapabilitiesAsMcpTools } =
 const { readOnlyMcpToolNamesOf } = await import('../../external-mcp/tool-security.js');
 const { createDorkLinkLookups } = await import('../../links/link-lookups.js');
 const { callerViewer } = await import('../../../rooms/service/room-caller-author.js');
+// `instructions.read` renders Claude Code's prompt blocks, which read the agent facts boot wires.
+import '../../agent-identity/__tests__/wire-test-facts.js';
 import type { CapabilityDeps } from '../capability-definition.js';
 import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mcp-tools.js';
 import { AgentRegistry } from '@dorkos/mesh';

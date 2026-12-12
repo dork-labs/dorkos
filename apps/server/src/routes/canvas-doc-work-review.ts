@@ -49,7 +49,11 @@ import { workRefusal } from '../services/canvas/doc-channel/doors/doc-refusals.j
 
 const IdSchema = z.string().min(1).max(200);
 
-/** What a held device reads when it asks to run document work again. */
+/**
+ * What a held device reads when it asks to run document work again.
+ *
+ * @internal Exported for testing.
+ */
 export const HELD_DEVICE_REPLAY =
   'Run this work again at this computer, or from a device allowed to run agents.';
 

@@ -71,7 +71,7 @@ const SHELL_PERMISSION = 'bash';
  *
  * @param sessionId - The DorkOS session.
  */
-export const openCodeShareKey = (sessionId: string): string => `opencode:${sessionId}:main`;
+const openCodeShareKey = (sessionId: string): string => `opencode:${sessionId}:main`;
 
 /**
  * Each running heavy `bash` call's share of its chat's slot, by DorkOS session and tool call id.
@@ -126,7 +126,7 @@ export class HeavyShellSlots {
 }
 
 /** What a held ask reads of its turn. */
-export interface HeldShellTurn {
+interface HeldShellTurn {
   /** The DorkOS session. */
   readonly sessionId: string;
   /** The turn's own OpenCode session: a call asked anywhere else is a helper's. */

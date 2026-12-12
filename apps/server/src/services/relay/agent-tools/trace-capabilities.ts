@@ -42,8 +42,6 @@ import {
   traceToolHandlers,
 } from './trace-tools.js';
 
-export { TRACE_TOOL_NAMES };
-
 const [GET_TRACE, GET_METRICS] = TRACE_TOOL_NAMES;
 
 /** What a call answers when the registry was composed without the tool deps. */

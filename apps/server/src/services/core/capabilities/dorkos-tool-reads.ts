@@ -28,8 +28,14 @@
 import { PERSONAL_MARKETPLACE_NAME } from '../../marketplace-mcp/personal-marketplace.js';
 import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
+import { COMPUTER_READS } from './declarations/computer-reads.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
+import { MESH_READS } from './declarations/mesh-reads.js';
 import { PAGE_READS } from './declarations/page-reads.js';
+import { PERSON_READS } from './declarations/person-reads.js';
+import { PERSON_TOOL_READS } from './declarations/person-tool-reads.js';
+import { SYSTEM_READS } from './declarations/system-reads.js';
+import { TEMPLATE_READS } from './declarations/template-reads.js';
 import { anySecuritySummary } from './declarations/security-summary-reads.js';
 
 /**
@@ -252,9 +258,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
     (returned as { outcome?: unknown } | null)?.outcome === 'fetch-failed',
   mesh_list: anyFromPackage('agents'),
   mesh_inspect: anyFromPackage('agent'),
-  // The registry's doors on `/api/mesh/*` (DOR-4978): an agent a package brought marks, as
-  // `mesh_list` does.
-  'mesh.list_agents': anyFromPackage('agents'),
   list_extensions: anyFromPackage('extensions'),
   // The mini app lists on `/api/extensions` (DOR-4978): one a plugin brought marks, as
   // `list_extensions` does, and every waiting set is a plugin's.
@@ -314,6 +317,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The owner's connector doors: agents are refused every one (`declarations/connector-door-reads.ts`).
   ...CONNECTOR_OWNER_DOOR_READS,
   ...PAGE_READS,
+  ...PERSON_READS,
+  ...MESH_READS,
+  ...PERSON_TOOL_READS,
+  ...TEMPLATE_READS,
   // The person's extension doors (DOR-4978): agents are refused; extension records only.
   'extensions.dismiss_approval': 'local',
   'extensions.remove': 'local',
@@ -358,13 +365,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workbench.check_port': 'local',
   // Closing a terminal (DOR-4978): it answers nothing.
   'terminal.close': 'local',
-  // The person's profile writes and read cursors (DOR-4978): an agent is refused each; each
-  // answers a name the person typed, nothing, or a read position.
-  'profile.update': 'local',
-  'profile.remove_photo': 'local',
-  'profile.link_identity': 'local',
-  'profile.unlink_identity': 'local',
-  'read-cursors.advance': 'local',
   // A canvas document's reads (DOR-5595): its channel holds the events its page sent, and a
   // page may be any site, so it is outside text; a receipt, the routes, the waiting work and the
   // save evidence are ids, statuses and labels DorkOS or the team wrote.
@@ -504,6 +504,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runs.account_waits': 'local',
   // Clearing the turn usage ledger answers a row count: no words.
   'runs.clear_turn_usage': 'local',
+  // Usage totals: numbers, ids, model ids and the names of agents the space knows.
+  'runs.turn_usage': 'local',
   // The computer record: names a person set and ids the home minted (W5).
   'space-computers.list': 'local',
   'space-computers.get': 'local',
@@ -538,18 +540,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.runtime_move_targets': 'local',
   'sessions.continue_on_runtime': 'local',
   'sessions.links': 'local',
-  // The rest of the registry's doors: ids, health, counts, folders and a person's changes.
-  'mesh.status': 'local',
-  'mesh.topology': 'local',
-  'mesh.list_denied': 'local',
-  'mesh.register_agent': 'local',
-  'mesh.remove_agent': 'local',
-  'mesh.delete_agent_data': 'local',
-  'mesh.deny_folder': 'local',
-  'mesh.clear_denial': 'local',
-  'mesh.set_access_rule': 'local',
-  // Folder names, workspaces and the template catalog: what is on this
-  // computer, written by the team.
+  // Folder names and workspaces: what is on this computer, written by the team.
   'directory.browse': 'local',
   'directory.default': 'local',
   'directory.create': 'local',
@@ -559,27 +550,17 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'diff.pending': 'local',
   'diff.revert': 'local',
   'workspaces.list': 'local',
+  // One workspace, by its id or a path inside it (DOR-4978): what DorkOS recorded making it.
+  'workspaces.get': 'local',
+  'workspaces.lookup': 'local',
   'workspaces.scan': 'local',
   'workspaces.pin': 'local',
   // A workspace's dev ports (DOR-4978): numbers DorkOS gave it.
   'workspaces.read_ports': 'local',
   // The default agent (DOR-4978): the name the caller sent.
   'config.set_default_agent': 'local',
-  // The file browser (DOR-4978): a file's text can come from anywhere.
-  'files.read_text': 'outside',
   // A project's agent-file status (DOR-4978): file, skill and package names from its folder.
   'harness.status': 'outside',
-  'files.save': 'local',
-  'files.create': 'local',
-  'files.delete': 'local',
-  'files.rename': 'local',
-  'files.reveal': 'local',
-  // The file lists (DOR-4978): names are labels, as folder names are.
-  'files.list': 'local',
-  'files.list_tree': 'local',
-  'templates.list': 'local',
-  // The installed Shapes on `/api/shapes` (DOR-4978): names and flags of what the team installed.
-  'shapes.list': 'local',
   ping: 'local',
   get_server_info: 'local',
   get_session_count: 'local',
@@ -610,9 +591,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'models.get': 'local',
   'commands.list': 'outside',
   'subagents.list': 'outside',
-  // The project list and the team roster (DOR-4978): names and statuses on this install.
+  // The project list (DOR-4978): names and statuses on this install.
   'projects.list': 'local',
-  'team.list': 'local',
   // The app's runtime setup reads (DOR-4978): settings, labels, folder names, key hints.
   'runtimes.account_usage': 'local',
   'runtimes.found_accounts': 'local',
@@ -620,16 +600,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.key_status': 'local',
   'runtimes.opencode_key_setup': 'local',
   'runtimes.doe_model_setup': 'local',
-  // This computer's own reads (DOR-4978): counts, statuses and settings DorkOS wrote. The
-  // OpenRouter sign-in's error is one of DorkOS's own sentences, never OpenRouter's words.
-  'runtimes.openrouter_sign_in_status': 'local',
-  'debug.auto_mode_stops': 'local',
-  'debug.chat_spine': 'local',
-  'system.requirements': 'local',
-  'system.memory': 'local',
-  'system.shell_check': 'local',
-  'keep-awake.status': 'local',
-  'git.status': 'local',
+  ...COMPUTER_READS,
+  ...SYSTEM_READS,
   // The DorkOS account's reads (DOR-4978): what DorkOS's own service keeps for this account.
   'cloud.link_summary': 'local',
   'cloud.plan': 'local',

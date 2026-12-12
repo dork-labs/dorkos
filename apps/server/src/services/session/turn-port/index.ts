@@ -48,6 +48,8 @@ export { queueKeyOf as chatKeyOf } from '../resolution/session-key-registry.js';
 // this computer: the queue store it hands a claimed message to, and a protected row's lock identity.
 export type { MessageQueueStore, QueuedMessageRecord } from '../message-queue-store.js';
 export { privateSourceRowId } from '../message-dispatcher/private-source-row.js';
+// A chat's lock: every outbox write for one chat is made inside it (step 5 §5), a watcher's fire too.
+export { withDispatchMutex } from '../message-dispatcher/state.js';
 export { runTurnWaitsOnPerson, watchRunEvents, watchRunSessionEvents } from './run-events.js';
 export { isAgentLaunchCapFull } from '../launch/launch-cap.js';
 export type { LaunchReservation } from './computer-face.js';

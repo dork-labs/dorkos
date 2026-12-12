@@ -100,11 +100,7 @@ import {
 export type RelayRuntimePredicate = (runtimeType: string, subject: string) => RelayDispatchVerdict;
 
 export type { CancelRunOutcome } from './run-cancel.js';
-export {
-  singleRuntimeSource,
-  type SchedulerAgentManager,
-  type SchedulerRuntimes,
-} from './execution/scheduler-runtimes.js';
+export { singleRuntimeSource, type SchedulerRuntimes } from './execution/scheduler-runtimes.js';
 
 const logger = createTaggedLogger('Tasks');
 

@@ -18,9 +18,8 @@
  * (`queueKeyOf` in `session/resolution/session-key-registry.ts`), so a run is
  * never looked up under an id its queue rows are not kept under (§4.1).
  *
- * Who calls which method, and when, is {@link createRunFactsSink} (the
- * dispatcher's facts) and `run-stops.ts` (stop requests). This file only
- * keeps the record honest.
+ * Who calls which method is {@link createRunFactsSink} (the dispatcher's
+ * facts) and `run-stops.ts` (stops). This file keeps the record honest.
  *
  * @module services/runs/run-store
  */
@@ -40,10 +39,11 @@ import {
   LIVE_TURN_RUN_STATUSES,
   type Db,
 } from '@dorkos/db';
-import { canTransition, type RunStatus } from '@dorkos/shared/turn-port';
+import { canTransition, type RunStatus, type TurnUsageQuery } from '@dorkos/shared/turn-port';
 import { chatKeyOf } from '../session/turn-port/index.js';
-import { patchColumns, toRun } from './run-rows.js';
+import { marksColumn, patchColumns, seatColumnsAt, toRun } from './run-rows.js';
 import {
+  frozenRunQueries,
   hasRunForKey,
   selectEndedPendingExtensionStop,
   selectForeignExpired,
@@ -51,6 +51,8 @@ import {
   selectOpeningStart,
   selectOwnLiveRuns,
   selectOwnTurnsRunning,
+  selectTurnUsageChats,
+  selectTurnUsageGroups,
   selectRowlessWithoutStart,
   selectRunsForChat,
   selectStartOwner,
@@ -95,10 +97,13 @@ export class RunStore {
    *
    * @param db - The machine store.
    * @param opts - The boot epoch and, in tests, the clock.
+   * @param frozen - Each run's frozen level and marks and its helpers' metering: the only reads
+   *   and writes of those columns (C11-3). Always the default; a parameter only to stay small.
    */
   constructor(
     private readonly db: Db,
-    private readonly opts: RunStoreOptions
+    private readonly opts: RunStoreOptions,
+    readonly frozen = frozenRunQueries(db)
   ) {
     this.now = opts.now ?? (() => Date.now());
     this.intents = opts.extensionStarts;
@@ -169,6 +174,16 @@ export class RunStore {
 
   /** Test exact stored ownership, including ended runs, inside the caller's transaction. */
   readonly hasRunForKey = hasRunForKey;
+
+  /** The turn usage ledger's grouped read, joined to the runs here (DOR-5015). */
+  usageGroups(query: TurnUsageQuery) {
+    return selectTurnUsageGroups(this.db, query);
+  }
+
+  /** The chats with turn usage in a window, for a caller's visibility check (DOR-5015). */
+  usageChats(from: string, to: string): string[] {
+    return selectTurnUsageChats(this.db, from, to);
+  }
 
   /** Resolve the chat's canonical key and return its runs, oldest first. */
   listForChat(chatKey: string): TurnRun[] {
@@ -565,6 +580,7 @@ export class RunStore {
           agentId: input.agentId ?? null,
           folderAgentId: input.folderAgentId ?? null,
           originJson: input.origin ? JSON.stringify(input.origin) : null,
+          marks: marksColumn(input.origin),
           openedBy: input.openedBy,
           status: input.status,
           queueMessageId: input.queueMessageId ?? null,
@@ -574,6 +590,8 @@ export class RunStore {
           askedByRef: input.askedByRef ?? null,
           runtime: input.runtime ?? null,
           runtimeTurnRef: input.runtimeTurnRef ?? null,
+          // The chat's room seat now, from the space's own seat row; never written again.
+          ...seatColumnsAt(this.db, [input.chatKey, chatKey]),
           createdAt: at,
           ...(input.status === 'running' && { ...this.lease(), startedAt: at, deliveredAt: at }),
         })

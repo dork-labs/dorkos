@@ -21,7 +21,7 @@ vi.mock('../../../../../lib/logger.js', () => ({
 }));
 vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn().mockResolvedValue(null) }));
 
-import { createDorkOsToolServer } from '../index.js';
+import { composeDorkOsToolServer } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
 import { capabilityInputObject } from '../../../../core/capabilities/input-projection.js';
 import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
 import { noopLogger } from '@dorkos/shared/logger';
@@ -130,7 +130,7 @@ function capabilitiesWithDefaults(
 describe('a defaulted argument may be omitted (DOR-2053)', () => {
   it('answers list_capabilities with no arguments, and applies the default page size', async () => {
     const registry = createFullRegistry();
-    const server = createDorkOsToolServer(
+    const server = composeDorkOsToolServer(
       createFullDeps(),
       undefined,
       undefined,
@@ -157,7 +157,7 @@ describe('a defaulted argument may be omitted (DOR-2053)', () => {
 
   it('answers the exact call that was reported: a query and no limit', async () => {
     const registry = createFullRegistry();
-    const server = createDorkOsToolServer(
+    const server = composeDorkOsToolServer(
       createFullDeps(),
       undefined,
       undefined,
@@ -217,7 +217,7 @@ describe('a defaulted argument may be omitted (DOR-2053)', () => {
     const probeRegistry = composeRegistry([{ name: 'probe', capabilities: probes }], {
       logger: noopLogger,
     });
-    const server = createDorkOsToolServer(
+    const server = composeDorkOsToolServer(
       createFullDeps(),
       undefined,
       undefined,
@@ -241,7 +241,7 @@ describe('a defaulted argument may be omitted (DOR-2053)', () => {
 
   it('advertises each defaulted field as optional, default and description intact', async () => {
     const registry = createFullRegistry();
-    const server = createDorkOsToolServer(
+    const server = composeDorkOsToolServer(
       createFullDeps(),
       undefined,
       undefined,
@@ -280,7 +280,7 @@ describe('a defaulted argument may be omitted (DOR-2053)', () => {
     const registry = createFullRegistry();
 
     // These capabilities declare `surfaces: {}` and are registered by
-    // `registerClaudeConnectorCapabilityTools` as full projected objects, so
+    // `inSessionCapabilityTools` as full projected objects, so
     // the guard above cannot see them — and does not need to. A whole `ZodObject`
     // crosses to the Agent SDK intact and is parsed by its own `run`, which never
     // consults the optionality rung, which is why
@@ -327,7 +327,7 @@ describe('ordinary full-object registration through the SDK', () => {
     });
     const server =
       surface === 'in-session'
-        ? createDorkOsToolServer(createFullDeps(), undefined, undefined, undefined, registry)
+        ? composeDorkOsToolServer(createFullDeps(), undefined, undefined, undefined, registry)
             .instance
         : new McpServer({ name: 'external-range-proof', version: '1.0.0' });
     if (surface === 'external') registerCapabilitiesAsMcpTools(server, registry);
@@ -386,7 +386,7 @@ it('reads the canonical session id and cwd afresh after SDK rekey on one actual 
     logger: noopLogger,
   });
   const session = { sdkSessionId: 'canonical-first', cwd: '/work/first', eventQueue: [] };
-  const server = createDorkOsToolServer(
+  const server = composeDorkOsToolServer(
     createFullDeps(),
     session,
     'trigger-id',

@@ -168,6 +168,7 @@ function openingRunAhead(
  *
  * @param origin - What started the run.
  * @param unattended - Whether nobody is watching it (its start's `unattended`).
+ * @internal Exported for testing.
  */
 export function countsTowardCap(origin: TurnOrigin, unattended?: boolean): boolean {
   // A room's turn never counted: no room path ever set `countsTowardLaunchCap` (T10).

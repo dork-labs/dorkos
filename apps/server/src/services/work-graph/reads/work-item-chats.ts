@@ -94,7 +94,11 @@ export type ProgramFactsReader = (
   keyIds: readonly string[]
 ) => ReadonlyMap<string, ProgramFacts>;
 
-/** A span with the chat it belongs to, before the reader's view is cut. */
+/**
+ * A span with the chat it belongs to, before the reader's view is cut.
+ *
+ * @internal Exported for testing.
+ */
 export interface ChatSpan {
   /** The chat, by its current id. */
   chatId: string;
@@ -196,6 +200,7 @@ function byHolder(
  * @param currentOf - Each chat id an edge names (its subject, and a hand-over's
  *   recording chat), mapped to the id it has now.
  * @returns The spans, the left-out ones already dropped.
+ * @internal Exported for testing.
  */
 export function pairClaimSpans(
   links: readonly WorkLink[],
@@ -219,7 +224,7 @@ export function pairClaimSpans(
 }
 
 /** A program's span, before the reader's view is cut. */
-export interface ProgramSpan {
+interface ProgramSpan {
   /** The program: its API key's record id. Never shown. */
   keyId: string;
   /** When it began (ISO 8601). */
@@ -236,7 +241,7 @@ export interface ProgramSpan {
  *
  * @param links - The item's `claims` and `released` edges from programs, any order.
  */
-export function pairProgramSpans(links: readonly WorkLink[]): ProgramSpan[] {
+function pairProgramSpans(links: readonly WorkLink[]): ProgramSpan[] {
   const spans: ProgramSpan[] = [];
   for (const [keyId, own] of byHolder(links, (link) => link.from.id)) {
     for (const span of pairHolderSpans(own)) {

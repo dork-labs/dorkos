@@ -59,7 +59,7 @@
         "getSessionInfo()": "sessions/transcript-reader.ts",
         "renameSession()": "claude-code-runtime.ts",
         "forkSession()": "sessions/session-store.ts",
-        "tool()": "mcp-tools/*.ts (11 files: adapter-tools, agent-tools, binding-tools, capability-mcp-tools, core-tools, extension-tools, index, mesh-tools, relay-tools, task-tools, trace-tools — the largest SDK surface in the codebase)",
+        "tool()": "mcp-tools/index.ts (loading and search metadata for every in-session tool; the tools themselves are capabilities)",
         "HookCallback, HookJSONOutput": "messaging/classifier-context.ts",
         "createSdkMcpServer()": "mcp-tools/index.ts",
         "$comment": "27 distinct symbols across 45 non-test files, re-derived by parsing every `import … from '@anthropic-ai/claude-agent-sdk'` on the 0.3.280 bump (2026-09-22; the 0.3.268 figure of 55 files was not reproducible). Paths are relative to codebase_root."

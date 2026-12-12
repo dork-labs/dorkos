@@ -20,7 +20,7 @@
  */
 import { activeTurnStarterOf } from '../../session/origin/active-turn-starter.js';
 import type { TaskStore } from '../task-store.js';
-import { getSessionStartedByStore } from '../../session/origin/session-started-by-store.js';
+import { getSessionStartedByStore } from '../../conversations/chat-origin/session-started-by-store.js';
 import {
   chatTurnSendersOf,
   steeredTurnSendersOf,

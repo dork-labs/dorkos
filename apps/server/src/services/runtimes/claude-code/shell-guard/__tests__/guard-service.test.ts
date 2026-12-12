@@ -6,23 +6,18 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { childFile, notify, resolveStanding, armEscalation, unresolvedStanding } = vi.hoisted(
-  () => ({
-    childFile: vi.fn(),
-    notify: vi.fn(async () => undefined),
-    resolveStanding: vi.fn(async () => undefined),
-    armEscalation: vi.fn(),
-    unresolvedStanding: vi.fn(() => [] as { createdAt: string }[]),
-  })
-);
+import type { ComputerRecord } from '@dorkos/shared/computer-records';
+
+const { childFile, unresolvedStanding } = vi.hoisted(() => ({
+  childFile: vi.fn(),
+  unresolvedStanding: vi.fn(() => [] as { createdAt: string }[]),
+}));
 
 vi.mock('../guard-child-file.js', () => ({ resolveGuardChild: childFile }));
-vi.mock('../../../../notifications/notification-service.js', () => ({
-  notify,
-  resolveStanding,
-  unresolvedStanding,
-}));
-vi.mock('../../../../notifications/escalation-service.js', () => ({ armEscalation }));
+vi.mock('../../../../notifications/notification-service.js', () => ({ unresolvedStanding }));
+
+/** The guard's notices, as records the space side would raise (step C13-3). */
+let notices: ComputerRecord[] = [];
 
 const ROOTS = {
   cwd: '/',
@@ -37,6 +32,12 @@ const ROOTS = {
 async function freshService() {
   vi.resetModules();
   const service = await import('../guard-service.js');
+  const facts = await import('../../../../session/turn-port/facts.js');
+  facts.setTurnFactsSink({
+    report: () => undefined,
+    dispatcher: {} as never,
+    record: (record) => void notices.push(record),
+  });
   // Past the wait between failed starts, three commands' worth.
   const host = service.guardHost() as unknown as { tuning: { startRetryMs: number } };
   host.tuning.startRetryMs = 0;
@@ -51,6 +52,7 @@ async function failThrice(service: Awaited<ReturnType<typeof freshService>>, rea
 
 beforeEach(() => {
   vi.clearAllMocks();
+  notices = [];
   childFile.mockRejectedValue(new Error('not in this build'));
   unresolvedStanding.mockReturnValue([]);
 });
@@ -59,16 +61,26 @@ describe('guard-service', () => {
   it('says nothing before the third failed start', async () => {
     const service = await freshService();
     await service.guardHost().check('ls', ROOTS, false);
-    expect(notify).not.toHaveBeenCalled();
+    expect(notices).toEqual([]);
     expect(service.shellCheckStatus().down).toBe(false);
   });
 
   it('tells the person, on the row and the phone, at the level that found it', async () => {
     const service = await freshService();
     await failThrice(service);
-    const payload = { since: expect.any(String), full: true };
-    expect(notify).toHaveBeenCalledWith('shell.check_down', payload);
-    expect(armEscalation).toHaveBeenCalledWith('shell.check_down', payload);
+    expect(notices).toEqual([
+      expect.objectContaining({
+        kind: 'notice',
+        actor: { kind: 'runtime', runtime: 'claude-code' },
+        notice: {
+          notificationKind: 'shell.check_down',
+          phase: 'down',
+          since: expect.any(Number),
+          full: true,
+        },
+        escalate: true,
+      }),
+    ]);
     expect(service.shellCheckStatus()).toEqual({
       down: true,
       full: true,
@@ -118,11 +130,16 @@ describe('guard-service', () => {
     expect(await service.guardHost().check('ls', ROOTS, false)).toMatchObject({
       outcome: 'checked',
     });
-    expect(resolveStanding).toHaveBeenCalledWith(
-      'shell.check_down',
-      expect.objectContaining({ since: '2026-11-04T03:00:00.000Z', clearedAt: expect.any(String) }),
-      { outcome: 'cleared' }
-    );
+    expect(notices).toEqual([
+      expect.objectContaining({
+        notice: {
+          notificationKind: 'shell.check_down',
+          phase: 'back',
+          since: Date.parse('2026-11-04T03:00:00.000Z'),
+          full: false,
+        },
+      }),
+    ]);
     service.guardHost().stop();
   });
 });

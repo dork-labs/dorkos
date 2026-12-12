@@ -46,6 +46,7 @@ import {
 } from '../services/mesh/agent-browser-preset.js';
 import { isRelayEnabled } from '../services/relay/relay-state.js';
 import { buildTaskAppend } from '../services/tasks/task-append.js';
+import { unmarkedTurnClause } from '../services/core/turn-power/marked-turn-copy.js';
 import { isTasksEnabled } from '../services/tasks/task-state.js';
 import { setBrowserFacts } from '../services/browser/agent-facts.js';
 import { setGitGuard } from '../services/core/git-status.js';
@@ -77,6 +78,7 @@ export const agentFacts: AgentFactsPort = {
   },
   renderDocEvents: (context) => renderDocEvents(context),
   taskAppend: (task, run) => buildTaskAppend(task, run),
+  unmarkedTurnClause: () => unmarkedTurnClause(),
   documentFilePath: (sessionId, documentId) => canvasDocumentFilePath(sessionId, documentId),
   agentBrowserGap: (stateFile) => agentBrowserGap(stateFile),
   agentBrowserNotice: (gap) => agentBrowserNotice(gap),

@@ -2,11 +2,12 @@
  * Which runs owe their person a "finished" notice, and the moment each one is
  * written (spec `turns-survive-restarts` §4.7, §6.2; `notify_person`).
  *
- * The projector's emitter decides which turns are news, exactly as it always
- * has, and hands a turn that has a run to {@link TurnNotices.claim}, naming
- * the turn by its `turn_start` seq. The notice is then written in one of two
- * transactions, never both, and never from a timer or a listener after a
- * commit:
+ * The run record decides, at `turn_end`, in the transaction that records the
+ * ending ({@link TurnNotices.claim}): a run whose turn finished owes the
+ * notice unless a schedule, a beat or another chat's message started it (spec
+ * `spin-off-chats` §6, `heartbeats` §7.4). A turn with no run tells nobody
+ * (step C13). The notice is then written in one of two transactions, never
+ * both, and never from a timer or a listener after a commit:
  *
  * - at `turn_end`, in the transaction that records the run's ending, when the
  *   agent had acted (no pause can put the turn back after that);
@@ -19,45 +20,63 @@
  *
  * @module services/runs/effects/turn-notices
  */
-import type { RunStore, TurnRun } from '../run-store.js';
+import type { ObservedTurnEnd } from '../../session/turn-port/index.js';
+import type { TurnRun } from '../run-store.js';
 import type { EffectStore } from './effect-store.js';
-import { turnFinishedNotice, type ChatPlace } from './handlers/notify-person.js';
+import { turnFinishedNotice } from './handlers/notify-person.js';
+
+/**
+ * Whether a chat's turn is one no person is told about: another chat's message
+ * or a beat started it. Handed in at startup, since those live in other domains.
+ */
+export type QuietTurn = (chatId: string) => boolean;
+
+let registeredQuiet: QuietTurn = () => false;
+
+/**
+ * Register which chats' turns no person is told "finished" about. Startup calls
+ * it once the domains that know exist; before then, no turn is quiet.
+ *
+ * @param quiet - The check, or `undefined` to forget it.
+ */
+export function setQuietTurn(quiet: QuietTurn | undefined): void {
+  registeredQuiet = quiet ?? (() => false);
+}
 
 /** The runs this process has been asked to tell their person about. */
 export class TurnNotices {
-  /** Owed runs, with the place the emitter named, by run id. */
-  private readonly owed = new Map<string, ChatPlace>();
+  /** Owed runs, by run id. */
+  private readonly owed = new Set<string>();
   /** Runs whose agent acted outside a pause's hold, by run id (ids survive a rekey). */
   private readonly acted = new Set<string>();
 
   /**
-   * Build the ledger over the record and the outbox.
+   * Build the ledger over the outbox.
    *
-   * @param runs - The run record.
    * @param effects - The outbox the notices are written to.
    * @param now - The clock, epoch ms.
+   * @param quiet - Which chats' turns no person is told about; the registered one by default.
    */
   constructor(
-    private readonly runs: RunStore,
     private readonly effects: EffectStore,
-    private readonly now: () => number
+    private readonly now: () => number,
+    private readonly quiet: QuietTurn = (chatId) => registeredQuiet(chatId)
   ) {}
 
   /**
-   * The emitter's turn finished: if it is the chat's `started` or `running`
-   * run's turn, the run owes the notice, and the emitter writes nothing.
+   * The run's turn reached `turn_end`, inside the transaction that recorded
+   * it: the run owes the notice when the turn finished (not stopped by its
+   * runtime, not failed) and nothing makes it quiet.
    *
-   * @param chatId - The chat, by any id it answers to.
-   * @param turnRef - The turn, by its `turn_start` seq on the chat's stream.
-   * @param place - The chat's folder and agent as the emitter knows them, for the row.
-   * @returns Whether the record took the notice over.
+   * @param run - The chat's `started` or `running` run, as stored.
+   * @param observed - What the `turn_end` observed.
    */
-  claim(chatId: string, turnRef: number, place: ChatPlace = {}): boolean {
-    const live = this.runs.liveRunOf(chatId);
-    if (!live || (live.status !== 'started' && live.status !== 'running')) return false;
-    if (live.runtimeTurnRef !== turnRef) return false;
-    this.owed.set(live.id, place);
-    return true;
+  private claim(run: TurnRun, observed: ObservedTurnEnd): void {
+    if (observed.ending !== 'completed') return;
+    // A task's run is told by its own `run.completed` (T12).
+    if (run.origin?.kind === 'schedule') return;
+    if (this.quiet(run.sessionId)) return;
+    this.owed.add(run.id);
   }
 
   /**
@@ -71,12 +90,14 @@ export class TurnNotices {
   }
 
   /**
-   * At `turn_end`, inside the transaction that recorded the ending: write the
-   * notice now when the agent acted.
+   * At `turn_end`, inside the transaction that recorded the ending: claim the
+   * notice ({@link claim}), and write it now when the agent acted.
    *
    * @param run - The run, as stored after its ending was recorded.
+   * @param observed - What the `turn_end` observed.
    */
-  atTurnEnd(run: TurnRun): void {
+  atTurnEnd(run: TurnRun, observed: ObservedTurnEnd): void {
+    this.claim(run, observed);
     if (this.acted.has(run.id)) this.write(run);
   }
 
@@ -102,11 +123,18 @@ export class TurnNotices {
     this.acted.delete(runId);
   }
 
-  /** Write the notice a run owes, once. */
+  /**
+   * Write the notice a run owes, once. A run its runtime refused or failed at
+   * settle owes nothing: its error is told instead. One whose agent had acted
+   * was told at `turn_end`, before the settle could say so.
+   */
   private write(run: TurnRun): void {
-    const place = this.owed.get(run.id);
-    if (place === undefined) return;
-    this.effects.insert(turnFinishedNotice(run, run.ending ?? 'completed', this.now(), place));
+    if (!this.owed.has(run.id)) return;
+    if (run.ending === 'refused' || run.ending === 'failed') {
+      this.owed.delete(run.id);
+      return;
+    }
+    this.effects.insert(turnFinishedNotice(run, run.ending ?? 'completed', this.now()));
     this.owed.delete(run.id);
   }
 }

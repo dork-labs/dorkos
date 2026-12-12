@@ -310,6 +310,14 @@ function dispatcherFeed(
     stopAsked: (runId) =>
       store.get(runId)?.endingDetail.stopRequests?.some((asked) => asked.via === 'stop') === true,
 
+    // A stop the runtime answered `failed` or `not-running` stopped nothing.
+    anyStopAsked: (runId) =>
+      store
+        .get(runId)
+        ?.endingDetail.stopRequests?.some(
+          (asked) => asked.outcome !== 'failed' && asked.outcome !== 'not-running'
+        ) === true,
+
     runOfQueueRow: ({ chatKey, queueMessageId }) =>
       store.transaction(() => {
         // Read the chat's live run first, so a dead boot's `starting` run of
@@ -454,8 +462,8 @@ function dispatcherFeed(
         if (live.ending !== 'stopped') {
           store.annotate(live.id, { ending: observedEnding(live, observed) });
         }
-        // The agent acted, so no pause can put the turn back: told now (§4.7).
-        notices?.atTurnEnd(store.get(live.id)!);
+        // Whether it owes its person "finished", told now when the agent acted (§4.7).
+        notices?.atTurnEnd(store.get(live.id)!, observed);
       }),
 
     turnActed: (runId) => notices?.noteActed(runId),
@@ -484,6 +492,10 @@ function dispatcherFeed(
       }),
 
     rekeyChat: (fromChatKey, toChatKey) => store.rekeyChat(fromChatKey, toChatKey),
+
+    // The run record keeps nothing for these; the wake store does (`wakes/wake-facts.ts`).
+    chatCarried: () => undefined,
+    chatGone: () => undefined,
 
     queueReordered: (chatKey) => store.noteChatChanged(chatKey),
   };

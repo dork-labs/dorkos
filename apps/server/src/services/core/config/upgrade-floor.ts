@@ -9,9 +9,13 @@ import {
 import { readStoredConfigForSalvage } from './salvage-read.js';
 
 /** Oldest release from which a current build can upgrade directly. */
-export const MINIMUM_CONFIG_UPGRADE_VERSION = '0.115.0';
+const MINIMUM_CONFIG_UPGRADE_VERSION = '0.115.0';
 
-/** A readable config needs an intermediate release, not corrupt-file recovery. */
+/**
+ * A readable config needs an intermediate release, not corrupt-file recovery.
+ *
+ * @internal Exported for testing.
+ */
 export class ConfigUpgradeRequiredError extends ConfigBootError {
   /**
    * Build the two-step upgrade message.

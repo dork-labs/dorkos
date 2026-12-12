@@ -74,7 +74,7 @@ export interface LinkRefusalLike {
 }
 
 /** The one answer for a wrong, expired or used code and a bad signature. */
-export const LINK_REFUSED = 'That link code didn’t work. Make a new one.';
+const LINK_REFUSED = 'That link code didn’t work. Make a new one.';
 
 /** A link through a pipe another linked computer is bound to. */
 const PIPE_TAKEN = 'That pipe already links another computer. Remove it first.';

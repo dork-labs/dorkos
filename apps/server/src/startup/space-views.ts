@@ -14,13 +14,17 @@
 import { isPersonPrincipal } from '../lib/caller-principal.js';
 import { operatorAudience } from '../services/notifications/notification-entitlement.js';
 import { projectRegistry } from '../services/projects/project-registry.js';
-import { moveRunSessions } from '../services/tasks/session/active-run-sessions.js';
-import { moveBeatChats } from '../services/heartbeats/heartbeat-store.js';
 import { setSessionListSpaceView } from '../services/session/catalog/session-list-space-view.js';
 import { setChatRowsPort } from '../services/session/chat-rows/chat-rows-port.js';
 import { computerChatRows } from '../services/conversations/chat-messages/computer-chat-rows.js';
 import type { ChatMessageStore } from '../services/conversations/chat-messages/chat-message-store.js';
-import { setScheduledChatMoves } from '../services/session/origin/rekey-moves.js';
+import type { Db } from '@dorkos/db';
+import { chatRekeySettled, setChatRekeySettled } from '../services/session/origin/rekey-moves.js';
+import {
+  chatRekeySettle,
+  createChatRekey,
+  type ChatRekeyDeps,
+} from '../services/conversations/chat-origin/chat-rekey.js';
 import { deliverSessionStream } from '../services/core/streams/screen/session-stream-delivery.js';
 import {
   agentSyncServer,
@@ -30,9 +34,27 @@ import {
   type SessionRelayWiring,
 } from '../services/core/session-relay/index.js';
 import { remoteAccessOn } from '../middleware/remote-access-switch.js';
-import { getRunRecord, handOverTurn } from '../services/runs/index.js';
+import {
+  getRunRecord,
+  handOverTurn,
+  recordStopReceipt,
+  recordStopRequest,
+  setQuietTurn,
+  turnPort,
+  type StopRequestRef,
+} from '../services/runs/index.js';
+import { setRecordPorts } from '../services/runs/records/index.js';
+import { RequiredRoomLaunchStore } from '../services/rooms/reseat/required-launch-store.js';
+import { moveRunSessions } from '../services/tasks/session/active-run-sessions.js';
+import { moveBeatChats } from '../services/heartbeats/heartbeat-store.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { computerReport } from '../services/core/session-relay/wire-clients/computer-report.js';
+import { isChatStartedTurn } from '../services/conversations/chat-messages/chat-started-turns.js';
+import { isBeatTurn } from '../services/heartbeats/beat-turns.js';
+import { watchRunLifecycle } from '../services/notifications/emitters/run-lifecycle.js';
+import { knownChatCwd } from '../services/core/runtime-seam/live-runtime-cwd.js';
+import { withSessionLimitStore } from '../services/session/fleet/session-limit-store.js';
+import { setNoticeRuntimeOf } from '../services/session/fleet/notices/chat-notice-actor.js';
 
 /**
  * Hand the session-list stream who may hear about each session, and which
@@ -61,14 +83,32 @@ export function wireChatRowsPort(store: ChatMessageStore): void {
 }
 
 /**
- * Hand the session rekey how a scheduled chat's rows move with it: the task
- * run's and the beat's (DOR-3703).
+ * Hand the record writers the space side's re-key: a chat's `chat_rekeyed`
+ * record moves who started it, its touches, and a task run's or beat's chat
+ * (DOR-3703), decided from the space's own data. A required rekey's moves join
+ * the computer's own transaction and settle with it, which only this Mac's
+ * composition can do, so the settle is registered here and nowhere else.
+ *
+ * @param db - The DorkOS database, the same one the computer's rekey writes.
  */
-export function wireScheduledChatMoves(): void {
-  setScheduledChatMoves((db, fromId, toId) => {
-    moveRunSessions(db, fromId, toId);
-    moveBeatChats(db, fromId, toId);
-  });
+export function wireChatRekey(db: Db): void {
+  setRecordPorts({ chatRekeyed: createChatRekey(db, chatRekeyDeps()) });
+  setChatRekeySettled(chatRekeySettle);
+}
+
+/**
+ * The space's reads and moves the re-key writer takes from other domains: the
+ * required launch that holds a chat, and a task run's and a beat's rows.
+ */
+export function chatRekeyDeps(): ChatRekeyDeps {
+  return {
+    requiredLaunchOf: (tx, chatId) => new RequiredRoomLaunchStore(tx).forSession(chatId),
+    settleRegistered: () => chatRekeySettled() === chatRekeySettle,
+    moveScheduledChats: (tx, fromId, toId) => {
+      moveRunSessions(tx, fromId, toId);
+      moveBeatChats(tx, fromId, toId);
+    },
+  };
 }
 
 /**
@@ -95,6 +135,13 @@ export function wireSessionRelayStep(
   wireSessionRelay({
     ...pieces,
     handOverTurn,
+    // A Stop from the web is written on the run, as the Stop button's is (DOR-5015), a
+    // run still starting included: change the two together or not at all.
+    recordStop: {
+      request: (sessionId) => recordStopRequest(sessionId, { via: 'stop' }),
+      receipt: (request, receipt) =>
+        recordStopReceipt(request as StopRequestRef | undefined, receipt),
+    },
     remoteAccessOn,
     deliverSessionStream,
     ownerAudience: operatorAudience,
@@ -106,4 +153,36 @@ export function wireSessionRelayStep(
     }),
   });
   watchSessionRelaySwitch();
+}
+
+/**
+ * Wire what a run's ending tells the person (step C13-3): the record's
+ * "finished" notice stays quiet for a turn a beat or another chat's message
+ * started; and run endings and re-keys raise the error, limit and clear
+ * notices. A computer's `notice` record is rendered by the writer port the
+ * boot registers with the others (`startup/records/record-ports.ts`).
+ *
+ * @param db - The DorkOS database, for where a chat runs.
+ * @returns A function that stops watching.
+ */
+export function wireRunLifecycle(db: Db): () => void {
+  setQuietTurn((chatId) => isChatStartedTurn(chatId) || isBeatTurn(chatId));
+  setNoticeRuntimeOf((chatId) => runtimeRegistry.getSessionBindings([chatId]).get(chatId)?.runtime);
+  return watchRunLifecycle({
+    watch: (hear) => {
+      const port = turnPort();
+      if (!port) throw new Error('The run record must be wired before the run lifecycle.');
+      return port.watch(hear);
+    },
+    reads: {
+      cwdOf: (chatId) => knownChatCwd(db, chatId),
+      limitOf: (chatId) => {
+        const stored = withSessionLimitStore('get', (store) => store.get(chatId));
+        if (!stored) return null;
+        const { accountId, window, resetsAt, since } = stored.limit;
+        return { accountId, window, resetsAt, since, accountPath: stored.accountPath };
+      },
+      lastRunOf: (chatId) => getRunRecord()?.store.listForChat(chatId).at(-1),
+    },
+  });
 }

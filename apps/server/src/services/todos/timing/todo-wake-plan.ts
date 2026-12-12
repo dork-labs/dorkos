@@ -10,10 +10,18 @@
  * @module services/todos/timing/todo-wake-plan
  */
 
-/** How long past its due time an unkept promise waits before it is missed. */
+/**
+ * How long past its due time an unkept promise waits before it is missed.
+ *
+ * @internal Exported for testing.
+ */
 export const TODO_GRACE_MS = 15 * 60 * 1000;
 
-/** How early an agent with no guess is woken: an hour of work, no check-in. */
+/**
+ * How early an agent with no guess is woken: an hour of work, no check-in.
+ *
+ * @internal Exported for testing.
+ */
 export const TODO_DEFAULT_LEAD_MS = 60 * 60 * 1000;
 
 /** The smallest buffer added before a guessed start. */

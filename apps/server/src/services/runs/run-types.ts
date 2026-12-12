@@ -15,6 +15,7 @@ import type {
 } from '@dorkos/shared/turn-port';
 import type { TurnRunRow } from '@dorkos/db';
 import type { ExtensionStartIntents } from './extension-start/intents.js';
+import type { FrozenTurnLevel } from './turn-levels/run-turn-levels.js';
 import type { InterruptReceipt, SessionLaunchWarning } from '@dorkos/shared/schemas';
 
 /** One stop asked of a run, written when it is asked (§4.4). */
@@ -36,6 +37,14 @@ export interface RunStopRequest {
 export interface RunEndingDetail {
   /** Every stop asked of the run, in order. */
   stopRequests?: RunStopRequest[];
+  /**
+   * Every stop or pause asked after the run ended, while its background work
+   * could still call DorkOS tools (C11-3). Apart from {@link stopRequests} on
+   * purpose: only the run rule's background branch reads these, so a stop
+   * pressed after a turn ended never changes how that turn reads (its room
+   * line, `halted`) or its ending, and no receipt is attached to one.
+   */
+  afterEndStops?: RunStopRequest[];
   /** The runtime's own words when it refused the turn (DOR-2994). */
   refusal?: string;
   /**
@@ -163,6 +172,8 @@ export interface TurnRun {
   startKey: string | null;
   /** The background work that died with it (§7.4). */
   lostBackground: LostBackgroundWork[];
+  /** The room seat its chat held when it was created, written once (C11-3, `seat/run-seat.ts`). */
+  seat: RunSeat;
   settledAt: string | null;
 }
 
@@ -245,6 +256,7 @@ export type RunPatch = Partial<
     | 'agentId'
     | 'folderAgentId'
     | 'originJson'
+    | 'marks'
     | 'queueMessageId'
     | 'warningsJson'
     | 'lostBackgroundJson'
@@ -261,8 +273,15 @@ export type RunPatch = Partial<
  */
 export type RunRuleView = Pick<
   TurnRun,
-  'id' | 'sessionId' | 'agentId' | 'status' | 'startedAt' | 'endingDetail'
+  'id' | 'sessionId' | 'agentId' | 'status' | 'startedAt' | 'endedAt' | 'endingDetail' | 'seat'
 >;
+
+/**
+ * The room seat a run's chat held when the run was created (C11-3): its room
+ * and agent member; `null` for a chat that held no seat; `'unknown'` when the
+ * seat could not be read, which the run rule refuses.
+ */
+export type RunSeat = { readonly roomId: string; readonly authorId: string } | 'unknown' | null;
 
 /** Configuration passed from the run record to its store. */
 export interface RunBootOptions {
@@ -272,6 +291,20 @@ export interface RunBootOptions {
   epoch: string;
   /** The clock, epoch ms. Injected by tests. */
   now?: () => number;
+  /**
+   * The level and marks a run's turn ended at, from the space side's own record
+   * of it, read inside the move to `ended` and frozen there (C11-3,
+   * `turn-levels/run-turn-levels.ts`). Absent, or answering `undefined`, freezes nothing, so
+   * that run's background work is refused.
+   */
+  turnLevelAtEnd?: (run: TurnRun) => FrozenTurnLevel | undefined;
+  /**
+   * The run whose ended-run marker the chat's entry holds in this process
+   * (C11-3): the run its helpers' calls name. A stop or pause asked after the
+   * turn ended is written onto it. Absent, or answering `undefined`, writes
+   * none: with no marker no helper call is taken anyway.
+   */
+  endedRunOf?: (chatKey: string) => string | undefined;
 }
 
 /** Options for {@link RunStore}. */

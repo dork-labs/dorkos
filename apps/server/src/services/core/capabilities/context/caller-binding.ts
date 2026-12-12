@@ -71,6 +71,7 @@ export type CallerBindingPass = CallerBindingPassMarker;
  * Mint the pass for one call. Nothing is worked out until a handler reads it.
  *
  * @param derive - Makes the binding from the credential the gate verified.
+ * @internal Exported for testing.
  */
 export function mintCallerBindingPass(derive: () => string): CallerBindingPass {
   return new CallerBindingPassMarker(derive);

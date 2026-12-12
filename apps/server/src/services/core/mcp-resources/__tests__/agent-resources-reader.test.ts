@@ -17,7 +17,7 @@ import { noopLogger } from '@dorkos/shared/logger';
 
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import type { AgentHome, AgentIdentity } from '../../agent-identity/index.js';
-import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../startup/agent-tool-reach/in-session-tools.js';
 import { createExternalMcpServer } from '../../mcp-server.js';
 import { composeDorkOsCapabilityRegistry } from '../../self-description/dorkos-registry.js';
 import { createCoreToolReach } from '../../../../startup/agent-tool-reach/core-tool-reach.js';
@@ -101,7 +101,7 @@ const SERVERS: Array<[string, (asScout: boolean) => McpServer]> = [
   [
     'the in-session server',
     (asScout) =>
-      createDorkOsToolServer(
+      composeDorkOsToolServer(
         deps,
         undefined,
         undefined,

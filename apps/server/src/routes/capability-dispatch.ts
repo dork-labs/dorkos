@@ -18,7 +18,7 @@
  * | A caller that is not a person called a person-only capability (`http.audience: 'person'`) | `403` problem, `person_only` (from `registry.invoke`) |
  * | An agent asked a person's capability whose card port takes it (`ports.agentCards`) | `428` card, or its refusal |
  * | The account-decision bar refused (`http.callerBar: 'account-decision'`) | its `403`/`401` problem, before the input is read |
- * | The person bar refused (`http.callerBar: 'person'`) | its `403` problem, before the input is read |
+ * | The person bar refused (`http.callerBar: 'person'`, or `'this-computer'` and then not here) | its `403` problem, before the input is read |
  * | The chat-turn bar refused (`http.callerBar: 'chat-turn'`, run in `registry.invoke`) | `403` problem, `chat_token_required`, before the input is read |
  * | The program bar refused (`http.callerBar: 'program'`, run in `registry.invoke`) | `403` problem, `program_key_required`, before the input is read |
  * | The gate refused for good | `403` problem, {@link gateRefusalProblem} |
@@ -42,6 +42,7 @@ import { z } from 'zod';
 import {
   EXTENSION_TOOL_UNAVAILABLE_MESSAGE,
   isExtensionCapabilityId,
+  runsPersonBar,
   type HttpPrecheck,
   type HttpSuccessStatus,
   type HttpSurface,
@@ -82,6 +83,7 @@ import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { heldNetworkOwner, personProof } from '../services/todos/caller.js';
 import { gateResponse, loggableRefusal, toolRefusalProblem } from './capability-refusals.js';
+import { declaredRefusal } from '../services/core/capabilities/declarations/refusal-sentences.js';
 import { holdConfirmFirst } from './capability-confirm-first.js';
 import { agentCardAnswer, type AgentCardPort } from './capability-agent-card.js';
 import { mountRefusesNetwork } from './capability-network.js';
@@ -97,13 +99,13 @@ import {
   accountDecisionSentence,
   type AccountDecisionPolicy,
 } from '../lib/http/account-decision-bar.js';
+import { accountDecisionPassed } from '../services/core/capabilities/context/owner-authority.js';
+import { isMarkedCrossSite, isTrustedRequestOrigin } from '../lib/http/person-bar.js';
 import {
-  accountDecisionPassed,
-  personBarPassed,
-  type AccountDecisionPass,
-  type PersonBarPass,
-} from '../services/core/capabilities/context/owner-authority.js';
-import { assessPerson, isMarkedCrossSite, isTrustedRequestOrigin } from '../lib/http/person-bar.js';
+  personBarCheck,
+  type CallerBarCheck,
+  type CallerBarPasses,
+} from './capability-person-bars.js';
 import { callerOfRequest } from './capability-caller.js';
 import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
 import { callerBindingPassFor } from '../services/core/capabilities/context/caller-binding.js';
@@ -275,25 +277,6 @@ export async function dispatchCapability(
   );
 }
 
-/** The passes a caller bar mints, as `registry.invoke` takes them. */
-interface CallerBarPasses {
-  accountDecision?: AccountDecisionPass;
-  personBar?: PersonBarPass;
-}
-
-/**
- * What a caller bar decided for one request: its pass and the caller's kind
- * tag, or its refusal. The tag is all a held call keeps (DOR-4978, Security
- * t1j): `person` or `program` behind the person bar, the owner (hashed) behind
- * the account-decision bar.
- */
-type CallerBarOutcome =
-  | { readonly ok: true; readonly tag: string; readonly passes: CallerBarPasses }
-  | { readonly ok: false; readonly problem: Problem };
-
-/** A capability's caller bar, run in full on whichever request it is handed. */
-type CallerBarCheck = (facts: RequestFacts) => CallerBarOutcome;
-
 /**
  * The caller bar a capability declares (`http.callerBar`), or `undefined`
  * when it declares none, or the account-decision bar's policy was not handed
@@ -325,22 +308,8 @@ function callerBarOf(
       return { ok: true, tag, passes: { accountDecision: accountDecisionPassed(owner) } };
     };
   }
-  if (http.callerBar === 'person') {
-    // The copy is the definition's own (compose requires it).
-    return (facts) => {
-      const refused = assessPerson(facts, http.personCopy!);
-      if (refused) return { ok: false, problem: refused.body };
-      // Who it let through, never more: a key is a program, even with login off.
-      const program = presentsProgramCredential(facts) || facts.user?.credential === 'api-key';
-      const caller = program ? 'program' : 'person';
-      return {
-        ok: true,
-        tag: `person-bar:${caller}`,
-        passes: { personBar: personBarPassed(caller) },
-      };
-    };
-  }
-  return undefined;
+  // `person` and `this-computer`: the person bar, and for the second the place.
+  return personBarCheck(http);
 }
 
 /**
@@ -404,7 +373,7 @@ interface HeldCall {
  * @param template - The surface's `location`, e.g. `/api/pages/{pageId}`.
  * @param result - The capability's answer.
  */
-export function locationOf(template: string | undefined, result: unknown): string | undefined {
+function locationOf(template: string | undefined, result: unknown): string | undefined {
   if (!template || typeof result !== 'object' || result === null) return undefined;
   const fields = result as Record<string, unknown>;
   let missing = false;
@@ -465,7 +434,7 @@ async function invokeAs(
   // Only from the live request: a held call's replay (`confirmed`) never mints it.
   // Behind the person bar no person proof is minted at all: its own pass
   // stands in, so a caller it let through never holds a person's authority.
-  const barred = capability?.surfaces.http?.callerBar === 'person';
+  const barred = runsPersonBar(capability?.surfaces.http?.callerBar);
   const restRead =
     !barred && call.rest === true && confirmed === undefined && capability?.tier === 'observe';
   const person =
@@ -533,16 +502,20 @@ async function invokeAs(
       const { accountDecision: _owner, personBar: _person, bar, ...held } = call;
       return holdWithoutPass(c, registry, held, err, bar);
     }
-    if (err instanceof z.ZodError) {
-      return validationProblem(c, err);
-    }
-    // The capability refused (agent not found, system agent protected, …):
-    // a problem from the fixed table, never the handler's own words.
+    if (err instanceof z.ZodError) return validationProblem(c, err);
+    // The capability refused (agent not found, system agent protected, …): the
+    // sentence its declaration gives that refusal, filled only from the input its
+    // schema accepts (`declarations/refusal-sentences.ts`), else a problem from
+    // the fixed table; never the handler's own words.
     if (err instanceof CapabilityToolError) {
       // The handler's own words (an upstream's raw answer, say) stay in the log; what a
       // refusal carries to the caller (a stale save's file text) never does.
       logger.debug('[capabilities] invoke refused', { id, payload: loggableRefusal(err.payload) });
-      return sendProblem(c, toolRefusalProblem(err.payload));
+      const named = capability && declaredRefusal(capability, err.payload, input);
+      return sendProblem(
+        c,
+        named ? problemBody(named.code, named) : toolRefusalProblem(err.payload)
+      );
     }
     logger.error('[capabilities] invoke failed', { id, err });
     return problem(c, 'internal_error', { detail: CAPABILITY_FAILED });

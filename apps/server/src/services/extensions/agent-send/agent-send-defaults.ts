@@ -19,7 +19,7 @@ import {
 } from '@dorkos/shared/verify-chat-agent';
 import type { LaunchFacts, LaunchFactsQuestion } from '@dorkos/shared/turn-launch-facts';
 import { chatBusy, launchFacts } from '../../core/computer-reads/computer-reads.js';
-import { getSessionStartedByStore } from '../../session/origin/session-started-by-store.js';
+import { getSessionStartedByStore } from '../../conversations/chat-origin/session-started-by-store.js';
 import { persistenceModeFor } from '../../session/projector-persistence.js';
 import { getOrCreateProjector, peekProjector } from '../../session/session-state-projector.js';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';

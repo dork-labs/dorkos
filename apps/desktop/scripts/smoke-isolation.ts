@@ -63,7 +63,7 @@ interface Report {
  * @param appPath - The packaged `.app` bundle.
  * @returns A one-line summary for the smoke log.
  */
-export async function assertExtensionIsolation(appPath: string): Promise<string> {
+async function assertExtensionIsolation(appPath: string): Promise<string> {
   const child = path.join(
     appPath,
     'Contents',

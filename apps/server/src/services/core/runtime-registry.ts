@@ -22,7 +22,7 @@ import {
   type NotificationChatRekey,
 } from '../session/recovery/rekey-metadata.js';
 import { ComputerAgentBinding, requireRegisteredRuntime } from '../computers/agent-binding.js';
-import { moveAlongside, moveScheduledChats } from '../session/origin/rekey-moves.js';
+import { moveAlongside, reportChatRekey } from '../session/origin/rekey-moves.js';
 import { resolveCodexHome } from '../runtimes/codex/codex-home.js';
 import type { CallerPrincipal } from '../../lib/caller-principal.js';
 import { validateBoundaryOrDorkHome } from '../../lib/boundary.js';
@@ -63,8 +63,6 @@ import { sessionMetadata, sessionNativeBindings, eq, inArray, sql, type Db } fro
 import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import { logger } from '../../lib/logger.js';
 import { withSessionLimitStore } from '../session/fleet/session-limit-store.js';
-import { getSessionStartedByStore } from '../session/origin/session-started-by-store.js';
-import { getSessionTouchStore } from '../session/origin/session-touch-store.js';
 import { decorateRuntime } from './runtime-seam/decorate-runtime.js';
 import {
   refuseAgentChange,
@@ -1001,13 +999,9 @@ export class RuntimeRegistry {
       moveAlongside(what, fromId, toId, move);
     // Context readings can precede settings. Their failure leaves the settings write independent.
     moveWithSettings('a session context reading', () => moveSessionContext(db, fromId, toId));
-    // Who started the chat determines its first line and extension start limits.
-    moveWithSettings('who started a session', () => getSessionStartedByStore()?.move(fromId, toId));
-    // Opening the chat can record activity before the runtime settles on its id.
-    moveWithSettings('when you touched a session', () =>
-      getSessionTouchStore()?.move(fromId, toId)
-    );
-    moveWithSettings('a scheduled chat', () => moveScheduledChats(db, fromId, toId));
+    // Who started the chat (its first line, extension start limits), when you touched it,
+    // and a task run's or beat's chat are the space side's rows: one record moves them.
+    reportChatRekey(fromId, toId, source?.runtime ?? destination?.runtime ?? this.getDefaultType());
     if (!source) return;
     try {
       if (!notificationRekeyed) rekeySessionMetadata(db, fromId, toId, source, destination);

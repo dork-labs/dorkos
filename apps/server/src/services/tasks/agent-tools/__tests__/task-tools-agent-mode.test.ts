@@ -126,7 +126,7 @@ import { shortHashOf } from '../../agent-mode/agent-mode-notice.js';
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../../session/origin/session-started-by-store.js';
+} from '../../../conversations/chat-origin/session-started-by-store.js';
 import {
   noteChatTurnStarted,
   resetChatStartedTurns,

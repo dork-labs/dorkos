@@ -34,8 +34,8 @@ import { AuditLog } from '../../../../../services/record/audit/audit-log.js';
 import { CommunityAgentEnrollmentStore } from '../../../../../services/communities/remote/agent-enrollment-store.js';
 import { createReportsToChain } from '../../../../../services/heartbeats/reports-to.js';
 import { RunStore } from '../../../../../services/runs/run-store.js';
+import { AGENT_ID_FOLDED_ACTION } from '../recorded-folds.js';
 import {
-  AGENT_ID_FOLDED_ACTION,
   AGENT_ID_FOLDS_DONE_FILE,
   finishAgentIdFoldOnBoot,
   foldAgentIdsInDatabase,

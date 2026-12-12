@@ -90,10 +90,10 @@ export function extensionPartsForAgents(ext: ExtensionRecordPublic) {
 }
 
 /** The most hosts, programs or apps {@link waitingForAgents} names in one list. */
-export const WAITING_LIST_MAX = 10;
+const WAITING_LIST_MAX = 10;
 
 /** What an update asks for that its last approval did not cover, as an agent reads it. */
-export interface AgentAddsSinceApproval {
+interface AgentAddsSinceApproval {
   /** Hosts, each a label, at most {@link WAITING_LIST_MAX} then `+N more`. */
   net: string[];
   /** Programs, the same way. */

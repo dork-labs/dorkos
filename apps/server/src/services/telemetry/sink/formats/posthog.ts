@@ -28,7 +28,11 @@ import {
   type EncodedTelemetryRequest,
 } from '../telemetry-kinds.js';
 
-/** The `$lib` every event carries, so the operator can tell server events from others. */
+/**
+ * The `$lib` every event carries, so the operator can tell server events from others.
+ *
+ * @internal Exported for testing.
+ */
 export const POSTHOG_LIB = 'dorkos-server';
 
 /** One event in a `/batch/` request. */

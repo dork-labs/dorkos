@@ -40,7 +40,7 @@ import type { ConnectorRegistry } from '../services/connectors/registry.js';
 export type ConnectorOwnerBoundaryDeps = AccountDecisionPolicy;
 
 /** What a signed-in non-owner reads at every connection route. */
-export const CONNECTIONS_OWNER_ONLY = ACCOUNT_DECISION_OWNER_ONLY[0];
+const CONNECTIONS_OWNER_ONLY = ACCOUNT_DECISION_OWNER_ONLY[0];
 
 /** The identity the session gate proved for this request, if any. */
 export function requestUser(c: Context<ApiEnv>): RequestUser | undefined {

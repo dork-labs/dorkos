@@ -86,7 +86,7 @@ export const NO_SERVICES: ReadonlySet<CapabilityService> = new Set();
  * @param capability - The capability.
  * @param running - The services this server runs.
  */
-export function missingService(
+function missingService(
   capability: Pick<CapabilityDefinition, 'requires'>,
   running: ReadonlySet<CapabilityService> | undefined
 ): CapabilityService | undefined {
@@ -112,6 +112,7 @@ export function capabilityRuns(
  * The one refusal a call answers when a service it needs is not running.
  *
  * @param service - The service that is not running.
+ * @internal Exported for testing.
  */
 export function serviceNotRunningPayload(service: CapabilityService): {
   error: string;

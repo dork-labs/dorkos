@@ -53,7 +53,6 @@ export {
   type TodoPromiseActor,
   type TodoPromiseChange,
   type TodoPromiseDueEvent,
-  type TodoPromiseErrorCode,
   type TodoPromiseObserver,
   type LastTodoWake,
 } from './todo-promise-types.js';

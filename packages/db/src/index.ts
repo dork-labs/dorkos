@@ -100,9 +100,23 @@ export function createDbFromImage(image: Buffer) {
   return configureAndWrap(new Database(image));
 }
 
+/**
+ * The size the WAL file is trimmed back to after a checkpoint.
+ *
+ * SQLite checkpoints on its own every 1,000 pages (about 4 MB at the default page size), so
+ * ordinary use rarely comes near 64 MB and rarely pays to regrow the file; a long read that holds
+ * off checkpoints is the usual exception. A large write, such as a migration, goes past it, and
+ * that is the case this limit exists to clean up after.
+ */
+const WAL_SIZE_LIMIT_BYTES = 64 * 1024 * 1024;
+
 /** Apply the house pragmas to an open connection and wrap it in Drizzle. */
 function configureAndWrap(sqlite: Database.Database) {
   sqlite.pragma('journal_mode = WAL');
+  // Without a limit, the WAL file never shrinks: SQLite reuses it from the start after a
+  // checkpoint but keeps it at its largest size ever. One migration on a 4.7 GB database left
+  // `dork.db-wal` at 1.9 GB for good. With a limit, the next write after a checkpoint trims it.
+  sqlite.pragma(`journal_size_limit = ${WAL_SIZE_LIMIT_BYTES}`);
   sqlite.pragma('synchronous = NORMAL');
   sqlite.pragma('busy_timeout = 5000');
   sqlite.pragma('foreign_keys = ON');

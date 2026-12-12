@@ -209,6 +209,7 @@ async function isUntouchedProjectInstall(
  * @param dorkHome - DorkOS's data folder.
  * @param root - The install folder.
  * @param logger - Optional; told why an unusable record was ignored.
+ * @internal Exported for testing.
  */
 export async function readAnchoredInstalledFiles(
   dorkHome: string,

@@ -78,6 +78,7 @@ export function pathProblem(file: string): string | undefined {
  * True when `after` is `before` with some `version: 'next'` literals rewritten
  * to `'<version>'`, and nothing else: the same notes, in the same order, byte
  * for byte everywhere else.
+ * @internal Exported for testing.
  */
 export function onlyStampedNotes(before: string, after: string, version: string): boolean {
   try {

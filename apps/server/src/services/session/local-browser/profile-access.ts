@@ -61,7 +61,7 @@ export class BrowserProfileAccessGate {
  * off the saved sign-ins (DOR-3596's `protectedPaths` guard, DOR-4678): true both for a runtime
  * that declares no such guard and for a chat whose runtime is only inferred, never launched.
  */
-export const PROFILE_RUNTIME_MESSAGE =
+const PROFILE_RUNTIME_MESSAGE =
   'Named browser profiles need a runtime DorkOS confirms keeps file tools out of saved ' +
   'sign-ins. It can’t confirm this chat’s runtime does.';
 
@@ -85,7 +85,7 @@ export function createLocalBrowserProfileAccess(
 }
 
 /** Shared by asynchronous tool guards and the synchronous pre-dispatch proof. */
-export function assertProfileRuntime(
+function assertProfileRuntime(
   guardsOf: LocalBrowserProfileAccessDeps['guardsOf'],
   runtime: { type: string; bound: boolean }
 ): void {
@@ -95,11 +95,7 @@ export function assertProfileRuntime(
 
 type BindingDeps = Pick<LocalBrowserProfileAccessDeps, 'profiles' | 'agentIdAtPath' | 'realFolder'>;
 /** Always reads the current signature and real folder; no cached grant is sufficient. */
-export function requireProfileBinding(
-  deps: BindingDeps,
-  profileId: string,
-  agentPath: string | null
-) {
+function requireProfileBinding(deps: BindingDeps, profileId: string, agentPath: string | null) {
   const agentId = agentPath ? deps.agentIdAtPath(agentPath) : undefined;
   const folder = agentPath ? deps.realFolder(agentPath) : undefined;
   if (!agentId || !folder || !deps.profiles.isBound(profileId, agentId, folder))

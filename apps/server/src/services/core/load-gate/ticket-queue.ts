@@ -86,6 +86,8 @@ const LEFTOVER_FILE = /^\.(tmp|tomb)-/;
  * room for a very busy machine while bounding a check. Past it, this queue's own
  * records are read first, then running jobs and marks, then the earliest
  * tickets; the rest are left alone (not read, not counted, never removed).
+ *
+ * @internal Exported for testing.
  */
 export const MAX_LISTED_ENTRIES = 512;
 const MAX_SEQ_ATTEMPTS = 1_000;

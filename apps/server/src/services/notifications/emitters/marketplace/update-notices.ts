@@ -14,7 +14,7 @@ import { revealHiddenCharacters } from '@dorkos/shared/marketplace-schemas';
 import type { NotificationRegistryEntry } from '../../notification-registry.js';
 
 /** One package a notice names. */
-export interface UpdateNoticePackage {
+interface UpdateNoticePackage {
   /** The package, as its installation names it. */
   name: string;
   /** The installed version. */

@@ -18,7 +18,7 @@ export type TourOccasion = 'tasks' | 'relay' | 'mesh';
  * it: the sidebar it pointed at is a sheet on a phone, unmounted while closed,
  * so a tour of the chrome shows a phone nothing. Tours open a page.
  */
-export type TourDeepLink = { kind: 'route'; to: string };
+type TourDeepLink = { kind: 'route'; to: string };
 
 /** A tour as data: its steps, where it opens, and (for occasions) its offer. */
 export interface TourDefinition {

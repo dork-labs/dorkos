@@ -136,6 +136,9 @@ export function conformanceSampleInputs(
       },
     },
     'page.take_down': { pageId: 'conformance-page' },
+    'page.share_password': { pageId: 'conformance-page' },
+    'page.new_password': { pageId: 'conformance-page' },
+    'page.unshare': { pageId: 'conformance-page' },
     'page.publish': {
       source: { kind: 'web_files', path: 'conformance' },
       expectDigest: 'a'.repeat(64),
@@ -260,19 +263,19 @@ export function conformanceSampleInputs(
     'diff.advance_baseline': { cwd: '/conformance', path: 'a.ts', sessionId: 'conformance-chat' },
     'diff.pending': { cwd: '/conformance', sessionId: 'conformance-chat' },
     'diff.revert': { cwd: '/conformance', path: 'a.ts', sessionId: 'conformance-chat' },
-    // The file browser (DOR-4978): the read refuses a folder outside the boundary; each
-    // person-only door refuses the anonymous call before it runs.
+    // The file browser and a folder's MCP servers (DOR-4978): each read refuses a folder outside
+    // the boundary; each person-only door refuses the anonymous call before it runs.
     'files.read_text': { cwd: '/conformance-no-such-folder', path: 'a.md' },
     'files.save': { cwd: '/conformance-no-such-folder', path: 'a.md', content: 'x' },
     'files.create': { cwd: '/conformance-no-such-folder', path: 'a.md', type: 'file' },
     'files.delete': { cwd: '/conformance-no-such-folder', path: 'a.md' },
     'files.rename': { cwd: '/conformance-no-such-folder', from: 'a.md', to: 'b.md' },
+    'files.copy': { cwd: '/conformance-no-such-folder', from: 'a.md', to: 'b.md' },
     'files.reveal': { cwd: '/conformance-no-such-folder', path: 'a.md' },
-    // A1 train t8's plain reads (DOR-4978): each refuses a folder outside the boundary.
+    'mcp.config': { path: '/conformance-no-such-folder' },
     'files.list': { cwd: '/conformance-no-such-folder' },
     'files.list_tree': { cwd: '/conformance-no-such-folder' },
-    // The agents' queue tools, parseable so the gate or the handler answers:
-    // with no identity each refuses `NO_AGENT`; the destructive ones meet the gate.
+    // The agents' queue tools: with no identity each refuses `NO_AGENT`; destructive ones meet the gate.
     'work-queue.add': { title: 'Conformance', prompt: 'A conformance probe.' },
     'work-queue.remove': { id: 'conformance-item' },
     'work-queue.read_agent': { agentId: 'conformance-agent' },
@@ -304,6 +307,9 @@ export function conformanceSampleInputs(
     'runtimes.key_status': { type: 'claude-code' },
     // A chat id that does not parse, so the debug read answers its own `DEBUG_CHAT_ID_INVALID`.
     'debug.chat_spine': { sessionId: 'conformance-not-a-chat-id' },
+    // A room and a delivery nothing knows: each diagnostic read answers empty (DOR-4978).
+    'debug.room_bindings': { roomId: 'conformance-room' },
+    'debug.relay_trace': { traceId: 'conformance-trace' },
     // One agent's reads and a persona move on `/api/agents/*` (DOR-4978). The person-only
     // ones refuse the anonymous call before they run; the permission reads answer that
     // DorkOS is still starting (no reader set).
@@ -413,6 +419,13 @@ export function conformanceSampleInputs(
     'profile.link_identity': { authorId: 'conformance-author' },
     'profile.unlink_identity': { authorId: 'conformance-author' },
     'read-cursors.advance': { kind: 'session', id: 'conformance-session', lastReadSeq: 1 },
+    'read-cursors.get': { kind: 'session', id: 'conformance-session' },
+    // A member's rooms (DOR-4978): no reader wired and no HTTP fact here, so an agent's refusal.
+    'team.member_rooms': { memberId: 'conformance-member' },
+    // One agent's reads (DOR-4978): no agent by that id, so each answers its not-found refusal.
+    'mesh.get_agent': { agentId: 'conformance-agent' },
+    'mesh.list_reachable_agents': { agentId: 'conformance-agent' },
+    'mesh.agent_health': { agentId: 'conformance-agent' },
     // A canvas document's reads need its id, and a receipt its event's (DOR-5595).
     'canvas.read_doc_channel': { id: 'conformance-doc' },
     'canvas.get_doc_event': { id: 'conformance-doc', eventId: 'conformance-event' },
@@ -425,6 +438,19 @@ export function conformanceSampleInputs(
     // A mini app folder change to none, and a workspace's ports for a folder in none (DOR-4978).
     'extensions.follow_folder': { cwd: null },
     'workspaces.read_ports': { path: '/nonexistent-conformance-folder' },
+    // One workspace by id or by a folder: no workspace subsystem here, so each answers
+    // its own `WORKSPACE_READ_FAILED` (DOR-4978).
+    'workspaces.get': { id: 'conformance-workspace' },
+    'workspaces.lookup': { path: '/nonexistent-conformance-folder' },
+    // A person's own templates (DOR-4978): a built-in's id, refused before the catalog is read.
+    'templates.create': {
+      id: 'blank',
+      name: 'B',
+      description: '',
+      source: '',
+      category: 'general',
+    },
+    'templates.delete': { id: 'blank' },
     'mcp.undo_global_allow': {
       name: 'conformance-srv',
       agentId: 'conformance-agent',

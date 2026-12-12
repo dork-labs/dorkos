@@ -97,6 +97,8 @@ interface PackageRowProps {
  * The skipped fix, while it is still the newest fix the offered update
  * reaches. A newer fix the live check found before the background check did
  * is news, never something the person already turned down (DOR-3069).
+ *
+ * @internal Exported for testing.
  */
 export function stillSkipped(
   state: RowUpdateState,

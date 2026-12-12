@@ -27,7 +27,7 @@ import { updaterLog } from './log';
  */
 
 /** The switch that stops update checks, shared with the server and the CLI. */
-export const UPDATE_CHECK_DISABLE_ENV_VAR = 'DORKOS_UPDATE_CHECK_DISABLED';
+const UPDATE_CHECK_DISABLE_ENV_VAR = 'DORKOS_UPDATE_CHECK_DISABLED';
 
 /** Every variable that stops the background checks. */
 const SWITCHES = [UPDATE_CHECK_DISABLE_ENV_VAR, ...TELEMETRY_DISABLE_ENV_VARS];
@@ -37,7 +37,7 @@ const SWITCHES = [UPDATE_CHECK_DISABLE_ENV_VAR, ...TELEMETRY_DISABLE_ENV_VARS];
  *
  * @param env - The variables to read.
  */
-export function updateChecksDisabledByEnv(env: TelemetryEnv): boolean {
+function updateChecksDisabledByEnv(env: TelemetryEnv): boolean {
   return isEnvFlagOn(env[UPDATE_CHECK_DISABLE_ENV_VAR]) || isTelemetryDisabledByEnv(env);
 }
 

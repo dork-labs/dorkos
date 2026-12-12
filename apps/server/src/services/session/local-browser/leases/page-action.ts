@@ -12,7 +12,7 @@ import type { BrowserPageState } from './page-state.js';
 import { LocalBrowserError } from '../errors.js';
 
 /** Page-local effect admission; profile and caller identity have already been captured. */
-export interface LeaseActionHost {
+interface LeaseActionHost {
   page(): Page;
   assertAvailable(): void;
   assertDestination(url: string): void;
@@ -77,7 +77,7 @@ export class BrowserAgentPageActions {
 }
 
 /** Physical effect lifetime stays owned by BrowserActionFlight after a response times out. */
-export async function performLeaseAction(
+async function performLeaseAction(
   host: LeaseActionHost,
   input: LocalBrowserAction,
   dispatch: () => void

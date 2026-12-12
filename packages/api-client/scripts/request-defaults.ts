@@ -58,7 +58,7 @@ function reachable(start: Set<string>, schemas: Record<string, unknown>): Set<st
 }
 
 /** The components request bodies reach and nothing else in an operation does. */
-export function requestOnlyComponents(document: Document): Set<string> {
+function requestOnlyComponents(document: Document): Set<string> {
   const schemas = (document.components?.schemas ?? {}) as Record<string, unknown>;
   const fromRequests = new Set<string>();
   const fromElsewhere = new Set<string>();

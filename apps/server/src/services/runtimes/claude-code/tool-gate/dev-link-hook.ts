@@ -43,6 +43,7 @@ export interface DevLinkHookTurn {
  *
  * @param session - The session's ceilings and its runtime id once known.
  * @param turn - The launching turn, and how to read the dev-linked folders.
+ * @internal Exported for testing.
  */
 export function createDevLinkHook(session: HookSession, turn: DevLinkHookTurn): HookCallback {
   const home = turn.agentHome ?? undefined;
@@ -83,7 +84,7 @@ export function createDevLinkHook(session: HookSession, turn: DevLinkHookTurn): 
  * @param session - The session's ceilings and its runtime id once known.
  * @param turn - The launching turn, and how to read the dev-linked folders.
  */
-export function devLinkMatcher(session: HookSession, turn: DevLinkHookTurn): HookCallbackMatcher {
+function devLinkMatcher(session: HookSession, turn: DevLinkHookTurn): HookCallbackMatcher {
   return {
     matcher: '^(?:Edit|Write|MultiEdit|NotebookEdit)$',
     hooks: [createDevLinkHook(session, turn)],

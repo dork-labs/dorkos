@@ -18,13 +18,13 @@ import { withPasskeyCheck } from '../lib/passkey-ceremony';
 import { ownerFactorsKey } from './use-owner-factors';
 
 /** TanStack Query key for the waiting network sign-ins. */
-export const networkSignInRequestsKey = ['devices', 'network-sign-in-requests'] as const;
+const networkSignInRequestsKey = ['devices', 'network-sign-in-requests'] as const;
 
 /** How often the waiting list is read again while it is on screen. */
 const POLL_MS = 3000;
 
 /** A code shown after approving one request. */
-export interface ShownCode {
+interface ShownCode {
   readonly code: string;
   readonly expiresAt: string;
 }

@@ -20,10 +20,7 @@
  * @param dorkHome - The DorkOS data folder.
  * @returns A test that says whether one absolute real path is protected.
  */
-export type PublishProtectedCheck = (
-  root: string,
-  dorkHome: string
-) => (realPath: string) => boolean;
+type PublishProtectedCheck = (root: string, dorkHome: string) => (realPath: string) => boolean;
 
 let check: PublishProtectedCheck | undefined;
 

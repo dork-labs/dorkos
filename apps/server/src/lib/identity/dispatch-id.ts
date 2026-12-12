@@ -34,8 +34,9 @@
 import { monotonicFactory } from 'ulidx';
 
 /**
- * The `dsp_` prefix, exported so log tooling, docs, and the envelope validator
- * share one literal rather than three copies of a string.
+ * The `dsp_` prefix every dispatch id starts with.
+ *
+ * @internal Exported for testing.
  */
 export const DISPATCH_ID_PREFIX = 'dsp_';
 

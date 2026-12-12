@@ -31,7 +31,7 @@ describe('permissionSeedForOrigin', () => {
     // union's own members are read off its schema in `@dorkos/shared/turn-port`
     // (proven against the type there, in both directions) and compared with
     // what the table exercises.
-    expect(TURN_ORIGIN_KINDS).toHaveLength(17);
+    expect(TURN_ORIGIN_KINDS).toHaveLength(18);
     expect([...new Set(ORIGIN_SEEDS.map(([origin]) => origin.kind))].sort()).toEqual(
       [...TURN_ORIGIN_KINDS].sort()
     );

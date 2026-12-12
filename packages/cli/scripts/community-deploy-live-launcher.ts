@@ -24,6 +24,8 @@ const LAUNCHER_HEALTH_TIMEOUT_MS = 2 * 60_000;
  *   secrets) at the write deadline, one deploy, one health check.
  * - Resumed run: a possible redeploy after an interrupted release, the owner step's secret stage
  *   and secret deploy, and two health checks.
+ *
+ * @internal Exported for testing.
  */
 export const COMMUNITY_LIVE_LAUNCHER_WORST_CASE_MS = Math.max(
   5 * PROVIDER_WRITE_TIMEOUT_MS + FLY_DEPLOY_TIMEOUT_MS + LAUNCHER_HEALTH_TIMEOUT_MS,
@@ -38,7 +40,7 @@ export const COMMUNITY_LIVE_LAUNCHER_TIMEOUT_MS =
   COMMUNITY_LIVE_LAUNCHER_WORST_CASE_MS + 10 * 60_000;
 
 /** Text of the launcher's Tigris terms question, which only a person may answer. */
-export const TIGRIS_TERMS_PROMPT = 'Tigris terms acceptance';
+const TIGRIS_TERMS_PROMPT = 'Tigris terms acceptance';
 
 /**
  * Refuse the run unless the signed-in Fly user has already accepted Tigris's terms.

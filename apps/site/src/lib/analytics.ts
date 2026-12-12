@@ -96,7 +96,6 @@
 import posthog from 'posthog-js';
 import { env } from '@/env';
 import { hasDntSignal, hasGpcSignal } from '@/lib/consent';
-import { errorSignature } from '@/lib/telemetry/error-signature';
 import {
   createInstallRefToken,
   formatInstallRef,
@@ -284,11 +283,11 @@ export function trackNewsletterSignup(source: string, emailDomain: string): void
 // safely when no key is configured.
 
 /**
- * Fires when a route-level error boundary catches an unhandled error. The
- * event names the error by its signature (type and first stack frame) and
- * Next.js's digest, never its message (DOR-4992). The error also goes to
- * PostHog Error Tracking, whose `before_send` hook empties the message there
- * (see `lib/telemetry/before-send.ts`).
+ * Hands an error a route-level or root error boundary caught to PostHog Error
+ * Tracking, as one `$exception` tagged with the boundary and Next.js's digest.
+ * The site sends no second, custom event for it (DOR-5019): that only counted
+ * each error twice. The `before_send` hook empties the message on the way out
+ * (DOR-4992, see `lib/telemetry/before-send.ts`).
  *
  * @param error - The error the boundary caught.
  * @param scope - `route` for `app/error.tsx`, `global` for `app/global-error.tsx`.
@@ -298,11 +297,7 @@ export function trackClientError(
   scope: 'route' | 'global'
 ): void {
   if (!analyticsEnabled) return;
-  posthog.captureException(error);
-  capture(scope === 'global' ? 'global_error' : 'client_error', {
-    error_signature: errorSignature(error),
-    error_digest: error.digest,
-  });
+  posthog.captureException(error, { error_boundary: scope, error_digest: error.digest });
 }
 
 /** Whether PostHog currently has capture opted out. Defaults to `true` (opted out) when disabled. */

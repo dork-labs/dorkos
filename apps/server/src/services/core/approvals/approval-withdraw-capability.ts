@@ -31,7 +31,7 @@ declare module '../capabilities/capability-definition.js' {
 }
 
 /** What the tool answers when DorkOS can't tell which agent is asking. */
-export const UNIDENTIFIED_WITHDRAW_MESSAGE =
+const UNIDENTIFIED_WITHDRAW_MESSAGE =
   "DorkOS can't tell which agent is asking, so it can't take a request back for it.";
 
 /** The calling agent's verified home, or a refusal when there is none. */
@@ -44,7 +44,7 @@ function requesterOf(context: CapabilityHandlerContext): string {
 }
 
 /** Withdraw a request the calling agent raised. */
-export const withdrawApprovalRequest = defineCapability({
+const withdrawApprovalRequest = defineCapability({
   id: 'approvals.withdraw',
   title: 'Take back a request',
   description:

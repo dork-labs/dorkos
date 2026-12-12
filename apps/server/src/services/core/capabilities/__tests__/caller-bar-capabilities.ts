@@ -44,6 +44,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.set_chat_connection': 'account-decision',
   // The owner's spend limit read, tightened on purpose (DOR-4978, Security t2d R13).
   'connectors.get_spending': 'account-decision',
+  // The document channels' metrics, the owner's alone as the hand route had it (DOR-4978).
+  'debug.doc_channel_metrics': 'account-decision',
   'extensions.dismiss_approval': 'person',
   'extensions.remove': 'person',
   'extensions.forget_approval': 'person',
@@ -73,4 +75,10 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.shell_list_granted_operations': 'agent-shell',
   'connectors.shell_execute_read': 'agent-shell',
   'connectors.shell_execute_write': 'agent-shell',
+  // A person at this computer: the load gate's waiting line and the shell check (DOR-4978).
+  'system.load_gate_waiting': 'this-computer',
+  'system.let_load_gate_job_through': 'this-computer',
+  'system.mark_load_gate_job_urgent': 'this-computer',
+  'system.move_load_gate_job_to_front': 'this-computer',
+  'system.continue_without_shell_check': 'this-computer',
 };

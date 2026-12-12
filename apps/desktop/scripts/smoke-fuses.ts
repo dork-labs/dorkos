@@ -32,7 +32,11 @@ import { helperBinary } from './helper-binary';
  * cannot succeed on stock Electron proves nothing on the packaged one.
  */
 
-/** The fuses the packaged app must carry. Keep in step with `electron-builder.yml`. */
+/**
+ * The fuses the packaged app must carry. Keep in step with `electron-builder.yml`.
+ *
+ * @internal Exported for testing.
+ */
 export const PACKAGED_FUSES = {
   runAsNode: true,
   enableNodeOptionsEnvironmentVariable: false,
@@ -42,7 +46,7 @@ export const PACKAGED_FUSES = {
 } as const;
 
 /** A fuse this app sets. */
-export type PackagedFuse = keyof typeof PACKAGED_FUSES;
+type PackagedFuse = keyof typeof PACKAGED_FUSES;
 
 /** Where each fuse sits on the fuse wire. */
 const FUSE_INDEX: Record<PackagedFuse, FuseV1Options> = {
@@ -54,7 +58,7 @@ const FUSE_INDEX: Record<PackagedFuse, FuseV1Options> = {
 };
 
 /** What a launch with each way in actually did. */
-export interface FuseEffects {
+interface FuseEffects {
   /** `ELECTRON_RUN_AS_NODE=1` ran a script. */
   runAsNode: boolean;
   /** `NODE_OPTIONS=--require` loaded a file. */
@@ -63,7 +67,11 @@ export interface FuseEffects {
   inspect: boolean;
 }
 
-/** What the packaged app's fuses should make each probe do. */
+/**
+ * What the packaged app's fuses should make each probe do.
+ *
+ * @internal Exported for testing.
+ */
 export const EXPECTED_EFFECTS: FuseEffects = {
   runAsNode: PACKAGED_FUSES.runAsNode,
   nodeOptions: PACKAGED_FUSES.enableNodeOptionsEnvironmentVariable,
@@ -107,6 +115,7 @@ function fuseName(byte: number | undefined): string {
  *
  * @param wire - The wire `getCurrentFuseWire` returned, fuse index to byte.
  * @returns One line per wrong fuse; empty when all match.
+ * @internal Exported for testing.
  */
 export function wrongFuses(wire: Partial<Record<number, number>>): string[] {
   return (Object.keys(PACKAGED_FUSES) as PackagedFuse[]).flatMap((fuse) => {
@@ -121,6 +130,7 @@ export function wrongFuses(wire: Partial<Record<number, number>>): string[] {
  *
  * @param outputs - Standard output of the run-as-node and NODE_OPTIONS probes,
  *   and everything the normal `--inspect` launch printed.
+ * @internal Exported for testing.
  */
 export function readEffects(outputs: {
   runAsNode: string;
@@ -167,7 +177,7 @@ function launchWithInspect(binary: string, args: string[], home: string): string
  *   `null` skips the normal launch (the Helper, which is not launched alone)
  *   and reports `inspect` as expected; its fuses are the app's, one framework.
  */
-export function probeBinary(binary: string, dir: string, appArgs: string[] | null): FuseEffects {
+function probeBinary(binary: string, dir: string, appArgs: string[] | null): FuseEffects {
   const preload = path.join(dir, 'preload.cjs');
   writeFileSync(preload, `process.stdout.write(${JSON.stringify(PRELOADED)});\n`);
   const ran = `process.stdout.write(${JSON.stringify(RAN)})`;

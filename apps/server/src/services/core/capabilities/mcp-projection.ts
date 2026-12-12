@@ -19,10 +19,11 @@
  *   (which validates input and returns plain data) and re-wraps the plain
  *   result — or a {@link CapabilityToolError} — into the MCP text envelope.
  *
- * The two thin SDK-specific adapters (`external-mcp/capability-mcp-tools.ts` and
- * `runtimes/claude-code/mcp-tools/capability-mcp-tools.ts`) do nothing but map
- * these helpers onto their respective SDK call — replacing the former
- * hand-written descriptor walks.
+ * The thin adapters (`external-mcp/capability-mcp-tools.ts`, the loopback's
+ * `startup/agent-tool-reach/registry-tool-source.ts` and Claude Code's
+ * `startup/agent-tool-reach/in-session-tools.ts`) do nothing but map these
+ * helpers onto their respective server — replacing the former hand-written
+ * descriptor walks.
  *
  * @module services/core/capabilities/mcp-projection
  */

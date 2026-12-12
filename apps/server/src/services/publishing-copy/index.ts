@@ -12,12 +12,10 @@
  */
 export { walkFolderForPublish } from './walk-folder.js';
 export { checkPathsForPublish } from './check-paths.js';
-export { setPublishProtectedCheck, type PublishProtectedCheck } from './protected-check.js';
+export { setPublishProtectedCheck } from './protected-check.js';
 export type {
   PublishCopyFailure,
   PublishCopyFile,
-  PublishCopyLeftOut,
-  PublishCopyLeftOutReason,
   PublishCopyLimits,
   PublishCopyList,
 } from './types.js';

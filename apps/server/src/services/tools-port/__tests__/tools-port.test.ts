@@ -51,6 +51,7 @@ const source = (): ToolSource => ({
       annotations: { readOnlyHint: true },
       structured: false,
     })),
+  has: (name) => ['demo_read', 'demo_hidden'].includes(name),
   invoke,
 });
 
@@ -275,6 +276,7 @@ describe('an agent file whose id is not a ULID (DOR-5604)', () => {
       agentId,
       status: 'running',
       endingDetail: {},
+      seat: null,
     } as unknown as TurnRun;
     return createToolsPort({
       source: source(),

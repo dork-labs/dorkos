@@ -55,7 +55,7 @@ import {
 } from '../operator-tool-handlers.js';
 
 /** The agent selector plus the execution defaults `update_agent_execution` changes. */
-export interface UpdateAgentExecutionArgs extends AgentExecutionChange {
+interface UpdateAgentExecutionArgs extends AgentExecutionChange {
   agent_id?: string;
   cwd?: string;
 }
@@ -157,7 +157,7 @@ function proposedAccountWords(
  * @param args - The call's arguments.
  * @returns The card's lines, or `undefined` when the agent cannot be read.
  */
-export async function describeAgentExecutionApproval(
+async function describeAgentExecutionApproval(
   deps: AgentToolDeps,
   args: UpdateAgentExecutionArgs
 ): Promise<string | undefined> {
@@ -210,7 +210,7 @@ async function currentAccountWords(
  * @param args - The call's arguments.
  * @returns The agent, or `undefined` when it cannot be read.
  */
-export async function describeAgentExecutionSubject(
+async function describeAgentExecutionSubject(
   deps: AgentToolDeps,
   args: UpdateAgentExecutionArgs
 ): Promise<{ label: string; id: string; place: string } | undefined> {
@@ -234,6 +234,7 @@ export async function describeAgentExecutionSubject(
  *
  * @param deps - Tool deps (`meshCore` for `agent_id` resolution + DB sync).
  * @returns The bound handler.
+ * @internal Exported for testing.
  */
 export function createUpdateAgentExecutionHandler(deps: AgentToolDeps) {
   return async (

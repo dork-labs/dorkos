@@ -2,8 +2,7 @@
  * The agent registry's doors on the capability mount (DOR-4978): every change
  * to the registry, and the denied-folder list, refuse an agent and a program
  * before anything is read or changed; the reads an agent may make leave out
- * another agent's private fields, and keep its own, on the mount and on the
- * reads still served by hand (DOR-5300).
+ * another agent's private fields, and keep its own (DOR-5300).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
@@ -268,8 +267,8 @@ describe('the registry reads an agent may make', () => {
   });
 });
 
-describe('the registry reads still served by hand (DOR-5300)', () => {
-  /** Each hand read, as `headers` reads it, and what a whole Scout and Ranger look like in it. */
+describe('one agent, its reach and the folder list (DOR-5300)', () => {
+  /** Each read, as `headers` reads it, and what a whole Scout and Ranger look like in it. */
   const HAND_READS = Object.entries({
     one: {
       read: async (headers: Record<string, string>) => {
@@ -320,6 +319,28 @@ describe('the registry reads still served by hand (DOR-5300)', () => {
       for (const field of PRIVATE) expect(scout).not.toHaveProperty(field);
     }
   );
+});
+
+describe('the one-agent reads on the mount (DOR-4978)', () => {
+  it('answers `/agents/paths` with the folder list, never as an agent whose id is "paths"', async () => {
+    serve();
+    const res = await request(fixtureServer).get('/api/mesh/agents/paths');
+    expect(res.status).toBe(200);
+    expect(res.body.agents).toHaveLength(2);
+    expect(meshCore.get).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    '/api/mesh/agents/nobody',
+    '/api/mesh/agents/nobody/access',
+    '/api/mesh/agents/nobody/health',
+  ])('%s: an unknown agent is the 404 the hand route answered', async (path) => {
+    meshCore.getAgentAccess.mockReturnValue(undefined);
+    serve();
+    const res = await request(fixtureServer).get(path);
+    expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({ code: 'not_found', detail: 'No agent with that id.' });
+  });
 });
 
 describe('the roster, a page at a time (DOR-4982)', () => {

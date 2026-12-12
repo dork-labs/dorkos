@@ -193,7 +193,7 @@ export async function ensureInSessionAgentIdentity(
  *
  * @param anchor - The session's resolved home, or `undefined` when the
  *   server is built without a session (the external/introspection path).
- * @returns A memoized resolver for `registerClaudeCapabilityTools`.
+ * @returns A memoized resolver for `inSessionCapabilityTools`.
  */
 export function createInSessionContextResolver(
   anchor: HomeResolution | undefined

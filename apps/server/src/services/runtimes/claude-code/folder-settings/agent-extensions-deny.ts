@@ -145,6 +145,7 @@ export function ownExtensionsReadOnlyMessage(folder?: string): string {
  * @param agentHomes - Every registered agent's home.
  * @param dorkHome - DorkOS's data directory, whose `extensions/` is never denied here.
  * @returns The rules, deduplicated.
+ * @internal Exported for testing.
  */
 export function otherAgentsExtensionsDenyRules(
   ownHome: string | undefined,
@@ -243,6 +244,7 @@ export function otherAgentHomesOf(
  * @param ownHome - The launching agent's home, when the turn runs as one.
  * @param agentHomes - Every registered agent's home.
  * @param dorkHome - DorkOS's data directory.
+ * @internal Exported for testing.
  */
 export function applyOtherAgentsExtensionsDeny(
   sdkOptions: Options,

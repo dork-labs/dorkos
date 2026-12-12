@@ -48,6 +48,7 @@ function replaced(text: string | null, edit: unknown): string | null {
  *
  * @param toolName - The tool.
  * @param input - Its input.
+ * @internal Exported for testing.
  */
 export function expectedAfterOf(toolName: string, input: Record<string, unknown>): ExpectedAfter {
   return (before) => {
@@ -74,7 +75,7 @@ export function expectedAfterOf(toolName: string, input: Record<string, unknown>
  * @param turn - The folder the turn stands in, its agent's home, and whether the turn is held now
  *   (a mark that holds, or a ceiling), read on each call.
  */
-export function createExtensionWriteNote(turn: {
+function createExtensionWriteNote(turn: {
   cwd: string;
   agentHome: string | undefined;
   held: () => boolean;

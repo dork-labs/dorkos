@@ -13,7 +13,11 @@ import { Button, Skeleton } from '@/layers/shared/ui';
 import { dayWords, fromSpinOffsOnly, itemRelations, pullRequestUrl } from '../lib/work-item-words';
 import type { PullRequestsQuery } from '../model/use-pull-requests';
 
-/** The `data-slot` on each pull request's row. */
+/**
+ * The `data-slot` on each pull request's row.
+ *
+ * @internal Exported for testing.
+ */
 export const WORK_ITEM_ROW_SLOT = 'work-item-row';
 
 /** Props for {@link WorkItemList}. */

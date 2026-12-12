@@ -57,13 +57,11 @@ import { reportCliChoice, usageAnsweredOn } from './telemetry-choice.js';
 import { isUsageReporterActive, reportUsageEvent } from './usage-reporter.js';
 import { buildWorkspaceSnapshot, type ReadWorkspaceCounts } from './workspace-snapshot.js';
 
-export { FUNNEL_STATE_FILENAME } from './funnel-state.js';
-
 /** How often a long-running server checks whether a new UTC day has begun. */
 export const INSTANCE_ACTIVE_CHECK_MS = 60 * 60 * 1000;
 
 /** How long after start the first snapshot check waits, so the services it counts are up. */
-export const SNAPSHOT_FIRST_CHECK_MS = 2 * 60 * 1000;
+const SNAPSHOT_FIRST_CHECK_MS = 2 * 60 * 1000;
 
 /**
  * How long ago a first run can have ended and still be reported when no funnel

@@ -9,7 +9,15 @@ import { NotificationStore } from '../notification-store.js';
 import { NotificationService, setNotificationService } from '../notification-service.js';
 import { notifyRunCompleted } from '../emitters/run-completed.js';
 import { watchAskResolution } from '../emitters/ask-resolution.js';
-import { watchSessionLifecycle } from '../emitters/session-lifecycle.js';
+import { watchRunLifecycle, type StoredLimit } from '../emitters/run-lifecycle.js';
+import { createRunRecord, setQuietTurn, type RunRecord, type TurnRun } from '../../runs/index.js';
+import { createRunFactsSink } from '../../runs/run-facts-sink.js';
+import { createChatRekey } from '../../conversations/chat-origin/chat-rekey.js';
+import type { TurnMarks } from '../../core/turn-power/turn-marks.js';
+import { setTurnFactsSink, type DispatcherRunFeed } from '../../session/turn-port/facts.js';
+import { acceptRun } from '../../session/message-dispatcher/run-feed.js';
+import { logger } from '../../../lib/logger.js';
+import type { TurnOrigin } from '@dorkos/shared/turn-port';
 import { EventWakes } from '../../heartbeats/event-wakes.js';
 import { systemClock } from '../../heartbeats/beat-scheduler.js';
 import { createRelayNotifyUserHandler } from '../../relay/agent-tools/relay-message-tools.js';
@@ -18,10 +26,6 @@ import {
   clearTestHomes,
   registerEveryFolderAsHome,
 } from '../../core/agent-identity/__tests__/agent-home-fixture.js';
-import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
-import type { StreamEvent } from '@dorkos/shared/types';
-import { recordTurnLevels } from '../../core/turn-power/turn-levels.js';
-import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 
 // Every scratch folder counts as a registered home here, so this suite's
 // mocked mesh decides who is an agent, as it did before homes (DOR-2355).
@@ -77,7 +81,7 @@ beforeEach(() => {
   vi.spyOn(eventFanOut, 'broadcast').mockImplementation((name, data) => {
     sent.push([name, data]);
   });
-  // The one directory every session-lifecycle/ask test below runs a session
+  // The one directory every lifecycle/ask test below runs a session
   // in resolves to a registered agent; every other directory (an unregistered
   // one, or none at all) genuinely does not — exercising both the stamp and
   // its honest absence through the same fake registry a real MeshCore would
@@ -315,73 +319,26 @@ describe('an ask that ends', () => {
   });
 });
 
-describe('a turn that finishes', () => {
-  it('announces once when the session settles from streaming to idle, and stamps the agent whose directory the session runs in', async () => {
-    unsubscribes.push(watchSessionLifecycle());
-    const projector = new SessionStateProjector('sess-3');
-    projector.cwd = '/Users/dev/acme';
+/** Run endings drive the lifecycle notices (C13 design §4): one case per row, the record real. */
+describe('what a run’s ending tells the person', () => {
+  const BOOT = '01BOOTLIFECYCLE00000000000';
+  let record: RunRecord;
+  let limits: Map<string, StoredLimit>;
+  let marks: (chatId: string) => TurnMarks;
+  let woken: string[];
+  let hub: EventWakes;
 
-    projector.ingest({ type: 'turn_start' } as never);
-    projector.ingest({ type: 'turn_end' } as never);
-    await flush();
-
-    const turns = announced().filter((n) => n.kind === 'turn.completed');
-    expect(turns).toHaveLength(1);
-    expect(turns[0].title).toBe('acme finished');
-
-    const [row] = service.list({ limit: 25, unread: false }).notifications;
-    expect(row).toMatchObject({ kind: 'turn.completed', agentId: ACME_AGENT_ID });
-  });
-
-  it('stays quiet for a turn another chat started: agents talking to each other never notify you', async () => {
-    unsubscribes.push(watchSessionLifecycle());
-    chatStarted.add('sess-chat');
-    try {
-      const projector = new SessionStateProjector('sess-chat');
-      projector.cwd = '/Users/dev/acme';
-      projector.ingest({ type: 'turn_start' } as never);
-      projector.ingest({ type: 'turn_end' } as never);
-      await flush();
-      expect(announced().filter((n) => n.kind === 'turn.completed')).toHaveLength(0);
-    } finally {
-      chatStarted.delete('sess-chat');
-    }
-  });
-
-  it('escalates session.error, not turn.completed, when a fatal frame closes under an SDK-named reason', async () => {
-    // DOR-1676: this shape used to settle idle, so the turn announced itself as
-    // COMPLETED. It now settles error, arming the standing session.error
-    // escalation instead — a deliberate, user-visible fan-out change.
-    unsubscribes.push(watchSessionLifecycle());
-    const projector = new SessionStateProjector('sess-1676');
-    projector.cwd = '/Users/dev/acme';
-
-    projector.ingest({ type: 'turn_start' } as never);
-    projector.ingest({
-      type: 'error',
-      message: 'billing hard stop',
-      code: 'error_during_execution',
-    } as never);
-    projector.ingest({ type: 'turn_end', terminalReason: 'api_error' } as never);
-    await flush();
-
-    expect(announced().filter((n) => n.kind === 'turn.completed')).toHaveLength(0);
-    // Standing kind: nothing stored while it stands; the row lands on clear.
-    // (The clearing turn itself completes normally and files its own
-    // turn.completed row on top, so find the error row rather than take [0].)
-    projector.ingest({ type: 'turn_start' } as never);
-    projector.ingest({ type: 'turn_end', terminalReason: 'completed' } as never);
-    await flush();
-    const rows = service.list({ limit: 25, unread: false }).notifications;
-    expect(rows.find((r) => r.kind === 'session.error')).toMatchObject({ outcome: 'cleared' });
-  });
-});
-
-describe('a turn of its own that fails outside a beat', () => {
-  it("wakes the agent's beat, but never for a marked turn", async () => {
-    vi.useFakeTimers();
-    const woken: string[] = [];
-    const hub = new EventWakes({
+  beforeEach(() => {
+    record = createRunRecord(db, {
+      epoch: BOOT,
+      ownerHolds: () => true,
+      handlers: { placeOf: () => ({ cwd: '/Users/dev/acme' }) },
+    });
+    setQuietTurn((chatId) => chatStarted.has(chatId));
+    limits = new Map();
+    marks = () => ({});
+    woken = [];
+    hub = new EventWakes({
       clock: systemClock,
       localDay: () => '2026-10-12',
       beat: (agentId) => woken.push(agentId),
@@ -391,42 +348,151 @@ describe('a turn of its own that fails outside a beat', () => {
       refresh: () => undefined,
     });
     hub.install();
-    try {
-      unsubscribes.push(watchSessionLifecycle());
-      const fail = (id: string) => {
-        const projector = new SessionStateProjector(id);
-        projector.cwd = '/Users/dev/acme';
-        projector.ingest({ type: 'status_change', status: { lifecycle: 'error' } } as never);
-        vi.advanceTimersByTime(60_000);
-      };
-      // DOR-3036: a teammate-marked hop's failure is a marked turn's, never the agent's own to
-      // chase.
-      const codex = recordTurnLevels(
-        {
-          type: 'codex',
-          getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
-          async *sendMessage() {
-            yield { type: 'done', data: {} } as StreamEvent;
-          },
-        } as unknown as AgentRuntime,
-        () => null
-      );
-      const marked = codex.sendMessage('sess-teammate-hop', 'hi', {
-        permissionCeiling: {
-          asks: 'always',
-          reach: 'read',
-          outsider: true,
-          teammate: [{ roomId: 'space', authorId: 'priya' }],
+    unsubscribes.push(
+      watchRunLifecycle({
+        watch: (hear) => record.port.watch(hear),
+        reads: {
+          cwdOf: () => '/Users/dev/acme',
+          limitOf: (chatId) => limits.get(chatId) ?? null,
+          lastRunOf: (chatId) => record.store.listForChat(chatId).at(-1),
+          marksOf: (chatId) => marks(chatId),
         },
-      });
-      await marked.next();
-      fail('sess-teammate-hop');
-      expect(woken).toEqual([]);
-      fail('sess-own');
-      expect(woken).toEqual([ACME_AGENT_ID]);
-    } finally {
-      hub.uninstall();
-      vi.useRealTimers();
+      }),
+      () => hub.uninstall(),
+      () => setQuietTurn(undefined)
+    );
+  });
+
+  /** A run of `chat` that reached its turn, as the computer reports it. */
+  function started(chat: string, origin: TurnOrigin = { kind: 'interactive' }): TurnRun {
+    const { store } = record;
+    let run = store.create({ chatKey: chat, status: 'queued', openedBy: 'caller', origin });
+    run = store.move(run, 'starting', store.lease());
+    run = store.move(run, 'started', {
+      runtime: 'claude-code',
+      runtimeTurnRef: 1,
+      agentId: ACME_AGENT_ID,
+      startedAt: new Date(Date.now() - 1000).toISOString(),
+    });
+    return store.move(run, 'running');
+  }
+
+  /** The turn reached `turn_end` (`windows` times) and settled, told as the record tells it. */
+  async function ended(run: TurnRun, ending: 'completed' | 'failed' | 'limited', windows = 1) {
+    const { dispatcher, report } = createRunFactsSink(record.store, record.notices);
+    dispatcher.turnActed(run.id);
+    for (let i = 0; i < windows && ending === 'completed'; i += 1) {
+      dispatcher.turnEnded(run.sessionId, { ending });
     }
+    report({ kind: 'ended', runId: run.id, ending });
+    await flush();
+    await record.worker.runOnce();
+    await flush();
+  }
+
+  const rows = (kind: string) =>
+    service.list({ limit: 50, unread: false }).notifications.filter((n) => n.kind === kind);
+
+  it('a finished run tells "finished" once, named and stamped with the run’s agent', async () => {
+    await ended(started('sess-done'), 'completed');
+    expect(rows('turn.completed')).toEqual([
+      expect.objectContaining({ title: 'acme finished', agentId: ACME_AGENT_ID }),
+    ]);
+  });
+
+  it('a run another chat or a schedule started tells nobody it finished', async () => {
+    chatStarted.add('sess-chat');
+    await ended(started('sess-chat'), 'completed');
+    await ended(started('sess-task', { kind: 'schedule' }), 'completed');
+    expect(rows('turn.completed')).toHaveLength(0);
+  });
+
+  it('a run that hit a usage limit tells account.limited, never session.error', async () => {
+    limits.set('sess-limit', {
+      ...{ accountId: null, window: 'five_hour', resetsAt: null },
+      ...{ since: new Date().toISOString(), accountPath: null },
+    });
+    await ended(started('sess-limit'), 'limited');
+    expect(rows('account.limited')).toHaveLength(1);
+    await ended(started('sess-limit'), 'completed');
+    expect(rows('session.error')).toHaveLength(0);
+  });
+
+  it('a failed run stands as an error until the chat’s next run starts, then leaves one row', async () => {
+    await ended(started('sess-fail'), 'failed');
+    expect(rows('session.error')).toHaveLength(0);
+    started('sess-fail');
+    await flush();
+    expect(rows('session.error')).toEqual([expect.objectContaining({ outcome: 'cleared' })]);
+  });
+
+  it('a re-key moves a standing error to the new id, and its clear is written there', async () => {
+    await ended(started('sess-old'), 'failed');
+    createChatRekey(db, { requiredLaunchOf: () => null, moveScheduledChats: () => undefined })(
+      {
+        kind: 'chat_rekeyed',
+        actor: { kind: 'runtime', runtime: 'claude-code' },
+        ...{ at: Date.now(), fromChatId: 'sess-old', toChatId: 'sess-new', required: false },
+      },
+      { local: true }
+    );
+    started('sess-new');
+    await flush();
+    expect(rows('session.error')).toEqual([expect.objectContaining({ sessionId: 'sess-new' })]);
+  });
+
+  it('a failed run wakes its own agent only when it is positively unmarked (M6, DOR-3036)', async () => {
+    marks = (chatId) => {
+      if (chatId === 'sess-marked') return { outsider: true } as TurnMarks;
+      if (chatId === 'sess-unreadable') throw new Error('marks unreadable');
+      return {};
+    };
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await ended(started('sess-marked'), 'failed');
+    await ended(started('sess-unreadable'), 'failed');
+    vi.advanceTimersByTime(60_000);
+    expect(woken).toEqual([]);
+    await ended(started('sess-own'), 'failed');
+    vi.advanceTimersByTime(60_000);
+    vi.useRealTimers();
+    expect(woken).toEqual([ACME_AGENT_ID]);
+  });
+
+  it('a turn with no run (a compact, agent-asked or typed) tells nobody: runless kinds 1 and 2', async () => {
+    const projector = new SessionStateProjector('sess-compact');
+    projector.cwd = '/Users/dev/acme';
+    projector.ingest({ type: 'turn_start' } as never);
+    projector.ingest({ type: 'turn_end' } as never);
+    await flush();
+    await record.worker.runOnce();
+    expect(rows('turn.completed')).toHaveLength(0);
+  });
+
+  it('a run whose runtime reopened its window tells "finished" exactly once: runless kind 3', async () => {
+    await ended(started('sess-reopened'), 'completed', 2);
+    expect(rows('turn.completed')).toHaveLength(1);
+  });
+
+  it('a turn whose run the record refused tells nobody and logs one line: runless kind 5', async () => {
+    const warn = vi.spyOn(logger, 'warn');
+    setTurnFactsSink({
+      report: () => undefined,
+      dispatcher: {
+        accept: () => {
+          throw new Error('refused');
+        },
+      } as unknown as DispatcherRunFeed,
+    });
+    try {
+      expect(
+        acceptRun({ sessionId: 'sess-refused', turn: {} } as never, undefined)
+      ).toBeUndefined();
+    } finally {
+      setTurnFactsSink(undefined);
+    }
+    expect(warn.mock.calls.filter(([line]) => String(line).includes('no run record'))).toHaveLength(
+      1
+    );
+    expect(rows('turn.completed')).toHaveLength(0);
   });
 });

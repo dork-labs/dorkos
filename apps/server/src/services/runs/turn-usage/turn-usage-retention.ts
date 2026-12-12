@@ -11,7 +11,7 @@ import type { TurnUsageStore } from '@dorkos/shared/turn-port';
 import { logger } from '../../../lib/logger.js';
 
 /** How often the ledger is pruned after start-up. */
-export const TURN_USAGE_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const TURN_USAGE_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The time before which rows go: `months` calendar months before `now`, never
@@ -19,6 +19,7 @@ export const TURN_USAGE_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
  *
  * @param now - The current time.
  * @param months - The retention setting.
+ * @internal Exported for testing.
  */
 export function turnUsageCutoff(now: Date, months: number): string {
   const kept = Math.max(TURN_USAGE_MIN_RETENTION_MONTHS, Math.floor(months));
@@ -43,6 +44,7 @@ export interface TurnUsageRetentionDeps {
  *
  * @param deps - The ledger, the setting and the clock.
  * @returns How many rows went.
+ * @internal Exported for testing.
  */
 export function pruneTurnUsage(deps: TurnUsageRetentionDeps): number {
   try {
@@ -78,7 +80,7 @@ export function startTurnUsageRetention(deps: TurnUsageRetentionDeps): void {
 }
 
 /** Stop the daily prune, if one runs. */
-export function stopTurnUsageRetention(): void {
+function stopTurnUsageRetention(): void {
   if (daily) clearInterval(daily);
   daily = undefined;
 }

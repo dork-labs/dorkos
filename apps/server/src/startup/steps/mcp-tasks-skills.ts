@@ -18,10 +18,7 @@ import {
   setProjectConfigActivity,
 } from '../../services/runtimes/codex/app-server/project-config-activity.js';
 import { setCodexAccountFolderActivity } from '../../services/runtimes/codex/transport/account-folder-notice.js';
-import {
-  createSecretFileActivityWriter,
-  setSecretFileActivity,
-} from '../../services/runtimes/codex/policy/secret-file-activity.js';
+import { setRecordPorts } from '../../services/runs/records/index.js';
 import {
   createPluginRestartActivityWriter,
   setPluginRestartActivity,
@@ -157,8 +154,9 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
       summary,
     });
   });
-  // A secret file that appeared during a Codex turn on macOS, by path (DOR-4358).
-  setSecretFileActivity(createSecretFileActivityWriter(activityService));
+  // A computer's `activity` records (a secret file that appeared during a Codex
+  // turn on macOS, DOR-4358) are written to this feed by the run record's writers.
+  setRecordPorts({ activity: activityService });
   // OpenCode restarted because a folder gained its own plugins in a turn (DOR-4412).
   setPluginRestartActivity(createPluginRestartActivityWriter(activityService));
   // Managed per-agent MCP servers (spec `mcp-server-management`). Constructed

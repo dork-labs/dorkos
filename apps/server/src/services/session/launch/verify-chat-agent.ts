@@ -5,11 +5,4 @@
  *
  * @module services/session/launch/verify-chat-agent
  */
-export {
-  registeredChatAgentPath,
-  registeredSpellingOf,
-  verifyChatAgent,
-  type ChatAgentRefusal,
-  type VerifyChatAgentDeps,
-  type VerifyChatAgentInput,
-} from '@dorkos/shared/verify-chat-agent';
+export { registeredChatAgentPath, registeredSpellingOf } from '@dorkos/shared/verify-chat-agent';

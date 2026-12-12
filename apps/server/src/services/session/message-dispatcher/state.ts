@@ -205,6 +205,7 @@ export function isQueuedMessageLaunching(messageId: string): boolean {
  * left it) runs only once something adopts it.
  *
  * @param messageId - The queue row's id.
+ * @internal Exported for testing.
  */
 export function isQueuedMessageArmed(messageId: string): boolean {
   return pending.has(messageId) || launching.has(messageId);

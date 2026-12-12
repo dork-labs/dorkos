@@ -14,6 +14,7 @@ import type { Db } from '@dorkos/db';
 import { filterKickoffHistory } from '@dorkos/shared/kickoff';
 import type { HistoryMessage, PendingInteractionDTO } from '@dorkos/shared/types';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
+import { stopWithRecord } from './sending/recorded-stop.js';
 import { sessionAgentById } from '../../core/agent-identity/session-agent.js';
 import { marksOf, passedOnLevelOf } from '../../core/turn-power/turn-levels.js';
 import {
@@ -31,7 +32,7 @@ import {
 } from '../../session/message-dispatcher.js';
 import { setQueuedChatJoiner } from '../../session/message-dispatcher/state.js';
 import { rememberedChatTitle } from '../../session/origin/started-by-origin-overlay.js';
-import { getSessionStartedByStore } from '../../session/origin/session-started-by-store.js';
+import { getSessionStartedByStore } from '../chat-origin/session-started-by-store.js';
 import { auditTrail } from '../../record/audit/audit-trail.js';
 import {
   canReadSession,
@@ -109,7 +110,7 @@ export async function chatTitleOf(sessionId: string): Promise<string | null> {
 export async function interruptChatTurn(sessionId: string): Promise<boolean> {
   if (!(await isSessionBusy(sessionId).catch(() => false))) return false;
   const runtime = await runtimeRegistry.resolveForSession(sessionId);
-  const receipt = await runtime.interruptQuery(sessionId);
+  const receipt = await stopWithRecord(sessionId, () => runtime.interruptQuery(sessionId));
   return (
     receipt.outcome === 'acked' || receipt.outcome === 'closed' || receipt.outcome === 'unconfirmed'
   );

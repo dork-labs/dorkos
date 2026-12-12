@@ -189,7 +189,11 @@ export function nobodyToAskMessage(
   );
 }
 
-/** Drop everything recorded. Test-only seam. */
+/**
+ * Drop everything recorded. Test-only seam.
+ *
+ * @internal Exported for testing.
+ */
 export function resetChosenTurns(): void {
   fullChats.clear();
   unattendedChats.clear();

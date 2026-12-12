@@ -167,10 +167,10 @@ import {
 import { ADVISOR_FAILED_REASON } from '../../../../core/usage/account-ranking.js';
 import { getRunRecord } from '../../../../runs/index.js';
 import {
-  AGENT_LAUNCH_MAX_LIVE,
   dispatchSessionMessage,
   isSessionLaunchRefusal,
 } from '../../../../session/launch/launch-session.js';
+import { AGENT_LAUNCH_MAX_LIVE } from '../../../../session/launch/launch-cap.js';
 import {
   launchPlaceRefusal,
   isProtectedLaunchFolder,
@@ -192,7 +192,7 @@ import { DEFAULT_CWD } from '../../../../../lib/resolve-root.js';
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../../../session/origin/session-started-by-store.js';
+} from '../../../chat-origin/__tests__/starter-rows.fixture.js'; // starter rows as on a Mac
 import { StartWorkService, setStartWorkService } from '../../../../extensions/start-work.js';
 import { queuedChatCaller } from '../../../../work-queue/work-queue-wiring.js';
 import { WorkClaimService } from '../../../../conversations/claims/work-claim-service.js';
@@ -1258,9 +1258,9 @@ describe('session_start records who started the new session (spec flow-multiproj
 
   it('records the calling chat and inherits its extension through the REAL in-session tool set', async () => {
     // Every other case here hands the handler its caller. This drives what a
-    // live session drives (`createDorkOsToolServer` → the capability, C9b)
-    // with only a session, so the resolver in `mcp-tools/index.ts` is what
-    // names the calling chat.
+    // live session drives (`composeDorkOsToolServer` → the capability, C9b)
+    // with only a session, so the resolver in `startup/agent-tool-reach/in-session-tools.ts`
+    // is what names the calling chat.
     store.insert({
       sessionId: 'flow-chat',
       kind: 'extension',

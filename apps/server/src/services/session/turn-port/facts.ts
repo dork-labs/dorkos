@@ -28,8 +28,12 @@
  *
  * @module services/session/turn-port/facts
  */
-import type { ComputerRecord } from '@dorkos/shared/computer-records';
+import type { ComputerRecord, ComputerRecordKind } from '@dorkos/shared/computer-records';
 import type { RunFact, TurnOrigin, WaitReason, RunEnding } from '@dorkos/shared/turn-port';
+import {
+  declaredRecordProducers,
+  setRecordSinkSlot,
+} from '../../core/record-producer/record-producer.js';
 
 /**
  * What the record answers when a launch begins (§4.7, transition 4).
@@ -154,6 +158,14 @@ export interface DispatcherRunFeed {
    * @param runId - The run.
    */
   stopAsked(runId: string): boolean;
+  /**
+   * Whether any stop was asked for the run, by whatever door (a Stop, a
+   * pause): how its turn is counted when it ends (DOR-5015). Unlike
+   * {@link stopAsked}, a pause counts.
+   *
+   * @param runId - The run.
+   */
+  anyStopAsked(runId: string): boolean;
   /**
    * The run of a queue row this process is adopting: the one its acceptance
    * wrote, its `paused` wait cleared (transition 3) since a re-arm is what a
@@ -289,6 +301,26 @@ export interface DispatcherRunFeed {
    * @param toChatKey - The id they are kept under now.
    */
   rekeyChat(fromChatKey: string, toChatKey: string): void;
+  /**
+   * The chat's work went on in a new chat on another account (a carry-over),
+   * reported once the new chat has started: what it waited on moves there
+   * (spec `one-wake-and-watchers` §6.7). The run record keeps no runs for it;
+   * the wake store's handler is added in `services/runs/wakes/wake-facts.ts`.
+   *
+   * @param fromChatKey - The old chat, by the id its queue rows are kept under.
+   * @param toChatKey - The new chat, the same way.
+   */
+  chatCarried(fromChatKey: string, toChatKey: string): void;
+  /**
+   * The chat is gone: its queue rows were reaped as `session_gone`, by the
+   * sweep or the boot reconcile. What it waited on ends, and nobody is told
+   * (spec `one-wake-and-watchers` §6.7). Called inside the reap's transaction.
+   * The run record ends the chat's runs through `queueRowsLeaving`, not here;
+   * the wake store's handler is added in `services/runs/wakes/wake-facts.ts`.
+   *
+   * @param chatKey - The chat, by the id its queue rows are kept under.
+   */
+  chatGone(chatKey: string): void;
 }
 
 /** Where the turn code's facts go: the run record, registered at startup. */
@@ -310,25 +342,29 @@ export interface TurnFactsSink {
    * @param record - What the computer reports.
    */
   record?(record: ComputerRecord): void;
+  /**
+   * Whether {@link record} writes this kind. A sink without it takes only
+   * `background_work_registered`; a boot whose producers report a kind the
+   * sink does not take refuses to go on ({@link requireRecordSink}).
+   *
+   * @param kind - A record kind.
+   */
+  takes?(kind: ComputerRecordKind): boolean;
 }
 
 let sink: TurnFactsSink | undefined;
 
-/** The turn code that reports records, by name, declared as each module loads. */
-const recordProducers = new Set<string>();
-
-/**
- * Declare a record producer, and get the one way it reports (security R4).
- * With no sink a record is dropped, as every fact is; the boot is what makes
- * that impossible in production, by calling {@link requireRecordSink} once the
- * run record is composed and before any turn can start.
- *
- * @param name - The producer, as a boot failure names it.
- * @returns Reports one record to the sink.
- */
-export function recordProducer(name: string): (record: ComputerRecord) => void {
-  recordProducers.add(name);
-  return (record) => sink?.record?.(record);
+/** The boot's sink takes records, but not every kind a producer reports (R4 per kind). */
+export class RecordKindUntakenError extends Error {
+  /**
+   * Name each producer and kind no sink takes.
+   *
+   * @param gaps - Each producer and the kind no sink takes, as sentences.
+   */
+  constructor(readonly gaps: readonly string[]) {
+    super(`The facts sink does not take every record kind: ${gaps.join('. ')}.`);
+    this.name = 'RecordKindUntakenError';
+  }
 }
 
 /**
@@ -337,12 +373,24 @@ export function recordProducer(name: string): (record: ComputerRecord) => void {
  * it composes the run record.
  *
  * @throws Naming every producer, when one is declared and no sink takes records.
+ * @throws Naming each producer and kind, when the sink takes records but not a kind one reports.
  */
 export function requireRecordSink(): void {
-  if (recordProducers.size === 0 || sink?.record) return;
-  throw new Error(
-    `No facts sink takes records, but these record producers are loaded: ${[...recordProducers].sort().join(', ')}.`
-  );
+  const recordProducers = declaredRecordProducers();
+  if (recordProducers.size === 0) return;
+  if (!sink?.record) {
+    throw new Error(
+      `No facts sink takes records, but these record producers are loaded: ${[...recordProducers.keys()].sort().join(', ')}.`
+    );
+  }
+  const takes = sink.takes?.bind(sink) ?? ((kind) => kind === 'background_work_registered');
+  const gaps = [...recordProducers]
+    .flatMap(([name, kinds]) =>
+      [...kinds].filter((kind) => !takes(kind)).map((kind) => [name, kind])
+    )
+    .map(([name, kind]) => `${name} reports ${kind}; no sink takes it`)
+    .sort();
+  if (gaps.length > 0) throw new RecordKindUntakenError(gaps);
 }
 
 /**
@@ -440,6 +488,7 @@ export function folderAgentField(cwd: string | undefined): { folderAgentId?: str
  */
 export function setTurnFactsSink(next: TurnFactsSink | undefined): void {
   sink = next;
+  setRecordSinkSlot(next);
 }
 
 /** The registered sink, or `undefined` when no run record is wired. */

@@ -6,6 +6,8 @@
 export * from './composio/index.js';
 export {
   ConnectorEventPayloadProtector,
+  connectorEventBody,
+  connectorEventContentFor,
   normalizeConnectorEventContent,
   type ConnectorEventPayloadScope,
   type ConnectorEventPayloadKeys,

@@ -341,6 +341,7 @@ export const PublishLimitKindSchema = z
  * | `unauthenticated` | 401 | (no key was sent) |
  * | `invalid_token` | 401 | (a key that does not work, whatever the cause) |
  * | `scope_required` | 403 | `missingAbility` |
+ * | `plan_required` | 403 | (a write, once the account's plan has lapsed) |
  * | `not_found` | 404 | (one body for missing and not yours) |
  * | `page_changed` | 412 | |
  * | `source_changed` | 409 | (the upload's files moved from what commit expected) |

@@ -60,7 +60,7 @@ export function refusedForMark(
 }
 
 /** One account `accounts_usage` puts first, because it needs a look. */
-export interface UsageAttention {
+interface UsageAttention {
   /** The registry id, or `null` for an unregistered folder. */
   accountId: string | null;
   label: string | null;
@@ -82,6 +82,7 @@ export interface UsageAttention {
  * that alerts on unknown usage doesn't fire on it every beat.
  *
  * @param accounts - Every account's usage.
+ * @internal Exported for testing.
  */
 export function usageAttention(accounts: readonly AccountUsage[]): UsageAttention[] {
   const order = { limited: 0, 'usage-unknown': 1, 'never-read': 2 } as const;

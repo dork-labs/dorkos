@@ -18,7 +18,7 @@ import path from 'node:path';
 import { logger } from '../../../lib/logger.js';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
 import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
-import { notify } from '../../notifications/notification-service.js';
+import { noticeProducer } from '../record-producer/record-producer.js';
 import { eventFanOut, type BroadcastAudience } from '../event-fan-out.js';
 import { ownerOnlyAudience } from '../../../lib/caller-principal.js';
 import { SERVER_VERSION } from '../../../lib/version.js';
@@ -119,11 +119,17 @@ export function dialablePin(read: () => RelayPin | null = () => readRelayPin()):
  * Whether the dial may go on past the pin: an owner account exists, or this
  * is an agent computer's own link to its home, which has no owner of its own.
  */
-export function dialOwnerFact(): boolean {
+function dialOwnerFact(): boolean {
   return relayDialGate(liveDialFacts()).ownerOk;
 }
 
 let devices: RelayDeviceStore | null = null;
+
+/** The new-device notice, as a record the space side raises: this computer's own, no agent's. */
+const reportNotice = noticeProducer('session-relay', (line, data) => logger.warn(line, data));
+
+/** The most characters of the hub's label a notice record carries; the space side shows fewer. */
+const DEVICE_LABEL_RECORD_MAX = 200;
 
 /**
  * The browsers that have used chat from the web here, made on first use. A
@@ -133,7 +139,17 @@ let devices: RelayDeviceStore | null = null;
 export function sessionRelayDevices(): RelayDeviceStore {
   devices ??= new RelayDeviceStore({
     onNewDevice: announceNewDevice({
-      notify: (notice) => notify('web.new_device', notice),
+      notify: async (notice) =>
+        reportNotice(
+          'label' in notice
+            ? {
+                notificationKind: 'web.new_device',
+                deviceRef: notice.deviceRef,
+                label: [...notice.label].slice(0, DEVICE_LABEL_RECORD_MAX).join(''),
+              }
+            : { notificationKind: 'web.new_device', severalSince: notice.severalSince },
+          { actor: { kind: 'runtime', runtime: 'dorkos' } }
+        ),
       audit: (entry) => recordRelayAudit({ owner: relayOwnerActor, recordAudit }, entry),
     }),
   });
@@ -147,6 +163,7 @@ export function sessionRelayDevices(): RelayDeviceStore {
  * §5.12).
  *
  * @param principal - What the connection registered itself as.
+ * @internal Exported for testing.
  */
 export const sessionRelayPresenceAudience: BroadcastAudience = (principal) =>
   (wiring?.ownerAudience ?? ownerOnlyAudience)(principal);
@@ -232,6 +249,7 @@ function recordHomeRefusal(refusal: RelayHomeRefusal): void {
  * `viewer_open`, a redial) reads these same facts.
  *
  * @param connect - Opens the socket; the real WebSocket by default.
+ * @internal Exported for testing.
  */
 export function createSessionRelayDialer(
   connect: RelayDialerDeps['connect'] = connectRelaySocket
@@ -352,6 +370,7 @@ function attachedNow(dorkHome?: string): boolean {
  * @param ticket - The code, the Mac's origin and key, and the pipe.
  * @param computerName - The name to link with.
  * @param deps - Seams for tests.
+ * @internal Exported for testing.
  */
 export async function linkAgentComputer(
   ticket: PipeLinkTicket,

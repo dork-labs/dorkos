@@ -70,7 +70,7 @@ export interface ProbeFailure {
 export type Probe<T> = ({ ok: true } & T) | ProbeFailure;
 
 /** Shape of a GraphQL envelope, without any message text. */
-export interface GraphqlEnvelopeSummary {
+interface GraphqlEnvelopeSummary {
   /** Top-level keys, sorted. */
   keys: string[];
   /** Whether `data` was missing, `null`, or an object. */
@@ -190,6 +190,7 @@ function describeSlot(value: unknown): GraphqlEnvelopeSummary['data'] {
  *
  * @param envelope - Decoded response body.
  * @param field - The one field under `data` the query selected.
+ * @internal Exported for testing.
  */
 export function summarizeGraphqlEnvelope(envelope: unknown, field: string): GraphqlEnvelopeSummary {
   const root = isRecord(envelope) ? envelope : {};
@@ -382,7 +383,11 @@ export async function probeCommunityLiveProvenance(
   };
 }
 
-/** A receipt in which every probe failed with the same code; used when the run itself failed. */
+/**
+ * A receipt in which every probe failed with the same code; used when the run itself failed.
+ *
+ * @internal Exported for testing.
+ */
 export function failedProvenanceReceipt(code: string): CommunityLiveProvenanceReceipt {
   const failed: ProbeFailure = { ok: false, code };
   return {
@@ -397,7 +402,7 @@ export function failedProvenanceReceipt(code: string): CommunityLiveProvenanceRe
 }
 
 /** Longest the gate waits for the whole probe run before it moves on to cleanup. */
-export const PROVENANCE_PROBE_DEADLINE_MS = 8 * 60_000;
+const PROVENANCE_PROBE_DEADLINE_MS = 8 * 60_000;
 
 /**
  * Run a probe run so that cleanup never depends on it: a throw becomes `guard:PROBE_THREW` and a
