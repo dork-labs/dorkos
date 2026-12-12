@@ -122,6 +122,26 @@ describe('a watch reaches its deadline (§4.2 move 3, P8)', () => {
     h.advance(DAY);
     await drain();
     expectOneNotice(reg.id, DEADLINE_LINE);
+    // The deadline itself starts no turn: only its notice made a run.
+    expect(
+      h.db
+        .select()
+        .from(turnRuns)
+        .all()
+        .map((run) => run.startKey)
+    ).toEqual([`wake:watcher:${reg.id}/dorkos.ended`]);
+  });
+
+  it('never ends a newer watch of the same chat and app: it is keyed by its registration', async () => {
+    h = boot();
+    const old = register(h.now() + HOUR);
+    h.record().wakes.end(old.id, 'cancelled', 'agent');
+    const renewed = register(h.now() + 10 * DAY);
+    h.advance(2 * HOUR);
+    await drain(6);
+    expect(h.record().wakes.get(renewed.id)?.state).toBe('active');
+    expect(firesOf(renewed.id, 'dorkos.ended')).toEqual([]);
+    expect(h.answered).toEqual([]);
   });
 
   it('while DorkOS is down: handled at boot, once, also across a second restart', async () => {

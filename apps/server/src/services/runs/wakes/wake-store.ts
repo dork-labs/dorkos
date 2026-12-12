@@ -390,11 +390,13 @@ export class WakeStore {
     const moved = this.get(input.registrationId, input.extensionId);
     if (!moved) throw new WakeStoreError('not_found', 'No such registration.');
     const again = await this.fireLocked(moved.sessionId, input, eventId, effects);
-    if (again === 'moved')
+    // Two tries, never a loop. A move is no new code for a mini app: nothing saved, fire again.
+    if (again === 'moved') {
       throw new WakeStoreError(
-        'moved',
-        'This watch moved to another chat twice while firing. Fire again.'
+        'rate_limited',
+        'This watch moved while firing. Nothing was saved. Fire again.'
       );
+    }
     return answered(again);
   }
 

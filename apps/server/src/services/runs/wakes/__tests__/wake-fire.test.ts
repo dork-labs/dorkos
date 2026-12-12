@@ -231,7 +231,7 @@ describe('a waiting wake follows its chat (§6.7; P12, P13 store halves)', () =>
     expect(wakeEffects()[0]?.sessionId).toBe('chat-demo-2');
   });
 
-  it('refuses `moved`, saving nothing, when it moves twice while the fire waits', async () => {
+  it('refuses as rate_limited, saving nothing, when it moves twice while the fire waits', async () => {
     const { id } = register();
     const hops = ['chat-demo-2', 'chat-demo-3'];
     wakes = new WakeStore(db, {
@@ -243,8 +243,24 @@ describe('a waiting wake follows its chat (§6.7; P12, P13 store halves)', () =>
         return fn();
       },
     });
-    expect(await refusal(fire(id))).toBe('moved');
+    expect(await refusal(fire(id))).toBe('rate_limited');
     expect(fires()).toEqual([]);
+  });
+
+  it('answers ended, saving nothing, when the watch ends while the fire waits for the lock', async () => {
+    // Fails if the fire does not read the watch again inside its own transaction.
+    const { id } = register();
+    wakes = new WakeStore(db, {
+      now: () => now,
+      effects,
+      chatLock: async (_chatKey, fn) => {
+        wakes.end(id, 'cancelled', 'agent');
+        return fn();
+      },
+    });
+    expect(await refusal(fire(id))).toBe('ended');
+    expect(fires()).toEqual([]);
+    expect(wakeEffects()).toEqual([]);
   });
 
   it('moves on a re-key, with every registration', async () => {
