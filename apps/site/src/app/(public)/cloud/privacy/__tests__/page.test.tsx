@@ -51,7 +51,7 @@ describe('the privacy notice for DorkOS Cloud page', () => {
   it('gives a period for every record in the retention table', () => {
     const { container } = render(<CloudPrivacyPage />);
     const rows = [...container.querySelectorAll('tbody tr')];
-    expect(rows).toHaveLength(28);
+    expect(rows).toHaveLength(29);
     for (const row of rows) {
       expect(row.querySelector('th')?.textContent?.trim()).toBeTruthy();
       expect(row.querySelector('td')?.textContent?.trim()).toBeTruthy();

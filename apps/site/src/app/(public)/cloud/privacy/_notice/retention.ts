@@ -21,6 +21,10 @@ export const RETENTION: ReadonlyArray<readonly [what: string, howLong: string]> 
     'One count for each address, replaced by the next attempt from it. There is no fixed period yet',
   ],
   [
+    'Keys you make for outside agents',
+    'Until you revoke them or they expire. An ended key leaves your list after 30 days, or when you remove it, but its record (the hash, the label and the dates) is kept with no fixed period yet, also after you delete your account',
+  ],
+  [
     'Linked computers',
     'Until you remove them. A computer that has not checked in for 30 days is unlinked. If it still has a managed connection, we email you about a week before. Its record stays until you delete your account',
   ],

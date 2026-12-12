@@ -111,6 +111,11 @@ export default function CloudPrivacyPage() {
                 hashes, with the first few characters so you can tell them apart, and when each was
                 last used.
               </li>
+              <li>
+                <strong>Keys you make for outside agents</strong>, stored as hashes, with the label
+                you gave each one, its last four characters so you can match it to your agent, when
+                it was made and last used (by day), and when it ends.
+              </li>
             </List>
           </Sub>
 
@@ -412,8 +417,8 @@ export default function CloudPrivacyPage() {
           <List>
             <li>Every connection to DorkOS Cloud uses HTTPS (an encrypted connection).</li>
             <li>
-              Passwords and API keys are stored only as hashes. Two-step sign-in secrets and waiting
-              event text are encrypted.
+              Passwords and the secret part of API keys are stored only as hashes. Two-step sign-in
+              secrets and waiting event text are encrypted.
             </li>
             <li>
               Hosted communities run on separate servers, with a separate database and separate

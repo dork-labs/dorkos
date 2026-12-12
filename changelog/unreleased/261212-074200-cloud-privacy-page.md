@@ -2,6 +2,7 @@
 covers:
   - 'feat(site): publish the privacy notice for DorkOS Cloud'
   - 'fix(site): the Cloud privacy notice says what a passkey keeps, and gives sign-in counts a row'
+  - 'fix(site): the Cloud privacy notice covers agent keys and says only the secret part of a key is hashed'
 ---
 
 ### Added
