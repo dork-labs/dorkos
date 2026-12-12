@@ -289,6 +289,12 @@ const additions = [
     'apps/server/src/services/core/record-producer/record-producer.ts',
     'apps/server/src/services/core/record-producers/record-producer.ts',
   ],
+  // DOR-5152 (C13-3): the run-lifecycle emitter, which wakes a failed run's agent only when the
+  // run is positively unmarked (Security M6, DOR-3036).
+  [
+    'apps/server/src/services/notifications/emitters/run-lifecycle.ts',
+    'apps/server/src/services/notifications/emitters/run-lifecycles.ts',
+  ],
   // DOR-5170 (W6): a Mac as the home, its pipes' listeners and key, what classes a request as
   // this computer, and this server's role, which the agent computer's dial gate reads.
   [

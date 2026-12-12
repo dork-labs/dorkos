@@ -19,14 +19,13 @@
  * @module features/canvas
  */
 export { CanvasContent, BrowserContent } from './ui/CanvasViews';
-export { useSessionCanvas, resetSessionCanvasImport } from './model/use-session-canvas';
-
-export {
-  useDevtoolsBridge,
-  type DevtoolsBridge,
-  type UseDevtoolsBridgeParams,
-} from './model/use-devtools-bridge';
+export { useSessionCanvas } from './model/use-session-canvas';
 
 export { CanvasWidgetContent } from './ui/CanvasWidgetContent';
 
+/**
+ * The document channel hook, for gen-ui's widget channel fixtures.
+ *
+ * @internal Exported for testing.
+ */
 export { useDocChannel } from './model/use-doc-channel';

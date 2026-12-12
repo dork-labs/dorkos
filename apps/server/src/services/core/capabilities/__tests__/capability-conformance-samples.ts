@@ -416,6 +416,10 @@ export function conformanceSampleInputs(
     'read-cursors.get': { kind: 'session', id: 'conformance-session' },
     // A member's rooms (DOR-4978): no reader wired and no HTTP fact here, so an agent's refusal.
     'team.member_rooms': { memberId: 'conformance-member' },
+    // One agent's reads (DOR-4978): no agent by that id, so each answers its not-found refusal.
+    'mesh.get_agent': { agentId: 'conformance-agent' },
+    'mesh.list_reachable_agents': { agentId: 'conformance-agent' },
+    'mesh.agent_health': { agentId: 'conformance-agent' },
     // A canvas document's reads need its id, and a receipt its event's (DOR-5595).
     'canvas.read_doc_channel': { id: 'conformance-doc' },
     'canvas.get_doc_event': { id: 'conformance-doc', eventId: 'conformance-event' },

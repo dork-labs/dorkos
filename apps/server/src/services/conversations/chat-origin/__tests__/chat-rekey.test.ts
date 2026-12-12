@@ -22,9 +22,11 @@ import { RequiredSessionIdentityError } from '../../../../lib/replay/required-se
 import { rekeyRequiredSessionIdentity } from '../../../session/recovery/rekey-metadata.js';
 import { setRecordPorts } from '../../../runs/records/index.js';
 import { setTurnFactsSink } from '../../../session/turn-port/facts.js';
+import { setChatRekeySettled } from '../../../session/origin/rekey-moves.js';
 import { chatRekeyDeps } from '../../../../startup/space-views.js';
 import {
   ChatRekeyRefusedError,
+  chatRekeySettle,
   createChatRekey,
   onChatRekeyed,
   type ChatPlacement,
@@ -331,5 +333,43 @@ describe('only the Mac’s boot registers a chat’s birth (S1)', () => {
       'services/session/origin/chat-start-birth.ts',
       'startup/steps/session-services.ts',
     ]);
+  });
+});
+
+describe('a re-key inside a transaction settles with that transaction alone (Security S-2, C13-3)', () => {
+  it('holds a required re-key until its own connection’s transaction commits', () => {
+    requiredLaunch('launch-s2', 'canon-s2', ['request-s2', 'canon-s2']);
+    db.transaction(() => writer()(rekey('request-s2', 'canon-s2', true), { local: true }));
+    expect(heard).toEqual([]);
+    chatRekeySettle.committed(createTestDb().$client);
+    expect(heard).toEqual([]);
+    chatRekeySettle.committed(db.$client);
+    expect(heard).toEqual([['request-s2', 'canon-s2']]);
+  });
+
+  it('refuses a plain re-key inside another transaction, and a required one with no settle', () => {
+    expect(() =>
+      db.transaction(() => writer()(rekey('plain-a', 'plain-b'), { local: true }))
+    ).toThrow(/cannot join/);
+    setChatRekeySettled(undefined);
+    expect(() =>
+      db.transaction(() => writer()(rekey('req-a', 'req-b', true), { local: true }))
+    ).toThrow(/No settle/);
+    expect(heard).toEqual([]);
+  });
+});
+
+describe('what the space holds decides, whatever the record says (Security S-3)', () => {
+  it('refuses a required re-key when the space holds neither id', () => {
+    expect(() => writer()(rekey('free-a', 'free-b', true), { local: true })).toThrow(
+      ChatRekeyRefusedError
+    );
+  });
+
+  it('refuses another computer’s plain re-key when the space holds the old id', () => {
+    requiredLaunch('launch-s3', 'held-s3');
+    expect(() =>
+      writer({ 'held-s3': 'reporter' })(rekey('held-s3', 'next-s3'), { local: false })
+    ).toThrow(/required launch/);
   });
 });

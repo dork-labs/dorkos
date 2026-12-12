@@ -13,7 +13,11 @@ import { useSyncExternalStore } from 'react';
 let names: Readonly<Record<string, string>> = {};
 const listeners = new Set<() => void>();
 
-/** Read the current app names, by id. */
+/**
+ * Read the current app names, by id.
+ *
+ * @internal Exported for testing.
+ */
 export function getExtensionNames(): Readonly<Record<string, string>> {
   return names;
 }

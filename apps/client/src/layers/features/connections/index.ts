@@ -30,15 +30,9 @@ export type { AccountPanelProps } from './ui/panel/AccountPanel';
 export { PanelFix, PanelMoreRow, PanelSection } from './ui/panel/panel-parts';
 export { NeedsYou } from './ui/NeedsYou';
 export { SpendingBlock, SPENDING_SECTION } from './ui/spending/SpendingBlock';
-export type { SpendingBlockProps } from './ui/spending/SpendingBlock';
 export { isPaidToolkit } from './lib/paid-actions';
-export { WritesBackBlock, WRITES_BACK_LABEL } from './ui/writes-back/WritesBackBlock';
-export type { WritesBackBlockProps } from './ui/writes-back/WritesBackBlock';
-export {
-  AgentAllowanceBlock,
-  AGENT_ALLOWANCE_TITLE,
-} from './ui/agent-allowances/AgentAllowanceBlock';
-export type { AgentAllowanceBlockProps } from './ui/agent-allowances/AgentAllowanceBlock';
+export { WritesBackBlock } from './ui/writes-back/WritesBackBlock';
+export { AgentAllowanceBlock } from './ui/agent-allowances/AgentAllowanceBlock';
 export { AgentRequestDialog } from './ui/AgentRequestDialog';
 export { ManagementReviewDialog } from './ui/ManagementReviewDialog';
 export { ConnectDialog } from './ui/ConnectDialog';
@@ -54,7 +48,6 @@ export { ConnectionAccessDialog } from './ui/access/ConnectionAccessDialog';
 export { ConnectionAccessCard } from './ui/access/ConnectionAccessCard';
 export type {
   ConnectionAccessCardProps,
-  PageAccessCardProps,
   AgentAccessCardProps,
 } from './ui/access/access-card-props';
 export { AgentRequestCard } from './ui/agent-request/AgentRequestCard';

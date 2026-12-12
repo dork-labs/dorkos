@@ -46,7 +46,7 @@ export function showsNoAgentHint(room: RoomWithRoster): boolean {
  *
  * @param room - The room on screen.
  */
-export function retiredDirectMessageAgents(room: RoomWithRoster): RoomRosterEntry[] | null {
+function retiredDirectMessageAgents(room: RoomWithRoster): RoomRosterEntry[] | null {
   if (room.kind !== 'dm' || room.archived) return null;
   const agents = room.members.filter((member) => member.author.kind === 'agent');
   if (agents.length === 0) return null;

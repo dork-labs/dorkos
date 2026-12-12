@@ -16,7 +16,6 @@ export {
   useConfirmTodoPromise,
   useCreateTodoPromise,
   useUpdateTodoPromise,
-  type ConfirmTodoPromiseInput,
   type CreateTodoPromiseInput,
   type UpdateTodoPromiseInput,
 } from './model/use-todo-promise-mutations';

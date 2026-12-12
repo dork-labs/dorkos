@@ -60,7 +60,7 @@ export function toLabel(
  * @param todoPromise - The promise.
  * @param now - The moment to judge it at.
  */
-export function awaitsConfirm(
+function awaitsConfirm(
   todoPromise: Pick<TodoPromise, 'state' | 'confirmState' | 'closedAt'>,
   now: Date = new Date()
 ): boolean {
@@ -119,7 +119,7 @@ export function splitTodos(
 }
 
 /** The word a closed promise's state reads as. */
-export const CLOSED_STATE_LABEL: Record<Exclude<TodoPromise['state'], 'open'>, string> = {
+const CLOSED_STATE_LABEL: Record<Exclude<TodoPromise['state'], 'open'>, string> = {
   kept: 'Kept',
   missed: 'Missed',
   dropped: 'Dropped',

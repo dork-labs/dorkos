@@ -18,9 +18,8 @@
  * (`queueKeyOf` in `session/resolution/session-key-registry.ts`), so a run is
  * never looked up under an id its queue rows are not kept under (§4.1).
  *
- * Who calls which method, and when, is {@link createRunFactsSink} (the
- * dispatcher's facts) and `run-stops.ts` (stop requests). This file only
- * keeps the record honest.
+ * Who calls which method is {@link createRunFactsSink} (the dispatcher's
+ * facts) and `run-stops.ts` (stops). This file keeps the record honest.
  *
  * @module services/runs/run-store
  */
@@ -42,7 +41,7 @@ import {
 } from '@dorkos/db';
 import { canTransition, type RunStatus, type TurnUsageQuery } from '@dorkos/shared/turn-port';
 import { chatKeyOf } from '../session/turn-port/index.js';
-import { patchColumns, toRun } from './run-rows.js';
+import { marksColumn, patchColumns, toRun } from './run-rows.js';
 import {
   hasRunForKey,
   selectEndedPendingExtensionStop,
@@ -577,6 +576,7 @@ export class RunStore {
           agentId: input.agentId ?? null,
           folderAgentId: input.folderAgentId ?? null,
           originJson: input.origin ? JSON.stringify(input.origin) : null,
+          marks: marksColumn(input.origin),
           openedBy: input.openedBy,
           status: input.status,
           queueMessageId: input.queueMessageId ?? null,

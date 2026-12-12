@@ -66,7 +66,6 @@ export {
 } from './server-config/experiments';
 export {
   useAccountUsage,
-  useAccountUsageRecord,
   mergeAccountUsage,
   seedAccountUsage,
   type AccountUsageView,
@@ -156,10 +155,7 @@ export {
   type CreationOpenOptions,
 } from './agent-creation-store';
 export { useImportProjectsStore } from './import-projects-store';
-export {
-  useFeedbackDialogStore,
-  type FeedbackPrefill,
-} from './feedback-dialog/feedback-dialog-store';
+export { useFeedbackDialogStore } from './feedback-dialog/feedback-dialog-store';
 export {
   useAgentBirthStore,
   useAgentBirthRecord,

@@ -40,7 +40,7 @@ const NPM_MANIFEST = 'package.json';
  * @param check - The update check.
  * @param integrity - The installation's integrity, when verification answered.
  */
-export function trustedInstalledLibraries(
+function trustedInstalledLibraries(
   check: InstallationUpdateCheck,
   integrity: InstallIntegrity | undefined
 ): PreviewNpmDependency[] | undefined {
