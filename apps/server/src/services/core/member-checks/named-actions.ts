@@ -69,6 +69,31 @@ export type NamedActionName =
   | 'rooms.commit_as_owner'
   | 'rooms.repair_main_checkout';
 
+/**
+ * The named actions a room viewer answers (`RoomViewer.may`, G8b Q1): every `rooms.*` action
+ * §8.5 places inside the rooms service, G8b's seven and G9's six, so G9 never reopens the
+ * viewer. `rooms.see_every_room` and `rooms.operate` are not here: the viewer carries them as
+ * its own flags.
+ */
+export const ROOM_VIEWER_ACTIONS = [
+  'rooms.rename_system_room',
+  'rooms.rename_direct_message',
+  'rooms.seat_agents',
+  'rooms.write_roster',
+  'rooms.see_as_operator',
+  'rooms.export_whole_room',
+  'rooms.see_error_detail',
+  'rooms.leave_any_room',
+  'rooms.bridge_chat',
+  'rooms.merge_any_working_copy',
+  'rooms.set_up_repo',
+  'rooms.commit_as_owner',
+  'rooms.repair_main_checkout',
+] as const satisfies readonly NamedActionName[];
+
+/** One of the named actions a room viewer answers. */
+export type RoomViewerAction = (typeof ROOM_VIEWER_ACTIONS)[number];
+
 /** One row of §8.5. */
 export interface NamedActionRow {
   /** The named action the row's sites ask. */

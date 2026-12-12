@@ -24,7 +24,13 @@ import {
 } from '@dorkos/shared/permissions';
 import { memberAccount, memberDirectory, type MemberCaller } from './member-directory.js';
 import type { MemberDirectory } from './member-directory.js';
-import { NAMED_ACTIONS, type NamedActionName, type NamedActionRow } from './named-actions.js';
+import {
+  NAMED_ACTIONS,
+  ROOM_VIEWER_ACTIONS,
+  type NamedActionName,
+  type NamedActionRow,
+  type RoomViewerAction,
+} from './named-actions.js';
 
 export type { NamedActionName } from './named-actions.js';
 
@@ -328,14 +334,29 @@ export interface RoomAuthorFacts {
   readonly account: string | null;
 }
 
+/** What a viewer may do, by name: only the names it may hold `true`. Frozen once made. */
+type MayRecord = Readonly<Partial<Record<RoomViewerAction, true>>>;
+
+/** A viewer that may do none of the named actions. */
+const MAY_NOTHING: MayRecord = Object.freeze({});
+
 /**
  * Who is acting or viewing in a rooms service method (§8.4). Only the makers below build
  * one: the class is exported as a type alone and its private brand refuses an object
  * literal, so no other code can claim the flags. Each is frozen.
+ *
+ * **A viewer lives for one request or one call, and is never kept past it** (Security,
+ * G8b). Its answers are read from the member when it is made, so a viewer kept across
+ * requests would go on answering for a member who has since been removed. Make a new one
+ * for each request or call. A room stream holds its viewer for the whole connection: read
+ * its answers only for the connection's opening snapshot, and make a new viewer for
+ * anything the stream decides later.
  */
 class RoomViewer {
   /** The brand that keeps an object literal from passing as a viewer (a type only; nothing at run time). */
   declare private readonly made: true;
+  /** What it may do by name, asked once through `memberMay` when it was made. */
+  readonly #may: MayRecord;
 
   constructor(
     /** The author the rooms act as, or show the room to. */
@@ -345,11 +366,26 @@ class RoomViewer {
     /** Whether they see every room (`rooms.see_every_room`). */
     readonly seesEveryRoom: boolean,
     /** Whether they may do what today only the owner may (`rooms.operate`). */
-    readonly operates: boolean
+    readonly operates: boolean,
+    may: MayRecord
   ) {
+    this.#may = may;
     Object.freeze(this);
   }
+
+  /**
+   * Whether this viewer may do a named action the rooms service asks (G8b). A name outside
+   * the list fails to compile, and answers `false` at run time, as does a name added to the
+   * list that the makers did not ask.
+   *
+   * @param name - The named action.
+   */
+  may(name: RoomViewerAction): boolean {
+    return Object.hasOwn(this.#may, name) && this.#may[name] === true;
+  }
 }
+// No code in the process can swap `may` for every viewer at once.
+Object.freeze(RoomViewer.prototype);
 
 export type { RoomViewer };
 
@@ -371,11 +407,14 @@ function viewerOf(
   directory: MemberDirectory
 ): RoomViewer {
   const { member } = context;
+  const may: Partial<Record<RoomViewerAction, true>> = {};
+  for (const name of ROOM_VIEWER_ACTIONS) if (memberMay(context, name, directory)) may[name] = true;
   return new RoomViewer(
     authorId,
     member !== undefined && member !== 'outside' && member.kind === 'person',
     memberMay(context, 'rooms.see_every_room', directory),
-    memberMay(context, 'rooms.operate', directory)
+    memberMay(context, 'rooms.operate', directory),
+    Object.freeze(may)
   );
 }
 
@@ -469,7 +508,7 @@ export function authorRoomViewer(
     return viewerOf(facts.authorId, { member: OWNER_MEMBER, space }, directory);
   }
   const person = facts.kind === 'human' || facts.kind === 'external';
-  return new RoomViewer(facts.authorId, person, false, false);
+  return new RoomViewer(facts.authorId, person, false, false, MAY_NOTHING);
 }
 
 /*
