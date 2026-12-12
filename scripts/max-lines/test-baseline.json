@@ -253,7 +253,7 @@
     "apps/server/src/services/session/__tests__/message-dispatcher.test.ts": 1502,
     "apps/server/src/services/session/__tests__/pause-holds-queued.test.ts": 779,
     "apps/server/src/services/session/__tests__/transcript-reader.test.ts": 849,
-    "apps/server/src/services/session/fleet/__tests__/continue-service.test.ts": 1053,
+    "apps/server/src/services/session/fleet/__tests__/continue-service.test.ts": 1067,
     "apps/server/src/services/session/fleet/__tests__/resume-service.test.ts": 606,
     "apps/server/src/services/session/launch/__tests__/launch-session.test.ts": 516,
     "apps/server/src/services/session/local-browser/__tests__/capabilities.test.ts": 869,
