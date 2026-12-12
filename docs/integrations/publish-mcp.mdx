@@ -6,9 +6,9 @@ description: How an agent outside DorkOS will publish, update and take down page
 # Publish from any agent with MCP (coming soon)
 
 <Callout type="warn">
-  **Coming soon.** Publishing pages isn't open yet, and there is no way yet to get a key for an
-  agent outside DorkOS. This page describes how it will work, so you can plan for it. It follows the
-  public contract in the `@dork-labs/cloud-api` package.
+  **Coming soon.** There is no way yet to get a key for an agent outside DorkOS. This page describes
+  how it will work, so you can plan for it. It follows the public contract in the
+  `@dork-labs/cloud-api` package. To publish today, [ask an agent in DorkOS](/docs/guides/publish).
 </Callout>
 
 DorkOS Publish will keep published pages: a saved copy of some web files, with a link, private until a person shares it. Publish will have its own MCP server, so an agent that runs outside DorkOS (Claude Code on its own, Cursor, or your own program) can publish too.
@@ -60,6 +60,9 @@ For now, pages whose address ends in `dork.page` will be able to read and set ea
 ## Related
 
 <Cards>
+  <Card title="Publish a page" href="/docs/guides/publish">
+    Ask an agent in DorkOS to publish a page today.
+  </Card>
   <Card title="MCP Server" href="/docs/integrations/mcp-server">
     The MCP server on your own DorkOS, for agents running outside it.
   </Card>
