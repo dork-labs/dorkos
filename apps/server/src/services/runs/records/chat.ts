@@ -1,0 +1,118 @@
+/**
+ * The writers for marks, seat failures, beats, notices and re-keys: each
+ * calls the function the computer code calls today, through the port the boot
+ * registered for it (spec `computer-side-starts-alone` §5.5).
+ *
+ * @module services/runs/records/chat
+ */
+import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
+import { agentOfRecord } from './audit.js';
+import { portOf, type RecordContext, type RecordPorts } from './ports.js';
+
+/**
+ * One mark on a run's or a chat's turn. Each only adds: outside words are
+ * noted only as outside, a carried level merges into the stricter of the two
+ * levels (`carryTurnLevel`, which carries the room words too) and never
+ * replaces what the new id holds, and a teammate turn's cost only counts up.
+ *
+ * @param record - The checked record.
+ * @param ports - The registered ports.
+ * @param ctx - The run it was checked against, if it names one.
+ * @returns Whether it was written.
+ */
+export function writeMark(
+  record: ComputerRecordOf<'mark_raised'>,
+  ports: RecordPorts,
+  ctx: RecordContext
+): boolean {
+  const { raised, kind } = record;
+  if (raised.mark === 'alias_level') {
+    portOf(ports, 'carryLevel', kind)(raised.fromChatId, raised.toChatId);
+    return true;
+  }
+  if (raised.mark === 'teammate_meter') {
+    const teammateCost = portOf(ports, 'teammateCost', kind);
+    if (!ctx.run) return false;
+    teammateCost(ctx.run, raised.costUsd);
+    return true;
+  }
+  const chatId = record.chatId ?? ctx.run?.sessionId;
+  if (raised.mark === 'outside_text') {
+    const outsideText = portOf(ports, 'outsideText', kind);
+    if (chatId === undefined) return false;
+    outsideText(chatId);
+    return true;
+  }
+  if (raised.mark === 'outsider') {
+    const outsider = portOf(ports, 'outsider', kind);
+    if (chatId === undefined) return false;
+    outsider(chatId, agentOfRecord(record, ports)?.path, raised.source);
+    return true;
+  }
+  const roomWords = portOf(ports, 'roomWords', kind);
+  if (chatId === undefined) return false;
+  roomWords(chatId);
+  return true;
+}
+
+/**
+ * A room chat's failed turn, kept for one recovery.
+ *
+ * @param record - The checked record.
+ * @param ports - The registered ports.
+ * @returns Always `true`.
+ */
+export function writeSeatFailed(
+  record: ComputerRecordOf<'seat_failed'>,
+  ports: RecordPorts
+): boolean {
+  const seatFailed = portOf(ports, 'seatFailed', record.kind);
+  const agentPath = agentOfRecord(record, ports)?.path;
+  const { chatId, dispatchId, entryId, root, inference, billing } = record;
+  seatFailed(chatId, agentPath, { dispatchId, entryId, root, inference, billing });
+  return true;
+}
+
+/**
+ * A message that is not a beat.
+ *
+ * @param record - The checked record.
+ * @param ports - The registered ports.
+ * @returns Always `true`.
+ */
+export function writeBeatNoted(
+  record: ComputerRecordOf<'beat_noted'>,
+  ports: RecordPorts
+): boolean {
+  portOf(ports, 'beatNoted', record.kind)(record.chatId);
+  return true;
+}
+
+/**
+ * A notice, rendered and raised by the space side's own notification registry.
+ *
+ * @param record - The checked record.
+ * @param ports - The registered ports.
+ * @returns Always `true`.
+ */
+export function writeNotice(record: ComputerRecordOf<'notice'>, ports: RecordPorts): boolean {
+  portOf(ports, 'notice', record.kind)(record);
+  return true;
+}
+
+/**
+ * A re-key: the space rows move with it. A required re-key with nowhere to
+ * move its rows throws, so the re-key rolls back whole.
+ *
+ * @param record - The checked record.
+ * @param ports - The registered ports.
+ * @returns Always `true`.
+ * @throws When no port moves the rows, or the port refuses a required re-key.
+ */
+export function writeChatRekeyed(
+  record: ComputerRecordOf<'chat_rekeyed'>,
+  ports: RecordPorts
+): boolean {
+  portOf(ports, 'chatRekeyed', record.kind)(record);
+  return true;
+}
