@@ -65,7 +65,7 @@ const yesNo = (value: boolean): string => (value ? 'Yes' : 'No');
  * @param change - The change.
  * @param card - The connection as `cardConnection` names it.
  */
-export function bindingUpdateEffect(
+function bindingUpdateEffect(
   stored: AdapterBinding,
   change: UpdateBindingRequest,
   card: CardConnection

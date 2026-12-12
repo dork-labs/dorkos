@@ -50,7 +50,7 @@ export function declaredLength(req: IncomingMessage): number | null {
 }
 
 /** Why an export could not be staged: its problem code and fixed sentence. */
-export interface StagingRefusal {
+interface StagingRefusal {
   /** The problem code. */
   code: ProblemCode;
   /** What the person reads. */
@@ -65,7 +65,7 @@ export interface StagingRefusal {
  *
  * @param error - The refusal.
  */
-export function stagingRefusal(error: StagingError): StagingRefusal {
+function stagingRefusal(error: StagingError): StagingRefusal {
   switch (error.reason) {
     case 'empty':
       return {

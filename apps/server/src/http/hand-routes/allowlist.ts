@@ -32,7 +32,7 @@
  */
 
 /** Why a route stays a hand route. */
-export type HandRouteCategory =
+type HandRouteCategory =
   | 'stream'
   | 'bytes'
   | 'callback'
@@ -79,7 +79,7 @@ export const KEPT_OUT_CATEGORIES = [
 ] as const;
 
 /** One of {@link KEPT_OUT_CATEGORIES}. */
-export type KeptOutCategory = (typeof KEPT_OUT_CATEGORIES)[number];
+type KeptOutCategory = (typeof KEPT_OUT_CATEGORIES)[number];
 
 /** One route that stays a hand route. */
 export interface HandRouteAllowlistEntry {

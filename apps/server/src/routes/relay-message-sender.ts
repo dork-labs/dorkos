@@ -42,7 +42,7 @@ import type { RequestFacts } from '../http/request-facts.js';
 import { launcherTurnCeiling, sessionLauncherOf } from './session-launcher.js';
 
 /** Why a caller other than the person may not send from a person's address. */
-export const PERSON_SENDER_REFUSAL =
+const PERSON_SENDER_REFUSAL =
   "Only you can send from a person's address. Send from your own instead.";
 
 /** Looks up the relay address of the agent at a home, when the registry knows it. */

@@ -113,6 +113,7 @@ const models: RuntimeMenuReader['models'] = async (query) => {
  * no caller, so no installed commands.
  *
  * @param asker - The mount's request facts and caller.
+ * @internal Exported for testing.
  */
 export function commandScopeCallerOfAsker(asker: CommandsAsker): CommandScopeCaller | undefined {
   const request = asker.request;

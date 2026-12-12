@@ -50,7 +50,7 @@ export const AGENT_ID_FOLD_ACTOR = {
 } as const;
 
 /** One fold the audit log holds, as the boot step checked it. */
-export interface RecordedFold extends FoldedAgentId {
+interface RecordedFold extends FoldedAgentId {
   /** The agent's folder when it was folded (S-C); absent on an entry from before. */
   readonly path?: string;
   /** Its new id is the one this install's id derives (P1). */

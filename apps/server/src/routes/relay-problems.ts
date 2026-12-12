@@ -9,11 +9,10 @@ import type { Context } from 'hono';
 import { problem } from '@dorkos/http-kit';
 import type { BindingConflictError } from '../services/relay/binding-store.js';
 
-// The three sentences the setup reads on the mount answer too, kept in one place.
+// The sentences the setup reads on the mount answer too, kept in one place.
 export {
   BINDING_NOT_FOUND,
   BINDINGS_STARTING,
-  CONNECTION_NOT_FOUND,
 } from '../services/relay/setup-reads/relay-setup-words.js';
 
 /** An agent id the agent registry doesn't know. */

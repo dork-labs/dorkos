@@ -31,7 +31,7 @@ import { ownProfileId } from './browser-grants.js';
 import type { AgentIdDiskContext, FoldedAgentId } from './types.js';
 
 /** What happens to one store when an agent's id is folded. */
-export type StoreOutcome = 'moved' | 'kept' | 'not keyed by agent id';
+type StoreOutcome = 'moved' | 'kept' | 'not keyed by agent id';
 
 /** A mover: puts one store right for one fold, or throws. */
 type Mover = (ctx: AgentIdDiskContext, fold: FoldedAgentId) => Promise<void>;
@@ -297,9 +297,13 @@ function moveEntries(list: unknown, fold: FoldedAgentId): unknown[] | undefined 
 }
 
 /** How a config leaf holds agent ids. */
-export type ConfigLeaf = 'list' | 'by-extension' | 'record';
+type ConfigLeaf = 'list' | 'by-extension' | 'record';
 
-/** Each `config.json` leaf that holds agent ids, and its shape. */
+/**
+ * Each `config.json` leaf that holds agent ids, and its shape.
+ *
+ * @internal Exported for testing.
+ */
 export const AGENT_ID_CONFIG_LEAVES: Readonly<Record<string, ConfigLeaf>> = {
   'cloud.credits.agents': 'list',
   'extensions.forwardAgents': 'by-extension',
@@ -353,6 +357,8 @@ const PERMISSION = { permission: true } as const;
 /**
  * Every JSON file name the server's source names, by what the fold does with it.
  * Directories that name an agent by id are listed by a `<...>` key.
+ *
+ * @internal Exported for testing.
  */
 export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   // Moved with the agent.
@@ -572,6 +578,8 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
 /**
  * The `config.json` keys that hold agent ids, by section, and the outcome. The
  * census test finds every key whose comment says it holds agent ids.
+ *
+ * @internal Exported for testing.
  */
 export const AGENT_ID_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'cloud.credits.agents': 'moved: the agents a person allowed onto credits',

@@ -79,6 +79,7 @@ function roomDestinationWhileOwnerUnreadable(): never {
  * @param roomId - The destination room.
  * @param agentPath - The subscribing agent's directory, when Mesh knows it.
  * @throws {OwnerAccountUnreadableError} While the owner account cannot be read.
+ * @internal Exported for testing.
  */
 export function authorizeRoomDestination(
   rooms: Pick<RoomService, 'authorRegistry' | 'getRoom' | 'listAgentMembers'>,
