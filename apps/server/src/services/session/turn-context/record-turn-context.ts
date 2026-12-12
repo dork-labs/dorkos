@@ -85,18 +85,27 @@ export function attachTurnContextUsage(id: string, usage: TurnContextUsage): voi
   }
 }
 
+/** The age sweep running now, so a tick that lands mid-sweep joins it. */
+let sweeping: Promise<void> | null = null;
+
 /**
- * Delete turn-context text past its 30 days. Never throws: a failed sweep is
- * logged and tried again on the next tick.
+ * Delete turn-context text past its 30 days, in batches that leave the server
+ * answering. Never rejects: a failed sweep is logged and tried again on the
+ * next tick.
  */
-export function sweepExpiredTurnContext(): void {
-  try {
-    getTurnContextStore()?.sweepExpired();
-  } catch (err) {
-    logger.warn('[TurnContext] could not sweep out expired context text', {
-      error: err instanceof Error ? err.message : String(err),
-    });
-  }
+export function sweepExpiredTurnContext(): Promise<void> {
+  sweeping ??= (async () => {
+    try {
+      await getTurnContextStore()?.sweepExpired();
+    } catch (err) {
+      logger.warn('[TurnContext] could not sweep out expired context text', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      sweeping = null;
+    }
+  })();
+  return sweeping;
 }
 
 /**
