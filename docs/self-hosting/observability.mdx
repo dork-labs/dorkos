@@ -26,15 +26,27 @@ Each span carries only durations, counts, and coarse labels (like which runtime,
 
 ### AI run details on your runtime spans
 
-Runtime-call spans also carry standard AI metadata, following OpenTelemetry's `gen_ai.*` naming, so any tool that understands LLM traces can read them straight away:
+Runtime-call spans also carry standard AI details, using OpenTelemetry's `gen_ai.*` names (the shared naming most LLM trace tools read). Each span is one agent turn. These are the fields it can carry:
 
-- `gen_ai.system`: which runtime ran the turn (`claude-code`, `codex`, `opencode`, or `doe` for DorkOS's own engine).
-- `gen_ai.response.model`: the model that answered, when the runtime reports one.
-- `gen_ai.usage.input_tokens` and `gen_ai.usage.output_tokens`: the token counts for the whole turn, when known.
-- `dorkos.gen_ai.thinking_tokens`: how many of those output tokens the model spent thinking, when the runtime reports it. It is part of the output count, not an extra on top, so adding the two counts the same tokens twice.
-- `dorkos.gen_ai.cost_usd`: the turn's cost in dollars, when the runtime reports one.
+| Field                                      | What it holds                                                                                                                                                              |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gen_ai.operation.name`                    | Always `invoke_agent`: the span is one agent turn.                                                                                                                         |
+| `gen_ai.provider.name`                     | Who served the model: `anthropic` for Claude Code, `openai` for Codex. OpenCode and Doe can use models from many companies, so they show the runtime: `opencode` or `doe`. |
+| `gen_ai.conversation.id`                   | A random ID for the chat, the same as `dorkos.session_id`. It is not your chat's title or anything you typed.                                                              |
+| `gen_ai.response.model`                    | The model that answered, when the runtime reports one.                                                                                                                     |
+| `gen_ai.usage.input_tokens`                | Input tokens for the whole turn, as the runtime counts them. Claude Code leaves out prompt cache tokens here, so add the two cache fields for the full input.              |
+| `gen_ai.usage.output_tokens`               | Output tokens for the whole turn.                                                                                                                                          |
+| `gen_ai.usage.cache_read.input_tokens`     | Tokens read from the prompt cache during the turn.                                                                                                                         |
+| `gen_ai.usage.cache_creation.input_tokens` | Tokens written to the prompt cache during the turn.                                                                                                                        |
+| `gen_ai.usage.reasoning.output_tokens`     | How many output tokens the model spent thinking. They are part of the output count, not extra, so adding the two counts them twice.                                        |
+| `dorkos.gen_ai.cost_usd`                   | The turn's cost in dollars. OpenTelemetry has no standard name for cost, so this one is ours.                                                                              |
+| `gen_ai.system`                            | The runtime ID (`claude-code`, `codex`, `opencode`, or `doe`). This older name is on its way out. Use `gen_ai.provider.name`; `gen_ai.system` goes in a later release.     |
 
-These are counts and a model name, nothing more. There is still no prompt, no code, and no path on the span. They show up automatically once tracing is on, both in your local trace file and at your OTLP endpoint. (If you would rather share only these AI counts with us, and nothing else, there is a separate opt-in setting on the [telemetry](/docs/self-hosting/telemetry) page.)
+A field is left off when the runtime does not report it. A missing count means "not reported", not zero. These numbers are the same ones DorkOS keeps for its own turn usage records, so your tool and DorkOS agree.
+
+What is never sent: your prompts, the agent's replies, its thinking, the instructions it was given, what it passed to a tool or got back, and file paths. Those fields are not on the allowlist, so DorkOS drops them before a span leaves your machine. There is no setting that turns content on.
+
+These fields show up once tracing is on, both in your local trace file and at your own OTLP endpoint. (If you would rather share only a few AI counts with us, there is a separate opt-in setting on the [telemetry](/docs/self-hosting/telemetry) page.)
 
 ## Look at traces on your own machine
 

@@ -70,41 +70,105 @@ export const ATTR = {
    * enum member, never an id, a path or a subject.
    */
   TASK_DISPATCH_REASON: 'dorkos.task_dispatch_reason',
-
-  // --- OpenTelemetry GenAI semantic-convention attributes (ADR 260713-143958
-  // Phase 7). Set on the runtime-turn span so an operator's own trace/OTLP stack
-  // gets standards-based LLM observability of their agent runs. All are coarse
-  // metadata — model names, token counts, cost — never a prompt, path, or
-  // content. The value of `gen_ai.system` is the DorkOS runtime id (not a raw
-  // provider name), per the ADR. ---
-  /** GenAI system: the DorkOS runtime id (`claude-code` | `codex` | `opencode`). */
-  GEN_AI_SYSTEM: 'gen_ai.system',
-  // `gen_ai.request.model` is deliberately absent: no runtime distinguishes a
-  // requested vs answering model today; reinstate when one does.
-  /** The model that answered the turn, when the runtime reports one. */
-  GEN_AI_RESPONSE_MODEL: 'gen_ai.response.model',
-  /** Turn-total input tokens (summed across the turn's requests), when known. */
-  GEN_AI_USAGE_INPUT_TOKENS: 'gen_ai.usage.input_tokens',
-  /** Turn-total output tokens (summed across the turn's requests), when known. */
-  GEN_AI_USAGE_OUTPUT_TOKENS: 'gen_ai.usage.output_tokens',
-  /**
-   * Turn-total thinking tokens, when the runtime reports them. A SHARE of
-   * {@link ATTR.GEN_AI_USAGE_OUTPUT_TOKENS}, never an addition to it, so a
-   * consumer that adds the two double-counts. Absent means "not reported",
-   * which is not the same as zero — see the `turnThinkingTokens` field doc.
-   *
-   * In the `dorkos.` namespace for the same reason the cost is: the GenAI
-   * convention has no settled key for reasoning tokens, and inventing a
-   * `gen_ai.`-prefixed one would claim a standard that does not exist.
-   */
-  GEN_AI_THINKING_TOKENS: 'dorkos.gen_ai.thinking_tokens',
-  /**
-   * Turn cost in USD, when the runtime reports one. Not an OTel-standard GenAI
-   * key (the convention leaves cost vendor-specific), so it stays in the
-   * `dorkos.` namespace — still a plain number, never content.
-   */
-  GEN_AI_COST_USD: 'dorkos.gen_ai.cost_usd',
 } as const;
+
+/**
+ * Every OpenTelemetry GenAI attribute name DorkOS sets, in one place (DOR-5006).
+ * Set on the runtime-turn span so an operator's own trace or OTLP stack reads
+ * agent turns with the standard names. Each value is a coarse enum, an opaque
+ * id or a number from the turn usage fold, never a prompt, an output, a tool
+ * argument or a path.
+ *
+ * Names follow OpenTelemetry semantic conventions 1.43 (the GenAI group, now
+ * kept in its own repository). Pinned as our own strings, not imported, so an
+ * upstream rename changes what we send only when this block changes. A future
+ * `$ai_*` mapping (analytics plan T11) reads the same fold and these names.
+ *
+ * Content keys (`gen_ai.input.messages`, `gen_ai.output.messages`,
+ * `gen_ai.system_instructions`, tool arguments and results) are deliberately
+ * absent, so the allowlist drops them.
+ */
+export const GEN_AI = {
+  /**
+   * What the span does: always {@link GEN_AI_OPERATION.INVOKE_AGENT} on the
+   * runtime-turn span.
+   */
+  OPERATION_NAME: 'gen_ai.operation.name',
+  /** The model provider when the runtime pins one, else the DorkOS runtime id. */
+  PROVIDER_NAME: 'gen_ai.provider.name',
+  /**
+   * Deprecated by the convention in favour of {@link GEN_AI.PROVIDER_NAME}.
+   * Still set to the DorkOS runtime id, as before, so an operator's existing
+   * dashboards keep working through the upgrade window; it goes in a later
+   * release.
+   */
+  SYSTEM: 'gen_ai.system',
+  /** The opaque DorkOS session id, the same value as `dorkos.session_id`. */
+  CONVERSATION_ID: 'gen_ai.conversation.id',
+  // `gen_ai.request.model` is deliberately absent: no runtime tells a requested
+  // model from the answering one at this seam; add it when one does.
+  /** The model that answered the turn, when the runtime reports one. */
+  RESPONSE_MODEL: 'gen_ai.response.model',
+  /**
+   * Turn-total input tokens, as the runtime counts them: the ledger's number.
+   * The convention asks for cached tokens to be included; Claude Code's count
+   * leaves them out, and the span keeps it so it matches the ledger. The docs
+   * say to add the two cache counts.
+   */
+  USAGE_INPUT_TOKENS: 'gen_ai.usage.input_tokens',
+  /** Turn-total output tokens. */
+  USAGE_OUTPUT_TOKENS: 'gen_ai.usage.output_tokens',
+  /** Turn-total tokens read from a prompt cache. */
+  USAGE_CACHE_READ_INPUT_TOKENS: 'gen_ai.usage.cache_read.input_tokens',
+  /**
+   * Turn-total tokens written to a prompt cache. The 1.43 spelling; the GenAI
+   * repository has since renamed it `gen_ai.usage.cache_write.input_tokens`.
+   * Change it here, with the docs, when that name reaches a release.
+   */
+  USAGE_CACHE_CREATION_INPUT_TOKENS: 'gen_ai.usage.cache_creation.input_tokens',
+  /**
+   * Turn-total thinking tokens: a SHARE of the output tokens, never an
+   * addition, as the convention defines it. Absent means "not reported", not
+   * zero. Replaces `dorkos.gen_ai.thinking_tokens`, which predated the standard
+   * name.
+   */
+  USAGE_REASONING_OUTPUT_TOKENS: 'gen_ai.usage.reasoning.output_tokens',
+  /**
+   * The turn's own cost in USD. The convention has no cost key, so it stays in
+   * the `dorkos.` namespace: still a plain number, never content.
+   */
+  COST_USD: 'dorkos.gen_ai.cost_usd',
+} as const;
+
+/** The `gen_ai.operation.name` values DorkOS sets. */
+export const GEN_AI_OPERATION = {
+  /** One agent turn: the runtime-turn span. */
+  INVOKE_AGENT: 'invoke_agent',
+} as const;
+
+/**
+ * The runtimes whose usual path is one model provider, by the convention's
+ * provider value. Best knowledge, as the convention allows: Claude Code can
+ * also run through a cloud host's copy of the same models. A runtime missing
+ * here (OpenCode, Doe) can reach many providers, so the span names the DorkOS
+ * runtime instead of guessing.
+ */
+const GEN_AI_PROVIDER_BY_RUNTIME: Readonly<Record<string, string>> = {
+  'claude-code': 'anthropic',
+  codex: 'openai',
+};
+
+/**
+ * The `gen_ai.provider.name` value for a runtime: its pinned provider, or the
+ * DorkOS runtime id when it has none.
+ *
+ * @param runtime - The DorkOS runtime id.
+ */
+export function genAiProviderName(runtime: string): string {
+  return Object.hasOwn(GEN_AI_PROVIDER_BY_RUNTIME, runtime)
+    ? (GEN_AI_PROVIDER_BY_RUNTIME[runtime] ?? runtime)
+    : runtime;
+}
 
 /**
  * Allowlist of attribute keys permitted in an exported span. The file span
@@ -112,4 +176,7 @@ export const ATTR = {
  * can never leak content even if instrumentation code is later changed to set
  * an off-list attribute.
  */
-export const ALLOWED_ATTRIBUTE_KEYS: ReadonlySet<string> = new Set(Object.values(ATTR));
+export const ALLOWED_ATTRIBUTE_KEYS: ReadonlySet<string> = new Set<string>([
+  ...Object.values(ATTR),
+  ...Object.values(GEN_AI),
+]);
