@@ -54,6 +54,7 @@ import { packageContentHash } from '../lib/content-hash.js';
 import { readRunnableDeclarations } from '../preview/permission-preview.js';
 import { readNpmDependencies, type NpmDependency } from '../lib/npm-dependencies.js';
 import { verifyInstall } from '../lib/integrity/verify-install.js';
+import { NpmResolutionCollector, npmResolutionChanged } from '../lib/npm-resolution.js';
 import { vouchesForFile, type InstallIntegrity } from '@dorkos/shared/marketplace-schemas';
 import type { OwnerConfirmedInstallContent } from '../installer/metadata.js';
 import type { InstallationRecord } from '../installed-scanner.js';
@@ -133,6 +134,8 @@ interface PlannedCheck {
   npmDependencies?: NpmDependency[];
   /** The npm libraries the installed copy declares, when planned with `disclose`. */
   installedNpmDependencies?: NpmDependency[];
+  /** The new version changes which exact library versions npm fetches, when planned with `disclose`. */
+  npmResolutionChanged?: boolean;
   /** The marketplace's `dorkos.json` could not be read, so security fixes are unknown. */
   securityUnread?: true;
 }
@@ -219,6 +222,7 @@ export class UpdateFlow {
             appsLeftOut,
             npmDependencies,
             installedNpmDependencies,
+            npmResolutionChanged,
           },
           i
         ) => ({
@@ -230,6 +234,7 @@ export class UpdateFlow {
           ...(appsLeftOut !== undefined && { appsLeftOut }),
           ...(npmDependencies !== undefined && { npmDependencies }),
           ...(installedNpmDependencies !== undefined && { installedNpmDependencies }),
+          ...(npmResolutionChanged !== undefined && { npmResolutionChanged }),
         })
       ),
       steps: planned.map(({ request }, i) => ({
@@ -402,8 +407,19 @@ export class UpdateFlow {
       // read from the live folder, so it is offered only when the install's
       // integrity vouches for its package.json: no surface can then trust a
       // list an agent rewrote.
+      // And whether the new version changes which exact library versions npm
+      // fetches for the same names and ranges (a lockfile, shrinkwrap,
+      // `overrides` or a shipped `node_modules`): its staged files, read in
+      // the content hash's own walk, against the fingerprint the install
+      // recorded from its staged files. The installed folder's lockfile and
+      // node_modules are never read: npm rewrites both. Shown, never bound:
+      // the content hash already covers those files.
+      const integrity = (this.deps.verifyInstall ?? verifyInstall)(
+        record.package.installPath
+      ).catch(() => undefined);
+      const resolution = new NpmResolutionCollector();
       const [contentHash, installedDisclosed, installedNpmDependencies] = await Promise.all([
-        packageContentHash(packagePath),
+        packageContentHash(packagePath, resolution.onFile),
         readRunnableDeclarations(record.package.installPath, {
           agentWorkspace: record.package.type === 'agent',
         }).then((declared) =>
@@ -413,8 +429,14 @@ export class UpdateFlow {
               : { ...declared, schedules: [] }
           )
         ),
-        installedLibraries(record.package.installPath, this.deps.verifyInstall ?? verifyInstall),
+        installedLibraries(record.package.installPath, integrity),
       ]);
+      // Read once the content hash's walk has handed over every file.
+      const resolutionMoved = npmResolutionChanged(
+        await resolution.finish(packagePath),
+        record.metadata?.npmResolutionFingerprint,
+        await integrity
+      );
       return {
         ...planned,
         disclosed: disclosedEffectsOf(preview),
@@ -424,6 +446,7 @@ export class UpdateFlow {
         ...(preview.appsLeftOut !== undefined && { appsLeftOut: preview.appsLeftOut }),
         npmDependencies: preview.npmDependencies,
         ...(installedNpmDependencies !== undefined && { installedNpmDependencies }),
+        npmResolutionChanged: resolutionMoved,
         request: { ...planned.request, approvedContentHash: contentHash },
       };
     } catch (err) {
@@ -525,14 +548,13 @@ export class UpdateFlow {
  * makes every library of the new version New.
  *
  * @param installPath - The installation's root.
- * @param verify - The integrity check to run on it.
+ * @param verified - Its integrity check, `undefined` when it did not answer.
  */
 async function installedLibraries(
   installPath: string,
-  verify: (root: string) => Promise<InstallIntegrity>
+  verified: Promise<InstallIntegrity | undefined>
 ): Promise<NpmDependency[] | undefined> {
-  const integrity = await verify(installPath).catch(() => undefined);
-  return vouchesForFile(integrity, EFFECT_BEARING_PATHS.npmManifest)
+  return vouchesForFile(await verified, EFFECT_BEARING_PATHS.npmManifest)
     ? readNpmDependencies(installPath)
     : undefined;
 }

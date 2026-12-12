@@ -31,7 +31,11 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from '@/layers/shared/ui';
-import type { InstallIntegrity, InstallationUpdateCheck } from '@dorkos/shared/marketplace-schemas';
+import {
+  NPM_RESOLUTION_CHANGED_LINE,
+  type InstallIntegrity,
+  type InstallationUpdateCheck,
+} from '@dorkos/shared/marketplace-schemas';
 import { humanizePackageName } from '@/layers/shared/lib';
 import { formatDisclosureChanges, type DisclosureRow } from '../lib/format-permissions';
 import {
@@ -42,7 +46,12 @@ import {
 import { PermissionItem, withBreakPoints } from './PermissionPreviewSection';
 import { updateConsequences } from './InstallationIntegrityNote';
 import { PackageMiniApps } from './review/PackageMiniApps';
-import { addsNewLibrary, libraryLinesOf, type LibraryLine } from '../lib/update-libraries';
+import {
+  addsNewLibrary,
+  changesNpmResolution,
+  libraryLinesOf,
+  type LibraryLine,
+} from '../lib/update-libraries';
 
 /** Missing metadata from an older server is not proof that no app runs code. */
 function mayRunServer({ check }: StaleInstallation): boolean {
@@ -104,11 +113,13 @@ export function summarizeUpdateDisclosures(
   }
   const rows = stale.map(rowsOf);
   const running = rows.filter((r, index) => r.length > 0 || mayRunServer(stale[index]!)).length;
-  // A library the installed copy does not have adds something too (DOR-2393).
+  // A library the installed copy does not have adds something too, and other
+  // exact library versions npm would fetch change something (DOR-2393).
   const adding = rows.filter(
     (r, index) =>
       r.some((row) => row.change === 'new' || row.change === 'changed') ||
-      addsNewLibrary(stale[index]!.check, integrityByPath?.get(stale[index]!.check.installPath))
+      addsNewLibrary(stale[index]!.check, integrityByPath?.get(stale[index]!.check.installPath)) ||
+      changesNpmResolution(stale[index]!.check)
   ).length;
   const runs =
     stale.length === 1
@@ -325,7 +336,8 @@ function Disclosure(item: StaleInstallation) {
 
 /**
  * One installation in the list: its name, place and version change, and under
- * them what its new version runs and the npm libraries it downloads.
+ * them what its new version runs and the npm libraries it downloads, with one
+ * line when it also changes which exact library versions npm fetches.
  */
 function StaleItem({ integrity, ...item }: StaleInstallation & { integrity?: InstallIntegrity }) {
   const { installation, check } = item;
@@ -362,6 +374,9 @@ function StaleItem({ integrity, ...item }: StaleInstallation & { integrity?: Ins
         integrity={integrity}
         packageLabel={`${humanizePackageName(installation.name)} ${to}`}
       />
+      {check.npmResolutionChanged === true && (
+        <p className="text-muted-foreground text-xs">{NPM_RESOLUTION_CHANGED_LINE}</p>
+      )}
     </li>
   );
 }

@@ -1393,7 +1393,25 @@ export interface InstallationUpdateCheck extends UpdateCheckResult {
    * ({@link vouchesForFile}); absent means every library counts as New.
    */
   installedNpmDependencies?: PreviewNpmDependency[];
+  /**
+   * Whether the new version changes which exact library versions npm fetches
+   * for the same names and ranges (DOR-2393): it ships a root
+   * `package-lock.json`, `npm-shrinkwrap.json`, `overrides` entry or
+   * `node_modules`, and they differ from what the install recorded when it
+   * arrived, or nothing was recorded, or the install did not check clean
+   * ({@link vouchesForFile}). Shown, never bound:
+   * {@link contentHash} already covers those files. Absent on older servers,
+   * which a row's Update treats as changed when the new version has libraries.
+   */
+  npmResolutionChanged?: boolean;
 }
+
+/**
+ * The one line every update confirm shows when an update check's
+ * `npmResolutionChanged` is true (DOR-2393).
+ */
+export const NPM_RESOLUTION_CHANGED_LINE =
+  'The new version changes which exact library versions npm fetches.';
 
 /**
  * One installation an apply is asked to update, exactly as a check reported
