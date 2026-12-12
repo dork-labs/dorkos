@@ -39,7 +39,6 @@
 import { isBeatTurn } from '../../heartbeats/beat-turns.js';
 import { wakeAgent } from '../../heartbeats/event-wakes.js';
 import { hasMarks, type TurnMarks } from '../../core/turn-power/turn-marks.js';
-import { marksOf } from '../../core/turn-power/turn-levels.js';
 import { createHash } from 'node:crypto';
 import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
 import { logger } from '../../../lib/logger.js';
@@ -76,10 +75,11 @@ export interface RunLifecycleReads {
   /** The chat's latest run, for the agent and runtime of a notice that names no run. */
   lastRunOf: (chatId: string) => TurnRun | undefined;
   /**
-   * The marks a failed run's turn carried; the chat's own (`marksOf`) by default
-   * until C11-3 keeps each run's. May throw: unreadable marks wake nobody.
+   * The marks a run's turn ended with: its own frozen copy (C11-3,
+   * `runs/turn-levels`), never the chat's marks now. `undefined` when the run
+   * froze none; may throw. Either way nobody is woken.
    */
-  marksOf?: (chatId: string) => TurnMarks;
+  frozenMarksOf: (runId: string) => TurnMarks | undefined;
 }
 
 let reads: RunLifecycleReads | undefined;
@@ -248,24 +248,31 @@ export function writeAccountNotice(record: ComputerRecordOf<'notice'>): boolean 
 
 /**
  * Whether a run is positively unmarked, so its failure is its agent's own to
- * chase (DOR-3036). Marks that cannot be read count as marked.
+ * chase (DOR-3036). It reads the run's own frozen marks, never the chat's
+ * marks now. Marks that cannot be read, or a run that froze none, count as
+ * marked: one that never started, and one whose turn level this process no
+ * longer held when it ended (it started before a restart, or its level was
+ * pushed out of memory). Failing closed is the point (security M6).
  *
- * Until C11-3 keeps a frozen copy of each run's marks, this reads the chat's
- * marks at the failed ending, the moment the projector's emitter read them;
- * C11-3 switches it to the run's own copy.
- *
- * @param chatId - The chat whose run failed.
+ * @param run - The run that failed.
  */
-function positivelyUnmarked(chatId: string): boolean {
+function positivelyUnmarked(run: TurnRun): boolean {
   try {
-    return !hasMarks(reads?.marksOf ? reads.marksOf(chatId) : marksOf(chatId, undefined));
+    const marks = reads?.frozenMarksOf(run.id);
+    if (marks !== undefined) return !hasMarks(marks);
+    // A refused launch never started, so it froze nothing: routine, not worth a line.
+    if (run.startedAt !== null) {
+      logger.warn('[run-lifecycle] a failed run froze no marks; nobody is woken', {
+        runId: run.id,
+      });
+    }
   } catch (err) {
     logger.warn('[run-lifecycle] could not read a failed run’s marks; nobody is woken', {
-      chatId,
+      runId: run.id,
       error: err instanceof Error ? err.message : String(err),
     });
-    return false;
   }
+  return false;
 }
 
 /** The most runs whose ending this process remembers telling, oldest dropped first. */
@@ -325,7 +332,7 @@ export function watchRunLifecycle(opts: {
     // chat (spec `heartbeats` §3.3). Only a run that is positively unmarked
     // wakes, and only the run's own agent (security M6): a teammate-marked hop
     // refused at the seam must not come back as an unmarked beat (DOR-3036).
-    if (run.agentId && positivelyUnmarked(chatId)) {
+    if (run.agentId && positivelyUnmarked(run)) {
       wakeAgent(run.agentId, { type: 'turn-failed', eventId: chatId, source: chatId });
     }
     // A new episode begins, and this is the only place its identity is minted.

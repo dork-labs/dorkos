@@ -125,12 +125,14 @@ const WRITERS: { [K in CheckedKind]: Writer<K> } = {
 
 /**
  * Kinds only this Mac's own sink may report: a seat failure names a folder on
- * the computer that saw it (S-E), and a config write keeps values for this
- * install's settings (S5). Another computer's will carry what the space can
- * read as that computer's (W14); until then each is refused. Their writers
- * refuse it too.
+ * the computer that saw it (S-E), a config write keeps values for this
+ * install's settings (S5), and a tool use's row takes its actor from the
+ * ambient audit scope, which for another computer's would be whoever's request
+ * is open here, never the computer (M2). Another computer's will carry what
+ * the space can read as that computer's (W14); until then each is refused.
+ * The seat and config writers refuse it too.
  */
-const LOCAL_ONLY: ReadonlySet<CheckedKind> = new Set(['seat_failed', 'config_write']);
+const LOCAL_ONLY: ReadonlySet<CheckedKind> = new Set(['seat_failed', 'config_write', 'tool_use']);
 
 /** A carry's two ids, when the record is a re-key or a carried level. */
 function carryOf(record: ComputerRecordOf<CheckedKind>): { from: string; to: string } | undefined {

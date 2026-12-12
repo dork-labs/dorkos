@@ -78,7 +78,8 @@ describe('DOR-3448: the sync status of a package no yes could let run', () => {
     const reason = cellReason(repo, home);
     expect(reason).toBe(
       "acme's commands can't be approved, because DorkOS can't check what they run. " +
-        'To run them, install acme through DorkOS, or link its folder as a dev link.'
+        'To run them, install acme through DorkOS. ' +
+        "If it's a package you're developing, link its folder as a dev link instead."
     );
     expect(reason).not.toContain('Approve it');
   });

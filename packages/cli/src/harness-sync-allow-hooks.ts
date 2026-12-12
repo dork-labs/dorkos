@@ -25,7 +25,7 @@ import {
   type HarnessManifest,
 } from '@dorkos/harness';
 
-import { configPathFor, readStoredDecisions } from './harness-consent.js';
+import { configPathFor, DEV_LINK_HINT, readStoredDecisions } from './harness-consent.js';
 import { openConsentConfig } from './consent-config-store.js';
 import type { HookProjectionRequest } from '../server/services/harness/hook-consent.js';
 
@@ -92,18 +92,17 @@ export async function resolveAllowHooks(opts: {
   const unpinnable = await unpinnablePackages(repoRoot, dorkHome, decisions.full === true);
   const refused = allowHooks.filter((name) => unpinnable.has(name));
   if (refused.length > 0) {
+    const names = quotedList(refused);
     console.error(
-      `DorkOS did not record that: hooks from ${refused.map((n) => `"${n}"`).join(', ')} can't be allowed, because DorkOS can't check what they run.`
+      `DorkOS did not record that: hooks from ${names} can't be allowed, because DorkOS can't check what they run.`
     );
-    // A dev link pins nothing, so it is offered only for a package of your own.
     console.error('  To run them, install the package through DorkOS.');
-    console.error(
-      "  If it's your own package and you're working on it, link its folder instead: dorkos marketplace link <folder>"
-    );
-    // Same rule as a typo above: nothing is half-recorded.
+    console.error(`  ${DEV_LINK_HINT}`);
+    // Same rule as a typo above: nothing is half-recorded. The refused names
+    // are spelled out, so "without" cannot be read as the other ones.
     if (refused.length < allowHooks.length) {
       console.error(
-        '  Nothing else was recorded either. Run it again without those to allow the rest.'
+        `  Nothing else was recorded either. Run it again without ${names} to allow the rest.`
       );
     }
     return { exitCode: 1 };
@@ -173,6 +172,18 @@ export async function resolveAllowHooks(opts: {
   console.log('');
 
   return { decisions };
+}
+
+/**
+ * Package names quoted and joined for a sentence: `"a"`, `"a" and "b"`, `"a", "b" and "c"`.
+ *
+ * @param names - At least one package name.
+ */
+function quotedList(names: readonly string[]): string {
+  const quoted = names.map((n) => `"${n}"`);
+  return quoted.length === 1
+    ? quoted[0]!
+    : `${quoted.slice(0, -1).join(', ')} and ${quoted[quoted.length - 1]}`;
 }
 
 /**

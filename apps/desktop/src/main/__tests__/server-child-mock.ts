@@ -111,8 +111,16 @@ export class MockServerProcess {
     this.send(msg);
   }
 
-  kill(): boolean {
+  /** True once the supervisor killed it with SIGKILL. */
+  hardKilled = false;
+
+  /** SIGKILL exits on its own, as a real one does; any other signal waits for the test. */
+  kill(signal?: NodeJS.Signals): boolean {
     this.killed = true;
+    if (signal === 'SIGKILL') {
+      this.hardKilled = true;
+      queueMicrotask(() => this.emitExit(null));
+    }
     return true;
   }
 

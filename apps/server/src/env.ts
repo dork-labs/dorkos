@@ -382,6 +382,11 @@ export const serverEnvSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === 'true'),
+  // Test mode only — the boot's data update stops the whole process (SIGKILL, no
+  // rollback call) right after this step starts its work, so a test can prove a
+  // quit mid-update loses nothing. Ignored, with a warning, unless
+  // DORKOS_TEST_RUNTIME is also true (`boot-watch/migration-phase.ts`).
+  DORKOS_TEST_MIGRATION_STOP_AFTER_STEP: z.coerce.number().int().min(1).optional(),
   // Recorded-demo JSON, relative to the marked DORK_HOME. Never enables test mode itself.
   DORKOS_REPLAY_RECORDING: z.string().min(1).optional(),
   // Test mode only — registers a SECOND TestModeRuntime instance under the

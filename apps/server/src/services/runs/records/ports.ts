@@ -52,6 +52,8 @@ export interface RecordPorts {
   agentOf?: (agentId: string) => RecordAgent | undefined;
   /** The Activity feed. */
   activity?: Pick<ActivityService, 'emit'>;
+  /** The extension id of the space's registered account advisor, or `undefined` when none is. */
+  advisor?: () => string | undefined;
   /**
    * `recordAudit`, its actor and source from the ambient audit scope.
    *
