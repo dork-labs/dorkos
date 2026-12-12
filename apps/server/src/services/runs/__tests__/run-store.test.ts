@@ -309,3 +309,30 @@ describe('only the run store touches turn_runs (§4.2)', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe('the marks a run starts with (spec one-wake-and-watchers §6.4)', () => {
+  const marksOf = (id: string) =>
+    db.select({ marks: turnRuns.marks }).from(turnRuns).where(eq(turnRuns.id, id)).get()?.marks;
+
+  it('records the outside mark for a watcher wake, in the insert of the run itself', () => {
+    // Fails if the space side leaves the mark for the computer to source.
+    const run = store.create({
+      chatKey: CHAT,
+      status: 'queued',
+      openedBy: 'caller',
+      origin: { kind: 'watcher-wake' },
+    });
+    expect(JSON.parse(marksOf(run.id)!)).toEqual({ outsider: true });
+  });
+
+  it('records none for a typed turn, or a turn nobody recorded an origin for', () => {
+    const typed = store.create({
+      chatKey: CHAT,
+      status: 'queued',
+      openedBy: 'caller',
+      origin: { kind: 'interactive' },
+    });
+    expect(marksOf(typed.id)).toBeNull();
+    expect(marksOf(runIn('queued', 'chat-demo-2').id)).toBeNull();
+  });
+});

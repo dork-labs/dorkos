@@ -8,6 +8,7 @@
  * the next boot runs on the same database once every lease has run out.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { eq, turnRuns } from '@dorkos/db';
 import type { RoomWithRoster } from '@dorkos/shared/room-schemas';
 import { RUN_LEASE_MS } from '../../runs/index.js';
 import { gatedRunner, outcomeRunner, settleUntil, viewerOf } from './room-test-harness.js';
@@ -220,6 +221,13 @@ describe('the hand-over’s origin (§5)', () => {
     const [dead, continuation] = after.h.record.store.runsInChain(first.chainId);
     expect(dead?.origin).toEqual({ kind: 'room', externalAuthor: true });
     expect(continuation?.origin).toEqual({ kind: 'room', externalAuthor: true });
+    // Its stored starting mark follows the corrected origin (one-wake-and-watchers §6.4).
+    const marks = after.h.db
+      .select({ marks: turnRuns.marks })
+      .from(turnRuns)
+      .where(eq(turnRuns.id, dead!.id))
+      .get()?.marks;
+    expect(JSON.parse(marks ?? 'null')).toEqual({ outsider: true });
     expect(after.h.computer!.requests.at(-1)?.origin).toEqual({
       kind: 'room',
       externalAuthor: true,
