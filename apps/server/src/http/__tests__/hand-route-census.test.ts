@@ -40,7 +40,7 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
  * change that shrinks the pending list. A route added to the pending list fails
  * here, and a PR that raises this number needs the API lead's OK first.
  */
-const PENDING_CEILING = 413;
+const PENDING_CEILING = 409;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

@@ -7,18 +7,20 @@
  * they were: the CLI an agent runs (`dorkos agent list`) reads them. What an agent reads about ANOTHER agent leaves out that
  * agent's instructions, permissions, MCP servers, workspace and folder
  * ({@link forReader}). The denied folders name folders on this computer, so
- * only a person reads them (`http.audience: 'person'`). The folder list, an
- * agent's reach and its health stay by hand until their paging is settled, and
- * one agent's read with them, since its `{id}` would answer `/agents/paths`
- * (`routes/mesh.ts`); those apply this same {@link forReader}.
+ * only a person reads them (`http.audience: 'person'`). The folder list and an
+ * agent's reach answer in one list, as they did by hand (their paging waits on
+ * A5). `GET /agents/paths` is not answered by one agent's `{id}` read: the
+ * mount registers a fixed path before a `{id}` sibling.
  *
  * @module services/mesh/doors/mesh-read-capabilities
  */
 import { z } from 'zod';
 import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 import {
+  AgentHealthSchema,
   AgentListQuerySchema,
   AgentManifestSchema,
+  AgentPathEntrySchema,
   DenialRecordSchema,
   MeshStatusSchema,
   TopologyViewSchema,
@@ -30,15 +32,16 @@ import { defineCapability, invalidCursor } from '../../core/capabilities/capabil
 import { agentRosterPage, assertAgentRosterCursor } from '../../../lib/paging/agent-roster-page.js';
 import { keysetPage } from '../../../lib/paging/keyset-page.js';
 import { callerReaderKey, type PageCaller } from '../../../lib/paging/caller-reader-key.js';
-import { agentIsAsking, meshOf } from './mesh-capability-deps.js';
+import { agentIsAsking, MESH_AGENT_PARAM, meshOf } from './mesh-capability-deps.js';
+import { meshRefusal } from './mesh-refusals.js';
 import { realFolder, withoutPrivateToTheAgent } from './agent-current-capability.js';
 
 /**
  * One agent as this caller may read it: whole for a person and for the agent
  * itself, and for any other agent without the fields `agent.current` keeps
  * private ({@link withoutPrivateToTheAgent}). The one rule for every registry
- * read: the reads the mount serves here, the ones `routes/mesh.ts` still serves
- * by hand, and the `mesh_*` agent tools (handed it through `coreReach`).
+ * read: the reads the mount serves here and the `mesh_*` agent tools (handed it
+ * through `coreReach`).
  *
  * "Itself" is found by id, from the caller's folder as the file system names
  * it, so an agent reaching its home through a symlink still reads itself whole.
@@ -207,10 +210,120 @@ export const meshListDeniedCapability = defineCapability({
   },
 });
 
+/** The agent a path names. */
+const AgentIdInput = z.object({
+  agentId: z.string().min(1).describe('The Mesh id of the agent.'),
+});
+
+/** `mesh.get_agent`: one agent. */
+export const meshGetAgentCapability = defineCapability({
+  id: 'mesh.get_agent',
+  title: 'Read one agent',
+  description:
+    'One registered agent by its id. Read by another agent, it leaves out persona, ' +
+    'conventions, permissions, MCP servers, workspace and folder.',
+  tier: 'observe',
+  area: null,
+  areaNote: READ_NOTE,
+  input: AgentIdInput,
+  output: AgentAsReadSchema,
+  surfaces: {
+    http: { method: 'get', path: '/api/mesh/agents/{id}', params: MESH_AGENT_PARAM },
+  },
+  invoke: async (deps, { agentId }, context) => {
+    const mesh = meshOf(deps);
+    const agent = mesh.meshCore.get(agentId);
+    if (!agent) throw meshRefusal('MESH_AGENT_NOT_FOUND');
+    return (await forReader(mesh, context))(agent);
+  },
+});
+
+/** `mesh.list_agent_paths`: every agent with the folder it lives in. */
+export const meshListAgentPathsCapability = defineCapability({
+  id: 'mesh.list_agent_paths',
+  title: 'List the agents’ folders',
+  description:
+    'Every registered agent with the folder it lives in, in one list. Another agent reads ' +
+    'them without `projectPath`, except its own.',
+  tier: 'observe',
+  area: null,
+  areaNote: READ_NOTE,
+  input: z.object({}),
+  output: z.object({
+    agents: z.array(
+      AgentPathEntrySchema.partial({ projectPath: true }).extend({
+        effectiveRuntimeId: z
+          .string()
+          .optional()
+          .describe('The runtime its turns run on, when its folder is bound to one.'),
+      })
+    ),
+  }),
+  surfaces: { http: { method: 'get', path: '/api/mesh/agents/paths' } },
+  invoke: async (deps, _input, context) => {
+    const mesh = meshOf(deps);
+    const readable = await forReader(mesh, context);
+    const agents = mesh.meshCore
+      .listWithPaths()
+      .map((agent) => readable(mesh.views.projectPlacement(agent)));
+    return { agents };
+  },
+});
+
+/** `mesh.list_reachable_agents`: the agents one agent may reach. */
+export const meshListReachableAgentsCapability = defineCapability({
+  id: 'mesh.list_reachable_agents',
+  title: 'List the agents one agent may reach',
+  description:
+    'Every other registered agent in a namespace this one may reach, by the namespace ' +
+    'rules, in registry order, in one list. Another agent reads them without their ' +
+    'private fields, except its own.',
+  tier: 'observe',
+  area: null,
+  areaNote: READ_NOTE,
+  input: AgentIdInput,
+  output: z.object({ agents: z.array(AgentAsReadSchema) }),
+  surfaces: {
+    http: { method: 'get', path: '/api/mesh/agents/{id}/access', params: MESH_AGENT_PARAM },
+  },
+  invoke: async (deps, { agentId }, context) => {
+    const mesh = meshOf(deps);
+    const agents = mesh.meshCore.getAgentAccess(agentId);
+    if (!agents) throw meshRefusal('MESH_AGENT_NOT_FOUND');
+    return { agents: agents.map(await forReader(mesh, context)) };
+  },
+});
+
+/** `mesh.agent_health`: one agent's health. */
+export const meshAgentHealthCapability = defineCapability({
+  id: 'mesh.agent_health',
+  title: 'Read one agent’s health',
+  description:
+    'Whether the agent is active, inactive, stale or unreachable, and when it was last seen. ' +
+    'It carries no private fields, so every caller reads the same answer.',
+  tier: 'observe',
+  area: null,
+  areaNote: READ_NOTE,
+  input: AgentIdInput,
+  output: AgentHealthSchema,
+  surfaces: {
+    http: { method: 'get', path: '/api/mesh/agents/{id}/health', params: MESH_AGENT_PARAM },
+  },
+  invoke: async (deps, { agentId }) => {
+    const health = meshOf(deps).meshCore.getAgentHealth(agentId);
+    if (!health) throw meshRefusal('MESH_AGENT_NOT_FOUND');
+    return health;
+  },
+});
+
 /** The registry's reads, in the mesh domain. */
 export const MESH_READ_CAPABILITIES = [
   meshListAgentsCapability,
   meshStatusCapability,
   meshTopologyCapability,
   meshListDeniedCapability,
+  meshGetAgentCapability,
+  meshListAgentPathsCapability,
+  meshListReachableAgentsCapability,
+  meshAgentHealthCapability,
 ] as const;
