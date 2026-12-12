@@ -14,7 +14,6 @@ import {
   registerEveryFolderAsHome,
 } from '../../../services/core/agent-identity/__tests__/agent-home-fixture.js';
 import { resetAuditTrail } from '../../../services/record/audit/audit-trail.js';
-import { savedFacts } from '../../../services/rooms/room-trigger/outcome.js';
 import { recordStopRequest, uninstallRunRecord } from '../../../services/runs/index.js';
 import { forgetLiveRuns } from '../../../services/session/turn-port/live-runs.js';
 import { setBackgroundCalls } from '../background-call-reads.js';
@@ -101,9 +100,10 @@ describe('a stop asked after the run ended', () => {
     const before = world.store.get(runId)!;
     recordStopRequest(CHAT, { via: 'stop' });
     const after = world.store.get(runId)!;
-    // Its room line and ending read as before: the request is only the background work's.
-    expect(savedFacts(after, true)).toEqual(savedFacts(before, true));
+    // Everything its room line reads (its ending, its stop requests, why it was taken back) is as
+    // before: the request is only the background work's.
     expect(after.ending).toBe(before.ending);
+    expect(after.endingDetail.cancelledBecause).toBe(before.endingDetail.cancelledBecause);
     expect(after.endingDetail.stopRequests).toBeUndefined();
     expect(after.endingDetail.afterEndStops).toHaveLength(1);
     expect(codeOf(await call(HELPER))).toBe('not_your_run');
