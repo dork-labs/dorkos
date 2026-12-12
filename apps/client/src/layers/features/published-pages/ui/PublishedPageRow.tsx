@@ -42,7 +42,7 @@ function withBreaks(link: string): ReactNode[] {
  * One published page (spec `publish-and-share` §12.2): its title, address, who
  * can open it, the version shown and when it last changed, with Open, Share,
  * Update and Take down. A shared page also has Stop sharing in its menu, the
- * owner's one-step undo. On a phone the actions sit under the text.
+ * owner's undo, behind one confirm. On a phone the actions sit under the text.
  */
 export function PublishedPageRow({ page }: { page: PageRow }) {
   const update = useUpdatePage();
@@ -50,6 +50,7 @@ export function PublishedPageRow({ page }: { page: PageRow }) {
   const unshare = usePageShare('unshare');
   const [confirming, setConfirming] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const changed = new Date(page.lastChangedAt);
   const changedOk = !Number.isNaN(changed.getTime());
 
@@ -64,11 +65,12 @@ export function PublishedPageRow({ page }: { page: PageRow }) {
   }
 
   async function handleUnshare() {
+    setStopping(false);
     if (await unshare.run(page)) toast.success('Only you can open it again.');
   }
 
   const error = update.error ?? takeDown.error ?? unshare.error;
-  // DorkOS refuses a new version of a page anyone else can open until sharing lands (PS6).
+  // DorkOS Publish refuses a new version of a page anyone else can open (PS6): no Update there.
   const shared = Object.values(page.waysIn).some(Boolean);
   return (
     <li className="flex flex-col gap-3 rounded-lg border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -148,7 +150,7 @@ export function PublishedPageRow({ page }: { page: PageRow }) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {shared && (
-              <DropdownMenuItem disabled={unshare.isPending} onSelect={() => void handleUnshare()}>
+              <DropdownMenuItem disabled={unshare.isPending} onSelect={() => setStopping(true)}>
                 {unshare.isPending ? 'Stopping…' : 'Stop sharing'}
               </DropdownMenuItem>
             )}
@@ -158,7 +160,29 @@ export function PublishedPageRow({ page }: { page: PageRow }) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <ShareDialog page={page} open={sharing} onOpenChange={setSharing} />
+      <ShareDialog
+        page={page}
+        open={sharing}
+        onOpenChange={setSharing}
+        onStopSharing={() => setStopping(true)}
+      />
+      {/* Sharing again makes a new password, so stopping cuts people off: confirm it. */}
+      <AlertDialog open={stopping} onOpenChange={setStopping}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Stop sharing “{page.title}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              People with the password can’t open it. Sharing again makes a new password.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => void handleUnshare()}>
+              Stop sharing
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>

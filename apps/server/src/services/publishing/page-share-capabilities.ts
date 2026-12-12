@@ -16,7 +16,8 @@
  *   remote `/mcp`.
  * - **A marked turn asks first.** All three are in `HELD_IN_A_MARKED_TURN`, so a
  *   turn that read words from outside the team gets a card for each; an
- *   unmarked turn, a person's or an agent's, runs with none.
+ *   unmarked turn, a person's or an agent's, runs with none. A chat its owner
+ *   set to Full asks nobody (DOR-3394), so there it runs and Activity says so.
  * - **Every change is on the record.** One audit row each, naming the page, who
  *   did it (a person, or an agent and its chat) and whether the turn was
  *   marked. The password is never in a row, a log or an agent's answer: only a
@@ -30,7 +31,10 @@ import { publishExpectOf, type PublishPage } from '@dork-labs/cloud-api';
 import type { McpSurface } from '@dorkos/shared/capabilities';
 import { PageIdInputSchema, PageShareOutputSchema } from '@dorkos/shared/publishing-schemas';
 
-import { defineCapability } from '../core/capabilities/capability-definition.js';
+import {
+  defineCapability,
+  type CapabilityDeps,
+} from '../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
 import { provenanceOf, recordPageAudit, withPublishClient } from './page-access.js';
 import { isAgentCaller, isPersonCalling } from './page-copy.js';
@@ -75,6 +79,19 @@ function mayShare(deps: PublishingDeps, context: CapabilityHandlerContext): void
   onlyPersonOrAgent(context);
 }
 
+/**
+ * The page a card names. While sharing is off the call is refused anyway, so
+ * the card names the page by id and nothing asks DorkOS Publish or Cloud.
+ *
+ * @param deps - The registry's dependency bag.
+ * @param pageId - The page.
+ */
+function shareSubject(deps: CapabilityDeps, pageId: string) {
+  return publishingDepsOf(deps).sharingOn?.() === true
+    ? pageSubject(deps, pageId)
+    : Promise.resolve(undefined);
+}
+
 /** What the turn was, for the row: whether it had read words from outside the team. */
 function markedChange(deps: PublishingDeps, context: CapabilityHandlerContext) {
   return { field: 'turnReadOutsideWords', after: provenanceOf(deps, context).readOutsideWords };
@@ -93,7 +110,7 @@ export const pageSharePasswordCapability = defineCapability({
   output: PageShareOutputSchema,
   approvalDisplayFields: ['pageId'],
   approvalSubject: { field: 'pageId', kind: 'page' },
-  describeApprovalSubject: (deps, { pageId }) => pageSubject(deps, pageId),
+  describeApprovalSubject: (deps, { pageId }) => shareSubject(deps, pageId),
   surfaces: {
     http: pageDoor('post', '/api/pages/{pageId}/password'),
     mcp: shareTool('page_share_password'),
@@ -143,7 +160,7 @@ export const pageNewPasswordCapability = defineCapability({
   output: PageShareOutputSchema,
   approvalDisplayFields: ['pageId'],
   approvalSubject: { field: 'pageId', kind: 'page' },
-  describeApprovalSubject: (deps, { pageId }) => pageSubject(deps, pageId),
+  describeApprovalSubject: (deps, { pageId }) => shareSubject(deps, pageId),
   surfaces: {
     http: pageDoor('post', '/api/pages/{pageId}/new-password'),
     mcp: shareTool('page_new_password'),
@@ -202,7 +219,7 @@ export const pageUnshareCapability = defineCapability({
   output: PageShareOutputSchema,
   approvalDisplayFields: ['pageId'],
   approvalSubject: { field: 'pageId', kind: 'page' },
-  describeApprovalSubject: (deps, { pageId }) => pageSubject(deps, pageId),
+  describeApprovalSubject: (deps, { pageId }) => shareSubject(deps, pageId),
   surfaces: {
     http: pageDoor('post', '/api/pages/{pageId}/unshare'),
     mcp: shareTool('page_unshare'),
@@ -210,51 +227,58 @@ export const pageUnshareCapability = defineCapability({
   invoke: async (deps, { pageId }, context) => {
     const publishing = publishingDepsOf(deps);
     mayShare(publishing, context);
-    const { before, after } = await withPublishClient(
-      publishing,
-      async (client) => {
-        const { page: start } = await onService(() => client.getPage(pageId));
-        // Each call answers the page after it, so the next is sent against that.
-        let page = start;
-        if (page.waysIn.link) {
-          const next = page;
-          page = (
-            await againstLivePage(client, pageId, () =>
-              client.setWays(pageId, { link: false }, publishExpectOf(next))
-            )
-          ).page;
-        }
-        if (page.waysIn.password) {
-          const next = page;
-          page = (
-            await againstLivePage(client, pageId, () =>
-              client.setWays(pageId, { password: false }, publishExpectOf(next))
-            )
-          ).page;
-        }
-        for (const entry of start.list) {
-          const next = page;
-          page = (
-            await againstLivePage(client, pageId, () =>
-              client.removeListEntry(pageId, entry, publishExpectOf(next))
-            )
-          ).page;
-        }
-        return { before: start, after: page };
-      },
-      'pages:narrow'
-    );
-    const ways = waysOf(before);
-    if (ways.length > 0) {
+    // The page before and as last answered, kept outside the work so a call that
+    // fails partway still leaves a row for the ways it did turn off.
+    const seen: { before?: PublishPage; now?: PublishPage } = {};
+    const record = (done: boolean) => {
+      const { before, now } = seen;
+      if (!before || !now) return;
+      const was = waysOf(before);
+      const left = waysOf(now);
+      if (was.length === left.length) return;
       recordPageAudit(publishing, context, {
         action: 'page.unshared',
         operation: 'modify',
         pageId,
-        title: after.title,
-        change: [{ field: 'waysIn', before: ways, after: [] }, markedChange(publishing, context)],
-        summary: `Stopped sharing “${after.title}”`,
+        title: now.title,
+        change: [{ field: 'waysIn', before: was, after: left }, markedChange(publishing, context)],
+        summary: done
+          ? `Stopped sharing “${now.title}”`
+          : `Partly stopped sharing “${now.title}”: ${left.join(', ')} still on`,
       });
+    };
+    let after: PublishPage;
+    try {
+      after = await withPublishClient(
+        publishing,
+        async (client) => {
+          const { page: start } = await onService(() => client.getPage(pageId));
+          seen.before = seen.now = start;
+          let current = start;
+          // Each call answers the page after it, so the next is sent against that.
+          const step = async (change: (page: PublishPage) => Promise<{ page: PublishPage }>) => {
+            const against = current;
+            current = (await againstLivePage(client, pageId, () => change(against))).page;
+            seen.now = current;
+          };
+          if (current.waysIn.link) {
+            await step((p) => client.setWays(pageId, { link: false }, publishExpectOf(p)));
+          }
+          if (current.waysIn.password) {
+            await step((p) => client.setWays(pageId, { password: false }, publishExpectOf(p)));
+          }
+          for (const entry of start.list) {
+            await step((p) => client.removeListEntry(pageId, entry, publishExpectOf(p)));
+          }
+          return current;
+        },
+        'pages:narrow'
+      );
+    } catch (error) {
+      record(false);
+      throw error;
     }
+    record(true);
     return { page: pageRowOf(after) };
   },
 });

@@ -58,11 +58,47 @@ function baseUrlFor(deps: PublishingDeps, entry: PublishingKeyEntry): string | u
 /**
  * A fresh key from DorkOS Cloud, as a kept entry; `undefined` when Cloud gave
  * none. Refuses `plan_required` when the account has no active plan now.
+ * Calls that overlap share one ask (`cloud-publish-key.ts`), since each ask
+ * ends the key before it.
  */
 async function fromCloud(deps: PublishingDeps): Promise<PublishingKeyEntry | undefined> {
   const answer = await deps.cloudKey?.fetch();
   if (answer && 'refused' in answer) throw publishingUnavailable(answer.refused);
   return answer ? { source: 'cloud', ...answer } : undefined;
+}
+
+/** How long a Cloud key that came back unable to share is not replaced again. */
+const CANNOT_SHARE_MS = 10 * 60_000;
+
+/**
+ * The Cloud key, per deps, that a replacement for sharing gave back still
+ * without `pages:share`, and when. Within {@link CANNOT_SHARE_MS} the account
+ * plainly can't share yet, so asking again would only end the key every other
+ * page call is using. After it, one more ask, since Cloud may share by then.
+ */
+const cannotShare = new WeakMap<PublishingDeps, { key: string; at: number }>();
+
+/** Milliseconds now, by the deps' clock. */
+function nowMs(deps: PublishingDeps): number {
+  return (deps.now ?? (() => new Date()))().getTime();
+}
+
+/** Whether a share may replace this Cloud key: not one that just came back unable to. */
+function mayRemint(deps: PublishingDeps, key: string): boolean {
+  const known = cannotShare.get(deps);
+  return !known || known.key !== key || nowMs(deps) - known.at >= CANNOT_SHARE_MS;
+}
+
+/**
+ * The key to try after `first` failed: a newer one another call kept
+ * meanwhile, or else a fresh one from Cloud.
+ */
+async function nextEntry(
+  deps: PublishingDeps,
+  first: PublishingKeyEntry
+): Promise<PublishingKeyEntry | undefined> {
+  const kept = await keptEntry(deps);
+  return kept && kept.key !== first.key ? kept : fromCloud(deps);
 }
 
 /**
@@ -139,21 +175,20 @@ export async function withPublishClient<T>(
     return await runWith(deps, first, work, ability);
   } catch (error) {
     if (first.source !== 'cloud' || !deps.cloudKey) throw error;
-    if (keyRefused(error)) {
-      const kept = await keptEntry(deps);
-      const next = kept && kept.key !== first.key ? kept : await fromCloud(deps);
-      if (!next) throw error;
-      return runWith(deps, next, work, ability);
-    }
     // A Cloud key's abilities are fixed when it is issued, so a key kept from before the
     // account could share never gains `pages:share`: ask Cloud once for a new one, which
     // ends the old (C2). A new key that still lacks it is the refusal; nothing asks again.
-    if (ability === 'pages:share' && lacksAbility(error)) {
-      const next = await fromCloud(deps);
-      if (!next) throw error;
-      return runWith(deps, next, work, ability);
+    // A publish still running on the ended key is refused, and takes the newer kept key.
+    const remint = ability === 'pages:share' && lacksAbility(error) && mayRemint(deps, first.key);
+    if (!keyRefused(error) && !remint) throw error;
+    const next = await nextEntry(deps, first);
+    if (!next) throw error;
+    try {
+      return await runWith(deps, next, work, ability);
+    } catch (again) {
+      if (remint && lacksAbility(again)) cannotShare.set(deps, { key: next.key, at: nowMs(deps) });
+      throw again;
     }
-    throw error;
   }
 }
 

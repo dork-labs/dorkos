@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(publishing): share a published page with a password (DOR-5302)'
+  - 'fix(publishing): review fixes for page sharing (DOR-5302)'
 ---
 
 ### Added

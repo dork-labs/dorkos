@@ -84,7 +84,7 @@ describe('sharing a page by password', () => {
     );
   });
 
-  it('stops sharing a shared page in one step from its menu', async () => {
+  it('stops sharing a shared page from its menu, after one confirm', async () => {
     const user = userEvent.setup();
     const unsharePage = vi.fn().mockResolvedValue({
       page: { ...SHARED, waysIn: { list: false, password: false, link: false } },
@@ -92,6 +92,8 @@ describe('sharing a page by password', () => {
     setup([SHARED, PRIVATE], { unsharePage });
     await user.click(await screen.findByRole('button', { name: 'More for Spring FAQ' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Stop sharing' }));
+    expect(unsharePage).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole('button', { name: 'Stop sharing' }));
     await waitFor(() => expect(unsharePage).toHaveBeenCalledWith('page-faq'));
     // A private page has nothing to stop.
     await user.keyboard('{Escape}');

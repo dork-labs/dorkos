@@ -1,6 +1,4 @@
 import { useState } from 'react';
-import { Check, Copy, X } from 'lucide-react';
-import { toast } from 'sonner';
 import type { PageRow } from '@dorkos/shared/publishing-schemas';
 import { useCopyFeedback } from '@/layers/shared/lib';
 import {
@@ -23,11 +21,13 @@ export interface ShareDialogProps {
   open: boolean;
   /** Open or close it. */
   onOpenChange: (open: boolean) => void;
+  /** Ask to stop sharing; the row confirms first, since sharing again makes a new password. */
+  onStopSharing: () => void;
 }
 
 /** Who can open the page now, in a person's words. */
 function statusLine(page: PageRow): string {
-  if (page.waysIn.link || page.waysIn.list) return 'Shared on your DorkOS Publish account.';
+  if (page.waysIn.link || page.waysIn.list) return 'Shared from your DorkOS Publish account.';
   return page.waysIn.password ? 'People with the password can open it.' : 'Only you can open it.';
 }
 
@@ -36,13 +36,12 @@ function statusLine(page: PageRow): string {
  * turn the password on, make a new one, or stop sharing. A new password is
  * shown here once, to be copied; nothing keeps it.
  */
-export function ShareDialog({ page, open, onOpenChange }: ShareDialogProps) {
+export function ShareDialog({ page, open, onOpenChange, onStopSharing }: ShareDialogProps) {
   const share = usePageShare('share');
   const renew = usePageShare('new-password');
-  const unshare = usePageShare('unshare');
   const [password, setPassword] = useState<string | null>(null);
-  const busy = share.isPending || renew.isPending || unshare.isPending;
-  const error = share.error ?? renew.error ?? unshare.error;
+  const busy = share.isPending || renew.isPending;
+  const error = share.error ?? renew.error;
   const shared = Object.values(page.waysIn).some(Boolean);
 
   function close(next: boolean) {
@@ -51,7 +50,6 @@ export function ShareDialog({ page, open, onOpenChange }: ShareDialogProps) {
       setPassword(null);
       share.reset();
       renew.reset();
-      unshare.reset();
     }
     onOpenChange(next);
   }
@@ -59,13 +57,6 @@ export function ShareDialog({ page, open, onOpenChange }: ShareDialogProps) {
   async function makePassword(kind: 'share' | 'new-password') {
     const answer = await (kind === 'share' ? share : renew).run(page);
     if (answer?.password) setPassword(answer.password);
-  }
-
-  async function stopSharing() {
-    if (await unshare.run(page)) {
-      toast.success('Only you can open it again.');
-      close(false);
-    }
   }
 
   return (
@@ -80,18 +71,20 @@ export function ShareDialog({ page, open, onOpenChange }: ShareDialogProps) {
             <PasswordReveal password={password} />
           ) : !shared ? (
             <div className="space-y-2">
-              <p className="text-muted-foreground text-sm">Anyone with the password can open it.</p>
+              <p className="text-muted-foreground text-sm">
+                Turn on a password, and anyone you give it to can open this page.
+              </p>
               <Button disabled={busy} onClick={() => void makePassword('share')}>
                 {share.isPending ? 'Turning on…' : 'Turn on password'}
               </Button>
             </div>
           ) : page.waysIn.password ? (
             <div className="space-y-2">
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => void makePassword('new-password')}
-              >
+              {/* Nobody can read a password after it was shown, an agent's share included. */}
+              <p className="text-muted-foreground text-sm">
+                The password isn’t shown again. Make a new one to get one you can copy.
+              </p>
+              <Button disabled={busy} onClick={() => void makePassword('new-password')}>
                 {renew.isPending ? 'Making one…' : 'New password'}
               </Button>
               <p className="text-muted-foreground text-xs">The old password stops working.</p>
@@ -110,9 +103,12 @@ export function ShareDialog({ page, open, onOpenChange }: ShareDialogProps) {
               variant="ghost"
               className="text-destructive hover:text-destructive"
               disabled={busy}
-              onClick={() => void stopSharing()}
+              onClick={() => {
+                close(false);
+                onStopSharing();
+              }}
             >
-              {unshare.isPending ? 'Stopping…' : 'Stop sharing'}
+              Stop sharing
             </Button>
           ) : (
             <span />
@@ -128,29 +124,25 @@ export function ShareDialog({ page, open, onOpenChange }: ShareDialogProps) {
 
 /** The one time a password is shown: copy it now. */
 function PasswordReveal({ password }: { password: string }) {
-  const { copied, failed, copy } = useCopyFeedback();
+  const { copied, failed, copy } = useCopyFeedback({ timeoutMs: 2000 });
   return (
-    <div className="border-primary/40 bg-primary/5 space-y-2 rounded-lg border p-3">
-      <p className="text-sm font-medium">Copy this password now. It won’t be shown again.</p>
-      <div className="flex items-center gap-2">
-        <code className="bg-muted min-w-0 flex-1 rounded-md px-3 py-2 font-mono text-sm break-all">
+    <div className="space-y-2">
+      <div className="flex items-start gap-2">
+        <code className="bg-muted min-w-0 flex-1 rounded-md px-3 py-2 font-mono text-sm break-all select-all">
           {password}
         </code>
-        <button
-          type="button"
-          className="text-muted-foreground hover:text-foreground shrink-0 rounded-sm p-2.5 transition-colors"
+        {/* A fixed width, so "Copied" never moves the box. */}
+        <Button
+          variant="outline"
+          size="sm"
+          className="min-w-20 shrink-0 max-sm:min-h-11"
           onClick={() => void copy(password)}
-          aria-label={failed ? 'Couldn’t copy the password. Try again' : 'Copy the password'}
+          aria-label="Copy password"
         >
-          {copied ? (
-            <Check className="text-status-success size-(--size-icon-sm)" />
-          ) : failed ? (
-            <X className="text-destructive size-(--size-icon-sm)" />
-          ) : (
-            <Copy className="size-(--size-icon-sm)" />
-          )}
-        </button>
+          {copied ? 'Copied' : failed ? 'Try again' : 'Copy'}
+        </Button>
       </div>
+      <p className="text-sm font-medium">Copy this password now. It won’t be shown again.</p>
     </div>
   );
 }

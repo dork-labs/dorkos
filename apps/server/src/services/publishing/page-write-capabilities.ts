@@ -77,7 +77,7 @@ export function onlyPersonOrAgent(context: CapabilityHandlerContext): void {
  * @param facts - The audit row.
  * @param keep - Saves the app's record of the change.
  */
-export async function afterCommit(
+async function afterCommit(
   deps: PublishingDeps,
   context: CapabilityHandlerContext,
   facts: PageAuditFacts,
