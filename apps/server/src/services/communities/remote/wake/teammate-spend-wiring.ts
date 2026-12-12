@@ -26,6 +26,7 @@ type Mirrors = Pick<RemoteMirrorStore, 'connectionOf'>;
  *
  * @param mirrors - Which space each local room copies.
  * @param spend - The counter.
+ * @internal Exported for testing.
  */
 export function teammateSpaceGate(
   mirrors: Mirrors,
@@ -45,6 +46,7 @@ export function teammateSpaceGate(
  *
  * @param mirrors - Which space each local room copies.
  * @param spend - The counter.
+ * @internal Exported for testing.
  */
 export function teammateSpendSink(
   mirrors: Mirrors,

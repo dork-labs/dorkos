@@ -28,7 +28,11 @@ import { deliverNotifyDm, type NotifyDmDeps } from '../../relay/notify-dm.js';
 import { isRelayEnabled } from '../../relay/relay-state.js';
 import type { RelayPolicy } from '../notification-registry.js';
 
-/** The relay publish surface this channel needs, and nothing more. */
+/**
+ * The relay publish surface this channel needs, and nothing more.
+ *
+ * @internal Exported for testing.
+ */
 export interface RelayChannelPublisher {
   publish(
     subject: string,

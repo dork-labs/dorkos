@@ -13,13 +13,13 @@ import type { ProblemCode } from '@dorkos/shared/problem';
 export const WIDEN_PATH = 'POST /api/relay/bindings/widenings';
 
 /** The refusal a widening change gets on the plain doors, naming where it goes. */
-export const WIDENS_SENTENCE = `This lets more people outside reach the agent, so it waits for the owner. Send it to ${WIDEN_PATH}.`;
+const WIDENS_SENTENCE = `This lets more people outside reach the agent, so it waits for the owner. Send it to ${WIDEN_PATH}.`;
 
 /** A move sent with other changes. */
-export const MOVE_ALONE = 'Send agentId on its own to move a chat route, with no other change.';
+const MOVE_ALONE = 'Send agentId on its own to move a chat route, with no other change.';
 
 /** A new route on the widening path needs its connection and agent. */
-export const CREATE_NEEDS_IDS = 'Send adapterId and agentId to add a chat route.';
+const CREATE_NEEDS_IDS = 'Send adapterId and agentId to add a chat route.';
 
 /** One refusal: its problem code and its fixed sentence. */
 interface ChatRouteRefusal {

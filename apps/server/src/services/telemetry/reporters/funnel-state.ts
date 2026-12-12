@@ -18,7 +18,11 @@ import { randomUUID } from 'node:crypto';
 
 import { z } from 'zod';
 
-/** File name (under dorkHome) of the record. */
+/**
+ * File name (under dorkHome) of the record.
+ *
+ * @internal Exported for testing.
+ */
 export const FUNNEL_STATE_FILENAME = 'telemetry-funnel.json';
 
 /**
@@ -88,7 +92,7 @@ export function readFunnelState(filePath: string): FunnelState | null {
  * Persist the record through a unique temp file and a rename, so a crash
  * mid-write never leaves a torn file. A failed write only risks a repeat event.
  */
-export function writeFunnelState(filePath: string, state: FunnelState): void {
+function writeFunnelState(filePath: string, state: FunnelState): void {
   const tmp = `${filePath}.${process.pid}.${randomUUID()}.tmp`;
   try {
     fs.writeFileSync(tmp, JSON.stringify(state), 'utf8');

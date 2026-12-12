@@ -25,7 +25,11 @@ import { CapabilityToolError } from '../core/capabilities/capability-definition.
 import type { PublishCopyFailure } from './copy-port.js';
 import { PublishServiceRefusal, PublishServiceUnreachable } from './publish-client.js';
 
-/** The sentences, each a fixed string (app copy, §12.6). */
+/**
+ * The sentences, each a fixed string (app copy, §12.6).
+ *
+ * @internal Exported for testing.
+ */
 export const PUBLISHING_SENTENCES = {
   noAccount: 'Publishing needs a DorkOS Publish account. You can open this on the canvas.',
   keyRefused: 'Your DorkOS Publish key doesn’t work. Check it in Settings.',

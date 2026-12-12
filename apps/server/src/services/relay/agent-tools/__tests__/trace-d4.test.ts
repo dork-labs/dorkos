@@ -31,7 +31,8 @@ import {
 } from '../../../core/capabilities/permission-enforcement.js';
 import type { AgentIdentity } from '../../../core/agent-identity/index.js';
 import { TraceStore } from '../../trace-store.js';
-import { TRACE_TOOL_NAMES, relayTraceAgentToolsDomain } from '../trace-capabilities.js';
+import { RELAY_TRACE_TOOL_NAMES as TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
+import { relayTraceAgentToolsDomain } from '../trace-capabilities.js';
 
 /** The hand tools' words and rows, as they stood before C9b (`trace-tools.ts` and the hand table). */
 const HAND = {

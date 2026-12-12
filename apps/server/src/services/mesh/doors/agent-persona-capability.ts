@@ -28,7 +28,7 @@ import {
 } from '../../core/capabilities/capability-definition.js';
 
 /** The agent at a folder, as the composition root finds it (`startup/steps/agent-persona-deps.ts`). */
-export interface AgentAtFolder {
+interface AgentAtFolder {
   /** The agent's home: a checkout resolves to the home it belongs to. */
   home: string;
   /** The home's manifest, as read from disk. */
@@ -52,7 +52,7 @@ declare module '../../core/capabilities/capability-definition.js' {
 }
 
 /** The tool code a folder with no agent answers with: `404 not_found`. */
-export const NO_AGENT_IN_FOLDER = 'AGENT_FOLDER_NOT_FOUND';
+const NO_AGENT_IN_FOLDER = 'AGENT_FOLDER_NOT_FOUND';
 
 /** What a request that names no folder reads, as the hand route said it. */
 const SEND_THE_FOLDER = 'Send the agent’s folder as `path`.';

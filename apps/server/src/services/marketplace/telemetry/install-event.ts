@@ -34,7 +34,7 @@ export const UNRESOLVED_PACKAGE_LABEL = '<unresolved>';
 export const LOCAL_PACKAGE_LABEL = '<local>';
 
 /** Error code reported when the real one does not look like an error class name. */
-export const UNKNOWN_ERROR_CODE = 'UnknownError';
+const UNKNOWN_ERROR_CODE = 'UnknownError';
 
 /** What {@link buildInstallEvent} needs to know about a finished install. */
 export interface InstallEventInput {
@@ -104,6 +104,7 @@ function installPackageName(resolved: ResolvedPackageSource | null): string {
  *   wrote it (a bare string is a `relative-path`).
  *
  * @param resolved - The resolved package source, or `null`.
+ * @internal Exported for testing.
  */
 export function installSourceType(
   resolved: ResolvedPackageSource | null

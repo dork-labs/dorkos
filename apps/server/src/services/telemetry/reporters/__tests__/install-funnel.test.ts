@@ -18,7 +18,8 @@ import {
   shutdownUsageReporter,
 } from '../usage-reporter.js';
 import type { DeliverTelemetry } from '../../sink/telemetry-kinds.js';
-import { FUNNEL_STATE_FILENAME, startInstallFunnel, type FunnelConfig } from '../install-funnel.js';
+import { FUNNEL_STATE_FILENAME } from '../funnel-state.js';
+import { startInstallFunnel, type FunnelConfig } from '../install-funnel.js';
 
 const RUNTIMES = { codex: { enabled: true }, opencode: { enabled: false } };
 const DONE = '2026-10-12T08:00:00Z';

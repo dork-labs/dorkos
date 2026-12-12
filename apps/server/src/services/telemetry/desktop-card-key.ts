@@ -41,6 +41,7 @@ function hashKey(key: string): Buffer {
  * the desktop app's or the key was already handed out.
  *
  * @param managedBy - Who runs this server; `DORKOS_MANAGED_BY` by default.
+ * @internal Exported for testing.
  */
 export function mintDesktopCardKey(managedBy = env.DORKOS_MANAGED_BY): string | null {
   if (managedBy !== 'desktop' || minted) return null;
@@ -66,7 +67,7 @@ export function desktopCardKeyMatches(presented: string | string[] | undefined):
  * rather than an import because the desktop bundles the server separately, as
  * for the sign-in code (`DESKTOP_SIGN_IN_MINT`). The entry deletes it at ready.
  */
-export const DESKTOP_CARD_KEY_MINT = Symbol.for('dorkos.desktop.mintSharingCardKey');
+const DESKTOP_CARD_KEY_MINT = Symbol.for('dorkos.desktop.mintSharingCardKey');
 
 /** Give the desktop entry its mint, when the desktop app runs this server. */
 export function exposeDesktopCardKeyMint(): void {

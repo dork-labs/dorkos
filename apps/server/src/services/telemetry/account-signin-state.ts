@@ -16,7 +16,7 @@ function stateKey(runtime: string, accountRoot: string | undefined): string {
 }
 
 /** One change to what this process knows about an account's sign-in. */
-export type AccountSigninChange =
+type AccountSigninChange =
   | {
       kind: 'recorded';
       runtime: string;
@@ -29,7 +29,7 @@ export type AccountSigninChange =
     };
 
 /** Hears every recorded observation. It runs inside a turn, so it must be quick. */
-export type AccountSigninListener = (change: AccountSigninChange) => void;
+type AccountSigninListener = (change: AccountSigninChange) => void;
 
 const listeners = new Set<AccountSigninListener>();
 

@@ -40,7 +40,11 @@ export interface HookEntryWriters {
   forgetApproved(matches: (stored: string) => boolean, reason: string): void;
 }
 
-/** Thrown by every write before startup hands the writers over. */
+/**
+ * Thrown by every write before startup hands the writers over.
+ *
+ * @internal Exported for testing.
+ */
 export class HookEntryWritersUnwiredError extends Error {
   override readonly name = 'HookEntryWritersUnwiredError';
 

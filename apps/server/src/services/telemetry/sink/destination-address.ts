@@ -98,7 +98,7 @@ function comparable(host: string): string {
 }
 
 /** Whether a host names this machine. */
-export function isLoopbackHost(raw: string): boolean {
+function isLoopbackHost(raw: string): boolean {
   const host = comparable(raw);
   const v4 = ipv4(host) ?? embeddedIpv4(host);
   if (v4) return v4[0] === 127;
