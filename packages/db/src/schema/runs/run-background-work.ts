@@ -31,7 +31,10 @@ export const runBackgroundWork = sqliteTable(
     label: text('label').notNull(),
     /** When it started, on the computer's clock (ms). */
     startedAt: integer('started_at').notNull(),
-    /** A helper agent's own chat, when the runtime names one. */
+    /**
+     * The runtime's `subagentSessionId`. On Claude Code this is the chat that started the item
+     * (the parent's session id), not the helper's own; the helper is named by `background_work_id`.
+     */
     subagentSessionId: text('subagent_session_id'),
     /** The tool call that started it, when the runtime names one. */
     toolUseId: text('tool_use_id'),

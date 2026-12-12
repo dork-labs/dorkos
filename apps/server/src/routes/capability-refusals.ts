@@ -488,7 +488,11 @@ function carried(
     : undefined;
 }
 
-/** The tool codes whose refusal carries fields to the caller; pinned by a test. */
+/**
+ * The tool codes whose refusal carries fields to the caller; pinned by a test.
+ *
+ * @internal Exported for testing.
+ */
 export function codesThatCarry(): string[] {
   return Object.keys(TOOL_REFUSALS).filter((code) => TOOL_REFUSALS[code]?.carries);
 }
@@ -577,6 +581,7 @@ const GATE_REFUSALS: Readonly<Record<TierDeniedReason, Refusal>> = {
  *
  * @param payload - The gate's refusal.
  * @returns The problem document, always a `403`.
+ * @internal Exported for testing.
  */
 export function gateRefusalProblem(payload: TierDeniedPayload): Problem {
   const refusal = GATE_REFUSALS[payload.reason];

@@ -173,6 +173,7 @@ function fromBrowser(c: Context<ApiEnv>): boolean {
  * The `/api/hub/link` route.
  *
  * @param deps - Override for tests; defaults to the live hub.
+ * @internal Exported for testing.
  */
 export function createHubLinkRoutes(deps: HubLinkRouteDeps = liveDeps): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();

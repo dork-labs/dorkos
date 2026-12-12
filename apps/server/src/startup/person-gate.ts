@@ -28,7 +28,7 @@ import { refuseUpgradeFromNetwork } from '../services/core/auth/sessions/network
 import { setPersonGate, type PersonGate } from '../services/core/person-gate/person-gate.js';
 
 /** Where the gate reads Better Auth and its database; read per call. */
-export interface PersonGateSources {
+interface PersonGateSources {
   /** The Better Auth instance, or `undefined` before it is made. */
   readonly auth: () => Auth | undefined;
   /** The database auth keeps its rows in, or `undefined` before it is open. */

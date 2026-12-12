@@ -36,7 +36,7 @@ import {
   type SourceTool,
   type ToolSource,
 } from '../../services/tools-port/index.js';
-import { invokeInSessionCapability } from './in-session-call.js';
+import { factsAtFrozenLevel, invokeInSessionCapability } from './in-session-call.js';
 import type { LoopbackHoldOf } from './loopback-hold.js';
 
 /** A connection tool an in-process caller's launch lists, by its capability id. */
@@ -91,10 +91,12 @@ export function registryToolSource(
         connectionToolOf(registry, name, caller) !== undefined
       );
     },
-    async invoke(name, input, caller, signal) {
+    async invoke(name, input, caller, signal, frozen) {
       const capability = capabilityNamed(name);
       if (caller.transport === 'in-process') {
-        const how = { facts: caller.facts, ...(caller.hold ? { hold: caller.hold } : {}) };
+        // An ended run's background work is decided at the level that run ended at (C11-3).
+        const facts = frozen ? factsAtFrozenLevel(caller.facts, frozen) : caller.facts;
+        const how = { facts, ...(caller.hold ? { hold: caller.hold } : {}) };
         if (capability) {
           return invokeInSessionCapability(
             registry,

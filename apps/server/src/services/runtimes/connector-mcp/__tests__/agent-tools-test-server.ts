@@ -28,6 +28,7 @@ export function liveRunReads(principal: ServerPrincipalProof): RunReads {
     agentId: claims.agentId,
     status: 'running',
     endingDetail: {},
+    seat: null,
   } as unknown as TurnRun;
   return {
     runOfBinding: (bindingId) => (bindingId === claims.bindingId ? run : undefined),

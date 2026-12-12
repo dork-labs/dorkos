@@ -16,9 +16,17 @@
  * @module commands/cloud-dispatcher
  */
 import { childEnvironment } from '@dorkos/shared/child-environment';
+import {
+  resolveAccountLinkConsent,
+  type ChannelDefault,
+  type TelemetryEnv,
+  type Tier1ConsentConfig,
+} from '@dorkos/shared/telemetry-consent';
 import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { ConfigStore } from '../config-commands.js';
+import { cliDistribution } from '../lib/distribution.js';
 import {
   runCloudLogin,
   runCloudLogout,
@@ -97,6 +105,34 @@ function defaultOpenUrl(url: string): void {
 }
 
 /**
+ * The telemetry id `dorkos cloud login` puts in the link descriptor, decided by
+ * the same account-link rule the server's link uses (`resolveAccountLinkConsent`,
+ * ADR 261122-133041): a stored yes or no wins; with nothing stored, it follows
+ * this build's default. `undefined` means the descriptor carries no id.
+ *
+ * @param args.telemetry - The stored `telemetry` config block.
+ * @param args.channelDefault - This build's per-build telemetry default.
+ * @param args.dorkHome - Where the per-install id lives.
+ * @param args.env - The env kill switches.
+ */
+export function resolveCliLinkTelemetryInstanceId(args: {
+  telemetry: Tier1ConsentConfig | undefined;
+  channelDefault: ChannelDefault;
+  dorkHome: string;
+  env: TelemetryEnv;
+}): Promise<string | undefined> {
+  return resolveLinkTelemetryInstanceId({
+    linkAnalyticsToAccount: resolveAccountLinkConsent(
+      args.telemetry,
+      args.env,
+      args.channelDefault
+    ),
+    dorkHome: args.dorkHome,
+    env: args.env,
+  });
+}
+
+/**
  * Dispatch a `dorkos cloud <subcommand>` invocation.
  *
  * @param dorkHome - The resolved `~/.dork` data directory (set by `cli.ts`).
@@ -119,7 +155,16 @@ export async function runCloudDispatcher(
   }
 
   try {
+    // eslint-disable-next-line no-restricted-syntax -- call-time env resolution (CLI convention; the CLI has no env.ts)
+    const env = process.env;
+    // Which kind of DorkOS this is, as `dorkos start` would stamp it, set before
+    // the server modules read their env, so the per-build default is this build's.
+    env.DORKOS_DISTRIBUTION = cliDistribution(
+      fileURLToPath(import.meta.url),
+      env.DORKOS_DISTRIBUTION
+    );
     const { initConfigManager } = await import('../../server/services/core/config-manager.js');
+    const { channelDefaultHere } = await import('../../server/lib/distribution/channel-default.js');
     const configStore = initConfigManager(dorkHome) as unknown as ConfigStore;
     const deps = {
       client,
@@ -127,14 +172,13 @@ export async function runCloudDispatcher(
       io: consoleIo,
       openUrl: defaultOpenUrl,
       isTty: Boolean(process.stdin.isTTY),
-      // Resolve the analytics-merge opt-in from config + env at link time. Reads
-      // the per-install id from this dorkHome only when the operator opted in.
+      // Read at link time, by the same rule as the server's link.
       resolveTelemetryInstanceId: () =>
-        resolveLinkTelemetryInstanceId({
-          linkAnalyticsToAccount: Boolean(configStore.getDot('telemetry.linkAnalyticsToAccount')),
+        resolveCliLinkTelemetryInstanceId({
+          telemetry: configStore.getDot('telemetry') as Tier1ConsentConfig | undefined,
+          channelDefault: channelDefaultHere(),
           dorkHome,
-          // eslint-disable-next-line no-restricted-syntax -- call-time env resolution (CLI convention; the CLI has no env.ts)
-          env: process.env,
+          env,
         }),
     };
 

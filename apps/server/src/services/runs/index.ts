@@ -37,6 +37,8 @@ import {
 import { logger } from '../../lib/logger.js';
 import { linkingFactsSink } from './run-bindings.js';
 import { createTurnUsageStore } from './turn-usage/turn-usage-store.js';
+import { freezingAtEnd } from './turn-levels/run-turn-levels.js';
+import { afterEndStopWriter } from './turn-levels/after-end-stops.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import type { RunBootOptions } from './run-types.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
@@ -142,6 +144,8 @@ export interface RunRecord {
   usage: TurnUsageStore;
   /** Watchers' registrations and fires (spec `one-wake-and-watchers` §4, §5). */
   wakes: WakeStore;
+  /** A stop or pause asked after a chat's turn ended, onto that run, for its background work (C11-3). */
+  afterEndStop: (chatKey: string, request: Pick<RunStopRequest, 'by' | 'via'>) => undefined;
   /**
    * Make the room's slots again from the record, after a restart and before the
    * worker's first pass: one for every live room run (§3.10).
@@ -242,8 +246,14 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
   const store: RunStore = new RunStore(db, {
     ownerHolds: isRunHeld,
     ...storeOpts,
-    // A run with nothing to follow it settles on the worker's next pass.
-    onEnded: () => effects.announceWork(),
+    // Its turn's level and marks are frozen for the background work it leaves (C11-3); then a
+    // run with nothing to follow it settles on the worker's next pass.
+    onEnded: freezingAtEnd(
+      () => store,
+      now,
+      opts.turnLevelAtEnd,
+      () => effects.announceWork()
+    ),
     // Its `start_turn` settles, goes back to `pending`, or wakes the waiting (read at call time).
     onMoved: (run, from, cause) => {
       // A protected source hears every move back in line with its cause, and
@@ -416,6 +426,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     line,
     usage: createTurnUsageStore(db, store),
     wakes,
+    afterEndStop: afterEndStopWriter(db, store, opts.endedRunOf),
     rebuildRoomSlots: () => {
       const slotted = seat();
       if (!slotted) return;
@@ -507,9 +518,7 @@ export function startRunEffects(): void {
 /** The rooms domain's slots, registered by startup once rooms are wired (T10b). */
 let roomSeat: RoomSlotSeat | undefined;
 
-function registeredRoomSlots(): RoomSlotSeat | undefined {
-  return roomSeat;
-}
+const registeredRoomSlots = (): RoomSlotSeat | undefined => roomSeat;
 
 /**
  * Register the rooms domain's slots, which admission asks about a room run and
@@ -535,10 +544,8 @@ export function setRoomSlotSeat(seat: RoomSlotSeat | undefined): void {
  */
 export function wakeChat(request: WakeRequest, claim?: () => boolean): boolean {
   if (!installed) {
-    logger.warn('[runs] a wake came before the run record was built', {
-      sourceKind: request.sourceKind,
-      eventId: request.eventId,
-    });
+    const { sourceKind, eventId } = request;
+    logger.warn('[runs] a wake came before the run record was built', { sourceKind, eventId });
     return false;
   }
   return installed.wake(request, claim);
@@ -573,9 +580,8 @@ export function handOverTurn(
  *
  * @param source - The scheduler's limit and its other live runs.
  */
-export function setScheduleCap(source: ScheduleCapSource | undefined): void {
+export const setScheduleCap = (source: ScheduleCapSource | undefined): void =>
   installed?.scheduleCap.setSource(source);
-}
 
 /** The installed run record and its outbox, or `undefined` before startup wired them. */
 export function getRunRecord(): RunRecord | undefined {
@@ -618,7 +624,9 @@ export function uninstallRunRecord(): void {
 
 /**
  * Write a stop request on a chat's running turn, before the runtime is asked
- * (§4.4). Never throws: a record that cannot be written must not stop a Stop.
+ * (§4.4), or, with no turn running, on the run that ended last while its
+ * background work may still call (C11-3). Never throws: a record that cannot be
+ * written must not stop a Stop.
  *
  * @param sessionId - The chat, by any id it answers to.
  * @param request - Who asked, and through which door.
@@ -631,7 +639,9 @@ export function recordStopRequest(
   const store = installed?.store;
   if (!store) return undefined;
   try {
-    return writeStopRequest(store, chatKeyOf(sessionId), request);
+    const chatKey = chatKeyOf(sessionId);
+    // With no live turn, onto the run that ended last, for its background work (C11-3).
+    return writeStopRequest(store, chatKey, request) ?? installed?.afterEndStop(chatKey, request);
   } catch (err) {
     logger.warn('[runs] could not record a stop request', {
       sessionId,

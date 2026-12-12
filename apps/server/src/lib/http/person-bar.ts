@@ -101,6 +101,7 @@ PRIVATE_ADDRESSES.addAddress('::1', 'ipv6');
  *
  * @param origin - The request's `Origin`, as sent.
  * @param trustedHosts - The listed names, from `parseTrustedHosts`.
+ * @internal Exported for testing.
  */
 export function isTrustedHostOrigin(origin: string, trustedHosts: readonly string[]): boolean {
   let url: URL;
