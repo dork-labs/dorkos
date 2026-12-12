@@ -1,0 +1,145 @@
+/**
+ * A run's level frozen with its ending, and its background calls metered from
+ * their audit records (spec `computer-side-starts-alone` §5.1, conditions 2 and
+ * 5; C11-3). The real run record and the real audit log.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { eq, turnRuns, type Db } from '@dorkos/db';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { runReference } from '@dorkos/shared/turn-port';
+import { AccountIds } from '../../../services/record/audit/account-ids.js';
+import { AuditLog } from '../../../services/record/audit/audit-log.js';
+import { initAuditTrail, resetAuditTrail } from '../../../services/record/audit/audit-trail.js';
+import {
+  installRunRecord,
+  uninstallRunRecord,
+  type RunStore,
+  type TurnRun,
+} from '../../../services/runs/index.js';
+import {
+  createRunTurnLevels,
+  type FrozenTurnLevel,
+} from '../../../services/runs/turn-levels/run-turn-levels.js';
+import {
+  BACKGROUND_TOOL_ACTION,
+  countBackgroundCallsInto,
+  recordBackgroundToolCall,
+} from '../background-calls.js';
+
+const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
+const EPOCH = '01BOOTEPOCH000000000000000';
+// Well before the audit log's own clock, so the elapsed time is real and positive.
+const ENDED_AT = Date.parse('2026-01-05T12:00:00.000Z');
+const TEAMMATE = { roomId: 'room-made-up-1', authorId: 'member-made-up-1' };
+
+/** What the space side recorded the turn ended at; the level carries a mark, as recorded ones do. */
+const RECORDED = {
+  level: { asks: 'never', reach: 'full', outsider: true },
+  marks: { outsider: true, teammate: [TEAMMATE] },
+} as unknown as FrozenTurnLevel;
+
+let db: Db;
+let store: RunStore;
+let levels: (run: TurnRun) => FrozenTurnLevel | undefined;
+let log: AuditLog;
+
+/** A run of `chat`, started and running under this boot. */
+function runningRun(chat: string): TurnRun {
+  const run = store.create({
+    chatKey: chat,
+    status: 'queued',
+    openedBy: 'caller',
+    origin: { kind: 'room', externalAuthor: true },
+  });
+  db.update(turnRuns)
+    .set({
+      status: 'running',
+      agentId: AGENT,
+      runtime: 'claude-code',
+      ownerEpoch: EPOCH,
+      leaseUntil: ENDED_AT + 60_000,
+      startedAt: new Date(ENDED_AT - 60_000).toISOString(),
+    })
+    .where(eq(turnRuns.id, run.id))
+    .run();
+  return store.get(run.id)!;
+}
+
+const frozen = (runId: string) => createRunTurnLevels(db, store).of(runId);
+
+beforeEach(() => {
+  db = createTestDb();
+  levels = () => RECORDED;
+  store = installRunRecord(db, {
+    epoch: EPOCH,
+    ownerHolds: () => true,
+    now: () => ENDED_AT,
+    turnLevelAtEnd: (run) => levels(run),
+  });
+  log = new AuditLog(db);
+  initAuditTrail({
+    log,
+    accounts: new AccountIds({ db, installId: 'inst-made-up', readOwnerAccount: () => null }),
+  });
+});
+
+afterEach(() => {
+  uninstallRunRecord();
+  resetAuditTrail();
+});
+
+describe('a run’s level, frozen as it ends', () => {
+  it('keeps the level without its marks, and the marks, once', () => {
+    const run = runningRun('chat-frozen-1');
+    store.endTurn(run, 'completed');
+    expect(frozen(run.id)).toMatchObject({
+      level: { asks: 'never', reach: 'full' },
+      marks: { outsider: true, teammate: [TEAMMATE] },
+      backgroundCalls: 0,
+    });
+    expect(frozen(run.id)!.level).not.toHaveProperty('outsider');
+  });
+
+  it('freezes nothing for a turn whose level nobody recorded', () => {
+    levels = () => undefined;
+    const run = runningRun('chat-frozen-2');
+    store.endTurn(run, 'completed');
+    expect(frozen(run.id)).toBeUndefined();
+  });
+
+  it('adds marks a background call picked up, and never takes one away', () => {
+    const run = runningRun('chat-frozen-3');
+    levels = () => ({ level: RECORDED.level, marks: {} });
+    store.endTurn(run, 'completed');
+    createRunTurnLevels(db, store).addMarks(run.id, { outsider: true });
+    createRunTurnLevels(db, store).addMarks(run.id, {});
+    expect(frozen(run.id)!.marks).toEqual({ outsider: true });
+  });
+});
+
+describe('a background call, recorded and metered', () => {
+  it('links its run and item, carries origin and marks, and is counted from the record', () => {
+    log.observe(countBackgroundCallsInto(db));
+    const run = runningRun('chat-metered-1');
+    store.endTurn(run, 'completed');
+    const ended = store.get(run.id)!;
+    const event = recordBackgroundToolCall({
+      run: ended,
+      frozen: frozen(run.id)!,
+      backgroundWorkId: 'agent-helper-1',
+      tool: 'probe_read',
+      runtime: 'claude-code',
+      agentId: AGENT,
+      outcome: 'ok',
+    });
+    expect(event).toMatchObject({
+      action: BACKGROUND_TOOL_ACTION,
+      source: { turnId: run.id, sessionId: 'chat-metered-1' },
+      links: { causedBy: 'helper:agent-helper-1', refs: [runReference(run.id)] },
+      reason: expect.stringMatching(/room, from off this computer.*outside words.*teammate/),
+    });
+    // Written by the space side from that record: one call, timed from the run's end.
+    const elapsed = Date.parse(event!.at) - ENDED_AT;
+    expect(frozen(run.id)).toMatchObject({ backgroundCalls: 1, backgroundElapsedMs: elapsed });
+  });
+});

@@ -68,8 +68,12 @@ export interface InProcessCaller {
   readonly agentId: string;
   /** The chat, by the id its live run was found under. */
   readonly sessionId: string;
-  /** The run the chat's turn is running now. */
-  readonly runId: string;
+  /**
+   * The run the chat's entry names at the call: the turn running now, or the
+   * marker of the turn that ended last (C11-3). Absent when this process holds
+   * neither (a restart, or no turn yet), and such a call is refused.
+   */
+  readonly runId?: string;
   /** The caller facts each call carries, resolved per call. */
   readonly facts: InProcessCallFacts;
   /** The in-session hold, without the call's own signal, when the session can hold. */

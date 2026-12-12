@@ -5,7 +5,7 @@
  * The caller facts a session's calls carry, the in-session hold, and the one
  * registry call they go into, shared by the two ways a call reaches the
  * registry: through the tools port (`registry-tool-source.ts`, the in-process
- * caller) and, for a call with no registered agent or no live run, straight
+ * caller) and, for a session whose identity is no registered agent, straight
  * from the in-session tool set (`in-session-tools.ts`). Both build exactly the
  * same facts, because both build them here.
  *

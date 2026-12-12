@@ -792,9 +792,10 @@ export async function resolveLaunch(args: {
   const auditHooks = auditToolHookMatchers(auditTurn);
   sdkOptions.hooks = {
     PreToolUse: [
-      // A read of outside text marks the turn first (DOR-3969); then withheld browser tools, and a
-      // server the agent no longer gets (DOR-3872).
-      ...mcpToolHookMatchers(turnAgentPath, () => session.sdkSessionId || sessionId),
+      // A read of outside text marks the turn first (DOR-3969); then withheld browser tools, a
+      // server the agent no longer gets (DOR-3872), and which helper makes each DorkOS tool call,
+      // for its handler (C11-3).
+      ...mcpToolHookMatchers(turnAgentPath, () => session.sdkSessionId || sessionId, session),
       // DorkOS's own tools and protected files (DOR-4060): refused before any card.
       protectedFileMatcher({
         sessionId: () => session.sdkSessionId || sessionId,

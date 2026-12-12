@@ -15,6 +15,7 @@ import type {
 } from '@dorkos/shared/turn-port';
 import type { TurnRunRow } from '@dorkos/db';
 import type { ExtensionStartIntents } from './extension-start/intents.js';
+import type { FrozenTurnLevel } from './turn-levels/run-turn-levels.js';
 import type { InterruptReceipt, SessionLaunchWarning } from '@dorkos/shared/schemas';
 
 /** One stop asked of a run, written when it is asked (§4.4). */
@@ -273,6 +274,13 @@ export interface RunBootOptions {
   epoch: string;
   /** The clock, epoch ms. Injected by tests. */
   now?: () => number;
+  /**
+   * The level and marks a run's turn ended at, from the space side's own record
+   * of it, read inside the move to `ended` and frozen there (C11-3,
+   * `turn-levels/run-turn-levels.ts`). Absent, or answering `undefined`, freezes nothing, so
+   * that run's background work is refused.
+   */
+  turnLevelAtEnd?: (run: TurnRun) => FrozenTurnLevel | undefined;
 }
 
 /** Options for {@link RunStore}. */

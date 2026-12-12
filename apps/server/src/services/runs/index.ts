@@ -37,6 +37,7 @@ import {
 import { logger } from '../../lib/logger.js';
 import { linkingFactsSink } from './run-bindings.js';
 import { createTurnUsageStore } from './turn-usage/turn-usage-store.js';
+import { freezingAtEnd } from './turn-levels/run-turn-levels.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import type { RunBootOptions } from './run-types.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
@@ -242,8 +243,9 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
   const store: RunStore = new RunStore(db, {
     ownerHolds: isRunHeld,
     ...storeOpts,
-    // A run with nothing to follow it settles on the worker's next pass.
-    onEnded: () => effects.announceWork(),
+    // Its turn's level and marks are frozen for the background work it leaves (C11-3); then a
+    // run with nothing to follow it settles on the worker's next pass.
+    onEnded: freezingAtEnd(db, now, opts.turnLevelAtEnd, () => effects.announceWork()),
     // Its `start_turn` settles, goes back to `pending`, or wakes the waiting (read at call time).
     onMoved: (run, from, cause) => {
       // A protected source hears every move back in line with its cause, and
@@ -507,9 +509,7 @@ export function startRunEffects(): void {
 /** The rooms domain's slots, registered by startup once rooms are wired (T10b). */
 let roomSeat: RoomSlotSeat | undefined;
 
-function registeredRoomSlots(): RoomSlotSeat | undefined {
-  return roomSeat;
-}
+const registeredRoomSlots = (): RoomSlotSeat | undefined => roomSeat;
 
 /**
  * Register the rooms domain's slots, which admission asks about a room run and

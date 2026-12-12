@@ -7,8 +7,8 @@
  * and calls is handed to it from here, the composition root, as one
  * {@link InSessionToolReach}: the registry's in-session capabilities and, when
  * the launch says so, the principal-bound connection tools; each call run
- * through the tools port as an in-process caller, with the run its chat's turn
- * is running now (C11-2b), and from there through `invokeCapabilityAsMcpResult`
+ * through the tools port as an in-process caller, with the run its chat's entry
+ * names at the call (C11-2b; an ended run's marker, C11-3), and from there through `invokeCapabilityAsMcpResult`
  * (the registry validates, gates, audits and invokes) under the caller facts
  * the session's calls always carried (`in-session-call.ts`); the in-session
  * hold; and the read-only `dorkos://` resources.
@@ -24,7 +24,7 @@ import type { CapabilityRegistry } from '../../services/core/capabilities/index.
 import { registerDorkOsResources } from '../../services/core/mcp-resources/index.js';
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
 import type { MarketplaceMcpDeps } from '../../services/marketplace-mcp/marketplace-mcp-tools.js';
-import { liveRunOf } from '../../services/session/turn-port/live-runs.js';
+import { chatTurnRunOf } from '../../services/session/turn-port/live-runs.js';
 import {
   createDorkOsToolServer,
   type InSessionToolLaunch,
@@ -57,15 +57,17 @@ function readerOfHome(identity: HomeResolution): PageCaller {
 const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
 
 /**
- * The run the session's chat is running now in this process, read at the call
- * under every id the chat may be known by (its runtime id first, then the
- * trigger id), with the id it was found under.
+ * The run a call names: the one the session's chat entry names in this process
+ * at the call (its running turn, or the marker of the turn that ended last,
+ * C11-3), read under every id the chat may be known by (its runtime id first,
+ * then the trigger id), with the id it was found under. The one place a call's
+ * run is chosen, so which run a later helper call names is decided here alone.
  */
-function liveRunOfTurn(turn: InSessionToolTurn): { sessionId: string; runId: string } | undefined {
+function runOfTurn(turn: InSessionToolTurn): { sessionId: string; runId: string } | undefined {
   for (const sessionId of [turn.session?.sdkSessionId, turn.sessionId]) {
     if (!sessionId) continue;
-    const runId = liveRunOf(sessionId);
-    if (runId !== undefined) return { sessionId, runId };
+    const named = chatTurnRunOf(sessionId);
+    if (named !== undefined) return { sessionId, runId: named.runId };
   }
   return undefined;
 }
@@ -121,8 +123,9 @@ export function inSessionToolReach(wiring: InSessionToolWiring): InSessionToolRe
       identityPath !== undefined ? deps.meshCore?.getSubjectByPath(identityPath) : undefined;
     return {
       tools,
-      // Through the tools port when the session's agent is registered and its
-      // chat has a live run in this process, the run read at the call (C11-2b).
+      // Through the tools port whenever the session's agent is registered, naming the
+      // run read at the call (C11-2b). A call that finds no run here (a restart, no
+      // turn yet) still goes through the port, which refuses it (C11-3).
       async call(name, args, signal) {
         const chat = turn.session?.sdkSessionId ?? turn.sessionId;
         const agentId = registered?.agentId;
@@ -133,15 +136,12 @@ export function inSessionToolReach(wiring: InSessionToolWiring): InSessionToolRe
             signal,
             sessionId: chat,
           });
-        const live = liveRunOfTurn(turn);
-        if (!live)
-          return directInSessionCall('no-live-run', direct, {
-            name,
-            args,
-            signal,
-            sessionId: chat,
-          });
-        const run = { agentId, sessionId: live.sessionId, runId: live.runId };
+        const named = runOfTurn(turn);
+        const run = {
+          agentId,
+          sessionId: named?.sessionId ?? chat ?? '',
+          ...(named ? { runId: named.runId } : {}),
+        };
         return inProcessToolsPort(registry).callInProcess(
           run,
           {

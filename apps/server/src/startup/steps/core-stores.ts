@@ -42,6 +42,7 @@ import { reportLostChatMessage } from '../../services/conversations/chat-message
 import { knownChatCwd } from '../../services/core/runtime-seam/live-runtime-cwd.js';
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
 import { ulid } from 'ulidx';
+import { countBackgroundCallsInto, turnLevelAtEnd } from '../agent-tool-reach/background-calls.js';
 import {
   outboxLeases,
   setOutboxLeases,
@@ -221,6 +222,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   wireTurnUsage();
   const runs = installRunRecord(db, {
     epoch: ulid(),
+    // The level and marks a run's turn ended at, frozen for its background work (C11-3).
+    turnLevelAtEnd,
     extensionStarts: localExtensionSource(db),
     takeSeed: (sessionId, runId) => chatLinks.takeSeed(sessionId, runId),
     returnSeed: (sessionId, runId, seed) => chatLinks.returnSeed(sessionId, runId, seed),
@@ -483,6 +486,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     installId: connectorInstallationId,
     readOwnerAccount,
   });
+  // A run's background calls are counted from their audit records as they land (C11-3).
+  auditLog.observe(countBackgroundCallsInto(db));
   // The record writers' ports, then a sink for each kind a producer reports, before turns (R4).
   wireRecordPorts(db, () => refs.meshCore);
 

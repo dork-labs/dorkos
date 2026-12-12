@@ -2576,6 +2576,12 @@ export const BackgroundTaskStartedEventSchema = z
     taskId: z.string(),
     taskType: BackgroundTaskTypeSchema,
     startedAt: z.number(),
+    /**
+     * On Claude Code, the chat that STARTED the task (the parent's own session
+     * id), not a session of the helper's: the name is historical. A helper is
+     * named by `taskId`, which equals the `agent_id` Claude Code's hooks give its
+     * tool calls (spec `computer-side-starts-alone` §5.1, C11-3).
+     */
     subagentSessionId: z.string().optional(),
     toolUseId: z.string().optional(),
     description: z.string().optional(),

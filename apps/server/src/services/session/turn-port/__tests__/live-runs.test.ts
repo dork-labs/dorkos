@@ -13,7 +13,7 @@ import {
   getOrCreateProjector,
   rekeyProjector,
 } from '../../session-state-projector.js';
-import { forgetLiveRuns, holdLiveRun, liveRunOf } from '../live-runs.js';
+import { chatTurnRunOf, forgetLiveRuns, holdLiveRun, liveRunOf } from '../live-runs.js';
 
 const RUN_A = '01HZY8X3K7Q4M2N6P9R5T1V0WA';
 const RUN_B = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
@@ -42,9 +42,11 @@ async function throwingTurn(chat: string, runId: string): Promise<string | undef
 }
 
 describe('the live run of a chat', () => {
-  it('is the turn’s run while it runs, and a turn that throws leaves none behind', async () => {
+  it('is the turn’s run while it runs, and a turn that throws leaves only its marker', async () => {
     expect(await throwingTurn('chat-live-1', RUN_A)).toBe(RUN_A);
     expect(liveRunOf('chat-live-1')).toBeUndefined();
+    // The ended run's marker (C11-3): a later call names it, and the port judges it.
+    expect(chatTurnRunOf('chat-live-1')).toEqual({ runId: RUN_A, ended: true });
   });
 
   it('is never cleared by an earlier turn letting go after a later one began', () => {
@@ -54,6 +56,10 @@ describe('the live run of a chat', () => {
     expect(liveRunOf('chat-live-2')).toBe(RUN_B);
     letGoB();
     expect(liveRunOf('chat-live-2')).toBeUndefined();
+    expect(chatTurnRunOf('chat-live-2')).toEqual({ runId: RUN_B, ended: true });
+    // The next turn overwrites the marker.
+    holdLiveRun('chat-live-2', RUN_A);
+    expect(chatTurnRunOf('chat-live-2')).toEqual({ runId: RUN_A, ended: false });
   });
 
   it('follows the chat’s canonical rename, and its turn still lets go of it there', () => {
@@ -63,6 +69,7 @@ describe('the live run of a chat', () => {
     expect(liveRunOf('canonical-1')).toBe(RUN_A);
     letGo();
     expect(liveRunOf('canonical-1')).toBeUndefined();
+    expect(chatTurnRunOf('canonical-1')).toEqual({ runId: RUN_A, ended: true });
     disposeProjector('canonical-1');
   });
 });

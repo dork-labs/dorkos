@@ -18,13 +18,15 @@
  * - somebody asked that run to stop or pause.
  *
  * An in-process call (Claude Code's in-session server, C11-2b) has no
- * binding: its run is the one the chat's turn is running now, which startup
- * read off the session layer at the call and handed in as the caller's. It is
- * refused, the same way, when the context names another agent, chat or run
- * than the caller's, names background work, or when the chat's live run in the
- * record is not that run, records another agent (no agent recorded is an
- * unknown one, as on the loopback), is still starting, or was asked to stop or
- * pause.
+ * binding: its run is the one the chat's entry names at the call, which startup
+ * read off the session layer and handed in as the caller's (the turn running
+ * now, or the marker of the one that ended last, C11-3). It is refused, the
+ * same way, when the caller names no run at all (after a restart, or before
+ * any turn), when the context names another agent, chat or run than the
+ * caller's, names background work, or when the chat's live run in the record
+ * is not that run (an ended run's marker), records another agent (no agent
+ * recorded is an unknown one, as on the loopback), is still starting, or was
+ * asked to stop or pause.
  *
  * Every refusal is the one `not_your_run` code, so a refusal says nothing
  * about another run (M4). The plain-words reason beside it is for the log
@@ -89,6 +91,8 @@ function runOfInProcessCall(
     return { refused: 'another agent or chat than the caller' };
   }
   if (ctx.backgroundWorkId !== undefined) return { refused: 'background work' };
+  // No live run and no marker here: a restart, or no turn yet. Never passed on (C11-3).
+  if (caller.runId === undefined) return { refused: 'no run in this process' };
   if (ctx.runId !== caller.runId) return { refused: 'another run' };
   const live = reads.liveRunOf(caller.sessionId);
   if (live?.id !== caller.runId || live.status === 'starting') {

@@ -103,7 +103,11 @@ type Attempt = { readonly refused: ToolsPortRefusalCode } | { readonly result: C
 function logRefusal(caller: ToolsPortCaller, tool: string, why: string): void {
   let who: Record<string, string> = {};
   if (caller.transport === 'in-process')
-    who = { transport: 'in-process', sessionId: caller.sessionId, runId: caller.runId };
+    who = {
+      transport: 'in-process',
+      sessionId: caller.sessionId,
+      ...(caller.runId !== undefined ? { runId: caller.runId } : {}),
+    };
   else if (caller.principal.claims.kind === 'runtime')
     who = { bindingId: caller.principal.claims.bindingId };
   logger.warn('[tools-port] a call was refused', { ...who, tool, why });
