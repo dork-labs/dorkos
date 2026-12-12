@@ -19,7 +19,10 @@ import type { ApiEnv } from '../../http/api-chain.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
-import { personBarPassed } from '../../services/core/capabilities/context/owner-authority.js';
+import {
+  personBarPassed,
+  thisComputerPassed,
+} from '../../services/core/capabilities/context/owner-authority.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { env } from '../../env.js';
 import { thisComputerSwitches } from '../../services/core/runtime-doors/this-computer-switches.js';
@@ -385,6 +388,24 @@ describe('below the mount', () => {
         registry.invoke(id, input, { personBar: personBarPassed('person') }),
         id
       ).rejects.toMatchObject({ payload: { code: 'PERSON_ONLY' } });
+    }
+    expect(continueWithout).not.toHaveBeenCalled();
+    expect(gate.waitingJobs).not.toHaveBeenCalled();
+  });
+
+  it('refuses a forged pass: a look-alike object or a JSON round-trip of a genuine one', async () => {
+    const forgeries = [
+      { caller: 'person' },
+      JSON.parse(JSON.stringify(thisComputerPassed('person'))) as unknown,
+    ];
+    for (const { id } of capabilities) {
+      const input = id === 'system.load_gate_waiting' || id.includes('shell') ? {} : { jobId: JOB };
+      for (const personBar of forgeries) {
+        await expect(
+          registry.invoke(id, input, { personBar: personBar as never }),
+          id
+        ).rejects.toMatchObject({ payload: { code: 'PERSON_ONLY' } });
+      }
     }
     expect(continueWithout).not.toHaveBeenCalled();
     expect(gate.waitingJobs).not.toHaveBeenCalled();

@@ -71,6 +71,17 @@ const RULES: ReadonlySet<string> = new Set<NetworkHandlerRule>([
   'owner-lowers',
 ]);
 
+/**
+ * The only refused rows whose capability may declare the `this-computer` bar, by row key (the signed
+ * digest covers the keys, not the reasons): the load gate's actions and the shell check (DOR-4978).
+ */
+const THIS_COMPUTER_ROWS: ReadonlySet<string> = new Set([
+  'POST /api/system/load-gate/jobs/:id/front',
+  'POST /api/system/load-gate/jobs/:id/let-through',
+  'POST /api/system/load-gate/jobs/:id/urgent',
+  'POST /api/system/shell-check/continue',
+]);
+
 /** A route with every parameter filled in, as a request would name it. */
 function samplePath(route: string): string {
   return route.replace(/:[A-Za-z]+(?:\{[^}]*\})?/g, 'x');
@@ -197,18 +208,26 @@ describe('a moved route keeps its network reach', () => {
     if (row.reach === 'handler-rules') expect(capability.network).toBe('handler-rules');
     else if (row.reach !== 'observe') expect(capability.network).toBeUndefined();
     // Nothing may answer before the network line on a refused row: it must say not_from_network.
-    // Except the `this-computer` bar on a row whose handler refused every other caller itself: the
-    // bar refuses every network caller first, in the hand route's own words (DOR-4978, Security).
+    // Except the `this-computer` bar on the rows pinned by key in THIS_COMPUTER_ROWS, whose handler
+    // refused every other caller itself: the bar refuses every network caller first, in the hand
+    // route's own words (DOR-4978, Security). The reason is checked too, but the key decides.
     if (row.reach === 'refused') {
-      const ownRefusal = row.reason.startsWith('This computer only: the handler refuses');
+      const exempt =
+        THIS_COMPUTER_ROWS.has(entry) &&
+        row.reason.startsWith('This computer only: the handler refuses');
       const bar = capability.surfaces.http?.callerBar;
-      expect(ownRefusal && bar === 'this-computer' ? undefined : bar, 'caller bar').toBeUndefined();
+      expect(exempt && bar === 'this-computer' ? undefined : bar, 'caller bar').toBeUndefined();
       expect(capability.confirmFirst?.bar, 'front-door hold').not.toBe('front-door');
     }
     // Security t2d term 4: a bar keeps its route's reach only where the row says so.
     expect(capability.surfaces.http?.callerBar === row.bar || row.reach !== 'handler-rules').toBe(
       true
     );
+  });
+
+  it('pins the this-computer rows to refused rows of the signed baseline', () => {
+    const byKey = new Map(rows);
+    for (const key of THIS_COMPUTER_ROWS) expect(byKey.get(key)?.reach, key).toBe('refused');
   });
 
   it('proves every rule a moved handler keeps, on the REST path and on /invoke (term 2)', () => {
