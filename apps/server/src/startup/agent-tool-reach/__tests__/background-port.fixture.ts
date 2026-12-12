@@ -103,7 +103,7 @@ export function makeWorld(): World {
     accounts: new AccountIds({ db, installId: 'inst-made-up', readOwnerAccount: () => null }),
   });
   log.observe((event) => world.audit.push(event));
-  log.observe(countBackgroundCallsInto(db));
+  log.observe(countBackgroundCallsInto());
   setBackgroundCalls(
     createBackgroundCalls({
       db,

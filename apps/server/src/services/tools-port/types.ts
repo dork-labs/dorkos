@@ -227,7 +227,7 @@ export interface BackgroundCalls {
   frozenLevel(runId: string): FrozenTurnLevel | undefined;
   /**
    * Whether a call from the run's background work can be recorded and counted
-   * now: the audit trail is up and the run has its frozen row. Asked before the
+   * now: the audit trail is up and the run has its frozen level and marks. Asked before the
    * tool runs, so no background call runs unaudited.
    *
    * @param runId - The run.

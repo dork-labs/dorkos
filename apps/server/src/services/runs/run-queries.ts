@@ -318,3 +318,70 @@ export function selectTurnUsageChats(db: Db, from: string, to: string): string[]
     .all()
     .map((row) => row.chat);
 }
+
+/** A run's frozen level and marks, its starting mark, and its helpers' metering (C11-3). */
+export interface FrozenRunColumns {
+  /** The starting mark its origin gave it (`marks`), JSON, or NULL. */
+  readonly startMarks: string | null;
+  /** The level its turn ended at, JSON, or NULL before it ended or when none was recorded. */
+  readonly frozenLevel: string | null;
+  /** The union of its marks at its end, JSON, or NULL as `frozenLevel`. */
+  readonly frozenMarks: string | null;
+  /** When those two were written. */
+  readonly frozenAt: string | null;
+  /** How many DorkOS tool calls its helpers made after it ended. */
+  readonly backgroundCalls: number;
+  /** How long after it ended its latest helper call came, in ms. */
+  readonly backgroundElapsedMs: number;
+}
+
+/** The reads and the only writes of a run's frozen columns, for the run store (C11-3). */
+export interface FrozenRunQueries {
+  /** A run's frozen columns, or `undefined` when there is no such run. */
+  of(runId: string): FrozenRunColumns | undefined;
+  /** Write the frozen level and marks once; a run already frozen keeps its first. */
+  freeze(runId: string, values: { level: string; marks: string; at: string }): boolean;
+  /** Count one helper call after the run ended, and its elapsed time when known. */
+  countBackgroundCall(runId: string, elapsedMs: number | undefined): boolean;
+}
+
+/**
+ * The frozen-column queries over the machine store.
+ *
+ * @param db - The machine store.
+ */
+export function frozenRunQueries(db: Db): FrozenRunQueries {
+  const byId = (runId: string) => eq(turnRuns.id, runId);
+  return {
+    of: (runId) =>
+      db
+        .select({
+          startMarks: turnRuns.marks,
+          frozenLevel: turnRuns.frozenLevel,
+          frozenMarks: turnRuns.frozenMarks,
+          frozenAt: turnRuns.frozenAt,
+          backgroundCalls: turnRuns.backgroundCalls,
+          backgroundElapsedMs: turnRuns.backgroundElapsedMs,
+        })
+        .from(turnRuns)
+        .where(byId(runId))
+        .get(),
+    freeze: (runId, { level, marks, at }) =>
+      db
+        .update(turnRuns)
+        .set({ frozenLevel: level, frozenMarks: marks, frozenAt: at })
+        .where(and(byId(runId), isNull(turnRuns.frozenLevel), isNull(turnRuns.frozenMarks)))
+        .run().changes > 0,
+    countBackgroundCall: (runId, elapsedMs) =>
+      db
+        .update(turnRuns)
+        .set({
+          backgroundCalls: sql`${turnRuns.backgroundCalls} + 1`,
+          ...(elapsedMs !== undefined
+            ? { backgroundElapsedMs: sql`max(${turnRuns.backgroundElapsedMs}, ${elapsedMs})` }
+            : {}),
+        })
+        .where(byId(runId))
+        .run().changes > 0,
+  };
+}

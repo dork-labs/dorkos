@@ -1,26 +1,26 @@
 /**
  * The level and marks each run's turn ended at, and the metering of its
- * background work (spec `computer-side-starts-alone` §5.1, conditions 2 and
- * 5; step C11-3).
+ * helpers' calls after it (spec `computer-side-starts-alone` §5.1, conditions 2
+ * and 5; step C11-3). Kept as columns of the run record (`frozen_level`,
+ * `frozen_marks`, `frozen_at`, `background_calls`, `background_elapsed_ms`),
+ * written only through the run store's `frozen` queries.
  *
- * A row is frozen once, when the run moves to `ended`, inside that move's
- * transaction, from the space side's own record of the turn's level (startup
- * hands in the reader: `RunBootOptions.turnLevelAtEnd`; {@link freezingAtEnd}). A turn with no
- * recorded level freezes nothing, so its background work has no level to be
- * decided at and every call from it is refused. Afterwards a row only
- * tightens: marks a background call picks up are added, never taken away, and
- * the level is never rewritten.
+ * Frozen once, when the run moves to `ended`, inside that move's transaction,
+ * from the space side's own record of the turn's level (startup hands in the
+ * reader: `RunBootOptions.turnLevelAtEnd`; {@link freezingAtEnd}). The frozen
+ * marks are the union of the run's starting mark (`marks`, from its origin) and
+ * the marks its turn ended with (carried in and picked up mid-turn). Nothing
+ * changes either afterwards: no patch carries them (`run-rows.ts`
+ * `patchColumns`). A run with either one NULL has no frozen level, and every
+ * call from its helpers after it ended is refused: never decided at `marks`
+ * alone or at the agent's level now.
  *
- * The metering (`background_calls`, `background_elapsed_ms`) is written by the
- * space side from the audit records of the background calls themselves
- * (`startup/agent-tool-reach/background-calls.ts`), never from a count the
- * computer or the helper reports.
- *
- * Only this file reads or writes `run_turn_levels`.
+ * The metering is written by the space side from the audit records of the
+ * helpers' calls themselves (`startup/agent-tool-reach/background-calls.ts`),
+ * never from a count the computer or the helper reports.
  *
  * @module services/runs/turn-levels/run-turn-levels
  */
-import { eq, runTurnLevels, sql, type Db } from '@dorkos/db';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../../lib/logger.js';
@@ -61,19 +61,12 @@ export interface RunTurnLevels {
    */
   of(runId: string): RunTurnLevel | undefined;
   /**
-   * Add marks a background call picked up to the run's row. Marks only add up.
-   *
-   * @param runId - The run.
-   * @param marks - The marks the call's turn carries now.
-   */
-  addMarks(runId: string, marks: FrozenMarks): void;
-  /**
    * Count one background call, from its audit record: one more call, and the
    * elapsed time since the run ended, when this call came later than any before.
    *
    * @param runId - The run the record names.
    * @param at - When the record says the call happened, ISO 8601.
-   * @returns Whether the run had a row to count on.
+   * @returns Whether the run had a frozen level to count on.
    */
   countBackgroundCall(runId: string, at: string): boolean;
 }
@@ -92,51 +85,63 @@ function levelOnly(level: FrozenLevel): FrozenLevel {
   return { asks: level.asks, reach: level.reach, ...(level.auto ? { auto: true as const } : {}) };
 }
 
+/** Read stored marks, degrading an unreadable value to none. */
+function parseMarks(json: string | null): FrozenMarks {
+  if (json === null) return {};
+  try {
+    return mergeMarks(JSON.parse(json) as FrozenMarks, {});
+  } catch {
+    return {};
+  }
+}
+
 /**
  * Freeze a run's level as its turn ended, once: a second end (a restart's
  * retirement of a run already ended) keeps the first. A run that never
- * started, or whose level nobody recorded, freezes nothing.
+ * started, or whose level nobody recorded, freezes nothing. The frozen marks
+ * take in the run's starting mark, so a helper never runs without it.
  *
- * @param db - The machine store.
+ * @param store - The run record.
  * @param run - The run, as stored after its move to `ended`.
  * @param frozen - The level and marks its turn ended at, when known.
  * @param at - When, ISO 8601.
- * @returns Whether a row was written.
+ * @returns Whether it was written.
  */
-function freeze(db: Db, run: TurnRun, frozen: FrozenTurnLevel | undefined, at: string): boolean {
+function freeze(
+  store: RunStore,
+  run: TurnRun,
+  frozen: FrozenTurnLevel | undefined,
+  at: string
+): boolean {
   if (run.startedAt === null || frozen === undefined) return false;
-  const written = db
-    .insert(runTurnLevels)
-    .values({
-      runId: run.id,
-      levelJson: JSON.stringify(levelOnly(frozen.level)),
-      marksJson: JSON.stringify(mergeMarks(frozen.marks, {})),
-      frozenAt: at,
-    })
-    .onConflictDoNothing()
-    .run();
-  return written.changes > 0;
+  const start = parseMarks(store.frozen.of(run.id)?.startMarks ?? null);
+  return store.frozen.freeze(run.id, {
+    level: JSON.stringify(levelOnly(frozen.level)),
+    marks: JSON.stringify(mergeMarks(frozen.marks, start)),
+    at,
+  });
 }
 
 /**
  * The run record's `onEnded`: freeze the run's level, then go on to `then`. A
  * level that cannot be read or written is logged and never stops the ending
- * (this runs inside the move's transaction, where a throw would roll it back).
+ * (this runs inside the move's transaction, where a throw would roll it back);
+ * a run left unfrozen refuses its helpers.
  *
- * @param db - The machine store.
+ * @param storeOf - The run record, read when a run ends.
  * @param now - The record's clock, epoch ms.
  * @param levelAtEnd - Reads what the run's turn ended at; absent freezes nothing.
  * @param then - What the ending does next.
  */
 export function freezingAtEnd(
-  db: Db,
+  storeOf: () => RunStore,
   now: () => number,
   levelAtEnd: ((run: TurnRun) => FrozenTurnLevel | undefined) | undefined,
   then: () => void
 ): (run: TurnRun) => void {
   return (run) => {
     try {
-      freeze(db, run, levelAtEnd?.(run), new Date(now()).toISOString());
+      freeze(storeOf(), run, levelAtEnd?.(run), new Date(now()).toISOString());
     } catch (err) {
       logger.warn('[runs] could not freeze a run’s level', {
         runId: run.id,
@@ -148,20 +153,20 @@ export function freezingAtEnd(
 }
 
 /**
- * Open the frozen levels over the machine store.
+ * Open the frozen levels over the run record.
  *
- * @param db - The machine store.
- * @param store - The run record, for its runs, its clock and its transaction.
+ * @param store - The run record, for its frozen columns, its runs and its transaction.
  */
-export function createRunTurnLevels(db: Db, store: RunStore): RunTurnLevels {
+export function createRunTurnLevels(store: RunStore): RunTurnLevels {
   function of(runId: string): RunTurnLevel | undefined {
-    const row = db.select().from(runTurnLevels).where(eq(runTurnLevels.runId, runId)).get();
-    if (!row) return undefined;
+    const row = store.frozen.of(runId);
+    // Either one missing is no frozen level: never `marks` alone, never the level now.
+    if (!row || row.frozenLevel === null || row.frozenMarks === null) return undefined;
     return {
-      runId: row.runId,
-      level: JSON.parse(row.levelJson) as FrozenLevel,
-      marks: JSON.parse(row.marksJson) as FrozenMarks,
-      frozenAt: row.frozenAt,
+      runId,
+      level: JSON.parse(row.frozenLevel) as FrozenLevel,
+      marks: JSON.parse(row.frozenMarks) as FrozenMarks,
+      frozenAt: row.frozenAt ?? '',
       backgroundCalls: row.backgroundCalls,
       backgroundElapsedMs: row.backgroundElapsedMs,
     };
@@ -169,18 +174,6 @@ export function createRunTurnLevels(db: Db, store: RunStore): RunTurnLevels {
 
   return {
     of,
-    addMarks(runId, marks) {
-      store.transaction(() => {
-        const row = of(runId);
-        if (!row) return;
-        const merged = JSON.stringify(mergeMarks(row.marks, marks));
-        if (merged === JSON.stringify(row.marks)) return;
-        db.update(runTurnLevels)
-          .set({ marksJson: merged })
-          .where(eq(runTurnLevels.runId, runId))
-          .run();
-      });
-    },
     countBackgroundCall(runId, at) {
       return store.transaction(() => {
         const run = store.get(runId);
@@ -190,18 +183,10 @@ export function createRunTurnLevels(db: Db, store: RunStore): RunTurnLevels {
         if (!Number.isFinite(elapsed)) {
           logger.warn('[runs] a background call could not be timed', { runId });
         }
-        db.update(runTurnLevels)
-          .set({
-            backgroundCalls: sql`${runTurnLevels.backgroundCalls} + 1`,
-            ...(Number.isFinite(elapsed)
-              ? {
-                  backgroundElapsedMs: sql`max(${runTurnLevels.backgroundElapsedMs}, ${Math.trunc(elapsed)})`,
-                }
-              : {}),
-          })
-          .where(eq(runTurnLevels.runId, runId))
-          .run();
-        return true;
+        return store.frozen.countBackgroundCall(
+          runId,
+          Number.isFinite(elapsed) ? Math.trunc(elapsed) : undefined
+        );
       });
     },
   };

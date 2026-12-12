@@ -84,7 +84,6 @@ export default defineConfig({
     './src/schema/runs/run-background-work.ts',
     './src/schema/runs/turn-usage.ts',
     './src/schema/runs/wake-registrations.ts',
-    './src/schema/runs/run-turn-levels.ts',
     './src/schema/space-computers/space-computers.ts',
   ],
   out: './drizzle',

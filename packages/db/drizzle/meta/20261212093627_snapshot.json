@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "46e7565b-11d3-4536-8e3d-10456c171b1e",
+  "id": "c4869373-34a6-4c8f-ae71-3dcdb7416b88",
   "prevId": "da39969a-4df4-4972-91e6-f24497859ce8",
   "tables": {
     "a2a_tasks": {
@@ -18200,6 +18200,43 @@
           "notNull": false,
           "autoincrement": false
         },
+        "frozen_level": {
+          "name": "frozen_level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "frozen_marks": {
+          "name": "frozen_marks",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "frozen_at": {
+          "name": "frozen_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "background_calls": {
+          "name": "background_calls",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "background_elapsed_ms": {
+          "name": "background_elapsed_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
         "playbook_id": {
           "name": "playbook_id",
           "type": "text",
@@ -19177,74 +19214,6 @@
           "value": "\"wake_registrations\".\"fire_count\" >= 0"
         }
       }
-    },
-    "run_turn_levels": {
-      "name": "run_turn_levels",
-      "columns": {
-        "run_id": {
-          "name": "run_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "level_json": {
-          "name": "level_json",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "marks_json": {
-          "name": "marks_json",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "frozen_at": {
-          "name": "frozen_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "background_calls": {
-          "name": "background_calls",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "background_elapsed_ms": {
-          "name": "background_elapsed_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "run_turn_levels_run_id_turn_runs_id_fk": {
-          "name": "run_turn_levels_run_id_turn_runs_id_fk",
-          "tableFrom": "run_turn_levels",
-          "tableTo": "turn_runs",
-          "columnsFrom": [
-            "run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
     },
     "space_computer_agents": {
       "name": "space_computer_agents",

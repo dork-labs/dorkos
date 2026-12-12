@@ -248,7 +248,12 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     ...storeOpts,
     // Its turn's level and marks are frozen for the background work it leaves (C11-3); then a
     // run with nothing to follow it settles on the worker's next pass.
-    onEnded: freezingAtEnd(db, now, opts.turnLevelAtEnd, () => effects.announceWork()),
+    onEnded: freezingAtEnd(
+      () => store,
+      now,
+      opts.turnLevelAtEnd,
+      () => effects.announceWork()
+    ),
     // Its `start_turn` settles, goes back to `pending`, or wakes the waiting (read at call time).
     onMoved: (run, from, cause) => {
       // A protected source hears every move back in line with its cause, and

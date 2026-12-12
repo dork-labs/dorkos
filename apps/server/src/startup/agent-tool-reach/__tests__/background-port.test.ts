@@ -7,7 +7,7 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chatLinks, eq, runTurnLevels, turnRuns } from '@dorkos/db';
+import { chatLinks, eq, turnRuns } from '@dorkos/db';
 import { runReference } from '@dorkos/shared/turn-port';
 import { SESSIONS } from '../../../config/constants.js';
 import { logger } from '../../../lib/logger.js';
@@ -83,7 +83,7 @@ describe('D7b: a registered helper of an ended run, inside the deadline', () => 
       links: { causedBy: `helper:${HELPER}`, refs: [runReference(runId)] },
       reason: expect.stringMatching(/Started by interactive.*marks: none/),
     });
-    expect(createRunTurnLevels(world.db, world.store).of(runId)).toMatchObject({
+    expect(createRunTurnLevels(world.store).of(runId)).toMatchObject({
       backgroundCalls: 1,
       backgroundElapsedMs: 60_000,
     });
@@ -142,6 +142,16 @@ describe('D7: refused, nothing runs, the refusal logged', () => {
       'past the deadline after its run ended',
     ],
     [
+      'its frozen marks missing on the ended run',
+      (runId) =>
+        void world.db
+          .update(turnRuns)
+          .set({ frozenMarks: null })
+          .where(eq(turnRuns.id, runId))
+          .run(),
+      'a run with no frozen level',
+    ],
+    [
       'the chat moved to a new chat',
       () => {
         const at = new Date().toISOString();
@@ -175,8 +185,13 @@ describe('D7: refused, nothing runs, the refusal logged', () => {
   it.each<[string, (runId: string) => void, string]>([
     ['a stop', () => void recordStopRequest(CHAT, { via: 'stop' }), 'a run asked to stop or pause'],
     [
-      'the frozen row gone, so the call could not be counted',
-      (runId) => void world.db.delete(runTurnLevels).where(eq(runTurnLevels.runId, runId)).run(),
+      'the frozen level gone, so the call could not be counted',
+      (runId) =>
+        void world.db
+          .update(turnRuns)
+          .set({ frozenLevel: null })
+          .where(eq(turnRuns.id, runId))
+          .run(),
       'a call that could not be recorded',
     ],
     ['the audit trail gone', () => resetAuditTrail(), 'a call that could not be recorded'],

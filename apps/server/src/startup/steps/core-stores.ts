@@ -497,7 +497,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     readOwnerAccount,
   });
   // A run's background calls are counted from their audit records as they land (C11-3).
-  auditLog.observe(countBackgroundCallsInto(db));
+  auditLog.observe(countBackgroundCallsInto());
   // What the run rule reads for a call from a run's background work, at the call (C11-3).
   setBackgroundCalls(
     createBackgroundCalls({ db, homeOf: (agentId) => refs.meshCore?.getProjectPath(agentId) })

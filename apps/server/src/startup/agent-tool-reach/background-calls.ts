@@ -28,7 +28,6 @@ import {
   marksOf,
 } from '../../services/core/turn-power/turn-levels.js';
 import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
-import type { Db } from '@dorkos/db';
 import { getRunRecord, type TurnRun } from '../../services/runs/index.js';
 import {
   createRunTurnLevels,
@@ -153,16 +152,14 @@ export function recordBackgroundToolCall(call: BackgroundToolCall): AuditEvent |
  * The audit observer that counts each background call on its run as its
  * record lands. Hand it to the audit log's `observe`. Any other record is
  * ignored; a record before the run record is installed counts nowhere.
- *
- * @param db - The machine store the run record is on.
  */
-export function countBackgroundCallsInto(db: Db): (event: AuditEvent) => void {
+export function countBackgroundCallsInto(): (event: AuditEvent) => void {
   return (event) => {
     if (event.action !== BACKGROUND_TOOL_ACTION) return;
     const runId = event.source.turnId;
     const store = getRunRecord()?.store;
     if (runId === undefined || !store) return;
-    if (!createRunTurnLevels(db, store).countBackgroundCall(runId, event.at)) {
+    if (!createRunTurnLevels(store).countBackgroundCall(runId, event.at)) {
       logger.warn('[tools-port] a background call’s record names a run with no frozen level', {
         runId,
       });

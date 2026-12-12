@@ -15,6 +15,8 @@ import {
 import type { LostBackgroundWork, RunEndingDetail, RunPatch, TurnRun } from './run-types.js';
 import { seatOfRow, type RunSeatColumns } from './seat/run-seat.js';
 
+export { seatColumnsAt } from './seat/run-seat.js';
+
 /** The `marks` a run starts with, stored as JSON. */
 const OUTSIDER_MARKS = JSON.stringify({ outsider: true });
 
@@ -135,19 +137,31 @@ export function toRun(row: TurnRunRow): TurnRun {
   };
 }
 
+/** The frozen columns, which no patch may carry. */
+type FrozenPatchColumns = Pick<
+  TurnRunRow,
+  'frozenLevel' | 'frozenMarks' | 'frozenAt' | 'backgroundCalls' | 'backgroundElapsedMs'
+>;
+
 /**
  * The column values a {@link RunPatch} writes.
  *
  * @param patch - The patch.
  */
 export function patchColumns(patch: RunPatch): Partial<TurnRunRow> {
-  // The seat is written once, at insert (`seat/run-seat.ts`): a patch never carries it.
+  // Written once and never by a patch (C11-3): the seat at insert (`seat/run-seat.ts`), the
+  // frozen level and marks at the run's end, and the helpers' metering by its own counter.
   const {
     endingDetail,
     seatRoomId: _room,
     seatAuthorId: _author,
+    frozenLevel: _level,
+    frozenMarks: _marks,
+    frozenAt: _at,
+    backgroundCalls: _calls,
+    backgroundElapsedMs: _elapsed,
     ...rest
-  } = patch as RunPatch & Partial<RunSeatColumns>;
+  } = patch as RunPatch & Partial<RunSeatColumns & FrozenPatchColumns>;
   return {
     ...rest,
     ...(endingDetail !== undefined

@@ -18,6 +18,7 @@ import {
 } from '../../../services/runs/index.js';
 import {
   createRunTurnLevels,
+  freezingAtEnd,
   type FrozenTurnLevel,
 } from '../../../services/runs/turn-levels/run-turn-levels.js';
 import {
@@ -65,7 +66,7 @@ function runningRun(chat: string): TurnRun {
   return store.get(run.id)!;
 }
 
-const frozen = (runId: string) => createRunTurnLevels(db, store).of(runId);
+const frozen = (runId: string) => createRunTurnLevels(store).of(runId);
 
 beforeEach(() => {
   db = createTestDb();
@@ -107,19 +108,46 @@ describe('a run’s level, frozen as it ends', () => {
     expect(frozen(run.id)).toBeUndefined();
   });
 
-  it('adds marks a background call picked up, and never takes one away', () => {
+  it('takes in the run’s starting mark: the frozen marks hold it and the turn’s own', () => {
     const run = runningRun('chat-frozen-3');
-    levels = () => ({ level: RECORDED.level, marks: {} });
+    // The origin's starting mark, as the run's insert writes it (`marks`), and a mid-turn mark.
+    db.update(turnRuns).set({ marks: '{"outsider":true}' }).where(eq(turnRuns.id, run.id)).run();
+    levels = () => ({ level: RECORDED.level, marks: { teammate: [TEAMMATE] } });
+    store.endTurn(store.get(run.id)!, 'completed');
+    expect(frozen(run.id)!.marks).toEqual({ outsider: true, teammate: [TEAMMATE] });
+  });
+
+  it('is written once: no patch, move, re-key or second end changes it', () => {
+    const run = runningRun('chat-frozen-4');
     store.endTurn(run, 'completed');
-    createRunTurnLevels(db, store).addMarks(run.id, { outsider: true });
-    createRunTurnLevels(db, store).addMarks(run.id, {});
-    expect(frozen(run.id)!.marks).toEqual({ outsider: true });
+    const before = frozen(run.id);
+    const forged = { frozenLevel: '{"asks":"never","reach":"everything"}', frozenMarks: '{}' };
+    store.annotate(run.id, { waitingOnPerson: true, ...forged } as never);
+    store.move(store.get(run.id)!, 'settled', forged as never);
+    store.rekeyChat('chat-frozen-4', 'chat-frozen-4-rekeyed');
+    // A second end through the same freeze point keeps the first.
+    const looser = { level: { asks: 'never', reach: 'everything' }, marks: {} } as never;
+    freezingAtEnd(
+      () => store,
+      () => ENDED_AT,
+      () => looser,
+      () => {}
+    )(store.get(run.id)!);
+    expect(frozen(run.id)).toEqual(before);
+  });
+
+  it('reads as none when either frozen field is missing on an ended run', () => {
+    const run = runningRun('chat-frozen-5');
+    store.endTurn(run, 'completed');
+    db.update(turnRuns).set({ frozenMarks: null }).where(eq(turnRuns.id, run.id)).run();
+    // Never `marks` alone, never the level now: no frozen level at all, so its helpers are refused.
+    expect(frozen(run.id)).toBeUndefined();
   });
 });
 
 describe('a background call, recorded and metered', () => {
   it('links its run and item, carries origin and marks, and is counted from the record', () => {
-    log.observe(countBackgroundCallsInto(db));
+    log.observe(countBackgroundCallsInto());
     const run = runningRun('chat-metered-1');
     store.endTurn(run, 'completed');
     const ended = store.get(run.id)!;

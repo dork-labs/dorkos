@@ -19,7 +19,6 @@ import { eq, runBackgroundWork, type Db } from '@dorkos/db';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { isNoLooserThan, levelOfMode } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../lib/logger.js';
-import { marksOf } from '../../services/core/turn-power/turn-levels.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
 import { auditTrail } from '../../services/record/audit/audit-trail.js';
 import { createRunBackgroundWork } from '../../services/runs/run-background-work.js';
@@ -88,9 +87,9 @@ export function createBackgroundCalls(deps: BackgroundCallsDeps): BackgroundCall
     },
     recordable: (runId) =>
       auditTrail()?.accounts !== undefined &&
-      createRunTurnLevels(db, storeNow()).of(runId) !== undefined,
+      createRunTurnLevels(storeNow()).of(runId) !== undefined,
     frozenLevel: (runId) => {
-      const row = createRunTurnLevels(db, storeNow()).of(runId);
+      const row = createRunTurnLevels(storeNow()).of(runId);
       return row ? { level: row.level, marks: row.marks } : undefined;
     },
     agentPaused: paused,
@@ -122,8 +121,7 @@ export function createBackgroundCalls(deps: BackgroundCallsDeps): BackgroundCall
           });
           return;
         }
-        const levels = createRunTurnLevels(db, store);
-        const frozen = levels.of(done.runId);
+        const frozen = createRunTurnLevels(store).of(done.runId);
         if (!run || !frozen) return;
         const agentHome = deps.homeOf(done.agentId);
         recordBackgroundToolCall({
@@ -135,12 +133,6 @@ export function createBackgroundCalls(deps: BackgroundCallsDeps): BackgroundCall
           agentId: done.agentId,
           ...(agentHome !== undefined ? { agentHome } : {}),
           outcome: done.outcome,
-        });
-        // Marks the call picked up (a read of outside text) are the run's from now on.
-        const { outsider, teammate } = marksOf(run.sessionId, agentHome);
-        levels.addMarks(done.runId, {
-          ...(outsider ? { outsider } : {}),
-          ...(teammate !== undefined ? { teammate } : {}),
         });
       } catch (error) {
         logger.warn('[tools-port] a background call could not be recorded', {
