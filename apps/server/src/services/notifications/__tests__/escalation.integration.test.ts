@@ -171,7 +171,12 @@ describe('a chat whose run fails', () => {
           hear = listener;
           return () => undefined;
         },
-        reads: { cwdOf: () => '/Users/dev/acme', limitOf: () => null, lastRunOf: () => undefined },
+        reads: {
+          cwdOf: () => '/Users/dev/acme',
+          limitOf: () => null,
+          lastRunOf: () => undefined,
+          frozenMarksOf: () => undefined,
+        },
       })
     );
   });

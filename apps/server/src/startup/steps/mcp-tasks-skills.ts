@@ -10,10 +10,6 @@ import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
  */
 import { createPluginReloadActivityWriter } from '../../services/record/activity/plugin-reload-activity.js';
 import {
-  createRepoConfigActivityWriter,
-  setRepoConfigActivity,
-} from '../../services/runtimes/claude-code/repo-settings/repo-config-activity.js';
-import {
   createProjectConfigActivityWriter,
   setProjectConfigActivity,
 } from '../../services/runtimes/codex/app-server/project-config-activity.js';
@@ -141,8 +137,6 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
   if (refs.claudeRuntime) {
     refs.claudeRuntime.setPluginReloadActivity(createPluginReloadActivityWriter(activityService));
   }
-  // Repo hooks, local settings or MCP servers a launch paused, by name (DOR-3298).
-  setRepoConfigActivity(createRepoConfigActivityWriter(activityService));
   // A folder's own Codex settings that loaded at Full, by name (DOR-4408).
   setProjectConfigActivity(createProjectConfigActivityWriter(activityService));
   setCodexAccountFolderActivity((summary) => {
@@ -155,7 +149,8 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
     });
   });
   // A computer's `activity` records (a secret file that appeared during a Codex
-  // turn on macOS, DOR-4358) are written to this feed by the run record's writers.
+  // turn on macOS, DOR-4358; repo hooks, local settings or MCP servers a launch
+  // paused, DOR-3298) are written to this feed by the run record's writers.
   setRecordPorts({ activity: activityService });
   // OpenCode restarted because a folder gained its own plugins in a turn (DOR-4412).
   setPluginRestartActivity(createPluginRestartActivityWriter(activityService));
