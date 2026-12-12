@@ -104,6 +104,7 @@ export function devLinkReadOnlyMessage(folder?: string): string {
  *
  * @param sdkOptions - The launch options, mutated in place.
  * @param turn - The session's ceilings, its id, the turn's agent home and DorkOS's data directory.
+ * @internal Exported for testing.
  */
 export async function applyLaunchDevLinkDeny(
   sdkOptions: Options,

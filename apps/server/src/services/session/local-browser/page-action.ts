@@ -168,7 +168,7 @@ function watchMainFrameLoad(page: Page) {
  * can't read never locks it in (DOR-4192, Security's ruling). Every other act needs the revision
  * from the read it acts on. A close-tab act, when agents get one, belongs here too.
  */
-export const LEAVE_ACTIONS: ReadonlySet<LocalBrowserAction['kind']> = new Set(['navigate']);
+const LEAVE_ACTIONS: ReadonlySet<LocalBrowserAction['kind']> = new Set(['navigate']);
 
 /**
  * The revision an act is fenced at, or a stale refusal. An act on the page needs the read it

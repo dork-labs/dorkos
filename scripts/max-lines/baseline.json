@@ -72,7 +72,7 @@
     "apps/server/src/services/runtimes/claude-code/claude-code-runtime.ts": 1037,
     "apps/server/src/services/runtimes/claude-code/sessions/persistent-dispatch.ts": 685,
     "apps/server/src/services/runtimes/claude-code/sessions/session-turn-windows.ts": 601,
-    "apps/server/src/services/runtimes/claude-code/sessions/transcript-reader.ts": 539,
+    "apps/server/src/services/runtimes/claude-code/sessions/transcript-reader.ts": 538,
     "apps/server/src/services/runtimes/codex/app-server/notification-mapper.ts": 524,
     "apps/server/src/services/runtimes/codex/codex-runtime.ts": 1025,
     "apps/server/src/services/runtimes/codex/transport/app-server-transport.ts": 1099,

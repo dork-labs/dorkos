@@ -26,6 +26,8 @@ import { reportRun } from './run-feed.js';
  * How often a turn that waits is looked at again with nothing new said. A
  * wait can end by time alone (a capability hold past its cap stops counting
  * while the projector stays `blocked`), and no lifecycle change marks that.
+ *
+ * @internal Exported for testing.
  */
 export const PERSON_WAIT_RECHECK_MS = 15_000;
 

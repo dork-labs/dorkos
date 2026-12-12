@@ -73,13 +73,21 @@ import {
   type ResumeRunPort,
 } from './resume-launch.js';
 
-/** The one-resume-per-reset mark, where the runtime registry keeps it. */
+/**
+ * The one-resume-per-reset mark, where the runtime registry keeps it.
+ *
+ * @internal Exported for testing.
+ */
 export const resumeMarks: ResumeMarks = {
   last: (sessionId) => runtimeRegistry.getLastAutoResumeFor(sessionId),
   mark: (sessionId, reset) => runtimeRegistry.markAutoResumed(sessionId, reset),
 };
 
-/** The resume's word source, over {@link resumeMarks} (§3.9). */
+/**
+ * The resume's word source, over {@link resumeMarks} (§3.9).
+ *
+ * @internal Exported for testing.
+ */
 export const resumeWords = resumeWordsOver(resumeMarks);
 
 /** The soonest a newly written wait may fire, so an advisor's past time never fires at once. */

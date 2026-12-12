@@ -29,7 +29,6 @@ import {
 } from '../../mesh/pause/agent-pause.js';
 import {
   dispatchMessage,
-  isQueuedMessageArmed,
   listQueuedMessages,
   onDispatchLifecycle,
   resetMessageDispatcher,
@@ -37,6 +36,7 @@ import {
   setQueuedChatHoldResolver,
   type DispatchLifecycleEvent,
 } from '../message-dispatcher.js';
+import { isQueuedMessageArmed } from '../message-dispatcher/state.js';
 import { rearmChatQueues } from '../message-dispatcher/queue-upkeep.js';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import { MessageQueueStore, setMessageQueueStore } from '../message-queue-store.js';
