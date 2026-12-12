@@ -91,7 +91,10 @@ import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { diffDomain } from '../../services/diff/diff-capabilities.js';
 import { computerReadsDomains } from '../../services/core/runtime-doors/computer-read-capabilities.js';
-import { wireComputerReaders } from '../../http/__tests__/computer-reads-registry.js';
+import {
+  COMPUTER_READS_PORTS,
+  wireComputerReaders,
+} from '../../http/__tests__/computer-reads-registry.js';
 import { sessionReadsDomain } from '../../services/core/self-description/dorkos-registry.js';
 import { turnControlDomain } from '../../services/core/runtime-doors/turn-control-capabilities.js';
 import { continueOptionsDomain } from '../../services/core/runtime-doors/continue-options-capability.js';
@@ -121,6 +124,7 @@ const server = listeningServer(
       ],
       { logger: noopLogger, continueOptionsDeps }
     ),
+    capabilityPorts: COMPUTER_READS_PORTS,
     sessions: sessionDeps,
   })
 );

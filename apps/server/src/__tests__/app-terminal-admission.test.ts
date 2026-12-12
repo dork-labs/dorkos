@@ -351,9 +351,10 @@ describe('main HTTP admission through the real app', () => {
     // `/api/models`, `/api/commands`, `/api/subagents` and `/api/capabilities` are asked
     // for by hand. 74 -> 73: the push reads moved there too (DOR-4978), so `/api/push`
     // is asked for by hand. The prepared chat body guard adds one mount. 74 -> 75: the
-    // first-run sharing card's report, `/api/sharing-card` (DOR-4999).
+    // first-run sharing card's report, `/api/sharing-card` (DOR-4999). 75 -> 74: the
+    // diagnostic reads moved there too (DOR-4978), so `/api/debug/*` is asked for by hand.
     expect(mounts).toContain('/api/runtime-control/starts/admission-fixture');
-    expect(mounts).toHaveLength(75);
+    expect(mounts).toHaveLength(74);
     const byHand = [
       '/',
       '/x/fixture',
@@ -385,6 +386,8 @@ describe('main HTTP admission through the real app', () => {
       '/api/subagents',
       '/api/capabilities',
       '/api/push/subscriptions',
+      '/api/debug/dispatches',
+      '/api/debug/doc-channels',
     ];
     for (const mount of [...mounts, ...byHand, '/unknown']) {
       expectTerminal(
