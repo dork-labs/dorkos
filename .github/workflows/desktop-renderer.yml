@@ -119,7 +119,7 @@ jobs:
 
       - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       # THE PNPM STORE, RESTORE ONLY (DOR-4537, ledger 261117-141554).
