@@ -21,6 +21,9 @@ describe('refusals', () => {
       'package_command_unavailable',
       'chat_moved',
       'account_out',
+      // A watcher's wake only (`specs/one-wake-and-watchers` §5.3, §14.1).
+      'chat_not_found',
+      'chat_not_reachable',
     ]);
   });
 });
