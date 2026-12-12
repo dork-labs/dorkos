@@ -41,11 +41,8 @@ import {
 } from '../../policy/protected-profile.js';
 import { resetBackgroundScans, settleBackgroundScans } from '../../policy/expand-deep-globs.js';
 import { codexVendoredRg } from '../../policy/hidden-folder-scans.js';
-import {
-  forgetSecretFileRenders,
-  setSecretFileActivity,
-  type SecretFileActivityEntry,
-} from '../../policy/secret-file-activity.js';
+import { forgetSecretFileRenders } from '../../policy/secret-file-activity.js';
+import * as capture from '../../../../session/turn-port/__tests__/record-capture.js';
 import { codexShellEnv } from '../../transport/shell-env.js';
 import { codexInitializeParams } from '../handshake.js';
 import { completeHostFixture, FIXTURE_BACKUP_NAME } from './fixtures/complete-protected-home.js';
@@ -233,7 +230,7 @@ nativeSuite('the protected profile without the request’s selection', { timeout
     () => {
       const realPlatform = process.platform;
       const nodeBin = path.dirname(process.execPath);
-      let lines: SecretFileActivityEntry[] = [];
+      let lines: capture.ReportedActivity[] = [];
 
       beforeAll(() => {
         // Find Codex's `rg` on the real platform first: the lookup is remembered,
@@ -244,11 +241,11 @@ nativeSuite('the protected profile without the request’s selection', { timeout
         lines = [];
         resetBackgroundScans();
         forgetSecretFileRenders();
-        setSecretFileActivity((entry) => lines.push(entry));
+        capture.captureActivityRecords(lines);
       });
       afterEach(async () => {
         Object.defineProperty(process, 'platform', { value: realPlatform });
-        setSecretFileActivity(undefined);
+        capture.stopCapturingRecords();
         await settleBackgroundScans();
         resetBackgroundScans();
       });
@@ -381,7 +378,7 @@ nativeSuite('the protected profile without the request’s selection', { timeout
           );
           expect(second).toContain('READ-DONE');
           expect(second).not.toContain('CANARY-turn-one');
-          expect(lines.map((line) => line.files)).toEqual([[made]]);
+          expect(lines.map((line) => line.metadata?.files)).toEqual([[made]]);
           expect(JSON.stringify(lines)).not.toContain('CANARY');
         }
       );

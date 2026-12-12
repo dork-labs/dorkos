@@ -16,8 +16,10 @@ import { RunStore } from '../../../runs/run-store.js';
 import { reportBackgroundWork } from '../background-work.js';
 import {
   recordProducer,
-  RecordKindUntakenError,
   RecordSinkMissingError,
+} from '../../../core/record-producer/record-producer.js';
+import {
+  RecordKindUntakenError,
   requireRecordSink,
   setTurnFactsSink,
   type TurnFactsSink,

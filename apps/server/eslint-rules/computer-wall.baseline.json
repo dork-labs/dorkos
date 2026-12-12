@@ -316,11 +316,6 @@
       "frontDoor": 1,
       "tables": 0
     },
-    "src/services/runtimes/codex/policy/secret-file-activity.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/codex/tool-turn/outside-text-reads.ts": {
       "space": 2,
       "frontDoor": 0,
