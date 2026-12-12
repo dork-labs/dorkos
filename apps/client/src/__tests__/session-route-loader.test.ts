@@ -5,7 +5,8 @@ import { createMemoryHistory } from '@tanstack/react-router';
 import { createMockTransport, createMockSession } from '@dorkos/test-utils/mock-factories';
 import { sessionRouteLoader, sessionLoaderDeps, reloadSessionMatches } from '../router';
 import { createAppRouterWithoutPages } from '../test-helpers/app-router-without-pages';
-import { sessionSearchSchema, newSessionTarget, responseError } from '@/layers/shared/lib';
+import { sessionSearchSchema, newSessionTarget } from '@/layers/shared/lib';
+import { responseError } from '@/layers/shared/lib/response-error';
 import {
   clearSessionRouteContext,
   getSessionRouteContext,

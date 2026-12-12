@@ -28,7 +28,11 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-/** What `GET /api/config` says about company certificates. */
+/**
+ * What `GET /api/config` says about company certificates.
+ *
+ * @internal Exported for testing.
+ */
 export interface CompanyCertificatesReport {
   network?: {
     extraCaCertsPath?: string | null;
@@ -43,7 +47,7 @@ export interface ServerAddress {
 }
 
 /** A certificate file and how many certificates it holds. */
-export interface LoadedCertificates {
+interface LoadedCertificates {
   path: string;
   added: number;
 }
@@ -58,6 +62,7 @@ const CONFIG_REQUEST_TIMEOUT_MS = 10_000;
  * @param name - The bundle's file name inside `home`.
  * @param count - How many certificates it holds.
  * @returns The bundle's absolute path.
+ * @internal Exported for testing.
  */
 export function writeCertificateBundle(home: string, name: string, count: number): string {
   const bundle = path.join(home, name);
@@ -137,7 +142,7 @@ async function chooseCertificateFile(origin: string, file: string): Promise<void
  * @returns The line the smoke prints when it held.
  * @throws When the app did not report that one certificate loaded.
  */
-export async function assertCompanyCertificateLoaded(
+async function assertCompanyCertificateLoaded(
   baseUrl: string,
   certificate: string
 ): Promise<string> {
@@ -153,6 +158,7 @@ export async function assertCompanyCertificateLoaded(
  * @param report - The `GET /api/config` payload.
  * @param certificate - The file that should have loaded.
  * @param added - How many certificates that file holds.
+ * @internal Exported for testing.
  */
 export function companyCertificateFailure(
   report: CompanyCertificatesReport,
@@ -177,6 +183,7 @@ export function companyCertificateFailure(
  * @param report - The `GET /api/config` payload after the choice.
  * @param chosen - The file just chosen.
  * @param before - What the running server loaded at start-up.
+ * @internal Exported for testing.
  */
 export function pendingCertificateFailure(
   report: CompanyCertificatesReport,

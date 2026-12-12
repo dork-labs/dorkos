@@ -32,7 +32,7 @@ import {
 } from '../../session/message-dispatcher.js';
 import { setQueuedChatJoiner } from '../../session/message-dispatcher/state.js';
 import { rememberedChatTitle } from '../../session/origin/started-by-origin-overlay.js';
-import { getSessionStartedByStore } from '../../session/origin/session-started-by-store.js';
+import { getSessionStartedByStore } from '../chat-origin/session-started-by-store.js';
 import { auditTrail } from '../../record/audit/audit-trail.js';
 import {
   canReadSession,

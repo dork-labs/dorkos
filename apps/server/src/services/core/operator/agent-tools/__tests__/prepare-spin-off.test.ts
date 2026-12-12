@@ -1,5 +1,6 @@
 /** Real capability, policy, approval, first metadata and dispatch. Only runtime work is scripted. */
 import { afterEach, expect, it, vi } from 'vitest';
+import '../../../../conversations/chat-origin/__tests__/starter-rows.fixture.js'; // the Mac boot's starter rows
 import {
   activityEvents,
   agents,

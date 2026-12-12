@@ -8,7 +8,7 @@
 import { reservedChats } from '../../../lib/session-start/reserved-chats.js';
 import { inArray, sessionMetadata, type Db } from '@dorkos/db';
 import type { ResolveTaskOrigins } from '../../session/origin/task-origin-overlay.js';
-import type { ResolveStartedBy } from '../../session/origin/started-by-origin-overlay.js';
+import type { ResolveStartedBy } from '@dorkos/shared/chat-origin';
 import type { RuntimeRegistry } from '../../core/runtime-registry.js';
 import { resolveRoomSessionVisibility } from '../../rooms/session-bindings/room-session-visibility.js';
 import type { AuditLog } from './audit-log.js';

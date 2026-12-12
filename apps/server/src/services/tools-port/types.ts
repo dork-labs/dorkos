@@ -6,13 +6,17 @@
  * {@link ToolSource} over the capability registry) and the run reads (a
  * {@link RunReads} over the run record), so the registry's gate, tier, area,
  * audit and invoke order stay exactly where they are, and the port adds only
- * the run rule and the list's limits.
+ * the run rule and the list's limits. It answers two callers: the loopback
+ * listener's ({@link LoopbackCaller}) and Claude Code's in-session server's
+ * ({@link InProcessCaller}).
  *
  * @module services/tools-port/types
  */
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { ToolExposure } from '@dorkos/shared/tools-port';
 import type { AgentIdentity } from '../core/agent-identity/index.js';
+import type { CapabilityInvocationContext } from '../core/capabilities/index.js';
+import type { InSessionSurface } from '../core/capabilities/mcp-projection.js';
 import type { ServerPrincipalProof } from '../core/connections-lease/index.js';
 import type { RunRuleView } from '../runs/run-types.js';
 
@@ -43,6 +47,45 @@ export interface LoopbackCaller {
   readonly runtimeHiddenToolNames: ReadonlySet<string>;
 }
 
+/** Resolves the caller facts one in-process call carries, told the capability id and the call's signal. */
+export type InProcessCallFacts = (
+  capabilityId: string,
+  signal?: AbortSignal
+) => Promise<CapabilityInvocationContext | undefined>;
+
+/**
+ * Who is calling from Claude Code's in-session server, which runs in this
+ * process (C11-2b). Startup builds it per call from the live session: the
+ * agent the session's identity is registered as, the chat, and the run its
+ * turn is running now (read from the session layer at the moment of the call,
+ * never from the tool's input), plus the caller facts and the hold that
+ * session's calls have always carried.
+ */
+export interface InProcessCaller {
+  /** How the call reached the port. */
+  readonly transport: 'in-process';
+  /** The registered agent the session's identity resolves to. */
+  readonly agentId: string;
+  /** The chat, by the id its live run was found under. */
+  readonly sessionId: string;
+  /** The run the chat's turn is running now. */
+  readonly runId: string;
+  /** The caller facts each call carries, resolved per call. */
+  readonly facts: InProcessCallFacts;
+  /** The in-session hold, without the call's own signal, when the session can hold. */
+  readonly hold?: Omit<InSessionSurface, 'signal'>;
+  /**
+   * The tools the caller's runtime is not shown yet. A tool a person Blocked
+   * is not among them: a call to one by name reaches its gate's refusal.
+   */
+  readonly runtimeHiddenToolNames: ReadonlySet<string>;
+  /** Whether the launch lists the principal-bound connection tools. */
+  readonly connectorTools: boolean;
+}
+
+/** Every caller the port answers. */
+export type ToolsPortCaller = LoopbackCaller | InProcessCaller;
+
 /** One tool as the registry advertises it on the in-session server. */
 export interface SourceTool {
   /** The listed name. */
@@ -62,19 +105,28 @@ export interface ToolSource {
   /** Every tool the in-session server advertises, in registry order. */
   tools(): readonly SourceTool[];
   /**
+   * Whether an in-process caller can call a tool by this name: an in-session
+   * tool, or a connection tool its launch lists. Answers by name alone, with
+   * no schema built.
+   *
+   * @param name - The tool's name.
+   * @param caller - Who is calling.
+   */
+  has(name: string, caller: InProcessCaller): boolean;
+  /**
    * Run one tool through the registry, which validates, gates, audits and
    * invokes it, under the caller's facts.
    *
    * @param name - A listed tool name.
    * @param input - The arguments, as the model sent them.
    * @param caller - Who the server proved is calling.
-   * @param signal - Ends a held call.
+   * @param signal - Ends a held call; an in-process call may have none.
    */
   invoke(
     name: string,
     input: unknown,
-    caller: LoopbackCaller,
-    signal: AbortSignal
+    caller: ToolsPortCaller,
+    signal: AbortSignal | undefined
   ): Promise<CallToolResult>;
 }
 

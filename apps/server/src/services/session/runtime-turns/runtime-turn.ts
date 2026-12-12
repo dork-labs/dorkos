@@ -79,6 +79,7 @@ import { tapEachEvent, warnOnRuntimeError } from '../turn-stream/tap-each-event.
 import { reportRun } from '../message-dispatcher/run-feed.js';
 import { watchPersonWaits } from '../message-dispatcher/person-wait.js';
 import { folderAgentField, holdRun, releaseRun } from '../turn-port/facts.js';
+import { holdLiveRun } from '../turn-port/live-runs.js';
 import { runEventTeller } from '../turn-port/run-events.js';
 import { meterRunUsage, type RunUsageMeter } from '../turn-port/usage/run-usage.js';
 import { failureLine } from '../turn-port/failure-line.js';
@@ -195,6 +196,8 @@ async function projectRuntimeTurn(
   let stopWaits: (() => void) | undefined;
   // What the turn used, told once its run has ended (DOR-5015).
   let meter: RunUsageMeter | undefined;
+  // The chat's in-process tool calls name this run while it runs (C11-2b).
+  let notLive: (() => void) | undefined;
 
   let released = false;
   const releaseOnce = (): void => {
@@ -306,6 +309,7 @@ async function projectRuntimeTurn(
           ...folderAgentField(projector.cwd),
         });
         stopWaits = watchPersonWaits(runId, projector.sessionId);
+        notLive = holdLiveRun(sessionId, runId);
       },
     });
   } catch (err) {
@@ -318,6 +322,7 @@ async function projectRuntimeTurn(
     // Its run ends before it lets go of the lock, so a launch the release
     // wakes never meets it live.
     stopWaits?.();
+    notLive?.();
     if (opened) {
       const failure = failureLine(said.error);
       reportRun({

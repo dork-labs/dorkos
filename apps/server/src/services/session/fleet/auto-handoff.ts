@@ -47,7 +47,8 @@ import type { ContinueSessionResponse } from '@dorkos/shared/schemas';
 import { logger } from '../../../lib/logger.js';
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import { mayAutoPick, rankAccounts } from '../../core/usage/account-ranking.js';
-import { notifyAutoMoveFailed } from '../../notifications/emitters/session-lifecycle.js';
+import { noticeProducer } from '../../core/record-producer/record-producer.js';
+import { reportChatNotice } from './notices/chat-notice-actor.js';
 import type { MeshCore } from '@dorkos/mesh';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
 import { isAgentLaunchCapFull } from '../launch/launch-session.js';
@@ -73,6 +74,9 @@ import {
 } from './limit-plans.js';
 import { chainRootOrigin, movesByItself } from './limit-state.js';
 import { getSessionLimitStore, type StoredSessionLimit } from './session-limit-store.js';
+
+/** The "could not move it" notice, as a record the space side raises. */
+const reportNotice = noticeProducer('auto-handoff', (line, data) => logger.warn(line, data));
 
 /** What the handoff needs from the app, read at the moment it fires. */
 export interface AutoHandoffDeps {
@@ -153,7 +157,16 @@ async function autoHandoffFailed(fired: StoredSessionLimit, reason: string): Pro
     sessionId: fired.sessionId,
     reason,
   });
-  if (asked) notifyAutoMoveFailed(asked.sessionId, cwdOf(asked), asked.limit);
+  if (asked) {
+    void reportChatNotice(reportNotice, asked.sessionId, {
+      notificationKind: 'account.limited',
+      accountId: asked.limit.accountId,
+      ...(asked.accountPath ? { accountPath: asked.accountPath } : {}),
+      window: asked.limit.window,
+      resetsAt: asked.limit.resetsAt,
+      since: asked.limit.since,
+    });
+  }
   throw new ContinueError(
     409,
     'AUTO_MOVE_FAILED',

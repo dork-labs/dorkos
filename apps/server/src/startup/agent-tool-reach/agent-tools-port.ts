@@ -8,6 +8,11 @@
  * is refused. Tools a list leaves out (past the 256-tool cap, or too large to
  * list) are logged once each.
  *
+ * Claude Code's in-session server calls the same composition
+ * ({@link inProcessToolsPort}, C11-2b), one per registry, with no binding
+ * links: an in-process call's run is the one its chat's turn is running now,
+ * which the caller carries and the run rule checks against the record.
+ *
  * @module startup/agent-tool-reach/agent-tools-port
  */
 import type { Db } from '@dorkos/db';
@@ -23,7 +28,11 @@ import {
 } from '../../services/runtimes/connector-mcp/index.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import { createRunBindings } from '../../services/runs/run-bindings.js';
-import { createToolsPort, type LoopbackCaller } from '../../services/tools-port/index.js';
+import {
+  createToolsPort,
+  type LoopbackCaller,
+  type ServerToolsPort,
+} from '../../services/tools-port/index.js';
 import type { LoopbackHoldOf } from './loopback-hold.js';
 import { registryToolShapes, registryToolSource } from './registry-tool-source.js';
 
@@ -38,6 +47,34 @@ export interface AgentToolsWiring {
 }
 
 /**
+ * The one composition both callers' ports are made by.
+ *
+ * @param registry - The composed capability registry.
+ * @param db - The machine store, for the loopback's binding links; none for the in-process port.
+ * @param hold - The loopback hold, when there is one.
+ */
+function composeAgentToolsPort(
+  registry: CapabilityRegistry,
+  db: Db | undefined,
+  hold: LoopbackHoldOf | undefined
+): ServerToolsPort {
+  return createToolsPort({
+    source: registryToolSource(registry, hold),
+    runs: {
+      runOfBinding: (bindingId) => {
+        const store = getRunRecord()?.store;
+        return store && db ? createRunBindings(db, store).runOf(bindingId) : undefined;
+      },
+      // A write transaction per call (it retires dead runs before it reads), as the
+      // loopback has always paid; an in-process call pays the same.
+      liveRunOf: (chatId) => getRunRecord()?.store.liveRunOf(chatId),
+    },
+    tellLeftOut: (left) =>
+      logger.warn('[tools-port] tools were left out of an agent’s DorkOS tool list', left),
+  });
+}
+
+/**
  * Compose the port and the shapes the listener registers tools with.
  *
  * @param wiring - The machine store (for the binding links), the registry, and the hold.
@@ -47,19 +84,27 @@ export function agentToolsPort(wiring: AgentToolsWiring): {
   shapes: ToolShapes;
 } {
   const { db, registry } = wiring;
-  const port = createToolsPort({
-    source: registryToolSource(registry, wiring.hold),
-    runs: {
-      runOfBinding: (bindingId) => {
-        const store = getRunRecord()?.store;
-        return store ? createRunBindings(db, store).runOf(bindingId) : undefined;
-      },
-      liveRunOf: (chatId) => getRunRecord()?.store.liveRunOf(chatId),
-    },
-    tellLeftOut: (left) =>
-      logger.warn('[tools-port] tools were left out of an agent’s DorkOS tool list', left),
-  });
-  return { port, shapes: registryToolShapes(registry) };
+  return {
+    port: composeAgentToolsPort(registry, db, wiring.hold),
+    shapes: registryToolShapes(registry),
+  };
+}
+
+/** The in-process port per registry, so each registry has one. */
+const inProcess = new WeakMap<CapabilityRegistry, ServerToolsPort>();
+
+/**
+ * The tools port Claude Code's in-session server calls through (C11-2b).
+ *
+ * @param registry - The registry the server lists from.
+ */
+export function inProcessToolsPort(registry: CapabilityRegistry): ServerToolsPort {
+  let port = inProcess.get(registry);
+  if (!port) {
+    port = composeAgentToolsPort(registry, undefined, undefined);
+    inProcess.set(registry, port);
+  }
+  return port;
 }
 
 /** One port per registry, so a tool left out of a list is told once per process. */

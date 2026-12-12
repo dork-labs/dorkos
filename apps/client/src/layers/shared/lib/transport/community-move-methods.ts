@@ -59,6 +59,7 @@ function refusalMessage(body: Problem): string {
  * kept when the move may still be there. `null` for anything else.
  *
  * @param body - The parsed response body.
+ * @internal Exported for testing.
  */
 export function moveResponseOf(body: unknown): CloudCommunityMoveResponse | null {
   if (isProblem(body)) {

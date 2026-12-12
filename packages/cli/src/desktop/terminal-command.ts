@@ -14,7 +14,11 @@ import { runBrowserDispatcher } from '../commands/browser-dispatcher.js';
 
 declare const __CLI_VERSION__: string;
 
-/** What `dorkos`, `dorkos --help` or an unknown command prints. */
+/**
+ * What `dorkos`, `dorkos --help` or an unknown command prints.
+ *
+ * @internal Exported for testing.
+ */
 export const TERMINAL_COMMAND_HELP = `
 Usage: dorkos <command>
 

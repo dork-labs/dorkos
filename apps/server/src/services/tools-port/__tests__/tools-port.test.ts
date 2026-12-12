@@ -51,6 +51,7 @@ const source = (): ToolSource => ({
       annotations: { readOnlyHint: true },
       structured: false,
     })),
+  has: (name) => ['demo_read', 'demo_hidden'].includes(name),
   invoke,
 });
 

@@ -31,6 +31,8 @@ export interface RecordAgent {
 export interface RecordContext {
   /** The record's run, live and this computer's. */
   run?: TurnRun;
+  /** Whether the record came from this Mac's own in-process sink (compared by identity). */
+  local?: boolean;
 }
 
 /** The services, each absent until its boot step registers it. */
@@ -81,12 +83,18 @@ export interface RecordPorts {
   beatNoted?: (chatId: string) => void;
   /** The MCP revocation watch. */
   mcpEvidence?: McpAuthEvidencePort;
-  /** Renders and raises a notice from the space side's own notification registry. */
-  notice?: (record: ComputerRecordOf<'notice'>) => void;
+  /**
+   * Renders and raises a notice from the space side's own notification
+   * registry, with the record's agent from {@link agentOf} for a notice about one.
+   */
+  notice?: (record: ComputerRecordOf<'notice'>, agent: RecordAgent | undefined) => void;
   /** Counts what a teammate turn cost against the rooms in the run's own marks. */
   teammateCost?: (run: TurnRun, costUsd: number | undefined) => void;
-  /** Moves the space rows a re-key moves; throws to refuse a required one. */
-  chatRekeyed?: (record: ComputerRecordOf<'chat_rekeyed'>) => void;
+  /**
+   * Moves the space rows a re-key moves, deciding from the space's own data
+   * (`conversations/chat-origin/chat-rekey.ts`); throws to refuse.
+   */
+  chatRekeyed?: (record: ComputerRecordOf<'chat_rekeyed'>, source: { local: boolean }) => void;
 }
 
 /** A record's writer needs a port no boot step has registered. */

@@ -152,7 +152,9 @@ export type ToolsPortOutcome = z.infer<typeof ToolsPortOutcomeSchema>;
  *
  * - `loopback`: the listener for Codex, OpenCode, Doe and `computer-local`; the
  *   caller is the bearer's principal, bound to one turn binding.
- * - `in-process`: Claude Code's SDK glue, built per query for one turn (C11).
+ * - `in-process`: Claude Code's SDK glue, whose server a warm process keeps
+ *   across turns; the run is read per call from the live session, never fixed
+ *   when the server is built (C11-2b).
  * - `wire`: an agent computer's `tools.list` / `tools.call`; the caller is the
  *   connection's proven host id (the wire step).
  *

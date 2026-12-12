@@ -83,6 +83,7 @@ import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { heldNetworkOwner, personProof } from '../services/todos/caller.js';
 import { gateResponse, loggableRefusal, toolRefusalProblem } from './capability-refusals.js';
+import { declaredRefusal } from '../services/core/capabilities/declarations/refusal-sentences.js';
 import { holdConfirmFirst } from './capability-confirm-first.js';
 import { agentCardAnswer, type AgentCardPort } from './capability-agent-card.js';
 import { mountRefusesNetwork } from './capability-network.js';
@@ -501,16 +502,20 @@ async function invokeAs(
       const { accountDecision: _owner, personBar: _person, bar, ...held } = call;
       return holdWithoutPass(c, registry, held, err, bar);
     }
-    if (err instanceof z.ZodError) {
-      return validationProblem(c, err);
-    }
-    // The capability refused (agent not found, system agent protected, …):
-    // a problem from the fixed table, never the handler's own words.
+    if (err instanceof z.ZodError) return validationProblem(c, err);
+    // The capability refused (agent not found, system agent protected, …): the
+    // sentence its declaration gives that refusal, filled only from the input its
+    // schema accepts (`declarations/refusal-sentences.ts`), else a problem from
+    // the fixed table; never the handler's own words.
     if (err instanceof CapabilityToolError) {
       // The handler's own words (an upstream's raw answer, say) stay in the log; what a
       // refusal carries to the caller (a stale save's file text) never does.
       logger.debug('[capabilities] invoke refused', { id, payload: loggableRefusal(err.payload) });
-      return sendProblem(c, toolRefusalProblem(err.payload));
+      const named = capability && declaredRefusal(capability, err.payload, input);
+      return sendProblem(
+        c,
+        named ? problemBody(named.code, named) : toolRefusalProblem(err.payload)
+      );
     }
     logger.error('[capabilities] invoke failed', { id, err });
     return problem(c, 'internal_error', { detail: CAPABILITY_FAILED });

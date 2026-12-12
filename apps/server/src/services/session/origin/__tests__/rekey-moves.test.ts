@@ -1,33 +1,56 @@
 /**
- * How a scheduled chat's rows move with its rekey (DOR-3703; spec
- * `computer-side-starts-alone` §5.12): through the moves the space side hands
- * over, inside the caller's transaction, and not at all before they are.
+ * How a rekey reports the space side's rows (spec `computer-side-starts-alone`
+ * §5.5, step C13): one `chat_rekeyed` record. A plain rekey never fails on it;
+ * a required one cannot go on without it (security S3).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Db } from '@dorkos/db';
-import { moveScheduledChats, setScheduledChatMoves } from '../rekey-moves.js';
+import type { ComputerRecord } from '@dorkos/shared/computer-records';
+import { RecordSinkMissingError } from '../../../core/record-producer/record-producer.js';
+import { setTurnFactsSink, type TurnFactsSink } from '../../turn-port/facts.js';
+import { reportChatRekey, reportRequiredChatRekey } from '../rekey-moves.js';
 
-const DB = {} as Db;
+afterEach(() => setTurnFactsSink(undefined));
 
-afterEach(() => setScheduledChatMoves(undefined));
+function sinkOf(record: (r: ComputerRecord) => void): void {
+  setTurnFactsSink({
+    report: () => undefined,
+    dispatcher: {} as TurnFactsSink['dispatcher'],
+    record,
+    takes: () => true,
+  });
+}
 
-describe('moveScheduledChats', () => {
-  it('moves nothing, and does not throw, before the moves are handed over', () => {
-    expect(() => moveScheduledChats(DB, 'from', 'to')).not.toThrow();
+describe('a rekey’s chat_rekeyed record', () => {
+  it('names both ids, the runtime as actor, and whether it is required', () => {
+    const seen: ComputerRecord[] = [];
+    sinkOf((r) => seen.push(r));
+    reportChatRekey('from', 'to', 'claude-code');
+    reportRequiredChatRekey('old', 'new', 'claude-code');
+    expect(seen).toMatchObject([
+      { kind: 'chat_rekeyed', actor: { kind: 'runtime', runtime: 'claude-code' } },
+      { kind: 'chat_rekeyed', fromChatId: 'old', toChatId: 'new', required: true },
+    ]);
+    expect(seen[0]).toMatchObject({ fromChatId: 'from', toChatId: 'to', required: false });
   });
 
-  it('runs the handed-over moves with the caller’s database and both ids', () => {
-    const moves = vi.fn();
-    setScheduledChatMoves(moves);
-    moveScheduledChats(DB, 'from', 'to');
-    expect(moves).toHaveBeenCalledWith(DB, 'from', 'to');
+  it('a plain rekey goes on when the record cannot be written', () => {
+    sinkOf(() => {
+      throw new Error('refused');
+    });
+    expect(() => reportChatRekey('from', 'to', 'claude-code')).not.toThrow();
   });
 
-  it('moves nothing again once cleared', () => {
-    const moves = vi.fn();
-    setScheduledChatMoves(moves);
-    setScheduledChatMoves(undefined);
-    moveScheduledChats(DB, 'from', 'to');
-    expect(moves).not.toHaveBeenCalled();
+  it('a required rekey throws with no sink, so it never goes on unchecked', () => {
+    expect(() => reportRequiredChatRekey('from', 'to', 'claude-code')).toThrow(
+      RecordSinkMissingError
+    );
+  });
+
+  it('a required rekey throws when the space refuses it', () => {
+    const refuse = vi.fn(() => {
+      throw new Error('Recovery destination is independently occupied.');
+    });
+    sinkOf(refuse);
+    expect(() => reportRequiredChatRekey('from', 'to', 'claude-code')).toThrow(/occupied/);
   });
 });

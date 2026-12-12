@@ -7,6 +7,11 @@
  * named exactly from the next render on; this line records that it appeared.
  * Names only: the path, never what the file holds.
  *
+ * The line is an `activity` record on the turn port's facts sink, by the Codex
+ * runtime and DorkOS, with no run or chat of its own: the chat rides in its
+ * metadata, as the line has always carried it. The space side writes the row
+ * (`runs/records/`), so this computer code imports no Activity writer.
+ *
  * A base counts only when it was named exactly at the last render too: a base
  * that kept its globs then covered every file in it, so nothing new was open.
  * The first render of a chat only remembers. Kept in memory for the most
@@ -14,61 +19,21 @@
  *
  * @module services/runtimes/codex/policy/secret-file-activity
  */
-import type { ActivityService } from '../../../record/activity/activity-service.js';
+import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
+import { logger } from '../../../../lib/logger.js';
+import { recordProducer } from '../../../core/record-producer/record-producer.js';
 
 /** How many chats' last renders are remembered. */
 export const MAX_REMEMBERED_CHATS = 500;
 /** The most paths one line carries. */
 const MAX_LISTED_FILES = 20;
+/** The most characters the listed paths take as JSON: a record's metadata value holds no more. */
+const MAX_LISTED_CHARS = 4_000;
 
-/** One line for the feed. */
-export interface SecretFileActivityEntry {
-  /** The DorkOS chat the profile was rendered for. */
-  sessionId: string;
-  /** The first new secret file, by path. */
-  file: string;
-  /** The sentence. */
-  summary: string;
-  /** Every new secret file, by path, at most {@link MAX_LISTED_FILES}. */
-  files: string[];
-}
+const report = recordProducer('codex-secret-files', ['activity']);
 
-type SecretFileActivityPort = (entry: SecretFileActivityEntry) => void;
-
-let port: SecretFileActivityPort | undefined;
 /** Per chat, per base: the exact keys of its last render. */
 const lastRender = new Map<string, Map<string, ReadonlySet<string>>>();
-
-/**
- * Hand the profile the Activity writer.
- *
- * @param next - The writer, or `undefined` to stop writing (tests).
- */
-export function setSecretFileActivity(next: SecretFileActivityPort | undefined): void {
-  port = next;
-}
-
-/**
- * Build the writer that records a new secret file in the Activity feed.
- *
- * @param activityService - The Activity feed writer.
- */
-export function createSecretFileActivityWriter(
-  activityService: ActivityService
-): SecretFileActivityPort {
-  return (entry) => {
-    void activityService.emit({
-      actorType: 'system',
-      actorLabel: 'DorkOS',
-      category: 'system',
-      eventType: 'codex_secret_file.appeared',
-      resourceType: 'file',
-      resourceId: entry.file,
-      summary: entry.summary,
-      metadata: { sessionId: entry.sessionId, files: entry.files },
-    });
-  };
-}
 
 /** Forget every remembered render (tests). */
 export function forgetSecretFileRenders(): void {
@@ -76,8 +41,41 @@ export function forgetSecretFileRenders(): void {
 }
 
 /**
+ * The first paths, at most {@link MAX_LISTED_FILES}, that fit in a record's
+ * metadata. One path always stays: this runs on macOS only, where a path is at
+ * most 1,024 bytes, so one path also fits the record's summary and metadata.
+ */
+function listed(files: readonly string[]): string[] {
+  const out = files.slice(0, MAX_LISTED_FILES);
+  while (out.length > 1 && JSON.stringify(out).length > MAX_LISTED_CHARS) out.pop();
+  return out;
+}
+
+/** The `activity` record for new secret files, sorted, by the Codex runtime and DorkOS. */
+function secretFileRecord(
+  sessionId: string,
+  files: readonly string[]
+): ComputerRecordOf<'activity'> {
+  return {
+    kind: 'activity',
+    actor: { kind: 'runtime', runtime: 'codex' },
+    at: Date.now(),
+    by: 'dorkos',
+    category: 'system',
+    eventType: 'codex_secret_file.appeared',
+    resourceType: 'file',
+    resourceId: files[0]!,
+    summary:
+      files.length === 1
+        ? `A secret file appeared after the last Codex turn started: ${files[0]}. It's protected now.`
+        : `${files.length} secret files appeared after the last Codex turn started. They're protected now.`,
+    metadata: { sessionId, files: listed(files) },
+  };
+}
+
+/**
  * Compare one render's exact secret rules with the chat's last render, and
- * write one line when a base named exactly both times gained a file.
+ * report one line when a base named exactly both times gained a file.
  *
  * @param sessionId - The DorkOS chat.
  * @param exact - Each base named exactly in this render, with its keys.
@@ -104,14 +102,17 @@ export function noteRenderedSecrets(
   }
   const files = [...fresh].sort();
   if (files.length === 0) return files;
-  port?.({
-    sessionId,
-    file: files[0]!,
-    summary:
-      files.length === 1
-        ? `A secret file appeared after the last Codex turn started: ${files[0]}. It's protected now.`
-        : `${files.length} secret files appeared after the last Codex turn started. They're protected now.`,
-    files: files.slice(0, MAX_LISTED_FILES),
-  });
+  const record = secretFileRecord(sessionId, files);
+  // Recording is never worth a turn: a writer that throws is logged, never raised.
+  try {
+    report(record);
+  } catch (error) {
+    logger.warn('[codex] a new secret file could not be recorded', {
+      producer: 'codex-secret-files',
+      kind: record.kind,
+      sessionId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
   return files;
 }

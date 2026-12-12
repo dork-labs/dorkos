@@ -17,22 +17,45 @@
  * outcome, and a read that fails before the call is decided is
  * `tools_unavailable`, with nothing run.
  *
+ * Claude Code's in-session server calls through {@link ServerToolsPort.callInProcess}
+ * (C11-2b): the same visibility check, run rule and registry call as
+ * {@link ToolsPort.call}, decided by one function both share, answering the
+ * tool's own MCP result unchanged instead of a plain outcome.
+ *
  * @module services/tools-port
  */
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import {
+  TOOLS_PORT_REFUSALS,
   ToolsPortContextSchema,
   toolsPortRefusal,
   type ToolsPort,
+  type ToolsPortContext,
+  type ToolsPortRefusalCode,
 } from '@dorkos/shared/tools-port';
 import { logger } from '../../lib/logger.js';
-import { createToolLister, type LeftOutTools } from './list.js';
+import { createToolLister, type LeftOutTools, type ToolLister } from './list.js';
 import { boundMessage, outcomeOf } from './outcome.js';
 import { runOfCall, type RunOfCall } from './run-of-call.js';
-import { ToolCallNotYours, type LoopbackCaller, type RunReads, type ToolSource } from './types.js';
+import {
+  ToolCallNotYours,
+  type InProcessCaller,
+  type RunReads,
+  type ToolSource,
+  type ToolsPortCaller,
+} from './types.js';
 
 export type { LeftOutTools } from './list.js';
 export { CUT_MARK, MESSAGE_MAX } from './outcome.js';
-export type { LoopbackCaller, RunReads, SourceTool, ToolSource } from './types.js';
+export type {
+  InProcessCaller,
+  InProcessCallFacts,
+  LoopbackCaller,
+  RunReads,
+  SourceTool,
+  ToolSource,
+  ToolsPortCaller,
+} from './types.js';
 export { ToolCallNotYours } from './types.js';
 
 /** What startup hands the port. */
@@ -45,59 +68,124 @@ export interface ToolsPortDeps {
   readonly tellLeftOut: (left: LeftOutTools) => void;
 }
 
+/** The port as the server holds it: both callers, and the in-process door. */
+export interface ServerToolsPort extends ToolsPort<ToolsPortCaller> {
+  /**
+   * Call one tool for Claude Code's in-session server, decided exactly as
+   * {@link ToolsPort.call} decides, and answer the tool's MCP result as the
+   * registry gave it: no cut message, no reshaped outcome. A refusal of the
+   * port's own is an error result whose text is `{ code, error }`, the shape
+   * every registry error has. A tool that throws throws here too, as it did
+   * when the server called the registry directly.
+   *
+   * @param ctx - The agent, the chat and the run, as the caller read them.
+   * @param caller - Who is calling, built from the live session.
+   * @param tool - The tool's listed name.
+   * @param input - The arguments, as the SDK checked them.
+   * @param signal - The SDK's per-call signal, when it sends one.
+   */
+  callInProcess(
+    ctx: ToolsPortContext,
+    caller: InProcessCaller,
+    tool: string,
+    input: unknown,
+    signal: AbortSignal | undefined
+  ): Promise<CallToolResult>;
+}
+
+/** What one call came to before any answer is shaped: refused, or the tool's result. */
+type Attempt = { readonly refused: ToolsPortRefusalCode } | { readonly result: CallToolResult };
+
+/**
+ * Log a refused call with the binding (on the loopback) or the chat and run (in
+ * process), the tool and why. Log only: the caller hears the one code.
+ */
+function logRefusal(caller: ToolsPortCaller, tool: string, why: string): void {
+  let who: Record<string, string> = {};
+  if (caller.transport === 'in-process')
+    who = { transport: 'in-process', sessionId: caller.sessionId, runId: caller.runId };
+  else if (caller.principal.claims.kind === 'runtime')
+    who = { bindingId: caller.principal.claims.bindingId };
+  logger.warn('[tools-port] a call was refused', { ...who, tool, why });
+}
+
+/** A port refusal as the error result an in-process caller reads. */
+function refusalResult(code: ToolsPortRefusalCode): CallToolResult {
+  return {
+    isError: true,
+    content: [{ type: 'text', text: JSON.stringify({ code, error: TOOLS_PORT_REFUSALS[code] }) }],
+  };
+}
+
 /**
  * Compose the port.
  *
  * @param deps - The tools, the run reads and who hears about tools left out.
  */
-export function createToolsPort(deps: ToolsPortDeps): ToolsPort<LoopbackCaller> {
-  const list = createToolLister(deps.source, deps.tellLeftOut);
+export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
+  const list: ToolLister = createToolLister(deps.source, deps.tellLeftOut);
+
+  /** Whether the caller may call a tool by this name: a hidden one reads like a missing one. */
+  function visible(caller: ToolsPortCaller, tool: string): boolean {
+    if (caller.transport === 'in-process') {
+      // By name alone: the in-process caller's list is the SDK's, built once per query.
+      return !caller.runtimeHiddenToolNames.has(tool) && deps.source.has(tool, caller);
+    }
+    return list(caller).some((listed) => listed.name === tool);
+  }
+
+  /** Decide a call and, when it is the caller's, run it. A tool's own throw goes on up. */
+  async function attempt(
+    ctx: ToolsPortContext,
+    caller: ToolsPortCaller,
+    tool: string,
+    input: unknown,
+    signal: AbortSignal | undefined
+  ): Promise<Attempt> {
+    let decided: RunOfCall;
+    try {
+      if (!visible(caller, tool)) return { refused: 'tool_not_found' };
+      const parsed = ToolsPortContextSchema.safeParse(ctx);
+      decided = parsed.success
+        ? runOfCall(deps.runs, parsed.data, caller)
+        : { refused: 'a malformed context' };
+    } catch (error) {
+      // A read that failed before anything was decided runs nothing.
+      logger.error('[tools-port] a call could not be decided', {
+        tool,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return { refused: 'tools_unavailable' };
+    }
+    if ('refused' in decided) {
+      logRefusal(caller, tool, decided.refused);
+      return { refused: 'not_your_run' };
+    }
+    try {
+      return { result: await deps.source.invoke(tool, input, caller, signal) };
+    } catch (error) {
+      if (!(error instanceof ToolCallNotYours)) throw error;
+      logRefusal(caller, tool, error.message);
+      return { refused: 'not_your_run' };
+    }
+  }
+
   return {
     async list(_ctx, caller) {
       return list(caller);
     },
     async call(ctx, caller, tool, input, signal) {
-      let decided: RunOfCall;
       try {
-        if (!list(caller).some((listed) => listed.name === tool)) {
-          return toolsPortRefusal('tool_not_found');
-        }
-        const parsed = ToolsPortContextSchema.safeParse(ctx);
-        decided = parsed.success
-          ? runOfCall(deps.runs, parsed.data, caller)
-          : { refused: 'a malformed context' };
+        const done = await attempt(ctx, caller, tool, input, signal);
+        return 'refused' in done ? toolsPortRefusal(done.refused) : outcomeOf(done.result);
       } catch (error) {
-        // A read that failed before anything was decided runs nothing.
-        logger.error('[tools-port] a call could not be decided', {
-          tool,
-          error: error instanceof Error ? error.message : String(error),
-        });
-        return toolsPortRefusal('tools_unavailable');
-      }
-      if ('refused' in decided) {
-        const claims = caller.principal.claims;
-        logger.warn('[tools-port] a call was refused', {
-          ...(claims.kind === 'runtime' ? { bindingId: claims.bindingId } : {}),
-          tool,
-          why: decided.refused,
-        });
-        return toolsPortRefusal('not_your_run');
-      }
-      try {
-        return outcomeOf(await deps.source.invoke(tool, input, caller, signal));
-      } catch (error) {
-        if (error instanceof ToolCallNotYours) {
-          const claims = caller.principal.claims;
-          logger.warn('[tools-port] a call was refused', {
-            ...(claims.kind === 'runtime' ? { bindingId: claims.bindingId } : {}),
-            tool,
-            why: error.message,
-          });
-          return toolsPortRefusal('not_your_run');
-        }
         const text = error instanceof Error ? error.message : String(error);
         return { ok: false, code: 'tool_error', message: boundMessage(text) };
       }
+    },
+    async callInProcess(ctx, caller, tool, input, signal) {
+      const done = await attempt(ctx, caller, tool, input, signal);
+      return 'refused' in done ? refusalResult(done.refused) : done.result;
     },
   };
 }

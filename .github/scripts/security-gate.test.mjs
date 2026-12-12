@@ -895,6 +895,17 @@ test('installed package commands, and the person scope that lists them where it 
   }
 });
 
+test('the wake registration store is a security path, by name (DOR-3563)', () => {
+  // Security asked for the folder by name, not only through the wider runs/ entry.
+  assert.ok(pathList.split('\n').includes('^apps/server/src/services/runs/wakes/'));
+  for (const filename of [
+    'apps/server/src/services/runs/wakes/wake-store.ts',
+    'apps/server/src/services/runs/wakes/wake-facts.ts',
+  ]) {
+    assert.ok(touchesSecurity([{ filename }], pattern), filename);
+  }
+});
+
 test('the per-build telemetry default and its build stamp are security paths (DOR-4999)', () => {
   for (const filename of [
     'packages/shared/src/telemetry-consent.ts',

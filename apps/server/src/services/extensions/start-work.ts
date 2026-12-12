@@ -68,7 +68,7 @@ import {
 import type {
   SessionStartedByStore,
   StartedByInsert,
-} from '../session/origin/session-started-by-store.js';
+} from '../conversations/chat-origin/session-started-by-store.js';
 import { checkStartWorkEligibility, type StartWorkEligibility } from './start-work-eligibility.js';
 
 /** The source kind a start keeps its words under: its `session_started_by` row. */

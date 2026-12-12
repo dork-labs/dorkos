@@ -56,6 +56,7 @@ import type { MeshCore } from '@dorkos/mesh';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import {
   isRelayOrigin,
+  originCarriesOutsideWords,
   personsOwnStart,
   TurnStartRequestSchema,
   wordsWaitInComposer,
@@ -324,7 +325,10 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
         : {}),
       ...(request.unattended ? { unattended: true } : {}),
       ...(request.continuationHold ? { continuationHold: true as const } : {}),
-      ...(request.carriedMarks ? { carriedMarks: request.carriedMarks } : {}),
+      // The space side's rule over the origin it sent: the computer adds, never sources (§6.4).
+      ...(request.carriedMarks || originCarriesOutsideWords(request.origin)
+        ? { carriedMarks: request.carriedMarks ?? { outsider: true as const } }
+        : {}),
       turnOptions: {
         ...(request.systemPromptAppend !== undefined
           ? { systemPromptAppend: request.systemPromptAppend }

@@ -8,6 +8,12 @@
  * call carries (`agentRuntimeCallerFacts`, the bearer's folder and the
  * principal itself). Boot code may import every domain, so this lives here.
  *
+ * An in-process call (Claude Code's in-session server, C11-2b) runs under the
+ * facts and hold its caller carries, built by `in-session-call.ts` exactly as
+ * that server's calls always were: `mcpServer: 'in-session'` on an ordinary
+ * tool, none on a connection tool, which it may call only when its launch
+ * lists the connection tools. The loopback's list is unchanged.
+ *
  * @module startup/agent-tool-reach/registry-tool-source
  */
 import { z } from 'zod';
@@ -21,14 +27,23 @@ import {
   deriveMcpAnnotations,
   invokeCapabilityAsMcpResult,
 } from '../../services/core/capabilities/mcp-projection.js';
+import { isConnectorRuntimeCapabilityId } from '../../services/connectors/runtime-capability-scope.js';
 import { agentRuntimeCallerFacts } from '../../services/runtimes/connector-mcp/index.js';
 import type { ToolShapes } from '../../services/runtimes/connector-mcp/index.js';
 import {
   ToolCallNotYours,
+  type InProcessCaller,
   type SourceTool,
   type ToolSource,
 } from '../../services/tools-port/index.js';
+import { invokeInSessionCapability } from './in-session-call.js';
 import type { LoopbackHoldOf } from './loopback-hold.js';
+
+/** A connection tool an in-process caller's launch lists, by its capability id. */
+function connectionToolOf(registry: CapabilityRegistry, name: string, caller: InProcessCaller) {
+  if (!caller.connectorTools || !isConnectorRuntimeCapabilityId(name)) return undefined;
+  return registry.get(name);
+}
 
 /**
  * Build the port's tool source over the registry.
@@ -70,9 +85,31 @@ export function registryToolSource(
         }
       );
     },
+    has(name, caller) {
+      return (
+        capabilityNamed(name) !== undefined ||
+        connectionToolOf(registry, name, caller) !== undefined
+      );
+    },
     async invoke(name, input, caller, signal) {
       const capability = capabilityNamed(name);
+      if (caller.transport === 'in-process') {
+        const how = { facts: caller.facts, ...(caller.hold ? { hold: caller.hold } : {}) };
+        if (capability) {
+          return invokeInSessionCapability(
+            registry,
+            capability,
+            input,
+            { ...how, mcpServer: 'in-session' },
+            signal
+          );
+        }
+        const principalBound = connectionToolOf(registry, name, caller);
+        if (!principalBound) throw new Error(`No in-session tool named ${name}.`);
+        return invokeInSessionCapability(registry, principalBound, input, how, signal);
+      }
       if (!capability) throw new Error(`No in-session tool named ${name}.`);
+      if (!signal) throw new Error('A loopback call carries its signal.');
       const claims = caller.principal.claims;
       if (claims.kind !== 'runtime') throw new Error('A runtime principal is required.');
       const held = invokeCapabilityAsMcpResult(

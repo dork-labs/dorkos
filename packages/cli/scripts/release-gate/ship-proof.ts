@@ -22,7 +22,11 @@ import { fileURLToPath } from 'node:url';
 // Release Publish loads this checkout with plain Node before its dependencies are built.
 import { links } from '../../../shared/src/links.ts';
 
-/** The gate script, from the same checkout as this file. */
+/**
+ * The gate script, from the same checkout as this file.
+ *
+ * @internal Exported for testing.
+ */
 export const RELEASE_GATE_SCRIPT = fileURLToPath(
   new URL('../../../../scripts/release-gate.sh', import.meta.url)
 );
@@ -38,14 +42,22 @@ export class ReleaseGateRefusal extends Error {
 /** Runs `scripts/release-gate.sh` with these arguments and returns its standard output. */
 export type ReleaseGateRunner = (args: string[]) => string;
 
-/** The repository every release is proven against. */
+/**
+ * The repository every release is proven against.
+ *
+ * @internal Exported for testing.
+ */
 export const RELEASE_REPOSITORY = links.repoSlug;
 
-/** The only places the gate looks for `gh`, `jq` and `git` (Homebrew, then the system). */
+/**
+ * The only places the gate looks for `gh`, `jq` and `git` (Homebrew, then the system).
+ *
+ * @internal Exported for testing.
+ */
 export const RELEASE_GATE_PATH = '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin';
 
 /** How long the gate may take before it counts as not having run. */
-export const RELEASE_GATE_TIMEOUT_MS = 300_000;
+const RELEASE_GATE_TIMEOUT_MS = 300_000;
 
 /**
  * The gate's whole environment, built from nothing: `HOME` (where `gh` keeps its
@@ -55,6 +67,7 @@ export const RELEASE_GATE_TIMEOUT_MS = 300_000;
  * change what it reads or decides.
  *
  * @param env - The caller's environment.
+ * @internal Exported for testing.
  */
 export function releaseGateEnv(
   env: Record<string, string | undefined> = process.env
@@ -75,6 +88,7 @@ export function releaseGateEnv(
  * must be the one that was committed and reviewed.
  *
  * @param root - The checkout that holds the gate (the repository root).
+ * @internal Exported for testing.
  */
 export function uncommittedGateChange(root: string): string {
   return (
@@ -96,7 +110,7 @@ export function uncommittedGateChange(root: string): string {
 }
 
 /** The real gate: `/bin/bash scripts/release-gate.sh <args>`, reading GitHub through `gh`. */
-export const runReleaseGate: ReleaseGateRunner = (args) =>
+const runReleaseGate: ReleaseGateRunner = (args) =>
   execFileSync('/bin/bash', [RELEASE_GATE_SCRIPT, ...args], {
     encoding: 'utf8',
     env: releaseGateEnv(),

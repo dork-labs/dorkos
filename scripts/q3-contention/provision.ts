@@ -117,6 +117,7 @@ async function trustedTempRoot(home: string, repo: string): Promise<string> {
  *   deletion, so a symlink planted at the final component cannot redirect it.
  * @returns The resolved run root, safe to create and later delete.
  * @throws With a loud explanation naming every rule the path broke.
+ * @internal Exported for testing.
  */
 export async function assertSafeRunRoot(
   runRoot: string,

@@ -585,8 +585,8 @@ describe('managed signed event persistence and handoff', () => {
     );
     const [delivered] = (await pullManagedConnectorEvents(db, a.principal, protector, 10, now))
       .events;
-    expect(delivered.content).toEqual({
-      version: 1,
+    expect(delivered.content).toMatchObject({
+      version: 2,
       title: 'New email',
       text: 'subject: Sensitive subject\nbody: Untrusted email text',
     });

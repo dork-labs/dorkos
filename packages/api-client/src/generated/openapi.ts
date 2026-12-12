@@ -2233,48 +2233,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/mesh/agents/{id}/access": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the agents one agent may reach
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Every other registered agent in a namespace this one may reach, by the namespace rules, in registry order, in one list. Another agent reads them without their private fields, except its own.
-         */
-        get: operations["mesh.getAgentsAccess"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/mesh/agents/{id}/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read one agent’s health
-         * @description Whether the agent is active, inactive, stale or unreachable, and when it was last seen. It carries no private fields, so every caller reads the same answer.
-         */
-        get: operations["mesh.getAgentsHealth"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/mesh/agents/{id}/heartbeat": {
         parameters: {
             query?: never;
@@ -2863,28 +2821,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/mesh/agents/paths": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List agent folders
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Every registered agent with the folder it lives in, in one list. Another agent reads them without `projectPath`, except its own.
-         */
-        get: operations["mesh.getAgentsPaths"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/mesh/agents/{id}": {
         parameters: {
             query?: never;
@@ -2892,8 +2828,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get mesh agent */
-        get: operations["mesh.getAgents"];
+        /**
+         * Read one agent
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     One registered agent by its id. Read by another agent, it leaves out persona, conventions, permissions, MCP servers, workspace and folder.
+         */
+        get: operations["mesh.get_agent"];
         put?: never;
         post?: never;
         /**
@@ -6778,6 +6719,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mesh/agents/paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the agents’ folders
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Every registered agent with the folder it lives in, in one list. Another agent reads them without `projectPath`, except its own.
+         */
+        get: operations["mesh.list_agent_paths"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mesh/agents/{id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the agents one agent may reach
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Every other registered agent in a namespace this one may reach, by the namespace rules, in registry order, in one list. Another agent reads them without their private fields, except its own.
+         */
+        get: operations["mesh.list_reachable_agents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mesh/agents/{id}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one agent’s health
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Whether the agent is active, inactive, stale or unreachable, and when it was last seen. It carries no private fields, so every caller reads the same answer.
+         */
+        get: operations["mesh.agent_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mesh/agents/{id}/data": {
         parameters: {
             query?: never;
@@ -8579,10 +8586,30 @@ export interface paths {
         put?: never;
         /**
          * Add an agent template
-         * @description Adds a template of your own to the catalog `GET /api/templates` lists. Its id may not be a built-in template’s or one already added. Any caller the login gate lets in may add one. A request over plain `http` from another device on your network is refused (`not_from_network`).
+         * @description Add a template of your own to the catalog templates.list reads: an id, a name, a description, a source to copy from and a category. Refused when a built-in template or one already added has that id.
          */
         post: operations["templates.create"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an agent template
+         * @description Remove a template a person added to the catalog, by its id. Built-in templates stay.
+         */
+        delete: operations["templates.delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8778,26 +8805,6 @@ export interface paths {
          *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
          */
         patch: operations["config.update"];
-        trace?: never;
-    };
-    "/api/templates/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove an agent template
-         * @description Removes a template you added. Built-in templates stay. Any caller the login gate lets in may remove one. A request over plain `http` from another device on your network is refused (`not_from_network`).
-         */
-        delete: operations["templates.delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/config/mcp/reveal-token": {
@@ -15743,18 +15750,6 @@ export interface components {
             }[];
             tokens: number;
         };
-        AgentHealth: {
-            agentId: string;
-            name: string;
-            status: components["schemas"]["AgentHealthStatus"];
-            lastSeenAt: string | null;
-            lastSeenEvent: string | null;
-            registeredAt: string;
-            runtime: components["schemas"]["AgentRuntime"];
-            capabilities: string[];
-        };
-        /** @enum {string} */
-        AgentHealthStatus: "active" | "inactive" | "stale" | "unreachable";
         HeartbeatRequest: {
             /** @description Defaults to `"heartbeat"`. */
             event?: string;
@@ -19512,6 +19507,11 @@ export interface components {
             /** @default null */
             lastSeenEvent: string | null;
         };
+        /**
+         * @default stale
+         * @enum {string}
+         */
+        AgentHealthStatus: "active" | "inactive" | "stale" | "unreachable";
         CrossNamespaceRule: {
             sourceNamespace: string;
             targetNamespace: string;
@@ -19529,6 +19529,16 @@ export interface components {
             deniedBy: string;
             /** Format: date-time */
             deniedAt: string;
+        };
+        AgentHealth: {
+            agentId: string;
+            name: string;
+            status: components["schemas"]["AgentHealthStatus"];
+            lastSeenAt: string | null;
+            lastSeenEvent: string | null;
+            registeredAt: string;
+            runtime: components["schemas"]["AgentRuntime"];
+            capabilities: string[];
         };
         RegisterAgentRequest: {
             path: string;
@@ -31740,168 +31750,6 @@ export interface operations {
             };
         };
     };
-    "mesh.getAgentsAccess": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The agent’s id. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The agents it may reach */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        agents: {
-                            /** @description ULID assigned at registration (DOR-5604) */
-                            id: string;
-                            /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
-                            localNames?: string[];
-                            name: string;
-                            /**
-                             * @description Human-readable display name. Falls back to name (slug) when absent.
-                             * @example My Cool Agent
-                             */
-                            displayName?: string;
-                            /** @default  */
-                            description: string;
-                            runtime: components["schemas"]["AgentRuntime"];
-                            /** @default [] */
-                            capabilities: string[];
-                            behavior?: components["schemas"]["AgentBehavior"];
-                            namespace?: string;
-                            /** Format: date-time */
-                            registeredAt: string;
-                            registeredBy: string;
-                            /**
-                             * @description System prompt persona text injected into Claude sessions
-                             * @example You are backend-bot, an expert in REST API design...
-                             */
-                            persona?: string;
-                            /**
-                             * @description Whether persona text is injected into system prompt
-                             * @default true
-                             */
-                            personaEnabled: boolean;
-                            traits?: components["schemas"]["Traits"];
-                            conventions?: components["schemas"]["Conventions"];
-                            /**
-                             * @description CSS color override for visual identity (e.g., "#6366f1")
-                             * @example #6366f1
-                             */
-                            color?: string;
-                            /**
-                             * @description Emoji override for visual identity
-                             * @example 🤖
-                             */
-                            icon?: string;
-                            /**
-                             * @description System agents are auto-managed and cannot be deleted
-                             * @default false
-                             */
-                            isSystem: boolean;
-                            /**
-                             * @description Model new sessions for this agent start on, in its own runtime's id space. Absent = inherit the server default.
-                             * @example opus
-                             */
-                            model?: string;
-                            /**
-                             * @description Reasoning effort new sessions for this agent start at. Absent = inherit the server default.
-                             * @example high
-                             * @enum {string}
-                             */
-                            effort?: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh";
-                            /**
-                             * @description Claude Code account new sessions for this agent run and bill on, as a registry id (runtimes.claudeCode.accounts[].id). Absent = inherit the server default. Operator-only: agents cannot set this on themselves or on each other.
-                             * @example acme-corp
-                             */
-                            account?: string;
-                            permissions?: components["schemas"]["AgentPermissions"];
-                            /** @default [] */
-                            mcpServers: components["schemas"]["ManagedMcpServer"][];
-                            /**
-                             * @description Where this agent works. Absent, or unreadable, means its own folder. 'managed' gives it a private checkout of a repository; 'none' means it uses whatever folder the session is opened in.
-                             * @example {
-                             *       "mode": "home"
-                             *     }
-                             */
-                            workspace?: {
-                                /** @enum {string} */
-                                mode: "home" | "managed" | "none";
-                                /** @description Repository or directory the checkout is made from ('managed' only). */
-                                source?: string;
-                                /** @enum {string} */
-                                provider?: "worktree" | "clone";
-                            };
-                            /**
-                             * @description Account id this agent reports to: a mesh agent id, or a person’s account id. Absent or null = whoever created it, then the owner.
-                             * @example 01HZY8Q0V6S3W1A2B3C4D5E6F7
-                             */
-                            reportsTo?: string;
-                            /**
-                             * @description Set true when this agent reads mail, web pages or another app’s text. Every turn it runs is then treated as having read outside words. Only a person can set it back to false.
-                             * @example true
-                             */
-                            readsOutsideText?: boolean;
-                            /**
-                             * @description Account that created this agent (a person’s account id, or the creating agent’s mesh id). Written once at creation; null when unknown.
-                             * @example install:9f1c2d3e
-                             */
-                            createdBy?: string;
-                        }[];
-                    };
-                };
-            };
-            /** @description `not_found`: no agent with that id */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "mesh.getAgentsHealth": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The agent’s id. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The agent’s health */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentHealth"];
-                };
-            };
-            /** @description `not_found`: no agent with that id */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "mesh.createAgentsHeartbeat": {
         parameters: {
             query?: never;
@@ -34303,36 +34151,187 @@ export interface operations {
             500: components["responses"]["InternalErrorProblem"];
         };
     };
-    "mesh.getAgentsPaths": {
+    "mesh.get_agent": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description The Mesh id of the agent. */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Every agent, with its folder */
+            /** @description Read one agent result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        agents: {
-                            id: string;
-                            name: string;
-                            displayName?: string;
-                            projectPath?: string;
-                            icon?: string;
-                            color?: string;
-                            /** @description The runtime its turns run on, when its folder is bound to one. */
-                            effectiveRuntimeId?: string;
-                        }[];
+                        /** @description ULID assigned at registration (DOR-5604) */
+                        id: string;
+                        /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
+                        localNames?: string[];
+                        name: string;
+                        /**
+                         * @description Human-readable display name. Falls back to name (slug) when absent.
+                         * @example My Cool Agent
+                         */
+                        displayName?: string;
+                        /** @default  */
+                        description: string;
+                        runtime: components["schemas"]["AgentRuntime"];
+                        /** @default [] */
+                        capabilities: string[];
+                        behavior?: components["schemas"]["AgentBehavior"];
+                        namespace?: string;
+                        /** Format: date-time */
+                        registeredAt: string;
+                        registeredBy: string;
+                        /**
+                         * @description System prompt persona text injected into Claude sessions
+                         * @example You are backend-bot, an expert in REST API design...
+                         */
+                        persona?: string;
+                        /**
+                         * @description Whether persona text is injected into system prompt
+                         * @default true
+                         */
+                        personaEnabled: boolean;
+                        traits?: components["schemas"]["Traits"];
+                        conventions?: components["schemas"]["Conventions"];
+                        /**
+                         * @description CSS color override for visual identity (e.g., "#6366f1")
+                         * @example #6366f1
+                         */
+                        color?: string;
+                        /**
+                         * @description Emoji override for visual identity
+                         * @example 🤖
+                         */
+                        icon?: string;
+                        /**
+                         * @description System agents are auto-managed and cannot be deleted
+                         * @default false
+                         */
+                        isSystem: boolean;
+                        /**
+                         * @description Model new sessions for this agent start on, in its own runtime's id space. Absent = inherit the server default.
+                         * @example opus
+                         */
+                        model?: string;
+                        /**
+                         * @description Reasoning effort new sessions for this agent start at. Absent = inherit the server default.
+                         * @example high
+                         * @enum {string}
+                         */
+                        effort?: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh";
+                        /**
+                         * @description Claude Code account new sessions for this agent run and bill on, as a registry id (runtimes.claudeCode.accounts[].id). Absent = inherit the server default. Operator-only: agents cannot set this on themselves or on each other.
+                         * @example acme-corp
+                         */
+                        account?: string;
+                        permissions?: components["schemas"]["AgentPermissions"];
+                        /** @default [] */
+                        mcpServers: components["schemas"]["ManagedMcpServer"][];
+                        /**
+                         * @description Where this agent works. Absent, or unreadable, means its own folder. 'managed' gives it a private checkout of a repository; 'none' means it uses whatever folder the session is opened in.
+                         * @example {
+                         *       "mode": "home"
+                         *     }
+                         */
+                        workspace?: {
+                            /** @enum {string} */
+                            mode: "home" | "managed" | "none";
+                            /** @description Repository or directory the checkout is made from ('managed' only). */
+                            source?: string;
+                            /** @enum {string} */
+                            provider?: "worktree" | "clone";
+                        };
+                        /**
+                         * @description Account id this agent reports to: a mesh agent id, or a person’s account id. Absent or null = whoever created it, then the owner.
+                         * @example 01HZY8Q0V6S3W1A2B3C4D5E6F7
+                         */
+                        reportsTo?: string;
+                        /**
+                         * @description Set true when this agent reads mail, web pages or another app’s text. Every turn it runs is then treated as having read outside words. Only a person can set it back to false.
+                         * @example true
+                         */
+                        readsOutsideText?: boolean;
+                        /**
+                         * @description Account that created this agent (a person’s account id, or the creating agent’s mesh id). Written once at creation; null when unknown.
+                         * @example install:9f1c2d3e
+                         */
+                        createdBy?: string;
                     };
                 };
             };
-            /** @description `internal_error`: the registry could not be read */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -34341,30 +34340,17 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-        };
-    };
-    "mesh.getAgents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Agent details; another agent reads them without its private fields */
-            200: {
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgentManifest"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Validation error */
-            400: {
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -64744,6 +64730,451 @@ export interface operations {
             };
         };
     };
+    "mesh.list_agent_paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the agents’ folders result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        agents: {
+                            id: string;
+                            name: string;
+                            displayName?: string;
+                            projectPath?: string;
+                            icon?: string;
+                            color?: string;
+                            /** @description The runtime its turns run on, when its folder is bound to one. */
+                            effectiveRuntimeId?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "mesh.list_reachable_agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The Mesh id of the agent. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the agents one agent may reach result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        agents: {
+                            /** @description ULID assigned at registration (DOR-5604) */
+                            id: string;
+                            /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
+                            localNames?: string[];
+                            name: string;
+                            /**
+                             * @description Human-readable display name. Falls back to name (slug) when absent.
+                             * @example My Cool Agent
+                             */
+                            displayName?: string;
+                            /** @default  */
+                            description: string;
+                            runtime: components["schemas"]["AgentRuntime"];
+                            /** @default [] */
+                            capabilities: string[];
+                            behavior?: components["schemas"]["AgentBehavior"];
+                            namespace?: string;
+                            /** Format: date-time */
+                            registeredAt: string;
+                            registeredBy: string;
+                            /**
+                             * @description System prompt persona text injected into Claude sessions
+                             * @example You are backend-bot, an expert in REST API design...
+                             */
+                            persona?: string;
+                            /**
+                             * @description Whether persona text is injected into system prompt
+                             * @default true
+                             */
+                            personaEnabled: boolean;
+                            traits?: components["schemas"]["Traits"];
+                            conventions?: components["schemas"]["Conventions"];
+                            /**
+                             * @description CSS color override for visual identity (e.g., "#6366f1")
+                             * @example #6366f1
+                             */
+                            color?: string;
+                            /**
+                             * @description Emoji override for visual identity
+                             * @example 🤖
+                             */
+                            icon?: string;
+                            /**
+                             * @description System agents are auto-managed and cannot be deleted
+                             * @default false
+                             */
+                            isSystem: boolean;
+                            /**
+                             * @description Model new sessions for this agent start on, in its own runtime's id space. Absent = inherit the server default.
+                             * @example opus
+                             */
+                            model?: string;
+                            /**
+                             * @description Reasoning effort new sessions for this agent start at. Absent = inherit the server default.
+                             * @example high
+                             * @enum {string}
+                             */
+                            effort?: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh";
+                            /**
+                             * @description Claude Code account new sessions for this agent run and bill on, as a registry id (runtimes.claudeCode.accounts[].id). Absent = inherit the server default. Operator-only: agents cannot set this on themselves or on each other.
+                             * @example acme-corp
+                             */
+                            account?: string;
+                            permissions?: components["schemas"]["AgentPermissions"];
+                            /** @default [] */
+                            mcpServers: components["schemas"]["ManagedMcpServer"][];
+                            /**
+                             * @description Where this agent works. Absent, or unreadable, means its own folder. 'managed' gives it a private checkout of a repository; 'none' means it uses whatever folder the session is opened in.
+                             * @example {
+                             *       "mode": "home"
+                             *     }
+                             */
+                            workspace?: {
+                                /** @enum {string} */
+                                mode: "home" | "managed" | "none";
+                                /** @description Repository or directory the checkout is made from ('managed' only). */
+                                source?: string;
+                                /** @enum {string} */
+                                provider?: "worktree" | "clone";
+                            };
+                            /**
+                             * @description Account id this agent reports to: a mesh agent id, or a person’s account id. Absent or null = whoever created it, then the owner.
+                             * @example 01HZY8Q0V6S3W1A2B3C4D5E6F7
+                             */
+                            reportsTo?: string;
+                            /**
+                             * @description Set true when this agent reads mail, web pages or another app’s text. Every turn it runs is then treated as having read outside words. Only a person can set it back to false.
+                             * @example true
+                             */
+                            readsOutsideText?: boolean;
+                            /**
+                             * @description Account that created this agent (a person’s account id, or the creating agent’s mesh id). Written once at creation; null when unknown.
+                             * @example install:9f1c2d3e
+                             */
+                            createdBy?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "mesh.agent_health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The Mesh id of the agent. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read one agent’s health result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentHealth"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "mesh.delete_agent_data": {
         parameters: {
             query?: never;
@@ -76244,7 +76675,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": {
                     id: string;
@@ -76259,7 +76690,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The template as saved */
+            /** @description Add an agent template result */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -76279,18 +76710,34 @@ export interface operations {
                     };
                 };
             };
-            400: components["responses"]["ValidationProblem"];
-            /** @description Login is on and the request carries no sign-in or key (the login gate’s body); or the app at this computer has no sign-in yet and must confirm it’s you first (`person_session_required`, a problem document) */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuthRequired"];
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description From another device on your network over plain `http` (`not_from_network`) */
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -76299,7 +76746,23 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description A built-in or added template already has that id (`conflict`) */
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description A built-in or added template already has that id (`conflict`).
+             *
+             *     Says (each `{field}` is that request field, cut to 64 characters):
+             *
+             *     - `conflict` (`TEMPLATE_ID_BUILTIN`): “A built-in template is called '{id}'. Pick another id.”
+             *     - `conflict` (`TEMPLATE_ID_TAKEN`): “A template called '{id}' already exists. Pick another id.”
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -76308,8 +76771,175 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The template could not be saved (`internal_error`) */
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The template could not be saved (`internal_error`).
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`TEMPLATE_SAVE_FAILED`): “Couldn’t save the template. Try again.”
+             */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "templates.delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The template’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Remove an agent template result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The removed template’s id. */
+                        deleted: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description A built-in template (`forbidden`).
+             *
+             *     Says:
+             *
+             *     - `forbidden` (`TEMPLATE_BUILTIN`): “Built-in templates can’t be deleted.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No template you added has that id (`not_found`).
+             *
+             *     Says (each `{field}` is that request field, cut to 64 characters):
+             *
+             *     - `not_found` (`TEMPLATE_NOT_FOUND`): “No template is called '{id}'.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The template could not be removed (`internal_error`).
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`TEMPLATE_DELETE_FAILED`): “Couldn’t delete the template. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -77605,69 +78235,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "templates.delete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The template’s id. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Removed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description The removed template’s id. */
-                        deleted: string;
-                    };
-                };
-            };
-            /** @description Login is on and the request carries no sign-in or key (the login gate’s body); or the app at this computer has no sign-in yet and must confirm it’s you first (`person_session_required`, a problem document) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthRequired"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description A built-in template (`forbidden`), or from another device on your network over plain `http` (`not_from_network`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No template you added has that id (`not_found`) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The template could not be removed (`internal_error`) */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

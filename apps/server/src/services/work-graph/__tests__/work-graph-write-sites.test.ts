@@ -27,7 +27,7 @@ import { StartWorkService } from '../../extensions/start-work.js';
 import {
   onSessionStartRecorded,
   SessionStartedByStore,
-} from '../../session/origin/session-started-by-store.js';
+} from '../../conversations/chat-origin/session-started-by-store.js';
 import { onDurableSessionRekey } from '../../session/turn-identity/durable-rekey.js';
 import { followChatRekey } from '../../session/turn-identity/follow-chat-rekey.js';
 import {

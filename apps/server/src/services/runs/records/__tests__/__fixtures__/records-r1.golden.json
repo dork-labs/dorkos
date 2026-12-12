@@ -78,6 +78,53 @@
       }
     ]
   },
+  "an Activity line (Codex secret file), by DorkOS": {
+    "activity": [
+      {
+        "actorType": "system",
+        "actorId": null,
+        "actorLabel": "DorkOS",
+        "category": "system",
+        "eventType": "codex_secret_file.appeared",
+        "resourceType": "file",
+        "resourceId": "/projects/demo/.env.local",
+        "resourceLabel": null,
+        "summary": "A secret file appeared after the last Codex turn started: /projects/demo/.env.local. It's protected now.",
+        "linkPath": null,
+        "metadata": "{\"sessionId\":\"chat-demo-1\",\"files\":[\"/projects/demo/.env.local\"]}",
+        "createdAt": "2026-12-11T12:00:00.000Z"
+      }
+    ],
+    "audit": [
+      {
+        "spaceId": null,
+        "actorId": "system",
+        "actorKind": "system",
+        "actorName": "DorkOS",
+        "actorProgramId": null,
+        "onBehalfOf": null,
+        "credential": null,
+        "source": "{\"sessionId\":\"chat-demo-1\",\"surface\":\"system\"}",
+        "sessionId": "chat-demo-1",
+        "action": "codex_secret_file.appeared",
+        "operation": "modify",
+        "targetType": "file",
+        "targetId": "/projects/demo/.env.local",
+        "targetName": null,
+        "containerId": null,
+        "outcome": "ok",
+        "error": null,
+        "change": null,
+        "reason": null,
+        "links": "{\"activityId\":\"<activity id>\"}",
+        "summary": "A secret file appeared after the last Codex turn started: /projects/demo/.env.local. It's protected now.",
+        "visibility": "space",
+        "participants": null,
+        "member": null,
+        "approver": null
+      }
+    ]
+  },
   "a Full-autonomy action": {
     "activity": [
       {

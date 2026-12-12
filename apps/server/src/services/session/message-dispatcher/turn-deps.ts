@@ -8,6 +8,7 @@ import { holdRunStopper, runEventTeller } from '../turn-port/run-events.js';
 import { meterRunUsage, noteHolds, type RunUsageMeter } from '../turn-port/usage/run-usage.js';
 import type { StreamEnd } from '../turn-port/usage/turn-usage-fold.js';
 import { reportBackgroundWork } from '../turn-port/background-work.js';
+import { holdLiveRun } from '../turn-port/live-runs.js';
 import { rekeyProjector } from '../session-state-projector.js';
 import type { TriggerTurnDeps } from '../trigger-turn.js';
 import {
@@ -141,7 +142,8 @@ async function* metered(
  * The port for one launch's turn (spec `turns-survive-restarts` §3.1): its
  * usage is metered (DOR-5015); a turn-port run's watchers hear every event
  * the runtime sends, and the run's turn can be stopped by its id while it
- * does (`turn-port/run-events.ts`); a scheduled task's turn carries its own
+ * does (`turn-port/run-events.ts`); its chat's in-process tool calls name the
+ * run while it runs (`turn-port/live-runs.ts`); a scheduled task's turn carries its own
  * level and rules, and a relay delivery's its own level.
  *
  * @param deps - The port {@link turnDeps} built.
@@ -190,7 +192,10 @@ export function withRunTurn(
         return deps.interruptQuery(sid);
       });
       return (async function* () {
+        // While the turn runs, its chat's in-process tool calls name this run (C11-2b).
+        let notLive: (() => void) | undefined;
         try {
+          notLive = holdLiveRun(sid, run);
           yield* metered(
             meter,
             tapEachEvent(sent, (event) => {
@@ -201,6 +206,7 @@ export function withRunTurn(
             })
           );
         } finally {
+          notLive?.();
           letGo();
           forget();
         }

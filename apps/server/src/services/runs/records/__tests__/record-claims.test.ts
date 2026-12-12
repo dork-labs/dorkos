@@ -4,6 +4,9 @@
  * record names only its own run or chat and that chat's agent, a record with
  * neither is the computer's, anything unknown refuses, and a mark only adds.
  */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -251,16 +254,61 @@ describe('a required re-key that is refused throws, so the re-key rolls back', (
     expect(() => write(record)).toThrow(/does not parse/);
   });
 
-  it('throws for a chat not on this computer', () => {
+  it('refuses a re-key that names an agent: it is the runtime’s own rename', () => {
     const record: ComputerRecord = {
       kind: 'chat_rekeyed',
       actor: agent(),
       at: AT,
       fromChatId: fresh(),
       toChatId: fresh(),
+      required: false,
+    };
+    expect(write(record)).toBe(false);
+  });
+
+  it('throws when no port moves its rows; both ids are the port’s to decide (M3)', () => {
+    const record: ComputerRecord = {
+      kind: 'chat_rekeyed',
+      actor: runtime,
+      at: AT,
+      fromChatId: fresh(),
+      toChatId: fresh(),
       required: true,
     };
-    expect(() => write(record)).toThrow(/required re-key/);
+    expect(() => write(record)).toThrow(RecordWriterNotReadyError);
+  });
+});
+
+describe('the local source has one minter (S-B)', () => {
+  const src = path.resolve(fileURLToPath(import.meta.url), '../../../../..');
+  const fromModule = path.join(src, 'services/runs/records/from');
+  /** Every module specifier a file imports or re-exports, static or dynamic. */
+  const specifiers = (text: string) =>
+    [...text.matchAll(/\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/gu)].map((match) => match[1]!);
+
+  it('only the record writers and the in-process sink import the source module', () => {
+    const importers = fs
+      .readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.[cm]?[jt]sx?$/u.test(file) && !/(^|\/)__tests__\//u.test(file))
+      .filter((file) =>
+        specifiers(fs.readFileSync(path.join(src, file), 'utf8')).some(
+          (spec) =>
+            spec.startsWith('.') &&
+            path.resolve(path.dirname(path.join(src, file)), spec).replace(/\.[jt]s$/u, '') ===
+              fromModule
+        )
+      )
+      .sort();
+    expect(importers).toEqual(['services/runs/records/index.ts', 'services/runs/run-bindings.ts']);
+  });
+
+  it('the record writers neither take the minter nor pass it on', () => {
+    const index = fs.readFileSync(path.join(src, 'services/runs/records/index.ts'), 'utf8');
+    const fromStatements = [...index.matchAll(/^(?:import|export)[^;]*from '\.\/from\.js';/gmu)];
+    expect(fromStatements.length).toBeGreaterThan(0);
+    for (const [statement] of fromStatements) {
+      expect(statement).not.toMatch(/mintLocalRecordFrom|\*/u);
+    }
   });
 });
 
@@ -298,5 +346,101 @@ describe('a mark record only adds (M5)', () => {
     };
     expect(write(carry)).toBe(true);
     expect(marksOf(marked, undefined).outsider).toBe(true);
+  });
+});
+
+describe('a re-key names no agent, whatever else it carries (Security S-1, C13-3)', () => {
+  it('refuses a re-key carrying a live run’s own agent and run id', () => {
+    const chat = fresh();
+    const run = runOf(chat);
+    const rekey: ComputerRecord = {
+      kind: 'chat_rekeyed',
+      actor: agent(),
+      at: AT,
+      runId: run.id,
+      fromChatId: chat,
+      toChatId: fresh(),
+      required: false,
+    };
+    expect(write(rekey)).toBe(false);
+  });
+});
+
+describe('a notice about an agentless chat, from its runtime (C11 K5, C13-3)', () => {
+  const reset = (chatId: string, actor: ComputerRecord['actor'] = runtime): ComputerRecord => ({
+    kind: 'notice',
+    actor,
+    at: AT,
+    chatId,
+    notice: {
+      notificationKind: 'account.reset',
+      accountId: 'default',
+      resetsAt: null,
+      resetConfirmedAt: '2026-12-11T12:00:00.000Z',
+      pausedCount: 1,
+    },
+  });
+  /** A chat whose every run names no agent, on Codex. */
+  const agentless = () => {
+    const chat = fresh();
+    db.update(turnRuns)
+      .set({ agentId: null })
+      .where(eq(turnRuns.id, runOf(chat, 'ended').id))
+      .run();
+    return chat;
+  };
+
+  it('is written when no run of the chat has an agent and the runtime is the chat’s', () => {
+    expect(write(reset(agentless()))).toBe(true);
+  });
+
+  it('refuses another runtime, a chat with an agent, and a chat placed elsewhere', () => {
+    expect(write(reset(agentless(), { kind: 'runtime', runtime: 'claude-code' }))).toBe(false);
+    const withAgent = fresh();
+    runOf(withAgent, 'ended');
+    expect(write(reset(withAgent))).toBe(false);
+    expect(write(reset(fresh()))).toBe(false);
+  });
+
+  it('refuses when the chat, its placement or its run cannot be read', () => {
+    const chat = agentless();
+    const runs = vi.spyOn(store, 'listForChat').mockImplementation(() => {
+      throw new Error('the run record is unreadable');
+    });
+    expect(write(reset(chat))).toBe(false);
+    runs.mockRestore();
+    const live = runOf(fresh());
+    vi.spyOn(store, 'get').mockImplementation(() => {
+      throw new Error('the run is unreadable');
+    });
+    expect(write({ ...beat(live.sessionId), runId: live.id })).toBe(false);
+  });
+});
+
+describe('the folder-rules notice on a launch’s starting run (C13-3)', () => {
+  const rules = (runId: string, chatId: string, agentId = AGENT): ComputerRecord => ({
+    kind: 'notice',
+    actor: agent(agentId),
+    at: AT,
+    runId,
+    chatId,
+    notice: { notificationKind: 'agent.folder_rules_too_long', agentId, hash: 'ab12' },
+  });
+
+  it('is written on this computer’s starting run when the row’s agent is the actor', () => {
+    const chat = fresh();
+    expect(write(rules(runOf(chat, 'starting').id, chat))).toBe(true);
+  });
+
+  it('refuses another computer’s starting run, another agent, a finished run, and other kinds', () => {
+    const on = (status: RunStatus, agentId = AGENT, epoch = EPOCH) => {
+      const chat = fresh();
+      return rules(runOf(chat, status, agentId, epoch).id, chat);
+    };
+    expect(write(on('starting', AGENT, OTHER_EPOCH))).toBe(false);
+    expect(write(on('starting', OTHER_AGENT))).toBe(false);
+    expect(write(on('ended'))).toBe(false);
+    const chat = fresh();
+    expect(write({ ...beat(chat), runId: runOf(chat, 'starting').id })).toBe(false);
   });
 });

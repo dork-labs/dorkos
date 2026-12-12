@@ -6,11 +6,11 @@ import { Button } from '@/layers/shared/ui';
 import { WRAPPING_ACTION_CLASS } from '../lib/wrapping-action';
 
 /** The words a whole-server pick carries, so a test can pin them. */
-export const EVERY_TOOL_LINE = (server: string) =>
+const EVERY_TOOL_LINE = (server: string) =>
   `Every tool from ${server}, including ones it adds later`;
 
 /** The confirm button once the whole server is picked; the radio names the server. */
-export const EVERY_TOOL_BUTTON = 'Always allow every tool';
+const EVERY_TOOL_BUTTON = 'Always allow every tool';
 
 interface AlwaysAllowChoiceProps {
   /** The tool on the card, as a person reads it. */

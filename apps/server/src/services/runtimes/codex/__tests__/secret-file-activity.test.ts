@@ -3,51 +3,75 @@
  *
  * DOR-4358: a secret file that appears between two renders of one chat's
  * macOS profile was readable for the rest of that turn, so the next render
- * writes one Activity line naming it (the path, never what it holds). Made-up
- * files only.
+ * reports one `activity` record naming it (the path, never what it holds).
+ * The row it writes is proven in `runs/records/__tests__/records-r1.test.ts`.
+ * Made-up files only.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ComputerRecordSchema } from '@dorkos/shared/computer-records';
 import {
-  forgetSecretFileRenders,
-  noteRenderedSecrets,
-  setSecretFileActivity,
-  type SecretFileActivityEntry,
-} from '../policy/secret-file-activity.js';
+  requireRecordSink,
+  setTurnFactsSink,
+  type TurnFactsSink,
+} from '../../../session/turn-port/facts.js';
+import { forgetSecretFileRenders, noteRenderedSecrets } from '../policy/secret-file-activity.js';
 import { resetBackgroundScans, settleBackgroundScans } from '../policy/expand-deep-globs.js';
 import { codexVendoredRg } from '../policy/hidden-folder-scans.js';
 import { codexProtectedConfig } from '../policy/protected-profile.js';
+import {
+  captureActivityRecords,
+  stopCapturingRecords,
+  type ReportedActivity,
+} from '../../../session/turn-port/__tests__/record-capture.js';
 
-let lines: SecretFileActivityEntry[];
+let lines: ReportedActivity[];
 
 beforeEach(() => {
   lines = [];
   forgetSecretFileRenders();
-  setSecretFileActivity((entry) => lines.push(entry));
+  captureActivityRecords(lines);
 });
-afterEach(() => setSecretFileActivity(undefined));
+afterEach(() => stopCapturingRecords());
 
 const exact = (byBase: Record<string, string[]>) =>
   new Map(Object.entries(byBase).map(([base, keys]) => [base, new Set(keys)]));
 
 describe('noteRenderedSecrets (DOR-4358)', () => {
+  it('is a declared activity producer: a boot whose sink does not take activity fails, naming it', () => {
+    setTurnFactsSink({
+      report: () => undefined,
+      dispatcher: {} as TurnFactsSink['dispatcher'],
+      record: () => undefined,
+    });
+    expect(() => requireRecordSink()).toThrow(
+      'codex-secret-files reports activity; no sink takes it'
+    );
+  });
+
   it('only remembers a chat’s first render', () => {
     expect(noteRenderedSecrets('chat', exact({ '/w': ['/w/.env'] }))).toEqual([]);
     expect(lines).toEqual([]);
   });
 
-  it('writes one line with the path when a file appears, and none when nothing does', () => {
+  it('reports one line with the path when a file appears, and none when nothing does', () => {
     noteRenderedSecrets('chat', exact({ '/w': ['/w/.env'] }));
     noteRenderedSecrets('chat', exact({ '/w': ['/w/.env', '/w/app/.env.local'] }));
     expect(lines).toEqual([
       {
-        sessionId: 'chat',
-        file: '/w/app/.env.local',
-        files: ['/w/app/.env.local'],
+        kind: 'activity',
+        actor: { kind: 'runtime', runtime: 'codex' },
+        at: expect.any(Number),
+        by: 'dorkos',
+        category: 'system',
+        eventType: 'codex_secret_file.appeared',
+        resourceType: 'file',
+        resourceId: '/w/app/.env.local',
         summary:
           "A secret file appeared after the last Codex turn started: /w/app/.env.local. It's protected now.",
+        metadata: { sessionId: 'chat', files: ['/w/app/.env.local'] },
       },
     ]);
     noteRenderedSecrets('chat', exact({ '/w': ['/w/.env', '/w/app/.env.local'] }));
@@ -67,6 +91,32 @@ describe('noteRenderedSecrets (DOR-4358)', () => {
       noteRenderedSecrets('chat', exact({ '/home': ['/home/w/.env'], '/home/w': ['/home/w/.env'] }))
     ).toEqual(['/home/w/.env']);
     expect(lines).toHaveLength(1);
+  });
+
+  it('lists only the first paths that fit, so twenty long paths still make a record that parses', () => {
+    const long = Array.from(
+      { length: 20 },
+      (_, i) => `/w/${String(i).padStart(2, '0')}${'x'.repeat(300)}/.env`
+    );
+    noteRenderedSecrets('chat', exact({ '/w': [] }));
+    noteRenderedSecrets('chat', exact({ '/w': long }));
+    expect(lines).toHaveLength(1);
+    const files = lines[0]!.metadata?.files as string[];
+    expect(files.length).toBeLessThan(20);
+    expect(files).toEqual(long.slice(0, files.length));
+    expect(ComputerRecordSchema.safeParse(lines[0]).success).toBe(true);
+  });
+
+  it('never fails the render when the record cannot be written', () => {
+    setTurnFactsSink({
+      report: () => undefined,
+      dispatcher: {} as TurnFactsSink['dispatcher'],
+      record: () => {
+        throw new Error('made-up writer failure');
+      },
+    });
+    noteRenderedSecrets('chat', exact({ '/w': [] }));
+    expect(noteRenderedSecrets('chat', exact({ '/w': ['/w/.env'] }))).toEqual(['/w/.env']);
   });
 });
 
@@ -104,7 +154,9 @@ describe.skipIf(!codexVendoredRg())('a render of the macOS profile (DOR-4358)', 
     fs.writeFileSync(path.join(project, '.env'), 'made-up');
     await render();
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatchObject({ sessionId: 'chat-1', files: [`${project}/.env`] });
+    expect(lines[0]).toMatchObject({
+      metadata: { sessionId: 'chat-1', files: [`${project}/.env`] },
+    });
     expect(JSON.stringify(lines[0])).not.toContain('made-up');
   });
 });

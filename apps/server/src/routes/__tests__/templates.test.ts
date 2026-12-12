@@ -23,7 +23,6 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { TemplateEntry } from '@dorkos/shared/template-catalog';
-import { createTemplateRoutes } from '../templates.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { templatesDomain } from '../../services/core/agent-templates/template-catalog.js';
@@ -34,13 +33,12 @@ const fixtureServer = fixtureTarget.server;
 let DORK_HOME: string;
 
 /**
- * The read is the capability `templates.list`, served by the mount from the
- * same data directory the hand routes write.
+ * The read and both writes are the capabilities `templates.list`,
+ * `templates.create` and `templates.delete`, served by the mount.
  */
 function createApp(): RequestListener {
   return honoGroupListener([
     capabilityGroup(templatesDomain, { templateDeps: { dorkHome: DORK_HOME } }),
-    { path: '/api/templates', routes: createTemplateRoutes(DORK_HOME) },
   ]);
 }
 
@@ -177,7 +175,7 @@ describe('Template Routes', () => {
 
       expect(res.status).toBe(409);
       expect(res.body.code).toBe('conflict');
-      expect(res.body.detail).toMatch(/built-in/i);
+      expect(res.body.detail).toBe("A built-in template is called 'nextjs'. Pick another id.");
     });
 
     it('returns 409 on ID conflict with existing user template', async () => {
@@ -194,7 +192,7 @@ describe('Template Routes', () => {
       expect(res.status).toBe(409);
       expect(res.headers['content-type']).toContain('application/problem+json');
       expect(res.body).toMatchObject({ code: 'conflict' });
-      expect(res.body.detail).toContain('already exists');
+      expect(res.body.detail).toBe("A template called 'existing' already exists. Pick another id.");
     });
 
     it('applies default values for optional fields', async () => {
@@ -283,7 +281,7 @@ describe('Template Routes', () => {
 
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('forbidden');
-      expect(res.body.detail).toMatch(/built-in/i);
+      expect(res.body.detail).toBe('Built-in templates can’t be deleted.');
     });
 
     it('returns 404 for non-existent template', async () => {
@@ -291,7 +289,7 @@ describe('Template Routes', () => {
 
       expect(res.status).toBe(404);
       expect(res.body).toMatchObject({ code: 'not_found' });
-      expect(res.body.detail).toContain('No template is called');
+      expect(res.body.detail).toBe("No template is called 'does-not-exist'.");
     });
   });
 });

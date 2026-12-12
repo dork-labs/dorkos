@@ -1,0 +1,7 @@
+{
+  "$comment": "In-session DorkOS tool calls that skip the tools port (scripts/in-session-direct/check-in-session-direct.ts, spec computer-side-starts-alone §5.1, C11-2b). Each number is how many `directInSessionCall` sites name that reason. It may only fall. Run `pnpm check:in-session-direct -- --update` after removing some; never raise a number by hand.",
+  "reasons": {
+    "no-live-run": 1,
+    "no-registered-agent": 1
+  }
+}

@@ -28,6 +28,7 @@ import path from 'node:path';
  * `crates/turborepo-run-summary/src/execution.rs` at that tag. A test holds it to the
  * turbo version in package.json, so a turbo upgrade fails until someone re-reads that
  * file and moves this along with it.
+ * @internal Exported for testing.
  */
 export const TURBO_SUMMARY_READ_AGAINST = '2.10.13';
 

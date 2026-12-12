@@ -15,7 +15,7 @@ import { PLACES_GROUP_VISIBLE, placesReaskLine, reaskKeyOf } from '../lib/places
 import type { PlacesGroupRow } from '../model/use-places-reask-group';
 
 /** Props for {@link PlacesReaskCard}. */
-export interface PlacesReaskCardProps {
+interface PlacesReaskCardProps {
   /** The card's rows, answered ones included. */
   rows: readonly PlacesGroupRow[];
   /** Allow one app: the same person-only approval its own card makes. */

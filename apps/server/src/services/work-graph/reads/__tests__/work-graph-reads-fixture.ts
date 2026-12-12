@@ -36,7 +36,7 @@ import { createCapabilityMcpClient } from '../../../runtimes/claude-code/mcp-too
 import { AccountIds } from '../../../record/audit/account-ids.js';
 import { resetSessionVisibility } from '../../../record/audit/session-visibility.js';
 import { wireSessionVisibility } from '../../../record/audit/wire-session-visibility.js';
-import { setSessionStartedByStore } from '../../../session/origin/session-started-by-store.js';
+import { setSessionStartedByStore } from '../../../conversations/chat-origin/session-started-by-store.js';
 import { getWorkLinkStore, isSpanRelation, type WorkLinkRelation } from '../../index.js';
 import { stores, useLineageStores } from '../../__tests__/lineage-fixture.js';
 import { workGraphReadDomain } from '../../../core/self-description/dorkos-registry.js';

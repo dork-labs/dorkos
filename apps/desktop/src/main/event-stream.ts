@@ -137,7 +137,7 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let retryDelayMs = RECONNECT_BASE_MS;
 
 /** At most one "still failing" line per this long, however fast the retries come. */
-export const OUTAGE_LOG_INTERVAL_MS = 30_000;
+const OUTAGE_LOG_INTERVAL_MS = 30_000;
 
 /**
  * The log of one outage: every failed attempt counted, at most one line per
@@ -148,7 +148,7 @@ export const OUTAGE_LOG_INTERVAL_MS = 30_000;
  * is how the DOR-4294 outage stayed invisible. A line every thirty seconds with
  * a running count keeps a dead loop visible without a line per retry.
  */
-export class OutageLog {
+class OutageLog {
   private failures = 0;
   private lastLoggedAt: number | null = null;
 

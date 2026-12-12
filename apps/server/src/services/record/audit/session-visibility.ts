@@ -28,7 +28,7 @@
  * @module services/record/audit/session-visibility
  */
 import type { ResolveTaskOrigins } from '../../session/origin/task-origin-overlay.js';
-import type { ResolveStartedBy } from '../../session/origin/started-by-origin-overlay.js';
+import type { ResolveStartedBy } from '@dorkos/shared/chat-origin';
 import { sessionVisibilityForOrigin } from '../../session/origin/turn-origin.js';
 import type { TurnOrigin } from '../../session/origin/turn-origin.js';
 import { chunked, SQL_IN_CHUNK } from '@dorkos/db';
@@ -78,6 +78,7 @@ const KNOWN_KINDS: Record<TurnOrigin['kind'], true> = {
   'account-handoff': true,
   'account-resume': true,
   resume: true,
+  'watcher-wake': true,
   'test-harness': true,
 };
 
