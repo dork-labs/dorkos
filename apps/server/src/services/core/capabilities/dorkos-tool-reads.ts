@@ -29,6 +29,7 @@ import { PERSONAL_MARKETPLACE_NAME } from '../../marketplace-mcp/personal-market
 import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
+import { MESH_READS } from './declarations/mesh-reads.js';
 import { PAGE_READS } from './declarations/page-reads.js';
 import { anySecuritySummary } from './declarations/security-summary-reads.js';
 
@@ -252,9 +253,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
     (returned as { outcome?: unknown } | null)?.outcome === 'fetch-failed',
   mesh_list: anyFromPackage('agents'),
   mesh_inspect: anyFromPackage('agent'),
-  // The registry's doors on `/api/mesh/*` (DOR-4978): an agent a package brought marks, as
-  // `mesh_list` does.
-  'mesh.list_agents': anyFromPackage('agents'),
   list_extensions: anyFromPackage('extensions'),
   // The mini app lists on `/api/extensions` (DOR-4978): one a plugin brought marks, as
   // `list_extensions` does, and every waiting set is a plugin's.
@@ -314,6 +312,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The owner's connector doors: agents are refused every one (`declarations/connector-door-reads.ts`).
   ...CONNECTOR_OWNER_DOOR_READS,
   ...PAGE_READS,
+  ...MESH_READS,
   // The person's extension doors (DOR-4978): agents are refused; extension records only.
   'extensions.dismiss_approval': 'local',
   'extensions.remove': 'local',
@@ -540,16 +539,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.runtime_move_targets': 'local',
   'sessions.continue_on_runtime': 'local',
   'sessions.links': 'local',
-  // The rest of the registry's doors: ids, health, counts, folders and a person's changes.
-  'mesh.status': 'local',
-  'mesh.topology': 'local',
-  'mesh.list_denied': 'local',
-  'mesh.register_agent': 'local',
-  'mesh.remove_agent': 'local',
-  'mesh.delete_agent_data': 'local',
-  'mesh.deny_folder': 'local',
-  'mesh.clear_denial': 'local',
-  'mesh.set_access_rule': 'local',
   // Folder names, workspaces and the template catalog: what is on this
   // computer, written by the team.
   'directory.browse': 'local',
