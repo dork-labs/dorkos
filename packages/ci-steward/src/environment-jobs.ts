@@ -11,6 +11,10 @@
  *   `secret_environments` names that secret's environment. Outside it the
  *   secret reads as empty (it is not at repository level), and a job that
  *   quietly gets nothing (an App token minted from an empty key) fails open.
+ *   Nor may a workflow-level `env:` read one: every job sees it.
+ * - **Wholesale reads.** No job uses `secrets: inherit`, `toJSON(secrets)` or
+ *   a computed `secrets[...]`: each reaches secrets the placement check cannot
+ *   see by name (Security's F2, Dec 11).
  */
 import type { Finding } from './finding.ts';
 import type { HandFiles } from './load.ts';
@@ -71,6 +75,28 @@ function names(job: JobModel, name: string): boolean {
 /** Escape a string for use inside a RegExp. */
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** Whether `text` reads `secret`: `secrets.X` or `secrets['X']`, any case (GitHub's contexts are). */
+const reads = (text: string, secret: string): boolean =>
+  new RegExp(
+    `secrets\\.${escape(secret)}\\b|secrets\\[\\s*['"]${escape(secret)}['"]\\s*\\]`,
+    'i'
+  ).test(text);
+
+/** Every `${{ … }}` expression in a stringified job or block, joined; shell text never counts. */
+const expressions = (text: string): string => (text.match(/\$\{\{[\s\S]*?\}\}/g) ?? []).join('\n');
+
+/**
+ * Ways to reach every secret, or one chosen at run time, that the placement
+ * check cannot see by name: a reusable call's `secrets: inherit` (matched on
+ * the stringified job), and, inside an expression, `toJSON(secrets)` and
+ * `secrets[<not a quoted name>]` (expressions quote with `'`).
+ */
+const WHOLESALE: ReadonlyArray<readonly [(text: string) => boolean, string]> = [
+  [(t) => t.includes('"secrets":"inherit"'), '`secrets: inherit`'],
+  [(t) => /toJSON\(\s*secrets\s*\)/i.test(expressions(t)), '`toJSON(secrets)`'],
+  [(t) => /secrets\[\s*(?!')/i.test(expressions(t)), 'a computed `secrets[...]` name'],
+];
+
 /**
  * Check pins and secret placement across every workflow.
  *
@@ -85,6 +111,34 @@ export function checkEnvironmentJobs(
   const wants = files.config.secret_environments;
 
   for (const wf of workflows) {
+    // A workflow-level `env:` is every job's, whatever environment each names.
+    const wfEnv = wf.env === undefined ? '' : JSON.stringify(wf.env);
+    const shared = wants.flatMap((w) => w.secrets).filter((s) => reads(wfEnv, s));
+    if (shared.length) {
+      out.push({
+        code: 'environment-secrets/workflow-env',
+        file: wf.path,
+        where: 'env',
+        message: `The workflow-level env: reads ${shared.join(', ')}, so every job in ${wf.file} gets them, inside its environment or not.`,
+        fix: `Move the read into the env: of the one step that needs it, in a job that names the secret's environment.`,
+      });
+    }
+    const blocks: Array<readonly [string, string, string]> = [
+      ['env', 'The workflow-level env:', wfEnv],
+      ...wf.jobs.map((job) => [job.id, `Job ${job.id}`, job.text] as const),
+    ];
+    for (const [where, who, text] of blocks) {
+      for (const [uses, what] of WHOLESALE) {
+        if (!uses(text)) continue;
+        out.push({
+          code: 'environment-secrets/wholesale',
+          file: wf.path,
+          where,
+          message: `${who} uses ${what}, which can reach every secret, including those kept in an environment, without naming one.`,
+          fix: `Name each secret needed (\`secrets.NAME\`) in the one job and step that needs it, and pass a reusable workflow only those under \`secrets:\`.`,
+        });
+      }
+    }
     for (const job of wf.jobs) {
       const reason = pinReason(job, wf);
       if (reason !== undefined) {
@@ -101,13 +155,7 @@ export function checkEnvironmentJobs(
       }
       for (const want of wants) {
         if (names(job, want.name)) continue;
-        const read = want.secrets.filter((s) =>
-          // GitHub's contexts are case-insensitive: `secrets.csc_link` reads CSC_LINK.
-          new RegExp(
-            `secrets\\.${escape(s)}\\b|secrets\\[\\s*['"]${escape(s)}['"]\\s*\\]`,
-            'i'
-          ).test(job.text)
-        );
+        const read = want.secrets.filter((s) => reads(job.text, s));
         if (read.length === 0) continue;
         out.push({
           code: 'environment-secrets/outside-environment',
