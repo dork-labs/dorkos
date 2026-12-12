@@ -191,3 +191,54 @@ describe('scrubAnalyticsEvent', () => {
     expect(scrubAnalyticsEvent(null)).toBeNull();
   });
 });
+
+describe('scrubAnalyticsEvent: browser extension errors (DOR-5019)', () => {
+  const WALLET = "Cannot read properties of undefined (reading 'selectedAddress')";
+
+  function exception(frames: string[], value = 'x is not a function'): CaptureResult {
+    return event('$exception', {
+      $exception_list: [
+        {
+          type: 'TypeError',
+          value,
+          stacktrace: {
+            type: 'raw',
+            frames: frames.map((abs_path) => ({ abs_path, function: 'f', lineno: 1, colno: 2 })),
+          },
+        },
+      ],
+    });
+  }
+
+  it.each([
+    [
+      'every frame is extension code',
+      exception(['chrome-extension://abc/inpage.js', 'moz-extension://d/c.js']),
+    ],
+    ['it names the wallet API and has no page frame', exception(['<anonymous>'], WALLET)],
+    [
+      'it names window.ethereum with no frames at all',
+      exception([], 'window.ethereum is undefined'),
+    ],
+  ])('drops an exception when %s', (_why, sent) => {
+    expect(scrubAnalyticsEvent(sent)).toBeNull();
+  });
+
+  it('keeps one of our own errors, scrubbed, even when its message names the wallet API', () => {
+    const sent = scrubAnalyticsEvent(
+      exception(
+        ['chrome-extension://abc/inpage.js', 'https://dorkos.ai/_next/static/chunks/app.js?v=1'],
+        WALLET
+      )
+    );
+
+    expect(sent).not.toBeNull();
+    expect(JSON.stringify(sent)).not.toMatch(/selectedAddress|v=1/);
+  });
+
+  it('keeps an ordinary error and any event that is not an exception', () => {
+    expect(scrubAnalyticsEvent(exception(['<anonymous>']))).not.toBeNull();
+    const plain = event('github_click', { placement: 'header', note: WALLET });
+    expect(scrubAnalyticsEvent(plain)).toEqual(plain);
+  });
+});

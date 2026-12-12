@@ -227,33 +227,19 @@ describe('trackMarketplaceBrowse (DOR-4992)', () => {
   });
 });
 
-describe('trackClientError (DOR-4992)', () => {
-  const SECRET = 'invoice for acme corp';
+describe('trackClientError (DOR-5019)', () => {
+  it.each(['route', 'global'] as const)(
+    'a %s error goes to Error Tracking once, with no second custom event',
+    (scope) => {
+      const error: Error & { digest?: string } = new TypeError('boom');
+      error.digest = '12345';
+      trackClientError(error, scope);
 
-  function boundaryError(): Error & { digest?: string } {
-    const error: Error & { digest?: string } = new TypeError(SECRET);
-    error.stack = `TypeError: ${SECRET}\n    at Grid (https://dorkos.ai/_next/static/chunks/g.js:9:1)`;
-    error.digest = '12345';
-    return error;
-  }
-
-  it.each([
-    ['route', 'client_error'],
-    ['global', 'global_error'],
-  ] as const)('a %s error sends its signature and digest, not its message', (scope, event) => {
-    trackClientError(boundaryError(), scope);
-
-    expect(mockPosthog.capture).toHaveBeenCalledWith(event, {
-      error_signature: 'TypeError at Grid (https://dorkos.ai/_next/static/chunks/g.js:9:1)',
-      error_digest: '12345',
-    });
-    expect(JSON.stringify(mockPosthog.capture.mock.calls)).not.toContain(SECRET);
-  });
-
-  it('still hands the error itself to PostHog Error Tracking', () => {
-    const error = boundaryError();
-    trackClientError(error, 'route');
-
-    expect(mockPosthog.captureException).toHaveBeenCalledWith(error);
-  });
+      expect(mockPosthog.captureException).toHaveBeenCalledWith(error, {
+        error_boundary: scope,
+        error_digest: '12345',
+      });
+      expect(mockPosthog.capture).not.toHaveBeenCalled();
+    }
+  );
 });
