@@ -1,0 +1,8 @@
+---
+covers:
+  - 'feat(site): publish the privacy notice for DorkOS Cloud'
+---
+
+### Added
+
+- The privacy notice for DorkOS Cloud is now on the website at dorkos.ai/cloud/privacy. It says what DorkOS Cloud keeps about you, why, for how long, who else handles it, and how to download or delete it. The site footer, the Privacy Policy and the Terms for DorkOS Cloud link to it.
