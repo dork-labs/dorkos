@@ -78,6 +78,36 @@ export {
 export * from './turn-origin.js';
 export { originCarriesOutsideWords } from './turn-origin-marks.js';
 
+// Kept in this file, not a leaf of its own, so an edit stays on Security's path list.
+/**
+ * The launch origins (`TurnOrigin.kind`, as `session_metadata.launch_origin`
+ * records it) of chats an extension may write into: a person's own chat, one
+ * an agent or an extension started, an agent's DM chat a chat message opened,
+ * and a carry-over or resume of one. The two
+ * extension kinds are further limited to the extension's OWN chats
+ * (`AgentSendService.resolveTarget` in `agent-send.ts`).
+ *
+ * Deny by default. Left out on purpose: a room's conversation (an extension
+ * would be talking in a room by the back door), a chat bridged from Telegram
+ * or Slack (its replies go to people off this machine), an agent-to-agent relay
+ * thread, a connector event's chat, a schedule's run, and the test harness. A
+ * kind added later is not in this list until someone decides.
+ *
+ * **`null` is not in it.** A chat bound before the column existed (migration
+ * 0119) could be any of the kinds above, a room's or a bridged chat included,
+ * and nothing left on the row can prove it was a person's. So it is refused.
+ */
+export const MESSAGEABLE_ORIGINS: ReadonlySet<string> = new Set([
+  'interactive',
+  'session-relay',
+  'agent-launch',
+  'chat-message',
+  'extension-start',
+  'extension-message',
+  'account-handoff',
+  'account-resume',
+]);
+
 /**
  * Whether a turn's words wait as a queue row a person can see, edit, reorder
  * and remove (spec §3.5): a person's own message, another chat's message, a
@@ -184,12 +214,13 @@ const SourceRefSchema = z
 /**
  * The key a source made a run under (spec §4.1 `start_key`, §6.4): `<kind>:<rest>`,
  * such as `wake:approval:<approvalId>`. Unique, so making the run again by the
- * same key makes nothing.
+ * same key makes nothing. Up to 167 characters after the kind, so a watcher's
+ * `wake:watcher:<registrationId>/<eventId>` fits (spec `one-wake-and-watchers` §5.2).
  */
 const StartKeySchema = z
   .string()
   .max(200)
-  .regex(/^[a-z][a-z-]{0,31}:[^\s]{1,160}$/u, { message: 'Not a <kind>:<key> start key' });
+  .regex(/^[a-z][a-z-]{0,31}:[^\s]{1,167}$/u, { message: 'Not a <kind>:<key> start key' });
 
 /** A chat, by its canonical id. */
 const SessionIdSchema = z.string().min(1).max(200);
@@ -657,7 +688,10 @@ export type StartTurnResult = z.infer<typeof StartTurnResultSchema>;
  * - `todo`: a to-do's turn, by its `todo_turns` row id, saved with the row;
  * - `background`: a chat's background work ended with no turn after it, by the
  *   chat and the ending (`ended:<chat>:<reason>:<at>`) or by the chat and when
- *   its last report began watching the work it held (`held:<chat>:<since>`).
+ *   its last report began watching the work it held (`held:<chat>:<since>`);
+ * - `watcher`: a watcher mini app's fire, by `<registrationId>/<eventId>`. The
+ *   wake store saves it with references only (spec `one-wake-and-watchers`
+ *   §5.2), never as a {@link WakeRequest}.
  *
  * A connection event's turn is not a wake: it is keyed by its private
  * message's receipt, saved with the inbox row it consumes (§4.7).
@@ -669,6 +703,7 @@ export const WakeSourceKindSchema = z.enum([
   'ui-action',
   'todo',
   'background',
+  'watcher',
 ]);
 
 /** A wake's source. See {@link WakeSourceKindSchema}. */
@@ -680,7 +715,7 @@ export type WakeSourceKind = z.infer<typeof WakeSourceKindSchema>;
  * copy or the click itself; they ride the wake until its run starts.
  */
 export const WakeRequestSchema = z.strictObject({
-  sourceKind: WakeSourceKindSchema,
+  sourceKind: WakeSourceKindSchema.exclude(['watcher']),
   /** The event's id at its source: one id, one turn, however often it is saved. */
   eventId: z.string().regex(/^[^\s]{1,120}$/u, { message: 'Not an event id' }),
   /** The turn, minus what the wake names itself: its key and where its words wait. */
@@ -798,6 +833,8 @@ export type TurnStartRequest = z.infer<typeof TurnStartRequestSchema>;
  * - `account_out`: a person's own turn in a chat whose account is out
  *   (DOR-5190). It is never moved without them: the chat's usage limit is
  *   written, so the composer offers the continue choices. Admission's own.
+ * - `chat_not_found`, `chat_not_reachable`: a `watcher-wake` start for a chat not bound
+ *   here, or whose launch origin is not in `MESSAGEABLE_ORIGINS` (one-wake §5.3). The computer's.
  *
  * Every reason but `already_held` and `chat_busy` cancels the run, with the
  * reason kept in `ending_detail`. None is ever carried as `ended` with
@@ -822,6 +859,8 @@ export const RefusalReasonSchema = z.enum([
   'package_command_unavailable',
   'chat_moved',
   'account_out',
+  'chat_not_found',
+  'chat_not_reachable',
 ]);
 
 /** Why a start was refused. See {@link RefusalReasonSchema}. */

@@ -22,6 +22,7 @@ import {
   lt,
   lte,
   ne,
+  or,
   sql,
   turnEffects,
   type Db,
@@ -763,6 +764,37 @@ export class EffectStore {
         )
         .get() !== undefined
     );
+  }
+
+  /**
+   * Move a chat's open `wake_chat` effects whose key starts with one of
+   * `keyPrefixes` to another chat, inside the caller's transaction: a watcher's
+   * waiting wakes follow a re-key or a carry, so no row names an old key
+   * (spec `one-wake-and-watchers` §6.7). The handler reads the registration's
+   * chat, never this column; it is moved so the record stays true.
+   *
+   * @param fromChatKey - The chat they were kept under.
+   * @param toChatKey - The chat they are kept under now.
+   * @param keyPrefixes - Which wakes, by the start of their key.
+   * @returns How many moved.
+   */
+  moveOpenWakes(fromChatKey: string, toChatKey: string, keyPrefixes: readonly string[]): number {
+    if (keyPrefixes.length === 0 || fromChatKey === toChatKey) return 0;
+    const keyMatches = keyPrefixes.map(
+      (prefix) => sql`substr(${turnEffects.key}, 1, ${prefix.length}) = ${prefix}`
+    );
+    return this.db
+      .update(turnEffects)
+      .set({ sessionId: toChatKey })
+      .where(
+        and(
+          eq(turnEffects.kind, 'wake_chat'),
+          eq(turnEffects.sessionId, fromChatKey),
+          inArray(turnEffects.state, OPEN_STATES),
+          or(...keyMatches)
+        )
+      )
+      .run().changes;
   }
 
   /** A run's `start_turn` effects. */

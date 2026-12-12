@@ -16,6 +16,9 @@
  * an agent nobody answers to) is dropped with its reason: asking again cannot
  * change it.
  *
+ * **A watcher's wake** (spec `one-wake-and-watchers` §5.3) names only its
+ * fire; its delivery is `wakes/wake-delivery.ts`, in this same handler.
+ *
  * @module services/runs/effects/handlers/wake-chat
  */
 import { WakeRequestSchema } from '@dorkos/shared/turn-port';
@@ -25,6 +28,8 @@ import { TurnStartRefusedError, type SpaceTurnPort } from '../../turn-port.js';
 import { letGoOfWakeWords, WAKE_SOURCE } from '../wakes.js';
 import type { EffectStore } from '../effect-store.js';
 import type { EffectHandler } from '../worker.js';
+import { deliverWatcherWake, type WatcherDeliveryDeps } from '../../wakes/wake-delivery.js';
+import { WatcherWakePayloadSchema } from '../../wakes/wake-fire.js';
 
 /** What the handler needs. */
 export interface WakeChatDeps {
@@ -37,6 +42,10 @@ export interface WakeChatDeps {
    * startup: the answer is the runtime's. Absent, every chat counts as stored.
    */
   chatExists?: (sessionId: string, cwd: string) => Promise<boolean>;
+  /** The wake store, for a watcher's wake. Absent, such a wake is dropped. */
+  wakes?: WatcherDeliveryDeps['wakes'];
+  /** The room a chat is bound to, if any (`WatcherDeliveryDeps.roomForSession`). */
+  roomForSession?: WatcherDeliveryDeps['roomForSession'];
 }
 
 /**
@@ -47,6 +56,17 @@ export interface WakeChatDeps {
 export function wakeChatHandler(deps: WakeChatDeps): EffectHandler {
   return {
     async handle(effect, ctx) {
+      const watcher = WatcherWakePayloadSchema.safeParse(effect.payload);
+      if (watcher.success) {
+        if (!deps.wakes) return { kind: 'drop', reason: 'no_wake_store' };
+        const { wakes, runs, port, roomForSession } = deps;
+        return deliverWatcherWake(
+          { wakes, runs, port, ...(roomForSession ? { roomForSession } : {}) },
+          effect,
+          watcher.data.fireId,
+          ctx
+        );
+      }
       const wake = WakeRequestSchema.safeParse(effect.payload);
       if (!wake.success) return { kind: 'drop', reason: 'unreadable_payload' };
       const made = deps.runs.findByStartKey(effect.key);
@@ -73,11 +93,27 @@ export function wakeChatHandler(deps: WakeChatDeps): EffectHandler {
       }
     },
     onEnded(effect) {
+      const watcher = WatcherWakePayloadSchema.safeParse(effect.payload);
+      if (watcher.success) {
+        // A fire that ended with no run (dropped, or failed for good) gets its outcome, so it
+        // never holds a later fire of its registration (one-wake §5.3 step 2).
+        if (!deps.runs.findByStartKey(effect.key)) deps.wakes?.dropFire(watcher.data.fireId);
+        return;
+      }
       // Ended with no run (dropped, or failed for good): its words go now. A
       // wake that made its run lets go of them when that run ends.
       if (!deps.runs.findByStartKey(effect.key)) letGoOfWakeWords(deps.effects, effect.id);
     },
     onExpired(effect) {
+      const watcher = WatcherWakePayloadSchema.safeParse(effect.payload);
+      if (watcher.success) {
+        // Its outcome, in the expiry's own transaction (one-wake §5.4). Telling the person is O7c's.
+        deps.wakes?.expireFire(watcher.data.fireId);
+        logger.info('[wakes] a watcher wake passed its deadline before its turn was asked for', {
+          effectId: effect.id,
+        });
+        return;
+      }
       letGoOfWakeWords(deps.effects, effect.id);
       // Nobody waits on a wake: its source moved on long ago. Kept for the record.
       logger.info('[runs] a wake passed its deadline before its turn was asked for', {
