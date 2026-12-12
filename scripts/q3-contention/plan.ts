@@ -11,13 +11,17 @@
  */
 
 /** Which pre-registered arm to run. */
-export type ArmId = 1 | 2 | 3;
+type ArmId = 1 | 2 | 3;
 
-/** Vocabulary names, mirroring `Q3_VOCABULARIES` in the server's q3 scenarios. */
+/**
+ * Vocabulary names, mirroring `Q3_VOCABULARIES` in the server's q3 scenarios.
+ *
+ * @internal Exported for testing.
+ */
 export const VOCABULARIES = ['cats', 'dogs', 'birds', 'fish', 'frogs', 'moths'] as const;
 
 /** One vocabulary name. */
-export type Vocabulary = (typeof VOCABULARIES)[number];
+type Vocabulary = (typeof VOCABULARIES)[number];
 
 /** Which throwaway worktree an agent runs in. */
 export type TreeId = 'a' | 'b';
@@ -136,6 +140,7 @@ function intFlag(argv: readonly string[], flag: string, fallback: number): numbe
  * @param agentCount - How many concurrent agents to plan for.
  * @returns One plan entry per agent.
  * @throws If `agentCount` exceeds the number of distinct vocabularies.
+ * @internal Exported for testing.
  */
 export function planAgents(arm: ArmId, agentCount: number): AgentPlan[] {
   if (agentCount > VOCABULARIES.length) {

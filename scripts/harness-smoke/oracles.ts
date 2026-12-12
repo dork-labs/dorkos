@@ -80,7 +80,7 @@ export interface Verdict {
 }
 
 /** One name a listing must carry, and how it is recognised. */
-export interface ExpectedEntry {
+interface ExpectedEntry {
   /** The identifier the harness itself would use. */
   name: string;
   /** When the harness reports paths, the repo-relative `SKILL.md` this entry must come from. */
@@ -121,6 +121,7 @@ export interface ExpectedEntry {
  *
  * @param harness - the harness being asked.
  * @returns every entry the listing must carry, with the row it is evidence about.
+ * @internal Exported for testing.
  */
 export function expectedListing(harness: SmokeHarness): ExpectedEntry[] {
   if (harness.harnessId === 'claude-code') {
@@ -374,7 +375,7 @@ interface HookExpectation {
  * @param pluginHookNonce - the nonce the installed package's hook writes.
  * @returns the two expectations, in report order.
  */
-export function hookExpectations(
+function hookExpectations(
   harness: SmokeHarness,
   authoredHookNonce: string,
   pluginHookNonce: string

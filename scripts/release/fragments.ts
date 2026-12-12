@@ -24,7 +24,7 @@ export const CATEGORY_ORDER = [
 ] as const;
 
 /** One heading a fragment may use. */
-export type Category = (typeof CATEGORY_ORDER)[number];
+type Category = (typeof CATEGORY_ORDER)[number];
 
 /** One parsed fragment. */
 export interface Fragment {
@@ -61,7 +61,7 @@ const BREAKING_BULLET = /(?<![A-Za-z0-9_-])BREAKING(?![A-Za-z0-9_-])|^\s*[-*]\s+
 const BREAKING_SUBJECT = /^[a-z]+(\([^)]*\))?!:/;
 
 /** Parse one fragment; throws {@link ReleaseCommitError} on anything it cannot place. */
-export function parseFragment(file: string, text: string): Fragment {
+function parseFragment(file: string, text: string): Fragment {
   const fail = (why: string) => new ReleaseCommitError(`changelog/unreleased/${file}: ${why}`);
   if (text.includes('\r')) throw fail('has Windows line endings; save it with LF only.');
   if (text.includes(SEEDED))
