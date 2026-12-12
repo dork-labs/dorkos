@@ -26,7 +26,11 @@ const tool = (name: string, over: Partial<SourceTool> = {}): SourceTool => ({
   ...over,
 });
 
-const sourceOf = (tools: SourceTool[]): ToolSource => ({ tools: () => tools, invoke: vi.fn() });
+const sourceOf = (tools: SourceTool[]): ToolSource => ({
+  tools: () => tools,
+  has: vi.fn(),
+  invoke: vi.fn(),
+});
 
 describe('the list (D8)', () => {
   it('DorkOS’s own list is under 200 tools, every schema fits 16 KiB and every description its cap', () => {

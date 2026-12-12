@@ -51,6 +51,9 @@ let gatePathEntries = #"""
 ^packages/shared/src/computer-records/
 ^apps/server/src/services/runs/records/
 ^apps/server/src/services/session/turn-port/computer-turn-port\.ts$
+^apps/server/src/services/session/turn-port/live-runs\.ts$
+^scripts/in-session-direct/
+^scripts/__tests__/check-in-session-direct\.test\.ts$
 ^apps/server/src/services/session/package-commands/
 ^apps/server/src/services/core/usage/account-ranking\.ts$
 ^apps/server/src/services/core/usage/runtime-accounts\.ts$
