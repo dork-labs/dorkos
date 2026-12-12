@@ -170,7 +170,7 @@ export class RoomLifecycle {
     // a room the person is on the roster of (the three-way rule,
     // ADR 260814-025326). `addMember` and `removeMember` hold the same shape
     // afterwards, so this is a gate and not a formality.
-    this.authority.requireSeedingAllowed(creator, [...resolved.values()]);
+    this.authority.requireSeedingAllowed(viewer, creator, [...resolved.values()]);
     for (const author of resolved.values()) this.authority.requirePrivateSpaceMember(author);
 
     // Also AFTER the gate, and for the same reason as the dedupe below it
@@ -292,7 +292,7 @@ export class RoomLifecycle {
    */
   setLead(roomId: string, viewer: RoomViewer, authorId: string | null): Room {
     this.visibility.requireVisibleRoom(roomId, viewer);
-    this.authority.requireOperator(viewer.authorId, 'which agent answers what nobody addressed');
+    this.authority.requireOperator(viewer, 'which agent answers what nobody addressed');
     const room = this.store.setLead(roomId, authorId);
     if (!room) throw new RoomError('ROOM_NOT_FOUND', 'No such room');
     return room;
@@ -337,15 +337,16 @@ export class RoomLifecycle {
    *   not a tool, and deliberately not part of `CreateRoomRequest`.
    * @param wellKnown - The key this room answers to forever (`'team'`).
    * @param seed - The name and topic to open it with, used only on creation.
-   * @param operatorAuthorId - The install owner, who is seeded as its first member.
+   * @param viewer - The install owner's viewer; its author is seeded as the first member.
    * @returns The room, and whether this call is what created it.
    */
   ensureSystemChannel(
     wellKnown: string,
     seed: { slug: string; topic?: string },
-    operatorAuthorId: string
+    viewer: RoomViewer
   ): { room: Room; created: boolean } {
-    this.authority.requireOperator(operatorAuthorId, 'the rooms DorkOS itself depends on');
+    this.authority.requireOperator(viewer, 'the rooms DorkOS itself depends on');
+    const operatorAuthorId = viewer.authorId;
     const existing = this.store.findByWellKnown(wellKnown);
     if (existing) return { room: existing, created: false };
 
