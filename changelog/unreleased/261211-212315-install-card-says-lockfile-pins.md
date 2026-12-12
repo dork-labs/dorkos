@@ -4,6 +4,7 @@ covers:
   - 'fix(marketplace): say pinned only when the lockfile fetches that library from the registry (DOR-2394)'
   - "refactor(marketplace): read the lockfile names from DOR-2393's NPM_PIN_FILES (DOR-2394)"
   - 'fix(marketplace): pin wording from design review: "by the package", "npm picks one in that range" (DOR-2394)'
+  - 'fix(marketplace): export NPM_PIN_FILES again now that npm-lockfile imports it (DOR-2394)'
 ---
 
 ### Changed

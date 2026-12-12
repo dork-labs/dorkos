@@ -56,7 +56,7 @@ import { NPM_PIN_FILES } from './npm-resolution.js';
  * The largest lockfile read, in bytes. Lockfiles run far larger than other
  * package text; past this the card makes no claim rather than guess.
  */
-export const NPM_LOCKFILE_MAX_BYTES = 5 * 1024 * 1024;
+const NPM_LOCKFILE_MAX_BYTES = 5 * 1024 * 1024;
 
 /** Where npm fetches a library a lockfile names by version alone. */
 const REGISTRY = 'https://registry.npmjs.org';

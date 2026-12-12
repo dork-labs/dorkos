@@ -49,7 +49,7 @@ import { lstatChain } from './records/tree-scan.js';
  * The root files npm takes exact versions from, in npm's precedence order (a
  * shrinkwrap wins when both are shipped); other readers rely on this order.
  */
-const NPM_PIN_FILES = ['npm-shrinkwrap.json', 'package-lock.json'] as const;
+export const NPM_PIN_FILES = ['npm-shrinkwrap.json', 'package-lock.json'] as const;
 
 /** A shipped library folder npm uses as it is. */
 const NODE_MODULES = 'node_modules';
