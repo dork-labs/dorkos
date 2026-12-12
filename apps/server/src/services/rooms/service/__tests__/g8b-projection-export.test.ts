@@ -81,9 +81,8 @@ describe('every path that projects a room asks the viewer', () => {
 
 /** The export header's scope for one viewer. */
 function scopeOf(service: RoomService, roomId: string, viewer: RoomViewer) {
-  const [header] = [...service.exportRoom(roomId, viewer)] as [
-    { scope: { fromSeq: number; joinFloorApplied: boolean } },
-  ];
+  const [header] = [...service.exportRoom(roomId, viewer)];
+  if (header?.type !== 'room-export') throw new Error('The export opened without its header.');
   return header.scope;
 }
 
