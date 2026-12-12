@@ -1,9 +1,12 @@
 /** Existing linked-instance delivery handoff; local durability precedes every hosted ACK. */
 import type { ConnectorProviderInstanceId } from '@dorkos/shared/connector-schemas';
 import {
+  CONNECTOR_EVENT_CONTENT_VERSIONS,
   ManagedConnectorEventPullResponseSchema,
+  type ConnectorEventContentVersion,
   type ManagedConnectorEventPullResponse,
 } from '@dorkos/shared/connector-event-schemas';
+import { logger } from '../../../lib/logger.js';
 import type { ConnectorEventIngressService } from './ingress-service.js';
 
 /** Authenticated cloud port; account and tenant identity remain owned by CloudLinkManager. */
@@ -53,7 +56,9 @@ export class ManagedConnectorEventPullService {
     private readonly cloud: ManagedEventDeliveryCloudPort,
     private readonly ingress: ConnectorEventIngressService,
     private readonly current: () => ManagedEventLocalBinding | undefined,
-    private readonly now: () => number = Date.now
+    private readonly now: () => number = Date.now,
+    /** The content versions each pull asks for; the cloud's pull client sends the same list. */
+    private readonly contentVersions: readonly ConnectorEventContentVersion[] = CONNECTOR_EVENT_CONTENT_VERSIONS
   ) {}
 
   /** Commit normalized protected rows first; uncertain ACKs are safe to retry by inbox identity. */
@@ -105,6 +110,17 @@ export class ManagedConnectorEventPullService {
         live.linkGeneration !== binding.linkGeneration
       )
         break;
+      // A version the pull did not ask for is refused: not accepted, so never acknowledged.
+      if (!this.contentVersions.includes(delivery.content.version)) {
+        logger.warn(
+          '[connector-events] refused event content in a version the pull did not ask for',
+          {
+            subscriptionId: delivery.subscriptionId,
+            version: delivery.content.version,
+          }
+        );
+        continue;
+      }
       const accepted = await this.ingress.acceptManaged(
         {
           ...binding,

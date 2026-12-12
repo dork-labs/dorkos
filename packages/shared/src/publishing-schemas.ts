@@ -271,6 +271,7 @@ export const PublishingUnavailableReasonSchema = z.enum([
   'no_account',
   'key_refused',
   'key_lacks_ability',
+  'plan_required',
 ]);
 
 /** Why this install cannot publish. */

@@ -21,7 +21,7 @@ export const BASELINE_PATH = 'scripts/api-lint/baseline.json';
  * `undocumented-route` reached zero in every group (DOR-4978), so from then a
  * served route the document leaves out is named and refused, never counted.
  */
-export const PER_ROUTE_RULES: readonly RuleId[] = ['undocumented-route'];
+const PER_ROUTE_RULES: readonly RuleId[] = ['undocumented-route'];
 
 /** The rules the baseline counts: every rule but {@link PER_ROUTE_RULES}. */
 export const BASELINED_RULE_IDS: readonly RuleId[] = RULE_IDS.filter(
@@ -35,7 +35,7 @@ export type UnitCounts = Record<string, number>;
 export type Counts = Record<RuleId, UnitCounts>;
 
 /** The baseline file. */
-export interface Baseline {
+interface Baseline {
   /** Why the file exists and how to change it, for whoever opens it. */
   $comment: string;
   /** Rule to unit to count, both sorted. */
@@ -59,6 +59,7 @@ export function sortKeys<T>(record: Record<string, T>): Record<string, T> {
  *
  * @param text - The file's text.
  * @param where - Where it came from, for errors.
+ * @internal Exported for testing.
  */
 export function readBaseline(text: string, where: string): Partial<Counts> {
   let parsed: unknown;

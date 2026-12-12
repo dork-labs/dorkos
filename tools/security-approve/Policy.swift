@@ -50,7 +50,15 @@ let gatePathEntries = #"""
 ^packages/shared/src/(tools-port|computer-records)\.ts$
 ^packages/shared/src/computer-records/
 ^apps/server/src/services/runs/records/
+^apps/server/src/services/conversations/chat-origin/chat-rekey\.ts$
+^apps/server/src/services/session/recovery/rekey-metadata\.ts$
+^packages/shared/src/chat-origin\.ts$
+^apps/server/src/startup/space-views\.ts$
+^apps/server/src/services/core/record-producer/
 ^apps/server/src/services/session/turn-port/computer-turn-port\.ts$
+^apps/server/src/services/session/turn-port/live-runs\.ts$
+^scripts/in-session-direct/
+^scripts/__tests__/check-in-session-direct\.test\.ts$
 ^apps/server/src/services/session/package-commands/
 ^apps/server/src/services/core/usage/account-ranking\.ts$
 ^apps/server/src/services/core/usage/runtime-accounts\.ts$
@@ -195,6 +203,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/rooms/room-turn-runner\.ts$
 ^apps/server/src/services/rooms/turn-door/
 ^apps/server/src/services/runs/
+^apps/server/src/services/runs/wakes/
 ^apps/server/src/services/publishing-copy/
 ^apps/server/src/startup/publishing/publishing-copy\.ts$
 ^packages/shared/src/config-schema/publishing\.ts$

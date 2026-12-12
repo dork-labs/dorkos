@@ -90,6 +90,7 @@ export interface TelemetryDeps {
  *
  * @param dorkHome - The data directory.
  * @param turnedOn - Whether sharing was just turned on.
+ * @internal Exported for testing.
  */
 export function writeChoiceNote(dorkHome: string, turnedOn: boolean): void {
   const file = path.join(dorkHome, TELEMETRY_CLI_CHOICE_FILENAME);
@@ -330,7 +331,7 @@ function isChannel(word: string): word is TelemetryChannel {
  * @param args - The argv slice after the subcommand.
  * @returns The channel, `undefined` for all channels, or an `error` to print.
  */
-export function parseChannelArgs(args: readonly string[]): {
+function parseChannelArgs(args: readonly string[]): {
   channel?: TelemetryChannel;
   error?: string;
 } {
@@ -366,7 +367,7 @@ export function parseChannelArgs(args: readonly string[]): {
  * @param subArgs - The argv slice following the subcommand.
  * @returns The intended process exit code.
  */
-export function runTelemetryCommand(
+function runTelemetryCommand(
   deps: TelemetryDeps,
   subcommand: string,
   subArgs: readonly string[]

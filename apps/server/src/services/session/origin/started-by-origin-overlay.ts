@@ -1,11 +1,11 @@
 import type { Session, SessionStartedBy } from '@dorkos/shared/types';
-import type { StartedByRecord } from './session-started-by-store.js';
+import type { ResolveStartedBy, StartedByRecord } from '@dorkos/shared/chat-origin';
 
 /**
  * Batched lookup of who started these chats, injected from the composition
  * root: the stored rows, by id. Chats nobody started are absent.
  */
-export type ResolveStartedBy = (sessionIds: string[]) => Map<string, StartedByRecord>;
+export type { ResolveStartedBy } from '@dorkos/shared/chat-origin';
 
 /** An extension's manifest name, or its id when it is no longer installed. */
 export type ExtensionNameOf = (extensionId: string) => string;

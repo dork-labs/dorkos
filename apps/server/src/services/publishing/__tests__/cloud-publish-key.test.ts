@@ -18,6 +18,7 @@ import {
   PUBLISHING_CLOUD_KEY_NAME,
   PUBLISHING_KEY_NAME,
 } from '../publishing-key.js';
+import { PUBLISHING_SENTENCES } from '../publishing-refusals.js';
 import {
   AS_JUNIPER,
   AS_MAYA,
@@ -32,7 +33,8 @@ import {
 } from './page-fixtures.js';
 
 /** How the fake Cloud answers. */
-type CloudMode = 'issue' | 'not_enabled' | 'http_origin' | 'ended_keys' | 'unreachable';
+type CloudMode =
+  'issue' | 'not_enabled' | 'plan_required' | 'http_origin' | 'ended_keys' | 'unreachable';
 
 /** A fake DorkOS Cloud: mints a Publish key the test service knows, ending the one before. */
 class FakeCloud {
@@ -56,6 +58,10 @@ class FakeCloud {
     if (this.mode === 'unreachable') throw new TypeError('fetch failed');
     if (this.mode === 'not_enabled') {
       const problem = { code: 'publish_not_enabled', status: 403, title: 'Not open yet.' };
+      return Response.json(problem, { status: 403 });
+    }
+    if (this.mode === 'plan_required') {
+      const problem = { code: 'plan_required', status: 403, title: 'Needs a plan.' };
       return Response.json(problem, { status: 403 });
     }
     const keys = this.harness().serviceKeys;
@@ -114,6 +120,8 @@ const copies: PublishCopyRequest[] = [];
 const uploadsStarted: string[] = [];
 /** Refuse the next upload's first step as `invalid_token`, as for a key ended meanwhile. */
 let refuseUploadOnce = false;
+/** Refuse every upload as `plan_required`, as for an account whose plan lapsed. */
+let planLapsed = false;
 
 /** DorkOS Publish's test service, behind a door that can refuse one upload. */
 async function publishFetch(harness: PageHarness, input: string, init?: RequestInit) {
@@ -125,6 +133,10 @@ async function publishFetch(harness: PageHarness, input: string, init?: RequestI
       refuseUploadOnce = false;
       const problem = { code: 'invalid_token', status: 401, title: 'This key does not work.' };
       return Response.json(problem, { status: 401 });
+    }
+    if (planLapsed) {
+      const problem = { code: 'plan_required', status: 403, title: 'Needs a plan.' };
+      return Response.json(problem, { status: 403 });
     }
   }
   return harness.service.fetch(request);
@@ -155,6 +167,7 @@ beforeEach(() => {
   copies.length = 0;
   uploadsStarted.length = 0;
   refuseUploadOnce = false;
+  planLapsed = false;
   h.build();
 });
 
@@ -271,6 +284,23 @@ describe('when Cloud gives no key', () => {
     expect(cloud.calls).toBe(2);
   });
 
+  it('answers plan_required, and a retry right after subscribing publishes', async () => {
+    cloud.mode = 'plan_required';
+    const answer = refused(await h.call('page.preview', { source: DECK }, AS_JUNIPER));
+    expect(answer).toMatchObject({
+      reason: 'plan_required',
+      error: PUBLISHING_SENTENCES.planRequired,
+    });
+    expect(answer.offer).toBeUndefined();
+    // Not remembered: each retry asks Cloud again, with no clock moved.
+    expect(refused(await h.call('page.list', {}, AS_JUNIPER)).reason).toBe('plan_required');
+    expect(cloud.calls).toBe(2);
+    cloud.mode = 'issue';
+    const { page } = await h.publish(AS_JUNIPER, DECK);
+    expect(page.title).toBe('Q3 deck');
+    expect(cloud.calls).toBe(3);
+  });
+
   it('answers the same no_account when not linked or Cloud is unreachable', async () => {
     cloud.linked = false;
     const unlinked = refused(await h.call('page.list', {}, AS_JUNIPER));
@@ -293,6 +323,27 @@ describe('when Cloud gives no key', () => {
       })
     ).rejects.toThrow();
     expect(credentials.values.size).toBe(0);
+  });
+});
+
+describe('a plan that lapses after a key was kept', () => {
+  it('refuses a write plan_required, asks Cloud for no new key, and still reads', async () => {
+    const { digest } = ran(await h.call('page.preview', { source: DECK }, AS_JUNIPER));
+    planLapsed = true;
+    const input = { source: DECK, title: 'Q3 deck', expectDigest: digest };
+    expect(refused(await h.call('page.publish', input, AS_JUNIPER)).reason).toBe('plan_required');
+    expect(cloud.calls).toBe(1);
+    ran(await h.call('page.list', {}, AS_JUNIPER));
+  });
+
+  it('answers plan_required when a kept key stops working and Cloud gives no new one', async () => {
+    cloud.mode = 'plan_required';
+    await credentials.put(
+      PUBLISHING_CLOUD_KEY_NAME,
+      JSON.stringify({ key: 'made-up-ended-key', apiOrigin: PUBLISH_ORIGIN })
+    );
+    expect(refused(await h.call('page.list', {}, AS_JUNIPER)).reason).toBe('plan_required');
+    expect(cloud.calls).toBe(1);
   });
 });
 

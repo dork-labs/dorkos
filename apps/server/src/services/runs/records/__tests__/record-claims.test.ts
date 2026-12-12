@@ -4,6 +4,9 @@
  * record names only its own run or chat and that chat's agent, a record with
  * neither is the computer's, anything unknown refuses, and a mark only adds.
  */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -251,16 +254,61 @@ describe('a required re-key that is refused throws, so the re-key rolls back', (
     expect(() => write(record)).toThrow(/does not parse/);
   });
 
-  it('throws for a chat not on this computer', () => {
+  it('refuses a re-key that names an agent: it is the runtime’s own rename', () => {
     const record: ComputerRecord = {
       kind: 'chat_rekeyed',
       actor: agent(),
       at: AT,
       fromChatId: fresh(),
       toChatId: fresh(),
+      required: false,
+    };
+    expect(write(record)).toBe(false);
+  });
+
+  it('throws when no port moves its rows; both ids are the port’s to decide (M3)', () => {
+    const record: ComputerRecord = {
+      kind: 'chat_rekeyed',
+      actor: runtime,
+      at: AT,
+      fromChatId: fresh(),
+      toChatId: fresh(),
       required: true,
     };
-    expect(() => write(record)).toThrow(/required re-key/);
+    expect(() => write(record)).toThrow(RecordWriterNotReadyError);
+  });
+});
+
+describe('the local source has one minter (S-B)', () => {
+  const src = path.resolve(fileURLToPath(import.meta.url), '../../../../..');
+  const fromModule = path.join(src, 'services/runs/records/from');
+  /** Every module specifier a file imports or re-exports, static or dynamic. */
+  const specifiers = (text: string) =>
+    [...text.matchAll(/\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/gu)].map((match) => match[1]!);
+
+  it('only the record writers and the in-process sink import the source module', () => {
+    const importers = fs
+      .readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.[cm]?[jt]sx?$/u.test(file) && !/(^|\/)__tests__\//u.test(file))
+      .filter((file) =>
+        specifiers(fs.readFileSync(path.join(src, file), 'utf8')).some(
+          (spec) =>
+            spec.startsWith('.') &&
+            path.resolve(path.dirname(path.join(src, file)), spec).replace(/\.[jt]s$/u, '') ===
+              fromModule
+        )
+      )
+      .sort();
+    expect(importers).toEqual(['services/runs/records/index.ts', 'services/runs/run-bindings.ts']);
+  });
+
+  it('the record writers neither take the minter nor pass it on', () => {
+    const index = fs.readFileSync(path.join(src, 'services/runs/records/index.ts'), 'utf8');
+    const fromStatements = [...index.matchAll(/^(?:import|export)[^;]*from '\.\/from\.js';/gmu)];
+    expect(fromStatements.length).toBeGreaterThan(0);
+    for (const [statement] of fromStatements) {
+      expect(statement).not.toMatch(/mintLocalRecordFrom|\*/u);
+    }
   });
 });
 

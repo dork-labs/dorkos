@@ -28,8 +28,8 @@ import {
 } from '../../services/extensions/boot/extension-readiness.js';
 import { mountRelayRoutes } from './relay-routes.js';
 import type { SessionOriginResolvers } from '../../services/session/index.js';
-import { getSessionStartedByStore } from '../../services/session/origin/session-started-by-store.js';
-import { getSessionTouchStore } from '../../services/session/origin/session-touch-store.js';
+import { getSessionStartedByStore } from '../../services/conversations/chat-origin/session-started-by-store.js';
+import { getSessionTouchStore } from '../../services/conversations/chat-origin/session-touch-store.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
 import { handOverTurn, turnPort } from '../../services/runs/index.js';
 import { sessionListBroadcaster } from '../../services/session/catalog/session-list-broadcaster.js';

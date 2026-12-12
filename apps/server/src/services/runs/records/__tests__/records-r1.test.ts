@@ -17,6 +17,15 @@ import type { ComputerRecord } from '@dorkos/shared/computer-records';
 import { setMarkedFullActivity, recordFullAction } from '../../../core/turn-power/full-autonomy.js';
 import { ActivityService } from '../../../record/activity/activity-service.js';
 import { createProjectConfigActivityWriter } from '../../../runtimes/codex/app-server/project-config-activity.js';
+import {
+  forgetSecretFileRenders,
+  noteRenderedSecrets,
+} from '../../../runtimes/codex/policy/secret-file-activity.js';
+import {
+  captureActivityRecords,
+  stopCapturingRecords,
+  type ReportedActivity,
+} from '../../../session/turn-port/__tests__/record-capture.js';
 import { runWithAuditActor } from '../../../record/audit/audit-context.js';
 import { recordAudit, resetAuditTrail } from '../../../record/audit/audit-trail.js';
 import { wireAuditTrail } from '../../../record/audit/wire-audit-trail.js';
@@ -34,6 +43,8 @@ const PROJECT = '/projects/demo';
 const PROJECT_CONFIG = path.join('.codex', 'config.toml');
 const PROJECT_FILE = path.join(PROJECT, PROJECT_CONFIG);
 const PROJECT_SUMMARY = 'Codex loads the settings in this folder';
+const SECRET_FILE = path.join(PROJECT, '.env.local');
+const SECRET_SUMMARY = `A secret file appeared after the last Codex turn started: ${SECRET_FILE}. It's protected now.`;
 const NOW = new Date('2026-12-11T12:00:00.000Z');
 const by = { actor: { kind: 'agent', agentId: AGENT }, at: NOW.getTime(), chatId: CHAT } as const;
 
@@ -147,6 +158,33 @@ const cases: Array<{
       summary: PROJECT_SUMMARY,
       metadata: { file: PROJECT_CONFIG, files: [PROJECT_FILE] },
     }),
+  },
+  {
+    name: 'an Activity line (Codex secret file), by DorkOS',
+    // Today's writer (`createSecretFileActivityWriter`, which the golden row was
+    // captured from), inlined: the record replaced it.
+    direct: ({ activity }) =>
+      void activity.emit({
+        actorType: 'system',
+        actorLabel: 'DorkOS',
+        category: 'system',
+        eventType: 'codex_secret_file.appeared',
+        resourceType: 'file',
+        resourceId: SECRET_FILE,
+        summary: SECRET_SUMMARY,
+        metadata: { sessionId: CHAT, files: [SECRET_FILE] },
+      }),
+    // The real producer: a file appears between two renders of the chat's profile.
+    record: () => {
+      const reported: ReportedActivity[] = [];
+      forgetSecretFileRenders();
+      captureActivityRecords(reported);
+      noteRenderedSecrets(CHAT, new Map([[PROJECT, new Set<string>()]]));
+      noteRenderedSecrets(CHAT, new Map([[PROJECT, new Set([SECRET_FILE])]]));
+      stopCapturingRecords();
+      expect(reported).toHaveLength(1);
+      return reported[0]!;
+    },
   },
   {
     name: 'a Full-autonomy action',

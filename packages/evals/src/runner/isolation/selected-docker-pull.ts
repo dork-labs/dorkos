@@ -130,6 +130,8 @@ async function forward(
  * Interrupt on owner loss and join every accepted pull stream. Callers handing off
  * inherited streams must stop admitting new peers before close and finish all
  * outstanding handoffs before the last stream closes.
+ *
+ * @internal Exported for testing.
  */
 export function ownPullServer(server: Server, signal: AbortSignal): () => Promise<void> {
   // closeAllConnections only tracks sockets accepted by a listening HTTP server.

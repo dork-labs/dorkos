@@ -15,10 +15,10 @@ import { ReleaseCommitError } from './errors.ts';
 import type { GhCaller } from './git-data.ts';
 
 /** The only host the release tools call. */
-export const GITHUB_API_HOST = 'api.github.com';
+const GITHUB_API_HOST = 'api.github.com';
 
 /** How long one call may take before it is abandoned. */
-export const GH_CALL_TIMEOUT_MS = 30_000;
+const GH_CALL_TIMEOUT_MS = 30_000;
 
 /** What {@link ghFetchCaller} needs. */
 export interface GhFetchOptions {
@@ -38,6 +38,7 @@ const ALLOWED_QUERIES = new Set(['', '?recursive=1']);
  * `https://api.github.com/repos/<repo>/git/...`, judged on the parsed URL. No
  * path the release tools build holds `%` or a query other than `?recursive=1`,
  * so either is refused.
+ * @internal Exported for testing.
  */
 export function gitDataUrl(path: string, repo: string): URL {
   if (path.includes('%'))

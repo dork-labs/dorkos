@@ -14,8 +14,8 @@ import type { ProblemCodeDefinition } from './definition.js';
 export const PUBLISHING_PROBLEM_CODES = [
   /**
    * This install has no working key for DorkOS Publish: none is set, it was
-   * refused, or it lacks an ability the call needs. Carries `reason` and, for
-   * no key at all, `offer`.
+   * refused, it lacks an ability the call needs, or the account has no active
+   * plan now. Carries `reason` and, for no key at all, `offer`.
    */
   {
     code: 'publishing_unavailable',

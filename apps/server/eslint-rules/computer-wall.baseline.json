@@ -316,11 +316,6 @@
       "frontDoor": 1,
       "tables": 0
     },
-    "src/services/runtimes/codex/policy/secret-file-activity.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/codex/tool-turn/outside-text-reads.ts": {
       "space": 2,
       "frontDoor": 0,
@@ -606,20 +601,10 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/origin/session-started-by-store.ts": {
-      "space": 0,
-      "frontDoor": 0,
-      "tables": 1
-    },
-    "src/services/session/origin/session-touch-store.ts": {
-      "space": 0,
-      "frontDoor": 0,
-      "tables": 1
-    },
     "src/services/session/recovery/rekey-metadata.ts": {
       "space": 1,
       "frontDoor": 0,
-      "tables": 7
+      "tables": 3
     },
     "src/services/session/resolution/resolve-session-defaults.ts": {
       "space": 1,

@@ -30,6 +30,7 @@ export const PUBLISHING_SENTENCES = {
   noAccount: 'Publishing needs a DorkOS Publish account. You can open this on the canvas.',
   keyRefused: 'Your DorkOS Publish key doesn’t work. Check it in Settings.',
   keyLacksAbility: 'Your DorkOS Publish key can’t do this. Check it in Settings.',
+  planRequired: 'Publishing needs an active plan. Get or renew one in DorkOS Cloud. Pages stay up.',
   notFound: 'That page or source doesn’t exist here, or isn’t yours to read.',
   sourceChanged: 'Those files changed since you looked. Check the new list, then publish.',
   pageChanged: 'This page changed since you read it. Read it again, then retry.',
@@ -73,7 +74,11 @@ export const PUBLISHING_TOOL_REFUSALS: Readonly<Record<string, PublishingToolRef
   PUBLISHING_UNAVAILABLE: {
     code: 'publishing_unavailable',
     detail: PUBLISHING_SENTENCES.noAccount,
-    alsoSays: [PUBLISHING_SENTENCES.keyRefused, PUBLISHING_SENTENCES.keyLacksAbility],
+    alsoSays: [
+      PUBLISHING_SENTENCES.keyRefused,
+      PUBLISHING_SENTENCES.keyLacksAbility,
+      PUBLISHING_SENTENCES.planRequired,
+    ],
     extensions: membersBy(PublishingUnavailableProblemSchema),
   },
   PAGE_NOT_FOUND: { code: 'not_found', detail: PUBLISHING_SENTENCES.notFound },
@@ -131,9 +136,13 @@ const UNAVAILABLE_SENTENCES: Record<PublishingUnavailableReason, string> = {
   no_account: PUBLISHING_SENTENCES.noAccount,
   key_refused: PUBLISHING_SENTENCES.keyRefused,
   key_lacks_ability: PUBLISHING_SENTENCES.keyLacksAbility,
+  plan_required: PUBLISHING_SENTENCES.planRequired,
 };
 
-/** `publishing_unavailable`: no key, a refused key, or a key that lacks the ability. */
+/**
+ * `publishing_unavailable`: no key, a refused key, a key that lacks the
+ * ability, or an account with no active plan.
+ */
 export function publishingUnavailable(reason: PublishingUnavailableReason): CapabilityToolError {
   return refuse('PUBLISHING_UNAVAILABLE', UNAVAILABLE_SENTENCES[reason], {
     reason,
@@ -202,9 +211,10 @@ export function copyRefusal(failure: PublishCopyFailure): CapabilityToolError {
 }
 
 /**
- * DorkOS Publish's refusal, in the app's own shape (§8.3): a refused key and a
- * key without the ability are `publishing_unavailable`; the rest keep their
- * contract fields. Anything else is passed on as it was thrown.
+ * DorkOS Publish's refusal, in the app's own shape (§8.3): a refused key, a
+ * key without the ability and a write after the plan lapsed are
+ * `publishing_unavailable`; the rest keep their contract fields. Anything
+ * else is passed on as it was thrown.
  *
  * @param error - What a contract call threw.
  */
@@ -222,6 +232,8 @@ export function serviceRefusal(error: unknown): unknown {
       return publishingUnavailable('key_refused');
     case 'scope_required':
       return publishingUnavailable('key_lacks_ability');
+    case 'plan_required':
+      return publishingUnavailable('plan_required');
     case 'not_found':
       return pageNotFound();
     case 'page_changed':

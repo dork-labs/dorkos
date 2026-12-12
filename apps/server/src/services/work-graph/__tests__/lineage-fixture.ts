@@ -12,8 +12,9 @@ import { StartWorkService, setStartWorkService } from '../../extensions/start-wo
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../session/origin/session-started-by-store.js';
+} from '../../conversations/chat-origin/session-started-by-store.js';
 import { setWorkClaims } from '../../conversations/claims/work-claim-current.js';
+import { wireChatRekeyForTest } from '../../conversations/chat-origin/__tests__/chat-rekey.fixture.js';
 import { RunStore } from '../../runs/index.js';
 import {
   ChatLineageReader,
@@ -46,10 +47,13 @@ export function tick(): string {
 
 /** Give each test in the file fresh stores, and clear what they wired afterwards. */
 export function useLineageStores(): void {
+  let unwireRekey: () => void;
   beforeEach(() => {
     const db = createTestDb();
     clock = Date.parse('2026-11-25T10:00:00.000Z');
     installWorkLinkStore(db);
+    // As startup does: a rekey's record moves who started which chat.
+    unwireRekey = wireChatRekeyForTest(db);
     const starts = new SessionStartedByStore(db);
     const service = new StartWorkService({
       store: starts,
@@ -66,6 +70,7 @@ export function useLineageStores(): void {
     Object.assign(stores, { db, starts, service, runs: new RunStore(db, { epoch: 'boot-1' }) });
   });
   afterEach(() => {
+    unwireRekey();
     uninstallWorkLinkStore();
     setStartWorkService(undefined);
     setSessionStartedByStore(undefined);

@@ -49,6 +49,13 @@ export const BASELINE_FILE = 'eslint-rules/import-boundary.baseline.json';
  */
 export const PORTS = [
   {
+    path: 'conversations/chat-origin/session-started-by-store',
+    reason:
+      'Who started each chat, and the store the boot wires: every domain that reads a chat’s lineage (tasks, rooms, extensions, the work graph) reads it, and it imports no domain except for types; a new chat’s birth is handed in at boot.',
+    record:
+      'spec computer-side-starts-alone §6 (C13: the started-by store moves to the space side, DOR-5152)',
+  },
+  {
     path: 'core/capabilities/capability-definition',
     reason:
       'defineCapability and its types: every domain declares its capabilities through it, and it imports no domain.',
@@ -107,6 +114,13 @@ export const PORTS = [
       "An agent's saved runtime, model, effort and own Files & commands stop, read off its manifest with the permission gate's reader handed in (the gate puts it in when it loads); tasks, extensions and the session resolver read it, and it imports no domain.",
     record:
       'spec turns-survive-restarts §3.4.1 (T17c: the reader moves to a space-side home as a pure move); flagged for the architect',
+  },
+  {
+    path: 'core/record-producer/record-producer',
+    reason:
+      "recordProducer, the one list of record producers and the facts sink's record slot: every runtime that reports a computer record imports it, the turn port's facts sink fills the slot and its boot check reads the list, and it imports no domain, only types from packages/shared.",
+    record:
+      'spec computer-side-starts-alone §5.5 (C13: computer records on the facts sink); approved by the architect for the D3 secret-file record (DOR-5152)',
   },
 ];
 
