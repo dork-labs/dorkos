@@ -47,17 +47,29 @@ import type { BackgroundEnding } from '@dorkos/shared/agent-runtime';
 import { wakeStartKey, type TurnOrigin, type WakeRequest } from '@dorkos/shared/turn-port';
 import { logError, logger } from '../../../lib/logger.js';
 
-/** What the agent reads when DorkOS stopped its chat's background work. Agent-facing, plain and short. */
+/**
+ * What the agent reads when DorkOS stopped its chat's background work. Agent-facing, plain and short.
+ *
+ * @internal Exported for testing.
+ */
 export const BACKGROUND_ENDED_WAKE_MESSAGE =
   "DorkOS stopped this chat's background work before it finished. " +
   'Check what you were waiting on and carry on.';
 
-/** The same, when DorkOS could not confirm all of it stopped: it never says "stopped". */
+/**
+ * The same, when DorkOS could not confirm all of it stopped: it never says "stopped".
+ *
+ * @internal Exported for testing.
+ */
 export const BACKGROUND_MAY_REMAIN_WAKE_MESSAGE =
   "DorkOS tried to end this chat's background work before it finished, and some of it " +
   'may still be running. Check what you were waiting on and carry on.';
 
-/** What the agent reads when work its last turn waited on ended and nothing woke the chat. */
+/**
+ * What the agent reads when work its last turn waited on ended and nothing woke the chat.
+ *
+ * @internal Exported for testing.
+ */
 export const HELD_WORK_GONE_WAKE_MESSAGE =
   'The background work this chat was waiting on has ended, and nothing woke the chat. ' +
   'Check what you were waiting on and carry on.';
@@ -72,7 +84,7 @@ const WAKING_ENDINGS: ReadonlySet<BackgroundEnding['reason']> = new Set(['ceilin
 const DRIVEN: ReadonlySet<TurnOrigin['kind']> = new Set(['room', 'schedule', 'heartbeat']);
 
 /** The chat's latest run, as much of it as the guard reads. */
-export interface LatestRun {
+interface LatestRun {
   /** The key the run was made under, or null. */
   startKey: string | null;
   /** What started it, or null. */

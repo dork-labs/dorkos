@@ -167,10 +167,10 @@ import {
 import { ADVISOR_FAILED_REASON } from '../../../../core/usage/account-ranking.js';
 import { getRunRecord } from '../../../../runs/index.js';
 import {
-  AGENT_LAUNCH_MAX_LIVE,
   dispatchSessionMessage,
   isSessionLaunchRefusal,
 } from '../../../../session/launch/launch-session.js';
+import { AGENT_LAUNCH_MAX_LIVE } from '../../../../session/launch/launch-cap.js';
 import {
   launchPlaceRefusal,
   isProtectedLaunchFolder,

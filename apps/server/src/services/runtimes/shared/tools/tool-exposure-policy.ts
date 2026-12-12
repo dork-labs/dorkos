@@ -208,6 +208,7 @@ export function searchHintFrom(source: string): string | undefined {
  *   Defaults to {@link ALWAYS_LOADED_TOOLS}; an agent session passes the wider
  *   set from {@link alwaysLoadedToolsFor}.
  * @returns Extras to pass as `tool()`'s fifth argument.
+ * @internal Exported for testing.
  */
 export function toolExposure(
   bareName: string,

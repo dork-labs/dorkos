@@ -1,10 +1,9 @@
 /**
  * OpenAPI entries for Relay's message views that stay by hand
- * (`routes/relay.ts`, `routes/debug.ts`): the grouped exchanges, the grouped
- * dead letters and their removal, one message's trace, the delivery metrics,
- * and the operator's trace read. These entries describe what the routes
- * answer; they validate nothing. DOR-5519 removes these views with their
- * callers when Relay's messages join the one message system.
+ * (`routes/relay.ts`): the grouped exchanges, the grouped dead letters and
+ * their removal, one message's trace and the delivery metrics. These entries
+ * describe what the routes answer; they validate nothing. DOR-5519 removes these
+ * views with their callers when Relay's messages join the one message system.
  *
  * @module services/core/openapi/relay/relay-traces-openapi
  */
@@ -14,7 +13,6 @@ import {
   DeliveryMetricsSchema,
   RelayConversationSchema,
   TraceSpanSchema,
-  TraceSpanStatusSchema,
 } from '@dorkos/shared/relay-schemas';
 import { INTERNAL_ERROR_RESPONSE, problemResponse } from '../problem-openapi.js';
 
@@ -101,7 +99,7 @@ function registerRelayViewsOpenApi(registry: OpenAPIRegistry): void {
   });
 }
 
-/** One message's trace, the delivery metrics, and the operator's trace read. */
+/** One message's trace and the delivery metrics. The operator's trace read is `debug.relay_trace`. */
 function registerRelayTraceReadsOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
     method: 'get',
@@ -135,41 +133,6 @@ function registerRelayTraceReadsOpenApi(registry: OpenAPIRegistry): void {
         content: { 'application/json': { schema: DeliveryMetricsSchema } },
       },
       404: problemResponse(tracingOff),
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/debug/relay/traces/{traceId}',
-    tags: ['Debug'],
-    summary: 'Read every step of one delivery',
-    description:
-      'For an operator mid-incident. Each step names its message, address, status and times, and only whether it failed: an error’s own text never leaves the server.',
-    request: { params: z.object({ traceId: z.string() }) },
-    responses: {
-      200: {
-        description: 'The steps',
-        content: {
-          'application/json': {
-            schema: z.object({
-              spans: z.array(
-                z.object({
-                  messageId: z.string(),
-                  subject: z.string(),
-                  status: TraceSpanStatusSchema,
-                  kind: z.enum(['delivery', 'lifecycle']),
-                  sentAt: z.string(),
-                  deliveredAt: z.string().nullable(),
-                  hasError: z.boolean(),
-                })
-              ),
-              available: z
-                .boolean()
-                .describe('False when delivery tracing is off here; `spans` is then empty.'),
-            }),
-          },
-        },
-      },
-      500: INTERNAL_ERROR_RESPONSE,
     },
   });
 }

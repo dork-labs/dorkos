@@ -38,7 +38,11 @@ import {
   projectPluginRefusal,
 } from './project-plugin-guard.js';
 
-/** One Activity line: OpenCode restarted because a folder gained plugins. */
+/**
+ * One Activity line: OpenCode restarted because a folder gained plugins.
+ *
+ * @internal Exported for testing.
+ */
 export interface PluginRestartActivityEntry {
   /** The first folder found with plugins. */
   folder: string;
@@ -152,13 +156,25 @@ export function killNow(provider: OpenCodeClientProvider): Promise<void> | undef
   return provider.recycle?.({ immediate: true });
 }
 
-/** How long after a turn's request goes out its folders are checked even if no event came. */
+/**
+ * How long after a turn's request goes out its folders are checked even if no event came.
+ *
+ * @internal Exported for testing.
+ */
 export const ARMED_CHECK_MS = 1_500;
 
-/** Said when a turn was setting up, or running, as OpenCode restarted. */
+/**
+ * Said when a turn was setting up, or running, as OpenCode restarted.
+ *
+ * @internal Exported for testing.
+ */
 export const PLUGIN_RESTART_MESSAGE = 'OpenCode restarted. Send your message again.';
 
-/** Said when OpenCode needed a restart and it did not finish. */
+/**
+ * Said when OpenCode needed a restart and it did not finish.
+ *
+ * @internal Exported for testing.
+ */
 export const PLUGIN_RESTART_FAILED_MESSAGE = 'OpenCode couldn’t restart. Try again in a moment.';
 
 /**

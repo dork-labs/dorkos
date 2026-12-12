@@ -3,13 +3,13 @@
  * reading a text file (`file-read-capabilities.ts`), the save
  * (`file-save-capability.ts`), the changes to a folder
  * (`file-entry-capabilities.ts`) and the two lists (`file-list-capabilities.ts`).
- * The media bytes and the copy stay hand routes in `routes/files.ts` and
- * `routes/file-entries.ts`.
+ * The media bytes stay a hand route in `routes/files.ts`.
  *
  * @module services/core/directory/file-capabilities
  */
 import type { CapabilityDomain } from '../capabilities/capability-definition.js';
 import {
+  filesCopyCapability,
   filesCreateCapability,
   filesDeleteCapability,
   filesRenameCapability,
@@ -30,6 +30,7 @@ export const filesDomain: CapabilityDomain = {
     filesCreateCapability,
     filesDeleteCapability,
     filesRenameCapability,
+    filesCopyCapability,
     filesRevealCapability,
   ],
 };

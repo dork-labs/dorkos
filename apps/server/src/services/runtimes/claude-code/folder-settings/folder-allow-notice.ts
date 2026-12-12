@@ -35,6 +35,8 @@ export interface FolderRulesTooLongPayloads {
  * As long as the Inbox keeps a row (`NOTIFICATION_RETENTION_DAYS`, 30): dedupe
  * reads the stored rows, so a longer window would claim a silence the store
  * cannot keep. A list still too long a month later is said again, once.
+ *
+ * @internal Exported for testing.
  */
 export const FOLDER_RULES_TOO_LONG_DEDUPE_MS = 30 * 24 * 60 * 60 * 1000;
 

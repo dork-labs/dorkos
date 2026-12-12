@@ -30,7 +30,7 @@ type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type JsonObject = { [key: string]: Json };
 
 /** One schema: `{ "$ref": "#/definitions/<root>" }` or an inline schema. */
-export type SnapshotSchema = Json;
+type SnapshotSchema = Json;
 
 /** The committed snapshot. */
 export interface ProtocolSnapshot {
@@ -263,6 +263,7 @@ export function serializeProtocolSnapshot(snapshot: ProtocolSnapshot): string {
  *
  * @param committed - The snapshot in the repository.
  * @param regenerated - The one the binary produces now.
+ * @internal Exported for testing.
  */
 export function diffProtocolSnapshots(committed: unknown, regenerated: unknown): string[] {
   const out: string[] = [];

@@ -28,10 +28,12 @@
 import { PERSONAL_MARKETPLACE_NAME } from '../../marketplace-mcp/personal-marketplace.js';
 import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
+import { COMPUTER_READS } from './declarations/computer-reads.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
 import { MESH_READS } from './declarations/mesh-reads.js';
 import { PAGE_READS } from './declarations/page-reads.js';
 import { PERSON_READS } from './declarations/person-reads.js';
+import { PERSON_TOOL_READS } from './declarations/person-tool-reads.js';
 import { TEMPLATE_READS } from './declarations/template-reads.js';
 import { anySecuritySummary } from './declarations/security-summary-reads.js';
 
@@ -316,6 +318,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   ...PAGE_READS,
   ...PERSON_READS,
   ...MESH_READS,
+  ...PERSON_TOOL_READS,
   ...TEMPLATE_READS,
   // The person's extension doors (DOR-4978): agents are refused; extension records only.
   'extensions.dismiss_approval': 'local',
@@ -555,18 +558,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workspaces.read_ports': 'local',
   // The default agent (DOR-4978): the name the caller sent.
   'config.set_default_agent': 'local',
-  // The file browser (DOR-4978): a file's text can come from anywhere.
-  'files.read_text': 'outside',
   // A project's agent-file status (DOR-4978): file, skill and package names from its folder.
   'harness.status': 'outside',
-  'files.save': 'local',
-  'files.create': 'local',
-  'files.delete': 'local',
-  'files.rename': 'local',
-  'files.reveal': 'local',
-  // The file lists (DOR-4978): names are labels, as folder names are.
-  'files.list': 'local',
-  'files.list_tree': 'local',
   ping: 'local',
   get_server_info: 'local',
   get_session_count: 'local',
@@ -606,16 +599,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.key_status': 'local',
   'runtimes.opencode_key_setup': 'local',
   'runtimes.doe_model_setup': 'local',
-  // This computer's own reads (DOR-4978): counts, statuses and settings DorkOS wrote. The
-  // OpenRouter sign-in's error is one of DorkOS's own sentences, never OpenRouter's words.
-  'runtimes.openrouter_sign_in_status': 'local',
-  'debug.auto_mode_stops': 'local',
-  'debug.chat_spine': 'local',
-  'system.requirements': 'local',
-  'system.memory': 'local',
-  'system.shell_check': 'local',
-  'keep-awake.status': 'local',
-  'git.status': 'local',
+  ...COMPUTER_READS,
   // The DorkOS account's reads (DOR-4978): what DorkOS's own service keeps for this account.
   'cloud.link_summary': 'local',
   'cloud.plan': 'local',

@@ -13,6 +13,8 @@
  * - `unreadable`: it is too long, or opens into too much, to tell.
  * - `unclear`: a word it writes to can't be read exactly (`word-exactness.ts`).
  * - `none`: it writes nothing protected.
+ *
+ * @internal Exported for testing.
  */
 export const SHELL_WRITE_VERDICTS = ['writes', 'unreadable', 'unclear', 'none'] as const;
 

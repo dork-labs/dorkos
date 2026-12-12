@@ -38,6 +38,7 @@ export * from './mock-connector-agent-allowance-transport.js';
 export * from './mock-remote-access.js';
 export * from './mock-todos.js';
 export * from './mock-global-mcp.js';
+export * from './mock-pages.js';
 export * from './mock-programs.js';
 export * from './mock-telemetry-destinations.js';
 export * from './runtime-conformance.js';

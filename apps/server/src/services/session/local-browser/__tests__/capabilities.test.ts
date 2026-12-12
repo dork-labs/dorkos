@@ -14,7 +14,9 @@ import {
 } from '../../../core/capabilities/mcp-projection.js';
 import type { CapabilityDeps, CapabilityHandlerContext } from '../../../core/capabilities/index.js';
 import { createLocalBrowserDomain } from '../capabilities.js';
-import { BrowserHandover, SIGNING_IN_REFUSAL, type OutsideTurnReason } from '../handover.js';
+import { BrowserHandover } from '../handover.js';
+import { SIGNING_IN_REFUSAL } from '../handoff-guards/done-signing-in.js';
+import type { OutsideTurnReason } from '../handoff-guards/outside-turn-reason.js';
 import type { SignInWindow } from '../sign-in-window.js';
 import { LocalBrowserError, type LocalBrowserService } from '../service.js';
 import { _UI_TOOLS_CONTEXT } from '../../../runtimes/claude-code/messaging/context-builder.js';
@@ -70,9 +72,7 @@ function setup() {
       refuseWhileSigningIn: vi.fn(() => undefined),
       isOpenFor: vi.fn((_sessionId: string) => false),
       ask: vi.fn(async () => ({ handoffId: 'h1', site: 'fixture.test', next: 'Wait.' })),
-      outsideTurnReason: vi.fn(
-        async (_sessionId: string): Promise<OutsideTurnReason | null> => null
-      ),
+      outsideTurnReason: vi.fn(async (_id: string): Promise<OutsideTurnReason | null> => null),
     },
   };
   // These projection tests replace the service edge. Ownership itself is exercised by

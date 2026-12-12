@@ -36,7 +36,7 @@ export const CONNECTION_CHECK: CommunityAnswerParts = {
 };
 
 /** A space's own refusal, passed on with the app's wording, never the space's text. */
-export const SPACE_REFUSALS: CommunityAnswerParts = {
+const SPACE_REFUSALS: CommunityAnswerParts = {
   400:
     '`invalid_request`: the space did not accept the request; a 4xx status not listed here is ' +
     'passed on as the space sent it, with this code',

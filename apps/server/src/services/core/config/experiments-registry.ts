@@ -124,6 +124,15 @@ export const EXPERIMENTS: readonly ExperimentEntry[] = [
     costNote: 'Early and still changing. Links find docs in the same folder tree.',
     graduationIssue: 'DOR-2993',
   },
+  {
+    // Gates only the screen (spec `publish-and-share` §12.2): the `page.*`
+    // capabilities answer either way.
+    path: 'publishedPages.enabled',
+    title: 'Published pages',
+    description: 'See the pages you published, open them, update them or take them down.',
+    costNote: 'Needs a DorkOS Publish account.',
+    graduationIssue: 'DOR-5302',
+  },
   // `tasks.agentModeControl` (DOR-3703) is not listed: it ships ON as a kill
   // switch, not as an experiment, so there is no opt-in to offer here.
   // `ui.dmView` GRADUATED here (DOR-3074): a chat with one agent reads like a DM

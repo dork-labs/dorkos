@@ -70,7 +70,11 @@ export {
 /** How long a lease lasts after each renewal (§6.1). */
 export const EFFECT_LEASE_MS = 60_000;
 
-/** How often a held lease is renewed while its handler works (§6.1). */
+/**
+ * How often a held lease is renewed while its handler works (§6.1).
+ *
+ * @internal Exported for testing.
+ */
 export const EFFECT_LEASE_RENEW_MS = 20_000;
 
 /**
@@ -83,7 +87,11 @@ export const EFFECT_TICK_MS = 1_000;
 /** The longest wait between passes while anything is open. */
 export const EFFECT_MAX_IDLE_MS = 30_000;
 
-/** The waits between a `repeatable` effect's failed attempts; the last repeats. */
+/**
+ * The waits between a `repeatable` effect's failed attempts; the last repeats.
+ *
+ * @internal Exported for testing.
+ */
 export const EFFECT_RETRY_BACKOFF_MS = [1_000, 5_000, 30_000, 120_000, 600_000] as const;
 
 /** A `repeatable` effect is dropped after this many failed attempts. */

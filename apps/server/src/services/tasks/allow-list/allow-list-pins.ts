@@ -99,7 +99,7 @@ export interface AllowListPins {
  *
  * @param rule - An entry `judgeTaskAllowEntry` kept.
  */
-export function programOf(rule: string): string {
+function programOf(rule: string): string {
   return rule.slice('Bash('.length, -1).split(' ')[0]!;
 }
 

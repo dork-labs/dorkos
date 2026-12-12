@@ -1,8 +1,8 @@
 /**
  * What an extension's message to an agent may say, and how the agent reads
- * it (`ctx.agent.send`, DOR-2683): the input rules, the chats an extension may
- * write into, the fence around its words, and the sentences a failure is told
- * in. Split from `agent-send.ts`, which owns delivery.
+ * it (`ctx.agent.send`, DOR-2683): the input rules, the fence around its words,
+ * and the sentences a failure is told in. Split from `agent-send.ts`, which owns
+ * delivery. The chats it may write into are `MESSAGEABLE_ORIGINS` (`@dorkos/shared/turn-port`).
  *
  * @module services/extensions/agent-send/agent-send-message
  */
@@ -17,35 +17,6 @@ export const AGENT_SEND_TEXT_MAX = 20_000;
 
 /** The longest idempotency key. */
 export const AGENT_SEND_KEY_MAX = 200;
-
-/**
- * The launch origins (`TurnOrigin.kind`, as `session_metadata.launch_origin`
- * records it) of chats an extension may write into: a person's own chat, one
- * an agent or an extension started, an agent's DM chat a chat message opened,
- * and a carry-over or resume of one. The two
- * extension kinds are further limited to the extension's OWN chats
- * (`AgentSendService.resolveTarget` in `agent-send.ts`).
- *
- * Deny by default. Left out on purpose: a room's conversation (an extension
- * would be talking in a room by the back door), a chat bridged from Telegram
- * or Slack (its replies go to people off this machine), an agent-to-agent relay
- * thread, a connector event's chat, a schedule's run, and the test harness. A
- * kind added later is not in this list until someone decides.
- *
- * **`null` is not in it.** A chat bound before the column existed (migration
- * 0119) could be any of the kinds above, a room's or a bridged chat included,
- * and nothing left on the row can prove it was a person's. So it is refused.
- */
-export const MESSAGEABLE_ORIGINS: ReadonlySet<string> = new Set([
-  'interactive',
-  'session-relay',
-  'agent-launch',
-  'chat-message',
-  'extension-start',
-  'extension-message',
-  'account-handoff',
-  'account-resume',
-]);
 
 /** What a `ctx.agent.send` input must look like. Strict: unknown fields are refused. */
 export const AgentSendInputSchema = z

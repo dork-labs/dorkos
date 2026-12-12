@@ -107,7 +107,7 @@ function receiptWeight(receipt: TaskApprovalReceipt): number {
 }
 
 /** The receipt a row holds now, or null when any part is missing or unreadable. */
-export function standingTaskApproval(
+function standingTaskApproval(
   row: Pick<typeof pulseSchedules.$inferSelect, 'approvedAt' | 'approvedBy' | 'approvedVia'>
 ): TaskApprovalReceipt | null {
   if (row.approvedAt === null || row.approvedBy === null || row.approvedVia === null) return null;

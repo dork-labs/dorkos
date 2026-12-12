@@ -6,6 +6,7 @@
  * | ----------------------------------- | --------------------------------------------------- |
  * | `debug.auto_mode_stops`             | `GET /api/debug/auto-mode-stops`                    |
  * | `debug.chat_spine`                  | `GET /api/debug/sessions/{sessionId}`               |
+ * | the diagnostic reads (`debug-read-capabilities.ts`) | `GET /api/debug/*`                     |
  * | `system.requirements`               | `GET /api/system/requirements`                      |
  * | `system.memory`                     | `GET /api/system/memory`                            |
  * | `system.shell_check`                | `GET /api/system/shell-check`                       |
@@ -49,6 +50,7 @@ import {
 } from '../capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../capabilities/index.js';
 import { runtimeMenuDomains } from './runtime-menu-capabilities.js';
+import { debugReadCapabilities } from './debug-read-capabilities.js';
 import {
   COMPUTER_READ_SENTENCES as SAYS,
   RUNTIME_READ_SENTENCES,
@@ -367,7 +369,11 @@ const openRouterSignInStatusCapability = defineCapability({
  * order the mount serves them.
  */
 export const computerReadsDomains: readonly CapabilityDomain[] = [
-  { name: 'debug', capabilities: [autoModeStopsCapability, chatSpineCapability] },
+  // The operator's diagnostic reads join this domain (`debug-read-capabilities.ts`, DOR-4978).
+  {
+    name: 'debug',
+    capabilities: [autoModeStopsCapability, chatSpineCapability, ...debugReadCapabilities],
+  },
   {
     name: 'system',
     capabilities: [requirementsCapability, memoryStatusCapability, shellCheckCapability],

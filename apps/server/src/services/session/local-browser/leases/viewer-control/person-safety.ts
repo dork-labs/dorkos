@@ -1,7 +1,11 @@
 import type { CDPSession } from 'playwright-core';
 import { classifyRefusal } from '@dorkos/shared/local-browser-refusal';
 
-// Security 49fe52b2: fixed isolated-world expression; caps mean unknown, never a partial safe read.
+/**
+ * Security 49fe52b2: fixed isolated-world expression; caps mean unknown, never a partial safe read.
+ *
+ * @internal Exported for testing.
+ */
 export const PERSON_SAFETY_EXPRESSION = `(() => {
   const title = document.title;
   if (title.length > 2048 || document.documentElement === null) return null;

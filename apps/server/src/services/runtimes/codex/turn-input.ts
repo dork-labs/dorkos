@@ -211,6 +211,7 @@ export function buildCodexPrompt(
  * tag blocks, keep only what the person wrote (DOR-4447).
  *
  * @param notice - The notice's text
+ * @internal Exported for testing.
  */
 export function noticeBlock(notice: string): string {
   return `<dorkos_notice>\n${notice}\n</dorkos_notice>`;

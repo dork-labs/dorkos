@@ -29,7 +29,7 @@ import { mayRunGitHere } from '../may-run-git.js';
 import { chatFolderById, sessionAgentById } from '../session-agent.js';
 
 /** One registered agent, as the registry lists it. */
-export interface RegisteredAgentRef {
+interface RegisteredAgentRef {
   /** The agent's id. */
   id: string;
   /** Its home. */
@@ -37,7 +37,7 @@ export interface RegisteredAgentRef {
 }
 
 /** An installed package, by name and version. */
-export interface AgentPackageRef {
+interface AgentPackageRef {
   /** The package name. */
   name: string;
   /** Its version. */
@@ -71,6 +71,8 @@ export function setAgentFactSources(next: AgentFactSources | undefined): void {
 /**
  * The identity files an agent's facts carry, when present. A put to an agent's
  * computer allows exactly these names (`AGENTS_SYNC_IDENTITY_FILES`, W11).
+ *
+ * @internal Exported for testing.
  */
 export const AGENT_IDENTITY_FILES = ['SOUL.md', 'NOPE.md'] as const;
 

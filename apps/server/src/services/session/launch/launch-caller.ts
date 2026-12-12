@@ -72,7 +72,11 @@ export const UNIDENTIFIED_LAUNCHER_MESSAGE =
 export const PROTECTED_FOLDER_MESSAGE =
   "That folder holds DorkOS's private files, so no agent can start a chat there. Use your own folder.";
 
-/** The refusal for a message into a chat no agent runs, standing in one of those folders. */
+/**
+ * The refusal for a message into a chat no agent runs, standing in one of those folders.
+ *
+ * @internal Exported for testing.
+ */
 export const PROTECTED_CHAT_MESSAGE =
   'That chat stands where DorkOS keeps private files, so only the person can post there.';
 

@@ -93,6 +93,7 @@ function liveFactsOf(
  * @param set - The tools to list and how a call runs.
  * @param alwaysLoaded - The tools that ride the turn-1 prompt (see `tool-exposure.ts`).
  * @returns Each registered tool as the tool-surface digest reads it.
+ * @internal Exported for testing.
  */
 export function registerInSessionTools(
   server: McpServer,

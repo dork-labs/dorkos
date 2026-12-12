@@ -49,7 +49,7 @@ declare const __CLI_VERSION__: string | undefined;
  * `next` note it ships is read as this version; the back-merge then stamps it
  * on main (`scripts/release/stamp-release-notes.ts`).
  */
-export const BUILT_VERSION: string | null =
+const BUILT_VERSION: string | null =
   typeof __CLI_VERSION__ !== 'undefined' && valid(__CLI_VERSION__) ? __CLI_VERSION__ : null;
 
 /**

@@ -201,7 +201,11 @@ export function setDeclaredReaders(next: DeclaredReaders | null): void {
   current = next;
 }
 
-/** The record this process reads, or `null` before startup installed one. */
+/**
+ * The record this process reads, or `null` before startup installed one.
+ *
+ * @internal Exported for testing.
+ */
 export function declaredReaders(): DeclaredReaders | null {
   return current;
 }
@@ -211,6 +215,7 @@ export function declaredReaders(): DeclaredReaders | null {
  *
  * @param agentId - The task's agent, or `null` for a task with none.
  * @param name - The task's name.
+ * @internal Exported for testing.
  */
 export function taskNameKey(agentId: string | null, name: string): string {
   return JSON.stringify([agentId, name]);

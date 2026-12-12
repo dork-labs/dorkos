@@ -37,9 +37,13 @@ import type { RequestFacts } from '../../../http/request-facts.js';
  * What a request needs at a gated surface: nothing (`open`), a person's
  * credential, an agent's (an agent computer), or nothing at all lets it in.
  */
-export type PersonGateAccess = 'open' | 'credential' | 'agent' | 'refused';
+type PersonGateAccess = 'open' | 'credential' | 'agent' | 'refused';
 
-/** A request's facts as the gate reads them: its raw headers, TCP peer and listener. */
+/**
+ * A request's facts as the gate reads them: its raw headers, TCP peer and listener.
+ *
+ * @internal Exported for testing.
+ */
 export type PersonRequestFacts = Pick<RequestFacts, 'headers' | 'peerAddress' | 'ingress'>;
 
 /** Who a credential proved, and which credential proved it (the session gate's `user`). */
@@ -50,19 +54,19 @@ export type PersonGateUser = NonNullable<RequestFacts['user']>;
  * live per-user key and the program it names, or a refusal (`401`), the same
  * for every way a key fails.
  */
-export type PresentedKeyAnswer =
+type PresentedKeyAnswer =
   | { readonly kind: 'none' }
   | { readonly kind: 'program'; readonly user: PersonGateUser }
   | { readonly kind: 'refused' };
 
 /** A request's facts as the presented-key check reads them, raw headers included. */
-export type PresentedKeyFacts = PersonRequestFacts & { readonly rawHeaders?: readonly string[] };
+type PresentedKeyFacts = PersonRequestFacts & { readonly rawHeaders?: readonly string[] };
 
 /** A `stream` a client reopens when it drops, or a `terminal` holding a shell. */
-export type LiveConnectionKind = 'stream' | 'terminal';
+type LiveConnectionKind = 'stream' | 'terminal';
 
 /** The account that owns this install. */
-export interface PersonAccount {
+interface PersonAccount {
   /** The account id. */
   readonly id: string;
   /** Its display name. */
@@ -70,7 +74,7 @@ export interface PersonAccount {
 }
 
 /** The person a session cookie proved, at this computer. */
-export interface CookiePerson {
+interface CookiePerson {
   /** The sign-in's session id (never its token). */
   readonly sessionId: string;
   /** The signed-in account. */
@@ -84,7 +88,7 @@ export interface CookiePerson {
  * stored secrets; a caller that must notice any change to the row compares
  * digests.
  */
-export interface PersonSessionRecord {
+interface PersonSessionRecord {
   /** The session id. */
   readonly id: string;
   /** The account it signs in. */
@@ -171,7 +175,11 @@ export interface PersonGate {
   sessionRecord(sessionId: string): PersonSessionRecord | null;
 }
 
-/** The person gate before startup hands one over: every answer refuses. */
+/**
+ * The person gate before startup hands one over: every answer refuses.
+ *
+ * @internal Exported for testing.
+ */
 export const UNWIRED_PERSON_GATE: PersonGate = Object.freeze({
   accessFor: () => 'refused' as const,
   verifyPerson: async () => null,

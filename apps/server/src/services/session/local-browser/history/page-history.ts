@@ -57,6 +57,7 @@ function settle(ms: number): Promise<void> {
  *
  * @param history - The tab's history.
  * @param allowed - The address rule.
+ * @internal Exported for testing.
  */
 export function historyTargets(
   history: PageHistoryEntries,
@@ -79,7 +80,7 @@ export function historyTargets(
 }
 
 /** The refusal for a step whose page, or a load on the way to it, is refused. */
-export function historyRefusal(): LocalBrowserError {
+function historyRefusal(): LocalBrowserError {
   return new LocalBrowserError(
     'history_refused',
     'DorkOS doesn’t open that page here, so you stayed on this one.'

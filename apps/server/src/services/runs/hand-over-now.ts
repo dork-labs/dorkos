@@ -62,7 +62,7 @@ import type { SpaceTurnPort } from './turn-port.js';
  * long enough for a launch that makes a workspace, short enough that a run
  * whose hand-over was lost (a bug, a throw outside it) is soon picked up.
  */
-export const HAND_OVER_NOW_GRACE_MS = 60_000;
+const HAND_OVER_NOW_GRACE_MS = 60_000;
 
 /** What a hand-over now needs: the record's own parts, as `createRunRecord` builds them. */
 export interface HandOverNowDeps {
@@ -294,7 +294,7 @@ function followedOf(run: Pick<TurnRun, 'sessionId' | 'endingDetail'>): { session
  *
  * @param run - The run, as handed over.
  */
-export function continuedOf(run: Pick<TurnRun, 'sessionId' | 'endingDetail'>): {
+function continuedOf(run: Pick<TurnRun, 'sessionId' | 'endingDetail'>): {
   continued?: NonNullable<Extract<HandOverNowAnswer, { kind: 'handed' }>['continued']>;
 } {
   const from = run.endingDetail.continuedFrom;

@@ -9,7 +9,7 @@ import { envBillsPerToken } from '../per-token-billing.js';
 import { routeEnvironment } from './launch-billing.js';
 
 /** Server-private authority supplied by the runtime's exact settings owner. */
-export interface RequiredLaunchReader {
+interface RequiredLaunchReader {
   forSession(sessionId: string): RequiredRoomLaunch | null;
   hasOwnedAttempt(sessionId: string): boolean;
   /** Failed room chats an earlier process recorded; absent means none can be restored. */
@@ -18,7 +18,7 @@ export interface RequiredLaunchReader {
 export type RequiredLaunchOwner = () => RequiredLaunchReader;
 
 /** Uncomposed/private adapters cannot certify that a session is unconstrained. */
-export function unknownRequiredLaunchOwner(): never {
+function unknownRequiredLaunchOwner(): never {
   throw new Error('Recovery launch authority is unavailable.');
 }
 

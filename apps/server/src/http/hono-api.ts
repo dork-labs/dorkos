@@ -68,7 +68,6 @@ import { createCommunityConnectionsRoutes } from '../routes/community-connection
 import configRoutes from '../routes/config.js';
 import { createConfigBackupsRoutes } from '../routes/config-backups.js';
 import { mountComputerRoutes, type ComputerRoutesService } from '../routes/computers.js';
-import { createDebugRoutes, type DebugDeps } from '../routes/debug.js';
 import diffRoutes from '../routes/diff.js';
 import { createDiscoveryRoutes } from '../routes/discovery.js';
 import { createExtensionApiRoutes } from '../routes/extension-api.js';
@@ -94,7 +93,6 @@ import {
   type MarketplaceOff,
 } from '../routes/marketplace-off.js';
 import { createMcpRoutes, type McpServerFactory } from '../routes/mcp.js';
-import mcpConfigRoutes from '../routes/mcp-config.js';
 import { createMcpOAuthRoutes } from '../routes/mcp-oauth.js';
 import { createSignInLandingRoutes } from '../routes/sign-in-landings.js';
 import { createMeshRoutes, type MeshRouterDeps } from '../routes/mesh.js';
@@ -267,8 +265,6 @@ export interface ComposedGroupDeps {
    * is still written, with no registry sync.
    */
   onboarding?: { meshCore: () => MeshCore | undefined };
-  /** The live reads behind `GET /api/debug/*`, which is always mounted. */
-  debug?: DebugDeps;
   /** Reset and restart (`/api/admin`), which end this process. */
   admin?: AdminDeps;
   /**
@@ -422,7 +418,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // Settings → Backups: its own group, beside config (DOR-4253).
   app.route('/api/config/backups', createConfigBackupsRoutes());
   app.route('/api/config', configRoutes);
-  app.route('/api/mcp-config', mcpConfigRoutes);
   app.route(
     '/api/onboarding',
     createOnboardingRoutes(
@@ -439,15 +434,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
       () => deps.activity
     )
   );
-  // Diagnostic reads. ALWAYS mounted and read-only: an env gate would make them
-  // unavailable in the one situation they exist for, because enabling one needs
-  // a restart and a restart destroys the in-memory state you wanted to read.
-  // They carry only what a span may carry, behind the chain's host guard and
-  // session gate with no carve-out (`routes/debug.ts`).
-  app.route(
-    '/api/debug',
-    createDebugRoutes(() => deps.debug)
-  );
+  // The diagnostic reads (`GET /api/debug/*`) are capabilities the mount serves (DOR-4978).
   if (deps.admin) app.route('/api/admin', createAdminRoutes(deps.admin));
   // Test-only surfaces, imported always (no vitest or SDK deps) but mounted only
   // in test mode, so none of their paths exist in production.

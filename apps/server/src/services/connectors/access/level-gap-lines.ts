@@ -112,6 +112,7 @@ function reviewedActions(db: Db, previewId: string, where?: SQL): ReviewedAction
  *
  * @param db - The DorkOS database.
  * @param connectionId - The connection.
+ * @internal Exported for testing.
  */
 export function offersReadWrite(db: Db, connectionId: string): boolean {
   const previewId = newestReviewId(db, connectionId);
@@ -157,7 +158,7 @@ function knownActions(db: Db, connectionId: string): ReviewedAction[] {
  * @param toolkit - The action's app id.
  * @param readWrite - Whether the app offers "Read and write".
  */
-export function outsideLevelsRefusal(toolkit: string, readWrite: boolean): string {
+function outsideLevelsRefusal(toolkit: string, readWrite: boolean): string {
   const app = serviceNameFromToolkit(toolkit);
   return (
     (readWrite

@@ -35,6 +35,7 @@ type HookSession = Parameters<typeof ownExtensionsWritable>[0] & { sdkSessionId?
  *
  * @param session - The session's ceilings and its runtime id once known.
  * @param turn - The launching session's id, the folder it stands in and its agent's home.
+ * @internal Exported for testing.
  */
 export function createOwnExtensionsHook(
   session: HookSession,

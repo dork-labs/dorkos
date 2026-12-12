@@ -140,6 +140,7 @@ import { workspacesDomain } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
 import { homeSkillDomain } from '../runtime-doors/home-skill-capability.js';
 import { harnessStatusDomain } from '../runtime-doors/harness-status-capability.js';
+import { mcpConfigDomain } from '../runtime-doors/mcp-config-capability.js';
 import { shapeListDomain } from '../../shapes/shape-list-capability.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
 import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
@@ -393,31 +394,28 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(createLanAccessReadDomain(readLanAccessStatus));
   // Where remote access stands, on every server as the hand route was (DOR-4978).
   domains.push(createRemoteAccessReadDomain(readRemoteAccessReport));
-  // A person stops a chat or one of its tasks, and reads its queue, and a window's own reads
-  // and report (DOR-4978); still starting until the session routes wire them. And where a
-  // chat that ran out of usage could continue, a person's read on every server (DOR-4978).
-  domains.push(turnControlDomain, chatWindowDomain);
+  // A person stops a chat or a task, reads its queue, a window's reads and report (starting until
+  // the session routes wire them), where a chat out of usage could continue, and the DorkOS
+  // account's reads and doors, on every server as the hand routes were (DOR-4978).
+  domains.push(turnControlDomain, chatWindowDomain, cloudReadDomain, cloudAccountDomain);
   if (deps.continueOptionsDeps) domains.push(continueOptionsDomain);
-  // The DorkOS account's reads and doors, on every server as the hand routes were (DOR-4978).
-  domains.push(cloudReadDomain, cloudAccountDomain);
-  // Unconditional too: the folder picker, the diff review and the workspace
-  // reads read the filesystem and process-wide stores every server has, so
-  // their paths answer wherever the hand routes used to. The file browser too
-  // (DOR-4978); its save says so itself until boot hands it the writer.
+  // Unconditional too: the folder picker, the diff review, the workspace reads and the file
+  // browser read what every server has, so their paths answer wherever the hand routes did
+  // (DOR-4978); the file save says so itself until boot hands it the writer.
   domains.push(directoryDomain, diffDomain, workspacesDomain, filesDomain);
-  // The crash-report intake and the dev-server port check (DOR-4978).
+  // The crash-report intake, the dev-server port check, closing a terminal and the default
+  // agent, each where its hand route answered (DOR-4978); the template list reads the data
+  // directory the template routes write.
   if (deps.clientErrorDeps) domains.push(clientErrorDomain);
   if (deps.portCheckDeps) domains.push(workbenchPortCheckDomain);
-  // Closing a terminal, where the hand route answered (DOR-4978).
   if (deps.terminalCloseDeps) domains.push(terminalCloseDomain);
-  // The default agent, on every server as its hand route was (DOR-4978).
   if (deps.defaultAgentDeps) domains.push(defaultAgentDomain);
-  // The template list reads the data directory the template routes write.
   if (deps.templateDeps) domains.push(templatesDomain);
-  // A project's agent-file sharing, wherever the harness routes are mounted (DOR-4978).
+  // A project's agent-file sharing, a folder's MCP servers and the installed Shapes, each
+  // where its hand routes were mounted (DOR-4978).
   if (deps.harnessStatusDeps) domains.push(harnessStatusDomain);
+  if (deps.mcpConfigDeps) domains.push(mcpConfigDomain);
   if (deps.homeSkillTool) domains.push(homeSkillDomain);
-  // The installed Shapes, where the marketplace mounted the Shape routes (DOR-4978).
   if (deps.shapeListDeps) domains.push(shapeListDomain);
 
   // Which services run: the one fact every projection reads a capability's `requires` by
@@ -555,6 +553,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     defaultAgentDomain,
     templatesDomain,
     harnessStatusDomain,
+    mcpConfigDomain,
     homeSkillDomain,
     shapeListDomain,
     clientErrorDomain,
@@ -610,6 +609,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     linkDeps: {} as CapabilityDeps['linkDeps'],
     templateDeps: {} as CapabilityDeps['templateDeps'],
     harnessStatusDeps: {} as CapabilityDeps['harnessStatusDeps'],
+    mcpConfigDeps: {} as CapabilityDeps['mcpConfigDeps'],
     homeSkillTool: async () => undefined,
     shapeListDeps: {} as CapabilityDeps['shapeListDeps'],
   };

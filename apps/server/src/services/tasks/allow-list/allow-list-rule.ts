@@ -29,10 +29,10 @@ import { allowListChange, judgeTaskAllowList } from './task-allow-list.js';
 /** The only mode a list an agent sets may ride. */
 export const ALLOW_LIST_MODE = 'dontAsk';
 /** The only runtime that carries a list into its run. */
-export const ALLOW_LIST_RUNTIME = 'claude-code';
+const ALLOW_LIST_RUNTIME = 'claude-code';
 
 /** Why a list change was refused, for the envelope's `code`. */
-export type AllowListRefusalCode =
+type AllowListRefusalCode =
   | 'allow_list_not_exact'
   | 'allow_list_needs_dont_ask'
   | 'allow_list_runtime'
@@ -46,7 +46,7 @@ export type AllowListVerdict =
   | { kind: 'ok'; before: string[]; after: string[]; added: string[]; removed: string[] };
 
 /** Who is adding, as {@link addingEntriesAsksAPerson} reads it. */
-export interface AllowListAdder {
+interface AllowListAdder {
   /** The task's own agent, in its own chat, by an identity its home vouches for. */
   ownChatOwnTask: boolean;
   /** The calling turn read words DorkOS can't vouch for. */
@@ -87,6 +87,7 @@ export interface AllowListInput {
  * arguments changed is a new entry, so editing one is adding.
  *
  * @param change - What the call adds, where, and who adds.
+ * @internal Exported for testing.
  */
 export function addingEntriesAsksAPerson(change: {
   added: readonly string[];

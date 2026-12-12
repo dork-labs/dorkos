@@ -11,7 +11,7 @@ import type { LocalBrowserProfileStore } from '../profile-store.js';
  * What Forget found changed outside DorkOS (DOR-4172): the profiles folder itself, or a
  * parent on a profile's path, isn't a real folder; or a link sits where a profile was.
  */
-export type ProfileTamperFinding = 'root_not_directory' | 'planted_link';
+type ProfileTamperFinding = 'root_not_directory' | 'planted_link';
 
 /**
  * A tamper record names what was found and which profile (`default`, a uuid, or null for

@@ -30,7 +30,11 @@ type Admission = Readonly<{
   replyTo?: string;
   verbatim: boolean;
 }>;
-/** An operation lost its exact durable public handoff ownership. */
+/**
+ * An operation lost its exact durable public handoff ownership.
+ *
+ * @internal Exported for testing.
+ */
 export class HandoffOutboxConflict extends Error {
   constructor() {
     super('The handoff no longer owns this operation.');

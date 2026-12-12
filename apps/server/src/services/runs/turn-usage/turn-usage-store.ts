@@ -26,7 +26,11 @@ import {
 } from '@dorkos/shared/turn-port';
 import { isUniqueViolation, type RunStore } from '../run-store.js';
 
-/** How many rows one prune step deletes. */
+/**
+ * How many rows one prune step deletes.
+ *
+ * @internal Exported for testing.
+ */
 export const TURN_USAGE_PRUNE_BATCH = 500;
 
 /** A kept row's per-kind counts; a row that no longer reads is counted as none. */
