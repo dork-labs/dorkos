@@ -1237,8 +1237,8 @@ describe('PermissionPreviewBuilder', () => {
       const preview = await builder.build(pkgPath, manifest);
 
       expect(preview.npmDependencies).toEqual([
-        { name: 'zod', range: '^4.3.6' },
-        { name: 'cronstrue', range: '~2.0.0' },
+        { name: 'zod', range: '^4.3.6', locked: null }, // no lockfile (DOR-2394)
+        { name: 'cronstrue', range: '~2.0.0', locked: null },
       ]);
     });
   });
