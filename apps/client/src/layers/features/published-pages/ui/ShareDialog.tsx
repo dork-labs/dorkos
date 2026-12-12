@@ -61,12 +61,12 @@ export function ShareDialog({ page, open, onOpenChange, onStopSharing }: ShareDi
 
   return (
     <ResponsiveDialog open={open} onOpenChange={close}>
-      <ResponsiveDialogContent className="sm:max-w-md">
+      <ResponsiveDialogContent className="!min-h-0 sm:max-w-md">
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>Share “{page.title}”</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>{statusLine(page)}</ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
-        <ResponsiveDialogBody className="space-y-3">
+        <ResponsiveDialogBody alignWithHeader className="space-y-3">
           {password ? (
             <PasswordReveal password={password} />
           ) : !shared ? (
@@ -127,15 +127,16 @@ function PasswordReveal({ password }: { password: string }) {
   const { copied, failed, copy } = useCopyFeedback({ timeoutMs: 2000 });
   return (
     <div className="space-y-2">
-      <div className="flex items-start gap-2">
-        <code className="bg-muted min-w-0 flex-1 rounded-md px-3 py-2 font-mono text-sm break-all select-all">
+      {/* Stretched, so the box and Copy share one height however the password wraps. */}
+      <div className="flex items-stretch gap-2">
+        <code className="bg-muted flex min-w-0 flex-1 items-center rounded-md px-3 py-2 font-mono text-sm break-all select-all max-sm:min-h-11">
           {password}
         </code>
         {/* A fixed width, so "Copied" never moves the box. */}
         <Button
           variant="outline"
           size="sm"
-          className="min-w-20 shrink-0 max-sm:min-h-11"
+          className="h-auto min-w-20 shrink-0 md:h-auto"
           onClick={() => void copy(password)}
           aria-label="Copy password"
         >

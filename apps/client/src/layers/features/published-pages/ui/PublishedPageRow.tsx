@@ -172,7 +172,9 @@ export function PublishedPageRow({ page }: { page: PageRow }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Stop sharing “{page.title}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              People with the password can’t open it. Sharing again makes a new password.
+              {page.waysIn.password
+                ? 'People with the password can’t open it. Sharing again makes a new password.'
+                : 'Only you will be able to open it.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
