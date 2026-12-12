@@ -2,6 +2,7 @@
 covers:
   - 'feat(api): a capability can be gated on an experiment flag; the docs reads move onto the mount (DOR-4978)'
   - 'refactor(api): the docs doors take their reads through a port, so docs/doors imports no computer-side code (DOR-4978)'
+  - "fix(api): the docs reads ride the Files line of an agent's DorkOS areas (DOR-4978)"
 ---
 
 ### Changed
