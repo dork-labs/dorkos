@@ -266,13 +266,7 @@ const PAYLOADS: { [K in NotificationKind]: NotificationPayloads[K] } = {
     reason: 'account_not_allowed',
   },
   'turn.restarted': { runId: '01KJXYKJYW4N8QGQ5W4GB6YM9K', sessionId: 'sess-1', case: 'continued' },
-  'wake.expired': {
-    fireId: 'f-1',
-    sessionId: 'sess-1',
-    sessionLabel: 'demo',
-    extensionId: 'x',
-    name: 'X',
-  },
+  'wake.expired': { fireId: 'f', sessionId: 's', sessionLabel: 'd', extensionId: 'x', name: 'X' },
   'browser.handoff': {
     handoffId: 'h-1',
     sessionId: 'sess-1',
