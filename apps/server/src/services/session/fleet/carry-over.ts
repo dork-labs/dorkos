@@ -27,6 +27,7 @@ import { logger } from '../../../lib/logger.js';
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { sessionAgentFacts } from '../turn-port/agent-facts.js';
+import { reportChatCarried } from '../turn-port/chat-carried.js';
 import { callAdvisor, validateCarryOverSeed } from '../../core/usage/account-advisor.js';
 import { getAccountUsageStore } from '../../core/usage/current-usage-store.js';
 import { configManager } from '../../core/config-manager.js';
@@ -475,6 +476,8 @@ async function launchCarriedSession(
   // would start a second one. A failed pointer is logged; the session stands.
   // Until the pointer lands, the episode remembers the new session in memory,
   // so a second continue answers with it rather than starting another.
+  // What the old chat waited on goes on with the work (spec `one-wake-and-watchers` §6.7).
+  reportChatCarried(source.sessionId, newSessionId);
   try {
     await pointAtNewSession(source, newSessionId, targetAccountId);
   } catch (err) {

@@ -306,6 +306,8 @@
       "unclaimedChats",
       "user",
       "verification",
+      "wakeFires",
+      "wakeRegistrations",
       "workClaims",
       "workLinks",
       "workProgramClaims",

@@ -297,6 +297,26 @@ export interface DispatcherRunFeed {
    * @param toChatKey - The id they are kept under now.
    */
   rekeyChat(fromChatKey: string, toChatKey: string): void;
+  /**
+   * The chat's work went on in a new chat on another account (a carry-over),
+   * reported once the new chat has started: what it waited on moves there
+   * (spec `one-wake-and-watchers` §6.7). The run record keeps no runs for it;
+   * the wake store's handler is added in `services/runs/wakes/wake-facts.ts`.
+   *
+   * @param fromChatKey - The old chat, by the id its queue rows are kept under.
+   * @param toChatKey - The new chat, the same way.
+   */
+  chatCarried(fromChatKey: string, toChatKey: string): void;
+  /**
+   * The chat is gone: its queue rows were reaped as `session_gone`, by the
+   * sweep or the boot reconcile. What it waited on ends, and nobody is told
+   * (spec `one-wake-and-watchers` §6.7). Called inside the reap's transaction.
+   * The run record ends the chat's runs through `queueRowsLeaving`, not here;
+   * the wake store's handler is added in `services/runs/wakes/wake-facts.ts`.
+   *
+   * @param chatKey - The chat, by the id its queue rows are kept under.
+   */
+  chatGone(chatKey: string): void;
 }
 
 /** Where the turn code's facts go: the run record, registered at startup. */
