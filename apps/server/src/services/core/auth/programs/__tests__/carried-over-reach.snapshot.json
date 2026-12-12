@@ -153,7 +153,9 @@
   "work-graph.chat_work GET /api/sessions/{sessionId}/work (observe)",
   "work-graph.work_item_chats GET /api/work-items/chats (observe)",
   "workbench.check_port POST /api/workbench/port-checks (act)",
+  "workspaces.get GET /api/workspaces/{id} (observe)",
   "workspaces.list GET /api/workspaces (observe)",
+  "workspaces.lookup GET /api/workspaces/lookup (observe)",
   "workspaces.read_ports POST /api/workspaces/ports (act)",
   "workspaces.scan GET /api/workspaces/disk-checkouts (observe)"
 ]

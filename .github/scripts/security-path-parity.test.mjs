@@ -263,6 +263,13 @@ const additions = [
   // DOR-5484 (C10-1): the tools port's contract and what a computer reports.
   ['packages/shared/src/tools-port.ts', 'packages/shared/src/tools-ports.ts'],
   ['packages/shared/src/computer-records.ts', 'packages/shared/src/computer-record.ts'],
+  // DOR-5152 (C13-1): the record kinds' schemas, and the space side's writers that decide
+  // whether a computer's record is accepted.
+  ['packages/shared/src/computer-records/base.ts', 'packages/shared/src/computer-record/base.ts'],
+  [
+    'apps/server/src/services/runs/records/index.ts',
+    'apps/server/src/services/run/records/index.ts',
+  ],
   // DOR-5170 (W6): a Mac as the home, its pipes' listeners and key, what classes a request as
   // this computer, and this server's role, which the agent computer's dial gate reads.
   [

@@ -1,8 +1,12 @@
 /**
- * Workspace HTTP API (DOR-84) — thin handlers over the WorkspaceManager: make,
- * read by id, look up the one holding a path, and remove. Listing, the scan, the pin and the port
- * block are capabilities the mount serves
+ * Workspace HTTP API (DOR-84) — thin handlers over the WorkspaceManager: make
+ * and remove. Listing, reading one by id, finding the one holding a path, the
+ * scan, the pin and the port block are capabilities the mount serves
  * (`services/workspace/workspace-capabilities.ts`).
+ *
+ * Making and removing stay hand routes until DOR-5540: their confirm must run
+ * exactly what the ask worked out (the reviewed setup or removal commands), and
+ * an agent gets an approval card for it, which the mount's confirm does not do yet.
  *
  * @module server/routes/workspaces
  */
@@ -31,7 +35,6 @@ import { runFrontDoorWrite } from './front-door-step-up.js';
 
 const router = new Hono<ApiEnv>();
 
-const ResolveQuerySchema = z.object({ path: z.string().min(1) });
 const RemoveQuerySchema = z.object({
   force: z.coerce.boolean().optional(),
   approvedRemoveHooks: z.string().min(1).optional(),
@@ -64,25 +67,8 @@ function shownOf(inspection: WorkspaceInspection) {
   };
 }
 
-/**
- * Look up the workspace that holds an absolute path (e.g. a session cwd).
- * Declared before `/:id` so the literal path wins over the parameter.
- */
-router.get('/lookup', async (c) => {
-  const parsed = ResolveQuerySchema.safeParse(readQuery(c));
-  if (!parsed.success) {
-    return validationProblem(c, parsed.error);
-  }
-  try {
-    const workspace = await getWorkspaceManager().resolveByPath(parsed.data.path);
-    return c.json({ workspace });
-  } catch (err) {
-    logger.error('[workspaces] GET /lookup failed', { err });
-    return problem(c, 'internal_error');
-  }
-});
-
-// POST /api/workspaces/ports is `workspaces.read_ports` on the capability mount (DOR-4978).
+// `GET /lookup`, `GET /:id` and `POST /ports` are `workspaces.lookup`, `workspaces.get` and
+// `workspaces.read_ports` on the capability mount (DOR-4978).
 
 /**
  * Provision-or-reuse a workspace. A new one is shown before anything runs
@@ -172,18 +158,6 @@ function ensureFailed(c: Context<ApiEnv>, err: unknown): Response {
   logger.error('[workspaces] POST / failed', { err });
   return problem(c, 'internal_error');
 }
-
-/** Get one workspace by id. */
-router.get('/:id', async (c) => {
-  try {
-    const workspace = await getWorkspaceManager().get(c.req.param('id'));
-    if (!workspace) return problem(c, 'not_found', { detail: 'No workspace with that id.' });
-    return c.json(workspace);
-  } catch (err) {
-    logger.error('[workspaces] GET /:id failed', { err });
-    return problem(c, 'internal_error');
-  }
-});
 
 /**
  * Remove a workspace; refuses a dirty one unless `?force=true`.

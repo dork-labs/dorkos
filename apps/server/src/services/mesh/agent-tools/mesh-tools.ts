@@ -14,11 +14,8 @@ import { INVALID_CURSOR_DETAIL, PAGE_LIMIT_DEFAULT } from '@dorkos/shared/paging
 import { agentRosterPage, assertAgentRosterCursor } from '../../../lib/paging/agent-roster-page.js';
 import { callerReaderKey, type PageCaller } from '../../../lib/paging/caller-reader-key.js';
 import type { KeysetPage } from '../../../lib/paging/keyset-page.js';
-import {
-  validateBoundary,
-  validateBoundaryOrDorkHome,
-  BoundaryError,
-} from '../../../lib/boundary.js';
+import { validateBoundary, BoundaryError } from '../../../lib/boundary.js';
+import { UnfitAgentFolderError, validateAgentFolder } from '../../../lib/fs/agent-folder.js';
 import { logger } from '../../../lib/logger.js';
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import { jsonContent, structuredJsonContent } from '../../core/agent-tool-kit/agent-tool-kit.js';
@@ -88,18 +85,19 @@ function requireMesh(deps: AgentToolDeps) {
  *
  * @param path - Caller-supplied path to validate
  * @param allowDorkHome - When true, also accept paths under DorkOS's data
- *   directory (the agent-registry seam — mirrors the HTTP mesh register route).
- *   Only `mesh_register` sets this; discovery and denial stay boundary-confined.
+ *   directory (the agent-registry seam — mirrors the HTTP mesh register route),
+ *   but refuse a folder every agent's instructions share (DOR-4102). Only
+ *   `mesh_register` sets this; discovery and denial stay boundary-confined.
  */
 async function resolveBoundedPath(
   path: string,
   allowDorkHome = false
 ): Promise<{ resolved: string } | { error: ReturnType<typeof jsonContent> }> {
-  const validate = allowDorkHome ? validateBoundaryOrDorkHome : validateBoundary;
+  const validate = allowDorkHome ? validateAgentFolder : validateBoundary;
   try {
     return { resolved: await validate(path) };
   } catch (e) {
-    if (e instanceof BoundaryError) {
+    if (e instanceof BoundaryError || e instanceof UnfitAgentFolderError) {
       return { error: jsonContent({ error: e.message, code: e.code }, true) };
     }
     const message = e instanceof Error ? e.message : 'Path validation failed';

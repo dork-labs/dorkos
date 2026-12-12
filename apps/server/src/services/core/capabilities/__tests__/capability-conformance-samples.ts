@@ -428,6 +428,10 @@ export function conformanceSampleInputs(
     // A mini app folder change to none, and a workspace's ports for a folder in none (DOR-4978).
     'extensions.follow_folder': { cwd: null },
     'workspaces.read_ports': { path: '/nonexistent-conformance-folder' },
+    // One workspace by id or by a folder: no workspace subsystem here, so each answers
+    // its own `WORKSPACE_READ_FAILED` (DOR-4978).
+    'workspaces.get': { id: 'conformance-workspace' },
+    'workspaces.lookup': { path: '/nonexistent-conformance-folder' },
     'mcp.undo_global_allow': {
       name: 'conformance-srv',
       agentId: 'conformance-agent',

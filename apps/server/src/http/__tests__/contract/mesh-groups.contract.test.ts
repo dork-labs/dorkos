@@ -192,7 +192,7 @@ contractSuite('mesh, agent and discovery groups', [
     name: 'POST /api/mesh/agents refuses a path outside the boundary',
     method: 'POST',
     path: '/api/mesh/agents',
-    body: { path: '/', overrides: { name: 'x', runtime: 'claude-code' } },
+    body: { path: '/etc', overrides: { name: 'x', runtime: 'claude-code' } },
     expect: { status: 403, headers: PROBLEM_TYPE, body: OUTSIDE },
   },
   {
@@ -372,7 +372,7 @@ contractSuite('mesh, agent and discovery groups', [
     name: 'POST /api/agents refuses a folder outside the boundary',
     method: 'POST',
     path: '/api/agents',
-    body: { directory: '/', name: 'outside' },
+    body: { directory: '/etc', name: 'outside' },
     expect: { status: 403, body: OUTSIDE },
   },
   {

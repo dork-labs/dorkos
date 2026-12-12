@@ -1,0 +1,128 @@
+{
+  "an audit row inside a request’s audit scope takes the scope’s actor": {
+    "activity": [],
+    "audit": [
+      {
+        "spaceId": null,
+        "actorId": "user-demo",
+        "actorKind": "person",
+        "actorName": "Demo Person",
+        "actorProgramId": null,
+        "onBehalfOf": null,
+        "credential": null,
+        "source": "{\"surface\":\"http\"}",
+        "sessionId": null,
+        "action": "workspace.created",
+        "operation": "create",
+        "targetType": "workspace",
+        "targetId": "w1",
+        "targetName": "p/w1",
+        "containerId": null,
+        "outcome": "ok",
+        "error": null,
+        "change": null,
+        "reason": null,
+        "links": null,
+        "summary": "Made the workspace p/w1",
+        "visibility": "space",
+        "participants": null,
+        "member": null,
+        "approver": null
+      }
+    ]
+  },
+  "an Activity line (Codex project config), by DorkOS": {
+    "activity": [
+      {
+        "actorType": "system",
+        "actorId": null,
+        "actorLabel": "DorkOS",
+        "category": "system",
+        "eventType": "codex_project_config.loaded",
+        "resourceType": "folder",
+        "resourceId": "/projects/demo",
+        "resourceLabel": null,
+        "summary": "Codex loads the settings in this folder",
+        "linkPath": null,
+        "metadata": "{\"file\":\".codex/config.toml\",\"files\":[\"/projects/demo/.codex/config.toml\"]}",
+        "createdAt": "2026-12-11T12:00:00.000Z"
+      }
+    ],
+    "audit": [
+      {
+        "spaceId": null,
+        "actorId": "system",
+        "actorKind": "system",
+        "actorName": "DorkOS",
+        "actorProgramId": null,
+        "onBehalfOf": null,
+        "credential": null,
+        "source": "{\"surface\":\"system\"}",
+        "sessionId": null,
+        "action": "codex_project_config.loaded",
+        "operation": "modify",
+        "targetType": "folder",
+        "targetId": "/projects/demo",
+        "targetName": null,
+        "containerId": null,
+        "outcome": "ok",
+        "error": null,
+        "change": null,
+        "reason": null,
+        "links": "{\"activityId\":\"<activity id>\"}",
+        "summary": "Codex loads the settings in this folder",
+        "visibility": "space",
+        "participants": null,
+        "member": null,
+        "approver": null
+      }
+    ]
+  },
+  "a Full-autonomy action": {
+    "activity": [
+      {
+        "actorType": "agent",
+        "actorId": "/agents/demo",
+        "actorLabel": "Demo agent",
+        "category": "agent",
+        "eventType": "agent.full_action",
+        "resourceType": "action",
+        "resourceId": "workspace.create",
+        "resourceLabel": "made the workspace p/w1",
+        "summary": "Demo agent made the workspace p/w1 without being held: its chat is set to Full autonomy. Below Full, its repository settings failed the check.",
+        "linkPath": "/session?session=chat-demo-1",
+        "metadata": "{\"actionId\":\"workspace.create\",\"agentPath\":\"/agents/demo\",\"sessionId\":\"chat-demo-1\"}",
+        "createdAt": "2026-12-11T12:00:00.000Z"
+      }
+    ],
+    "audit": [
+      {
+        "spaceId": null,
+        "actorId": "unregistered:ece4bc0eda97127a",
+        "actorKind": "agent",
+        "actorName": "Demo agent",
+        "actorProgramId": null,
+        "onBehalfOf": null,
+        "credential": null,
+        "source": "{\"sessionId\":\"chat-demo-1\",\"surface\":\"system\"}",
+        "sessionId": "chat-demo-1",
+        "action": "agent.full_action",
+        "operation": "modify",
+        "targetType": "action",
+        "targetId": "workspace.create",
+        "targetName": "made the workspace p/w1",
+        "containerId": null,
+        "outcome": "ok",
+        "error": null,
+        "change": null,
+        "reason": null,
+        "links": "{\"activityId\":\"<activity id>\"}",
+        "summary": "Demo agent made the workspace p/w1 without being held: its chat is set to Full autonomy. Below Full, its repository settings failed the check.",
+        "visibility": "space",
+        "participants": null,
+        "member": null,
+        "approver": null
+      }
+    ]
+  }
+}

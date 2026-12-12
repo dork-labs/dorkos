@@ -29,11 +29,16 @@ import type { TurnFactsSink } from '../session/turn-port/index.js';
 import type { TurnNotices } from './effects/turn-notices.js';
 import { createRunBackgroundWork } from './run-background-work.js';
 import { createRunFactsSink, type HandedStarts } from './run-facts-sink.js';
+import { mintLocalRecordFrom } from './records/from.js';
+import { createRecordWriters } from './records/index.js';
 import { isUniqueViolation, type RunStore } from './run-store.js';
 import type { RunRuleView, TurnRun } from './run-types.js';
 import { createTurnUsageStore } from './turn-usage/turn-usage-store.js';
 
 type BoundFact = Extract<RunFact, { kind: 'bound' }>;
+
+/** This computer, as its in-process sink reports records: minted here and nowhere else. */
+const LOCAL_FROM = mintLocalRecordFrom();
 
 const LIVE: ReadonlySet<string> = new Set(LIVE_TURN_RUN_STATUSES);
 
@@ -134,8 +139,8 @@ function keepUsage(usage: TurnUsageStore, store: RunStore, fact: RunFact): void 
 
 /**
  * The run record's facts sink, with `bound` facts linked here, `usage` facts
- * kept in the turn usage ledger, records registered by
- * {@link createRunBackgroundWork}, and every other fact written as
+ * kept in the turn usage ledger, records written by {@link createRecordWriters},
+ * and every other fact written as
  * {@link createRunFactsSink} writes it.
  *
  * @param db - The machine store.
@@ -153,7 +158,7 @@ export function linkingFactsSink(
 ): TurnFactsSink {
   const sink = createRunFactsSink(store, notices, starts);
   const bindings = createRunBindings(db, store);
-  const work = createRunBackgroundWork(db, store);
+  const records = createRecordWriters({ work: createRunBackgroundWork(db, store), store });
   return {
     report: (fact) =>
       fact.kind === 'bound'
@@ -162,7 +167,7 @@ export function linkingFactsSink(
           ? keepUsage(usage, store, fact)
           : sink.report(fact),
     dispatcher: sink.dispatcher,
-    // One kind so far (C10): every record is a background-work registration.
-    record: (record) => void work.register(record),
+    record: (record) => void records.write(record, LOCAL_FROM),
+    takes: (kind) => records.takes(kind),
   };
 }

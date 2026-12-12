@@ -283,6 +283,8 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'diff.pending',
   'diff.revert',
   'workspaces.list',
+  'workspaces.get',
+  'workspaces.lookup',
   'workspaces.scan',
   'workspaces.pin',
   'workspaces.read_ports',

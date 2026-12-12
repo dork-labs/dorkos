@@ -440,7 +440,9 @@
   "work-queue.stop_all tier=act area=- audience=person mcp=-",
   "work-queue.view_queue tier=observe area=- audience=person mcp=-",
   "workbench.check_port tier=act area=- audience=- mcp=-",
+  "workspaces.get tier=observe area=- audience=- mcp=-",
   "workspaces.list tier=observe area=- audience=- mcp=-",
+  "workspaces.lookup tier=observe area=- audience=- mcp=-",
   "workspaces.pin tier=observe area=- audience=person mcp=-",
   "workspaces.read_ports tier=act area=- audience=- mcp=-",
   "workspaces.scan tier=observe area=- audience=- mcp=-"

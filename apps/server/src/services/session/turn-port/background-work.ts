@@ -21,7 +21,7 @@ import { recordProducer } from './facts.js';
 /** The record label's most characters. */
 const LABEL_MAX = 500;
 
-const report = recordProducer('background-work');
+const report = recordProducer('background-work', ['background_work_registered']);
 
 /** A string field of the event's data, when it is one and not empty. */
 function text(data: Record<string, unknown>, key: string): string | undefined {
@@ -73,6 +73,8 @@ export function reportBackgroundWork(
     report(record);
   } catch (error) {
     logger.warn('[turn-port] background work could not be recorded', {
+      producer: 'background-work',
+      kind: record.kind,
       runId,
       error: error instanceof Error ? error.message : String(error),
     });
