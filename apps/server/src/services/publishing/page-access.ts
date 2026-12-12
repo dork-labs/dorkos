@@ -79,6 +79,14 @@ function keyRefused(error: unknown): boolean {
   );
 }
 
+/** Whether a capability refused because the key lacks the ability the work needs. */
+function lacksAbility(error: unknown): boolean {
+  return (
+    error instanceof CapabilityToolError &&
+    (error.payload as { reason?: unknown }).reason === 'key_lacks_ability'
+  );
+}
+
 /** One run of a capability's work with one kept key. */
 async function runWith<T>(
   deps: PublishingDeps,
@@ -130,11 +138,22 @@ export async function withPublishClient<T>(
   try {
     return await runWith(deps, first, work, ability);
   } catch (error) {
-    if (first.source !== 'cloud' || !deps.cloudKey || !keyRefused(error)) throw error;
-    const kept = await keptEntry(deps);
-    const next = kept && kept.key !== first.key ? kept : await fromCloud(deps);
-    if (!next) throw error;
-    return runWith(deps, next, work, ability);
+    if (first.source !== 'cloud' || !deps.cloudKey) throw error;
+    if (keyRefused(error)) {
+      const kept = await keptEntry(deps);
+      const next = kept && kept.key !== first.key ? kept : await fromCloud(deps);
+      if (!next) throw error;
+      return runWith(deps, next, work, ability);
+    }
+    // A Cloud key's abilities are fixed when it is issued, so a key kept from before the
+    // account could share never gains `pages:share`: ask Cloud once for a new one, which
+    // ends the old (C2). A new key that still lacks it is the refusal; nothing asks again.
+    if (ability === 'pages:share' && lacksAbility(error)) {
+      const next = await fromCloud(deps);
+      if (!next) throw error;
+      return runWith(deps, next, work, ability);
+    }
+    throw error;
   }
 }
 
@@ -164,7 +183,13 @@ export function provenanceOf(
 
 /** One page audit row: what was done to which page, and what changed. */
 export interface PageAuditFacts {
-  readonly action: 'page.published' | 'page.updated' | 'page.taken_down';
+  readonly action:
+    | 'page.published'
+    | 'page.updated'
+    | 'page.taken_down'
+    | 'page.shared'
+    | 'page.password_changed'
+    | 'page.unshared';
   readonly operation: AuditOperation;
   readonly pageId: string;
   readonly title: string;

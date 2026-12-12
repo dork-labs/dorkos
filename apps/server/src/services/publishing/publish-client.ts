@@ -15,15 +15,19 @@ import {
   PUBLISH_BLOB_CONTENT_TYPE,
   PublishCommitResponseSchema,
   PublishKeySchema,
+  PublishListRemoveResponseSchema,
+  PublishNewPasswordResponseSchema,
   PublishPageDetailSchema,
   PublishPageListSchema,
   PublishProblemFieldsSchema,
+  PublishSetWaysResponseSchema,
   PublishUploadResponseSchema,
   PublishVersionFilesSchema,
   V1_ROUTES,
   publishListDigest,
   v1Path,
   type PublishFile,
+  type PublishListEntry,
   type PublishPageExpect,
 } from '@dork-labs/cloud-api';
 import type { z } from 'zod';
@@ -175,6 +179,34 @@ export function createPublishClient(options: PublishClientOptions) {
     /** One version's file list. */
     versionFiles: (pageId: string, version: number) =>
       read(PublishVersionFilesSchema, 'GET', v1Path.publishVersionFiles(pageId, version)),
+    /**
+     * Turn one way in on or off, as last read. Turning the password on answers
+     * it once; the caller decides who may see it.
+     *
+     * @param pageId - The page.
+     * @param way - Exactly one way, on or off.
+     * @param expect - The page as last read.
+     */
+    setWays: (
+      pageId: string,
+      way: { password: boolean } | { link: boolean },
+      expect: PublishPageExpect
+    ) =>
+      read(PublishSetWaysResponseSchema, 'POST', v1Path.publishPageWays(pageId), {
+        ...way,
+        expect,
+      }),
+    /** A new password for a page whose password is on, answered once. */
+    newPassword: (pageId: string, expect: PublishPageExpect) =>
+      read(PublishNewPasswordResponseSchema, 'POST', v1Path.publishPagePassword(pageId), {
+        expect,
+      }),
+    /** Take one entry off a page's list, as last read. */
+    removeListEntry: (pageId: string, remove: PublishListEntry, expect: PublishPageExpect) =>
+      read(PublishListRemoveResponseSchema, 'POST', v1Path.publishPageListRemove(pageId), {
+        remove,
+        expect,
+      }),
     /** Take a page down, as last read. */
     async takeDown(pageId: string, expect: PublishPageExpect): Promise<void> {
       await call('DELETE', v1Path.publishPage(pageId), { expect });

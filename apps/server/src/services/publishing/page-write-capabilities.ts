@@ -64,7 +64,7 @@ import {
  *
  * @param context - Who is calling.
  */
-function onlyPersonOrAgent(context: CapabilityHandlerContext): void {
+export function onlyPersonOrAgent(context: CapabilityHandlerContext): void {
   if (!isAgentCaller(context) && !isPersonCalling(context)) throw programCannotPublish();
 }
 
@@ -77,7 +77,7 @@ function onlyPersonOrAgent(context: CapabilityHandlerContext): void {
  * @param facts - The audit row.
  * @param keep - Saves the app's record of the change.
  */
-async function afterCommit(
+export async function afterCommit(
   deps: PublishingDeps,
   context: CapabilityHandlerContext,
   facts: PageAuditFacts,
@@ -103,7 +103,7 @@ async function afterCommit(
  * @param pageId - The page.
  * @param run - The change.
  */
-async function againstLivePage<T>(
+export async function againstLivePage<T>(
   client: PublishClient,
   pageId: string,
   run: () => Promise<T>
@@ -197,7 +197,7 @@ export const pagePublishCapability = defineCapability({
  * @param deps - The registry's dependency bag.
  * @param pageId - The page.
  */
-async function pageSubject(deps: CapabilityDeps, pageId: string) {
+export async function pageSubject(deps: CapabilityDeps, pageId: string) {
   try {
     const { page } = await withPublishClient(publishingDepsOf(deps), (client) =>
       client.getPage(pageId)
