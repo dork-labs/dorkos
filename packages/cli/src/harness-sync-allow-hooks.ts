@@ -1,10 +1,10 @@
 /**
  * `--allow-hooks <package>` — recording a person's yes to an installed package's
- * hook commands, and the two things that must be true before it is written down.
+ * hook commands, and the three things that must be true before it is written down.
  *
  * It lives apart from `harness-sync-command.ts` because it is the only place the
  * sync command WRITES a decision rather than a projection, and the ordering of
- * its guards is the whole safety of it. Both refusals happen before anything
+ * its guards is the whole safety of it. Every refusal happens before anything
  * opens the config store:
  *
  * 1. an unreadable `config.json` — `initConfigManager` would run `conf`'s
@@ -13,7 +13,8 @@
  *    hook;
  * 2. a `hookPolicies` entry that suppresses every harness those hooks could
  *    reach — the yes is durable and outlives the manifest, so one taken here
- *    would install itself unprompted the day that line goes (DOR-1858 review).
+ *    would install itself unprompted the day that line goes (DOR-1858 review);
+ * 3. on Full, a package whose hooks no yes could let run (DOR-3448).
  *
  * @module harness-sync-allow-hooks
  */
@@ -81,6 +82,33 @@ export async function resolveAllowHooks(opts: {
     return { exitCode: 1 };
   }
 
+  // On Full, a package DorkOS did not install whose hooks name no file it can
+  // pin stays withheld whatever the lists say, so a yes for it changes nothing
+  // and printing "Allowed" over it would be untrue (DOR-3448). Asked of the
+  // projection seam itself, with nothing decided, so a refusal on file cannot
+  // hide the answer and the two can never disagree about which packages these are.
+  // This only keeps the record honest: the projection still withholds these
+  // packages whatever is recorded, so it stays the one that enforces it.
+  const unpinnable = await unpinnablePackages(repoRoot, dorkHome, decisions.full === true);
+  const refused = allowHooks.filter((name) => unpinnable.has(name));
+  if (refused.length > 0) {
+    console.error(
+      `DorkOS did not record that: hooks from ${refused.map((n) => `"${n}"`).join(', ')} can't be allowed, because DorkOS can't check what they run.`
+    );
+    // A dev link pins nothing, so it is offered only for a package of your own.
+    console.error('  To run them, install the package through DorkOS.');
+    console.error(
+      "  If it's your own package and you're working on it, link its folder instead: dorkos marketplace link <folder>"
+    );
+    // Same rule as a typo above: nothing is half-recorded.
+    if (refused.length < allowHooks.length) {
+      console.error(
+        '  Nothing else was recorded either. Run it again without those to allow the rest.'
+      );
+    }
+    return { exitCode: 1 };
+  }
+
   // A yes recorded here is DURABLE and outlives the manifest that was in force
   // when it was given, so it must not be recorded when nothing in this project
   // can receive those hooks. The condition is `reached.length === 0` and nothing
@@ -145,4 +173,32 @@ export async function resolveAllowHooks(opts: {
   console.log('');
 
   return { decisions };
+}
+
+/**
+ * The packages here whose hooks no yes could let run: on Full, not installed by
+ * DorkOS (or changed since), not a dev link, and naming no file to pin.
+ *
+ * @param repoRoot - The project root.
+ * @param dorkHome - The resolved DorkOS data directory.
+ * @param full - Whether the stored preset is Full; below Full there are none.
+ * @returns Their package names.
+ */
+async function unpinnablePackages(
+  repoRoot: string,
+  dorkHome: string,
+  full: boolean
+): Promise<Set<string>> {
+  if (!full) return new Set();
+  const { consentedHookPackages, withProvenInstalls } =
+    await import('../server/services/harness/project-with-consent.js');
+  const opts = await withProvenInstalls(repoRoot, {
+    dorkHome,
+    decisions: { approved: [], refused: [], full: true },
+  });
+  return new Set(
+    consentedHookPackages(repoRoot, opts)
+      .withheld.filter((held) => held.unpinnable === true)
+      .map((held) => held.request.packageName)
+  );
 }
