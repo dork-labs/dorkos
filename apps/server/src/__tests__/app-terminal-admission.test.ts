@@ -353,8 +353,10 @@ describe('main HTTP admission through the real app', () => {
     // card's report (DOR-4999). 75 -> 74: template writes moved there too, so `/api/templates`
     // is asked for by hand. 74 -> 73: `/api/mcp-config` moved there too, asked for by hand.
     // 73 -> 72: the diagnostic reads moved there too, so `/api/debug/*` is asked for by hand.
+    // 72 -> 70: the read cursor and a member's rooms moved there too (DOR-4978), so
+    // `/api/read-cursors` and `/api/team` are asked for by hand.
     expect(mounts).toContain('/api/runtime-control/starts/admission-fixture');
-    expect(mounts).toHaveLength(72);
+    expect(mounts).toHaveLength(70);
     const byHand = [
       '/',
       '/x/fixture',
@@ -390,6 +392,8 @@ describe('main HTTP admission through the real app', () => {
       '/api/mcp-config',
       '/api/debug/dispatches',
       '/api/debug/doc-channels',
+      '/api/read-cursors/room/admission-fixture',
+      '/api/team/admission-fixture/rooms',
     ];
     for (const mount of [...mounts, ...byHand, '/unknown']) {
       expectTerminal(

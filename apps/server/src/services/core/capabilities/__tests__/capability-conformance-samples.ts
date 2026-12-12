@@ -416,6 +416,9 @@ export function conformanceSampleInputs(
     'profile.link_identity': { authorId: 'conformance-author' },
     'profile.unlink_identity': { authorId: 'conformance-author' },
     'read-cursors.advance': { kind: 'session', id: 'conformance-session', lastReadSeq: 1 },
+    'read-cursors.get': { kind: 'session', id: 'conformance-session' },
+    // A member's rooms (DOR-4978): no reader wired and no HTTP fact here, so an agent's refusal.
+    'team.member_rooms': { memberId: 'conformance-member' },
     // One agent's reads (DOR-4978): no agent by that id, so each answers its not-found refusal.
     'mesh.get_agent': { agentId: 'conformance-agent' },
     'mesh.list_reachable_agents': { agentId: 'conformance-agent' },
