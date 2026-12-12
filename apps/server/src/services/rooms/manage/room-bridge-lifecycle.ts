@@ -161,10 +161,11 @@ export class RoomBridgeLifecycle {
    * caller's half (`BridgeLifecycle`).
    *
    * @param request - Which chat, which binding, which agent, and the operator.
+   * @param viewer - The facade's viewer for the operator, which the room is projected for.
    * @returns The re-bridged room with its roster; `created` is always `false` —
    *   re-bridging never mints a room.
    */
-  rebridge(request: RebridgeRequest): OpenedRoom {
+  rebridge(request: RebridgeRequest, viewer: RoomViewer): OpenedRoom {
     const operator = this.roster.requireAuthor(request.operatorAuthorId);
     if (!this.isOwnerAuthor(operator.id)) {
       throw new RoomError('OPERATOR_ONLY', 'Only you can bridge a chat');
@@ -259,7 +260,7 @@ export class RoomBridgeLifecycle {
     }
 
     const fresh = this.visibility.requireRoom(room.id);
-    return { ...this.projection.withRoster(fresh, operator.id), created: false };
+    return { ...this.projection.withRoster(fresh, viewer), created: false };
   }
 
   /**

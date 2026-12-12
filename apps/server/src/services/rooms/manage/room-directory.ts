@@ -287,7 +287,7 @@ export class RoomDirectory {
   getRoom(roomId: string, viewer: RoomViewer): RoomWithRoster | null {
     const room = this.store.getRoom(roomId);
     if (!room || !this.visibility.canSee(roomId, viewer)) return null;
-    return this.projection.withRoster(room, viewer.authorId);
+    return this.projection.withRoster(room, viewer);
   }
 
   /**

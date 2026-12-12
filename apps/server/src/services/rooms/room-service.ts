@@ -310,7 +310,7 @@ export class RoomService {
   }
   /** Open a room for a claimed chat. See {@link RoomBridgeCreation.createBridgedRoom}. */
   createBridgedRoom(request: Bridged<CreateBridgedRoomRequest>, viewer: RoomViewer): OpenedRoom {
-    return this.parts.bridgeCreation.createBridgedRoom(withOperator(request, viewer));
+    return this.parts.bridgeCreation.createBridgedRoom(withOperator(request, viewer), viewer);
   }
   /** Disconnect a bridged room. See {@link RoomBridgeLifecycle.archiveBridgedRoom}. */
   archiveBridgedRoom(roomId: string, viewer: RoomViewer, opts: { reason?: string } = {}): void {
@@ -318,7 +318,7 @@ export class RoomService {
   }
   /** Re-bridge a surviving chat. See {@link RoomBridgeLifecycle.rebridge}. */
   rebridge(request: Bridged<RebridgeRequest>, viewer: RoomViewer): OpenedRoom {
-    return this.parts.bridgeLifecycle.rebridge(withOperator(request, viewer));
+    return this.parts.bridgeLifecycle.rebridge(withOperator(request, viewer), viewer);
   }
   /** Bind a session adopted at bridge time. See {@link RoomBridgeLifecycle.bindAdoptedSession}. */
   bindAdoptedSession(roomId: string, agentAuthorId: string, sessionId: string): void {
@@ -565,7 +565,7 @@ export class RoomService {
   }
   /** A room's whole history as JSONL. See {@link RoomReads.exportRoom}. */
   *exportRoom(roomId: string, viewer: RoomViewer): Generator<RoomExportLine> {
-    yield* this.parts.reads.exportRoom(roomId, viewer.authorId);
+    yield* this.parts.reads.exportRoom(roomId, viewer);
   }
   /** Refuse a caller who is not a person. See {@link RoomVisibility.requirePersonAuthor}. */
   requirePersonAuthor(authorId: string, what: string): void {

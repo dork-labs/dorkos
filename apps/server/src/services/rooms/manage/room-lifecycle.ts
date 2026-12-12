@@ -233,7 +233,7 @@ export class RoomLifecycle {
     // The agents it opened with introduce themselves (DOR-2106) — never on the
     // adopted-DM paths above, which open nothing.
     return this.introductions.opened(
-      { ...this.projection.withRoster(room, viewer.authorId), created: true },
+      { ...this.projection.withRoster(room, viewer), created: true },
       viewer.authorId
     );
   }
@@ -266,7 +266,7 @@ export class RoomLifecycle {
     // needs to hear. The slug-reclaim branch is channel-only, so it is inert here.
     const reopened = existing.archived
       ? this.updates.applyRoomPatch(existing, viewer, { archived: false })
-      : this.projection.withRoster(existing, viewer.authorId);
+      : this.projection.withRoster(existing, viewer);
     return { ...reopened, created: false };
   }
 

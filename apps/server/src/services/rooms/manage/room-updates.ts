@@ -231,7 +231,7 @@ export class RoomUpdates {
       );
     }
     // Already away: nothing to write, and no second notice.
-    if (room.archived) return this.projection.withRoster(room, viewer.authorId);
+    if (room.archived) return this.projection.withRoster(room, viewer);
     const name = this.displayNameOf(viewer.authorId);
     // The archive first, the notice after: a notice written first would stay
     // in the log saying the room was archived when the archive then failed.
@@ -375,7 +375,7 @@ export class RoomUpdates {
       },
       this.roomAudience(updated.id)
     );
-    return this.projection.withRoster(updated, viewer.authorId);
+    return this.projection.withRoster(updated, viewer);
   }
 
   /**
