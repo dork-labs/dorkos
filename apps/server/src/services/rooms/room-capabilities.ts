@@ -221,7 +221,6 @@ import {
   answering,
   answeringAsync,
   applyPerMember,
-  isOwnerCaller,
   reachOf,
   requireMergeDeps,
   requireRoomDeps,
@@ -589,7 +588,7 @@ export const roomsDomain: CapabilityDomain = {
             called = callerViewer(rooms, context, 'write');
             return merges.merge(input.roomId, called.viewer, { summary: input.summary });
           },
-          () => isOwnerCaller(called?.author)
+          () => called?.viewer.may('rooms.see_error_detail') ?? false
         );
         return { merged: true, ...result };
       },
@@ -629,7 +628,7 @@ export const roomsDomain: CapabilityDomain = {
             called = callerViewer(rooms, context, 'read');
             return merges.status(input.roomId, called.viewer);
           },
-          () => isOwnerCaller(called?.author)
+          () => called?.viewer.may('rooms.see_error_detail') ?? false
         );
       },
     }),

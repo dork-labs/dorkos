@@ -29,26 +29,6 @@
         }
       ]
     },
-    "routes/room-route.ts": {
-      "isOwnerCaller": [
-        {
-          "class": "a",
-          "n": 1,
-          "step": "G8b",
-          "reason": "a member check of space data: every room route: the error detail the owner sees"
-        }
-      ]
-    },
-    "routes/session-canvas.ts": {
-      "isOwnerCaller": [
-        {
-          "class": "a",
-          "n": 1,
-          "step": "G8b",
-          "reason": "a member check of space data: a chat's canvas: the error detail the owner sees"
-        }
-      ]
-    },
     "services/browser/egress/broker/live/live-authority.ts": {
       "ownerAccount": [
         {
@@ -84,16 +64,6 @@
           "n": 2,
           "step": "G11",
           "reason": "this computer's own things: browser registry owner scope"
-        }
-      ]
-    },
-    "services/rooms/handoff/seat-capabilities.ts": {
-      "isOwnerCaller": [
-        {
-          "class": "a",
-          "n": 1,
-          "step": "G8b",
-          "reason": "a member check of space data: seat capabilities: the error detail the owner sees"
         }
       ]
     },
@@ -180,36 +150,6 @@
           "n": 3,
           "step": "G9b",
           "reason": "a member check of space data: repo rooms"
-        }
-      ]
-    },
-    "services/rooms/repo/room-setup-capability.ts": {
-      "isOwnerCaller": [
-        {
-          "class": "a",
-          "n": 1,
-          "step": "G8b",
-          "reason": "a member check of space data: room setup: the error detail the owner sees"
-        }
-      ]
-    },
-    "services/rooms/reseat/reseat-capabilities.ts": {
-      "isOwnerCaller": [
-        {
-          "class": "a",
-          "n": 2,
-          "step": "G8b",
-          "reason": "a member check of space data: reseat capabilities: the error detail the owner sees"
-        }
-      ]
-    },
-    "services/rooms/room-capabilities.ts": {
-      "isOwnerCaller": [
-        {
-          "class": "a",
-          "n": 2,
-          "step": "G8b",
-          "reason": "a member check of space data: room capabilities: the error detail the owner sees"
         }
       ]
     }
@@ -1294,22 +1234,6 @@
           "class": "e",
           "n": 5,
           "reason": "who is calling, or names the owner: room authority (view/post/seed)"
-        }
-      ]
-    },
-    "services/rooms/service/room-capability-answers.ts": {
-      "isOwnerRecord": [
-        {
-          "class": "definition",
-          "n": 1,
-          "reason": "the body of isOwnerCaller, a wrapper"
-        }
-      ],
-      "readOwnerAccount": [
-        {
-          "class": "definition",
-          "n": 1,
-          "reason": "the body of isOwnerCaller, a wrapper"
         }
       ]
     },

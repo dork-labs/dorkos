@@ -13,11 +13,8 @@ import { z } from 'zod';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { defineCapability } from '../../core/capabilities/capability-definition.js';
 import type { AuthorRecord } from '../author-registry.js';
-import {
-  answeringAsync,
-  isOwnerCaller,
-  requireRoomDeps,
-} from '../service/room-capability-answers.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
+import { answeringAsync, requireRoomDeps } from '../service/room-capability-answers.js';
 import { callerViewer } from '../service/room-caller-author.js';
 import type { RoomService } from '../room-service.js';
 
@@ -80,13 +77,15 @@ export const setUpRoomFilesCapability = defineCapability({
       throw new Error('Rooms files capability invoked without a repo service in the registry.');
     }
     let caller: AuthorRecord | undefined;
+    let viewer: RoomViewer | undefined;
     const result = await answeringAsync(
       () => {
         const called = callerViewer(rooms, context, 'write');
         caller = called.author;
+        viewer = called.viewer;
         return repos.enable(input.roomId, called.viewer);
       },
-      () => isOwnerCaller(caller)
+      () => viewer?.may('rooms.see_error_detail') ?? false
     );
     if (result.created && caller) {
       announceFilesSetUp(rooms, input.roomId, caller.displayName);
