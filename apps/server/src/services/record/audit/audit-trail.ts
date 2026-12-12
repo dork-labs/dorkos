@@ -39,7 +39,11 @@ export function initAuditTrail(trail: AuditTrail): void {
   active = trail;
 }
 
-/** Forget the audit trail. For tests. */
+/**
+ * Forget the audit trail. For tests.
+ *
+ * @internal Exported for testing.
+ */
 export function resetAuditTrail(): void {
   active = undefined;
 }

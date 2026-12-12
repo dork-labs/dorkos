@@ -37,7 +37,7 @@ export interface SessionRecord {
  * @param entry - One parsed JSON array element.
  * @returns The key/record pair, or `null` when the entry is malformed.
  */
-export function parseSessionEntry(entry: unknown): [string, SessionRecord] | null {
+function parseSessionEntry(entry: unknown): [string, SessionRecord] | null {
   if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== 'string') return null;
   const [key, value] = entry as [string, unknown];
 

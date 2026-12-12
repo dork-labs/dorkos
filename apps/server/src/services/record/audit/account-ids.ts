@@ -66,7 +66,7 @@ const PEER_NAMES: Readonly<Record<PeerCredential, string>> = {
  *
  * @param key - The key's stored name and first characters.
  */
-export function programName(key: { name: string | null; start: string | null }): string {
+function programName(key: { name: string | null; start: string | null }): string {
   if (key.name?.trim()) return key.name.trim();
   return key.start ? `Program ${key.start}` : 'Program';
 }

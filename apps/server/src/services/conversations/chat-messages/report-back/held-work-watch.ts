@@ -36,10 +36,18 @@ import type { ChatReportBackDeps } from '../chat-report-back.js';
 import { isBusy, isHolding } from './report-chat-state.js';
 import { reasonOf } from './report-reason.js';
 
-/** How often a chat whose turn ended holding work looks at it again. */
+/**
+ * How often a chat whose turn ended holding work looks at it again.
+ *
+ * @internal Exported for testing.
+ */
 export const HELD_RECHECK_MS = 15 * 60_000;
 
-/** How long it watches before it stops: the four-hour ceiling on held work. */
+/**
+ * How long it watches before it stops: the four-hour ceiling on held work.
+ *
+ * @internal Exported for testing.
+ */
 export const HELD_WATCH_MAX_MS = 4 * 60 * 60_000;
 
 /** The wake a watch owes, and what tells it the work was stopped on purpose. */

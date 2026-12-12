@@ -295,6 +295,22 @@ const additions = [
     'apps/server/src/services/notifications/emitters/run-lifecycle.ts',
     'apps/server/src/services/notifications/emitters/run-lifecycles.ts',
   ],
+  // DOR-5152 (C13-5): the boot step that hands the record writers their mark, seat and config
+  // ports and the producers their record keys, and the carried level's writer (M5, M3).
+  [
+    'apps/server/src/startup/records/record-ports.ts',
+    'apps/server/src/startup/record/record-ports.ts',
+  ],
+  [
+    'apps/server/src/services/conversations/chat-origin/carried-level.ts',
+    'apps/server/src/services/conversation/chat-origin/carried-level.ts',
+  ],
+  // DOR-5152 (C13-3, Security's read): the space side's notice port, which renders a computer's
+  // notice from its own registry and names an agent only from Mesh.
+  [
+    'apps/server/src/services/notifications/computer-records/notice-port.ts',
+    'apps/server/src/services/notifications/computer-record/notice-port.ts',
+  ],
   // DOR-5170 (W6): a Mac as the home, its pipes' listeners and key, what classes a request as
   // this computer, and this server's role, which the agent computer's dial gate reads.
   [

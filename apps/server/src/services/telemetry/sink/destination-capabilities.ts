@@ -74,7 +74,7 @@ declare module '../../core/capabilities/capability-definition.js' {
 }
 
 /** What the destination doors read and write. */
-export interface TelemetryDestinationDeps {
+interface TelemetryDestinationDeps {
   /** The owner's destinations. */
   readonly store: TelemetryDestinationStore;
   /** The kill switches, the sink variables and `OTEL_SDK_DISABLED`, as set now. */
@@ -187,7 +187,7 @@ async function storeChange<T>(run: () => Promise<T> | T): Promise<T> {
 }
 
 /** `telemetry.list_destinations`: where usage data goes, and what decides it. */
-export const listDestinationsCapability = defineCapability({
+const listDestinationsCapability = defineCapability({
   id: 'telemetry.list_destinations',
   title: 'See where usage data goes',
   description:
@@ -208,7 +208,7 @@ export const listDestinationsCapability = defineCapability({
 });
 
 /** `telemetry.add_destination`: add a destination, once the owner confirms. */
-export const addDestinationCapability = defineCapability({
+const addDestinationCapability = defineCapability({
   id: 'telemetry.add_destination',
   title: 'Add a place usage data goes',
   description:
@@ -258,7 +258,7 @@ export const addDestinationCapability = defineCapability({
 });
 
 /** `telemetry.update_destination`: rename, turn on or off, or change where it sends. */
-export const updateDestinationCapability = defineCapability({
+const updateDestinationCapability = defineCapability({
   id: 'telemetry.update_destination',
   title: 'Change a place usage data goes',
   description:
@@ -321,7 +321,7 @@ export const updateDestinationCapability = defineCapability({
 });
 
 /** `telemetry.remove_destination`: remove a destination and every key it holds. */
-export const removeDestinationCapability = defineCapability({
+const removeDestinationCapability = defineCapability({
   id: 'telemetry.remove_destination',
   title: 'Remove a place usage data goes',
   description:
@@ -349,7 +349,7 @@ export const removeDestinationCapability = defineCapability({
 });
 
 /** `telemetry.test_destination`: send one test event to one saved destination. */
-export const testDestinationCapability = defineCapability({
+const testDestinationCapability = defineCapability({
   id: 'telemetry.test_destination',
   title: 'Test a place usage data goes',
   description:
@@ -384,7 +384,7 @@ export const testDestinationCapability = defineCapability({
 });
 
 /** `telemetry.set_built_in_destination`: whether dorkos.ai stays a destination. */
-export const setBuiltInDestinationCapability = defineCapability({
+const setBuiltInDestinationCapability = defineCapability({
   id: 'telemetry.set_built_in_destination',
   title: 'Choose whether usage data also goes to dorkos.ai',
   description:

@@ -14,14 +14,15 @@ import { createTransportApiClient } from './api-client';
 export function createReadCursorMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
+    // A read on the capability mount (DOR-4978), which never waits on an approval.
     async getReadCursor(
       threadKind: ReadCursorThreadKind,
       threadId: string
     ): Promise<ReadCursor | null> {
-      const { cursor } = await api.call('readCursors.get', {
+      const answer = await api.call('read-cursors.get', {
         path: { kind: threadKind, id: threadId },
       });
-      return cursor;
+      return (answer as { cursor: ReadCursor | null }).cursor;
     },
 
     // A capability on the mount (DOR-4978) with no permission area, so it never waits on an

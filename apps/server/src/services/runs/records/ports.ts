@@ -27,6 +27,9 @@ export interface RecordAgent {
   path: string;
 }
 
+/** What a chat's own session record says about its agent. */
+export type ChatAgentState = 'agent' | 'none' | 'unknown';
+
 /** What a writer knows beyond the record: the run it was checked against, if it names one. */
 export interface RecordContext {
   /** The record's run, live and this computer's. */
@@ -37,6 +40,14 @@ export interface RecordContext {
 
 /** The services, each absent until its boot step registers it. */
 export interface RecordPorts {
+  /**
+   * Whether the chat's own session record names an agent: `'agent'` when it
+   * names one or the chat runs in an agent's folder, `'none'` when it
+   * positively names none, `'unknown'` when the record cannot say. A runtime
+   * acts for a chat only on `'none'`, or on `'unknown'` in an account notice
+   * from this Mac's own sink (C11 K5, Security S-A on C13-3, `agentless.ts`).
+   */
+  chatAgent?: (chatId: string) => ChatAgentState;
   /** The agent directory: a record's agent actor by its id, or `undefined` when unknown. */
   agentOf?: (agentId: string) => RecordAgent | undefined;
   /** The Activity feed. */
@@ -71,8 +82,12 @@ export interface RecordPorts {
   outsider?: (chatId: string, agentPath?: string, source?: ReadMarkSource) => void;
   /** `noteRoomTurnWords(chatId, true)`: a room turn answered words from outside. */
   roomWords?: (chatId: string) => void;
-  /** `carryTurnLevel`: a chat's level merged, stricter, into the id it goes by now. */
-  carryLevel?: (fromChatId: string, toChatId: string) => void;
+  /**
+   * `carryTurnLevel`: a chat's level merged, stricter, into the id it goes by
+   * now. From another computer the new id must also be free or that
+   * computer's own alias, decided from the space's own data (M3); throws to refuse.
+   */
+  carryLevel?: (fromChatId: string, toChatId: string, source: { local: boolean }) => void;
   /** `recordFailedSeatTurn`: a room chat's failed turn, kept for one recovery. */
   seatFailed?: (
     chatId: string,

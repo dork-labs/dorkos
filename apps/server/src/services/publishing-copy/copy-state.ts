@@ -96,6 +96,7 @@ export async function realRoot(root: string): Promise<string | null> {
  *
  * @param first - What `lstat` (bigint) said of the root as named.
  * @param real - The root's real path.
+ * @internal Exported for testing.
  */
 export async function sameFolder(first: BigIntStats, real: string): Promise<string | null> {
   const now = await fs.lstat(real, { bigint: true });

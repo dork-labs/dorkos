@@ -34,7 +34,7 @@ import {
 import { getWorkspaceManager, getWorkspaceRoot, scanWorktrees } from './index.js';
 
 /** `workspaces.list`: every workspace, or one project's, with the chats in each. */
-export const workspacesListCapability = defineCapability({
+const workspacesListCapability = defineCapability({
   id: 'workspaces.list',
   title: 'List workspaces',
   description:
@@ -86,7 +86,7 @@ async function readWorkspaces<T>(
  * `workspaces.get`: one workspace by its id. Its answer names no chat, so every
  * caller reads the same thing, as the hand route let them.
  */
-export const workspacesGetCapability = defineCapability({
+const workspacesGetCapability = defineCapability({
   id: 'workspaces.get',
   title: 'Read one workspace',
   description:
@@ -115,7 +115,7 @@ export const workspacesGetCapability = defineCapability({
 });
 
 /** `workspaces.lookup`: the workspace whose folder holds a path, or `null`. */
-export const workspacesLookupCapability = defineCapability({
+const workspacesLookupCapability = defineCapability({
   id: 'workspaces.lookup',
   title: 'Find the workspace that holds a path',
   description:
@@ -137,7 +137,7 @@ export const workspacesLookupCapability = defineCapability({
 const SCAN_LIST = 'workspaces:disk-checkouts';
 
 /** `workspaces.scan`: the real checkouts on disk under the workspace root. */
-export const workspacesScanCapability = defineCapability({
+const workspacesScanCapability = defineCapability({
   id: 'workspaces.scan',
   title: 'List the real checkouts on disk',
   description:
@@ -164,7 +164,7 @@ export const workspacesScanCapability = defineCapability({
 });
 
 /** `workspaces.pin`: keep a workspace at the top of the list, or stop. */
-export const workspacesPinCapability = defineCapability({
+const workspacesPinCapability = defineCapability({
   id: 'workspaces.pin',
   title: 'Pin a workspace',
   description:
@@ -193,7 +193,7 @@ export const workspacesPinCapability = defineCapability({
 });
 
 /** `workspaces.read_ports`: the dev ports of the managed workspace a folder is in. */
-export const workspacesReadPortsCapability = defineCapability({
+const workspacesReadPortsCapability = defineCapability({
   id: 'workspaces.read_ports',
   title: 'Read a workspace’s dev ports',
   description:

@@ -96,7 +96,11 @@ export function resolveAgentNameForId(agentId: string): string | undefined {
   }
 }
 
-/** Reset the singleton. Test-only seam, mirroring `agent-identity-service.ts`. */
+/**
+ * Reset the singleton. Test-only seam, mirroring `agent-identity-service.ts`.
+ *
+ * @internal Exported for testing.
+ */
 export function resetAgentPathLookup(): void {
   lookup = undefined;
 }

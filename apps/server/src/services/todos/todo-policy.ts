@@ -137,10 +137,7 @@ export function mayRank(row: TodoRow, actor: TodoActor): boolean {
  *
  * @param actor - Who is asking.
  */
-export function mayGiveAgentWork(actor: {
-  readonly kind: string;
-  readonly held?: boolean;
-}): boolean {
+function mayGiveAgentWork(actor: { readonly kind: string; readonly held?: boolean }): boolean {
   return !(actor.kind === 'person' && actor.held === true);
 }
 

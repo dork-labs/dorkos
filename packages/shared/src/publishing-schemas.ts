@@ -240,6 +240,23 @@ export const PageListOutputSchema = z.object({
 /** One page of the owner's pages. */
 export type PageListPage = z.infer<typeof PageListOutputSchema>;
 
+/**
+ * `page.share_password`, `page.new_password` and `page.unshare`'s answer: the
+ * page after the change and, to a person only, a new password, once.
+ */
+export const PageShareOutputSchema = z.object({
+  page: PageRowSchema,
+  password: z
+    .string()
+    .optional()
+    .describe(
+      'The new password, shown this once and only to a person. An agent never receives it.'
+    ),
+});
+
+/** A share change's answer. */
+export type PageShareOutput = z.infer<typeof PageShareOutputSchema>;
+
 /** `page.get` and `page.take_down`: one page. */
 export const PageIdInputSchema = z.object({ pageId: PageIdSchema }).strict();
 

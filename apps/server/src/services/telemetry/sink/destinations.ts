@@ -28,7 +28,7 @@ import { isEnvFlagOn } from '@dorkos/shared/telemetry-consent';
 import { TELEMETRY_SINK_VALUES, type TelemetrySinkEnv } from './sink-env.js';
 
 /** A DorkOS-format ingest: dorkos.ai itself, or one an owner added. */
-export interface DorkosDestination {
+interface DorkosDestination {
   readonly id: string;
   readonly format: 'dorkos';
   /** The base address of an owner's own ingest; absent for dorkos.ai. */

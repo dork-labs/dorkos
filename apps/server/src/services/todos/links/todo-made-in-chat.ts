@@ -19,7 +19,7 @@
 import { logger } from '../../../lib/logger.js';
 
 /** A to-do or a promise an agent made from a chat's turn. */
-export interface TodoMadeInChat {
+interface TodoMadeInChat {
   /**
    * Every id the server holds for the chat the call was made from: the live
    * session's and the token's, when both are set. They name one chat (maybe

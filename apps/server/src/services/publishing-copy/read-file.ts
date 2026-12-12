@@ -72,6 +72,7 @@ function swapReason(checked: BigIntStats, opened: BigIntStats): PublishCopyLeftO
  *
  * @param absolute - The path the file was opened by.
  * @param opened - What `fstat` says of the descriptor.
+ * @internal Exported for testing.
  */
 export async function pathRefusal(
   absolute: string,

@@ -24,7 +24,7 @@ import { PageSourceSchema, type PageSource } from '@dorkos/shared/publishing-sch
 import { logger } from '../../lib/logger.js';
 
 /** Who saved one version, as the app recorded it. */
-export const VersionProvenanceSchema = z.object({
+const VersionProvenanceSchema = z.object({
   /** The `dork:` reference of who saved it: an agent, a person, or null when unknown. */
   savedBy: z.string().nullable(),
   /** The chat whose turn saved it, as a `dork:chat:` reference, or null for none. */
@@ -39,7 +39,7 @@ export const VersionProvenanceSchema = z.object({
 export type VersionProvenance = z.infer<typeof VersionProvenanceSchema>;
 
 /** The app's half of one page. */
-export const PageRecordSchema = z.object({
+const PageRecordSchema = z.object({
   source: PageSourceSchema,
   /** By version number, as a string key. */
   versions: z.record(z.string(), VersionProvenanceSchema),
@@ -52,7 +52,11 @@ const FileSchema = z.object({ pages: z.record(z.string(), PageRecordSchema) });
 
 type PagesFile = z.infer<typeof FileSchema>;
 
-/** One version saved, with the versions DorkOS Publish deleted in the same commit. */
+/**
+ * One version saved, with the versions DorkOS Publish deleted in the same commit.
+ *
+ * @internal Exported for testing.
+ */
 export interface SavedVersion {
   readonly source: PageSource;
   readonly version: number;
