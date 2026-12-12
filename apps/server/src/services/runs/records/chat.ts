@@ -90,13 +90,18 @@ export function writeBeatNoted(
 
 /**
  * A notice, rendered and raised by the space side's own notification registry.
+ * A notice about an agent is named from the space's own directory (M4), and
+ * refused when the directory does not know it.
  *
  * @param record - The checked record.
  * @param ports - The registered ports.
- * @returns Always `true`.
+ * @returns Whether it was written.
  */
 export function writeNotice(record: ComputerRecordOf<'notice'>, ports: RecordPorts): boolean {
-  portOf(ports, 'notice', record.kind)(record);
+  const notice = portOf(ports, 'notice', record.kind);
+  const agent = agentOfRecord(record, ports);
+  if (record.notice.notificationKind === 'agent.folder_rules_too_long' && !agent) return false;
+  notice(record, agent);
   return true;
 }
 

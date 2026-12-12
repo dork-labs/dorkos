@@ -86,6 +86,11 @@ export interface ChatRekeyDeps {
   moveScheduledChats(tx: DbTransaction, fromChatId: string, toChatId: string): void;
   /** How the space places chats on computers; absent, a re-key from another computer is refused. */
   placements?: ChatPlacements;
+  /**
+   * Whether the space's own settle ({@link chatRekeySettle}) is the one the computer's re-key
+   * settles through; absent or false, a re-key inside a transaction is refused (S-2).
+   */
+  settleRegistered?: () => boolean;
 }
 
 /** Where the record came from: this Mac's own server code, or another computer. */
@@ -111,8 +116,11 @@ type ChatRekeyListener = (fromChatId: string, toChatId: string) => void;
 
 const listeners = new Set<ChatRekeyListener>();
 
-/** Re-keys written inside a computer's transaction that has not settled yet. */
-let held: Array<[string, string]> = [];
+/**
+ * Re-keys written inside a computer's transaction that has not settled yet, by the connection
+ * whose transaction joined them: only that transaction's settle hears or drops them (S-2).
+ */
+const held = new Map<object, Array<[string, string]>>();
 
 /**
  * Hear each re-key once it has committed.
@@ -143,13 +151,13 @@ function tell(fromChatId: string, toChatId: string): void {
 
 /** Settles held re-keys: registered with the computer's re-key at boot (Mac only). */
 export const chatRekeySettle: ChatRekeySettled = {
-  committed() {
-    const settled = held;
-    held = [];
+  committed(connection) {
+    const settled = held.get(connection) ?? [];
+    held.delete(connection);
     for (const [fromChatId, toChatId] of settled) tell(fromChatId, toChatId);
   },
-  abandoned() {
-    held = [];
+  abandoned(connection) {
+    held.delete(connection);
   },
 };
 
@@ -238,6 +246,14 @@ export function createChatRekey(
     const { fromChatId: from, toChatId: to } = record;
     if (from === to) return;
     const joined = db.$client.inTransaction;
+    // A joined re-key is heard only when its own transaction settles: only a required one has a
+    // settle, and only when the space's own settle is the registered one (S-2).
+    if (joined && !record.required) {
+      throw new ChatRekeyRefusedError('A plain re-key cannot join another transaction.');
+    }
+    if (joined && deps.settleRegistered?.() !== true) {
+      throw new ChatRekeyRefusedError('No settle is registered for a re-key inside a transaction.');
+    }
     db.transaction((tx) => {
       const required = deps.requiredLaunchOf(tx, from);
       const requiredTarget = deps.requiredLaunchOf(tx, to);
@@ -264,7 +280,7 @@ export function createChatRekey(
       touches.moveWithin(tx, from, to);
       deps.moveScheduledChats(tx, from, to);
     });
-    if (record.required && joined) held.push([from, to]);
+    if (joined) held.set(db.$client, [...(held.get(db.$client) ?? []), [from, to]]);
     else tell(from, to);
   };
 }

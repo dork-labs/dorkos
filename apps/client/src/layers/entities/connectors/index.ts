@@ -114,7 +114,6 @@ export { connectReturnTo } from './lib/connect-return-to';
 export { AgentConnectionAccessList, SessionConnectionAccessList } from './ui/ConnectionAccessLists';
 export { ServiceMark } from './ui/ServiceMark';
 export { PaidActionMarker } from './ui/PaidActionMarker';
-export type { PaidActionMarkerProps } from './ui/PaidActionMarker';
 export { serviceLogo, type ServiceLogo } from './lib/service-logo';
 export { EveryAgentAccessNotice } from './ui/EveryAgentAccessNotice';
 export type { EveryAgentAccessNoticeProps } from './ui/EveryAgentAccessNotice';

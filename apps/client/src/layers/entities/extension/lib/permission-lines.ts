@@ -67,7 +67,7 @@ export interface ExtensionPermissionView {
 }
 
 /** One other app an extension calls, as the server named it. */
-export type ExtensionCalledApp = NonNullable<ExtensionApprovalPermissions['apps']>[number];
+type ExtensionCalledApp = NonNullable<ExtensionApprovalPermissions['apps']>[number];
 
 /** One app on the "It uses other apps:" line. */
 export interface ExtensionCalledAppEntry {
@@ -133,6 +133,7 @@ export { runsAnyProgram };
  * A line's words as a person reads them, names included, items after.
  *
  * @param line - One line.
+ * @internal Exported for testing.
  */
 export function permissionLineText(line: ExtensionPermissionLine): string {
   const body = line.parts.map((part) => (typeof part === 'string' ? part : part.name)).join('');
@@ -241,6 +242,7 @@ const ACCESS_WORDS = { reads: 'reads', changes: 'changes', both: 'reads and chan
  * @param app.installed - Whether DorkOS has the app.
  * @param app.access - What it shares with this one, from its own exports.
  * @param app.opensPages - Whether this app can open its pages.
+ * @internal Exported for testing.
  */
 export function calledAppDetail(app: {
   installed: boolean;

@@ -2,7 +2,7 @@ import { History } from 'lucide-react';
 import { Button, Notice } from '@/layers/shared/ui';
 
 /** The line a restored draft carries (spec `turns-survive-restarts` §7.4). */
-export const RESTORED_DRAFT_LINE = 'DorkOS restarted. This message may not have been seen.';
+const RESTORED_DRAFT_LINE = 'DorkOS restarted. This message may not have been seen.';
 
 /**
  * The line above a restored draft in the composer: the words below came back

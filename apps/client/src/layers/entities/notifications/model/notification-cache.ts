@@ -185,7 +185,11 @@ function capNewestPage(
   return { notifications: rows.slice(0, MAX_LIVE_PAGE_ROWS), nextCursor: only ? null : cursor };
 }
 
-/** How long a burst of live arrivals runs before a trimmed lens is read again. */
+/**
+ * How long a burst of live arrivals runs before a trimmed lens is read again.
+ *
+ * @internal Exported for testing.
+ */
 export const TRIM_REFETCH_DELAY_MS = 250;
 
 /** The lenses waiting on a refetch, per client, by query key. */

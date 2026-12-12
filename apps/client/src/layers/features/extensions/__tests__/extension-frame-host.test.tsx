@@ -1,13 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExtensionAPI, ExtensionManifest } from '@dorkos/extension-api';
-import {
-  isolatedExtensionModule,
-  extensionRequestPath,
-  EXTENSION_FRAME_PATH,
-  EXTENSION_FRAME_SANDBOX,
-} from '../frame/host';
-
+import { isolatedExtensionModule } from '../frame/host';
+import { extensionRequestPath } from '../frame/app-request';
+import { EXTENSION_FRAME_PATH, EXTENSION_FRAME_SANDBOX } from '../frame/connection';
 import { setRunningApps } from '../frame/running-apps';
 import { resetArrivalPause } from '../frame/app-arrival';
 import type { ExtensionPermissionView } from '@/layers/entities/extension';

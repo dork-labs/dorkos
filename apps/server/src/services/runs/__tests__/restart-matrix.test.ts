@@ -274,11 +274,10 @@ describe('K7, F9: killed after turn_end, before its follow-ups and its settle', 
     const run = runningRun(dying.store);
     // The ending is on the run at turn_end, its notice saved in the same write;
     // the status would move at settle, after background work drained.
-    expect(dying.notices.claim(h.sessionId, 3)).toBe(true);
     dying.notices.noteActed(run.id);
     dying.store.transaction(() => {
       dying.store.annotate(run.id, { ending: 'completed' });
-      dying.notices.atTurnEnd(dying.store.get(run.id)!);
+      dying.notices.atTurnEnd(dying.store.get(run.id)!, { ending: 'completed' });
     });
     dying.effects.insert({
       kind: 'deliver_room_handoff',

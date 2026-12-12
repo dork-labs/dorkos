@@ -17,7 +17,7 @@ export {
   type DefaultFilesAndCommandsRowProps,
 } from './ui/FilesAndCommandsRow';
 export { PermissionWhy } from './ui/PermissionWhy';
-export { AgentCanDo, type AgentCanDoProps } from './ui/AgentCanDo';
+export { AgentCanDo } from './ui/AgentCanDo';
 export {
   BLOCKED_IS_NOT_A_SANDBOX,
   PRESET_LABEL,

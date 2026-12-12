@@ -29,7 +29,6 @@
  * @module features/file-explorer
  */
 export { FileExplorer } from './ui/FileExplorer';
-export type { FileExplorerProps } from './ui/FileExplorer';
 export type { FileExplorerCommands } from './model/file-explorer-store';
 export { FileExplorerActions } from './ui/FileExplorerActions';
 export { HiddenEntriesToggle } from './ui/HiddenEntriesToggle';
@@ -45,38 +44,13 @@ export { HiddenEntriesToggle } from './ui/HiddenEntriesToggle';
 // badge does, about the same room, at the same moment — and the whole point of
 // that module's doc is that one question gets one cache entry.
 export { roomRepoStatusQueryOptions } from './model/pending-work';
-export type { RoomRepoStatusRead } from './model/pending-work';
 export { RoomFilesSection } from './ui/RoomFilesSection';
-export type { RoomFilesSectionProps } from './ui/RoomFilesSection';
 export { FilePreviewDialog } from './ui/FilePreviewDialog';
 export { SaveToRoomFilesButton } from './ui/SaveToRoomFiles';
-export type { SaveToRoomFilesButtonProps } from './ui/SaveToRoomFiles';
-export type { FilePreviewDialogProps } from './ui/FilePreviewDialog';
-export { createSessionCwdSource } from './model/session-cwd-source';
-export type { SessionCwdSourceDeps } from './model/session-cwd-source';
 export { createRoomFilesSource } from './model/room-files-source';
-export { ROOM_FILES_REFRESH_INTERVAL_MS } from './model/room-entry-watch';
-export type { RoomFilesSourceDeps } from './model/room-files-source';
-export { explorerDirQueryKey, explorerDirQueryOptions } from './model/source';
 export type {
   ExplorerChangeOutcome,
-  ExplorerChanges,
-  ExplorerCommit,
   ExplorerEntry,
   ExplorerFile,
-  ExplorerFileBody,
-  ExplorerListing,
-  ExplorerSaveInput,
-  ExplorerSaveOutcome,
   FileExplorerSource,
 } from './model/source';
-export {
-  HIDDEN_ENTRY_NAMES,
-  PINNED_ENTRY_NAMES,
-  isHiddenEntryName,
-  isPinnedEntryName,
-  pinnedFirst,
-  withoutHidden,
-} from './lib/listing-shape';
-export { NO_PROVENANCE, provenanceLine } from './lib/provenance';
-export type { ProvenanceLine } from './lib/provenance';

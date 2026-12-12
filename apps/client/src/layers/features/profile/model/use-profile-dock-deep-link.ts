@@ -91,6 +91,8 @@ const LEGACY_DIALOG_TABS = new Set(['identity', 'personality', 'channels', 'tool
  * which rewrites `?profile=` — drops `profilePage` on its way past. Read as a
  * new link, that reset the docked stack to its root and took an unsaved SOUL.md
  * with it, silently. Only a page, or a different agent, is a new instruction.
+ *
+ * @internal Exported for testing.
  */
 export function useProfileDockDeepLink(): void {
   const search = useSafeSearch() as {
@@ -172,6 +174,8 @@ export function useProfileDockDeepLink(): void {
  * `replace: true` so the dead URL does not become a place the back button can
  * return you to, and in place so the session-navigation guard does not read the
  * rewrite as leaving the page (DOR-928).
+ *
+ * @internal Exported for testing.
  */
 export function useLegacyProfileLinkRedirect(): void {
   const search = useSafeSearch() as {
