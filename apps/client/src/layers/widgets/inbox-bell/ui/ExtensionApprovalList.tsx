@@ -108,7 +108,7 @@ function ApprovalPermissionLines({
 }
 
 /** Props for {@link ExtensionApprovalList}. */
-export interface ExtensionApprovalListProps {
+interface ExtensionApprovalListProps {
   /** The extensions waiting, oldest first. */
   approvals: readonly PendingExtensionApproval[];
   /** Open Settings → Extensions, closing the Inbox first. */

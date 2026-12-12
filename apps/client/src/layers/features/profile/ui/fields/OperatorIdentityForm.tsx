@@ -16,7 +16,7 @@ import { useOperatorIdentityForm } from '../../model/use-operator-identity-form'
 import { FieldNote } from './ProfileFields';
 
 /** Props for {@link OperatorIdentityForm}. */
-export interface OperatorIdentityFormProps {
+interface OperatorIdentityFormProps {
   /** Called once everything the person typed is saved. */
   onSaved: () => void;
   /** What the confirm button says when idle. */

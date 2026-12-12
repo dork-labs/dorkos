@@ -16,7 +16,7 @@ export {
 } from './model/use-runtime-capabilities';
 export type { UseRuntimeCapabilitiesOptions } from './model/use-runtime-capabilities';
 export { useAccountIdentityGate } from './model/use-account-identity-gate';
-export { useAccountWaits, useAgentsWaitingOn, ACCOUNT_WAITS_KEY } from './model/use-account-waits';
+export { useAccountWaits, useAgentsWaitingOn } from './model/use-account-waits';
 export {
   useRuntimeRequirements,
   useRuntimeReadiness,

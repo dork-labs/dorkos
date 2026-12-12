@@ -52,6 +52,7 @@ export function clearUndeclaredSlots(id: string): void {
  * The places an app tried without declaring them, in the order it tried.
  *
  * @param id - The app's id.
+ * @internal Exported for testing.
  */
 export function getUndeclaredSlots(id: string): readonly string[] {
   return refused[id] ?? EMPTY;

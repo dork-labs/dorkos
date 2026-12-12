@@ -36,7 +36,7 @@ const REFUSAL_TEXT: Record<AppCallRefusal, string> = {
  * @param path - The path it asked for, as it wrote it.
  * @throws When the call is not allowed, naming why.
  */
-export function assertAppCall(
+function assertAppCall(
   caller: ExtensionManifest,
   targetId: string,
   method: AppRouteMethod,

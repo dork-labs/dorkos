@@ -14,11 +14,13 @@ import type { ExplorerCommit } from '../model/source';
  * looked, inside a bounded walk of the room's history, and found nothing. A
  * dash reads as "nothing to say here", which is true. "Unknown" reads as a
  * failure, which it is not, and it is also longer than the answer deserves.
+ *
+ * @internal Exported for testing.
  */
 export const NO_PROVENANCE = '—';
 
 /** One path's provenance, ready to render. */
-export interface ProvenanceLine {
+interface ProvenanceLine {
   /** The short line the column shows. */
   label: string;
   /** The fuller sentence behind it, or `null` when the label is the whole story. */

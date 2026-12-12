@@ -20,8 +20,6 @@ import { createAppCaller } from './app-call';
 import { extensionRequestPath, readAppResponse } from './app-request';
 import { offerAppDownload } from './download';
 import {
-  EXTENSION_FRAME_PATH,
-  EXTENSION_FRAME_SANDBOX,
   createFrameConnection,
   frameFit,
   type FrameConnection,
@@ -409,6 +407,3 @@ export function isolatedExtensionModule(
     },
   };
 }
-
-export { EXTENSION_FRAME_PATH, EXTENSION_FRAME_SANDBOX };
-export { extensionRequestPath };

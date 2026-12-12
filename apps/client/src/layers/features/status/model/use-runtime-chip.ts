@@ -47,7 +47,7 @@ function readRuntimeParam(): string | null {
 }
 
 /** What a read-only consumer can know about a session's runtime. */
-export interface ResolvedSessionRuntime {
+interface ResolvedSessionRuntime {
   /**
    * Runtime type the chip displays, or `null` when it should not render —
    * while the capability map / session list are loading, started-ness cannot

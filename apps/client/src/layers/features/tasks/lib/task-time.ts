@@ -8,7 +8,7 @@ import type { Task } from '@dorkos/shared/types';
 import { nextRunWhen } from '@dorkos/shared/schedule-notice-copy';
 
 /** A cron expression's one fixed wall-clock time. */
-export interface FixedCronTime {
+interface FixedCronTime {
   /** Minute from 0 through 59. */
   minute: number;
   /** Hour from 0 through 23. */
@@ -29,7 +29,7 @@ export interface WrongTimezoneOfferDetails {
  * @param cron - The cron expression.
  * @returns Its fixed time, or `null` when either field varies.
  */
-export function fixedCronTime(cron: string): FixedCronTime | null {
+function fixedCronTime(cron: string): FixedCronTime | null {
   const fields = cron.trim().split(/\s+/);
   if (fields.length !== 5 || !/^\d+$/.test(fields[0]!) || !/^\d+$/.test(fields[1]!)) {
     return null;

@@ -19,6 +19,7 @@ function counted(count: number, one: string, many: string): string {
  * The counts, nonzero ones only, in a fixed order: `2 plugins, 1 MCP server`.
  *
  * @param props - The three counts.
+ * @internal Exported for testing.
  */
 export function addonCounts({ plugins, tools, mcpServers }: ProjectAddonsOffRowProps): string {
   return [

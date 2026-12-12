@@ -17,14 +17,18 @@ import {
 import { useSetWritesBack, useWritesBack } from '../../model/use-writes-back';
 
 /** Props for {@link WritesBackBlock}. */
-export interface WritesBackBlockProps {
+interface WritesBackBlockProps {
   /** The connected app the switch is for. */
   connectionId: string;
   /** The app's display name, e.g. "Linear". */
   appName: string;
 }
 
-/** The switch's label, also its accessible name. */
+/**
+ * The switch's label, also its accessible name.
+ *
+ * @internal Exported for testing.
+ */
 export const WRITES_BACK_LABEL = 'Let agents write back without asking';
 
 /**

@@ -2,7 +2,7 @@ import { Coins } from 'lucide-react';
 import { cn } from '@/layers/shared/lib';
 
 /** Props for {@link PaidActionMarker}. */
-export interface PaidActionMarkerProps {
+interface PaidActionMarkerProps {
   /**
    * `pill` is the icon and its words on a muted pill (lists, the card).
    * `icon` is the icon alone, named for screen readers (the end of a chip).

@@ -107,7 +107,7 @@ export function requestActionStepUp(
 }
 
 /** The query parameter a page outside the app links with: `/?confirm=<held action id>`. */
-export const CONFIRM_LINK_PARAM = 'confirm';
+const CONFIRM_LINK_PARAM = 'confirm';
 
 /** A held action's id: a ULID, nothing else. */
 const HELD_ACTION_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/;

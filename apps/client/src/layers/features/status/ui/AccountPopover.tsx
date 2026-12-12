@@ -15,7 +15,7 @@ import { newestObservedAt, readableWindows } from '../lib/account-usage-status';
 import { UsageFreshnessLine } from './UsageFreshnessLine';
 
 /** Props for {@link AccountPopover}. */
-export interface AccountPopoverProps {
+interface AccountPopoverProps {
   /** The session's account, from `useSessionAccount`. */
   account: SessionAccount;
   /** The account's name, already resolved by the chip (it renders nothing without one). */

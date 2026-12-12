@@ -5,7 +5,11 @@
  * @module features/extensions/frame/app-request
  */
 
-/** The most of a failed reply's body an app is shown: 64 KB of text. */
+/**
+ * The most of a failed reply's body an app is shown: 64 KB of text.
+ *
+ * @internal Exported for testing.
+ */
 export const APP_FAILURE_BODY_MAX = 64 * 1024;
 
 /** Control characters, never part of a path segment. */

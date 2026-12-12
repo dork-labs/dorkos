@@ -46,7 +46,7 @@ function defaultPort(protocol: string): number {
 }
 
 /** The parts of the page's own `Location` {@link isThisAppsAddress} reads. */
-export interface PageAddress {
+interface PageAddress {
   /** The page's origin, e.g. `http://localhost:4242`. */
   origin: string;
   /** The page's hostname, e.g. `localhost`. */
@@ -108,12 +108,16 @@ function sameOrigin(configured: string, origin: string): boolean {
 }
 
 /** Where a search typed into the address bar goes. */
-export const ADDRESS_SEARCH_URL = 'https://duckduckgo.com/';
+const ADDRESS_SEARCH_URL = 'https://duckduckgo.com/';
 
 /** The address field's placeholder, naming the search it falls back to. */
 export const ADDRESS_PLACEHOLDER = 'Search DuckDuckGo or type an address';
 
-/** The one line shown under the address bar when what was typed does not open. */
+/**
+ * The one line shown under the address bar when what was typed does not open.
+ *
+ * @internal Exported for testing.
+ */
 export const ADDRESS_NOTICES = {
   otherScheme: 'Only web pages open here. Try an address starting with https://.',
   file: 'Files don’t open here. Ask the agent to put it on the canvas.',
@@ -121,7 +125,11 @@ export const ADDRESS_NOTICES = {
   incomplete: 'That address isn’t complete. Check it and try again.',
 } as const;
 
-/** What the address bar does with what was typed. */
+/**
+ * What the address bar does with what was typed.
+ *
+ * @internal Exported for testing.
+ */
 export type AddressInput =
   /** Empty, or the page already open: reload it. */
   | { kind: 'reload' }
@@ -138,7 +146,7 @@ export type AddressInput =
   | { kind: 'refused'; notice: string };
 
 /** Options for {@link normalizeAddressInput}. */
-export interface AddressInputOptions {
+interface AddressInputOptions {
   /** The address already open, so typing it again reloads. */
   current?: string;
   /** Whether a URL is this DorkOS app's own address, which never opens here. */
