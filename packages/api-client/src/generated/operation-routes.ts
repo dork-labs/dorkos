@@ -447,7 +447,7 @@ export const OPERATION_ROUTES = {
   "notifications.mark_all_read": { method: "PATCH", path: "/notifications" },
   "notifications.mark_read": { method: "PATCH", path: "/notifications/{id}" },
   "onboarding.createFirstRun": { method: "POST", path: "/onboarding/first-run" },
-  "onboarding.createWelcome": { method: "POST", path: "/onboarding/welcome" },
+  "onboarding.post_welcome": { method: "POST", path: "/onboarding/welcome" },
   "operator.activity_list": { method: "GET", path: "/activity" },
   "ownerFactors.add_authenticator": { method: "POST", path: "/owner-factors/authenticators" },
   "ownerFactors.add_passkey": { method: "POST", path: "/owner-factors/passkeys" },

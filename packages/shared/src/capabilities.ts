@@ -20,6 +20,7 @@
  */
 import type {
   AccountDecisionOwnerOnly,
+  AccountOwnerCopy,
   HttpCallerBar,
   PersonBarCopy,
 } from './capability-caller-bars.js';
@@ -282,9 +283,8 @@ export interface HttpSurface {
    */
   audience?: HttpAudience;
   /**
-   * For a person-only capability, the sentence its `person_only` refusal says
-   * instead of the generic one: the tool an agent uses for the same job. One of
-   * a fixed list ({@link PERSON_ONLY_AGENT_HINTS}).
+   * For a person-only capability, what its `person_only` refusal says instead of the generic
+   * one: the tool an agent uses for the same job ({@link PERSON_ONLY_AGENT_HINTS}).
    */
   agentsUse?: PersonOnlyAgentHint;
   /**
@@ -300,15 +300,15 @@ export interface HttpSurface {
    *   the bar's own pass, `context.personBar`.
    * - `chat-turn` (never with an audience): the handler reads `context.chatTurn`.
    * - `program` (never with an audience): the handler reads `context.caller`, a program.
+   * - `account-owner` (with `audience: 'person'`): the install's owner (`accountOwnerCopy`).
    */
   callerBar?: HttpCallerBar;
-  /**
-   * With `callerBar: 'account-decision'`, the sentence its `owner_only` refusal
-   * says: one of a fixed list ({@link ACCOUNT_DECISION_OWNER_ONLY}).
-   */
+  /** With `callerBar: 'account-decision'`, its `owner_only` sentence ({@link ACCOUNT_DECISION_OWNER_ONLY}). */
   ownerOnly?: AccountDecisionOwnerOnly;
   /** With `callerBar: 'person'` or `'this-computer'`, what its person refusals say. */
   personCopy?: PersonBarCopy;
+  /** With `callerBar: 'account-owner'`, its two whole sentences ({@link AccountOwnerCopy}). */
+  accountOwnerCopy?: AccountOwnerCopy;
   /** A check that answers first, before any bar. See {@link HttpPrecheck}. */
   precheck?: HttpPrecheck;
   /**

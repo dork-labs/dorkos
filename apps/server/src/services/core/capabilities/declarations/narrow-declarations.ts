@@ -93,6 +93,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['marketplace.review_held_back', 'handler-rules'],
   ['marketplace.check_files', 'handler-rules'],
   ['config.set_default_agent', 'handler-rules'],
+  // DorkBot's first-run welcome (DOR-4978): its signed row keeps only the owner bar, no rule.
+  ['onboarding.post_welcome', 'handler-rules'],
 ]);
 
 /**
@@ -218,7 +220,8 @@ export function assertNarrowDeclarations(
  * no pass with the hold (`routes/capability-confirm-first.ts`). Never with the
  * `account-owner` hold, which runs its own owner bar in its own words. Each
  * bar names its own fixed words: `account-decision` its `owner_only`
- * sentence, `person` and `this-computer` their person copy; neither kind takes the other's.
+ * sentence, `person` and `this-computer` their person copy, `account-owner` its two whole
+ * sentences; no bar takes another's.
  *
  * @param capability - The capability being composed.
  * @throws Naming what the declaration may not have.
@@ -238,6 +241,9 @@ function assertCallerBar(
   if (http?.personCopy !== undefined && !runsPersonBar(bar)) {
     fail('names person bar copy but not the person bar');
   }
+  if (http?.accountOwnerCopy !== undefined && bar !== 'account-owner') {
+    fail('names account-owner sentences but not the account-owner bar');
+  }
   if (bar === undefined) return;
   if (bar === 'chat-turn' || bar === 'agent-shell') return assertChatTurnBar(capability, bar, fail);
   if (bar === 'program') return assertProgramBar(capability, fail);
@@ -247,6 +253,9 @@ function assertCallerBar(
   }
   if (runsPersonBar(bar) && http!.personCopy === undefined) {
     fail(`has the ${bar} bar, so it names its own copy`);
+  }
+  if (bar === 'account-owner' && http!.accountOwnerCopy === undefined) {
+    fail('has the account-owner bar, so it names its own sentences');
   }
   if (surfaces.mcp !== undefined) fail('has a caller bar, so it has no MCP surface');
   // A hand route behind its bar that answered the network keeps doing so (Security

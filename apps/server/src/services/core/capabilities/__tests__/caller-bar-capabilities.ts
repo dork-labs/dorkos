@@ -81,4 +81,6 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'system.mark_load_gate_job_urgent': 'this-computer',
   'system.move_load_gate_job_to_front': 'this-computer',
   'system.continue_without_shell_check': 'this-computer',
+  // The install's owner, in the area's own words: DorkBot's first-run welcome (DOR-4978).
+  'onboarding.post_welcome': 'account-owner',
 };

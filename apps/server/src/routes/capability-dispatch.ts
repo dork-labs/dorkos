@@ -18,7 +18,7 @@
  * | A caller that is not a person called a person-only capability (`http.audience: 'person'`) | `403` problem, `person_only` (from `registry.invoke`) |
  * | An agent asked a person's capability whose card port takes it (`ports.agentCards`) | `428` card, or its refusal |
  * | The account-decision bar refused (`http.callerBar: 'account-decision'`) | its `403`/`401` problem, before the input is read |
- * | The person bar refused (`http.callerBar: 'person'`, or `'this-computer'` and then not here) | its `403` problem, before the input is read |
+ * | The person bar refused (`http.callerBar: 'person'`, `'this-computer'` and then not here, or `'account-owner'` in its own words) | its `403` problem, before the input is read |
  * | The chat-turn bar refused (`http.callerBar: 'chat-turn'`, run in `registry.invoke`) | `403` problem, `chat_token_required`, before the input is read |
  * | The program bar refused (`http.callerBar: 'program'`, run in `registry.invoke`) | `403` problem, `program_key_required`, before the input is read |
  * | The gate refused for good | `403` problem, {@link gateRefusalProblem} |
@@ -42,7 +42,7 @@ import { z } from 'zod';
 import {
   EXTENSION_TOOL_UNAVAILABLE_MESSAGE,
   isExtensionCapabilityId,
-  runsPersonBar,
+  barStandsInForPerson,
   type HttpPrecheck,
   type HttpSuccessStatus,
   type HttpSurface,
@@ -308,7 +308,7 @@ function callerBarOf(
       return { ok: true, tag, passes: { accountDecision: accountDecisionPassed(owner) } };
     };
   }
-  // `person` and `this-computer`: the person bar, and for the second the place.
+  // `person`, `this-computer` (and the place) and `account-owner` (`capability-person-bars.ts`).
   return personBarCheck(http);
 }
 
@@ -432,9 +432,9 @@ async function invokeAs(
   // marks a missing person session, which would turn an `act` call's own
   // refusal into a password prompt that changes nothing. `/invoke` never tags it.
   // Only from the live request: a held call's replay (`confirmed`) never mints it.
-  // Behind the person bar no person proof is minted at all: its own pass
-  // stands in, so a caller it let through never holds a person's authority.
-  const barred = runsPersonBar(capability?.surfaces.http?.callerBar);
+  // Behind the person bar (and `this-computer`, `account-owner`) no person proof is minted at
+  // all: its own pass stands in, so a caller it let through never holds a person's authority.
+  const barred = barStandsInForPerson(capability?.surfaces.http?.callerBar);
   const restRead =
     !barred && call.rest === true && confirmed === undefined && capability?.tier === 'observe';
   const person =
