@@ -29,20 +29,46 @@
 
 SIGNOFF_PRINCIPAL=security@dorkos
 
+# Who may post the cloud Security lens's verdict. 0: GitHub Actions
+# (`github-actions[bot]`). Any other value is the numeric bot user id of the
+# dedicated verdict App, and only that App's statuses count. security-verdict.yml reads this same line
+# to decide which token posts the verdict, so the poster and the readers switch
+# together. Pinned here, in main's copy, never taken from a variable or the
+# event: changing it is a reviewed pull request. How to switch it on:
+# ci/security-gate-promotion.md, "The verdict App".
+SECURITY_VERDICT_BOT_USER_ID=0
+# With the App pinned: the moment it took over, as YYYY-MM-DDTHH:MM:SSZ. A
+# GitHub Actions verdict created before then still counts, so PRs reviewed
+# before the switch, open or already merged (the release gate reads those),
+# need no new review. GitHub sets created_at, so a status posted later cannot
+# claim an earlier time. Empty: only the App's verdicts count. Ignored while
+# the pin is 0.
+SECURITY_VERDICT_APP_SINCE=
+
 # The cloud Security lens's verdict at a commit, from that commit's statuses:
-# the newest `security-verdict` status posted by GitHub Actions, in state
+# the newest `security-verdict` status from the poster above, in state
 # `success` (security-verdict.yml, from main's copy). A jq function over an
-# array of statuses, giving "pass" or "none".
-SECURITY_VERDICT_JQ='def security_verdict:
+# array of statuses, the poster's bot user id (0: GitHub Actions) and the
+# App's start time ("" for none), giving "pass" or "none".
+SECURITY_VERDICT_JQ='def security_verdict($bot; $since):
+  def actions: (.creator.login // "") == "github-actions[bot]";
   [.[] | select(type == "object" and .context == "security-verdict"
-         and (.creator.login // "") == "github-actions[bot]")]
+         and (if $bot == 0 then actions
+              else (.creator.id == $bot and (.creator.type // "") == "Bot")
+                or ($since != "" and actions and (.created_at // "") != ""
+                    and .created_at < $since) end))]
   | sort_by(.created_at // "", .id // 0) | last
   | if . != null and .state == "success" then "pass" else "none" end;'
 
 # security_verdict <file> [<jq path to the statuses array>]: prints pass or
-# none. Anything unreadable is none.
+# none. Anything unreadable, a poster id that is not a whole number, or a start
+# time that is not a UTC timestamp, is none.
 security_verdict() {
-  jq -r "$SECURITY_VERDICT_JQ ${2:-.} | security_verdict" "$1" 2>/dev/null || echo none
+  [[ "$SECURITY_VERDICT_BOT_USER_ID" =~ ^(0|[1-9][0-9]{0,14})$ ]] || { echo none; return 0; }
+  [[ "$SECURITY_VERDICT_APP_SINCE" =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z)?$ ]] ||
+    { echo none; return 0; }
+  jq -r --argjson bot "$SECURITY_VERDICT_BOT_USER_ID" --arg since "$SECURITY_VERDICT_APP_SINCE" \
+    "$SECURITY_VERDICT_JQ ${2:-.} | security_verdict(\$bot; \$since)" "$1" 2>/dev/null || echo none
 }
 
 # The armor after a marker's first line: the signature, then `-->`. Bodies
