@@ -14,12 +14,24 @@ import { recordProducer } from '../../core/record-producer/record-producer.js';
 
 const report = recordProducer('chat-rekey', ['chat_rekeyed']);
 
-/** Settles the re-keys a required rekey's transaction joined: heard on commit, dropped on rollback. */
+/**
+ * Settles the re-keys a required rekey's transaction joined: heard on commit, dropped on
+ * rollback. Each names the connection whose transaction it was, so only the re-keys that
+ * transaction joined settle (security S-2).
+ */
 export interface ChatRekeySettled {
-  /** The rekey's transaction committed. */
-  committed(): void;
-  /** The rekey's transaction rolled back. */
-  abandoned(): void;
+  /**
+   * The rekey's transaction committed.
+   *
+   * @param connection - The database connection the transaction ran on.
+   */
+  committed(connection: object): void;
+  /**
+   * The rekey's transaction rolled back.
+   *
+   * @param connection - The database connection the transaction ran on.
+   */
+  abandoned(connection: object): void;
 }
 
 /**

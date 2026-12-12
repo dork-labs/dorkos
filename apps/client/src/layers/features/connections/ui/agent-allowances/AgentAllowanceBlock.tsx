@@ -16,19 +16,25 @@ import {
 import { PanelSection } from '../panel/panel-parts';
 import { AllowAgentDialog, type AllowanceCandidate } from './AllowAgentDialog';
 
-/** The section's title, also its accessible name. */
+/**
+ * The section's title, also its accessible name.
+ *
+ * @internal Exported for testing.
+ */
 export const AGENT_ALLOWANCE_TITLE = 'Issues without asking';
 
 /**
  * When it applies, so the person knows why a card came anyway: a chat DorkOS can't show your team
  * started asks, and so does a change past the hourly cap.
+ *
+ * @internal Exported for testing.
  */
 export const AGENT_ALLOWANCE_STILL_ASKS =
   `Only in chats your team started, up to ${AGENT_ALLOWANCE_WRITES_PER_HOUR} changes or ` +
   `${AGENT_ALLOWANCE_ARCHIVES_PER_HOUR} archives an hour.`;
 
 /** Props for {@link AgentAllowanceBlock}. */
-export interface AgentAllowanceBlockProps {
+interface AgentAllowanceBlockProps {
   /** The connected account, with the agents that can use it. */
   detail: ConnectorConnectionDetail;
   /** The app's display name, e.g. "Linear". */

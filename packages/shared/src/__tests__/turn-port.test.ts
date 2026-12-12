@@ -51,6 +51,7 @@ const ORIGINS: ReadonlyArray<readonly [TurnOrigin, WireOrigin]> = [
   [{ kind: 'account-resume' }, 'chat'],
   [{ kind: 'resume' }, 'chat'],
   [{ kind: 'heartbeat' }, 'beat'],
+  [{ kind: 'watcher-wake' }, 'chat'],
   [{ kind: 'test-harness' }, 'chat'],
 ];
 
@@ -363,8 +364,8 @@ export type PlainDataProof = [
 ];
 
 describe('origins', () => {
-  it('names all seventeen kinds, and the samples cover each', () => {
-    expect(TURN_ORIGIN_KINDS).toHaveLength(17);
+  it('names all eighteen kinds, and the samples cover each', () => {
+    expect(TURN_ORIGIN_KINDS).toHaveLength(18);
     expect([...new Set(ORIGINS.map(([origin]) => origin.kind))].sort()).toEqual(
       [...TURN_ORIGIN_KINDS].sort()
     );

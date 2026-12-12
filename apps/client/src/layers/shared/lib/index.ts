@@ -57,14 +57,7 @@ export {
 } from './person-step-up-signal';
 export { readPersonProof, writePersonProof } from './person-proof-store';
 export { installPersonAwareFetch, personAwareFetch } from './person-aware-fetch';
-export {
-  appVersionAwareFetch,
-  appVersionHeadersForChange,
-  noteAppVersionAnswer,
-  getAppOutdated,
-  installAppVersionGuard,
-  subscribeAppOutdated,
-} from './app-version-guard';
+export { getAppOutdated, installAppVersionGuard, subscribeAppOutdated } from './app-version-guard';
 export {
   STEP_UP_NOT_ALLOWED_MESSAGE,
   STEP_UP_NOT_CONFIRMED_MESSAGE,
@@ -124,7 +117,6 @@ export {
 export {
   APP_ROUTE_PATHS,
   classifyLink,
-  DORK_LINK_ROUTE_PATHS,
   declaredScheme,
   describeRefusal,
   internalRoutePath,
@@ -326,19 +318,7 @@ export { formatDuration } from './format-duration';
 export { humanizePackageName, packageDisplayLabel, isSingleEmoji } from './humanize-name';
 export { readableForeground } from './readable-foreground';
 export { truncateMiddle } from './truncate-middle';
-export {
-  ADDRESS_NOTICES,
-  ADDRESS_PLACEHOLDER,
-  ADDRESS_SEARCH_URL,
-  describeAddress,
-  isLoopbackHost,
-  isThisAppsAddress,
-  normalizeAddressInput,
-  type AddressDisplay,
-  type AddressInput,
-  type AddressInputOptions,
-  type PageAddress,
-} from './browser-address';
+export { isLoopbackHost, isThisAppsAddress, normalizeAddressInput } from './browser-address';
 export { queryClient, createQueryClientConfig, isStreamOwnedQuery } from './query-client';
 // `createBootCache` and `BootCache` are NOT here, for the same reason the two
 // Transports are not: building a cache asks `instanceof HttpTransport`, so
@@ -488,7 +468,7 @@ export type { SessionTarget, SessionSearch } from './session-link';
 export { awayFromTheComputerSentence, serverSentence } from './server-sentence';
 
 export { appRoutes } from './route-factory';
-export { dorkLinkBeforeLoad, type DorkLinkBeforeLoadArgs } from './dork-link-route';
+export { dorkLinkBeforeLoad } from './dork-link-route';
 
 export { newSessionTarget, sessionLocationTarget } from './session-link';
 export { WORK_PANEL_ID } from './right-panel-tab-ids';
@@ -500,11 +480,4 @@ export {
 } from './boot-cache-session';
 
 export { signedInDevicesKey } from './auth-query-keys';
-export {
-  errorFromReading,
-  readResponseError,
-  responseError,
-  responseErrorDetails,
-  type ResponseError,
-  type ResponseErrorReading,
-} from './response-error';
+export { readResponseError, responseErrorDetails } from './response-error';

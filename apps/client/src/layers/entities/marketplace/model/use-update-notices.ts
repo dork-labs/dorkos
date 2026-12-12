@@ -4,7 +4,7 @@ import type { UpdateNoticesView } from '@dorkos/shared/marketplace-schemas';
 import { marketplaceKeys } from '../api/query-keys';
 
 /** How long a read of the notices stays fresh; the server checks every six hours. */
-export const UPDATE_NOTICES_STALE_MS = 5 * 60 * 1000;
+const UPDATE_NOTICES_STALE_MS = 5 * 60 * 1000;
 
 /**
  * What the background update check found that the person hears about
@@ -22,7 +22,7 @@ export function useUpdateNotices() {
 }
 
 /** The installation and offered version a card showed. */
-export interface SkipSecurityUpdateArgs {
+interface SkipSecurityUpdateArgs {
   installPath: string;
   version: string;
 }

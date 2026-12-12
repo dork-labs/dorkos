@@ -2,7 +2,7 @@ import { Hand } from 'lucide-react';
 import { cardAgentName } from '../lib/agent-name';
 
 /** Props for {@link YourTurnStrip}. */
-export interface YourTurnStripProps {
+interface YourTurnStripProps {
   /** The asking agent's name, or null when the call carried no identity. */
   agentName: string | null;
 }

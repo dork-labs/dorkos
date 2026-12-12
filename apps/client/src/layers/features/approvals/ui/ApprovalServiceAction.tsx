@@ -23,7 +23,11 @@ const DEPTH_INDENT = ['pl-0', 'pl-3', 'pl-6', 'pl-9', 'pl-12', 'pl-15', 'pl-18',
 export const NETWORK_KEPT_CARD_LINE =
   'Asks instead of waiting 60 seconds, because devices on your network are let in.';
 
-/** Why a card asks when the turn read words from outside the team (DOR-3969). */
+/**
+ * Why a card asks when the turn read words from outside the team (DOR-3969).
+ *
+ * @internal Exported for testing.
+ */
 export const OUTSIDE_WORDS_KEPT_CARD_LINE =
   'Asks first, because the agent just read words from outside your team.';
 

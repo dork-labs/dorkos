@@ -15,10 +15,10 @@ import {
  *   or time zone points at the EU, EEA, UK or Switzerland, or says nothing.
  *   Two equal buttons; nothing is sent until one is pressed.
  */
-export type TelemetryCardVariant = 'opt-in' | 'inform' | 'choice';
+type TelemetryCardVariant = 'opt-in' | 'inform' | 'choice';
 
 /** The parts of `GET /api/config`'s `telemetry` the card reads. */
-export interface TelemetryCardConfig {
+interface TelemetryCardConfig {
   readonly userHasDecided?: boolean;
   readonly channelDefault?: 'off' | 'choice' | 'inform';
   readonly channelNotice?: unknown;

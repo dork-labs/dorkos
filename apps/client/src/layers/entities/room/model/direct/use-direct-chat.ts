@@ -119,7 +119,7 @@ export interface OpenDirectChatOptions {
  * moved on before the answer came, so nothing opened and nothing was said
  * (DOR-4622).
  */
-export type DirectChatOpenOutcome = 'opened' | 'failed' | 'overtaken';
+type DirectChatOpenOutcome = 'opened' | 'failed' | 'overtaken';
 
 /**
  * Open an agent's Direct chat: by its directory, or by the direct message it is.

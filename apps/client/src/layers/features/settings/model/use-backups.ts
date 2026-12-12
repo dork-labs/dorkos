@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTransport } from '@/layers/shared/model';
 
 /** The one cache entry Settings → Backups reads. */
-export const BACKUPS_QUERY_KEY = ['config', 'backups'] as const;
+const BACKUPS_QUERY_KEY = ['config', 'backups'] as const;
 
 /** The backup list, read when the tab opens and after every action. */
 export function useBackups() {

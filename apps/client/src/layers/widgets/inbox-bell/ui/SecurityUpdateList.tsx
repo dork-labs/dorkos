@@ -42,7 +42,7 @@ function keyOf(update: SecurityUpdateNotice): string {
 }
 
 /** The confirm's slot, so the Inbox can keep Esc inside it from closing the popover. */
-export const SKIP_CONFIRM_SLOT = 'security-update-skip-confirm';
+const SKIP_CONFIRM_SLOT = 'security-update-skip-confirm';
 
 /** The Inbox's own panel: the desktop popover, or the phone sheet. */
 const PANEL_SELECTOR = '[data-slot="popover-content"], [data-slot="drawer-content"]';

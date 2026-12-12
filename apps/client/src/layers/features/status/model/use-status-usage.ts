@@ -19,7 +19,7 @@ import {
 import type { SessionAccount } from './use-session-account';
 
 /** What {@link useStatusUsage} reports. */
-export interface StatusUsage {
+interface StatusUsage {
   /** The usage the item draws, or `null` when there is no reading. */
   usage: UsageStatus | null;
   /** Where {@link usage} came from, or `null` when there is none. */

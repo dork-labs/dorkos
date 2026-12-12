@@ -1,7 +1,7 @@
 import type { WakerOff } from '@dorkos/shared/waker-schemas';
 
 /** Props for {@link WakersOffList}. */
-export interface WakersOffListProps {
+interface WakersOffListProps {
   /** Every schedule and heartbeat that cannot wake now, longest off first. */
   wakers: WakerOff[];
 }
@@ -17,6 +17,8 @@ function wakerTitle(waker: WakerOff): string {
  * When it stopped, as one absolute date and time ("Nov 14, 11:40 pm"). A
  * relative time drifts while the page stays open and reads wrong across
  * midnight ("since 3h ago"), and these lines are read days later.
+ *
+ * @internal Exported for testing.
  */
 export function sinceWords(iso: string): string {
   const at = new Date(iso);
@@ -30,6 +32,8 @@ export function sinceWords(iso: string): string {
  * on. A schedule's time is when it first stopped, whatever stopped it, so the
  * reason follows the time rather than claiming it (an approval asked later
  * does not move it). A paused agent's time is the pause's own.
+ *
+ * @internal Exported for testing.
  */
 export function wakerStatus(waker: WakerOff): string {
   const person = waker.waitingOn.name ?? 'a person';

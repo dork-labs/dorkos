@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDb, runMigrations, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { createRunRecord } from '../index.js';
+import { createRunRecord, setQuietTurn } from '../index.js';
 import { createRunFactsSink } from '../run-facts-sink.js';
 import { RunStore, type TurnRun } from '../run-store.js';
 import { EffectStore, type NewEffect, type TurnEffect } from '../effects/effect-store.js';
@@ -92,7 +92,6 @@ describe('a follow-up is saved in the same write as the run’s state change (§
   it('a claimed turn whose agent acted gets its notice in the write that records its ending', () => {
     const { store, effects, notices } = recordOn(db);
     const run = runningRun(store);
-    expect(notices.claim(CHAT, 1)).toBe(true);
 
     const sink = createRunFactsSink(store, notices);
     sink.dispatcher.turnActed(run.id);
@@ -120,7 +119,6 @@ describe('a follow-up is saved in the same write as the run’s state change (§
   it('a rollback of the ending drops its notice with it', () => {
     const { store, effects, notices } = recordOn(db);
     const run = runningRun(store);
-    notices.claim(CHAT, 1);
     const sink = createRunFactsSink(store, notices);
 
     expect(() =>
@@ -138,7 +136,6 @@ describe('a follow-up is saved in the same write as the run’s state change (§
   it('a turn whose agent had not acted is told at settle, in the write that ends it, once', () => {
     const { store, effects, notices } = recordOn(db);
     const run = runningRun(store);
-    notices.claim(CHAT, 1);
     const sink = createRunFactsSink(store, notices);
 
     sink.dispatcher.turnEnded(CHAT, { ending: 'completed' });
@@ -155,25 +152,41 @@ describe('a follow-up is saved in the same write as the run’s state change (§
     const { store, effects, notices } = recordOn(db);
     const sink = createRunFactsSink(store, notices);
     const held = runningRun(store, 'chat-held');
-    notices.claim('chat-held', 1);
     sink.dispatcher.turnEnded('chat-held', { ending: 'completed' });
     sink.dispatcher.pauseCut(held.id);
     expect(store.get(held.id)?.status).toBe('queued');
     expect(effects.listForRun(held.id)).toEqual([]);
 
     const told = runningRun(store, 'chat-told');
-    notices.claim('chat-told', 1);
     sink.dispatcher.turnActed(told.id);
     sink.dispatcher.turnEnded('chat-told', { ending: 'completed' });
     sink.report({ kind: 'ended', runId: told.id, ending: 'completed' });
     expect(effects.listForRun(told.id)).toHaveLength(1);
   });
 
-  it('only the run’s own turn is claimed: another turn, or a chat with no live run, is not', () => {
-    const { store, notices } = recordOn(db);
-    runningRun(store);
-    expect(notices.claim(CHAT, 2)).toBe(false);
-    expect(notices.claim('chat-without-a-run', 1)).toBe(false);
+  it('only a turn that finished owes it: a failed or refused turn, or a quiet chat’s, owes nothing', () => {
+    const { store, effects, notices } = recordOn(db);
+    const sink = createRunFactsSink(store, notices);
+    const failed = runningRun(store, 'chat-failed');
+    sink.dispatcher.turnActed(failed.id);
+    sink.dispatcher.turnEnded('chat-failed', { ending: 'failed' });
+    expect(effects.listForRun(failed.id)).toEqual([]);
+
+    // A turn_end that read like a finish, then refused at settle (DOR-2994): its error is told.
+    const refused = runningRun(store, 'chat-refused');
+    sink.dispatcher.turnEnded('chat-refused', { ending: 'completed' });
+    sink.report({ kind: 'ended', runId: refused.id, ending: 'refused' });
+    expect(effects.listForRun(refused.id)).toEqual([]);
+
+    setQuietTurn((chatId) => chatId === 'chat-quiet');
+    try {
+      const quiet = runningRun(store, 'chat-quiet');
+      sink.dispatcher.turnActed(quiet.id);
+      sink.dispatcher.turnEnded('chat-quiet', { ending: 'completed' });
+      expect(effects.listForRun(quiet.id)).toEqual([]);
+    } finally {
+      setQuietTurn(undefined);
+    }
   });
 
   it('a follow-up that cannot be written rolls the state change back', () => {

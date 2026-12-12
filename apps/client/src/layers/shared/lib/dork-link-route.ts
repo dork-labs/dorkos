@@ -60,7 +60,7 @@ function openResolved(link: ResolvedDorkLink): never {
 }
 
 /** What the `/r/$` route's `beforeLoad` receives that this reads. */
-export interface DorkLinkBeforeLoadArgs {
+interface DorkLinkBeforeLoadArgs {
   /** The router context, for the transport. */
   context: { transport: Pick<Transport, 'resolveDorkLink'> };
   /** Where the router is going: the link itself. */

@@ -1,28 +1,25 @@
 /**
  * A usage limit is told once per account episode, as `account.limited`, and
  * never as a `session.error` or its escalation (spec `claude-account-fleet` D4).
+ * Driven by run endings (step C13-3): the account's name comes from the usage
+ * store, the runtime from the run row.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { notifications, sessionMetadata, type Db } from '@dorkos/db';
-import { runtimeRegistry } from '../../core/runtime-registry.js';
+import { notifications, type Db } from '@dorkos/db';
+import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
 import type { SessionLimit } from '@dorkos/shared/schemas';
-import { SessionStateProjector } from '../../session/session-state-projector.js';
-import { setAgentPathLookup, resetAgentPathLookup } from '../../mesh/agent-path-lookup.js';
 import { eventFanOut } from '../../core/event-fan-out.js';
 import { setAccountUsageStore } from '../../core/usage/current-usage-store.js';
 import type { AccountUsageStore } from '../../core/usage/account-usage-store.js';
-import {
-  SessionLimitStore,
-  setSessionLimitStore,
-} from '../../session/fleet/session-limit-store.js';
+import type { TurnRun } from '../../runs/index.js';
 import { NotificationStore } from '../notification-store.js';
 import { NotificationService, setNotificationService } from '../notification-service.js';
 import {
-  notifyAccountReset,
-  notifyAutoMoveFailed,
-  watchSessionLifecycle,
-} from '../emitters/session-lifecycle.js';
+  watchRunLifecycle,
+  writeAccountNotice,
+  type StoredLimit,
+} from '../emitters/run-lifecycle.js';
 
 const armEscalation = vi.hoisted(() => vi.fn());
 vi.mock('../escalation-service.js', async (importOriginal) => ({
@@ -42,34 +39,56 @@ const LIMIT: SessionLimit = {
 
 let db: Db;
 let service: NotificationService;
-let limits: SessionLimitStore;
 let unsubscribe: () => void;
+let hear: (run: TurnRun) => void;
+/** Each chat's stored limit, as the limit store keeps it. */
+let limits: Map<string, StoredLimit>;
+/** Each chat's runs, newest last. */
+let runs: Map<string, TurnRun[]>;
 
 async function flush(): Promise<void> {
   for (let i = 0; i < 10; i += 1) await Promise.resolve();
 }
 
-/** One session's turn that stops on an error, carrying `limit` when given. */
-function failTurn(
-  sessionId: string,
-  limit: SessionLimit | null,
-  accountPath: string | null = null
-): SessionStateProjector {
-  const projector = new SessionStateProjector(sessionId);
-  projector.cwd = `/Users/dev/${sessionId}`;
-  projector.ingest({ type: 'turn_start' } as never);
-  projector.ingest({
-    type: 'error',
-    message: limit ? "You've hit your weekly limit" : 'boom',
-    code: limit ? 'rate_limit' : 'server_error',
-  } as never);
-  if (limit) {
-    // The runtime keeps the row mid-turn, after the turn_start that clears it.
-    limits.upsert({ sessionId, limit, scope: 'account', accountPath });
-    projector.ingest({ type: 'status_change', status: { limit } } as never);
-  }
-  projector.ingest({ type: 'turn_end' } as never);
-  return projector;
+/** A run of `chatId` as the run record answers it. */
+function runOf(chatId: string, fields: Partial<TurnRun> = {}): TurnRun {
+  const run = {
+    id: `run-${chatId}-${(runs.get(chatId)?.length ?? 0) + 1}`,
+    sessionId: chatId,
+    agentId: null,
+    runtime: 'claude-code',
+    origin: { kind: 'interactive' },
+    status: 'ended',
+    ending: null,
+    ...fields,
+  } as TurnRun;
+  runs.set(chatId, [...(runs.get(chatId) ?? []), run]);
+  return run;
+}
+
+/** One chat's run that stopped on a usage limit, its limit stored as the runtime stores it. */
+function limitedRun(
+  chatId: string,
+  limit: SessionLimit,
+  opts: { accountPath?: string; runtime?: string } = {}
+): void {
+  const { accountId, window, resetsAt, since } = limit;
+  limits.set(chatId, { accountId, window, resetsAt, since, accountPath: opts.accountPath ?? null });
+  hear(runOf(chatId, { ending: 'limited', runtime: opts.runtime ?? 'claude-code' }));
+}
+
+/** A notice record a computer reported about a chat, checked. */
+function noticeAbout(
+  chatId: string,
+  notice: ComputerRecordOf<'notice'>['notice']
+): ComputerRecordOf<'notice'> {
+  return {
+    kind: 'notice',
+    actor: { kind: 'runtime', runtime: 'claude-code' },
+    at: 0,
+    chatId,
+    notice,
+  };
 }
 
 function rows() {
@@ -80,10 +99,9 @@ beforeEach(() => {
   db = createTestDb();
   service = new NotificationService(new NotificationStore(db));
   setNotificationService(service);
-  limits = new SessionLimitStore(db);
-  setSessionLimitStore(limits);
+  limits = new Map();
+  runs = new Map();
   vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
-  setAgentPathLookup({ getByPath: () => undefined });
   setAccountUsageStore({
     peek: (runtime: string, ids: readonly string[]) =>
       runtime === 'claude-code' && ids.includes('work')
@@ -96,31 +114,32 @@ beforeEach(() => {
     usageAtPath: () => null,
   } as unknown as AccountUsageStore);
   armEscalation.mockClear();
-  unsubscribe = watchSessionLifecycle({
-    limitAccountPath: (sessionId) => limits.get(sessionId)?.accountPath ?? null,
+  unsubscribe = watchRunLifecycle({
+    watch: (listener) => {
+      hear = listener;
+      return () => undefined;
+    },
+    reads: {
+      cwdOf: (chatId) => `/Users/dev/${chatId}`,
+      limitOf: (chatId) => limits.get(chatId) ?? null,
+      lastRunOf: (chatId) => runs.get(chatId)?.at(-1),
+    },
   });
 });
 
 afterEach(() => {
   unsubscribe();
   setNotificationService(null);
-  setSessionLimitStore(undefined);
   setAccountUsageStore(undefined);
-  resetAgentPathLookup();
   vi.restoreAllMocks();
 });
 
 describe('account.limited', () => {
-  it('three sessions on one account hitting one limit make exactly one notification', async () => {
-    const projectors = ['s-1', 's-2', 's-3'].map((id) => failTurn(id, LIMIT));
+  it('three chats on one account hitting one limit make exactly one notification', async () => {
+    for (const id of ['s-1', 's-2', 's-3']) limitedRun(id, LIMIT);
     await flush();
-    expect(projectors.map((p) => p.getStatus().lifecycle)).toEqual(['error', 'error', 'error']);
-
-    // Each session's next turn clears the error: still no session.error row.
-    for (const projector of projectors) {
-      projector.ingest({ type: 'turn_start' } as never);
-      projector.ingest({ type: 'turn_end' } as never);
-    }
+    // Each chat's next run starts: still no session.error row.
+    for (const id of ['s-1', 's-2', 's-3']) hear(runOf(id, { status: 'started' }));
     await flush();
 
     const all = rows();
@@ -132,8 +151,8 @@ describe('account.limited', () => {
     expect(armEscalation).not.toHaveBeenCalled();
   });
 
-  it('a non-limit error still raises session.error', async () => {
-    failTurn('s-plain', null);
+  it('a failed run still raises session.error', async () => {
+    hear(runOf('s-plain', { ending: 'failed' }));
     await flush();
     expect(armEscalation).toHaveBeenCalledWith(
       'session.error',
@@ -143,14 +162,14 @@ describe('account.limited', () => {
   });
 
   it('never shows a raw account id when the account has no usage label', async () => {
-    failTurn('s-default', { ...LIMIT, accountId: 'default' });
+    limitedRun('s-default', { ...LIMIT, accountId: 'default' });
     await flush();
     const [row] = rows().filter((r) => r.kind === 'account.limited');
     expect(row!.title).toMatch(/^Your Claude account is out until /);
   });
 
   it('keeps an unregistered account’s folder out of the stored notification', async () => {
-    failTurn('s-side', { ...LIMIT, accountId: null }, '/Users/dev/.claude-side');
+    limitedRun('s-side', { ...LIMIT, accountId: null }, { accountPath: '/Users/dev/.claude-side' });
     await flush();
     const [row] = rows().filter((r) => r.kind === 'account.limited');
     expect(row!.title).toMatch(/^Your Claude account is out until /);
@@ -161,20 +180,15 @@ describe('account.limited', () => {
     expect(JSON.parse(stored[0]!.dataJson!)).toMatchObject({ accountRef: expect.any(String) });
   });
 
-  it('names a Codex or OpenCode limit by its own runtime’s account, and keeps its episode apart from Claude’s', async () => {
-    runtimeRegistry.setDb(db);
-    const bind = (sessionId: string, runtime: string) =>
-      db
-        .insert(sessionMetadata)
-        .values({ sessionId, runtime, createdAt: new Date().toISOString() })
-        .run();
-    bind('s-codex', 'codex');
-    bind('s-opencode', 'opencode');
+  it('names a Codex or OpenCode limit by the run’s own runtime’s account, apart from Claude’s', async () => {
     const defaultLimit = { ...LIMIT, accountId: 'default' };
-
-    failTurn('s-claude', defaultLimit);
-    failTurn('s-codex', defaultLimit);
-    failTurn('s-opencode', { ...defaultLimit, window: 'unknown', resetsAt: null });
+    limitedRun('s-claude', defaultLimit);
+    limitedRun('s-codex', defaultLimit, { runtime: 'codex' });
+    limitedRun(
+      's-opencode',
+      { ...defaultLimit, window: 'unknown', resetsAt: null },
+      { runtime: 'opencode' }
+    );
     await flush();
 
     const limited = rows().filter((r) => r.kind === 'account.limited');
@@ -187,12 +201,19 @@ describe('account.limited', () => {
   });
 
   it('tells the person again, beside the first notice, when an automatic move could not happen', async () => {
-    failTurn('s-1', LIMIT);
+    limitedRun('s-1', LIMIT);
     await flush();
-    notifyAutoMoveFailed('s-1', '/Users/dev/s-1', LIMIT);
+    const failed = noticeAbout('s-1', {
+      notificationKind: 'account.limited',
+      accountId: LIMIT.accountId,
+      window: LIMIT.window,
+      resetsAt: LIMIT.resetsAt,
+      since: LIMIT.since,
+    });
+    expect(writeAccountNotice(failed)).toBe(true);
     await flush();
-    // Once per session, whatever retries it.
-    notifyAutoMoveFailed('s-1', '/Users/dev/s-1', LIMIT);
+    // Once per chat, whatever retries it.
+    writeAccountNotice(failed);
     await flush();
 
     const limited = rows().filter((r) => r.kind === 'account.limited');
@@ -206,25 +227,19 @@ describe('account.limited', () => {
 
 describe('account.reset', () => {
   const RESET = {
-    accountPath: null,
+    notificationKind: 'account.reset',
     resetsAt: '2026-09-28T20:00:00.000Z',
     resetConfirmedAt: '2026-09-28T20:05:00.000Z',
     pausedCount: 2,
-  };
+  } as const;
 
   it('names a Codex or OpenCode reset by its own runtime’s account, never "Your Claude account"', async () => {
     // DOR-2475: the reset notice looked every account up under Claude Code.
-    runtimeRegistry.setDb(db);
-    const bind = (sessionId: string, runtime: string) =>
-      db
-        .insert(sessionMetadata)
-        .values({ sessionId, runtime, createdAt: new Date().toISOString() })
-        .run();
-    bind('r-codex', 'codex');
-    bind('r-opencode', 'opencode');
+    runOf('r-codex', { runtime: 'codex', ending: 'limited' });
+    runOf('r-opencode', { runtime: 'opencode', ending: 'limited' });
 
-    notifyAccountReset('r-codex', undefined, { ...RESET, accountId: 'default' });
-    notifyAccountReset('r-opencode', undefined, { ...RESET, accountId: 'unlabelled' });
+    writeAccountNotice(noticeAbout('r-codex', { ...RESET, accountId: 'default' }));
+    writeAccountNotice(noticeAbout('r-opencode', { ...RESET, accountId: 'unlabelled' }));
     await flush();
 
     const reset = rows().filter((r) => r.kind === 'account.reset');

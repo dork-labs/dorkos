@@ -59,7 +59,11 @@ function markOutdated(): void {
   listeners.forEach((listener) => listener());
 }
 
-/** Forget what this page heard. Tests only. */
+/**
+ * Forget what this page heard. Tests only.
+ *
+ * @internal Exported for testing.
+ */
 export function resetAppVersionForTests(): void {
   baseline = null;
   outdated = false;
@@ -122,6 +126,7 @@ export function noteAppVersionAnswer(
  *
  * @param base - The `fetch` to wrap.
  * @param origin - This page's origin; calls anywhere else pass through untouched.
+ * @internal Exported for testing.
  */
 export function appVersionAwareFetch(base: typeof fetch, origin: string): typeof fetch {
   return async (input, init) => {

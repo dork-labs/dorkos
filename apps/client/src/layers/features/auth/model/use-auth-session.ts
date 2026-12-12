@@ -166,7 +166,7 @@ export function usePasskeySignIn(): AuthActionState<[]> {
 }
 
 /** Where a network sign-in by code stands (DOR-4744). */
-export type NetworkCodeSignInStep = 'idle' | 'asking' | 'waiting' | 'signing-in';
+type NetworkCodeSignInStep = 'idle' | 'asking' | 'waiting' | 'signing-in';
 
 /** What {@link useNetworkCodeSignIn} hands the screen. */
 export interface NetworkCodeSignIn {

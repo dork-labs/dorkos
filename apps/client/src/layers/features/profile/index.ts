@@ -13,9 +13,14 @@
  *
  * @module features/profile
  */
-export { ProfileView, type ProfileViewProps } from './ui/ProfileView';
-export { ProfileSheet, type ProfileSheetProps } from './ui/ProfileSheet';
-export { ProfileSheetContainer, type ProfileSheetContainerProps } from './ui/ProfileSheetContainer';
+/**
+ * The profile body without its sheet, for the app's direct-message door tests.
+ *
+ * @internal Exported for testing.
+ */
+export { ProfileView } from './ui/ProfileView';
+export { ProfileSheet } from './ui/ProfileSheet';
+export { ProfileSheetContainer } from './ui/ProfileSheetContainer';
 // The docked home: the right-panel tab on a session. `ProfileDock` is reached
 // through the contribution registry (lazily), so the barrel carries it for the
 // registration and the playground; everything else opens the panel through
@@ -24,13 +29,8 @@ export { ProfileDock } from './ui/ProfileDock';
 export { ProfileTabIcon } from './ui/ProfileTabIcon';
 export { PROFILE_PANEL_ID, useProfileStore } from './model/profile-store';
 export { useProfileShortcut } from './model/use-profile-shortcut';
-export {
-  useProfileDockDeepLink,
-  useLegacyProfileLinkRedirect,
-  useProfileRootLinks,
-} from './model/use-profile-dock-deep-link';
-export { useScopeProfilePickToChat } from './model/use-docked-agent';
-export { AccountMenu, type AccountMenuProps } from './ui/AccountMenu';
+export { useProfileRootLinks } from './model/use-profile-dock-deep-link';
+export { AccountMenu } from './ui/AccountMenu';
 // `AccountMenuRows` is deliberately NOT on the barrel: the two surfaces that
 // draw it — the disc's own menu and the sidebar footer's `⋯` fold — both reach
 // it through `AccountMenuContainer`, which is what knows who you are. A second
@@ -45,18 +45,13 @@ export { useSetIdentityLinkedToMe } from './model/use-profile-edits';
 // Its refusal mapping travels with it, for the same reason: the surface that
 // draws the control is the surface that has to say why it was refused.
 export { identityLinkErrorMessage } from './model/profile-errors';
-export { ProfilePanel, type ProfilePanelProps } from './ui/ProfilePanel';
+export { ProfilePanel } from './ui/ProfilePanel';
 export { ProfilePanelContainer } from './ui/ProfilePanelContainer';
 // The stack's shape, for callers that build one: the playground, and the two
 // homes. Its reducers stay inside the feature (`model/profile-stack`) — the
 // sheet drives them from the URL, and the docked panel (W2.3) will drive them
 // from a store that lives in here too.
-export {
-  profileStack,
-  type ProfilePageId,
-  type ProfileStackEntry,
-  type ProfileStackState,
-} from './model/profile-stack';
+export { profileStack, type ProfilePageId } from './model/profile-stack';
 // Exported for the playground, which shows the three handle refusals side by
 // side. Rendering them through the real mapping is what stops the showcase
 // drifting into a set of sentences the product no longer says.
@@ -64,12 +59,9 @@ export { handleErrorMessage } from './model/profile-errors';
 // The name-and-handle question (DOR-677), drawn by onboarding's three surfaces.
 // Lives here because it writes through this feature's profile mutations; the
 // onboarding side composes it and owns only when the question is put.
-export {
-  OperatorIdentityForm,
-  type OperatorIdentityFormProps,
-} from './ui/fields/OperatorIdentityForm';
+export { OperatorIdentityForm } from './ui/fields/OperatorIdentityForm';
 /**
  * What an identity is to the person reading: the one rule for "your agent" or
  * "someone else's", shared by the profile and the Team page's to-dos.
  */
-export { deriveRelationship, type ProfileRelationship } from './lib/profile-relationship';
+export { deriveRelationship } from './lib/profile-relationship';

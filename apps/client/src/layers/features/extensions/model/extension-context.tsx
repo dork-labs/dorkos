@@ -22,7 +22,7 @@ import { extensionKeys } from '../api/queries.js';
 import { AppDownloadPrompt } from '../ui/AppDownloadPrompt';
 
 /** Context value exposed to the app tree. */
-export interface ExtensionContextValue {
+interface ExtensionContextValue {
   /** All discovered extensions (from server). */
   extensions: ExtensionRecordPublic[];
   /** Currently loaded and activated extensions. */

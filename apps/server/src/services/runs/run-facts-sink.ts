@@ -462,8 +462,8 @@ function dispatcherFeed(
         if (live.ending !== 'stopped') {
           store.annotate(live.id, { ending: observedEnding(live, observed) });
         }
-        // The agent acted, so no pause can put the turn back: told now (§4.7).
-        notices?.atTurnEnd(store.get(live.id)!);
+        // Whether it owes its person "finished", told now when the agent acted (§4.7).
+        notices?.atTurnEnd(store.get(live.id)!, observed);
       }),
 
     turnActed: (runId) => notices?.noteActed(runId),

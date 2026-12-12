@@ -32,7 +32,7 @@ const EXTENSIONS_SETTINGS_TAB = 'extensions';
  * agent for it yet.
  *
  * Mirrors `sessionLabelFor` in `apps/server/src/services/notifications/
- * emitters/session-lifecycle.ts` exactly. Not imported from there: that file
+ * notification-copy.ts` exactly. Not imported from there: that file
  * lives on the server side of the process boundary, and pulling server code
  * into the Electron main bundle is not a trade this module makes for one
  * three-line function.

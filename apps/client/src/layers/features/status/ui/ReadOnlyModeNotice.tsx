@@ -15,7 +15,7 @@ import { Button, Card } from '@/layers/shared/ui';
 import { useSessionPermissionPicker } from '../model/permission-picker-store';
 
 /** What the notice needs from its caller. */
-export interface ReadOnlyModeNoticeProps {
+interface ReadOnlyModeNoticeProps {
   /** The runtime's friendly name, e.g. `'Codex'`. */
   runtimeLabel: string;
   /**

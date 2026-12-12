@@ -50,7 +50,7 @@ import { useReadOnlyHintProgress, useSessionChatStore } from '@/layers/entities/
 import { isSilentReadOnly } from '@/layers/shared/lib';
 
 /** What {@link useReadOnlyModeHint} hands back. */
-export interface ReadOnlyModeHint {
+interface ReadOnlyModeHint {
   /**
    * Whether the hint should be drawn right now.
    *

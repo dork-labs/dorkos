@@ -25,8 +25,9 @@ vi.mock('../../launch/launch-session.js', () => ({
   isSessionLaunchRefusal: (r: object) => 'refused' in r,
   isAgentLaunchCapFull: vi.fn(() => false),
 }));
-vi.mock('../../../notifications/emitters/session-lifecycle.js', () => ({
-  notifyAutoMoveFailed: vi.fn(),
+// The "could not move it" notice goes out as a record; these cases count the reports.
+vi.mock('../notices/chat-notice-actor.js', () => ({
+  reportChatNotice: vi.fn(async () => undefined),
 }));
 
 /** The stored `runtimes.claudeCode` block the account rules are read from. */
@@ -54,7 +55,7 @@ vi.mock('../../../runtimes/claude-code/accounts/account-login-metadata.js', asyn
 }));
 
 import { dispatchSessionMessage } from '../../launch/launch-session.js';
-import { notifyAutoMoveFailed } from '../../../notifications/emitters/session-lifecycle.js';
+import { reportChatNotice } from '../notices/chat-notice-actor.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import {
   __resetAccountAdvisorForTests,
@@ -223,7 +224,7 @@ beforeEach(() => {
         queuePosition: 0,
       }) as never
   );
-  vi.mocked(notifyAutoMoveFailed).mockClear();
+  vi.mocked(reportChatNotice).mockClear();
   stopPlanning = startLimitPlanning({ now: () => new Date() });
   uninstall = installContinueService({});
 });
@@ -254,7 +255,7 @@ describe('automatic moves and a sign-in that needs a look', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.waitFor(() => expect(plan('src-1')).toEqual({ mode: 'ask' }));
     expect(dispatchSessionMessage).not.toHaveBeenCalled();
-    expect(notifyAutoMoveFailed).toHaveBeenCalledTimes(1);
+    expect(reportChatNotice).toHaveBeenCalledTimes(1);
   });
 
   it('control: once the sign-in is kept, the same move goes through', async () => {
@@ -303,7 +304,7 @@ describe('automatic moves and a sign-in that needs a look', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.waitFor(() => expect(plan('src-1')).toEqual({ mode: 'ask' }));
     expect(dispatchSessionMessage).not.toHaveBeenCalled();
-    expect(notifyAutoMoveFailed).toHaveBeenCalledTimes(1);
+    expect(reportChatNotice).toHaveBeenCalledTimes(1);
   });
 
   it('room reseat never picks it', () => {

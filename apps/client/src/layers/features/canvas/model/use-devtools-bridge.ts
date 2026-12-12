@@ -48,7 +48,7 @@ interface RecordingJob {
   abort: AbortController;
 }
 /** Host-resolved eligibility is distinct from the frame's reported origin. */
-export interface UseDevtoolsBridgeParams {
+interface UseDevtoolsBridgeParams {
   iframeRef: RefObject<HTMLIFrameElement | null>;
   documentId: string;
   logicalUrl: string;
@@ -58,7 +58,7 @@ export interface UseDevtoolsBridgeParams {
   resolvedSource: string | null;
 }
 /** The bridge's UI signals and its actual iframe load boundary. */
-export interface DevtoolsBridge {
+interface DevtoolsBridge {
   resourceErrorCount: number;
   notePersonNavigated: () => void;
   noteFrameLoaded: () => void;

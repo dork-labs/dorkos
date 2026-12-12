@@ -15,7 +15,7 @@
 import path from 'node:path';
 
 /** The exact line to copy, in every shell. */
-export const ALIAS_LINE = "alias dorkos='~/.local/bin/dorkos'";
+const ALIAS_LINE = "alias dorkos='~/.local/bin/dorkos'";
 
 /** The line to add and the file it goes in, named for the person's shell. */
 export interface ShellLine {

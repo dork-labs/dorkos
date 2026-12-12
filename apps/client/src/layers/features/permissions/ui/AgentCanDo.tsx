@@ -17,7 +17,7 @@ import {
 import { STATE_LABEL } from '../lib/permission-copy';
 
 /** Props for {@link AgentCanDo}. */
-export interface AgentCanDoProps {
+interface AgentCanDoProps {
   /** The agent whose list this is; without one, nothing is asked for. */
   agentId: string | undefined;
   /** Its name, for the heading. */

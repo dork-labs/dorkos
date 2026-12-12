@@ -23,7 +23,7 @@ const PHASE_LABELS: Record<ComputerPhase, string> = {
   uncertain: 'Needs attention',
 };
 
-export interface AgentComputerPanelProps {
+interface AgentComputerPanelProps {
   onOpenSession: (session: ComputerSession) => void;
 }
 

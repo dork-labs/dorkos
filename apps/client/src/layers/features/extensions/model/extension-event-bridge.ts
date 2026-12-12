@@ -22,6 +22,8 @@ import type { ExtensionEvent, ExtensionEventKind } from '@dorkos/extension-api';
 /**
  * The slice of the shared `StreamManager` the bridge taps. Defined structurally
  * so tests inject a fake and production passes the real singleton.
+ *
+ * @internal Exported for testing.
  */
 export interface ExtensionEventSource {
   /** Attached-session events (turn/tool activity), gated to the foreground session. */
@@ -72,6 +74,8 @@ function toRelayNotification(
  * (constructed once in `main.tsx`); it connects to the source eagerly on
  * construction — the source multiplexes existing connections, so this adds only
  * cheap in-memory listeners.
+ *
+ * @internal Exported for testing.
  */
 export class ExtensionEventBridge {
   private readonly subscriptions = new Set<BridgeSubscription>();

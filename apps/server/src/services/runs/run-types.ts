@@ -245,6 +245,7 @@ export type RunPatch = Partial<
     | 'agentId'
     | 'folderAgentId'
     | 'originJson'
+    | 'marks'
     | 'queueMessageId'
     | 'warningsJson'
     | 'lostBackgroundJson'

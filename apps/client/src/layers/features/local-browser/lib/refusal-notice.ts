@@ -3,7 +3,7 @@ import type { LocalBrowserRefusal } from '@dorkos/shared/local-browser-refusal';
 import { siteName } from '@dorkos/shared/site-name';
 
 /** What the notice's button does: open the plain sign-in window, or go on in its own window. */
-export type RefusalNoticeAction = 'sign-in' | 'own-window';
+type RefusalNoticeAction = 'sign-in' | 'own-window';
 
 /** One notice, ready to draw. `key` names the page it is about, for Dismiss. */
 export interface RefusalNotice {

@@ -23,7 +23,7 @@ import {
 import { ProfileRolesField } from './fields/ProfileRolesField';
 import { ProfileHoursField } from './fields/ProfileHoursField';
 
-export interface ProfilePanelProps {
+interface ProfilePanelProps {
   /** The operator's own roster row. */
   member: TeamMember;
 }

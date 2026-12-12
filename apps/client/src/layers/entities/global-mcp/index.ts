@@ -5,7 +5,6 @@
  */
 export {
   GLOBAL_MCP_KEY,
-  globalMcpSheetKey,
   useAddGlobalMcpServer,
   useCheckGlobalMcpArgs,
   useGlobalMcpServers,

@@ -6,11 +6,17 @@
  * imports it, and it imports no domain, only types from `packages/shared`.
  *
  * `session/turn-port/facts.ts` fills the slot when the run record registers
- * its sink, and its boot check (`requireRecordSink`) reads this list.
+ * its sink, and its boot check (`requireRecordSink`) reads this list. A notice
+ * producer (step C13-3) declares itself here too ({@link noticeProducer}).
  *
  * @module services/core/record-producer/record-producer
  */
-import type { ComputerRecord, ComputerRecordKind } from '@dorkos/shared/computer-records';
+import type {
+  ComputerRecord,
+  ComputerRecordActor,
+  ComputerRecordKind,
+  ComputerRecordOf,
+} from '@dorkos/shared/computer-records';
 
 /** What a reported record goes to: the facts sink's record half. */
 export interface RecordSinkSlot {
@@ -79,5 +85,59 @@ export function recordProducer(
   return (record) => {
     if (!slot?.record) throw new RecordSinkMissingError(name, record.kind);
     slot.record(record);
+  };
+}
+
+/** One notice, as a producer hands it over: its kind and that kind's payload. */
+export type Notice = ComputerRecordOf<'notice'>['notice'];
+
+/** Who reports a notice, and about which chat. */
+export interface NoticeBy {
+  /** The agent the notice is about, or the runtime acting for the computer or an agentless chat. */
+  actor: ComputerRecordActor;
+  /** The chat it is about, when it is about one. */
+  chatId?: string;
+  /** Whether it also arms the kind's escalation. */
+  escalate?: boolean;
+}
+
+/** Where a notice producer says a notice could not be recorded: its own logger, handed in. */
+export type NoticeWarn = (line: string, data: Record<string, unknown>) => void;
+
+/**
+ * Declare a notice producer (step C13-3) and get the function it reports
+ * through. A notice carries ids, numbers, times and flags, never words; the
+ * space side renders it. Recording never fails the work that raised it: a
+ * report that throws goes to `warn`.
+ *
+ * @param name - The producer, as boot's check names it.
+ * @param warn - The producer's own logger.
+ * @param now - The computer's clock.
+ * @returns Report one notice; never throws.
+ */
+export function noticeProducer(
+  name: string,
+  warn: NoticeWarn,
+  now: () => number = Date.now
+): (notice: Notice, by: NoticeBy) => void {
+  const report = recordProducer(name, ['notice']);
+  return (notice, by) => {
+    try {
+      report({
+        kind: 'notice',
+        actor: by.actor,
+        at: now(),
+        ...(by.chatId !== undefined ? { chatId: by.chatId } : {}),
+        notice,
+        ...(by.escalate === true ? { escalate: true } : {}),
+      });
+    } catch (error) {
+      warn('[record-producer] a notice could not be recorded', {
+        producer: name,
+        kind: 'notice',
+        notificationKind: notice.notificationKind,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   };
 }

@@ -7,8 +7,26 @@
  * @module services/runs/run-rows
  */
 import type { TurnRunRow } from '@dorkos/db';
-import { TurnOriginSchema, type TurnOrigin } from '@dorkos/shared/turn-port';
+import {
+  originCarriesOutsideWords,
+  TurnOriginSchema,
+  type TurnOrigin,
+} from '@dorkos/shared/turn-port';
 import type { LostBackgroundWork, RunEndingDetail, RunPatch, TurnRun } from './run-types.js';
+
+/** The `marks` a run starts with, stored as JSON. */
+const OUTSIDER_MARKS = JSON.stringify({ outsider: true });
+
+/**
+ * The `marks` column for a new run: the outside mark when its origin carries
+ * outside words, else none (spec `one-wake-and-watchers` §6.4). Saved in the
+ * run's own insert, so the space side is the source of a turn's starting marks.
+ *
+ * @param origin - The run's origin; none when the runtime opened the turn.
+ */
+export function marksColumn(origin: TurnOrigin | null): string | null {
+  return origin && originCarriesOutsideWords(origin) ? OUTSIDER_MARKS : null;
+}
 
 /**
  * Whether an error is SQLite refusing a unique index, through any wrapper

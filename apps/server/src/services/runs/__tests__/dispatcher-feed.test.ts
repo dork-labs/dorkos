@@ -64,7 +64,6 @@ import {
   NotificationService,
   setNotificationService,
 } from '../../notifications/notification-service.js';
-import { watchSessionLifecycle } from '../../notifications/emitters/session-lifecycle.js';
 
 /** A made-up agent, the one being paused. */
 const BETA = { id: '01BETAAGENTULID00000000000', home: '/demo/agents/beta' } as const;
@@ -141,19 +140,15 @@ function send(clientId: string, content: string, extra: Record<string, unknown> 
 
 /**
  * The person's inbox live, as a server wires it: the notification pipeline,
- * the "finished" emitter and the outbox's worker.
+ * and the outbox’s worker; the record claims "finished" itself.
  */
 function liveInbox(): { finished: () => { dedupeKey: string }[]; off: () => void } {
   setNotificationService(new NotificationService(new NotificationStore(db)));
-  const unwatch = watchSessionLifecycle();
   startRunEffects();
   return {
     finished: () =>
       db.select().from(notifications).where(eq(notifications.kind, 'turn.completed')).all(),
-    off: () => {
-      unwatch();
-      setNotificationService(null);
-    },
+    off: () => setNotificationService(null),
   };
 }
 
@@ -786,7 +781,6 @@ describe('the ending at turn_end, the status at settle (F9)', () => {
 
   it('tells the person "finished" at turn_end, while background work still drains, and once', async () => {
     setNotificationService(new NotificationService(new NotificationStore(db)));
-    const off = watchSessionLifecycle();
     startRunEffects();
     try {
       const drain = gate();
@@ -810,7 +804,6 @@ describe('the ending at turn_end, the status at settle (F9)', () => {
         db.select().from(notifications).where(eq(notifications.kind, 'turn.completed')).all()
       ).toHaveLength(1);
     } finally {
-      off();
       setNotificationService(null);
     }
   });

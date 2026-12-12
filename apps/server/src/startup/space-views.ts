@@ -19,7 +19,7 @@ import { setChatRowsPort } from '../services/session/chat-rows/chat-rows-port.js
 import { computerChatRows } from '../services/conversations/chat-messages/computer-chat-rows.js';
 import type { ChatMessageStore } from '../services/conversations/chat-messages/chat-message-store.js';
 import type { Db } from '@dorkos/db';
-import { setChatRekeySettled } from '../services/session/origin/rekey-moves.js';
+import { chatRekeySettled, setChatRekeySettled } from '../services/session/origin/rekey-moves.js';
 import {
   chatRekeySettle,
   createChatRekey,
@@ -39,6 +39,8 @@ import {
   handOverTurn,
   recordStopReceipt,
   recordStopRequest,
+  setQuietTurn,
+  turnPort,
   type StopRequestRef,
 } from '../services/runs/index.js';
 import { setRecordPorts } from '../services/runs/records/index.js';
@@ -47,6 +49,14 @@ import { moveRunSessions } from '../services/tasks/session/active-run-sessions.j
 import { moveBeatChats } from '../services/heartbeats/heartbeat-store.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { computerReport } from '../services/core/session-relay/wire-clients/computer-report.js';
+import type { MeshCore } from '@dorkos/mesh';
+import { isChatStartedTurn } from '../services/conversations/chat-messages/chat-started-turns.js';
+import { isBeatTurn } from '../services/heartbeats/beat-turns.js';
+import { watchRunLifecycle } from '../services/notifications/emitters/run-lifecycle.js';
+import { writeComputerNotice } from '../services/notifications/computer-records/notice-port.js';
+import { knownChatCwd } from '../services/core/runtime-seam/live-runtime-cwd.js';
+import { withSessionLimitStore } from '../services/session/fleet/session-limit-store.js';
+import { setNoticeRuntimeOf } from '../services/session/fleet/notices/chat-notice-actor.js';
 
 /**
  * Hand the session-list stream who may hear about each session, and which
@@ -95,6 +105,7 @@ export function wireChatRekey(db: Db): void {
 export function chatRekeyDeps(): ChatRekeyDeps {
   return {
     requiredLaunchOf: (tx, chatId) => new RequiredRoomLaunchStore(tx).forSession(chatId),
+    settleRegistered: () => chatRekeySettled() === chatRekeySettle,
     moveScheduledChats: (tx, fromId, toId) => {
       moveRunSessions(tx, fromId, toId);
       moveBeatChats(tx, fromId, toId);
@@ -144,4 +155,46 @@ export function wireSessionRelayStep(
     }),
   });
   watchSessionRelaySwitch();
+}
+
+/**
+ * Wire what a run's ending tells the person (step C13-3): the record's
+ * "finished" notice stays quiet for a turn a beat or another chat's message
+ * started; run endings and re-keys raise the error, limit and clear notices;
+ * and a computer's `notice` record is rendered from the space side's own
+ * registry, naming an agent from Mesh.
+ *
+ * @param db - The DorkOS database, for where a chat runs.
+ * @param meshCore - Mesh, read when a notice names an agent.
+ * @returns A function that stops watching.
+ */
+export function wireRunLifecycle(db: Db, meshCore: () => MeshCore | undefined): () => void {
+  setQuietTurn((chatId) => isChatStartedTurn(chatId) || isBeatTurn(chatId));
+  setNoticeRuntimeOf((chatId) => runtimeRegistry.getSessionBindings([chatId]).get(chatId)?.runtime);
+  setRecordPorts({
+    notice: writeComputerNotice,
+    agentOf: (agentId) => {
+      const mesh = meshCore();
+      const name = mesh?.get(agentId)?.name;
+      const path = mesh?.getProjectPath(agentId);
+      return name !== undefined && path !== undefined ? { name, path } : undefined;
+    },
+  });
+  return watchRunLifecycle({
+    watch: (hear) => {
+      const port = turnPort();
+      if (!port) throw new Error('The run record must be wired before the run lifecycle.');
+      return port.watch(hear);
+    },
+    reads: {
+      cwdOf: (chatId) => knownChatCwd(db, chatId),
+      limitOf: (chatId) => {
+        const stored = withSessionLimitStore('get', (store) => store.get(chatId));
+        if (!stored) return null;
+        const { accountId, window, resetsAt, since } = stored.limit;
+        return { accountId, window, resetsAt, since, accountPath: stored.accountPath };
+      },
+      lastRunOf: (chatId) => getRunRecord()?.store.listForChat(chatId).at(-1),
+    },
+  });
 }

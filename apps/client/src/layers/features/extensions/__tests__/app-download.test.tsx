@@ -17,7 +17,7 @@ import {
   safeDownloadName,
   useAppDownloadPrompt,
 } from '../frame/download';
-import { EXTENSION_FRAME_SANDBOX } from '../frame/host';
+import { EXTENSION_FRAME_SANDBOX } from '../frame/connection';
 import { AppDownloadPrompt } from '../ui/AppDownloadPrompt';
 
 let clicked: string[];

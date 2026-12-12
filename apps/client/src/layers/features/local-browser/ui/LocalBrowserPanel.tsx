@@ -30,7 +30,7 @@ import { PageAreaBlock } from './PageAreaBlock';
 import { SharedElsewhere } from './SharedElsewhere';
 import { EMPTY_PAGE, LocalBrowserView } from './LocalBrowserView';
 
-export interface LocalBrowserPanelProps {
+interface LocalBrowserPanelProps {
   visible?: boolean;
   /** Only the current direct chat may grant its agent access. Rooms pass null. */
   sessionId?: string | null;

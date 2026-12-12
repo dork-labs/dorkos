@@ -10,7 +10,7 @@ import type { PendingExtensionApproval } from '@dorkos/shared/extension-approval
 import { MIN_PLACES_GROUP, isPlacesOnlyReask, reaskKeyOf } from '../lib/places-reask';
 
 /** How a row of the card was answered here. */
-export type PlacesRowAnswer = 'allowed' | 'not-now';
+type PlacesRowAnswer = 'allowed' | 'not-now';
 
 /** One row of the card. */
 export interface PlacesGroupRow {

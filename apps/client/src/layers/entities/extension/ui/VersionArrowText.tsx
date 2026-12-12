@@ -4,7 +4,7 @@ import { Fragment } from 'react';
 const ARROW = ' → ';
 
 /** Props for {@link VersionArrowText}. */
-export interface VersionArrowTextProps {
+interface VersionArrowTextProps {
   /** A line that may hold a version change, as `versionChange` writes it. */
   text: string;
 }

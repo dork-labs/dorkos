@@ -8,7 +8,7 @@ import { SpendAmountField } from './SpendAmountField';
 import { SpendingBar } from './SpendingBar';
 
 /** Props for {@link SpendingBlock}. */
-export interface SpendingBlockProps {
+interface SpendingBlockProps {
   /** Whether a connected app has an action that spends money. */
   canSpend: boolean;
   /** An app's display name from its service id. */

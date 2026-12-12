@@ -23,6 +23,4 @@ export {
   browserRegionSignals,
   telemetryCardOwed,
   telemetryCardVariant,
-  type TelemetryCardConfig,
-  type TelemetryCardVariant,
 } from './model/card-variant';

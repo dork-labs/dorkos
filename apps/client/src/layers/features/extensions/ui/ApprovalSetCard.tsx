@@ -88,6 +88,8 @@ export function grantLines(grant: ApprovalSetGrant): Array<[string, string]> {
 /**
  * Access, runs as, network and where it shows for one member, as a single
  * approval card says them. The places are DorkOS's fixed words (DOR-4282).
+ *
+ * @internal Exported for testing.
  */
 export function memberFacts(member: ApprovalSetMemberView): Array<[string, string]> {
   const places = contributionWords(member.permissions.slots ?? []);

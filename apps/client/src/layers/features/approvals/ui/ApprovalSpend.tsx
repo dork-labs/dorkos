@@ -4,7 +4,7 @@ import { appRoutes } from '@/layers/shared/lib';
 import { useSafeNavigate } from '@/layers/shared/model';
 
 /** The receipt when the limit was reached between the card and the tap (spec §4.4). */
-export const SPEND_LIMIT_RECEIPT = 'The monthly limit was reached. Nothing was spent.';
+const SPEND_LIMIT_RECEIPT = 'The monthly limit was reached. Nothing was spent.';
 
 /** The code the grant route answers when the limit stops an Allow once. */
 export const SPEND_LIMIT_CODE = 'spend_limit_reached';

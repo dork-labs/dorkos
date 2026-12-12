@@ -35,7 +35,11 @@ const NOT_GENERIC: ReadonlySet<string> = new Set<NotGeneric>([
 /** A broadcast name forwarded from the unified events stream to subscribers. */
 export type GenericEventName = Exclude<DorkOsEventName, NotGeneric>;
 
-/** Broadcast names forwarded from the unified events stream to subscribers. */
+/**
+ * Broadcast names forwarded from the unified events stream to subscribers.
+ *
+ * @internal Exported for testing.
+ */
 export const GENERIC_EVENTS: readonly GenericEventName[] = DORKOS_EVENT_NAMES.filter(
   (name): name is GenericEventName => !NOT_GENERIC.has(name)
 );

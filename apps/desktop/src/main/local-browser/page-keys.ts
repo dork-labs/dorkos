@@ -17,7 +17,11 @@ import type { WebContents } from 'electron';
 /** One browser action recognized from a guest page's keyboard input. */
 export type GuestShortcut = 'focus-address' | 'reload' | 'copy-address';
 
-/** The quiet period after an agent input command finishes, in milliseconds. */
+/**
+ * The quiet period after an agent input command finishes, in milliseconds.
+ *
+ * @internal Exported for testing.
+ */
 export const AGENT_INPUT_GRACE_MS = 100;
 
 /**
@@ -25,6 +29,7 @@ export const AGENT_INPUT_GRACE_MS = 100;
  *
  * @param input - Electron's account of the guest's keyboard input.
  * @param platform - The desktop platform choosing Command or Control as the modifier.
+ * @internal Exported for testing.
  */
 export function guestShortcut(
   input: Electron.Input,

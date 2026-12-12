@@ -14,7 +14,7 @@
 import type { FrameTheme } from './protocol';
 
 /** The host's text, icon and control size scales (`index.css`). */
-export const FRAME_SCALE_VARS = ['--_st', '--_si', '--_sb'] as const;
+const FRAME_SCALE_VARS = ['--_st', '--_si', '--_sb'] as const;
 
 const PX_SIZE = /^\d+(\.\d+)?px$/;
 const PLAIN_NUMBER = /^\d+(\.\d+)?$/;

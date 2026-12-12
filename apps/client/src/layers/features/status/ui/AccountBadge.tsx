@@ -4,7 +4,7 @@ import { sessionLimitDisplay } from '@/layers/entities/session';
 import { useSessionAccount, type SessionAccount } from '../model/use-session-account';
 
 /** Props for {@link AccountBadgeView}. */
-export interface AccountBadgeViewProps {
+interface AccountBadgeViewProps {
   /** The session's account, from `useSessionAccount`. */
   account: SessionAccount;
   /** Extra classes for the pill. */
@@ -84,7 +84,7 @@ export function AccountBadgeView({ account, className }: AccountBadgeViewProps) 
 }
 
 /** Props for {@link AccountBadge}. */
-export interface AccountBadgeProps {
+interface AccountBadgeProps {
   /** The session the header shows, or `null` when there is none. */
   sessionId: string | null;
   /** Extra classes for the pill. */
