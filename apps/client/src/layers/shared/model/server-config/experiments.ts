@@ -23,6 +23,13 @@ export const SPACES_EXPERIMENT = 'spaces.enabled';
 export const DOCS_EXPERIMENT = 'docs.enabled';
 
 /**
+ * The experiment the Published pages screen reads (DOR-5302): the person's
+ * pages on DorkOS Publish. Off by default; while it is off the sidebar has no
+ * door to it and the screen says how to turn it on.
+ */
+export const PUBLISHED_PAGES_EXPERIMENT = 'publishedPages.enabled';
+
+/**
  * Whether one Settings → Experiments switch is on, read from a config answer.
  *
  * The server resolves every registered experiment into `config.experiments`

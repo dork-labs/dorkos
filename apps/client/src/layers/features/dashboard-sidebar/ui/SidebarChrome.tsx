@@ -404,27 +404,24 @@ export function SidebarChrome({ activeTarget, children }: SidebarChromeProps) {
   );
 
   // The doors. Each is a meaning, so the address of the page it stands for is
-  // decided here, once: Threads, To-dos, and the Directory — narrowed to agents for the
-  // empty Direct messages section, whose one row offers exactly that.
+  // decided here, once: Threads, To-dos, Apps, Published pages and the Directory —
+  // narrowed to agents for the empty Direct messages section, whose one row offers that.
   const openCommand = useCallback(
     (commandId: SidebarCommandId) => {
       switch (commandId) {
         case 'open-threads':
-          void navigate({ ...appRoutes.threads() });
-          return;
+          return void navigate({ ...appRoutes.threads() });
         case 'open-todos':
-          void navigate({ ...appRoutes.todos() });
-          return;
+          return void navigate({ ...appRoutes.todos() });
         case 'open-apps':
-          void navigate({ ...appRoutes.apps() });
-          return;
+          return void navigate({ ...appRoutes.apps() });
+        case 'open-pages':
+          return void navigate({ ...appRoutes.publishedPages() });
         case 'open-directory':
         case 'message-someone':
-          void navigate({ ...appRoutes.team() });
-          return;
+          return void navigate({ ...appRoutes.team() });
         case 'message-agent':
-          void navigate({ ...appRoutes.team(), search: { kind: 'agents' } });
-          return;
+          return void navigate({ ...appRoutes.team(), search: { kind: 'agents' } });
       }
     },
     [navigate]

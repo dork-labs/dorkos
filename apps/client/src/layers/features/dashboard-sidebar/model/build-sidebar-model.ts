@@ -101,6 +101,7 @@ export type SidebarSectionId = 'top' | FixedSectionId | `group:${string}`;
  * - `message-agent` — the Directory narrowed to agents, the empty Direct
  *   messages section's one row.
  * - `open-apps` — the Apps page, every app (DOR-3970).
+ * - `open-pages` — the Published pages page, while its experiment is on (DOR-5302).
  */
 export type SidebarCommandId =
   | 'open-threads'
@@ -108,7 +109,8 @@ export type SidebarCommandId =
   | 'open-directory'
   | 'message-someone'
   | 'message-agent'
-  | 'open-apps';
+  | 'open-apps'
+  | 'open-pages';
 
 /**
  * The semantic icons a command row draws.
@@ -117,7 +119,7 @@ export type SidebarCommandId =
  * and a row that said `MessagesSquare` would have decided a rendering rather
  * than a meaning.
  */
-export type SidebarIconId = 'threads' | 'todos' | 'directory' | 'add' | 'apps';
+export type SidebarIconId = 'threads' | 'todos' | 'directory' | 'add' | 'apps' | 'pages';
 
 /** What clicking a row does — and, for `session`, what the router says is open. */
 export type SidebarTarget =

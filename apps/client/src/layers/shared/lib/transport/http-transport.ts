@@ -47,6 +47,7 @@ import { createInstructionsMethods } from './instructions-methods';
 import { createTodoPromiseMethods } from './todo-promise-methods';
 import { createTodoMethods } from './todo-methods';
 import { createGlobalMcpMethods } from './global-mcp-methods';
+import { createPageMethods } from './page-methods';
 import { createProgramMethods } from './program-methods';
 import { createWorkQueueMethods } from './work-queue-methods';
 import { createHeartbeatMethods } from './heartbeat-methods';
@@ -121,6 +122,7 @@ export interface HttpTransport
     ReturnType<typeof createTodoMethods>,
     ReturnType<typeof createGlobalMcpMethods>,
     ReturnType<typeof createProgramMethods>,
+    ReturnType<typeof createPageMethods>,
     ReturnType<typeof createWorkQueueMethods>,
     ReturnType<typeof createHeartbeatMethods>,
     ReturnType<typeof createNotificationMethods>,
@@ -197,6 +199,7 @@ export class HttpTransport implements Transport {
       createTodoMethods(baseUrl),
       createGlobalMcpMethods(baseUrl),
       createProgramMethods(baseUrl),
+      createPageMethods(baseUrl),
       createWorkQueueMethods(baseUrl),
       createHeartbeatMethods(baseUrl),
       createNotificationMethods(baseUrl),

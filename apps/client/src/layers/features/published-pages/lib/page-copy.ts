@@ -1,0 +1,97 @@
+/**
+ * The words the Published pages screen says about a page and about a refusal
+ * (spec `publish-and-share` §12.2, §12.6).
+ *
+ * @module features/published-pages/lib/page-copy
+ */
+import type { PageRow, PageUpdateOutput } from '@dorkos/shared/publishing-schemas';
+import { responseErrorDetails } from '@/layers/shared/lib';
+
+/**
+ * Who can open a page beyond its owner, in a person's words. The owner can
+ * always open it; a page shared on the account site says so here too.
+ *
+ * @param waysIn - The page's ways in.
+ */
+export function whoCanOpen(waysIn: PageRow['waysIn']): string {
+  if (waysIn.link) return 'Anyone with the link';
+  const ways = [
+    ...(waysIn.password ? ['People with the password'] : []),
+    ...(waysIn.list ? ['People on its list'] : []),
+  ];
+  return ways.length > 0 ? ways.join(' · ') : 'Only you';
+}
+
+/**
+ * The version line: the version people see when they open it.
+ *
+ * @param page - The page.
+ */
+export function versionText(page: Pick<PageRow, 'shownVersion'>): string {
+  return `Version ${page.shownVersion}`;
+}
+
+/**
+ * What a pinned page says under its row (§12.6): updates are saved, but people
+ * keep seeing the pinned version.
+ *
+ * @param shown - The version people see.
+ */
+export function pinnedText(shown: number): string {
+  return `Showing version ${shown}. Newer versions are saved but hidden.`;
+}
+
+/**
+ * What the screen says once a new version is saved: shown at once, or saved
+ * behind a pinned version.
+ *
+ * @param result - `page.update`'s answer.
+ */
+export function updatedText(result: Pick<PageUpdateOutput, 'version' | 'shown' | 'page'>): string {
+  return result.shown
+    ? `Updated to version ${result.version}.`
+    : `Saved version ${result.version}. Version ${result.page.shownVersion} is still shown.`;
+}
+
+/**
+ * Why this install can't reach DorkOS Publish (§8.4), without the "Check it in
+ * Settings" the server adds: there is no key screen in Settings yet.
+ */
+const UNAVAILABLE: Readonly<Record<string, string>> = {
+  no_account: 'Publishing needs a DorkOS Publish account.',
+  key_refused: 'Your DorkOS Publish key doesn’t work.',
+  key_lacks_ability: 'Your DorkOS Publish key can’t do this.',
+  plan_required:
+    'Publishing needs an active plan. Get or renew one in DorkOS Cloud. Pages stay up.',
+};
+
+/** What the screen says when DorkOS Publish didn't answer or said something unknown. */
+export const NO_ANSWER = 'DorkOS Publish didn’t answer. Try again in a minute.';
+
+/**
+ * The sentence for a `publishing_unavailable` refusal, or `null` for any other
+ * failure.
+ *
+ * @param error - What the call threw.
+ */
+export function unavailableText(error: unknown): string | null {
+  const details = responseErrorDetails(error);
+  if (details?.code !== 'publishing_unavailable') return null;
+  const body = details.body;
+  const reason =
+    body !== null && typeof body === 'object' && 'reason' in body ? String(body.reason) : '';
+  return UNAVAILABLE[reason] ?? UNAVAILABLE.no_account;
+}
+
+/**
+ * The sentence for a failed change: why publishing is unavailable, else the
+ * server's own words, else {@link NO_ANSWER}.
+ *
+ * @param error - What the call threw.
+ */
+export function refusalText(error: unknown): string {
+  const unavailable = unavailableText(error);
+  if (unavailable) return unavailable;
+  if (responseErrorDetails(error) && error instanceof Error && error.message) return error.message;
+  return NO_ANSWER;
+}

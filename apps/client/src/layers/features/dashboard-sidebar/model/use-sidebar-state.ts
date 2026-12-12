@@ -23,13 +23,17 @@ import { useRouterState, useSearch } from '@tanstack/react-router';
 import { useShallow } from 'zustand/shallow';
 import type { SessionLifecycle } from '@dorkos/shared/session-stream';
 import { listedPageAt, useRenderSlot } from '@/layers/shared/lib';
-import { useMenuExtensionPages, useNow } from '@/layers/shared/model';
+import { PUBLISHED_PAGES_EXPERIMENT, useMenuExtensionPages, useNow } from '@/layers/shared/model';
 import {
   disambiguateDisplayNames,
   useExecutionExceptions,
   useResolvedAgents,
 } from '@/layers/entities/agent';
-import { toSidebarModelPrefs, useSidebarPrefs } from '@/layers/entities/config';
+import {
+  toSidebarModelPrefs,
+  useExperimentEnabledState,
+  useSidebarPrefs,
+} from '@/layers/entities/config';
 import { appAccessibleName, useAppCatalog } from '@/layers/entities/extension';
 import { useInteractionTimestamps } from '@/layers/entities/interactions';
 import { useMeshAgentPaths } from '@/layers/entities/mesh';
@@ -192,6 +196,7 @@ function useActiveTarget(roomKindOf: (roomId: string) => 'channel' | 'dm'): Side
     if (pathname === '/todos') return { kind: 'command', commandId: 'open-todos' };
     if (pathname === '/team') return { kind: 'command', commandId: 'open-directory' };
     if (pathname === '/apps') return { kind: 'command', commandId: 'open-apps' };
+    if (pathname === '/published-pages') return { kind: 'command', commandId: 'open-pages' };
     if (addOnExtensionId !== null && addOnPath !== null) {
       return { kind: 'add-on', extensionId: addOnExtensionId, path: addOnPath };
     }
@@ -387,6 +392,9 @@ export function useSidebarState(): SidebarState {
     [todosEnabled, todoBadge]
   );
 
+  // ── The Published pages door (DOR-5302) ── absent while its experiment is off.
+  const publishedPages = useExperimentEnabledState(PUBLISHED_PAGES_EXPERIMENT).enabled;
+
   return useMemo(
     () => ({
       now,
@@ -401,6 +409,7 @@ export function useSidebarState(): SidebarState {
       mentions,
       apps,
       todos,
+      publishedPages,
       activeTarget,
     }),
     [
@@ -416,6 +425,7 @@ export function useSidebarState(): SidebarState {
       mentions,
       apps,
       todos,
+      publishedPages,
       activeTarget,
     ]
   );

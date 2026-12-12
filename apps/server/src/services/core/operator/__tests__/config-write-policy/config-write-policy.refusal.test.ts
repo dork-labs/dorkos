@@ -145,8 +145,7 @@ describe('describeOperatorOnlyRefusal', () => {
   it('names the DM view and Show sessions as what the chat shows you (DOR-3074)', () => {
     const message = describeOperatorOnlyRefusal(['ui.dmView', 'ui.showSessions']);
     expect(message).toContain(
-      'How your chats are drawn, and what they show you about the work behind them: ' +
-        'ui.dmView, ui.showSessions.'
+      'What the app shows you, and how your chats are drawn: ' + 'ui.dmView, ui.showSessions.'
     );
     expect(operatorOnlyAreasForPatch({ ui: { showSessions: false } })).toEqual(['safety']);
   });
