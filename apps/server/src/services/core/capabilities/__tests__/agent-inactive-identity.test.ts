@@ -43,7 +43,8 @@ import {
   TOKEN_ABSOLUTE_TTL_MS,
   type AgentIdentityService,
 } from '../../agent-identity/agent-identity-service.js';
-import { resolveAgentTokenEnv, AGENT_TOKEN_ENV_VAR } from '../../agent-identity/agent-token-env.js';
+import { AGENT_TOKEN_ENV_VAR } from '@dorkos/shared/agent-facts';
+import { resolveAgentTokenEnv } from '../../agent-identity/agent-token-env.js';
 
 /** An agent as it exists before anybody has limited it. */
 const SEED = {

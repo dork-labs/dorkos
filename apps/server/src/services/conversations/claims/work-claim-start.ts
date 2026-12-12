@@ -106,6 +106,7 @@ export async function claimSpinOff(
  * @param input - The call's arguments, the verified caller and the new chat's id.
  * @returns `null` to go ahead; otherwise the holding chat when the caller may
  *   read it, or the refusal sentence when it may not.
+ * @internal Exported for testing.
  */
 export async function claimForStart(input: ClaimForStartInput): Promise<ClaimForStartHold | null> {
   const claims = getWorkClaims();

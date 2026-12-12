@@ -52,7 +52,11 @@ import { getAccountUsageStore } from '../../core/usage/current-usage-store.js';
 import { canonicalAccountPath } from '../../core/usage/runtime-accounts.js';
 import { LEDGER_RUNTIMES, type LedgerRuntime } from '@dorkos/shared/account-usage';
 
-/** The limit a chat's run stopped on, as the space side's limit store keeps it. */
+/**
+ * The limit a chat's run stopped on, as the space side's limit store keeps it.
+ *
+ * @internal Exported for testing.
+ */
 export interface StoredLimit {
   /** The account's registry id, or `null` for an unregistered folder. */
   accountId: string | null;

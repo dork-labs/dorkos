@@ -40,7 +40,11 @@ import {
 } from '../execution/linear-query/linear-query-capability.js';
 import { logger } from '../../../lib/logger.js';
 
-/** The ids of the three doors. */
+/**
+ * The ids of the three doors.
+ *
+ * @public Only its type is used. Awaiting Security on dropping the value (ask goes Dec 14; tracked in the DOR-4629 follow-ups issue). Remove this tag when they answer.
+ */
 export const AGENT_SHELL_CAPABILITY_IDS = [
   'connectors.shell_list_granted_operations',
   'connectors.shell_execute_read',

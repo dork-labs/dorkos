@@ -53,9 +53,8 @@ import {
   ALWAYS_LOADED_TOOLS,
   AGENT_TO_AGENT_TOOLS,
   alwaysLoadedToolsFor,
-  searchHintFrom,
 } from '../tool-exposure.js';
-import { toolExposure } from '../../../shared/tools/tool-exposure-policy.js';
+import { searchHintFrom, toolExposure } from '../../../shared/tools/tool-exposure-policy.js';
 import {
   HOME_SKILL_TOOL_NAME,
   IN_SESSION_TOOL_PREFIX,

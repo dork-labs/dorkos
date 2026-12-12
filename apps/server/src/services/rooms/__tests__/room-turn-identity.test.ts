@@ -65,13 +65,13 @@ vi.mock('../../core/config-manager.js', async (importOriginal) => ({
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
 import { composeRegistry, type CapabilityRegistry } from '../../core/capabilities/index.js';
 import {
-  AGENT_TOKEN_ENV_VAR,
   getAgentIdentityService,
   initAgentIdentityService,
   resetAgentIdentityService,
   resolveAgentHome,
   setAgentHomeRegistry,
 } from '../../core/agent-identity/index.js';
+import { AGENT_TOKEN_ENV_VAR } from '@dorkos/shared/agent-facts';
 import { resolveLaunch } from '../../runtimes/claude-code/messaging/launch-resolver.js';
 import { RuntimeRegistry } from '../../core/runtime-registry.js';
 import type { McpServerLaunch } from '../../runtimes/claude-code/messaging/message-sender-shared.js';

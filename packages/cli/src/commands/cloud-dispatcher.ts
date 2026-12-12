@@ -114,6 +114,7 @@ function defaultOpenUrl(url: string): void {
  * @param args.channelDefault - This build's per-build telemetry default.
  * @param args.dorkHome - Where the per-install id lives.
  * @param args.env - The env kill switches.
+ * @internal Exported for testing.
  */
 export function resolveCliLinkTelemetryInstanceId(args: {
   telemetry: Tier1ConsentConfig | undefined;

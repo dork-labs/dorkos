@@ -102,36 +102,9 @@ import { ChatLineageReader, type ChatLineage, type ChatLineageOptions } from './
 import { LineageReads, type LineageReadsDeps } from './lineage-reads.js';
 import { WorkLinkStore, type ClaimLinkSource, type WorkLinkInput } from './work-link-store.js';
 
-export {
-  ChatLineageReader,
-  LINEAGE_MAX_CHATS,
-  LINEAGE_MAX_DEPTH,
-  LINEAGE_MAX_VISITED,
-  type ChatLineage,
-  type ChatLineageDeps,
-  type ChatLineageOptions,
-  type LineageAncestor,
-  type LineageDescendant,
-  type LineageState,
-  type LineageVia,
-} from './chat-lineage.js';
+export { LINEAGE_MAX_DEPTH, type ChatLineage, type ChatLineageOptions } from './chat-lineage.js';
 
-export {
-  CLAIM_LINK_SOURCES,
-  REKEY_MAX_DEPTH,
-  WORK_LINK_RELATIONS,
-  WORK_LINK_SPAN_RELATIONS,
-  isSpanRelation,
-  type ClaimLinkSource,
-  WorkLinkStore,
-  type WorkLink,
-  type WorkLinkInput,
-  type WorkLinkRecordResult,
-  type WorkLinkRefusal,
-  type WorkLinkRelation,
-  type WorkLinkStoreDeps,
-} from './work-link-store.js';
-export { decodeWorkLinkRef, encodeWorkLinkRef } from './work-link-ref.js';
+export { WorkLinkStore } from './work-link-store.js';
 
 let store: WorkLinkStore | null = null;
 /** The database the store was installed over: the lineage query reads chats' bindings from it. */
@@ -163,7 +136,11 @@ export function installWorkLinkStore(db: Db): WorkLinkStore {
   return store;
 }
 
-/** Remove the installed store and stop recording re-keys and starts and answering re-keys. For tests. */
+/**
+ * Remove the installed store and stop recording re-keys and starts and answering re-keys. For tests.
+ *
+ * @internal Exported for testing.
+ */
 export function uninstallWorkLinkStore(): void {
   stopStartWrites?.();
   stopStartWrites = null;
@@ -296,6 +273,7 @@ function recordLink(input: WorkLinkInput, ids: Record<string, string>, tx?: DbTr
  *
  * @param oldId - The id the chat had.
  * @param newId - The id it has now.
+ * @internal Exported for testing.
  */
 export function recordChatRekey(oldId: string, newId: string): void {
   recordChatLink('rekeyed_from', newId, oldId, { oldId, newId });

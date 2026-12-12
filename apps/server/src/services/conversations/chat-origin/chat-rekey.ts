@@ -62,7 +62,11 @@ import { SessionTouchStore } from './session-touch-store.js';
 /** One re-key, as the record reports it. */
 export type ChatRekeyRecord = ComputerRecordOf<'chat_rekeyed'>;
 
-/** Where the space places a chat, from the reporting computer's view. */
+/**
+ * Where the space places a chat, from the reporting computer's view.
+ *
+ * @internal Exported for testing.
+ */
 export type ChatPlacement = 'reporter' | 'other' | 'none';
 
 /** How the space places chats on computers. Absent until W14 builds it. */
@@ -99,7 +103,11 @@ export interface ChatRekeySource {
   local: boolean;
 }
 
-/** A re-key the space refuses. */
+/**
+ * A re-key the space refuses.
+ *
+ * @internal Exported for testing.
+ */
 export class ChatRekeyRefusedError extends Error {
   /**
    * Say why.

@@ -25,10 +25,10 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
 import {
-  AGENT_TOKEN_ENV_VAR,
   initAgentIdentityService,
   resetAgentIdentityService,
 } from '../../../../core/agent-identity/index.js';
+import { AGENT_TOKEN_ENV_VAR } from '@dorkos/shared/agent-facts';
 import { setProcessTokenPort } from '../../../shared/references/process-token-port.js';
 import { wireProcessTokenPort } from '../../../../../startup/steps/work-graph.js';
 import { executeSdkQuery, type MessageSenderOpts } from '../message-sender.js';

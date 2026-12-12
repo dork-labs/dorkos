@@ -37,7 +37,7 @@ export const UPDATE_DETAIL_MAX_LENGTH = APPROVAL_DETAIL_MAX_LENGTH;
  * only the place waits, `places-only-update.ts`). A source the person trusts
  * outright (`extensions.trustedSources`) runs without asking.
  */
-export const UPDATE_APP_WAITS =
+const UPDATE_APP_WAITS =
   'If you allowed it before and its files haven’t changed since, this OK covers its new code. Otherwise it waits in Activity, and so does anything new it asks to reach, unless you trust its source.';
 
 /**
@@ -45,14 +45,14 @@ export const UPDATE_APP_WAITS =
  * it the line is said once for the package ({@link updateAppsWait}), so a
  * many-app update is not pushed past what a card can hold and refused.
  */
-export const UPDATE_APP_NOTE_PER_APP_MAX = 3;
+const UPDATE_APP_NOTE_PER_APP_MAX = 3;
 
 /**
  * {@link UPDATE_APP_WAITS}, said once for every app an update brings.
  *
  * @param count - How many apps it brings.
  */
-export function updateAppsWait(count: number): string {
+function updateAppsWait(count: number): string {
   return `All ${count.toLocaleString('en-US')} mini apps: ones you allowed, unchanged since, keep running on the new code; others, and anything new they ask to reach, wait in Activity unless you trust their source.`;
 }
 

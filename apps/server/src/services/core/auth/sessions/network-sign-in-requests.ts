@@ -61,6 +61,8 @@ export const MAX_OPEN_REQUESTS = 5;
 /**
  * Most requests one address may have open at once. A new one from the same
  * address ends the one before, so one device cannot fill every open slot.
+ *
+ * @public Awaiting Security's yes/no on deleting this (ask goes Dec 14; tracked in the DOR-4629 follow-ups issue). Remove this tag when they answer.
  */
 export const MAX_OPEN_PER_ADDRESS = 1;
 

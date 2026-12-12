@@ -91,7 +91,11 @@ export type ReportOutboxRow = typeof roomReportOutbox.$inferSelect;
 type State = ReportOutboxRow['state'];
 const WAITING: State[] = ['collecting', 'deferred', 'ready'];
 const KIND = 'report_to_parent';
-/** The longest a saved report may wait to be delivered (spec `turns-survive-restarts` §6.2). */
+/**
+ * The longest a saved report may wait to be delivered (spec `turns-survive-restarts` §6.2).
+ *
+ * @internal Exported for testing.
+ */
 export const REPORT_NOT_AFTER_MS = 24 * 60 * 60_000;
 const SCOPE_GONE = 'The original report scope or deadline is no longer valid.';
 const MAY_HAVE_STARTED = 'Delivery may have started before the server stopped.';
