@@ -296,8 +296,11 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     void takeDailySnapshot(db, backupsDir, logger);
     // Turn-context text is kept 30 days at most (Security, Nov 8); the hourly
     // tick is fine-grained enough for a limit counted in days.
-    sweepExpiredTurnContext();
+    void sweepExpiredTurnContext();
   }, INTERVALS.DAILY_SNAPSHOT_CHECK_MS);
+  // And once now, in batches, rather than before listen, where a cold page
+  // cache made it hold the boot for 50 s (DOR-5687).
+  void sweepExpiredTurnContext();
 
   // Somebody has to own the disk that session images sit on. Once at boot, so a
   // server that is restarted daily still collects, then daily for one that is
