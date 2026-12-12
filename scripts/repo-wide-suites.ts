@@ -54,6 +54,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/design-tokens-renames.test.ts',
   // Reads apps/server/src/services and the services import boundary's baseline (DOR-4924).
   '__tests__/check-import-boundary.test.ts',
+  // Runs git ls-files over apps/server/src and reads the in-session direct-call baseline (DOR-5485).
+  '__tests__/check-in-session-direct.test.ts',
   // Loads the import boundary's rule, which reads apps/server's side map (DOR-4924, folder moves).
   '__tests__/import-boundary-moves.test.ts',
   // Reads the owner-checks baseline; builds a TypeScript program over a fixture (DOR-5331).
