@@ -23,6 +23,7 @@
       "core/keep-awake",
       "core/load-gate",
       "core/protected-paths",
+      "core/record-producer",
       "core/runtime-registry.ts",
       "core/runtime-seam",
       "core/secret-file-scan",

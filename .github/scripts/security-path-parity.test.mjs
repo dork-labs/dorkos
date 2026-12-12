@@ -284,6 +284,11 @@ const additions = [
   ['packages/shared/src/chat-origin.ts', 'packages/shared/src/chat-origins.ts'],
   // The boot step that hands the re-key writer the space's reads (C13-2, Security S-2).
   ['apps/server/src/startup/space-views.ts', 'apps/server/src/startup/space-view.ts'],
+  // DOR-5152 (C13, D3): the one way turn code reports a record, and the slot it goes to.
+  [
+    'apps/server/src/services/core/record-producer/record-producer.ts',
+    'apps/server/src/services/core/record-producers/record-producer.ts',
+  ],
   // DOR-5170 (W6): a Mac as the home, its pipes' listeners and key, what classes a request as
   // this computer, and this server's role, which the agent computer's dial gate reads.
   [

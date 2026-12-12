@@ -30,6 +30,10 @@
  */
 import type { ComputerRecord, ComputerRecordKind } from '@dorkos/shared/computer-records';
 import type { RunFact, TurnOrigin, WaitReason, RunEnding } from '@dorkos/shared/turn-port';
+import {
+  declaredRecordProducers,
+  setRecordSinkSlot,
+} from '../../core/record-producer/record-producer.js';
 
 /**
  * What the record answers when a launch begins (§4.7, transition 4).
@@ -350,26 +354,6 @@ export interface TurnFactsSink {
 
 let sink: TurnFactsSink | undefined;
 
-/** The turn code that reports records, by name, with the kinds each reports, declared as each module loads. */
-const recordProducers = new Map<string, Set<ComputerRecordKind>>();
-
-/** A record was reported with no sink that takes records: never dropped silently. */
-export class RecordSinkMissingError extends Error {
-  /**
-   * Name the producer and the kind.
-   *
-   * @param producer - The producer that reported it.
-   * @param kind - The record's kind.
-   */
-  constructor(
-    readonly producer: string,
-    readonly kind: ComputerRecordKind
-  ) {
-    super(`No facts sink takes records; ${producer} reported ${kind}.`);
-    this.name = 'RecordSinkMissingError';
-  }
-}
-
 /** The boot's sink takes records, but not every kind a producer reports (R4 per kind). */
 export class RecordKindUntakenError extends Error {
   /**
@@ -384,30 +368,6 @@ export class RecordKindUntakenError extends Error {
 }
 
 /**
- * Declare a record producer, and get the one way it reports (security R4).
- * A record is never dropped: reporting one with no sink that takes records
- * throws. The boot makes that impossible in production, by calling
- * {@link requireRecordSink} once the run record is composed and before any
- * turn can start.
- *
- * @param name - The producer, as a boot failure names it.
- * @param kinds - The record kinds it reports.
- * @returns Reports one record to the sink; throws {@link RecordSinkMissingError} when no sink takes records.
- */
-export function recordProducer(
-  name: string,
-  kinds: readonly ComputerRecordKind[]
-): (record: ComputerRecord) => void {
-  const declared = recordProducers.get(name) ?? new Set<ComputerRecordKind>();
-  for (const kind of kinds) declared.add(kind);
-  recordProducers.set(name, declared);
-  return (record) => {
-    if (!sink?.record) throw new RecordSinkMissingError(name, record.kind);
-    sink.record(record);
-  };
-}
-
-/**
  * Refuse to boot when turn code produces records and no sink takes them
  * (security R4): the composition-time check, called by each boot right after
  * it composes the run record.
@@ -416,6 +376,7 @@ export function recordProducer(
  * @throws Naming each producer and kind, when the sink takes records but not a kind one reports.
  */
 export function requireRecordSink(): void {
+  const recordProducers = declaredRecordProducers();
   if (recordProducers.size === 0) return;
   if (!sink?.record) {
     throw new Error(
@@ -527,6 +488,7 @@ export function folderAgentField(cwd: string | undefined): { folderAgentId?: str
  */
 export function setTurnFactsSink(next: TurnFactsSink | undefined): void {
   sink = next;
+  setRecordSinkSlot(next);
 }
 
 /** The registered sink, or `undefined` when no run record is wired. */

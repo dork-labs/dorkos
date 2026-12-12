@@ -115,6 +115,13 @@ export const PORTS = [
     record:
       'spec turns-survive-restarts §3.4.1 (T17c: the reader moves to a space-side home as a pure move); flagged for the architect',
   },
+  {
+    path: 'core/record-producer/record-producer',
+    reason:
+      "recordProducer, the one list of record producers and the facts sink's record slot: every runtime that reports a computer record imports it, the turn port's facts sink fills the slot and its boot check reads the list, and it imports no domain, only types from packages/shared.",
+    record:
+      'spec computer-side-starts-alone §5.5 (C13: computer records on the facts sink); approved by the architect for the D3 secret-file record (DOR-5152)',
+  },
 ];
 
 /**

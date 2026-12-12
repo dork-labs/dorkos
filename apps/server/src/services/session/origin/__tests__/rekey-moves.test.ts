@@ -5,11 +5,8 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ComputerRecord } from '@dorkos/shared/computer-records';
-import {
-  RecordSinkMissingError,
-  setTurnFactsSink,
-  type TurnFactsSink,
-} from '../../turn-port/facts.js';
+import { RecordSinkMissingError } from '../../../core/record-producer/record-producer.js';
+import { setTurnFactsSink, type TurnFactsSink } from '../../turn-port/facts.js';
 import { reportChatRekey, reportRequiredChatRekey } from '../rekey-moves.js';
 
 afterEach(() => setTurnFactsSink(undefined));
