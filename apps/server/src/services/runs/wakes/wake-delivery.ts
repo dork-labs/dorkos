@@ -3,8 +3,9 @@
  * §5.3): make the run one fire asks for, in the chat its registration names,
  * in the order the registration's fires were saved. It adds no second effect
  * and no second handler: `handlers/wake-chat.ts` hands a watcher's payload
- * here. Besides it, the reader of a fire's words (`wake-fire:<fireId>`) and
- * the run watch that ends a registration whose wake the computer refused.
+ * here. Besides it, a watch's deadline (§5.6), the reader of a fire's words
+ * (`wake-fire:<fireId>`) and the run watch that ends a registration whose wake
+ * the computer refused.
  *
  * @module services/runs/wakes/wake-delivery
  */
@@ -33,6 +34,7 @@ export interface WatcherDeliveryDeps {
     | 'dropFire'
     | 'expireFire'
     | 'endForUnreachableChat'
+    | 'expireAtDeadline'
   >;
   runs: Pick<RunStore, 'findByStartKey' | 'transaction'>;
   port: Pick<SpaceTurnPort, 'start'>;
@@ -107,6 +109,29 @@ export function deliverWatcherWake(
     });
     return { kind: 'done' };
   }
+}
+
+/**
+ * A watch's deadline effect fell due (§4.2 move 3, §5.6): end the
+ * registration `expired` with its ended notice, and settle the effect, in one
+ * transaction. One that already ended is left alone; one whose deadline is
+ * still ahead waits for it.
+ *
+ * @param deps - The wake store and the run record's transaction.
+ * @param registrationId - The registration the effect names.
+ * @param ctx - The in-transaction finish.
+ */
+export function endWatchAtDeadline(
+  deps: Pick<WatcherDeliveryDeps, 'wakes' | 'runs'>,
+  registrationId: string,
+  ctx: EffectContext
+): EffectAnswer {
+  return deps.runs.transaction((): EffectAnswer => {
+    const answer = deps.wakes.expireAtDeadline(registrationId);
+    if (typeof answer === 'object') return { kind: 'wait', retryAt: answer.notYet };
+    ctx.markDone({ deadline: answer });
+    return { kind: 'done' };
+  });
 }
 
 /**

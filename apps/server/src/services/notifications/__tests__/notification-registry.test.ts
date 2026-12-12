@@ -266,6 +266,13 @@ const PAYLOADS: { [K in NotificationKind]: NotificationPayloads[K] } = {
     reason: 'account_not_allowed',
   },
   'turn.restarted': { runId: '01KJXYKJYW4N8QGQ5W4GB6YM9K', sessionId: 'sess-1', case: 'continued' },
+  'wake.expired': {
+    fireId: 'f-1',
+    sessionId: 'sess-1',
+    sessionLabel: 'demo',
+    extensionId: 'x',
+    name: 'X',
+  },
   'browser.handoff': {
     handoffId: 'h-1',
     sessionId: 'sess-1',
@@ -353,6 +360,8 @@ const EXPECTED_TIERS: Record<NotificationKind, string> = {
   'extension.work_not_started': 'notable',
   // A reply a restart cut, or a start it lost: worth a glance, nothing waits (DOR-5161).
   'turn.restarted': 'notable',
+  // A watcher's wake that never reached its chat: worth a glance, nothing waits (one-wake §5.4).
+  'wake.expired': 'notable',
   // A notice with a way to act, never a hold: nothing waits on it (DOR-3245).
   'account.signin_review': 'notable',
   'browser.handoff': 'notable',

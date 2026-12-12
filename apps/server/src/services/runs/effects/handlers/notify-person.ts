@@ -37,6 +37,7 @@ import type { NewEffect } from '../effect-store.js';
 import type { EffectAnswer, EffectContext, EffectHandler } from '../worker.js';
 import { WorkNotStartedPayloadSchema } from '../work-not-started.js';
 import { RestartNoticePayloadSchema } from '../restart-notices.js';
+import { WakeNotDeliveredPayloadSchema } from '../wake-not-delivered.js';
 
 /** How long a "finished" notice may still be told (§6.2). */
 export const NOTIFY_PERSON_NOT_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -99,6 +100,8 @@ export interface NotifyPersonDeps {
    * the row says "A chat finished".
    */
   placeOf?: (sessionId: string) => ChatPlace;
+  /** A mini app's manifest name, by its id. Absent, the row names the app by its id. */
+  appNameOf?: (extensionId: string) => string | undefined;
 }
 
 /**
@@ -137,6 +140,18 @@ export function notifyPersonHandler(deps: NotifyPersonDeps = {}): EffectHandler 
       if (restarted.success) {
         const { notice: _notice, ...payload } = restarted.data;
         return tell(ctx, (onStored) => notify('turn.restarted', payload, { onStored }));
+      }
+      const wakeExpired = WakeNotDeliveredPayloadSchema.safeParse(effect.payload);
+      if (wakeExpired.success) {
+        const { fireId, sessionId, extensionId } = wakeExpired.data;
+        const payload = {
+          fireId,
+          sessionId,
+          sessionLabel: sessionLabelFor(deps.placeOf?.(sessionId).cwd),
+          extensionId,
+          name: deps.appNameOf?.(extensionId) ?? extensionId,
+        };
+        return tell(ctx, (onStored) => notify('wake.expired', payload, { onStored }));
       }
       const parsed = TurnFinishedPayloadSchema.safeParse(effect.payload);
       if (!parsed.success) return { kind: 'drop', reason: 'unreadable_payload' };

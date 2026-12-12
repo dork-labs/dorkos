@@ -60,10 +60,12 @@ export const FIRE_RATE_WINDOW_MS = 60 * MINUTE_MS;
  * - `not_found`: no registration with that id (held by that mini app, when one is named).
  * - `ended`: the registration is in an end state, which never moves.
  * - `rate_limited`: a registration has had all the fires it may in the last
- *   rolling hour (the fire, a later step, refuses with it).
+ *   rolling hour.
+ * - `moved`: the registration moved to another chat twice while a fire waited
+ *   for its chat's lock. Nothing was saved; firing again is safe.
  */
 export type WakeStoreErrorCode =
-  'limit_reached' | 'invalid_input' | 'not_found' | 'ended' | 'rate_limited';
+  'limit_reached' | 'invalid_input' | 'not_found' | 'ended' | 'rate_limited' | 'moved';
 
 /** A refusal by the wake store. Nothing was written. */
 export class WakeStoreError extends Error {

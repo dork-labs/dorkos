@@ -137,6 +137,11 @@ export const NOTIFICATION_KINDS = [
    */
   'turn.restarted',
   /**
+   * A watcher's wake waited past its seven days and never reached its chat (spec
+   * `one-wake-and-watchers` §5.4, DOR-3563). One row per fire; notable; relay never.
+   */
+  'wake.expired',
+  /**
    * Someone asked the host to make someone else the owner of a community this person owns, or
    * that request completed (DOR-2543). One per request and phase.
    */
