@@ -11,8 +11,9 @@
  * (`network-reachable`, DOR-5267), and three confirm-first connector writes
  * wait until the mount can hand a confirm what was bound at the ask
  * (`confirm-binds-at-ask`, DOR-5540). Three approval answers stay until
- * DOR-5542 rules their person bar (`person-bar-differs`). Each entry says
- * which, and why.
+ * DOR-5542 rules their person bar (`person-bar-differs`). Four routes keep
+ * caller checks of a shape no other route has, which the architect held off
+ * the mount (`caller-shape-held`, bar 7). Each entry says which, and why.
  *
  * `../__tests__/hand-route-census.test.ts` holds the line: every served `/api`
  * route is a mounted capability, on this list, or on the pending list
@@ -60,6 +61,13 @@ export type HandRouteCategory =
    */
   | 'person-bar-differs'
   /**
+   * A route whose caller checks have a shape of their own, which the mount's
+   * caller bar (bar 7) would have to learn for this one route alone. The
+   * architect held bar 7 (DOR-4978, 2026-12-12): each stays a hand route, its
+   * reason naming its shape, and moves when a second route shares that shape.
+   */
+  | 'caller-shape-held'
+  /**
    * A record only a person's own app window may write, which no agent call may
    * reach. Every capability can be called by its id, so it stays a hand route
    * for good: the first-run sharing card's report (ADR 261122-133041).
@@ -98,8 +106,9 @@ export interface HandRouteAllowlistEntry {
   readonly keptOut?: KeptOutCategory;
 }
 
-/** Why the scheduled-task writes stay by hand (Security's ruling on DOR-4978). */
-const TASK_WRITE_HELD = 'network-reachable by design, waits for A5 (API-key audience), DOR-5267';
+/** Why the network-reachable writes stay by hand (Security's ruling on DOR-4978). */
+const NETWORK_REACHABLE_HELD =
+  'network-reachable by design, waits for A5 (API-key audience), DOR-5267';
 
 /** Why the confirm-first connector writes stay by hand for now (the architect's ruling). */
 const CONFIRM_BINDS_AT_ASK =
@@ -107,6 +116,33 @@ const CONFIRM_BINDS_AT_ASK =
 
 /** Why the approval answers stay by hand for now (the architect's ruling). */
 const PERSON_BAR_DIFFERS = 'Stays a hand route until DOR-5542 rules its person bar';
+
+/** A write reachable from the network by design, held until A5 (DOR-5267). */
+const networkReachable = (
+  method: HandRouteAllowlistEntry['method'],
+  path: string
+): HandRouteAllowlistEntry => ({
+  method,
+  path,
+  category: 'network-reachable',
+  reason: NETWORK_REACHABLE_HELD,
+});
+
+/** Why a route with a caller shape of its own stays by hand (the architect's ruling). */
+const BAR_7_HELD =
+  'mount caller bar 7 held (architect, Dec 12); moves when a second route shares this shape.';
+
+/** A route held by its own caller shape, with the shape it has. */
+const callerShape = (
+  method: HandRouteAllowlistEntry['method'],
+  path: string,
+  shape: string
+): HandRouteAllowlistEntry => ({
+  method,
+  path,
+  category: 'caller-shape-held',
+  reason: `${shape}; ${BAR_7_HELD}`,
+});
 
 /** A sign-in handshake step on one line: its method, its path and why. */
 type Handshake = readonly [HandRouteAllowlistEntry['method'], string, string];
@@ -470,48 +506,13 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   },
 
   // Scheduled-task writes the app makes from the network on purpose (Security, DOR-5267).
-  {
-    method: 'POST',
-    path: '/api/tasks',
-    category: 'network-reachable',
-    reason: TASK_WRITE_HELD,
-  },
-  {
-    method: 'PATCH',
-    path: '/api/tasks/:id',
-    category: 'network-reachable',
-    reason: TASK_WRITE_HELD,
-  },
-  {
-    method: 'DELETE',
-    path: '/api/tasks/:id',
-    category: 'network-reachable',
-    reason: TASK_WRITE_HELD,
-  },
-  {
-    method: 'POST',
-    path: '/api/tasks/:id/trigger',
-    category: 'network-reachable',
-    reason: TASK_WRITE_HELD,
-  },
-  {
-    method: 'PATCH',
-    path: '/api/tasks/runs/:id',
-    category: 'network-reachable',
-    reason: TASK_WRITE_HELD,
-  },
-  {
-    method: 'POST',
-    path: '/api/tasks/:id/approve-file',
-    category: 'network-reachable',
-    reason: TASK_WRITE_HELD,
-  },
-  {
-    method: 'POST',
-    path: '/api/tasks/:id/undo-agent-mode',
-    category: 'network-reachable',
-    reason: TASK_WRITE_HELD,
-  },
+  networkReachable('POST', '/api/tasks'),
+  networkReachable('PATCH', '/api/tasks/:id'),
+  networkReachable('DELETE', '/api/tasks/:id'),
+  networkReachable('POST', '/api/tasks/:id/trigger'),
+  networkReachable('PATCH', '/api/tasks/runs/:id'),
+  networkReachable('POST', '/api/tasks/:id/approve-file'),
+  networkReachable('POST', '/api/tasks/:id/undo-agent-mode'),
 
   // Confirm-first connector writes, until a confirm can run what was asked (DOR-5540).
   {
@@ -557,6 +558,27 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     category: 'person-bar-differs',
     reason: PERSON_BAR_DIFFERS,
   },
+  // Three caller shapes the mount's caller bar would learn for one route each (DOR-4978).
+  callerShape(
+    'GET',
+    '/api/projects/lookup',
+    'Refuses a cross-site request, then the person bar, with no room-caller ladder, and records the root it looks up'
+  ),
+  callerShape(
+    'POST',
+    '/api/direct-chats',
+    'The room-caller ladder, then the member gate, with no cross-site check or person bar, and the body read before the ladder'
+  ),
+  callerShape(
+    'GET',
+    '/api/direct-chats/by-session/:sessionId',
+    'The room-caller ladder, then the member gate, with no cross-site check or person bar'
+  ),
+  callerShape(
+    'GET',
+    '/api/feedback/room-transcript',
+    'Runs the room-caller ladder as a read and fails soft: a refusal answers 200 with empty text'
+  ),
 
   // The generic door every capability already runs through.
   {
@@ -574,47 +596,13 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     category: 'network-reachable',
     reason: 'network-reachable to lower only, network-raise-guard; waits for A5, DOR-5267',
   },
-  {
-    method: 'POST',
-    path: '/api/mesh/agents/:id/heartbeat',
-    category: 'network-reachable',
-    reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
-  },
-  {
-    method: 'POST',
-    path: '/api/agents/lookups',
-    category: 'network-reachable',
-    reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
-  },
-  {
-    method: 'PATCH',
-    path: '/api/agents/current',
-    category: 'network-reachable',
-    reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
-  }, // A person's review of a document's routes and unfinished work (Security, t1j): a replay
+  networkReachable('POST', '/api/mesh/agents/:id/heartbeat'),
+  networkReachable('POST', '/api/agents/lookups'),
+  networkReachable('PATCH', '/api/agents/current'),
+  // A person's review of a document's routes and unfinished work (Security, t1j): a replay
   // from a held device is refused in the route (`routes/canvas-doc-work-review.ts`).
-  {
-    method: 'POST',
-    path: '/api/canvas/docs/:id/routes/:routeId/review',
-    category: 'network-reachable',
-    reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
-  },
-  {
-    method: 'DELETE',
-    path: '/api/canvas/docs/:id/routes/:routeId/grant',
-    category: 'network-reachable',
-    reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
-  },
-  {
-    method: 'POST',
-    path: '/api/canvas/docs/:id/work/:batchId/replay',
-    category: 'network-reachable',
-    reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
-  },
-  {
-    method: 'PATCH',
-    path: '/api/canvas/docs/:id/work/:batchId',
-    category: 'network-reachable',
-    reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
-  },
+  networkReachable('POST', '/api/canvas/docs/:id/routes/:routeId/review'),
+  networkReachable('DELETE', '/api/canvas/docs/:id/routes/:routeId/grant'),
+  networkReachable('POST', '/api/canvas/docs/:id/work/:batchId/replay'),
+  networkReachable('PATCH', '/api/canvas/docs/:id/work/:batchId'),
 ];
