@@ -11325,146 +11325,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/debug/relay/traces/{traceId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read every step of one delivery
-         * @description For an operator mid-incident. Each step names its message, address, status and times, and only whether it failed: an error’s own text never leaves the server.
-         */
-        get: operations["debug.getRelayTraces"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/debug/dispatches": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read who is working now, and what ran recently
-         * @description The room claims held now, the messages waiting behind another room’s turn, and the most recent dispatches, newest first (at most 256, kept in memory until restart). A part that cannot be read comes back empty. The owner gets every row. Any other caller gets only rows about no chat, or about a chat it may read.
-         */
-        get: operations["debug.listDispatches"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/debug/refusals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read what DorkOS recently declined to do
-         * @description The most recent refusals, newest first (at most 256, kept in memory until restart). Ids and a reason code only; the detail stays in the log. The owner gets every row. Any other caller gets only rows about no chat, or about a chat it may read.
-         */
-        get: operations["debug.listRefusals"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/debug/phantom-cancellations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read how often Claude Code cancelled its own tool calls
-         * @description Counts since this process started of tool calls the Claude Code CLI cancelled on its own, with no stop or deny behind them, and the most recent batches (at most 64). Every row is returned, whoever asks.
-         */
-        get: operations["debug.listPhantomCancellations"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/debug/projectors": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read the live chat streams in memory
-         * @description One row per chat stream this computer holds in memory now, with its counters. The owner gets every row. Any other caller gets only rows about no chat, or about a chat it may read.
-         */
-        get: operations["debug.getProjectors"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/debug/rooms/{roomId}/bindings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Check that a room’s chats still have their conversations
-         * @description For each agent chat bound to the room: the canonical answer the doctor gives, the raw look for the file under every project folder, and why the two differ. An unknown room answers an empty list. No path or error text is returned.
-         */
-        get: operations["debug.getRoomsBindings"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/debug/doc-channels": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read the document channels’ metrics
-         * @description Counts of the document channels’ kept batches by state, how long the oldest waits, reviewed work and turn timing, plus refused requests since boot. Only the owner may read it: a person, never an agent, approval token or API key; and where the gate asks for a credential, the owner’s own signed-in browser.
-         */
-        get: operations["debug.getDocChannels"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/reset-tokens": {
         parameters: {
             query?: never;
@@ -13009,6 +12869,146 @@ export interface paths {
          * @description One chat’s runtime, its live stream (lifecycle, counters, subscribers), who holds its lock, what it waits on, and how many durable events it recorded by type. Counts, states and ids only, never a message. An agent reads only a chat it may read.
          */
         get: operations["debug.chat_spine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debug/dispatches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read who is working now, and what ran recently
+         * @description The room claims held now, the messages waiting behind another room’s turn, and the most recent dispatches, newest first (at most 256, kept in memory until restart). A part that cannot be read comes back empty. The owner gets every row. Any other caller gets only rows about no chat, or about a chat it may read.
+         */
+        get: operations["debug.dispatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debug/refusals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what DorkOS recently declined to do
+         * @description The most recent refusals, newest first (at most 256, kept in memory until restart). Ids and a reason code only; the detail stays in the log. The owner gets every row. Any other caller gets only rows about no chat, or about a chat it may read.
+         */
+        get: operations["debug.refusals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debug/phantom-cancellations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read how often Claude Code cancelled its own tool calls
+         * @description Counts since this process started of tool calls the Claude Code CLI cancelled on its own, with no stop or deny behind them, and the most recent batches (at most 64). Every row is returned, whoever asks.
+         */
+        get: operations["debug.phantom_cancellations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debug/projectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the live chat streams in memory
+         * @description One row per chat stream this computer holds in memory now, with its counters. The owner gets every row. Any other caller gets only rows about no chat, or about a chat it may read.
+         */
+        get: operations["debug.projectors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debug/rooms/{roomId}/bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check that a room’s chats still have their conversations
+         * @description For each agent chat bound to the room: the canonical answer the doctor gives, the raw look for the file under every project folder, and why the two differ. An unknown room answers an empty list. No path or error text is returned.
+         */
+        get: operations["debug.room_bindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debug/relay/traces/{traceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read every step of one delivery
+         * @description For an operator mid-incident. Each step names its message, address, status and times, and only whether it failed: an error’s own text never leaves the server. `available` is false when delivery tracing is off here.
+         */
+        get: operations["debug.relay_trace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debug/doc-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the document channels’ metrics
+         * @description Counts of the document channels’ kept batches by state, how long the oldest waits, reviewed work and turn timing, plus refused requests since boot. Only the owner may read it: a person, never an agent, approval token or API key; and where the gate asks for a credential, the owner’s own signed-in browser.
+         */
+        get: operations["debug.doc_channel_metrics"];
         put?: never;
         post?: never;
         delete?: never;
@@ -21466,163 +21466,6 @@ export interface components {
         ExtensionRoomAccess: {
             /** @description The rooms the person picked for this mini app (at most 50). */
             roomIds: string[];
-        };
-        DebugActiveClaim: {
-            roomId: string;
-            authorId: string;
-            entryId: string;
-            cascadeRoot: string;
-            dispatchId: string;
-            /** @description ISO 8601. */
-            claimedAt: string;
-            /** @description How long the claim has been held, at the moment of the read. */
-            heldMs: number;
-            /** @description The room stopped waiting, but the turn still runs. */
-            pastDeadline: boolean;
-        };
-        DebugHeldMessage: {
-            roomId: string;
-            authorId: string;
-            entryId: string;
-            /** @description The room whose turn is in the way. */
-            behindRoomId: string;
-            /** @description ISO 8601. */
-            since: string;
-            /** @description How long the message has waited, at the moment of the read. */
-            heldMs: number;
-        };
-        DebugRecentDispatch: {
-            dispatchId: string;
-            /**
-             * @description Where the dispatch came from, for grouping.
-             * @enum {string}
-             */
-            origin: "room" | "session" | "task" | "relay" | "queue-recovery";
-            /** @description ISO 8601. */
-            startedAt: string;
-            /** @description `null` while the dispatch still runs. */
-            endedAt: string | null;
-            /**
-             * @description How it ended; `null` while it still runs.
-             * @enum {string|null}
-             */
-            outcome: "answered" | "quiet" | "refused" | "failed" | "halted" | "unfinished" | null;
-            roomId?: string;
-            sessionId?: string;
-        };
-        DebugRecentRefusal: {
-            /** @description ISO 8601. */
-            at: string;
-            dispatchId?: string;
-            /**
-             * @description Where the dispatch came from, for grouping.
-             * @enum {string}
-             */
-            origin?: "room" | "session" | "task" | "relay" | "queue-recovery";
-            /**
-             * @description Why DorkOS declined, from one closed set.
-             * @enum {string}
-             */
-            reason: "agent_busy" | "not_addressed_to_me" | "turn_failed" | "agent_gone" | "cascade_depth" | "cascade_repeat" | "room_budget" | "agent_left" | "agent_declined" | "session_bind_failed" | "runtime_gone" | "agent_paused" | "teammate_fence" | "space_wake_budget" | "teammate_spend_limit" | "teammate_wake_held" | "interaction_expired" | "no_approval_surface" | "no_binding" | "chat_blocked" | "unreadable_subject" | "binding_paused" | "receive_denied" | "agent_missing" | "session_failed" | "rate_limited" | "budget_exceeded" | "delivery_failed" | "empty_content";
-            /**
-             * @description Whether the refusal was shown to anyone.
-             * @enum {string}
-             */
-            visibility: "shown" | "damped" | "silent" | "chosen";
-            roomId?: string;
-            authorId?: string;
-            sessionId?: string;
-            /** @description The room entry it happened over, when there is one. */
-            entryId?: string;
-        };
-        DebugPhantomCancellation: {
-            /** @description ISO 8601. */
-            at: string;
-            sessionId: string;
-            /**
-             * @description Which sender saw it.
-             * @enum {string}
-             */
-            path: "turn" | "pump";
-            /** @description Every tool call cancelled in this one message. */
-            toolUseIds: string[];
-            /** @description True when the calls belong to the main thread. */
-            mainThread: boolean;
-            /** @description The call that started the subagent; `null` on the main thread. */
-            parentToolUseId: string | null;
-            /** @description Whether a corrective note went back into the live turn. */
-            steered: boolean;
-        };
-        DebugProjector: {
-            sessionId: string;
-            /** @description Older ids that now point at this chat. */
-            retiredIds: string[];
-            lifecycle: components["schemas"]["SessionLifecycle"];
-            /** @description The sequence number of the latest event taken in. */
-            seq: number;
-            /** @description How many clients hold this chat’s stream. */
-            subscribers: number;
-            /** @description Of those, how many wait for the next event now. */
-            waiters: number;
-            /** @description Events kept to fill a gap on reconnect. */
-            eventLogSize: number;
-            /** @description Events kept for the turn in progress. */
-            ringSize: number;
-            /**
-             * @description Whether finished turns are saved, and what for.
-             * @enum {string}
-             */
-            persistence: "history" | "record" | "off";
-        };
-        DebugRoomBinding: {
-            authorId: string;
-            sessionId: string;
-            /**
-             * @description The shared probe’s verdict, the one the doctor reads. `unavailable` means this computer has no Claude Code runtime to ask.
-             * @enum {string}
-             */
-            canonical: "present" | "missing" | "not-applicable" | "unreadable" | "unavailable";
-            /** @description A transcript with this id is on disk under any project folder. */
-            anySlugSweepFound: boolean;
-            /**
-             * @description Why the two answers differ, or `null` when reading them together misleads nobody.
-             * @enum {string|null}
-             */
-            divergence: "stale-slug" | "runtime-keeps-no-transcript" | "canonical-unreadable" | "canonical-unavailable" | "sweep-blind" | null;
-        };
-        DebugDocChannelMetrics: {
-            /** @description ISO 8601. */
-            sampledAt: string;
-            /** @enum {string} */
-            window: "retained_current_state";
-            /** @description Kept batches by status: pending, waiting, accepted, dispatching, turn_started, turn_done, failed, expired, cancelled, in_doubt and unknown. */
-            batchesByStatus: {
-                [key: string]: number;
-            };
-            unclaimedWaitingBatches: number;
-            oldestUnclaimedWaitMs: number | null;
-            revokedGrants: number;
-            inDoubtBatches: number;
-            reviewedWork: {
-                awaiting: number;
-                replayed: number;
-                cleared: number;
-            };
-            correlatedTurnLatency: {
-                samples: number;
-                sumMs: number | null;
-                maxMs: number | null;
-                invalidSamples: number;
-            };
-            requestAttempts: {
-                /** @description ISO 8601. */
-                sinceBoot: string;
-                /** @description Refused requests since boot by class: invalid, too_large, authority, conflict, manifest, rate_backlog, storage, unavailable and other. */
-                rejectedRequestsByClass: {
-                    [key: string]: number;
-                };
-                replayRetentionResetResponses: number;
-            };
         };
         LoadGateWaitingLine: {
             jobs: {
@@ -89664,227 +89507,6 @@ export interface operations {
             };
         };
     };
-    "debug.getRelayTraces": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                traceId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The steps */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        spans: {
-                            messageId: string;
-                            subject: string;
-                            status: components["schemas"]["TraceSpanStatus"];
-                            /** @enum {string} */
-                            kind: "delivery" | "lifecycle";
-                            sentAt: string;
-                            deliveredAt: string | null;
-                            hasError: boolean;
-                        }[];
-                        /** @description False when delivery tracing is off here; `spans` is then empty. */
-                        available: boolean;
-                    };
-                };
-            };
-            500: components["responses"]["InternalErrorProblem"];
-        };
-    };
-    "debug.listDispatches": {
-        parameters: {
-            query?: {
-                /** @description How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default. */
-                limit?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Claims, holds and recent dispatches */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        claims: components["schemas"]["DebugActiveClaim"][];
-                        holds: components["schemas"]["DebugHeldMessage"][];
-                        /** @description Newest first. */
-                        recent: components["schemas"]["DebugRecentDispatch"][];
-                    };
-                };
-            };
-            500: components["responses"]["InternalErrorProblem"];
-        };
-    };
-    "debug.listRefusals": {
-        parameters: {
-            query?: {
-                /** @description How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default. */
-                limit?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recent refusals */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description Newest first. */
-                        refusals: components["schemas"]["DebugRecentRefusal"][];
-                    };
-                };
-            };
-            500: components["responses"]["InternalErrorProblem"];
-        };
-    };
-    "debug.listPhantomCancellations": {
-        parameters: {
-            query?: {
-                /** @description How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default. */
-                limit?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The counts and recent batches */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description Tool calls cancelled. */
-                        total: number;
-                        /** @description Messages that carried at least one. */
-                        batches: number;
-                        byPath: {
-                            turn: number;
-                            pump: number;
-                        };
-                        mainThread: number;
-                        subagent: number;
-                        steered: number;
-                        /** @description Distinct chats that saw one. */
-                        sessions: number;
-                        /** @description When this process started counting. */
-                        since: string;
-                        /** @description Newest first. */
-                        recent: components["schemas"]["DebugPhantomCancellation"][];
-                    };
-                };
-            };
-            500: components["responses"]["InternalErrorProblem"];
-        };
-    };
-    "debug.getProjectors": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The live chat streams */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        projectors: components["schemas"]["DebugProjector"][];
-                    };
-                };
-            };
-            500: components["responses"]["InternalErrorProblem"];
-        };
-    };
-    "debug.getRoomsBindings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The room. */
-                roomId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The room’s bindings */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        bindings: components["schemas"]["DebugRoomBinding"][];
-                    };
-                };
-            };
-            500: components["responses"]["InternalErrorProblem"];
-        };
-    };
-    "debug.getDocChannels": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The metrics */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DebugDocChannelMetrics"];
-                };
-            };
-            /** @description `owner_only`: only the owner can read document metrics */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the metrics could not be read, or are not set up */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "admin.createResetToken": {
         parameters: {
             query?: never;
@@ -97204,6 +96826,983 @@ export interface operations {
                 };
             };
             /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "debug.dispatches": {
+        parameters: {
+            query?: {
+                /** @description How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default. */
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read who is working now, and what ran recently result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        claims: {
+                            roomId: string;
+                            authorId: string;
+                            entryId: string;
+                            cascadeRoot: string;
+                            dispatchId: string;
+                            /** @description ISO 8601. */
+                            claimedAt: string;
+                            /** @description How long the claim has been held, at the moment of the read. */
+                            heldMs: number;
+                            /** @description The room stopped waiting, but the turn still runs. */
+                            pastDeadline: boolean;
+                        }[];
+                        holds: {
+                            roomId: string;
+                            authorId: string;
+                            entryId: string;
+                            /** @description The room whose turn is in the way. */
+                            behindRoomId: string;
+                            /** @description ISO 8601. */
+                            since: string;
+                            /** @description How long the message has waited, at the moment of the read. */
+                            heldMs: number;
+                        }[];
+                        /** @description Newest first. */
+                        recent: {
+                            dispatchId: string;
+                            /**
+                             * @description Where the dispatch came from, for grouping.
+                             * @enum {string}
+                             */
+                            origin: "room" | "session" | "task" | "relay" | "queue-recovery";
+                            /** @description ISO 8601. */
+                            startedAt: string;
+                            /** @description `null` while the dispatch still runs. */
+                            endedAt: string | null;
+                            /**
+                             * @description How it ended; `null` while it still runs.
+                             * @enum {string|null}
+                             */
+                            outcome: "answered" | "quiet" | "refused" | "failed" | "halted" | "unfinished" | null;
+                            roomId?: string;
+                            sessionId?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "debug.refusals": {
+        parameters: {
+            query?: {
+                /** @description How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default. */
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read what DorkOS recently declined to do result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Newest first. */
+                        refusals: {
+                            /** @description ISO 8601. */
+                            at: string;
+                            dispatchId?: string;
+                            /**
+                             * @description Where the dispatch came from, for grouping.
+                             * @enum {string}
+                             */
+                            origin?: "room" | "session" | "task" | "relay" | "queue-recovery";
+                            /**
+                             * @description Why DorkOS declined, from one closed set.
+                             * @enum {string}
+                             */
+                            reason: "agent_busy" | "not_addressed_to_me" | "turn_failed" | "agent_gone" | "cascade_depth" | "cascade_repeat" | "room_budget" | "agent_left" | "agent_declined" | "session_bind_failed" | "runtime_gone" | "agent_paused" | "teammate_fence" | "space_wake_budget" | "teammate_spend_limit" | "teammate_wake_held" | "interaction_expired" | "no_approval_surface" | "no_binding" | "chat_blocked" | "unreadable_subject" | "binding_paused" | "receive_denied" | "agent_missing" | "session_failed" | "rate_limited" | "budget_exceeded" | "delivery_failed" | "empty_content";
+                            /**
+                             * @description Whether the refusal was shown to anyone.
+                             * @enum {string}
+                             */
+                            visibility: "shown" | "damped" | "silent" | "chosen";
+                            roomId?: string;
+                            authorId?: string;
+                            sessionId?: string;
+                            /** @description The room entry it happened over, when there is one. */
+                            entryId?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "debug.phantom_cancellations": {
+        parameters: {
+            query?: {
+                /** @description How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default. */
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read how often Claude Code cancelled its own tool calls result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Tool calls cancelled. */
+                        total: number;
+                        /** @description Messages that carried at least one. */
+                        batches: number;
+                        byPath: {
+                            turn: number;
+                            pump: number;
+                        };
+                        mainThread: number;
+                        subagent: number;
+                        steered: number;
+                        /** @description Distinct chats that saw one. */
+                        sessions: number;
+                        /** @description When this process started counting. */
+                        since: string;
+                        /** @description Newest first. */
+                        recent: {
+                            /** @description ISO 8601. */
+                            at: string;
+                            sessionId: string;
+                            /**
+                             * @description Which sender saw it.
+                             * @enum {string}
+                             */
+                            path: "turn" | "pump";
+                            /** @description Every tool call cancelled in this one message. */
+                            toolUseIds: string[];
+                            /** @description True when the calls belong to the main thread. */
+                            mainThread: boolean;
+                            /** @description The call that started the subagent; `null` on the main thread. */
+                            parentToolUseId: string | null;
+                            /** @description Whether a corrective note went back into the live turn. */
+                            steered: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "debug.projectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the live chat streams in memory result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        projectors: {
+                            sessionId: string;
+                            /** @description Older ids that now point at this chat. */
+                            retiredIds: string[];
+                            lifecycle: components["schemas"]["SessionLifecycle"];
+                            /** @description The sequence number of the latest event taken in. */
+                            seq: number;
+                            /** @description How many clients hold this chat’s stream. */
+                            subscribers: number;
+                            /** @description Of those, how many wait for the next event now. */
+                            waiters: number;
+                            /** @description Events kept to fill a gap on reconnect. */
+                            eventLogSize: number;
+                            /** @description Events kept for the turn in progress. */
+                            ringSize: number;
+                            /**
+                             * @description Whether finished turns are saved, and what for.
+                             * @enum {string}
+                             */
+                            persistence: "history" | "record" | "off";
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "debug.room_bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The room. */
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Check that a room’s chats still have their conversations result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        bindings: {
+                            authorId: string;
+                            sessionId: string;
+                            /**
+                             * @description The shared probe’s verdict, the one the doctor reads. `unavailable` means this computer has no Claude Code runtime to ask.
+                             * @enum {string}
+                             */
+                            canonical: "present" | "missing" | "not-applicable" | "unreadable" | "unavailable";
+                            /** @description A transcript with this id is on disk under any project folder. */
+                            anySlugSweepFound: boolean;
+                            /**
+                             * @description Why the two answers differ, or `null` when reading them together misleads nobody.
+                             * @enum {string|null}
+                             */
+                            divergence: "stale-slug" | "runtime-keeps-no-transcript" | "canonical-unreadable" | "canonical-unavailable" | "sweep-blind" | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "debug.relay_trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The delivery’s trace id. */
+                traceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read every step of one delivery result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        spans: {
+                            messageId: string;
+                            subject: string;
+                            status: components["schemas"]["TraceSpanStatus"];
+                            /** @enum {string} */
+                            kind: "delivery" | "lifecycle";
+                            sentAt: string;
+                            deliveredAt: string | null;
+                            hasError: boolean;
+                        }[];
+                        /** @description False when delivery tracing is off here; `spans` is then empty. */
+                        available: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "debug.doc_channel_metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the document channels’ metrics result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description ISO 8601. */
+                        sampledAt: string;
+                        /** @enum {string} */
+                        window: "retained_current_state";
+                        /** @description Kept batches by status: pending, waiting, accepted, dispatching, turn_started, turn_done, failed, expired, cancelled, in_doubt and unknown. */
+                        batchesByStatus: {
+                            [key: string]: number;
+                        };
+                        unclaimedWaitingBatches: number;
+                        oldestUnclaimedWaitMs: number | null;
+                        revokedGrants: number;
+                        inDoubtBatches: number;
+                        reviewedWork: {
+                            awaiting: number;
+                            replayed: number;
+                            cleared: number;
+                        };
+                        correlatedTurnLatency: {
+                            samples: number;
+                            sumMs: number | null;
+                            maxMs: number | null;
+                            invalidSamples: number;
+                        };
+                        requestAttempts: {
+                            /** @description ISO 8601. */
+                            sinceBoot: string;
+                            /** @description Refused requests since boot by class: invalid, too_large, authority, conflict, manifest, rate_backlog, storage, unavailable and other. */
+                            rejectedRequestsByClass: {
+                                [key: string]: number;
+                            };
+                            replayRetentionResetResponses: number;
+                        };
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `origin_not_allowed`: not from the DorkOS app; `person_only`: an agent, a program or no signed-in session; `owner_only`: only the owner can read document metrics. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the metrics could not be read, or are not set up. */
             503: {
                 headers: {
                     [name: string]: unknown;
