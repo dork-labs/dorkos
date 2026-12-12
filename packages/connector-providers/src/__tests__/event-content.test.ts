@@ -91,6 +91,7 @@ describe('event content protection', () => {
       repository: { name: 'site', passwd_hint: 'l' },
       'X-Auth': 'm',
       authHeader: 'n',
+      oauth: { scope: 'repo', expires_in: 3600 },
     });
     expect(result.fields).toEqual({ 'repository.name': 'site' });
   });

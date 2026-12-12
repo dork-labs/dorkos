@@ -38,6 +38,7 @@ const SECRET_KEY_WORDS = [
   'passwd',
   'apikey',
   'authorization',
+  'oauth',
   'cookie',
   'session',
   'signature',
