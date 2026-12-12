@@ -238,10 +238,10 @@ describe('cards stored with an approval name npm libraries (DOR-2393)', () => {
     const card = pending();
     const detail = approvals.fullDetail(card.approvalId) ?? card.detail!;
     expect(detail).toContain(
-      `  downloads the npm library "zod" (version "^4.3.6", pinned to "4.3.9" by the package's lockfile)`
+      `  downloads the npm library "zod" (version "^4.3.6", pinned to "4.3.9" by the package)`
     );
     expect(detail).toContain(
-      '  downloads the npm library "chalk" (version "^5.0.0", not pinned: npm picks the version at install)'
+      '  downloads the npm library "chalk" (version "^5.0.0", not pinned: npm picks one in that range at install)'
     );
     // Unknown says nothing about pinning, rather than guess either way.
     expect(detail.split('\n')).toContain('  downloads the npm library "ms" (version "^2.1.0")');

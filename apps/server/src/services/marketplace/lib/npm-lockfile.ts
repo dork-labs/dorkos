@@ -91,7 +91,7 @@ export async function pinFromLockfile(
         ? null
         : lockedVersion(lock.packages[`node_modules/${dep.name}`], dep.name, dep.range);
     // An exact version (`1.3.0`) leaves npm no choice for the library itself,
-    // so "npm picks the version" would be wrong; the card shows the version.
+    // so "npm picks one in that range" would be wrong; the card shows the version.
     if (locked === null && valid(dep.range) !== null) return dep;
     return locked === undefined ? dep : { ...dep, locked };
   });

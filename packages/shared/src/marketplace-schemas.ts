@@ -738,8 +738,9 @@ export function describeNpmLibrary(library: PreviewNpmDependency, change?: NpmLi
   if (flipped) parts.push(library.optional ? 'now optional' : 'now required');
   if (typeof library.locked === 'string') {
     const pin = quotedLibraryText(library.locked, NPM_LIBRARY_RANGE_SHOWN_MAX);
-    parts.push(`pinned to ${pin} by the package's lockfile`);
-  } else if (library.locked === null) parts.push('not pinned: npm picks the version at install');
+    parts.push(`pinned to ${pin} by the package`);
+  } else if (library.locked === null)
+    parts.push('not pinned: npm picks one in that range at install');
   return `${quotedLibraryText(library.name, NPM_LIBRARY_NAME_SHOWN_MAX)} (${parts.join(', ')})`;
 }
 

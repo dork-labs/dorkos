@@ -96,7 +96,7 @@ describe('npmInstallCommand', () => {
   });
 
   it("makes npm read the package's lockfile whatever the person's npm config says", () => {
-    // The card's "pinned by the package's lockfile" depends on it (DOR-2394).
+    // The card's "pinned by the package" depends on it (DOR-2394).
     expect(npmInstallCommand(workDir).args).toContain('--package-lock=true');
   });
 });
