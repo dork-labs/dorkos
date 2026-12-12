@@ -8,19 +8,18 @@ import { defineConfig, devices } from '@playwright/test';
  * installed `dorkos` itself and names it in `RELEASE_SMOKE_URL`, and
  * `RELEASE_SMOKE_VERSION` is the version it must report. No retries: a smoke
  * that needs a second try is a release that should not ship.
+ *
+ * release-smoke/require-env.ts refuses to start without both variables; the
+ * config itself loads without them, so tools that only read it don't fail.
  */
-const url = process.env.RELEASE_SMOKE_URL;
-if (!url || !process.env.RELEASE_SMOKE_VERSION) {
-  throw new Error('RELEASE_SMOKE_URL and RELEASE_SMOKE_VERSION are both required.');
-}
-
 export default defineConfig({
   testDir: './release-smoke',
+  globalSetup: './release-smoke/require-env.ts',
   reporter: [['list']],
   workers: 1,
   retries: 0,
   timeout: 120_000,
   forbidOnly: true,
-  use: { baseURL: url, trace: 'retain-on-failure' },
+  use: { baseURL: process.env.RELEASE_SMOKE_URL, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 });
