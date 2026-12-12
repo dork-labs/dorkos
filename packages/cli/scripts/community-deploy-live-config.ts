@@ -14,7 +14,7 @@ const RegionSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u);
 const VersionSchema = z.string().regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u);
 
 /** The `=1` arms. Each is a separate decision to let the gate write, or clean up, somewhere. */
-export const COMMUNITY_LIVE_GATE_ARMS = [
+const COMMUNITY_LIVE_GATE_ARMS = [
   'DORKOS_COMMUNITY_LIVE_GATE',
   'DORKOS_COMMUNITY_LIVE_FLY_WRITES',
   'DORKOS_COMMUNITY_LIVE_NEON_WRITES',
@@ -23,7 +23,7 @@ export const COMMUNITY_LIVE_GATE_ARMS = [
 ] as const;
 
 /** Must hold the exact charge-acknowledgement phrase, not merely be set. */
-export const COMMUNITY_LIVE_GATE_CHARGE_ACKNOWLEDGEMENT_ENV =
+const COMMUNITY_LIVE_GATE_CHARGE_ACKNOWLEDGEMENT_ENV =
   'DORKOS_COMMUNITY_LIVE_CHARGE_ACKNOWLEDGEMENT';
 
 /** The non-secret choices for one run, keyed by the config field each one fills. */
@@ -41,6 +41,8 @@ const SETTINGS_ENV = {
  * that `pnpm --filter dorkos pack:community-live` wrote, beside its provenance sidecar. Exactly one
  * of this and {@link SETTINGS_ENV}.version must be set. It lets a fix be tried against the real
  * services before anything is published, and the receipt says the run was not a release.
+ *
+ * @internal Exported for testing.
  */
 export const COMMUNITY_LIVE_GATE_TARBALL_ENV = 'DORKOS_COMMUNITY_LIVE_PACKAGE_TARBALL';
 
@@ -48,6 +50,8 @@ export const COMMUNITY_LIVE_GATE_TARBALL_ENV = 'DORKOS_COMMUNITY_LIVE_PACKAGE_TA
  * Every environment name the gate requires in its default, published-release mode. Built from the
  * same constants {@link parseCommunityLiveGateConfig} reads, so the list and the parser cannot
  * disagree. {@link COMMUNITY_LIVE_GATE_TARBALL_ENV} can stand in for the version.
+ *
+ * @internal Exported for testing.
  */
 export const COMMUNITY_LIVE_GATE_ENV = [
   ...COMMUNITY_LIVE_GATE_ARMS,
@@ -61,13 +65,19 @@ export const COMMUNITY_LIVE_GATE_ENV = [
  * driver's remote mode) before cleanup. Unset means no hold. A hold keeps one small Machine and one
  * Neon endpoint running, so its ceiling is fixed here rather than trusted to the operator, and any
  * other value is refused with every other arm, before a process starts.
+ *
+ * @internal Exported for testing.
  */
 export const COMMUNITY_LIVE_GATE_HOLD_ENV = 'DORKOS_COMMUNITY_LIVE_HOLD_MINUTES';
 
 /** The longest hold the gate accepts, in minutes. */
-export const COMMUNITY_LIVE_GATE_MAX_HOLD_MINUTES = 45;
+const COMMUNITY_LIVE_GATE_MAX_HOLD_MINUTES = 45;
 
-/** Every name the gate reads, and so every name that must never reach an ordinary task. */
+/**
+ * Every name the gate reads, and so every name that must never reach an ordinary task.
+ *
+ * @internal Exported for testing.
+ */
 export const COMMUNITY_LIVE_GATE_ALL_ENV = [
   ...COMMUNITY_LIVE_GATE_ENV,
   COMMUNITY_LIVE_GATE_TARBALL_ENV,
@@ -75,7 +85,7 @@ export const COMMUNITY_LIVE_GATE_ALL_ENV = [
 ] as const;
 
 /** Where the launcher under test comes from. */
-export type CommunityLiveGateSource =
+type CommunityLiveGateSource =
   /** An exact version published on npm. */
   | { kind: 'release'; version: string }
   /** A local, unreleased package tarball; its version is read from the tarball itself. */

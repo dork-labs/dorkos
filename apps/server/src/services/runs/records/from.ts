@@ -29,6 +29,16 @@ export function mintLocalRecordFrom(): RecordFrom {
 }
 
 /**
+ * Whether a source is this Mac's own in-process sink, by identity, never by
+ * its fields (security S11): what decides a Mac-only branch.
+ *
+ * @param from - A source that already passed {@link isMintedRecordFrom}.
+ */
+export function isLocalRecordFrom(from: RecordFrom): boolean {
+  return local !== undefined && from === local;
+}
+
+/**
  * Whether a value is the source minted here, by identity, and not a look-alike.
  *
  * @param from - What the caller passed.

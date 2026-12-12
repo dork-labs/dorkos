@@ -1,6 +1,7 @@
 /** The unmounted prepared handover through the real turn port and SQLite, with a scripted runtime. */
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
+import '../../conversations/chat-origin/__tests__/starter-rows.fixture.js'; // a new chat's birth writes its starter row, as on a Mac
 import { preparedChatStarts, sessionMessageQueue } from '@dorkos/db';
 import { ulid } from 'ulidx';
 import { writeSessionSettings } from '../../core/runtime-seam/save-session-settings.js';
@@ -9,7 +10,7 @@ import {
   isAgentLaunchCapFull,
   reserveCappedLaunch,
 } from '../../session/launch/launch-cap.js';
-import { chatlessStartBirth } from '../../session/origin/session-started-by-store.js';
+import { chatlessStartBirth } from '../../session/origin/chat-start-birth.js';
 import type { PreparedHandover } from '../prepared/hand-over.js';
 import {
   AGENT,

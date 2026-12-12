@@ -783,6 +783,9 @@ export class MessageQueueStore {
           .map((row) => row.id);
         if (ids.length > 0)
           reportToRuns('sweep', (feed) => feed.queueRowsLeaving(ids, 'session_gone'));
+        // These chats are gone: what each waited on ends with it (spec `one-wake-and-watchers` §6.7).
+        for (const chatKey of chunk)
+          reportToRuns('gone', (feed) => feed.chatGone(chatKey), { chatKey });
         return tx
           .delete(sessionMessageQueue)
           .where(inArray(sessionMessageQueue.sessionId, chunk))

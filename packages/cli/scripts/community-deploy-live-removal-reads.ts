@@ -35,15 +35,19 @@ import {
 } from './community-deploy-live-provenance.js';
 
 /** How often the after-cleanup name reads are repeated until both names are free. */
-export const NAME_RELEASE_INTERVAL_MS = 15_000;
+const NAME_RELEASE_INTERVAL_MS = 15_000;
 /** How long the after-cleanup name reads wait for both names to be free. */
 export const NAME_RELEASE_DEADLINE_MS = 3 * 60_000;
-/** Backstop for the after-cleanup reads: their own wait plus two minutes of slow reads. */
+/**
+ * Backstop for the after-cleanup reads: their own wait plus two minutes of slow reads.
+ *
+ * @internal Exported for testing.
+ */
 export const NAME_RELEASE_GUARD_MS = NAME_RELEASE_DEADLINE_MS + 2 * 60_000;
 /** Longest the before-cleanup reads may take before cleanup goes ahead without them. */
-export const REMOVAL_READS_DEADLINE_MS = 2 * 60_000;
+const REMOVAL_READS_DEADLINE_MS = 2 * 60_000;
 /** Consecutive failed reads of one name after which it is no longer read. */
-export const NAME_READ_FAILURE_LIMIT = 3;
+const NAME_READ_FAILURE_LIMIT = 3;
 /** How long the after-cleanup guard waits, once it has cancelled the reads, for them to stop. */
 const CANCEL_GRACE_MS = 5_000;
 const SAFE_IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$/u;
@@ -93,7 +97,7 @@ export function readRemovalJournalNames(journal: unknown): RemovalJournalNames {
 }
 
 /** What `DorkosListAppTigris`, read through the removal's own probe, showed about the live run. */
-export interface ListAppTigrisObservation {
+interface ListAppTigrisObservation {
   appFound: boolean;
   appNameMatchesJournal: boolean;
   /** The app's private network as read; the marker, not a secret. */
@@ -224,7 +228,7 @@ export async function readRemovalBeforeCleanup(
 }
 
 /** A before-cleanup record in which both reads failed with one code. */
-export function failedRemovalReadsBeforeCleanup(code: string): RemovalReadsBeforeCleanup {
+function failedRemovalReadsBeforeCleanup(code: string): RemovalReadsBeforeCleanup {
   const failed: ProbeFailure = { ok: false, code };
   return { listAppTigris: failed, appNameWhileLive: failed };
 }
@@ -243,10 +247,10 @@ export function guardRemovalReadsBeforeCleanup(
 }
 
 /** One name read after cleanup: whether Fly still holds the name, or why it could not be read. */
-export type NameRead = { ok: true; held: boolean } | ProbeFailure;
+type NameRead = { ok: true; held: boolean } | ProbeFailure;
 
 /** How one name behaved after cleanup, over repeated reads. */
-export interface NameAfterCleanup {
+interface NameAfterCleanup {
   reads: number;
   first: NameRead;
   last: NameRead;
@@ -388,7 +392,7 @@ export async function readRemovalNamesAfterCleanup(
 }
 
 /** An after-cleanup record in which both reads failed with one code. */
-export function failedRemovalReadsAfterCleanup(code: string): RemovalReadsAfterCleanup {
+function failedRemovalReadsAfterCleanup(code: string): RemovalReadsAfterCleanup {
   const failed: ProbeFailure = { ok: false, code };
   return { appName: failed, tigrisName: failed };
 }

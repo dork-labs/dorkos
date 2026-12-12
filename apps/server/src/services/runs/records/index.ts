@@ -49,7 +49,7 @@ import {
   writeNotice,
   writeSeatFailed,
 } from './chat.js';
-import { isMintedRecordFrom, type RecordFrom } from './from.js';
+import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
 import {
   recordPorts,
   RecordWriterNotReadyError,
@@ -183,6 +183,11 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     if (carry && record.chatId !== undefined && record.chatId !== carry.from) {
       return 'a carry from another chat';
     }
+    // A re-key is the runtime's own rename, never an agent's act. Its ids, their placement and
+    // whether it is required are decided by its writer from the space's data (M3, `chat-rekey.ts`).
+    if (record.kind === 'chat_rekeyed' && record.runId === undefined) {
+      return record.actor.kind === 'runtime' ? {} : 'a re-key that names an agent';
+    }
     const chatId = carry?.from ?? record.chatId;
     let run: TurnRun | undefined;
     if (record.runId !== undefined) {
@@ -201,8 +206,8 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     } else if (record.actor.kind === 'agent') {
       return 'an agent named with no run or chat';
     }
-    // A carry's new id is unknown to the space or placed here; with one computer it always is.
-    // Its space-row occupancy check is the re-key writer's own (C13-2).
+    // A carried level's new id is unknown to the space or placed here; with one computer it
+    // always is (C13-5 adds M3's rule for a computer's carry).
     return payloadRefusal(record) ?? (run ? { run } : {});
   }
 
@@ -234,7 +239,7 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     }
     const writer = WRITERS[record.kind] as Writer<CheckedKind>;
     try {
-      const written = writer(record, recordPorts(), checked);
+      const written = writer(record, recordPorts(), { ...checked, local: isLocalRecordFrom(from) });
       if (!written) {
         logger.warn('[runs] a record was refused', { kind, why: 'its agent or chat is not known' });
       }

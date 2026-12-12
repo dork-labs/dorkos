@@ -10,6 +10,11 @@ import type { Readable } from 'node:stream';
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 const sourceNames = ['darwin-process-observer.c', 'darwin-process-observer.h'] as const;
 const binaryName = 'darwin-process-observer';
+/**
+ * The manifest file written beside the built observer.
+ *
+ * @internal Exported for testing.
+ */
 export const nativeObserverManifestName = 'darwin-process-observer.manifest.json';
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 

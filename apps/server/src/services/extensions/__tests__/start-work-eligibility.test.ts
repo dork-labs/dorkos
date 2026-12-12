@@ -34,7 +34,7 @@ import { createRunRecord, type RunRecord } from '../../runs/index.js';
 import type { ProjectInfo } from '@dorkos/extension-api/server';
 import { createExtensionsRoutes } from '../../../routes/extensions.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
-import { SessionStartedByStore } from '../../session/origin/session-started-by-store.js';
+import { SessionStartedByStore } from '../../conversations/chat-origin/session-started-by-store.js';
 import { StartWorkService, setStartWorkService } from '../start-work.js';
 import { createDataProviderContext } from '../extension-server-api-factory.js';
 

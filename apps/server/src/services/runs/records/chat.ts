@@ -101,18 +101,22 @@ export function writeNotice(record: ComputerRecordOf<'notice'>, ports: RecordPor
 }
 
 /**
- * A re-key: the space rows move with it. A required re-key with nowhere to
- * move its rows throws, so the re-key rolls back whole.
+ * A re-key: the space rows move with it. Both ids, whether it is required and
+ * where each id is placed are the port's to decide from the space's own data
+ * (M3). A required re-key with nowhere to move its rows throws, so the re-key
+ * rolls back whole.
  *
  * @param record - The checked record.
  * @param ports - The registered ports.
+ * @param ctx - Whether the record came from this Mac's own sink.
  * @returns Always `true`.
- * @throws When no port moves the rows, or the port refuses a required re-key.
+ * @throws When no port moves the rows, or the port refuses the re-key.
  */
 export function writeChatRekeyed(
   record: ComputerRecordOf<'chat_rekeyed'>,
-  ports: RecordPorts
+  ports: RecordPorts,
+  ctx: RecordContext
 ): boolean {
-  portOf(ports, 'chatRekeyed', record.kind)(record);
+  portOf(ports, 'chatRekeyed', record.kind)(record, { local: ctx.local === true });
   return true;
 }

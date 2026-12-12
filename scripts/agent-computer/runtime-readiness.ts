@@ -35,7 +35,7 @@ export interface GuestReadiness {
 }
 
 /** A qualification-only snapshot taken while both seed requests are pending. */
-export type RuntimeReadiness = HostReadiness & GuestReadiness;
+type RuntimeReadiness = HostReadiness & GuestReadiness;
 
 /** Status-only evidence available even if the private snapshot could not be saved. */
 export interface RuntimeReadinessEvidence extends RuntimeReadiness {
@@ -91,7 +91,11 @@ type OpenHostRequest = (
   received: (response: { statusCode?: number; destroy(): void }) => void
 ) => { once(event: 'error', listener: () => void): unknown };
 
-/** Read the HTTP status using the pending create's auth only on its exact loopback origin. */
+/**
+ * Read the HTTP status using the pending create's auth only on its exact loopback origin.
+ *
+ * @internal Exported for testing.
+ */
 export function hostReadiness(
   endpoint: string,
   authorization: string,

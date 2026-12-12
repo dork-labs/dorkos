@@ -120,6 +120,7 @@ export interface Bucket {
  * another program, so no byte can be assumed illegal in them; `JSON.stringify`
  * of an array is unambiguous whatever they contain, and it survives being read
  * back with `JSON.parse`.
+ * @internal Exported for testing.
  */
 export function bucketKey(runtime: string, sessionKey: string, model: string, hourStart: number) {
   return JSON.stringify([runtime, sessionKey, model, hourStart]);
@@ -197,6 +198,7 @@ interface Weighted {
  * Weighting by active time is what stops a six-minute bucket from carrying the
  * same vote as a full hour. Returns `null` for an empty or zero-weight sample
  * rather than a misleading 0.
+ * @internal Exported for testing.
  */
 export function weightedPercentile(samples: readonly Weighted[], p: number): number | null {
   const usable = samples.filter((s) => s.weight > 0 && Number.isFinite(s.value));
@@ -215,14 +217,14 @@ export function weightedPercentile(samples: readonly Weighted[], p: number): num
 }
 
 /** A mean with its spread. */
-export interface Rate {
+interface Rate {
   readonly mean: number;
   readonly p50: number | null;
   readonly p95: number | null;
 }
 
 /** A dollar rate, with the hours it was actually computed over. */
-export interface DollarRate extends Rate {
+interface DollarRate extends Rate {
   /**
    * Hours whose model had a published price. Always compare this to
    * `activeHours`: when it is smaller, the dollar rate describes a subset of the

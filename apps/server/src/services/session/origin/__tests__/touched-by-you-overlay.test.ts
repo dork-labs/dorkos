@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Session } from '@dorkos/shared/types';
 import { applySessionOriginOverlays } from '../session-origin-overlays.js';
-import type { SessionTouch } from '../session-touch-store.js';
+import type { SessionTouch } from '../../../conversations/chat-origin/session-touch-store.js';
 
 const TRANSCRIPT = '2026-10-08T08:00:00.000Z';
 const OPENED = '2026-10-08T09:00:00.000Z';

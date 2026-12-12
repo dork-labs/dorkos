@@ -45,7 +45,7 @@ function architecture(arch: string, variant = ''): [string, string] {
 }
 
 /** Match Docker CLI v29.9.2's vendored containerd Parse and Moby formatPlatform wire value. */
-export function dockerPlatform(value: string, host?: { os: string; arch: string }): string {
+function dockerPlatform(value: string, host?: { os: string; arch: string }): string {
   const parts = value.split('/');
   const os = /^([A-Za-z0-9_-]+)(?:\(([A-Za-z0-9_.%-]*)((?:\+[A-Za-z0-9_.%-]+)*)\))?$/u.exec(
     parts[0] ?? ''

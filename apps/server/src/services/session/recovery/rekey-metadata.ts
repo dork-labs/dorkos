@@ -1,30 +1,29 @@
-/** Canonical settings/native rekey with atomic recovery identity preservation. */
+/**
+ * Canonical settings/native rekey with atomic recovery identity preservation.
+ *
+ * A required rekey checks and moves the computer's own rows here, and reports
+ * one `chat_rekeyed` record inside the same transaction; the space side checks
+ * and moves its own rows (spec `computer-side-starts-alone` §5.5, step C13).
+ */
 import {
   chatLinks,
   eq,
   inArray,
-  or,
   sessionBirthAllocations,
   sessionDraftSources,
   sessionMetadata,
   sessionNativeBindings,
   sessionContext,
   sessionEvents,
-  sessionStartedBy,
   sessionLimits,
-  sessionTouches,
-  pulseRuns,
-  heartbeatBeats,
   roomSessions,
   roomSessionRetirements,
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
 import { RequiredSessionIdentityError } from '../../../lib/replay/required-session-identity-error.js';
-import { SessionStartedByStore } from '../origin/session-started-by-store.js';
-import { SessionTouchStore } from '../origin/session-touch-store.js';
 import { SessionLimitStore } from '../fleet/session-limit-store.js';
-import { moveScheduledChats } from '../origin/rekey-moves.js';
+import { chatRekeySettled, reportRequiredChatRekey } from '../origin/rekey-moves.js';
 import { RequiredRoomLaunchStore } from '../../rooms/reseat/required-launch-store.js';
 import { mergedSessionRow } from '../../core/runtime-seam/session-metadata-columns.js';
 type Metadata = typeof sessionMetadata.$inferSelect;
@@ -198,15 +197,20 @@ function writeSessionRekey(
   });
 }
 
-/** One required owner; unknown storage responsibility never means optional loss. */
+/**
+ * One required owner; unknown storage responsibility never means optional loss.
+ * The space side's moves join this transaction, and the space hears them only
+ * once it commits.
+ */
 export function rekeyRequiredSessionIdentity(
   db: Db,
   from: string,
   to: string,
   liveOwner?: () => boolean
 ): boolean {
+  const settled = chatRekeySettled();
   try {
-    return db.transaction(
+    const rekeyed = db.transaction(
       (tx) => {
         const requirements = new RequiredRoomLaunchStore(tx);
         const required = requirements.forSession(from);
@@ -254,26 +258,6 @@ export function rekeyRequiredSessionIdentity(
         const ownedAlias =
           requiredTarget?.id === required.id && required.destinationSessionId === to;
         if (
-          tx
-            .select()
-            .from(roomSessionRetirements)
-            .where(eq(roomSessionRetirements.retiredSessionId, to))
-            .get()
-        ) {
-          throw new Error('Recovery destination is a retired room identity.');
-        }
-        const bindings = tx.select().from(roomSessions).where(eq(roomSessions.sessionId, to)).all();
-        if (
-          bindings.some(
-            (binding) =>
-              !ownedAlias ||
-              binding.roomId !== required.roomId ||
-              binding.authorId !== required.authorId
-          )
-        ) {
-          throw new Error('Recovery destination belongs to an independent room binding.');
-        }
-        if (
           !ownedAlias &&
           (destination ||
             tx
@@ -282,31 +266,25 @@ export function rekeyRequiredSessionIdentity(
               .where(eq(sessionNativeBindings.sessionId, to))
               .get() ||
             tx.select().from(sessionEvents).where(eq(sessionEvents.sessionId, to)).get() ||
-            tx
-              .select()
-              .from(sessionStartedBy)
-              .where(
-                or(eq(sessionStartedBy.sessionId, to), eq(sessionStartedBy.startedBySessionId, to))
-              )
-              .get() ||
             tx.select().from(sessionContext).where(eq(sessionContext.sessionId, to)).get() ||
-            tx.select().from(sessionLimits).where(eq(sessionLimits.sessionId, to)).get() ||
-            tx.select().from(sessionTouches).where(eq(sessionTouches.sessionId, to)).get() ||
-            tx.select().from(pulseRuns).where(eq(pulseRuns.sessionId, to)).get() ||
-            tx.select().from(heartbeatBeats).where(eq(heartbeatBeats.turnSessionId, to)).get())
+            tx.select().from(sessionLimits).where(eq(sessionLimits.sessionId, to)).get())
         )
           throw new Error('Recovery destination is independently occupied.');
+        // The space side checks and moves its own rows, deciding the alias from its own
+        // data, inside this transaction; a refusal throws and rolls everything back. It
+        // reads the launch requirement before the metadata move re-keys it.
+        reportRequiredChatRekey(from, to, required.runtime);
         rekeySessionMetadata(tx, from, to, source, destination);
-        new SessionStartedByStore(db).moveWithin(tx, from, to);
-        new SessionTouchStore(db).moveWithin(tx, from, to);
         new SessionLimitStore(db).rekeyWithin(tx, from, to);
         moveSessionContextWithin(tx, from, to);
-        moveScheduledChats(tx, from, to);
         return true;
       },
       { behavior: 'immediate' }
     );
+    settled?.committed();
+    return rekeyed;
   } catch (error) {
+    settled?.abandoned();
     if (error instanceof RequiredSessionIdentityError) throw error;
     throw new RequiredSessionIdentityError(error);
   }

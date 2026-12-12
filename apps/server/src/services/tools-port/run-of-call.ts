@@ -17,6 +17,15 @@
  *   run's call is refused: it has no registered background work in C10);
  * - somebody asked that run to stop or pause.
  *
+ * An in-process call (Claude Code's in-session server, C11-2b) has no
+ * binding: its run is the one the chat's turn is running now, which startup
+ * read off the session layer at the call and handed in as the caller's. It is
+ * refused, the same way, when the context names another agent, chat or run
+ * than the caller's, names background work, or when the chat's live run in the
+ * record is not that run, records another agent (no agent recorded is an
+ * unknown one, as on the loopback), is still starting, or was asked to stop or
+ * pause.
+ *
  * Every refusal is the one `not_your_run` code, so a refusal says nothing
  * about another run (M4). The plain-words reason beside it is for the log
  * line only and never reaches the caller: answering it would tell the caller
@@ -26,7 +35,7 @@
  */
 import type { ToolsPortContext } from '@dorkos/shared/tools-port';
 import type { RunRuleView } from '../runs/run-types.js';
-import type { LoopbackCaller, RunReads } from './types.js';
+import type { InProcessCaller, RunReads, ToolsPortCaller } from './types.js';
 
 /** The run a call belongs to, or why it belongs to none. */
 export type RunOfCall = { readonly run: RunRuleView } | { readonly refused: string };
@@ -41,8 +50,9 @@ export type RunOfCall = { readonly run: RunRuleView } | { readonly refused: stri
 export function runOfCall(
   reads: RunReads,
   ctx: ToolsPortContext,
-  caller: LoopbackCaller
+  caller: ToolsPortCaller
 ): RunOfCall {
+  if (caller.transport === 'in-process') return runOfInProcessCall(reads, ctx, caller);
   const claims = caller.principal.claims;
   if (claims.kind !== 'runtime') return { refused: 'not a runtime caller' };
   if (ctx.agentId !== claims.agentId || ctx.sessionId !== claims.canonicalSessionId) {
@@ -59,6 +69,33 @@ export function runOfCall(
   const live = reads.liveRunOf(run.sessionId);
   if (live?.id !== run.id || run.status === 'starting' || live.status === 'starting') {
     return { refused: 'a run that is not live' };
+  }
+  if ((live.endingDetail.stopRequests ?? []).length > 0) {
+    return { refused: 'a run asked to stop or pause' };
+  }
+  return { run: live };
+}
+
+/** The run rule for an in-process call: its run is the one its chat's turn is running now. */
+function runOfInProcessCall(
+  reads: RunReads,
+  ctx: ToolsPortContext,
+  caller: InProcessCaller
+): RunOfCall {
+  // Startup builds the context and the caller from the same read, so these
+  // three checks are consistency checks, not proof: what proves the call is the
+  // run record's answer below.
+  if (ctx.agentId !== caller.agentId || ctx.sessionId !== caller.sessionId) {
+    return { refused: 'another agent or chat than the caller' };
+  }
+  if (ctx.backgroundWorkId !== undefined) return { refused: 'background work' };
+  if (ctx.runId !== caller.runId) return { refused: 'another run' };
+  const live = reads.liveRunOf(caller.sessionId);
+  if (live?.id !== caller.runId || live.status === 'starting') {
+    return { refused: 'a run that is not live' };
+  }
+  if (live.agentId !== null && live.agentId !== caller.agentId) {
+    return { refused: 'another agent’s run' };
   }
   if ((live.endingDetail.stopRequests ?? []).length > 0) {
     return { refused: 'a run asked to stop or pause' };
