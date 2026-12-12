@@ -43,6 +43,7 @@ import { knownChatCwd } from '../../services/core/runtime-seam/live-runtime-cwd.
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
 import { ulid } from 'ulidx';
 import { countBackgroundCallsInto, turnLevelAtEnd } from '../agent-tool-reach/background-calls.js';
+import { chatTurnRunOf } from '../../services/session/turn-port/live-runs.js';
 import {
   createBackgroundCalls,
   setBackgroundCalls,
@@ -228,6 +229,11 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     epoch: ulid(),
     // The level and marks a run's turn ended at, frozen for its background work (C11-3).
     turnLevelAtEnd,
+    // The run a chat's ended-run marker names: where a stop after the turn lands (C11-3).
+    endedRunOf: (chatKey) => {
+      const marker = chatTurnRunOf(chatKey);
+      return marker?.ended ? marker.runId : undefined;
+    },
     extensionStarts: localExtensionSource(db),
     takeSeed: (sessionId, runId) => chatLinks.takeSeed(sessionId, runId),
     returnSeed: (sessionId, runId, seed) => chatLinks.returnSeed(sessionId, runId, seed),

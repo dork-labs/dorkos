@@ -109,6 +109,17 @@ describe('a stop asked after the run ended', () => {
     expect(codeOf(await call(HELPER))).toBe('not_your_run');
   });
 
+  it('lands on the run the chat’s marker names, not a later run that ended without a turn here', async () => {
+    const runId = runningRun(world);
+    await turn(runId, { helpers: [HELPER] });
+    endRun(world, runId);
+    // Ended in the record, never held here: the marker still names the first run.
+    endRun(world, runningRun(world));
+    recordStopRequest(CHAT, { via: 'stop' });
+    expect(world.store.get(runId)!.endingDetail.afterEndStops).toHaveLength(1);
+    expect(codeOf(await call(HELPER))).toBe('not_your_run');
+  });
+
   it('writes nothing on a run that left no background work', async () => {
     const runId = runningRun(world);
     await turn(runId);

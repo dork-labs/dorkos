@@ -136,11 +136,11 @@ async function runOfInProcessCall(
   if (caller.runId === undefined) return { refused: 'no run in this process' };
   if (ctx.runId !== caller.runId) return { refused: 'another run' };
   // Every call, the main thread's and a helper's: a chat that ended takes no more (C11-3).
-  if (reads.background?.chatEnded(caller.sessionId, caller.runId)) {
-    return { refused: 'the run’s chat ended' };
-  }
   if (caller.backgroundWorkId !== undefined) {
     if (!reads.background) return { refused: 'background work' };
+    if (reads.background.chatEnded(caller.sessionId, caller.runId)) {
+      return { refused: 'the run’s chat ended' };
+    }
     const named = { runId: caller.runId, backgroundWorkId: caller.backgroundWorkId };
     return runOfBackgroundCall(reads, reads.background, caller, named, now);
   }
@@ -148,6 +148,7 @@ async function runOfInProcessCall(
   if (live?.id !== caller.runId || live.status === 'starting') {
     return { refused: 'a run that is not live' };
   }
+  if (chatEnded(reads, caller.sessionId, live)) return { refused: 'the run’s chat ended' };
   if (live.agentId !== null && live.agentId !== caller.agentId) {
     return { refused: 'another agent’s run' };
   }
@@ -158,8 +159,9 @@ async function runOfInProcessCall(
 }
 
 /**
- * Whether a loopback call's run has lost its chat (C11-3). With no reads wired
- * a run created in a seat cannot be checked, so it is refused.
+ * Whether a call's run has lost its chat (C11-3), on either transport. With no
+ * background reads wired, a run created in a seat cannot be checked, so it is
+ * refused; a run with no seat has none to lose.
  */
 function chatEnded(reads: RunReads, chatId: string, run: RunRuleView): boolean {
   if (!reads.background) return run.seat !== null;
@@ -201,6 +203,10 @@ async function runOfBackgroundCall(
     // An older run's helper stays refused for good once a newer run starts (ruling B).
     const owners = background.runsRegistering(caller.sessionId, named.backgroundWorkId);
     if (owners.some((owner) => owner !== live.id)) return { refused: 'an older run’s helper' };
+    // And one no run registered (a fork, a workflow agent): the run it first called under keeps it.
+    if (background.firstRunOf(caller.sessionId, named.backgroundWorkId, live.id) !== live.id) {
+      return { refused: 'an older run’s helper' };
+    }
     const why = liveRunRefusal(live);
     return why !== undefined
       ? { refused: why }
@@ -211,21 +217,36 @@ async function runOfBackgroundCall(
     return { refused: 'a helper the run never registered' };
   }
   if (live) return { refused: 'a newer run is live' };
-  if (!ENDED_STATUSES.has(run.status) || run.endedAt === null) {
-    return { refused: 'a run that is not live' };
-  }
-  if (now > Date.parse(run.endedAt) + SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS) {
-    return { refused: 'past the deadline after its run ended' };
-  }
-  const { stopRequests = [], afterEndStops = [] } = run.endingDetail;
-  if (stopRequests.length > 0 || afterEndStops.length > 0) {
-    return { refused: 'a run asked to stop or pause' };
-  }
-  if (background.agentPaused(caller.agentId)) return { refused: 'a paused agent' };
+  const before = endedRunRefusal(background, run, caller.agentId, now);
+  if (before !== undefined) return { refused: before };
   const frozen = background.frozenLevel(run.id);
   if (!frozen) return { refused: 'a run with no frozen level' };
   if (!(await background.agentLevelAdmits(caller.agentId, frozen.level))) {
     return { refused: 'an agent whose level was lowered' };
   }
+  // Read again after the wait: a stop, a pause or a newer run may have landed meanwhile.
+  const again = background.runOfChat(caller.sessionId, run.id);
+  if (!again || reads.liveRunOf(caller.sessionId)) return { refused: 'a newer run is live' };
+  const after = endedRunRefusal(background, again, caller.agentId, now);
+  if (after !== undefined) return { refused: after };
+  // Nothing runs that cannot be recorded and counted (C11-3, metering).
+  if (!background.recordable(run.id)) return { refused: 'a call that could not be recorded' };
   return { run, endedRunWork: { backgroundWorkId: named.backgroundWorkId, frozen } };
+}
+
+/** Why an ended run's helper may not call now, read from the run as just read; none when it may. */
+function endedRunRefusal(
+  background: BackgroundCalls,
+  run: RunRuleView,
+  agentId: string,
+  now: number
+): string | undefined {
+  if (!ENDED_STATUSES.has(run.status) || run.endedAt === null) return 'a run that is not live';
+  if (now > Date.parse(run.endedAt) + SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS) {
+    return 'past the deadline after its run ended';
+  }
+  const { stopRequests = [], afterEndStops = [] } = run.endingDetail;
+  if (stopRequests.length > 0 || afterEndStops.length > 0) return 'a run asked to stop or pause';
+  if (background.agentPaused(agentId)) return 'a paused agent';
+  return undefined;
 }

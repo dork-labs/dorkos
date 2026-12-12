@@ -31,6 +31,7 @@ import { installRunRecord, type RunStore } from '../../../services/runs/index.js
 import { CLAUDE_CODE_CAPABILITIES } from '../../../services/runtimes/claude-code/runtime-constants.js';
 import { helperCallMatcher } from '../../../services/runtimes/claude-code/mcp-tools/helper-calls.js';
 import { withRunTurn } from '../../../services/session/message-dispatcher/turn-deps.js';
+import { chatTurnRunOf } from '../../../services/session/turn-port/live-runs.js';
 import type { TriggerTurnDeps } from '../../../services/session/trigger-turn.js';
 import { createBackgroundCalls, setBackgroundCalls } from '../background-call-reads.js';
 import { countBackgroundCallsInto } from '../background-calls.js';
@@ -64,6 +65,8 @@ export interface World {
   paused: boolean;
   /** The agent's level now. */
   agentLevel: TurnPermissionLevel;
+  /** Runs while the run rule waits on the agent's level now, to land something in that wait. */
+  duringLevelRead?: () => void;
   /** The live session object, as the runtime keeps it. */
   session: { sdkSessionId: string; eventQueue: StreamEvent[]; cwd: string; permissionMode: string };
 }
@@ -85,6 +88,11 @@ export function makeWorld(): World {
     epoch: EPOCH,
     ownerHolds: () => true,
     turnLevelAtEnd: () => world.frozen,
+    // As boot wires it: the run the chat's ended-run marker names.
+    endedRunOf: (chatKey) => {
+      const marker = chatTurnRunOf(chatKey);
+      return marker?.ended ? marker.runId : undefined;
+    },
   });
   const log = new AuditLog(db);
   initAuditTrail({
@@ -98,7 +106,10 @@ export function makeWorld(): World {
       db,
       homeOf: () => HOME,
       paused: () => world.paused,
-      levelOf: async () => world.agentLevel,
+      levelOf: async () => {
+        world.duringLevelRead?.();
+        return world.agentLevel;
+      },
     })
   );
   return world;

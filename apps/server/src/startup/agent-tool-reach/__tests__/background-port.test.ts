@@ -7,7 +7,7 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chatLinks, eq, turnRuns } from '@dorkos/db';
+import { chatLinks, eq, runTurnLevels, turnRuns } from '@dorkos/db';
 import { runReference } from '@dorkos/shared/turn-port';
 import { SESSIONS } from '../../../config/constants.js';
 import { logger } from '../../../lib/logger.js';
@@ -170,6 +170,24 @@ describe('D7: refused, nothing runs, the refusal logged', () => {
     expect(world.audit.some((event) => event.action === BACKGROUND_TOOL_ACTION)).toBe(false);
   });
 
+  // Landed while the rule waits on the agent's level now: read again before anything runs.
+  it.each<[string, (runId: string) => void, string]>([
+    ['a stop', () => void recordStopRequest(CHAT, { via: 'stop' }), 'a run asked to stop or pause'],
+    [
+      'the frozen row gone, so the call could not be counted',
+      (runId) => void world.db.delete(runTurnLevels).where(eq(runTurnLevels.runId, runId)).run(),
+      'a call that could not be recorded',
+    ],
+    ['the audit trail gone', () => resetAuditTrail(), 'a call that could not be recorded'],
+  ])('%s, landing during the level read', async (_case, land, why) => {
+    const runId = await endedRunWithHelper();
+    world.duringLevelRead = () => land(runId);
+    const warn = vi.spyOn(logger, 'warn');
+    expect(codeOf(await call(HELPER))).toBe('not_your_run');
+    expect(refusalsIn(warn)).toEqual([why]);
+    expect(world.ran).toEqual([]);
+  });
+
   it('a run with no registered background work: its helper-less end leaves nothing to call from', async () => {
     const runId = runningRun(world);
     await turn(runId);
@@ -236,6 +254,19 @@ describe('a helper of the chat’s live run, registered or not (Security S4 a)',
     expect(during).toBe('not_your_run');
     expect(refusalsIn(warn)).toEqual([why]);
     expect(world.ran).toEqual([]);
+  });
+
+  it('an unregistered helper first seen under one run is refused during the next', async () => {
+    const first = runningRun(world);
+    const answers: (string | undefined)[] = [];
+    await turn(first, { during: async () => void answers.push(codeOf(await call(HELPER))) });
+    endRun(world, first);
+    const next = runningRun(world);
+    const warn = vi.spyOn(logger, 'warn');
+    await turn(next, { during: async () => void answers.push(codeOf(await call(HELPER))) });
+    expect(answers).toEqual([undefined, 'not_your_run']);
+    expect(refusalsIn(warn)).toEqual(['an older run’s helper']);
+    expect(world.ran).toHaveLength(1);
   });
 
   it('is decided per call from the live run: a stop written mid-turn refuses the next one', async () => {

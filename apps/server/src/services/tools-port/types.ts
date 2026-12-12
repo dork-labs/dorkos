@@ -213,12 +213,30 @@ export interface BackgroundCalls {
    */
   runsRegistering(chatId: string, backgroundWorkId: string): readonly string[];
   /**
+   * The run a helper of the chat was first seen calling under, recording
+   * `runId` when it was never seen: a later run never inherits a helper no run
+   * registered.
+   *
+   * @param chatId - The chat, by any id it answers to.
+   * @param backgroundWorkId - The helper's id.
+   * @param runId - The run the call is decided as now.
+   */
+  firstRunOf(chatId: string, backgroundWorkId: string, runId: string): string;
+  /**
    * The level and marks the run's turn ended at, with any marks its background
    * work picked up since; `undefined` when none was frozen.
    *
    * @param runId - The run.
    */
   frozenLevel(runId: string): FrozenTurnLevel | undefined;
+  /**
+   * Whether a call from the run's background work can be recorded and counted
+   * now: the audit trail is up and the run has its frozen row. Asked before the
+   * tool runs, so no background call runs unaudited.
+   *
+   * @param runId - The run.
+   */
+  recordable(runId: string): boolean;
   /**
    * Whether the agent is paused now.
    *

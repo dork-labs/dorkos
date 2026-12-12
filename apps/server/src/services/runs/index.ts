@@ -38,7 +38,7 @@ import { logger } from '../../lib/logger.js';
 import { linkingFactsSink } from './run-bindings.js';
 import { createTurnUsageStore } from './turn-usage/turn-usage-store.js';
 import { freezingAtEnd } from './turn-levels/run-turn-levels.js';
-import { writeAfterEndStop } from './turn-levels/after-end-stops.js';
+import { afterEndStopWriter } from './turn-levels/after-end-stops.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import type { RunBootOptions } from './run-types.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
@@ -421,7 +421,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     line,
     usage: createTurnUsageStore(db, store),
     wakes,
-    afterEndStop: (chatKey, request) => writeAfterEndStop(db, store, chatKey, request),
+    afterEndStop: afterEndStopWriter(db, store, opts.endedRunOf),
     rebuildRoomSlots: () => {
       const slotted = seat();
       if (!slotted) return;

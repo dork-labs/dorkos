@@ -21,6 +21,7 @@ import { isNoLooserThan, levelOfMode } from '@dorkos/shared/permission-semantics
 import { logger } from '../../lib/logger.js';
 import { marksOf } from '../../services/core/turn-power/turn-levels.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
+import { auditTrail } from '../../services/record/audit/audit-trail.js';
 import { createRunBackgroundWork } from '../../services/runs/run-background-work.js';
 import { getRunRecord, type RunStore } from '../../services/runs/index.js';
 import { createRunTurnLevels } from '../../services/runs/turn-levels/run-turn-levels.js';
@@ -29,6 +30,7 @@ import { resolveAgentLaunchLevel } from '../../services/session/resolution/agent
 import type { BackgroundCalls } from '../../services/tools-port/index.js';
 import { recordBackgroundToolCall, recordLiveHelperToolCall } from './background-calls.js';
 import { chatHasEnded } from './chat-ended.js';
+import { createHelperFirstRuns } from './helper-first-runs.js';
 
 /** The runtime whose in-process calls these reads answer: only Claude Code's reach here. */
 const IN_PROCESS_RUNTIME = 'claude-code';
@@ -71,8 +73,10 @@ export function createBackgroundCalls(deps: BackgroundCallsDeps): BackgroundCall
       const declared = capabilities.permissionModes;
       return levelOfMode(declared, mode ?? declared.default);
     });
+  const firstRunOf = createHelperFirstRuns();
   return {
     runOfChat: (chatId, runId) => storeNow().getForChat(runId, chatId),
+    firstRunOf,
     registered: (runId, backgroundWorkId) =>
       createRunBackgroundWork(db, storeNow()).registered(runId, backgroundWorkId) !== undefined,
     runsRegistering: (chatId, backgroundWorkId) => {
@@ -85,6 +89,9 @@ export function createBackgroundCalls(deps: BackgroundCallsDeps): BackgroundCall
         .map((row) => row.runId)
         .filter((runId) => store.getForChat(runId, chatId) !== undefined);
     },
+    recordable: (runId) =>
+      auditTrail()?.accounts !== undefined &&
+      createRunTurnLevels(db, storeNow()).of(runId) !== undefined,
     frozenLevel: (runId) => {
       const row = createRunTurnLevels(db, storeNow()).of(runId);
       return row ? { level: row.level, marks: row.marks } : undefined;

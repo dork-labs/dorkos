@@ -298,6 +298,13 @@ export interface RunBootOptions {
    * that run's background work is refused.
    */
   turnLevelAtEnd?: (run: TurnRun) => FrozenTurnLevel | undefined;
+  /**
+   * The run whose ended-run marker the chat's entry holds in this process
+   * (C11-3): the run its helpers' calls name. A stop or pause asked after the
+   * turn ended is written onto it. Absent, or answering `undefined`, writes
+   * none: with no marker no helper call is taken anyway.
+   */
+  endedRunOf?: (chatKey: string) => string | undefined;
 }
 
 /** Options for {@link RunStore}. */
