@@ -7,14 +7,17 @@ name: daily-release
 # failure:
 #   cut        no release in flight: pick P (the newest main commit of the last
 #              48 h whose full browser run on main is green and that
-#              scripts/release-gate.sh ships: on main, not reverted, every
-#              required check green in the merge queue), compute the version
+#              scripts/release-gate.sh can cut: on main, not reverted, every
+#              required check green in the merge queue, Security's checks;
+#              QA's GO comes after the cut), compute the version
 #              with scripts/release/release-commit.ts, check the fallback
 #              Chromium at P (DOR-3876), write the release commit, only then
 #              cut release/vX.Y.Z at P, and open the release PR
 #              (scripts/release/daily-release-cut.sh). A cut that stopped
 #              after the branch resumes (a rollback's as ROLLBACK): the gate must still ship P;
-#   tag        release PR merged: tag the tip and start the native artifact;
+#   tag        release PR merged and the whole gate (QA's GO included) says
+#              SHIP for P and the tip it checked: tag that tip and start the
+#              native artifact;
 #   publish    artifact green, not on npm: dispatch release-publish.yml;
 #   surfaces   on npm, desktop-release.yml or publish-docker.yml has no run
 #              for the tag: the draft GitHub release from the tag's changelog
@@ -108,7 +111,7 @@ on:
         description: 'cut only: the version, X.Y.Z, above npm latest and the highest tag; empty picks it'
         type: string
       p:
-        description: 'cut only: the commit to release, 40 hex; it must SHIP in release-gate.sh. Empty picks it'
+        description: 'cut only: the commit to release, 40 hex; release-gate.sh must let it be cut. Empty picks it'
         type: string
       confirm:
         description: 'cut only: true to allow a version that is a new major'
@@ -187,6 +190,8 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       p: ${{ steps.plan.outputs.p }}
       previous: ${{ steps.plan.outputs.previous }}
+      # The release branch tip the gate checked before TAG; the tag goes there or nowhere.
+      tip: ${{ steps.decide.outputs.tip }}
       rollback: ${{ steps.plan.outputs.rollback }}
       live: ${{ steps.plan.outputs.live }}
       day: ${{ steps.plan.outputs.day }}
@@ -233,8 +238,11 @@ jobs:
           echo "Decision: $decision"
           bash tools/scripts/daily-release.sh inputs-cut "$decision"
           [[ "$decision" == REFUSE* ]] && echo "::warning::daily-release: $decision"
-          echo "decision=$decision" >>"$GITHUB_OUTPUT"
-          echo "previous=$(jq -r .previous "$RUNNER_TEMP/facts.json")" >>"$GITHUB_OUTPUT"
+          {
+            echo "decision=$decision"
+            echo "previous=$(jq -r .previous "$RUNNER_TEMP/facts.json")"
+            echo "tip=$(jq -r '.inflight.branchSha // ""' "$RUNNER_TEMP/facts.json")"
+          } >>"$GITHUB_OUTPUT"
 
       - name: Pick the release point P
         id: pick
@@ -459,6 +467,7 @@ jobs:
       REPO: ${{ github.repository }}
       STEP: ${{ needs.plan.outputs.step }}
       VERSION: ${{ needs.plan.outputs.version }}
+      CHECKED_TIP: ${{ needs.plan.outputs.tip }}
     steps:
       # Main's tools; the tag, the release branch and main's tip are only data.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -563,6 +572,12 @@ jobs:
               tip=$(gh api "repos/$REPO/git/ref/heads/release/v$VERSION" --jq .object.sha)
               [[ "$tip" =~ ^[0-9a-f]{40}$ ]]
               if [ "$STEP" = tag ]; then
+                # Only the tip the plan's gate answered SHIP for: a pick that
+                # landed since then waits for the next run's gate (DOR-5689).
+                if [ "$tip" != "$CHECKED_TIP" ]; then
+                  echo "::warning::daily-release: release/v$VERSION moved after the gate checked it; the next run asks the gate again"
+                  exit 0
+                fi
                 # The app token, so the tag's own workflows start.
                 GH_TOKEN=$TAG_TOKEN gh api --method POST "repos/$REPO/git/refs" \
                   -f ref="refs/tags/v$VERSION" -f sha="$tip" >/dev/null

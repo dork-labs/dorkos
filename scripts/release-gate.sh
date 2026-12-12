@@ -61,7 +61,17 @@
 #      ci/security/allowed_signers, read at the head it compared, as
 #      security@dorkos (ci/security/signoff.sh). A range plus picks longer than
 #      MAX_SECURITY_MERGES (150) is refused unread: RELEASE-OK covers the range,
-#      never the picks.
+#      never the picks. However short the range, one of the two must hold: the
+#      read of every merge in it, or the RELEASE-OK.
+#   5. QA said GO on exactly this version and P (DOR-5689: 0.148.0 and 0.149.0
+#      shipped before QA had checked the commit they shipped): a line that is
+#      exactly `dorkos-qa-go v1 repo=<owner/name> version=X.Y.Z p=<P>`, give or
+#      take surrounding whitespace, in a comment from the repository's OWNER,
+#      MEMBER or COLLABORATOR association on one of the same 10 release-ok
+#      issues. It is not signed (QA holds no key), so who may post it is what
+#      limits it. P is in full: a short sha, another commit or another version
+#      is no GO. Checked last, so `REFUSE no QA GO ...` means every other rule
+#      held (the daily cut relies on that: it picks P before QA can check it).
 #
 # What it does NOT re-check, because proof.ts (job `prove`) and release-cli.ts
 # (job `prepare`) already prove it: the tip equals expected_sha, the branch was
@@ -74,7 +84,8 @@
 #   behind_by, commits[{sha, parents[], message}]}, pSubject, pr, revertPrOpen,
 #   fullRuns{workflows[], events[], runs[]}, required[], checkRuns[], suites[],
 #   requiredWorkflows{<name>: {repo, ruleset}}, queueRuns[{id, suite, workflow_id}],
-#   security{previous, base, releaseOk{issue, comment}, tooMany, merges[{sha, pr,
+#   security{previous, base, releaseOk{issue, comment, version, p},
+#   qaGo{issue, comment, version, p}, tooMany, merges[{sha, pr,
 #   head, backmerge, verdict, review, reviewWhy, conditions, checked, checkedWhy}],
 #   tip, picks[{pick, source, trailer, ...a merge's fields for the source}]}}
 #   (tip and picks are null when no tip was given.)
@@ -162,14 +173,27 @@ decide() {
       # Picks on the release branch after P (null at the cut: no tip).
       ($s.picks // []) as $pk
     | ($pk | map(select(.source == null))) as $nosource
+    # A found sign-off records the version and P it named; both must match.
+    | def names_p: type == "object" and .version == $f.version and .p == $p;
+      def semver: split(".") | map(tonumber);
+      # The QA GO: for this version and P, or, for a rollback to a commit that
+      # already shipped, the GO of the older version that shipped from this
+      # same P (facts read where the tag of that version meets main).
+      def go_ok: type == "object" and .p == $p
+        and (.version == $f.version
+             or (.shipped == $p and (.version | type) == "string"
+                 and (.version | test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))
+                 and ((.version | semver) < ($f.version | semver))));
+      .
     # A RELEASE-OK covers the merges since the previous release, never the picks.
-    | (($s.releaseOk | type) == "object") as $ok
+    | ($s.releaseOk | names_p) as $ok
     | ([if $ok then empty else ($s.merges // [])[] | select(.backmerge != true) end]
        + [$pk[] | select(.source != null and .backmerge != true)]) as $m
     | def overrides($l): if ($l | any(.pick)) then "; a RELEASE-OK never covers cherry-picks after P"
         else "; a Security RELEASE-OK for v\($f.version) at P \($p[0:12]) overrides" end;
       .
     | ($m | map(select((.pr // 0) <= 0))) as $nopr
+    | ($m | map(select((.pr // 0) > 0 and .gates != "pass"))) as $ungated
     | ($m | map(select((.pr // 0) > 0 and .verdict != "pass" and .review != "pass"))) as $unreviewed
     | ($m | map(select((.pr // 0) > 0 and .conditions != false and .checked != "pass"))) as $unchecked
     | if ($f.version // "" | test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$") | not) then refuse("bad version")
@@ -221,15 +245,23 @@ decide() {
         else
           refuse("main commit \($nopr[0].sha[0:12]) since v\($s.previous) has no merged pull request, so the Security review of it cannot be checked")
         end
+      elif ($ungated | length) > 0 then
+        refuse("no passing pr-gates at the merged head of \($ungated | prs), so it may have merged outside the merge queue\(overrides($ungated))")
       elif ($unreviewed | length) > 0 then
         refuse("Security has not reviewed \($unreviewed | prs) at the merged head (no passing security-verdict and no verified signed review)\(overrides($unreviewed))")
       elif ($unchecked | length) > 0 then
         refuse("the Security conditions on \($unchecked | prs) have no verified CHECKED marker for the merge on main\(overrides($unchecked))")
+      # 5. QA GO for exactly this version and P, last of all.
+      elif ($s.qaGo | go_ok | not) then
+        refuse("no QA GO for v\($f.version) at P \($p); QA must post it for this exact version and full P on a release-ok issue")
       else "SHIP"
       end' "$f") || err "could not decide"
   echo "$decision"
-  # For the release record: say when Security's override stood in for rule 4.
+  # For the release record: which comments carried the sign-offs.
   [ "$decision" = SHIP ] || return 0
+  jq -r '.version as $v | .security.qaGo | if .version == $v then "release-gate: QA'"'"'s GO (issue #\(.issue), \(.comment)) names this version and P"
+    else "release-gate: QA'"'"'s GO for v\(.version) (issue #\(.issue), \(.comment)) stands for this rollback: v\(.version) shipped from this same P" end' \
+    "$f" >&2 2>/dev/null || true
   jq -r 'select((.security.releaseOk | type) == "object") | .security.releaseOk
     | "release-gate: Security'"'"'s RELEASE-OK (issue #\(.issue), \(.comment)) stood in for the per-merge Security checks since the previous release (never for cherry-picks after P)"' \
     "$f" >&2 2>/dev/null || true
@@ -253,7 +285,7 @@ paged() {
 # prints one merge's rule-4 facts (a line of JSON) for the merged PR whose
 # squash on main is <squash sha>. A failed read is named through `mark`, exit 1.
 merge_facts() {
-  local sha=$1 n=$2 w=$3 into=$4 raw mpr mhead verdict conditions review reviewWhy checked checkedWhy
+  local sha=$1 n=$2 w=$3 into=$4 raw mpr mhead verdict conditions review reviewWhy checked checkedWhy gates
   # The merged PR whose squash this is; by its subject's (#N) only when GitHub
   # names no PR with this merge commit. A pick's source must be a squash into
   # main itself (base main, no subject fallback).
@@ -279,6 +311,21 @@ merge_facts() {
   fi
   mhead=$(jq -r .head <<<"$raw")
   [[ "$mhead" =~ ^[0-9a-f]{40}$ ]] || { mark "Security: #$mpr head"; return 1; }
+  # pr-gates at the merged head, read rather than assumed (DOR-5689): a
+  # required check proves nothing for an admin or hand merge, which skips the
+  # queue. Every GitHub Actions check suite that ran it there must have passed
+  # on its latest attempt, and at least one did run it.
+  if ! "$GH" api --hostname github.com --paginate \
+    "repos/$REPO/commits/$mhead/check-runs?check_name=pr-gates&app_id=$ACTIONS_APP_ID&filter=all&per_page=100" \
+    --jq '.check_runs[] | {id, status, conclusion, suite: .check_suite.id} | tojson' >"$w/pr-gates" ||
+    ! gates=$(jq -rs 'group_by(.suite) | map(sort_by(.id) | last)
+      | if length == 0 then "none"
+        elif all(.[]; .conclusion == "success") then "pass"
+        else map(select(.conclusion != "success") | .conclusion // .status // "pending") | first end' \
+      "$w/pr-gates" 2>/dev/null); then
+    mark "Security: #$mpr pr-gates"
+    return 1
+  fi
   # Every status ever posted on the merged head and on the squash (the list,
   # not the combined status, so an older entry still counts).
   if ! "$GH" api --hostname github.com --paginate "repos/$REPO/commits/$mhead/statuses?per_page=100" \
@@ -311,16 +358,49 @@ merge_facts() {
   fi
   jq -c -n --arg sha "$sha" --argjson pr "$mpr" --arg head "$mhead" --arg verdict "$verdict" \
     --arg review "$review" --arg reviewWhy "$reviewWhy" --argjson conditions "$conditions" \
-    --argjson checked "$checked" --arg checkedWhy "$checkedWhy" \
-    '{sha: $sha, pr: $pr, head: $head, backmerge: false, verdict: $verdict, review: $review,
+    --argjson checked "$checked" --arg checkedWhy "$checkedWhy" --arg gates "$gates" \
+    '{sha: $sha, pr: $pr, head: $head, backmerge: false, gates: $gates, verdict: $verdict, review: $review,
       reviewWhy: $reviewWhy, conditions: $conditions, checked: $checked, checkedWhy: $checkedWhy}'
 }
 
-# security_facts <version> <P> <main head sha> <workdir> [<tip>]: rule 4's
+# QA's GO (rule 5): a comment from the repository's OWNER, MEMBER or
+# COLLABORATOR association with a line that is exactly
+# `dorkos-qa-go v1 repo=$repo version=X.Y.Z p=$p`, give or take surrounding
+# whitespace. Over one issue's comments, one JSON object per line; prints one
+# "<version> comment <id>" per such line, oldest comment first.
+# shellcheck disable=SC2016 # $repo, $p and $c are jq variables, not shell ones.
+QA_GO_JQ='[ .[] | select(type == "object" and (.body | type) == "string" and (.body | length) <= 16384
+      and (.author_association as $a | ["OWNER", "MEMBER", "COLLABORATOR"] | any(. == $a))) as $c
+    | $c.body | gsub("\r"; "") | split("\n")[] | sub("^\\s+"; "") | sub("\\s+$"; "")
+    | capture("^dorkos-qa-go v1 repo=(?<r>[^ ]+) version=(?<v>(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)) p=(?<p>[^ ]+)$")
+    | select(.r == $repo and .p == $p) | {v, c: $c} ]
+  | sort_by(.c.created_at // "", .c.id // 0) | .[] | "\(.v) comment \(.c.id // "?")"'
+
+# shipped_from <X.Y.Z>: where release vX.Y.Z's tag meets main (its P), or
+# nothing when there is no such tag. Exit 1 when a read fails.
+shipped_from() {
+  local v=$1 raw type sha
+  [[ "$v" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 1
+  raw=$("$GH" api --hostname github.com "repos/$REPO/git/matching-refs/tags/v$v" \
+    --jq ".[] | select(.ref == \"refs/tags/v$v\") | \"\(.object.type) \(.object.sha)\"") || return 1
+  [ -n "$raw" ] || return 0
+  read -r type sha <<<"$raw" || return 1
+  if [ "$type" = tag ]; then
+    raw=$("$GH" api --hostname github.com "repos/$REPO/git/tags/$sha" --jq '"\(.object.type) \(.object.sha)"') || return 1
+    read -r type sha <<<"$raw" || return 1
+  fi
+  [ "$type" = commit ] && [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || return 1
+  raw=$("$GH" api --hostname github.com "repos/$REPO/compare/main...$sha" --jq .merge_base_commit.sha) || return 1
+  [[ "$raw" =~ ^[0-9a-f]{40}$ ]] || return 1
+  echo "$raw"
+}
+
+# security_facts <version> <P> <main head sha> <workdir> [<tip>]: rules 4 and 5's
 # facts, as SEC (JSON). A failed read is named through `mark` and leaves SEC null.
 security_facts() {
   local version=$1 p=$2 hsha=$3 w=$4 tip=${5:-} raw n issue why rc prev base type sha merges line
-  local picks src list ok=null
+  local picks src list ok=null go=null found shipped v
+  : >"$w/qa-go-other"
   SEC=null
   # Main's signers, at the head it compared, never a checkout's.
   if ! "$GH" api --hostname github.com "repos/$REPO/contents/ci/security/allowed_signers?ref=$hsha" \
@@ -331,27 +411,65 @@ security_facts() {
 
   # RELEASE-OK for exactly this version and P, on one of the 10 newest issues
   # labelled release-ok: then the range since the previous release is not
-  # read. It never covers the picks after P, which are read either way.
+  # read. It never covers the picks after P, which are read either way. QA's
+  # GO for exactly this version and P, on the same issues (rule 5).
   if ! raw=$("$GH" api --hostname github.com "repos/$REPO/issues?labels=release-ok&state=all&sort=created&direction=desc&per_page=10" \
     --jq '.[].number') || { [ -n "$raw" ] && grep -qvE '^[0-9]+$' <<<"$raw"; }; then
-    mark 'Security RELEASE-OK'
+    mark 'release-ok issues (Security RELEASE-OK, QA GO)'
     return
   fi
   for issue in $raw; do
     if ! "$GH" api --hostname github.com --paginate "repos/$REPO/issues/$issue/comments?per_page=100" \
       --jq '.[] | {id, created_at, author_association, body} | tojson' >"$w/release-ok"; then
-      mark 'Security RELEASE-OK'
+      mark 'release-ok issues (Security RELEASE-OK, QA GO)'
       return
     fi
-    why=$(signed_comment "$w/release-ok" "dorkos-security-release-ok v1 repo=$REPO version=$version p=$p" \
-      dorkos-security-release-ok "$w/allowed_signers" "$w")
-    rc=$?
-    if [ "$rc" -eq 0 ]; then
-      ok=$(jq -cn --argjson issue "$issue" --arg comment "$why" '{issue: $issue, comment: $comment}')
-      break
+    if [ "$ok" = null ]; then
+      why=$(signed_comment "$w/release-ok" "dorkos-security-release-ok v1 repo=$REPO version=$version p=$p" \
+        dorkos-security-release-ok "$w/allowed_signers" "$w")
+      rc=$?
+      if [ "$rc" -eq 0 ]; then
+        ok=$(jq -cn --argjson issue "$issue" --arg comment "$why" --arg version "$version" --arg p "$p" \
+          '{issue: $issue, comment: $comment, version: $version, p: $p}')
+      elif [ "$rc" -ne 1 ]; then
+        mark 'Security RELEASE-OK'
+        return
+      fi
     fi
-    [ "$rc" -eq 1 ] || { mark 'Security RELEASE-OK'; return; }
+    if [ "$go" = null ]; then
+      if ! found=$(jq -rs --arg repo "$REPO" --arg p "$p" "$QA_GO_JQ" "$w/release-ok" 2>/dev/null); then
+        mark 'QA GO'
+        return
+      fi
+      why=$(awk -v v="$version" '$1 == v { l = $2 " " $3 } END { if (l != "") print l }' <<<"$found")
+      [ -z "$why" ] || go=$(jq -cn --argjson issue "$issue" --arg comment "$why" --arg version "$version" --arg p "$p" \
+        '{issue: $issue, comment: $comment, version: $version, p: $p}')
+      # A GO naming P with another version: a rollback may reuse it (below).
+      awk -v v="$version" -v i="$issue" 'NF == 3 && $1 != v { print i, $0 }' <<<"$found" >>"$w/qa-go-other"
+    fi
+    [ "$ok" = null ] || [ "$go" = null ] || break
   done
+  # A rollback to a commit that already shipped (DOR-5689): QA already checked
+  # P when an older version shipped from it, so that version's GO stands. Its
+  # tag must meet main at P. The three newest such versions are tried.
+  if [ "$go" = null ] && [ -s "$w/qa-go-other" ]; then
+    while read -r issue v why; do
+      if ! shipped=$(shipped_from "$v"); then
+        mark "QA GO: where v$v shipped from"
+        return
+      fi
+      if [ "$shipped" = "$p" ]; then
+        go=$(jq -cn --argjson issue "$issue" --arg comment "$why" --arg version "$v" --arg p "$p" --arg shipped "$shipped" \
+          '{issue: $issue, comment: $comment, version: $version, p: $p, shipped: $shipped}')
+        break
+      fi
+    done < <(jq -nRr --arg cur "$version" '
+      def semver: split(".") | map(tonumber);
+      [inputs | split(" ") | select(length == 4) | {i: .[0], v: .[1], c: "\(.[2]) \(.[3])"}
+        | select((.v | semver) < ($cur | semver))]
+      | group_by(.v) | map(last) | sort_by(.v | semver) | reverse | .[:3][] | "\(.i) \(.v) \(.c)"' \
+      "$w/qa-go-other" 2>/dev/null)
+  fi
 
   merges='[]' prev='' base=''
   if [ "$ok" = null ]; then
@@ -413,9 +531,9 @@ security_facts() {
   fi
   n=$(( $(jq length <<<"$merges") + $(jq length <<<"$picks") ))
   if [ "$n" -gt "$MAX_SECURITY_MERGES" ]; then
-    SEC=$(jq -cn --arg prev "$prev" --arg base "$base" --argjson n "$n" --arg tip "$tip" --argjson ok "$ok" \
+    SEC=$(jq -cn --arg prev "$prev" --arg base "$base" --argjson n "$n" --arg tip "$tip" --argjson ok "$ok" --argjson go "$go" \
       '{previous: (if $prev == "" then null else $prev end), base: (if $base == "" then null else $base end),
-        releaseOk: $ok, tooMany: $n, merges: null,
+        releaseOk: $ok, qaGo: $go, tooMany: $n, merges: null,
         tip: (if $tip == "" then null else $tip end), picks: null}')
     return
   fi
@@ -442,10 +560,10 @@ security_facts() {
       }
     done < <(jq -c '.[]' <<<"$picks")
   fi
-  SEC=$(jq -cn --arg prev "$prev" --arg base "$base" --arg tip "$tip" --argjson ok "$ok" \
+  SEC=$(jq -cn --arg prev "$prev" --arg base "$base" --arg tip "$tip" --argjson ok "$ok" --argjson go "$go" \
     --slurpfile merges "$list" --slurpfile picks "$w/picks.jsonl" \
     '{previous: (if $prev == "" then null else $prev end), base: (if $base == "" then null else $base end),
-      releaseOk: $ok, tooMany: 0, merges: (if $ok == null then $merges else null end),
+      releaseOk: $ok, qaGo: $go, tooMany: 0, merges: (if $ok == null then $merges else null end),
       tip: (if $tip == "" then null else $tip end), picks: (if $tip == "" then null else $picks end)}') || {
     SEC=null
     mark 'Security: merges since the previous release'

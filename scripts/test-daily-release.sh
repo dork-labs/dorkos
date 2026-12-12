@@ -116,11 +116,16 @@ check 'release PR open: wait' 'WAIT the release PR #9 for v0.142.0 is open' "$ou
 i '.pr = "none"'
 check 'branch with no release PR, not at a main commit: wait for a person' \
   'WAIT release/v0.142.0 has no merged release PR and is not at a main commit (cut by hand?)' "$out"
+i '.tag = false | .tagGate = "SHIP"'
+check 'PR merged, no tag, the gate ships: tag' 'TAG 0.142.0' "$out"
+i '.tag = false | .tagGate = "REFUSE no QA GO for v0.142.0 at P x; QA must post it"'
+check 'PR merged, no tag, the gate refuses: wait, naming why' \
+  "WAIT the tag for v0.142.0 waits for release-gate.sh at P $A: no QA GO for v0.142.0 at P x; QA must post it" "$out"
 i '.tag = false'
-check 'PR merged, no tag: tag' 'TAG 0.142.0' "$out"
-i '.tag = false' '.action = "advance"'
+check 'PR merged, no tag, the gate not asked: wait' "WAIT the tag for v0.142.0 waits for release-gate.sh at P $A: it was not asked" "$out"
+i '.tag = false | .tagGate = "SHIP"' '.action = "advance"'
 check 'advance moves a release in flight' 'TAG 0.142.0' "$out"
-i '.tag = false' '.hold = "x"'
+i '.tag = false | .tagGate = "SHIP"' '.hold = "x"'
 check 'a hold stops new cuts, not a release in flight' 'TAG 0.142.0' "$out"
 i '.onNpm = false'
 check 'tagged, artifact green, not on npm: publish' 'PUBLISH 0.142.0' "$out"
@@ -255,6 +260,20 @@ chmod +x "$tmp/gh" "$tmp/npm"
 mkdir -p "$tmp/fx"
 export GH="$tmp/gh" NPM="$tmp/npm" GH_LOG="$tmp/gh.log" REPO=made-up/repo FX=$tmp/fx NOW=2026-11-24T15:00:00Z
 b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
+# A stub release gate: SHIP for a P listed in $FX/ship; a QA GO refusal for one
+# in $FX/signoffs (SIGNOFF_REFUSAL changes it); anything else refuses.
+cat >"$tmp/gate" <<'EOF'
+#!/usr/bin/env bash
+printf 'gate %s\n' "$*" >>"$GH_LOG"
+case "$1" in
+  facts) echo "{\"p\":\"$3\"}"; [ "$3" != "${GATE_UNREADABLE:-}" ] || exit 2 ;;
+  decide) p=$(jq -r .p "$2")
+    if grep -qxF "$p" "$FX/ship"; then echo SHIP
+    elif [ -f "$FX/signoffs" ] && grep -qxF "$p" "$FX/signoffs"; then echo "REFUSE ${SIGNOFF_REFUSAL:-no QA GO} for v0.141.0 at P $p; QA must post it for this exact version and full P on a release-ok issue"
+    else echo "REFUSE required check typecheck has no merge-queue run on P ${p:0:12}"; fi ;;
+esac
+EOF
+export GATE="$tmp/gate"
 fx_base() {
   rm -f "$tmp/fx"/*
   echo "{\"content\":\"$(b64 $'0.141.0\n')\"}" >"$tmp/fx/version"
@@ -302,8 +321,12 @@ echo '{"workflow_runs":[]}' >"$tmp/fx/artifact"
 echo '{"workflow_runs":[{"status":"completed"}]}' >"$tmp/fx/publish"
 echo '[{"tag_name":"v0.141.0"}]' >"$tmp/fx/releases"
 echo '[]' >"$tmp/fx/backmerge"
+printf '%s\n' "$A" >"$tmp/fx/ship"
 facts
 check 'the newest release branch above main is in flight' 0.142.0 "$(jq -r .inflight.version "$tmp/facts.json")"
+check 'before TAG it asks the gate for this version at P with the branch tip' yes \
+  "$(grep -qF "gate facts 0.142.0 $A $B" "$GH_LOG" && echo yes || echo no)"
+check '... and records its answer' SHIP "$(jq -r .inflight.tagGate "$tmp/facts.json")"
 check 'its branch sha' "$B" "$(jq -r .inflight.branchSha "$tmp/facts.json")"
 check 'its base is the merge base with main' "$A" "$(jq -r .inflight.base "$tmp/facts.json")"
 check 'a merged release PR is found among closed ones' 'merged 9' "$(jq -r '"\(.inflight.pr) \(.inflight.prNumber)"' "$tmp/facts.json")"
@@ -312,6 +335,13 @@ check 'S1: the release PR lookup asks for this owner'"'"'s release-commit branch
 check 'S1: a fork PR into the release branch is not the release PR (no WAIT on it)' 'TAG 0.142.0' "$("$SCRIPT" decide "$tmp/facts.json")"
 check 'npm E404 is not on npm, not unreadable' 'false []' "$(jq -c '"\(.inflight.onNpm) \(.unreadable)"' -r "$tmp/facts.json")"
 check 'in flight, no tag: tag' 'TAG 0.142.0' "$("$SCRIPT" decide "$tmp/facts.json")"
+: >"$tmp/fx/ship"
+printf '%s\n' "$A" >"$tmp/fx/signoffs"
+facts
+check 'in flight, no tag, no QA GO for P: no tag' \
+  "WAIT the tag for v0.142.0 waits for release-gate.sh at P $A: no QA GO for v0.141.0 at P $A; QA must post it for this exact version and full P on a release-ok issue" \
+  "$("$SCRIPT" decide "$tmp/facts.json")"
+rm "$tmp/fx/signoffs"
 check 'facts makes no write call' no "$(grep -qE -- '--method|-X |-f ' "$GH_LOG" && echo yes || echo no)"
 
 echo '[{"ref":"refs/tags/v0.142.0"}]' >"$tmp/fx/tags"
@@ -422,16 +452,7 @@ ACTION=rollback BAD_VERSION=0.142.0 facts
 check 'npm versions unreadable: refuse' 'REFUSE unreadable: npm versions' "$("$SCRIPT" decide "$tmp/facts.json")"
 fx_base
 
-# --- pick, through the stubbed gh and a stub gate ---
-cat >"$tmp/gate" <<'EOF'
-#!/usr/bin/env bash
-printf 'gate %s\n' "$*" >>"$GH_LOG"
-case "$1" in
-  facts) echo "{\"p\":\"$3\"}"; [ "$3" != "${GATE_UNREADABLE:-}" ] || exit 2 ;;
-  decide) p=$(jq -r .p "$2"); grep -qxF "$p" "$FX/ship" && echo SHIP || echo "REFUSE required check typecheck has no merge-queue run on P ${p:0:12}" ;;
-esac
-EOF
-export GATE="$tmp/gate"
+# --- pick, through the stubbed gh and the stub gate ---
 # Main, newest first: D, C, B, A. Full runs: D cancelled, C success then a later
 # failure, B success, A success.
 echo "[{\"sha\":\"$D\"},{\"sha\":\"$C\"},{\"sha\":\"$B\"},{\"sha\":\"$A\"}]" >"$tmp/fx/commits"
@@ -466,6 +487,21 @@ out=$(GATE_UNREADABLE=$B "$SCRIPT" pick 0.141.0)
 check 'a gate that cannot read its facts is a refusal' "NONE none of the newest 2 main commits with a green full run passed the gate (newest, ${B:0:12}: the gate could not read its facts)" "$out"
 out=$(FULL_RUN_WORKFLOWS='browser-test.yml browser-test.yml' "$SCRIPT" pick 0.141.0)
 check 'every full-run workflow must be green' "P $B" "$out"
+# The cut comes before QA can check P (DOR-5689); Security's part still holds.
+: >"$tmp/fx/ship"
+printf '%s\n' "$B" >"$tmp/fx/signoffs"
+out=$("$SCRIPT" pick 0.141.0)
+check 'a gate missing only the QA GO still cuts' "P $B" "$out"
+out=$(SIGNOFF_REFUSAL='no Security RELEASE-OK' "$SCRIPT" pick 0.141.0)
+check 'a gate missing a Security proof does not cut' \
+  "NONE none of the newest 2 main commits with a green full run passed the gate (newest, ${B:0:12}: no Security RELEASE-OK for v0.141.0 at P $B; QA must post it for this exact version and full P on a release-ok issue)" "$out"
+out=$(SIGNOFF_REFUSAL='the QA GO is missing; no QA GO' "$SCRIPT" pick 0.141.0)
+check 'another refusal that names the QA GO later does not cut' \
+  "NONE none of the newest 2 main commits with a green full run passed the gate (newest, ${B:0:12}: the QA GO is missing; no QA GO for v0.141.0 at P $B; QA must post it for this exact version and full P on a release-ok issue)" "$out"
+out=$("$SCRIPT" pin 0.142.1 "$B")
+check 'pin: a gate missing only the QA GO still cuts' "P $B" "$out"
+rm "$tmp/fx/signoffs"
+printf '%s\n' "$B" >"$tmp/fx/ship"
 echo '{"workflow_runs":[]}' >"$tmp/fx/fullruns"
 out=$("$SCRIPT" pick 0.141.0)
 check 'no green full run in the window' 'NONE no main commit of the last 48 h has a green full run' "$out"

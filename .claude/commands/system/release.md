@@ -625,11 +625,35 @@ only from `release:tag`, which runs the ship gate first.
 
 On this hand path the gate's P is the **merged squash**, not the base you cut
 from. Main is not frozen, so PRs may have merged between the base you cut from and
-P. When the range is too long for the gate to read every merge, it needs Security's
-signed `RELEASE-OK` for `X.Y.Z` at P. Ask Security for it right after the merge,
-naming the base and P: Security signs once everything between them is either the
-release PR's own files or merges that passed `pr-gates` and Security's per-merge
-check.
+P.
+
+**Every release needs QA and Security to have passed P itself** (DOR-5689).
+However few commits the release holds, the gate refuses without both:
+
+- **QA's GO, always.** A comment from the repo's owner, a member or a
+  collaborator, with this line on a line of its own:
+  `dorkos-qa-go v1 repo=dork-labs/dorkos version=X.Y.Z p=<full 40-hex P>`
+- **Security, one of two ways.** Either Security's signed marker
+  `dorkos-security-release-ok v1 repo=dork-labs/dorkos version=X.Y.Z p=<full 40-hex P>`,
+  or the gate's own read of every merge since the previous release: each has a
+  passing `pr-gates` at its merged head (read run by run, so a hand or admin
+  merge that skipped the queue is caught and named), a passing
+  `security-verdict` or Security's signed review there, and Security's CHECKED
+  marker where it set conditions. A range too long for the gate to read needs
+  the RELEASE-OK.
+
+The GO and the RELEASE-OK go on any of the 10 newest issues labelled
+`release-ok`, open or closed; one issue per release keeps them together. One for
+the base, an older commit, another version or a short SHA does not count, with
+one exception: a rollback to a commit that already shipped reuses the GO that
+version got for that same commit, if it is still on one of those issues. A
+rollback built at a new commit needs a fresh GO. Right
+after the merge, send QA the full P and the version and ask for its GO (never
+paste the GO line itself when you ask: on a line of its own it counts); ask
+Security for a RELEASE-OK only when the gate says the range needs it. When the
+gate refuses, it names what is missing and the P it wanted. The daily cut picks
+P before QA can check it, so it cuts without the GO; the daily `tag` step and
+Release Publish's gate then wait for it.
 
 **If main moved fast, P's full run may never have run.** The `browser-test` and
 `test` push runs on main share one concurrency group per workflow that does not
@@ -648,11 +672,12 @@ replaces it again: re-run when nothing is in the merge queue (the query in
 `scripts/release-gate.sh`, the same one the daily release and Release Publish use, and it
 must answer exactly `SHIP` for the merged commit itself: it is on main's first-parent
 history and not reverted, its own full `browser-test` and `test` runs on main concluded
-success, and every required check passed on it in the merge queue. So wait for the
-merged commit's full run on main to finish green before tagging. It also refuses a commit
+success, every required check passed on it in the merge queue, Security passed it, and
+QA's GO names it (above). So wait for the merged commit's full run on main to finish
+green, and for QA's GO, before tagging. It also refuses a commit
 whose `VERSION` is not X.Y.Z and a tag that already exists. A refusal names the commit and
 the reason: fix that cause (a red full run is a real failure to fix or quarantine), then
-run it again. Never tag by hand. (This replaced the QA GO ledger once QA agents retired.)
+run it again. Never tag by hand.
 
 Then check whether any PR merged **behind** the release commit, leaving its
 fragment stranded (its fix is inside the tag but its fragment sits in
