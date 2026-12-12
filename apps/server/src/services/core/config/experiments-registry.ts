@@ -125,12 +125,13 @@ export const EXPERIMENTS: readonly ExperimentEntry[] = [
     graduationIssue: 'DOR-2993',
   },
   {
-    // Gates only the screen (spec `publish-and-share` §12.2): the `page.*`
-    // capabilities answer either way.
+    // Gates the screen (spec `publish-and-share` §12.2) and sharing (PS6): the
+    // other `page.*` capabilities answer either way.
     path: 'publishedPages.enabled',
     title: 'Published pages',
-    description: 'See the pages you published, open them, update them or take them down.',
-    costNote: 'Needs a DorkOS Publish account.',
+    description:
+      'See the pages you published, share them with a password, update them or take them down.',
+    costNote: 'Needs a DorkOS Publish account. Sharing needs your account to allow it.',
     graduationIssue: 'DOR-5302',
   },
   // `tasks.agentModeControl` (DOR-3703) is not listed: it ships ON as a kill

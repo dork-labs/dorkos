@@ -48,6 +48,8 @@ import {
 /**
  * The fixed footer on every doc page (§6.3, PP46): whose the page is, in two
  * lines. Server text only; nothing of the markdown ever reaches it.
+ *
+ * @internal Exported for testing.
  */
 export const DOC_FOOTER = {
   /** The first line, shown bold. */
@@ -56,7 +58,11 @@ export const DOC_FOOTER = {
   whoWrote: "Someone using DorkOS made this page. DorkOS didn't write or check it.",
 } as const;
 
-/** Where "Report this page" leads, on the page's own origin (§6.5). */
+/**
+ * Where "Report this page" leads, on the page's own origin (§6.5).
+ *
+ * @internal Exported for testing.
+ */
 export const DOC_REPORT_PATH = '/_dorkos/report';
 
 /** The prefix every id in a doc carries, so none can clobber a name. */
@@ -68,7 +74,11 @@ const PICTURE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif'] a
 /** A scheme no address can carry: `hast-util-sanitize` reads an empty list as "any". */
 const NO_SCHEME = 'no scheme';
 
-/** The most markdown a doc renders from, in bytes. */
+/**
+ * The most markdown a doc renders from, in bytes.
+ *
+ * @internal Exported for testing.
+ */
 export const DOC_MARKDOWN_MAX_BYTES = 256 * 1024;
 
 /** The most a line may open with: indentation, `>` and list markers. */
@@ -247,6 +257,8 @@ const OWN_ID = new RegExp(`^${ID_PREFIX}[\\w-]+$`);
 /**
  * What a rendered doc may hold. Every key is set: a key left out would fall
  * back to the library's default schema, which allows more.
+ *
+ * @internal Exported for testing.
  */
 export const DOC_SCHEMA: Schema = {
   allowComments: false,
@@ -342,6 +354,7 @@ export const DOC_SCHEMA: Schema = {
  * type. Anything else answers `undefined`, and is never read.
  *
  * @param src - The picture's address, as written in the markdown.
+ * @internal Exported for testing.
  */
 export function docPicturePath(src: string): string | undefined {
   // A scheme, a host (`//`), a query or a fragment: not a file of the folder.
@@ -478,6 +491,7 @@ function closeLinks(node: Nodes): void {
  *
  * @param markdown - The doc's source.
  * @param copied - The page-relative paths of the pictures the copy holds.
+ * @internal Exported for testing.
  */
 export function renderDocContent(markdown: string, copied: ReadonlySet<string>): Root {
   // No `allowDangerousHtml`: the markdown's own HTML is dropped here, never parsed.
@@ -502,6 +516,8 @@ export function renderDocContent(markdown: string, copied: ReadonlySet<string>):
  * the markdown reaches it. At most {@link DOC_CSS_MAX_BYTES}. `main` clips its
  * own paint, so nothing the doc writes (a MathML `voffset` or negative
  * `mspace` included) can paint over the footer, which must stay DorkOS's.
+ *
+ * @internal Exported for testing.
  */
 export const DOC_CSS = `
 :root{color-scheme:light dark;--fg:hsl(0 0% 9%);--muted:hsl(0 0% 32%);--bg:hsl(0 0% 98%);--line:hsl(0 0% 83%);--code:hsl(0 0% 94%);--link:hsl(23 97% 29%);--info:hsl(217 91% 40%);--ok:hsl(152 69% 24%);--warn:hsl(38 92% 28%);--bad:hsl(356 76% 45%)}
@@ -543,7 +559,11 @@ footer p{margin:0 0 .25em}
 footer a{color:inherit}
 `.trim();
 
-/** The most bytes the doc stylesheet may be: it rides inside every page. */
+/**
+ * The most bytes the doc stylesheet may be: it rides inside every page.
+ *
+ * @internal Exported for testing.
+ */
 export const DOC_CSS_MAX_BYTES = 6 * 1024;
 
 /** One element, for the wrapper. */

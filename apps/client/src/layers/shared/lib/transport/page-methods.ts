@@ -9,6 +9,7 @@
 import type {
   PageListPage,
   PagePreview,
+  PageShareOutput,
   PageUpdateInput,
   PageUpdateOutput,
 } from '@dorkos/shared/publishing-schemas';
@@ -43,6 +44,21 @@ export function createPageMethods(baseUrl: string) {
 
     async takeDownPage(pageId: string): Promise<void> {
       await api.call('page.take_down', { path: { pageId } });
+    },
+
+    async sharePagePassword(pageId: string): Promise<PageShareOutput> {
+      const answer = await api.call('page.share_password', { path: { pageId }, body: {} });
+      return answer as PageShareOutput;
+    },
+
+    async newPagePassword(pageId: string): Promise<PageShareOutput> {
+      const answer = await api.call('page.new_password', { path: { pageId }, body: {} });
+      return answer as PageShareOutput;
+    },
+
+    async unsharePage(pageId: string): Promise<PageShareOutput> {
+      const answer = await api.call('page.unshare', { path: { pageId }, body: {} });
+      return answer as PageShareOutput;
     },
   };
 }

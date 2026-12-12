@@ -37,20 +37,32 @@ import { directive } from 'micromark-extension-directive';
 import { frontmatter } from 'micromark-extension-frontmatter';
 import { math } from 'micromark-extension-math';
 
-/** The most characters of math one doc renders; past it, formulas show as source. */
+/**
+ * The most characters of math one doc renders; past it, formulas show as source.
+ *
+ * @internal Exported for testing.
+ */
 export const MATH_BUDGET = 32_000;
 
-/** The most characters one formula may hold to be rendered. */
+/**
+ * The most characters one formula may hold to be rendered.
+ *
+ * @internal Exported for testing.
+ */
 export const MATH_FORMULA_MAX = 4_000;
 
 /** The most characters of MathML one doc's formulas may make; past it, formulas show as source. */
-export const MATH_OUTPUT_BUDGET = 512 * 1024;
+const MATH_OUTPUT_BUDGET = 512 * 1024;
 
 /** A formula that defines a macro of its own: its output has no bound, so it is shown as source. */
 const DEFINES_MACRO =
   /\\(?:[gex]?def|let|futurelet|global|(?:re|provide)?newcommand|(?:re)?newenvironment|DeclareMathOperator)(?![A-Za-z])/;
 
-/** The callout tones a doc may name; any other is a note. */
+/**
+ * The callout tones a doc may name; any other is a note.
+ *
+ * @internal Exported for testing.
+ */
 export const CALLOUT_TONES = ['note', 'info', 'tip', 'warn', 'danger'] as const;
 
 /** The classes the renderer writes, and the only ones the allow-list keeps. */

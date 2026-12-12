@@ -31,16 +31,20 @@ import {
   type PublishingKeyStore,
 } from './publishing-key.js';
 
-/** How long a `publish_not_enabled` answer stands before Cloud is asked again. */
+/**
+ * How long a `publish_not_enabled` answer stands before Cloud is asked again.
+ *
+ * @internal Exported for testing.
+ */
 export const NOT_ENABLED_MEMO_MS = 10 * 60_000;
 
 /** Cloud gave no key because the account has no active plan now. */
-export interface CloudPublishKeyRefusal {
+interface CloudPublishKeyRefusal {
   readonly refused: 'plan_required';
 }
 
 /** What one ask for a key answers. */
-export type CloudPublishKeyAnswer = CloudPublishingKey | CloudPublishKeyRefusal | undefined;
+type CloudPublishKeyAnswer = CloudPublishingKey | CloudPublishKeyRefusal | undefined;
 
 /** Asks DorkOS Cloud for this install's Publish key, and keeps it. */
 export interface CloudPublishKeySource {

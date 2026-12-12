@@ -42,7 +42,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
  */
 // +10: existing /api/computers routes the census could not see before (conditional mount); not new routes.
 // 411 -> 404: the seven /api/debug reads moved to the capability mount (DOR-4978).
-const PENDING_CEILING = 404;
+// 404 -> 402: the read cursor and a member's rooms moved onto the capability mount (DOR-4978).
+const PENDING_CEILING = 402;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

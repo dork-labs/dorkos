@@ -123,7 +123,7 @@ const ItemId = z.string().min(1).describe('The work item.');
 const PERSON_ONLY_NOTE = 'a person’s own queue controls; agents use the work queue tools';
 
 /** `work-queue.view_queue`: one agent's queue, as a person sees it. */
-export const workQueueGetCapability = defineCapability({
+const workQueueGetCapability = defineCapability({
   id: 'work-queue.view_queue',
   title: 'Open an agent’s work queue',
   description:
@@ -146,7 +146,7 @@ export const workQueueGetCapability = defineCapability({
 });
 
 /** `work-queue.change_settings`: turn a queue on or off, or set its target or daily cap. */
-export const workQueueUpdateCapability = defineCapability({
+const workQueueUpdateCapability = defineCapability({
   id: 'work-queue.change_settings',
   title: 'Change how an agent’s work queue runs',
   description:
@@ -170,7 +170,11 @@ export const workQueueUpdateCapability = defineCapability({
     agentOf(deps, agentId, context).service.update(agentId, changes),
 });
 
-/** `work-queue.stop_all`: stop every queue on this install, or lift the stop. */
+/**
+ * `work-queue.stop_all`: stop every queue on this install, or lift the stop.
+ *
+ * @internal Exported for testing.
+ */
 export const workQueueStopAllCapability = defineCapability({
   id: 'work-queue.stop_all',
   title: 'Stop every work queue',
@@ -190,7 +194,7 @@ export const workQueueStopAllCapability = defineCapability({
 });
 
 /** `work-queue.set_order`: the order of what waits in one agent's queue. */
-export const workQueueSetOrderCapability = defineCapability({
+const workQueueSetOrderCapability = defineCapability({
   id: 'work-queue.set_order',
   title: 'Set the order of waiting work',
   description: 'Set the order of what waits. An item that started meanwhile is left out.',
@@ -211,7 +215,7 @@ export const workQueueSetOrderCapability = defineCapability({
 });
 
 /** `work-queue.add_item`: a person adds work to the back of an agent's queue. */
-export const workQueueAddItemCapability = defineCapability({
+const workQueueAddItemCapability = defineCapability({
   id: 'work-queue.add_item',
   title: 'Add work to an agent’s queue',
   description: 'Add one item to the back of an agent’s queue: a title, a prompt and a folder.',
@@ -235,7 +239,7 @@ export const workQueueAddItemCapability = defineCapability({
 });
 
 /** `work-queue.remove_item`: take a waiting item out of a queue. */
-export const workQueueRemoveItemCapability = defineCapability({
+const workQueueRemoveItemCapability = defineCapability({
   id: 'work-queue.remove_item',
   title: 'Remove waiting work',
   description: 'Remove an item that has not started. A running item is its chat’s to end.',
@@ -260,7 +264,7 @@ export const workQueueRemoveItemCapability = defineCapability({
 });
 
 /** `work-queue.requeue_item`: queue an ended item again. */
-export const workQueueRequeueItemCapability = defineCapability({
+const workQueueRequeueItemCapability = defineCapability({
   id: 'work-queue.requeue_item',
   title: 'Queue ended work again',
   description:

@@ -52,19 +52,25 @@ const OUTCOME_UNKNOWN = 'outcome_unknown';
 const SETTLES_OK = new Set(['completed', 'stopped', 'limited']);
 
 /** How long a source that cannot be reached waits before it is tried again. */
-export const SOURCE_UNREACHABLE_RETRY_MS = 30_000;
+const SOURCE_UNREACHABLE_RETRY_MS = 30_000;
 
 /**
  * How long a page's run waits for its delivery to run before it ends (the
  * pump's own bound for work it never admitted): it never waits forever.
+ *
+ * @internal Exported for testing.
  */
 export const PAGE_HOST_EXPIRY_MS = 24 * 60 * 60_000;
 
-/** Why a page's run ended when its delivery never ran within {@link PAGE_HOST_EXPIRY_MS}. */
+/**
+ * Why a page's run ended when its delivery never ran within {@link PAGE_HOST_EXPIRY_MS}.
+ *
+ * @internal Exported for testing.
+ */
 export const PAGE_HOST_EXPIRED = 'document_delivery_not_running';
 
 /** A run, as this source reads it. */
-export interface ProtectedRun {
+interface ProtectedRun {
   id: string;
   sessionId: string;
   status: string;
@@ -75,7 +81,7 @@ export interface ProtectedRun {
 }
 
 /** What a protected source's `build` answers (the run record's `BuiltTurn`). */
-export type ProtectedBuild =
+type ProtectedBuild =
   | { kind: 'turn'; input: StartTurnInput }
   | { kind: 'nothing'; why: string }
   | { kind: 'busy'; retryAt: number; wait?: 'source_deferred' };

@@ -13,8 +13,9 @@
  *   the one notice a launch raises), and its actor is the run row's agent or
  *   runtime (and the run is the named chat's, if it names one);
  * - when it names a chat and no run: the chat is placed on this computer, and
- *   its actor is that chat's agent, or its runtime when the chat has no agent
- *   as a positive fact;
+ *   its actor is that chat's agent, or, for an account notice, its runtime
+ *   when the chat's own session record names no agent, or cannot say and the
+ *   record is this Mac's own (`agentless.ts`);
  * - when it names neither: its actor is a runtime, never an agent, so it is
  *   attributed to the computer;
  * - when it carries a chat to a new id: the new id is unknown or this
@@ -51,6 +52,7 @@ import {
   writeNotice,
   writeSeatFailed,
 } from './chat.js';
+import { agentlessRefusal } from './agentless.js';
 import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
 import {
   recordPorts,
@@ -121,6 +123,15 @@ const WRITERS: { [K in CheckedKind]: Writer<K> } = {
   chat_rekeyed: writeChatRekeyed,
 };
 
+/**
+ * Kinds only this Mac's own sink may report: a seat failure names a folder on
+ * the computer that saw it (S-E), and a config write keeps values for this
+ * install's settings (S5). Another computer's will carry what the space can
+ * read as that computer's (W14); until then each is refused. Their writers
+ * refuse it too.
+ */
+const LOCAL_ONLY: ReadonlySet<CheckedKind> = new Set(['seat_failed', 'config_write']);
+
 /** A carry's two ids, when the record is a re-key or a carried level. */
 function carryOf(record: ComputerRecordOf<CheckedKind>): { from: string; to: string } | undefined {
   if (record.kind === 'chat_rekeyed') return { from: record.fromChatId, to: record.toChatId };
@@ -180,12 +191,14 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
   }
 
   /** Why a chat may not take this record's actor, or `undefined` when it may. */
-  function chatRefusal(record: ComputerRecord, chatId: string): string | undefined {
+  function chatRefusal(record: ComputerRecord, chatId: string, local: boolean): string | undefined {
     const own = placedRunsOf(chatId);
     if (own.length === 0) return 'a chat not placed on this computer';
     if (record.actor.kind !== 'agent') {
-      // Its runtime, only when the chat has no agent as a positive fact (C11 K5): no run of it
-      // names one, and every run that started ran on the actor's runtime.
+      // Its runtime, only in an account notice for a chat with no agent (`agentless.ts`): no run
+      // of it names one, and every run that started ran on the actor's runtime.
+      const why = agentlessRefusal(record, recordPorts().chatAgent?.(chatId), local);
+      if (why !== undefined) return why;
       const runtimes = new Set(own.map((run) => run.runtime).filter((r) => r !== null));
       return own.every((run) => run.agentId === null) &&
         runtimes.size === 1 &&
@@ -200,7 +213,7 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
   }
 
   /** Why a parsed record may not be written, or the run it was checked against. */
-  function check(record: ComputerRecordOf<CheckedKind>): string | RecordContext {
+  function check(record: ComputerRecordOf<CheckedKind>, local: boolean): string | RecordContext {
     const carry = carryOf(record);
     if (carry && record.chatId !== undefined && record.chatId !== carry.from) {
       return 'a carry from another chat';
@@ -228,13 +241,13 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
         return 'a run of another chat';
       }
     } else if (chatId !== undefined) {
-      const why = chatRefusal(record, chatId);
+      const why = chatRefusal(record, chatId, local);
       if (why !== undefined) return why;
     } else if (record.actor.kind === 'agent') {
       return 'an agent named with no run or chat';
     }
-    // A carried level's new id is unknown to the space or placed here; with one computer it
-    // always is (C13-5 adds M3's rule for a computer's carry).
+    // A carried level's new id is unknown to the space or placed here: the `carryLevel` port
+    // decides that from the space's own data for another computer's carry (M3).
     return payloadRefusal(record) ?? (run ? { run } : {});
   }
 
@@ -252,9 +265,11 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
       return false;
     }
     const record = parsed.data as ComputerRecordOf<CheckedKind>;
+    // This Mac's own sink, by identity (S11): what lets a local-only branch apply.
+    const local = isLocalRecordFrom(from);
     let checked: string | RecordContext;
     try {
-      checked = check(record);
+      checked = check(record, local);
     } catch {
       checked = 'a lookup that failed';
     }
@@ -264,9 +279,16 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
       if (required) throw new Error(`A required re-key was refused: ${why}.`);
       return false;
     }
+    if (!local && LOCAL_ONLY.has(record.kind)) {
+      logger.warn('[runs] a record was refused', {
+        kind,
+        why: 'a record only this Mac may report',
+      });
+      return false;
+    }
     const writer = WRITERS[record.kind] as Writer<CheckedKind>;
     try {
-      const written = writer(record, recordPorts(), { ...checked, local: isLocalRecordFrom(from) });
+      const written = writer(record, recordPorts(), { ...checked, local });
       if (!written) {
         logger.warn('[runs] a record was refused', { kind, why: 'its agent or chat is not known' });
       }

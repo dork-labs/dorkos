@@ -48,7 +48,7 @@
  * ## What it says
  *
  * One plain status line and the spin-off's last message in that turn, trimmed
- * to {@link REPORT_TEXT_MAX}; the parent reads the rest with `chat_read`. It
+ * to `REPORT_TEXT_MAX` (`report-words.ts`); the parent reads the rest with `chat_read`. It
  * rides `chat_send`'s own rules (queue by default, the person first, drain joining,
  * the spin-off's level as the ceiling), so a parent busy with its person hears
  * the report when that turn ends, and an idle parent wakes.
@@ -104,14 +104,7 @@ import { HeldWorkWatch, type HeldWatchHooks } from './report-back/held-work-watc
 export { lastTurnText } from './report-back/report-text.js';
 export { reasonOf } from './report-back/report-reason.js';
 export { spinOffBriefing } from './spin-off-briefing.js';
-export {
-  REPORT_DETAIL_MAX,
-  REPORT_TEXT_MAX,
-  composeReport,
-  cutReportDetail,
-  type ReportNotice,
-  type ReportReason,
-} from './report-back/report-words.js';
+export { composeReport, type ReportNotice, type ReportReason } from './report-back/report-words.js';
 
 /** How long after a turn ends the report reads the chat's words, so the runtime has written them. */
 export const REPORT_SETTLE_MS = 750;

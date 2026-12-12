@@ -70,7 +70,7 @@ export type { DocSourceDescriptor, DocSourceDependencies } from './doc-source-po
  * account, and the transport facts the person rule reads (its peer, ingress
  * and method).
  */
-export type DocChannelCaller = RequestFacts;
+type DocChannelCaller = RequestFacts;
 
 /** What a caller is about to do to a document: look at it, or change it. */
 export type DocChannelAccess = 'read' | 'write';

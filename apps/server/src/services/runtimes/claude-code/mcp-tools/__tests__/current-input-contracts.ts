@@ -74,9 +74,11 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // +6 each for the page tools (PS16, DOR-4841) on both servers; `page_list`'s page
         // size is the one new default.
         // +1 each for `set_max_agent_chats` (DOR-3441 follow-up); it has no default.
-        relevant: 185,
-        ordinary: 173,
-        inSession: 172,
+        // +3 relevant/ordinary/inSession for the three page share tools (DOR-5302), in session
+        // only, so not external; none has a default.
+        relevant: 188,
+        ordinary: 176,
+        inSession: 175,
         external: 137,
         private: 12,
         defaultNodes: 39,

@@ -72,7 +72,7 @@ const BOOKKEEPING_NOTE =
   'DorkOS’s own bookkeeping of what it downloaded and installed; it changes nothing that runs';
 
 /** `marketplace.clear_cache`: wipe the marketplace cache. */
-export const marketplaceClearCacheCapability = defineCapability({
+const marketplaceClearCacheCapability = defineCapability({
   id: 'marketplace.clear_cache',
   title: 'Clear the package cache',
   description:
@@ -98,7 +98,7 @@ export const marketplaceClearCacheCapability = defineCapability({
 });
 
 /** `marketplace.prune_cache`: remove cached packages no install needs. */
-export const marketplacePruneCacheCapability = defineCapability({
+const marketplacePruneCacheCapability = defineCapability({
   id: 'marketplace.prune_cache',
   title: 'Clean up the package cache',
   description:
@@ -149,7 +149,7 @@ export const marketplacePruneCacheCapability = defineCapability({
 });
 
 /** `marketplace.review_held_back`: raise a held-back package's approval card again. */
-export const marketplaceReviewHeldBackCapability = defineCapability({
+const marketplaceReviewHeldBackCapability = defineCapability({
   id: 'marketplace.review_held_back',
   title: 'Ask about a held-back package again',
   description:
@@ -202,7 +202,7 @@ async function confinedProject(projectPath: string | undefined): Promise<string 
 }
 
 /** `marketplace.check_files`: record the files of a package an older DorkOS installed. */
-export const marketplaceCheckFilesCapability = defineCapability({
+const marketplaceCheckFilesCapability = defineCapability({
   id: 'marketplace.check_files',
   title: 'Check an installed package’s files',
   description:
@@ -262,7 +262,7 @@ export const marketplaceCheckFilesCapability = defineCapability({
  * security fix the background check found (DOR-3069). The person only: an
  * agent, an approval retry and a program are refused before the handler runs.
  */
-export const marketplaceSkipSecurityUpdateCapability = defineCapability({
+const marketplaceSkipSecurityUpdateCapability = defineCapability({
   id: 'marketplace.skip_security_update',
   title: 'Skip a security fix',
   description:

@@ -38,7 +38,7 @@ const MARKDOWN_EXTENSIONS = ['.md', '.markdown'] as const;
  *
  * @param rel - A `/`-separated page-relative path.
  */
-export function ruleName(rel: string): string {
+function ruleName(rel: string): string {
   return rel.normalize('NFC').toLowerCase();
 }
 
@@ -76,7 +76,7 @@ export function copyContentType(rel: string, allowMarkdown: boolean): string | u
  *
  * @param rel - A page-relative path, as the disk spells it.
  */
-export function isUnreachableName(rel: string): boolean {
+function isUnreachableName(rel: string): boolean {
   if (rel.length > PUBLISH_PATH_MAX_CHARS) return true;
   for (const char of rel) {
     // A code point, so a whole pair reads above 0xffff and a lone half inside the range.

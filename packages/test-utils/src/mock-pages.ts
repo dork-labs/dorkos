@@ -10,7 +10,13 @@ import type { Transport } from '@dorkos/shared/transport';
 /** The published page methods of the Transport port. */
 type PageMethods = Pick<
   Transport,
-  'listPages' | 'previewPageUpdate' | 'updatePage' | 'takeDownPage'
+  | 'listPages'
+  | 'previewPageUpdate'
+  | 'updatePage'
+  | 'takeDownPage'
+  | 'sharePagePassword'
+  | 'newPagePassword'
+  | 'unsharePage'
 >;
 
 /**
@@ -43,5 +49,8 @@ export function pagesTransportMocks(): PageMethods {
     previewPageUpdate: vi.fn().mockRejectedValue(new Error('previewPageUpdate not mocked')),
     updatePage: vi.fn().mockRejectedValue(new Error('updatePage not mocked')),
     takeDownPage: vi.fn().mockRejectedValue(new Error('takeDownPage not mocked')),
+    sharePagePassword: vi.fn().mockRejectedValue(new Error('sharePagePassword not mocked')),
+    newPagePassword: vi.fn().mockRejectedValue(new Error('newPagePassword not mocked')),
+    unsharePage: vi.fn().mockRejectedValue(new Error('unsharePage not mocked')),
   };
 }

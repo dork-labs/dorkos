@@ -168,6 +168,7 @@ const SHARED_ITEMS = [
  * to turn it off. `choice`: nothing is sent until the person says yes.
  *
  * @param kind - Which of the two notices.
+ * @internal Exported for testing.
  */
 export function formatChannelTelemetryNotice(kind: 'inform' | 'choice'): string {
   const lead =
@@ -214,6 +215,8 @@ export function formatChannelTelemetryNotice(kind: 'inform' | 'choice'): string 
  * Tier 1 channels share, links the full payload, and lists every way to turn it
  * off. Kept honest and calm — no dark patterns, opting out is as easy as reading
  * this.
+ *
+ * @internal Exported for testing.
  */
 export function formatFirstRunTelemetryNotice(): string {
   return [

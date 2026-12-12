@@ -28,6 +28,8 @@ const ACTIONS: NotificationActionDTO[] = [{ id: 'open', label: 'Review', style: 
  * As long as the inbox keeps a row (`NOTIFICATION_RETENTION_DAYS`, 30): dedupe
  * reads the stored rows, so a longer window would claim a silence the store
  * cannot keep. A server still unrenamed a month later is said again, once.
+ *
+ * @internal Exported for testing.
  */
 export const RESERVED_NAME_DEDUPE_MS = 30 * 24 * 60 * 60 * 1000;
 

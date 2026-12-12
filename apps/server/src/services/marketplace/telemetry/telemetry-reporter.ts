@@ -36,7 +36,7 @@ import {
 } from './telemetry-hook.js';
 
 /** Sent in place of a package or marketplace name longer than the site accepts. */
-export const TOO_LONG_NAME_LABEL = '<too-long>';
+const TOO_LONG_NAME_LABEL = '<too-long>';
 
 /** `name` when the site accepts its length, else {@link TOO_LONG_NAME_LABEL}. */
 function fitName(name: string): string {
@@ -63,7 +63,7 @@ const PLACEHOLDER_NAMES: ReadonlySet<string> = new Set([
  *
  * @param name - The name as the install knew it.
  */
-export function hashInstallName(name: string): string {
+function hashInstallName(name: string): string {
   const digest = createHash('sha256').update(name, 'utf8').digest('hex');
   return HASHED_INSTALL_NAME_PREFIX + digest.slice(0, HASHED_INSTALL_NAME_HEX_LENGTH);
 }

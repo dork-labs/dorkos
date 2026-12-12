@@ -87,6 +87,7 @@ export function publishingDepsFor(
       serviceUrl: () => env.DORKOS_PUBLISH_URL,
       cloudKey: createCloudPublishKeySource({ keys, captureContext: captureCloudV1Context }),
       copyLimits: () => readCopyLimits((key) => configManager.getDot(key)),
+      sharingOn: () => configManager.getDot('publishedPages.enabled') === true,
       agentFolderOf: (agentId) => meshCore()?.agentRegistry.get(agentId)?.projectPath,
       agentIdOf: (folder) => meshCore()?.getByPath(folder)?.id,
       turnReadOutsideWords: (context) =>
