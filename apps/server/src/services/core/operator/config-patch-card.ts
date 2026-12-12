@@ -34,6 +34,8 @@ import { OPERATOR_ONLY_STAKES, type OperatorOnlyStake } from './operator-only-st
  * computer and what leaves it; 2 is whether a person is asked first; 3 is which
  * code runs; 4 is every other setting only a person may change. A `Record`, so
  * a new stake cannot reach the card without being ranked here.
+ *
+ * @internal Exported for testing.
  */
 export const CONFIG_PATCH_STAKE_RANK: Readonly<Record<OperatorOnlyStake, number>> = {
   credentials: 0,
@@ -50,20 +52,22 @@ export const CONFIG_PATCH_STAKE_RANK: Readonly<Record<OperatorOnlyStake, number>
 };
 
 /** The rank of a secret-named leaf, at most: it sorts with reach and disclosure. */
-export const CONFIG_PATCH_SECRET_RANK = 1;
+const CONFIG_PATCH_SECRET_RANK = 1;
 
 /** The rank of an operator-only path with no stake on file (the drift guard keeps it rare). */
-export const CONFIG_PATCH_UNSTAKED_RANK = 4;
+const CONFIG_PATCH_UNSTAKED_RANK = 4;
 
 /** The rank of a setting an agent may change alone: listed last. */
-export const CONFIG_PATCH_AGENT_RANK = 5;
+const CONFIG_PATCH_AGENT_RANK = 5;
 
 /** Longest a value is shown on one line; the line itself is never dropped. */
-export const CONFIG_PATCH_VALUE_MAX_LENGTH = 80;
+const CONFIG_PATCH_VALUE_MAX_LENGTH = 80;
 
 /**
  * Longest detail this card writes. Below the store's cut, with room for the
  * redaction sweep the store runs first, so the store never shortens it.
+ *
+ * @internal Exported for testing.
  */
 export const CONFIG_PATCH_DETAIL_MAX_LENGTH = APPROVAL_DETAIL_STORED_MAX_LENGTH - 1_000;
 
@@ -330,7 +334,7 @@ function patchLines(patch: unknown, stored?: unknown): PatchLine[] {
 }
 
 /** What a line that only a person may change ends with. */
-export const CONFIG_PATCH_NEEDS_YOU_MARK = ' (needs you)';
+const CONFIG_PATCH_NEEDS_YOU_MARK = ' (needs you)';
 
 /**
  * One line of the detail, with or without its value. The path is never cut: a
@@ -365,18 +369,21 @@ function renderLine(line: PatchLine, withValue: boolean): string {
  * @param stored - The config as stored now. Without it, each line shows the new
  *   value only.
  * @returns One line per setting.
+ * @internal Exported for testing.
  */
 export function describePatchLines(patch: unknown, stored?: unknown): string[] {
   return patchLines(patch, stored).map((line) => renderLine(line, true));
 }
 
 /** How many of the riskiest settings the sentence names. */
-export const CONFIG_PATCH_SUMMARY_NAMES = 3;
+const CONFIG_PATCH_SUMMARY_NAMES = 3;
 
 /**
  * Most characters the sentence spends on names. A name is never cut, so a
  * name that would pass this is counted in "and N more" instead, and the
  * sentence stays well inside the store's summary cut.
+ *
+ * @internal Exported for testing.
  */
 export const CONFIG_PATCH_SENTENCE_NAMES_MAX_LENGTH = 300;
 

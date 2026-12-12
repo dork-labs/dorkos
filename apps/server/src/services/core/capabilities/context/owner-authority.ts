@@ -249,7 +249,7 @@ export async function callerBarContext(
  * @throws CapabilityToolError `PERSON_ONLY` when the capability declares the
  *   bar and the call carries no genuine proof.
  */
-export function ownerAuthorityFor(
+function ownerAuthorityFor(
   capability: Pick<CapabilityDefinition, 'surfaces'>,
   pass: unknown
 ): Readonly<ConnectorOwnerAuthority> | undefined {

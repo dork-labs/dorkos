@@ -32,7 +32,11 @@ import type { Db } from '@dorkos/db';
 /** How many bindings one scan step reads while it fills a page. */
 const SCAN_STEP = 200;
 
-/** The most bindings one page scans, readable or not. */
+/**
+ * The most bindings one page scans, readable or not.
+ *
+ * @internal Exported for testing.
+ */
 export const AGENT_CHATS_SCAN_LIMIT = 10 * SCAN_STEP;
 
 /** What {@link readAgentChats} reads. */

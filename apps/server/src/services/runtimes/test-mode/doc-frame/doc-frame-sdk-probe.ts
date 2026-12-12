@@ -18,7 +18,7 @@ export interface DocFrameSdkReady {
   grantEvidence: 'verified_opener';
 }
 /** The fields of a stored route grant the fixtures check; the boot's Doc channel store answers it. */
-export interface DocFrameStoredGrant {
+interface DocFrameStoredGrant {
   documentId: string;
   routeId: string;
   normalizedRoute: unknown;

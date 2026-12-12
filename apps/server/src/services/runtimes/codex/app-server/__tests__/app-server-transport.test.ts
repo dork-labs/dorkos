@@ -31,7 +31,7 @@ import { APP_SERVER_ARGS } from '../process-pool.js';
 import { CODEX_STOPPED_COPY } from '../notification-mapper.js';
 import { BACKGROUND_WORK_LOST_COPY, type BackgroundWake } from '../background-work.js';
 import { THREAD_STARTS_FRESH_NOTICE } from '../thread-loader.js';
-import { codexPermissionProfile } from '../turn-parts.js';
+import { codexPermissionProfile } from '../../policy/protected-profile.js';
 import type { CreditsRelay } from '../../../../core/cloud/credits-relay.js';
 import { env } from '../../../../../env.js';
 

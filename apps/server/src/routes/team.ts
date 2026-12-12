@@ -13,22 +13,22 @@ import { projectComputerPlacement } from './computer-placement.js';
  * `GET /api/team/:memberId/rooms` joined it later (spec `profile-unification`
  * §3.2) and belongs here rather than under `/api/rooms` because the id in that
  * path is a ROSTER id: half the time it is a mesh manifest ULID, which the rooms
- * domain has no business knowing about. The router stays a router — the
- * translation lives in `services/identity/member-rooms.ts`.
+ * domain has no business knowing about. The translation lives in
+ * `services/identity/member-rooms.ts`.
  *
- * Thin by the route rule: it resolves today's owner account, hands the
- * registries to {@link aggregateTeamRoster} and {@link listMemberRooms} as
- * reads, and serializes what comes back.
+ * Both are capabilities the mount serves (`team.list` and `team.member_rooms`,
+ * `services/identity/team-capabilities.ts`, DOR-4978); this module builds the
+ * readers they read, handing the registries to {@link aggregateTeamRoster} and
+ * {@link listMemberRooms} as reads.
  *
  * @module routes/team
  */
-import { Hono } from 'hono';
 import type { DisplayNameSource } from '@dorkos/shared/config-schema';
 import { logError, logger } from '../lib/logger.js';
-import { problem } from '@dorkos/http-kit';
-import type { TeamRosterReader } from '../services/identity/team-capabilities.js';
-import type { ApiEnv } from '../http/api-chain.js';
-import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
+import type {
+  TeamMemberRoomsReader,
+  TeamRosterReader,
+} from '../services/identity/team-capabilities.js';
 import type { AuthorRegistry } from '../services/rooms/author-registry.js';
 import {
   aggregateTeamRoster,
@@ -38,9 +38,8 @@ import {
 } from '../services/identity/aggregate-team.js';
 import { listMemberRooms } from '../services/identity/member-rooms.js';
 import type { RoomStore } from '../services/rooms/room-store.js';
-import { readCallerAuthority } from '../lib/caller-authority.js';
 
-/** The mesh reads this router needs, narrowed to them. */
+/** The mesh reads the team reads need, narrowed to them. */
 export interface TeamMeshReader {
   listWithHealth(filters?: Record<string, never>): TeamAgentSource[];
   /**
@@ -56,10 +55,10 @@ export interface TeamMeshReader {
   listWithPaths(): Array<{ id: string; projectPath: string }>;
 }
 
-/** The room reads this router needs, narrowed to them. */
+/** The room reads the team reads need, narrowed to them. */
 export type TeamRoomsReader = Pick<RoomStore, 'listRoomsForMember' | 'listMembersForRooms'>;
 
-/** What the roster router reads. Every dependency is a reader; none of them writes. */
+/** What the team reads read. Every dependency is a reader; none of them writes. */
 export interface TeamRouterDeps {
   /** The rooms domain's author registry — the people on this install. */
   authors: Pick<AuthorRegistry, 'listActive'>;
@@ -164,82 +163,25 @@ export function teamRosterReader(deps: TeamRouterDeps): TeamRosterReader {
 }
 
 /**
- * The `/api/team` routes.
+ * The member rooms read, as `team.member_rooms` reads it: where one roster
+ * member can be found (spec `profile-unification` §3.2), or `null` for an id
+ * this install has never heard of. A member who is simply in no rooms answers
+ * an empty list, because those are different sentences on a profile. A failed
+ * read throws: "you are in no rooms" must never mean "the database did not
+ * answer".
  *
- * @param deps - The registries and config readers the roster aggregates.
- * @returns The routes, for `app.route('/api/team', …)`.
+ * @param deps - The registries the read joins.
+ * @returns The reader, for `setTeamMemberRoomsReader`.
  */
-export function createTeamRoutes(deps: TeamRouterDeps): Hono<ApiEnv> {
-  const router = new Hono<ApiEnv>();
-
-  // GET /api/team is `team.list`, a capability the mount serves
-  // (`services/identity/team-capabilities.ts`, DOR-4978), over {@link teamRosterReader}.
-
-  // GET /api/team/:memberId/rooms — where one roster member can be found (spec
-  // `profile-unification` §3.2). 404 means "no member by that id"; a member who
-  // is simply in no rooms gets a 200 and an empty list, because those are
-  // different sentences on a profile.
-  router.get('/:memberId/rooms', (c) => {
-    // **People only, and this one is a boundary rather than a policy.** The
-    // route takes ANY member's id, so an agent that could call it would read
-    // the titles of every DM the operator has with every other agent — the
-    // exact enumeration `RoomStore.listRoomsForMember` exists to prevent, walked
-    // around by asking about somebody else. `read-cursors` draws the same
-    // boundary with the same refusal, though it asks a different
-    // question to get there — see {@link callerIsAgent}. 403 rather than 404:
-    // there is nothing to hide about the route existing.
-    if (callerIsAgent(honoRequestFacts(c))) {
-      return problem(c, 'person_only', { detail: 'Only people read a profile.' });
-    }
-
-    const memberId = c.req.param('memberId');
-    try {
-      const rooms = listMemberRooms(memberId, {
-        listPeople: () => deps.authors.listActive('human'),
-        listAgentAuthors: () => deps.authors.listActive('agent'),
-        listRoomsForAuthor: (authorId) => deps.rooms.listRoomsForMember(authorId),
-        listMembersForRooms: (roomIds) => deps.rooms.listMembersForRooms(roomIds),
-        isRegisteredAgent: (id) => knowsAgent(deps.meshCore, id),
-      });
-      if (rooms === null) {
-        return problem(c, 'not_found', { detail: 'No member with that id.' });
-      }
-      return c.json(rooms);
-    } catch (err) {
-      // Unlike the roster, this read has ONE answer and no sources to trade off,
-      // so a failure is a failure. An empty list would be a lie — "you are in no
-      // rooms" is a sentence a profile draws, and it must never mean "the
-      // database did not answer".
-      logger.error('[Team] member rooms read failed', logError(err));
-      return problem(c, 'internal_error', { detail: 'This member’s rooms couldn’t be read.' });
-    }
-  });
-
-  return router;
-}
-
-/**
- * Whether a machine is calling.
- *
- * {@link readCallerAuthority}'s own test, CALLED rather than copied — that
- * module exists so several surfaces cannot quietly disagree about what counts
- * as a machine, and a second inline spelling of the header check here would be
- * exactly that disagreement waiting to happen. Its reason carries over: a
- * header that did NOT resolve — a revoked or expired agent token — still means
- * an agent is on the other end, and a person in the cockpit never sends one at
- * all.
- *
- * **`read-cursors` asks a different question** — the RESOLVED author's `kind`,
- * via `resolveCaller` — and this route deliberately does not, because
- * `resolveCaller` reaches through the room service singleton and MINTS an
- * author row as a side effect. The roster and everything under it mint nothing
- * (ADR 260806-222535), and a read that created a person to answer "no" would
- * break that on the first anonymous request.
- *
- * @param request - The request's facts: the raw header and the resolved identity.
- */
-function callerIsAgent(request: RequestFacts): boolean {
-  return readCallerAuthority(request).agentIdentityPresented;
+export function teamMemberRoomsReader(deps: TeamRouterDeps): TeamMemberRoomsReader {
+  return (memberId) =>
+    listMemberRooms(memberId, {
+      listPeople: () => deps.authors.listActive('human'),
+      listAgentAuthors: () => deps.authors.listActive('agent'),
+      listRoomsForAuthor: (authorId) => deps.rooms.listRoomsForMember(authorId),
+      listMembersForRooms: (roomIds) => deps.rooms.listMembersForRooms(roomIds),
+      isRegisteredAgent: (id) => knowsAgent(deps.meshCore, id),
+    });
 }
 
 /**

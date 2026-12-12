@@ -37,7 +37,7 @@ import { API_STABILITIES, type ApiStability } from '@dorkos/shared/capabilities'
  * Each route group's stability, by its first path segment under `/api`.
  * Sorted by value, then name, documented groups first.
  */
-export const GROUP_STABILITY: Readonly<Record<string, ApiStability>> = {
+const GROUP_STABILITY: Readonly<Record<string, ApiStability>> = {
   // Meant for outside callers.
   activity: 'stable',
   agents: 'stable',
@@ -137,7 +137,7 @@ export const GROUP_STABILITY: Readonly<Record<string, ApiStability>> = {
  * Each is a `registerPath` the document already has; a stale key fails the
  * export.
  */
-export const OPERATION_STABILITY: Readonly<Record<string, ApiStability>> = {
+const OPERATION_STABILITY: Readonly<Record<string, ApiStability>> = {
   // Paged since DOR-4982, so still settling.
   'GET /api/sessions': 'preview',
   'GET /api/sessions/recent': 'preview',
@@ -160,7 +160,11 @@ export const OPERATION_STABILITY: Readonly<Record<string, ApiStability>> = {
   'GET /api/extensions': 'preview',
 };
 
-/** The opening line of every `preview` operation's description. */
+/**
+ * The opening line of every `preview` operation's description.
+ *
+ * @internal Exported for testing.
+ */
 export const PREVIEW_NOTE = '**Preview.** This operation may change in any release.';
 
 /** The key an operation carries its stability under. */
@@ -174,7 +178,7 @@ const OPERATION_METHODS = ['get', 'put', 'post', 'delete', 'patch', 'head', 'opt
  *
  * @param path - The OpenAPI path, such as `/api/sessions/{sessionId}`.
  */
-export function routeGroup(path: string): string {
+function routeGroup(path: string): string {
   const [, mount, group] = path.split('/');
   return mount === 'api' && group ? group : (mount ?? '');
 }
@@ -184,7 +188,7 @@ export function routeGroup(path: string): string {
  *
  * @param value - Anything.
  */
-export function isApiStability(value: unknown): value is ApiStability {
+function isApiStability(value: unknown): value is ApiStability {
   return (API_STABILITIES as readonly unknown[]).includes(value);
 }
 
@@ -194,7 +198,7 @@ export function isApiStability(value: unknown): value is ApiStability {
  *
  * @param path - The capability's HTTP path.
  */
-export function defaultCapabilityStability(path: string): ApiStability {
+function defaultCapabilityStability(path: string): ApiStability {
   return GROUP_STABILITY[routeGroup(path)] === 'internal' ? 'internal' : 'preview';
 }
 

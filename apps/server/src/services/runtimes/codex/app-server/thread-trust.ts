@@ -7,7 +7,7 @@ import type { CodexHomeKind, ThreadLoadInput } from './thread-loader.js';
 import { noteProjectConfigTrusted, projectConfigFiles } from './project-config-activity.js';
 
 /** Map the recorded mode to the sandbox used for the thread's trust decision. */
-export function sandboxFor(settings: SessionSettings): SandboxMode {
+function sandboxFor(settings: SessionSettings): SandboxMode {
   return (MODE_TO_SANDBOX[settings.permissionMode ?? 'default'] ?? 'read-only') as SandboxMode;
 }
 
@@ -25,6 +25,7 @@ export function sandboxFor(settings: SessionSettings): SandboxMode {
  * @param home - Which home.
  * @param sandbox - The thread's sandbox.
  * @param recorded - The person's own verdict for this path, if any.
+ * @internal Exported for testing.
  */
 export function trustLevelFor(
   home: CodexHomeKind,
@@ -46,6 +47,7 @@ export function trustLevelFor(
  * @param sandbox - The thread's sandbox.
  * @param recorded - The person's own verdict for this path, if any.
  * @param realCwd - The folder, by real path.
+ * @internal Exported for testing.
  */
 export function loadTrust(
   home: CodexHomeKind,
@@ -75,6 +77,7 @@ const SKIPPED =
  * @param trust - The trust the load sent.
  * @param realCwd - The folder, by real path.
  * @returns The line, or `undefined` when there is nothing to say.
+ * @internal Exported for testing.
  */
 export function skippedProjectConfigNote(
   home: CodexHomeKind,

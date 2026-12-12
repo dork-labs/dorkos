@@ -68,7 +68,7 @@ export const OPERATOR_QUERY_PROBLEM: Record<ConnectorOperatorQueryError['code'],
   };
 
 /** What a connection request that failed for no known reason answers. */
-export const CONNECTION_REQUEST_FAILED: ConnectorProblem = {
+const CONNECTION_REQUEST_FAILED: ConnectorProblem = {
   code: 'internal_error',
   detail: 'DorkOS couldn’t finish that for this app. Try again.',
 };
@@ -210,7 +210,7 @@ export const GRANT_EXCLUSION_PROBLEM: Record<ConnectorGrantExclusionErrorCode, C
 };
 
 /** A person's yes for one agent to change things in one app unasked (DOR-5645). */
-export const AGENT_ALLOWANCE_PROBLEM: Record<ConnectorAgentAllowanceErrorCode, ConnectorProblem> = {
+const AGENT_ALLOWANCE_PROBLEM: Record<ConnectorAgentAllowanceErrorCode, ConnectorProblem> = {
   connection_not_found: CONNECTION_GONE,
   agent_not_found: AGENT_GONE,
   app_not_supported: {

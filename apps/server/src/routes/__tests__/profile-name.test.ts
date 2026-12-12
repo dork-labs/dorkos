@@ -19,7 +19,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { DisplayNameSource } from '@dorkos/shared/config-schema';
 import { user, eq, type Db } from '@dorkos/db';
 import { AuthorRegistry, type AuthorRecord } from '../../services/rooms/author-registry.js';
-import { createTeamRoutes, teamRosterReader, type TeamRouterDeps } from '../team.js';
+import { teamRosterReader, type TeamRouterDeps } from '../team.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import type { MountedGroup } from '../../http/__tests__/hono-group-listener.js';
 import { setTeamRosterReader, teamDomain } from '../../services/identity/team-capabilities.js';
@@ -34,13 +34,10 @@ vi.mock('../../services/core/config-manager.js', () => ({
 
 const OWNER_USER_ID = 'user-1';
 
-/**
- * The roster on the mount (`team.list`, DOR-4978) over these deps, beside the
- * hand routes, as the app serves them.
- */
+/** The roster on the mount (`team.list`, DOR-4978) over these deps, as the app serves it. */
 function teamGroups(deps: TeamRouterDeps): MountedGroup[] {
   setTeamRosterReader(teamRosterReader(deps));
-  return [capabilityGroup(teamDomain), { path: '/api/team', routes: createTeamRoutes(deps) }];
+  return [capabilityGroup(teamDomain)];
 }
 
 describe('profile.update', () => {

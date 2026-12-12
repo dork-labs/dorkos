@@ -123,7 +123,11 @@ export type ReadMarkSource =
   | { readonly kind: 'connector'; readonly connectionId: string }
   | { readonly kind: 'room' | 'chat' | 'tool' | 'dorkos-tool' | 'memory' | 'unknown' };
 
-/** The source of a read that names none: never one connected account's, so it always asks. */
+/**
+ * The source of a read that names none: never one connected account's, so it always asks.
+ *
+ * @internal Exported for testing.
+ */
 export const UNKNOWN_READ_SOURCE: ReadMarkSource = Object.freeze({ kind: 'unknown' });
 
 /** Session (by its first id) → every distinct source its read record holds, oldest first. */

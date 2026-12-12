@@ -45,7 +45,11 @@ import {
   sanitizeIdentity,
 } from '@dorkos/shared/untrusted-text';
 
-/** The tag the composed block opens and closes with. */
+/**
+ * The tag the composed block opens and closes with.
+ *
+ * @internal Exported for testing.
+ */
 export const ROOM_CONVENTIONS_TAG = 'dorkos_room_conventions';
 
 /**

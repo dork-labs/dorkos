@@ -21,11 +21,16 @@
  *   emptied and the fields that repeat it dropped; the walk above takes the
  *   query strings off its stack frames' URLs.
  *
+ * Before any of that, an `$exception` a browser extension threw, not the
+ * site, is dropped whole (DOR-5019, `./extension-noise`). The check reads the
+ * raw error, so it runs first and decides only keep or drop.
+ *
  * @module lib/telemetry/before-send
  */
 import type { CaptureResult } from 'posthog-js';
 import { links } from '@dorkos/shared/links';
 
+import { isExtensionNoise } from './extension-noise';
 import { isKnownCategory, isKnownPackageType } from './marketplace-filters';
 
 /** The catalog filters a dorkos.ai marketplace address may keep, with their check. */
@@ -114,15 +119,16 @@ function emptyMessage(entry: unknown): unknown {
 }
 
 /**
- * PostHog `before_send` hook: scrub every address in the event, and the error
- * text on every `$exception`, keeping the type, level and frames Error
- * Tracking groups on. A `null` (an event an earlier hook dropped) passes
- * through.
+ * PostHog `before_send` hook: drop an `$exception` a browser extension threw,
+ * then scrub every address in the event, and the error text on every
+ * `$exception`, keeping the type, level and frames Error Tracking groups on.
+ * A `null` (an event an earlier hook dropped) passes through.
  *
  * @param event - The event PostHog is about to send.
  */
 export function scrubAnalyticsEvent(event: CaptureResult | null): CaptureResult | null {
   if (!event) return event;
+  if (isExtensionNoise(event)) return null;
   const properties = scrubDeep(event.properties ?? {}, 0) as Record<string, unknown>;
   if (event.event === '$exception') {
     for (const field of MESSAGE_FIELDS) delete properties[field];

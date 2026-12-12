@@ -65,7 +65,11 @@ function hostUlid(hostRef: string | undefined): string | null {
   return match ? match[1]! : null;
 }
 
-/** A computer's live connection, as a forwarding runtime reads through it. */
+/**
+ * A computer's live connection, as a forwarding runtime reads through it.
+ *
+ * @internal Exported for testing.
+ */
 export function connectionChannel(connection: HubComputerConnection): ReadChannel {
   return {
     agreed: () => connection.agreedFeatures,

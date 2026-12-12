@@ -16,13 +16,23 @@ export type QueuedFrame =
  * Most frames one stream holds unread. Past it the stream ends with
  * {@link STREAM_BACKLOGGED}, as the computer ends one its home stopped
  * reading: the window reopens it from its cursor.
+ *
+ * @internal Exported for testing.
  */
 export const FRAME_QUEUE_MAX = 4_096;
 
-/** Most bytes of frames one stream holds unread, as their JSON measures; past it, the same end. */
+/**
+ * Most bytes of frames one stream holds unread, as their JSON measures; past it, the same end.
+ *
+ * @internal Exported for testing.
+ */
 export const FRAME_QUEUE_MAX_BYTES = 64 * 1024 * 1024;
 
-/** A stream whose reader fell too far behind. */
+/**
+ * A stream whose reader fell too far behind.
+ *
+ * @internal Exported for testing.
+ */
 export const STREAM_BACKLOGGED: RelayError = {
   status: 429,
   code: 'stream_backlogged',

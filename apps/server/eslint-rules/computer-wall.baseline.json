@@ -351,11 +351,6 @@
       "frontDoor": 1,
       "tables": 0
     },
-    "src/services/runtimes/connect/doe-credentials.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/connector-mcp/agent-identity-snapshots.ts": {
       "space": 1,
       "frontDoor": 0,

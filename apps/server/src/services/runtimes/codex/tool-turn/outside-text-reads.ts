@@ -79,7 +79,7 @@ export function markFinishedCommand(sessionId: string, finished: FinishedCommand
  * @param sessionId - The session the command runs in.
  * @param stdin - What was typed.
  */
-export function markTerminalInput(sessionId: string, stdin: string): void {
+function markTerminalInput(sessionId: string, stdin: string): void {
   if (reads(stdin, {}) || scriptTextFetches(stdin)) markChatTurnOutsideText(sessionId);
 }
 

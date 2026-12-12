@@ -58,7 +58,7 @@ export interface UsageBreakdownReach {
 const WINDOWS = { five_hour: 5 * 3_600_000, seven_day: 7 * 24 * 3_600_000 } as const;
 
 /** How many chats the answer lists; the rest are added up in `moreChats`. */
-export const BREAKDOWN_CHAT_LIMIT = 25;
+const BREAKDOWN_CHAT_LIMIT = 25;
 
 /** `accounts_usage_breakdown`'s input. */
 export const USAGE_BREAKDOWN_INPUT = z.object({

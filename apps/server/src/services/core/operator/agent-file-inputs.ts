@@ -199,6 +199,7 @@ export function namedInstructionFields(body: unknown): string[] {
  *
  * @param input - The tool's parsed input.
  * @param context - The verified calling session and agent.
+ * @internal Exported for testing.
  */
 export function refuseOutsiderAgentFiles(
   input: unknown,

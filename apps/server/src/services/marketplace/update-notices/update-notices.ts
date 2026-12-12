@@ -25,9 +25,13 @@ import { readNotices, writeNotices, type NoticedUpdate, type NoticesFile } from 
 export type UpdateNoticeMode = 'all' | 'security-only' | 'off';
 
 /** The notice kinds a check raises. */
-export type UpdateNoticeKind = 'marketplace.security_update' | 'marketplace.updates_available';
+type UpdateNoticeKind = 'marketplace.security_update' | 'marketplace.updates_available';
 
-/** The notices a check may raise, by kind. */
+/**
+ * The notices a check may raise, by kind.
+ *
+ * @internal Exported for testing.
+ */
 export type RaiseUpdateNotice = <K extends UpdateNoticeKind>(
   kind: K,
   payload: NotificationPayload<K>
@@ -57,12 +61,12 @@ export interface UpdateNoticeDeps {
 }
 
 /** One security fix on offer, as a Needs-you card shows it. */
-export interface SecurityUpdateNotice extends NoticedUpdate {
+interface SecurityUpdateNotice extends NoticedUpdate {
   securityFixes: NonNullable<NoticedUpdate['securityFixes']>;
 }
 
 /** A security fix the person skipped, for the Installed row's "Update anyway". */
-export interface SkippedSecurityNotice extends SecurityUpdateNotice {
+interface SkippedSecurityNotice extends SecurityUpdateNotice {
   /** The newest fix they skipped. */
   skippedFix: string;
 }

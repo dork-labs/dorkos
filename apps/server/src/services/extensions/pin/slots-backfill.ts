@@ -96,6 +96,8 @@ import { placeGraceOf } from '../isolation/place-grace.js';
  * (`registerPage`). Nothing there checked a declaration: whatever an app
  * registered showed. `canvas` and `inbox` became declared places only with
  * DOR-4282, so they are not here and still ask.
+ *
+ * @internal Exported for testing.
  */
 export const PLACES_SHOWN_BEFORE_DOR_4282: readonly ExtensionContributionKey[] = [
   'sidebar.footer',
@@ -108,7 +110,11 @@ export const PLACES_SHOWN_BEFORE_DOR_4282: readonly ExtensionContributionKey[] =
   'pages',
 ];
 
-/** The fixed audit line a backfilled approval leaves, whatever app it was. */
+/**
+ * The fixed audit line a backfilled approval leaves, whatever app it was.
+ *
+ * @internal Exported for testing.
+ */
 export const SLOTS_BACKFILLED_SUMMARY = 'places recorded for an approval from before places were';
 
 /** What an approval with no stored set stood for: full access, in-process. */

@@ -41,8 +41,9 @@ import {
 } from '@dorkos/db';
 import { canTransition, type RunStatus, type TurnUsageQuery } from '@dorkos/shared/turn-port';
 import { chatKeyOf } from '../session/turn-port/index.js';
-import { marksColumn, patchColumns, toRun } from './run-rows.js';
+import { marksColumn, patchColumns, seatColumnsAt, toRun } from './run-rows.js';
 import {
+  frozenRunQueries,
   hasRunForKey,
   selectEndedPendingExtensionStop,
   selectForeignExpired,
@@ -96,10 +97,13 @@ export class RunStore {
    *
    * @param db - The machine store.
    * @param opts - The boot epoch and, in tests, the clock.
+   * @param frozen - Each run's frozen level and marks and its helpers' metering: the only reads
+   *   and writes of those columns (C11-3). Always the default; a parameter only to stay small.
    */
   constructor(
     private readonly db: Db,
-    private readonly opts: RunStoreOptions
+    private readonly opts: RunStoreOptions,
+    readonly frozen = frozenRunQueries(db)
   ) {
     this.now = opts.now ?? (() => Date.now());
     this.intents = opts.extensionStarts;
@@ -586,6 +590,8 @@ export class RunStore {
           askedByRef: input.askedByRef ?? null,
           runtime: input.runtime ?? null,
           runtimeTurnRef: input.runtimeTurnRef ?? null,
+          // The chat's room seat now, from the space's own seat row; never written again.
+          ...seatColumnsAt(this.db, [input.chatKey, chatKey]),
           createdAt: at,
           ...(input.status === 'running' && { ...this.lease(), startedAt: at, deliveredAt: at }),
         })

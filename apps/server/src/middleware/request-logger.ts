@@ -5,7 +5,11 @@ import { redactMediaTicket } from '../services/extensions/http/media-tickets.js'
 /** A video link's ticket: 32 random bytes, base64url (`media-tickets.ts`). */
 const TICKET_SEGMENT = /^[A-Za-z0-9_-]{43}$/;
 
-/** At most this many lines per other device per minute; the rest are counted (DOR-5042). */
+/**
+ * At most this many lines per other device per minute; the rest are counted (DOR-5042).
+ *
+ * @internal Exported for testing.
+ */
 export const LAN_LINES_PER_MINUTE = 60;
 
 /**
@@ -77,7 +81,11 @@ function lanLineAllowed(client: string, now: number): boolean {
   return false;
 }
 
-/** Forget every device's line count. For tests. */
+/**
+ * Forget every device's line count. For tests.
+ *
+ * @internal Exported for testing.
+ */
 export function resetLanLineLimits(): void {
   lanWindows.clear();
 }

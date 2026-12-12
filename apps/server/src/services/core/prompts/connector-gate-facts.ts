@@ -10,7 +10,7 @@ import type { CapabilityPreflightResult } from '../capabilities/registry.js';
 import type { AgentAllowanceGateFacts, AgentAllowanceWrite } from './agent-allowance.js';
 
 /** What the connector preflight read about one call, for the same-source prompt kind. */
-export interface SameSourceWrite {
+interface SameSourceWrite {
   /** The connection the preflight authorized; read from the authority binding, never set. */
   readonly connectionId: string;
   /** The app the authorized action belongs to, e.g. `linear`, from the stored revision. */

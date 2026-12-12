@@ -20,7 +20,7 @@ import {
 } from './installation-file-writes.js';
 
 /** Why the document channel refused a save, in the words a refusal needs. */
-export type PersonFileSaveRefusal =
+type PersonFileSaveRefusal =
   /** The file was replaced while the save waited. */
   | 'replaced'
   /** A document save reused its id for something else. */

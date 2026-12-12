@@ -67,6 +67,7 @@ function safely(report: () => void): void {
  * template's own id (no template is `blank`), and `custom` for anything else.
  *
  * @param source - The template source the agent was created from, if any.
+ * @internal Exported for testing.
  */
 export function telemetryAgentTemplate(source: string | undefined): TelemetryAgentTemplate {
   const builtIn = DEFAULT_TEMPLATES.find((template) => template.source === (source ?? ''));
@@ -142,6 +143,7 @@ export function reportApprovalAnswered(
  * not a new conversation (a resume, an account move, a test, a mini app).
  *
  * @param origin - What started the session.
+ * @internal Exported for testing.
  */
 export function telemetryChatKind(origin: TurnOrigin): TelemetryChatKind | null {
   switch (origin.kind) {
@@ -248,6 +250,7 @@ const CRON_ALIASES: Readonly<Record<string, TelemetryScheduleCadence>> = {
  * is none of the plain shapes is `other`.
  *
  * @param cron - The schedule's cron expression, if it has one.
+ * @internal Exported for testing.
  */
 export function telemetryCadence(cron: string | null | undefined): TelemetryScheduleCadence {
   const expression = cron?.trim();

@@ -10,6 +10,8 @@
  * The longest last message a report carries; the parent reads more with `chat_read`. A cut
  * that lands inside a code block closes it, which can add a few characters past this; the
  * whole report stays far under the send limit.
+ *
+ * @internal Exported for testing.
  */
 export const REPORT_TEXT_MAX = 6_000;
 
@@ -17,6 +19,8 @@ export const REPORT_TEXT_MAX = 6_000;
  * The longest error, startup reason or question a report carries, its "…"
  * included. A runtime's error can be any length, and a report past the send
  * limit is refused whole, so the parent would hear nothing (DOR-3535).
+ *
+ * @internal Exported for testing.
  */
 export const REPORT_DETAIL_MAX = 1_000;
 

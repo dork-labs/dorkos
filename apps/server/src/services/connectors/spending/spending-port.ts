@@ -80,6 +80,7 @@ let active: ConnectorSpendingPort | undefined;
  * Wire the spend limit once at startup, or clear it (tests).
  *
  * @param port - The wired spend limit, or `undefined` to clear it.
+ * @internal Exported for testing.
  */
 export function initConnectorSpending(port: ConnectorSpendingPort | undefined): void {
   active = port;
@@ -134,7 +135,7 @@ export function spendCardLookupFrom(
  *
  * @param db - The consolidated database.
  */
-export function agentNameIn(db: Db): (agentId: string) => string | undefined {
+function agentNameIn(db: Db): (agentId: string) => string | undefined {
   return (agentId) => {
     const row = db
       .select({ name: agents.name, displayName: agents.displayName })
@@ -153,6 +154,7 @@ export function agentNameIn(db: Db): (agentId: string) => string | undefined {
  * reads as outside: money fails closed.
  *
  * @param db - The consolidated database, to find the agent's home.
+ * @internal Exported for testing.
  */
 export function turnReadOutsideWords(
   db: Db

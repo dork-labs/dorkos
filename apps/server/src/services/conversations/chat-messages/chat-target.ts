@@ -72,6 +72,7 @@ export type ChatSendKind = Extract<ChatMessageKind, 'message' | 'report'>;
  *
  * @param facts - The target's binding, origin and room standing.
  * @param kind - What is being sent.
+ * @internal Exported for testing.
  */
 export function takesReportsAsChat(
   facts: Pick<SessionFacts, 'bound' | 'roomBound' | 'launchOrigin' | 'roomsWired'>,

@@ -10,7 +10,11 @@ import type { AuthorRecord } from '../author-registry.js';
 import type { RoomStore } from '../room-store.js';
 import type { AsideCarry } from '../room-trigger/aside.js';
 
-/** Call only with the author/session resolved by the server's capability context. */
+/**
+ * Call only with the author/session resolved by the server's capability context.
+ *
+ * @internal Exported for testing.
+ */
 export function captureHandoffAdmission(
   store: Pick<RoomStore, 'handoffOutbox'>,
   author: AuthorRecord,
@@ -77,7 +81,11 @@ export function captureHandoffAdmission(
 /** Frozen original public admission and transferable policy. */
 export type HandoffAdmission = NonNullable<ReturnType<typeof captureHandoffAdmission>>;
 
-/** Only server-owned ledger/clock values may complete this immutable durable packet. */
+/**
+ * Only server-owned ledger/clock values may complete this immutable durable packet.
+ *
+ * @internal Exported for testing.
+ */
 export function handoffEnvelopeForAdmission(
   admission: HandoffAdmission,
   seat: HandoffEnvelope['seat'],
@@ -124,10 +132,10 @@ export function handoffEnvelopeForAdmission(
  * - `turn-level`: no level is recorded for the chat's current turn yet;
  * - `membership`: the agent left the room while the hand-off was admitted.
  */
-export type HandoffAdmissionGap = 'chat-agent' | 'turn-level' | 'membership';
+type HandoffAdmissionGap = 'chat-agent' | 'turn-level' | 'membership';
 
 /** Thrown inside the queue's factory; the queue hands it back for the caller to log and answer. */
-export class HandoffAdmissionRefusal extends Error {
+class HandoffAdmissionRefusal extends Error {
   /**
    * Name what was missing.
    *

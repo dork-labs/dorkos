@@ -77,7 +77,11 @@ import {
   type DeclaredModes,
 } from '@dorkos/shared/permission-semantics';
 
-/** How many conversations and posts each map remembers. */
+/**
+ * How many conversations and posts each map remembers.
+ *
+ * @internal Exported for testing.
+ */
 export const TURN_LEVEL_MEMORY = 10_000;
 
 /** Claude Code's Auto id, read as Default unless a launch confirmed it. */
@@ -583,6 +587,7 @@ function noteCarriedOutsider(from: string, to: string, level: TurnPermissionLeve
  * The level a room post was written at, or `undefined` when nothing was kept.
  *
  * @param entryId - The post's id.
+ * @internal Exported for testing.
  */
 export function entryLevelOf(entryId: string): TurnPermissionLevel | undefined {
   return entryLevels.get(entryId);

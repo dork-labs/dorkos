@@ -49,11 +49,9 @@ import { moveRunSessions } from '../services/tasks/session/active-run-sessions.j
 import { moveBeatChats } from '../services/heartbeats/heartbeat-store.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { computerReport } from '../services/core/session-relay/wire-clients/computer-report.js';
-import type { MeshCore } from '@dorkos/mesh';
 import { isChatStartedTurn } from '../services/conversations/chat-messages/chat-started-turns.js';
 import { isBeatTurn } from '../services/heartbeats/beat-turns.js';
 import { watchRunLifecycle } from '../services/notifications/emitters/run-lifecycle.js';
-import { writeComputerNotice } from '../services/notifications/computer-records/notice-port.js';
 import { knownChatCwd } from '../services/core/runtime-seam/live-runtime-cwd.js';
 import { withSessionLimitStore } from '../services/session/fleet/session-limit-store.js';
 import { setNoticeRuntimeOf } from '../services/session/fleet/notices/chat-notice-actor.js';
@@ -160,26 +158,16 @@ export function wireSessionRelayStep(
 /**
  * Wire what a run's ending tells the person (step C13-3): the record's
  * "finished" notice stays quiet for a turn a beat or another chat's message
- * started; run endings and re-keys raise the error, limit and clear notices;
- * and a computer's `notice` record is rendered from the space side's own
- * registry, naming an agent from Mesh.
+ * started; and run endings and re-keys raise the error, limit and clear
+ * notices. A computer's `notice` record is rendered by the writer port the
+ * boot registers with the others (`startup/records/record-ports.ts`).
  *
  * @param db - The DorkOS database, for where a chat runs.
- * @param meshCore - Mesh, read when a notice names an agent.
  * @returns A function that stops watching.
  */
-export function wireRunLifecycle(db: Db, meshCore: () => MeshCore | undefined): () => void {
+export function wireRunLifecycle(db: Db): () => void {
   setQuietTurn((chatId) => isChatStartedTurn(chatId) || isBeatTurn(chatId));
   setNoticeRuntimeOf((chatId) => runtimeRegistry.getSessionBindings([chatId]).get(chatId)?.runtime);
-  setRecordPorts({
-    notice: writeComputerNotice,
-    agentOf: (agentId) => {
-      const mesh = meshCore();
-      const name = mesh?.get(agentId)?.name;
-      const path = mesh?.getProjectPath(agentId);
-      return name !== undefined && path !== undefined ? { name, path } : undefined;
-    },
-  });
   return watchRunLifecycle({
     watch: (hear) => {
       const port = turnPort();

@@ -51,7 +51,11 @@ export const SHELL_READ_ASK_REASON =
 export const SHELL_WRITE_DENY_REASON =
   'An agent’s shell can’t change an agent’s setup files or another protected file, such as DorkOS’s settings. Post the change for a person to apply.';
 
-/** What the model is told when it can't be read exactly which file a command writes. */
+/**
+ * What the model is told when it can't be read exactly which file a command writes.
+ *
+ * @internal Exported for testing.
+ */
 export const SHELL_UNCLEAR_DENY_REASON =
   'DorkOS couldn’t tell which file this command writes, so it didn’t run. Write the path out in full, without variables or $(…).';
 
@@ -66,7 +70,11 @@ export const SHELL_UNREADABLE_DENY_REASON =
 export const SHELL_NO_CHECK_REASON =
   'DorkOS’s check on shell commands didn’t start in time, so this command did not run. Retry this exact command in a few seconds. Don’t reword it.';
 
-/** What the model is told when the check still can't start, and a person has been told. */
+/**
+ * What the model is told when the check still can't start, and a person has been told.
+ *
+ * @internal Exported for testing.
+ */
 export const SHELL_NO_CHECK_TOLD_REASON =
   'DorkOS still can’t check shell commands, so this command did not run. A person has been told. Retry this exact command later. Don’t reword it.';
 

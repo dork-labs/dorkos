@@ -76,7 +76,11 @@
  *
  * @module services/runtimes/claude-code/messaging/classifier-context
  */
-import type { HookCallback, HookJSONOutput } from '@anthropic-ai/claude-agent-sdk';
+import type {
+  HookCallback,
+  HookCallbackMatcher,
+  HookJSONOutput,
+} from '@anthropic-ai/claude-agent-sdk';
 import type { CapabilityTier } from '@dorkos/shared/capabilities';
 
 import { recordClassifierAssertion } from '../../../telemetry/auto-mode-stops.js';
@@ -299,4 +303,16 @@ export function createClassifierContextHook(options: ClassifierContextHookOption
       },
     });
   };
+}
+
+/**
+ * The `PostToolUse` entry for the classifier note: {@link createClassifierContextHook} under
+ * {@link CLASSIFIER_CONTEXT_MATCHER}, the anchored pattern the CLI reads as a regex.
+ *
+ * @param options - The session, and whether notes are on.
+ */
+export function classifierContextMatcher(
+  options: ClassifierContextHookOptions
+): HookCallbackMatcher {
+  return { matcher: CLASSIFIER_CONTEXT_MATCHER, hooks: [createClassifierContextHook(options)] };
 }

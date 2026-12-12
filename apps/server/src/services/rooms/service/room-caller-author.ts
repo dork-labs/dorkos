@@ -170,6 +170,8 @@ const LOGGED_REASONS: ReadonlySet<RefusalReason> = new Set(['legacy-key', 'appro
 /**
  * The code and words for each refusal, the same at both doors. The code is the one the
  * member directory carries; a test holds the two equal.
+ *
+ * @internal Exported for testing.
  */
 export const ROOM_REFUSALS: Readonly<
   Record<RefusalReason, { code: RoomErrorCode; words: string }>

@@ -16,7 +16,7 @@ export interface ClaudeToolLaunchSettings {
 }
 
 /** Forward writes into the existing queue only while its exact owner remains live. */
-export function claudeHoldSessionView(
+function claudeHoldSessionView(
   session: CapabilityHoldSession,
   ownsCurrentTurn: () => boolean
 ): CapabilityHoldSession {

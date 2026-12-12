@@ -31,7 +31,7 @@ export interface TodoChangeNotice {
 }
 
 /** Who hears about a change. */
-export type TodoRecipient = { kind: 'person' } | { kind: 'agent'; agentId: string } | null;
+type TodoRecipient = { kind: 'person' } | { kind: 'agent'; agentId: string } | null;
 
 /** What the notice is built from. */
 export interface TodoRecipientNoticeDeps {
@@ -81,6 +81,7 @@ export function changeToTell(
  *
  * @param to - The stored recipient.
  * @param isAgent - Whether an id is an agent on this team.
+ * @internal Exported for testing.
  */
 export function recipientOf(to: string | null, isAgent: (id: string) => boolean): TodoRecipient {
   if (!to || to.startsWith(TODO_EXTERNAL_PREFIX)) return null;
@@ -93,6 +94,7 @@ export function recipientOf(to: string | null, isAgent: (id: string) => boolean)
  *
  * @param agentName - The promising agent's name.
  * @param notice - The change.
+ * @internal Exported for testing.
  */
 export function agentNoticeText(agentName: string, notice: TodoChangeNotice): string {
   // By id, never its words: they can be somebody else's. todo_promises_list reads it.

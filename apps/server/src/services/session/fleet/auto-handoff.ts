@@ -293,7 +293,11 @@ export function installAutoHandoff(opts: AutoHandoffDeps): () => void {
 
 // === Core's own plan for an agent's chat ===
 
-/** How long after core plans an agent chat's move it fires: the countdown a person may cancel. */
+/**
+ * How long after core plans an agent chat's move it fires: the countdown a person may cancel.
+ *
+ * @internal Exported for testing.
+ */
 export const AGENT_MOVE_DELAY_MS = 10_000;
 
 /** How often every agent chat still waiting on an out account is looked at again. */
@@ -302,7 +306,11 @@ export const AGENT_LIMIT_SWEEP_MS = 5 * 60_000;
 /** The least time between two sweeps a trigger starts. */
 const SWEEP_GAP_MS = 30_000;
 
-/** How many moves core plans for one agent chat's limit before it leaves the chat to a person. */
+/**
+ * How many moves core plans for one agent chat's limit before it leaves the chat to a person.
+ *
+ * @internal Exported for testing.
+ */
 export const AGENT_MOVE_MAX_TRIES = 3;
 
 /** What core's own plan for an agent's chat needs from the app. */

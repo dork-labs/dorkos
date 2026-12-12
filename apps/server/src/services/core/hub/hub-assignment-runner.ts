@@ -143,7 +143,7 @@ export function liveHubDeps(
  * hub refuses rather than serve without applying it. The live wiring is
  * `startup/hub/hub-sessions-end.ts`.
  */
-export const UNWIRED_SESSIONS_END: HubSessionsEndDeps = {
+const UNWIRED_SESSIONS_END: HubSessionsEndDeps = {
   applied: () => ({ epoch: 0, exposureSince: null, secretsListed: [] }),
   apply: async () => {
     throw new Error('Signing everyone out is not wired on this hub.');

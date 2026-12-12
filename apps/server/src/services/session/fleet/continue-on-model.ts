@@ -25,7 +25,11 @@ import { ContinueError } from './continue-in-flight.js';
 import type { ContinueLaunchDeps } from './continue-service.js';
 import type { StoredSessionLimit } from './session-limit-store.js';
 
-/** The first message a model switch sends to the same session. */
+/**
+ * The first message a model switch sends to the same session.
+ *
+ * @internal Exported for testing.
+ */
 export const MODEL_CONTINUE_PROMPT = 'Continue where you left off.';
 
 /**

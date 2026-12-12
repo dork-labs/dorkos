@@ -24,7 +24,7 @@ import { SECRET_NAME_PATTERN } from '@dorkos/shared/global-mcp-schemas';
 export const MASK = '•••';
 
 /** The longest argument read for secrets; a longer one is hidden whole. */
-export const MAX_READ_LENGTH = 4096;
+const MAX_READ_LENGTH = 4096;
 
 /** One word of an argument: what a quote, a space or `,` separates. */
 const WORD = /[^\s'",]+/g;

@@ -84,7 +84,7 @@ const ModelsQuerySchema = z.object({
 });
 
 /** The models query, each value read as one string or none. */
-export interface ModelsQuery {
+interface ModelsQuery {
   readonly runtime?: string | undefined;
   readonly sessionId?: string | undefined;
   readonly account?: string | undefined;
@@ -92,7 +92,7 @@ export interface ModelsQuery {
 }
 
 /** One runtime's commands as the reader read them, and the list their cursors bind to. */
-export interface CommandsRead {
+interface CommandsRead {
   /** The list's name: the runtime, folder and chat it was read for. */
   readonly list: string;
   /** Reads the commands, in the runtime's own order, and when they were scanned. */

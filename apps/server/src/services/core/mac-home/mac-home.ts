@@ -71,7 +71,7 @@ export type MacHomeKeyState =
   | 'unreadable';
 
 /** The home key's file, as startup hands it over (`hub/hub-signing-key.ts`). */
-export interface MacHomeKey {
+interface MacHomeKey {
   /** Load it when the file is there. Throws when it is there and cannot be read. */
   load(): boolean;
   /** The public key, made when there is none and `mayCreate`. */
@@ -83,7 +83,7 @@ export interface MacHomeKey {
 }
 
 /** This Mac's link codes: a book of its own, never the hub's. */
-export interface MacHomeCodes {
+interface MacHomeCodes {
   mint(
     target: LinkCodeTarget,
     mintedBy: AuditActor | undefined,

@@ -79,6 +79,7 @@ export function chatReadSources(sessionId: string): readonly ReadMarkSource[] {
  * Whether the conversation's latest turn started marked: `false` only for a start recorded clean.
  *
  * @param sessionId - The conversation, by any id it answers to here.
+ * @internal Exported for testing.
  */
 export function turnStartedMarked(sessionId: string): boolean {
   return turnStart(sessionId) !== 'clean';
@@ -140,6 +141,7 @@ const seatsBornHere = new Map<string, true>();
  * (`roomTurn.firstTurn`).
  *
  * @param sessionId - The seat chat, by the id its first turn is sent under.
+ * @internal Exported for testing.
  */
 export function noteSeatBornHere(sessionId: string): void {
   // A seat that already ran a stranger's turn is never clean again, however its launch read.
@@ -192,7 +194,7 @@ function roomOriginOnSeat(sessionId: string, origin: ChainOrigin): ChainOrigin {
  *
  * @param sessionId - The chat.
  */
-export function loosenChainOrigin(sessionId: string): void {
+function loosenChainOrigin(sessionId: string): void {
   for (const id of new Set([sessionId, primaryOf(sessionId)])) {
     if (origins.get(id) === 'team') rememberOrigin(origins, id, 'unknown');
   }
@@ -320,6 +322,8 @@ export function carryChainOrigin(from: string, to: string): void {
 /**
  * Forget every chain origin, stranger seat, seat born here and pending room note, as a restart
  * does. For tests.
+ *
+ * @internal Exported for testing.
  */
 export function resetChainOrigins(): void {
   origins.clear();

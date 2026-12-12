@@ -73,7 +73,7 @@ async function confined(cwd: string, relPath: string, what: string) {
 }
 
 /** `diff.baseline`: a file's text diff base beside its current text. */
-export const diffBaselineCapability = defineCapability({
+const diffBaselineCapability = defineCapability({
   id: 'diff.baseline',
   title: 'Read a file’s diff base',
   description:
@@ -112,7 +112,7 @@ export const diffBaselineCapability = defineCapability({
 });
 
 /** `diff.advance_baseline`: mark a file reviewed, so later edits diff from now. */
-export const diffAdvanceBaselineCapability = defineCapability({
+const diffAdvanceBaselineCapability = defineCapability({
   id: 'diff.advance_baseline',
   title: 'Mark a file’s changes reviewed',
   description:
@@ -139,7 +139,7 @@ export const diffAdvanceBaselineCapability = defineCapability({
 });
 
 /** `diff.pending`: the files a chat has unreviewed edits in. */
-export const diffPendingCapability = defineCapability({
+const diffPendingCapability = defineCapability({
   id: 'diff.pending',
   title: 'List files with unreviewed changes',
   description:
@@ -174,7 +174,7 @@ export const diffPendingCapability = defineCapability({
 });
 
 /** `diff.revert`: put a file's earlier bytes back, whole. */
-export const diffRevertCapability = defineCapability({
+const diffRevertCapability = defineCapability({
   id: 'diff.revert',
   title: 'Restore a file’s earlier version',
   description:

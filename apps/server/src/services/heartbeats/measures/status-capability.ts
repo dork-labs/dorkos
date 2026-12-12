@@ -31,6 +31,8 @@ export const HEARTBEAT_STATUS_TOOL = 'heartbeat_status';
  * What a beat's summary reads as where the status reads run unasked: Never ask, Ask first, Accept
  * edits (DOR-3971, DOR-4601, Security). A summary is the beat's own words about what it read, so it
  * can carry an outsider's; its outcome and counts still show.
+ *
+ * @internal Exported for testing.
  */
 export const BEAT_SUMMARY_LEFT_OUT = 'Left out: it can quote what the beat read.';
 

@@ -63,7 +63,11 @@ import type {
   TelemetryKind,
 } from './telemetry-kinds.js';
 
-/** How long one request may take before it is abandoned. */
+/**
+ * How long one request may take before it is abandoned.
+ *
+ * @internal Exported for testing.
+ */
 export const TELEMETRY_SEND_TIMEOUT_MS = 3_000;
 
 /** Reads whether a consent channel is on, now. */
@@ -168,7 +172,11 @@ const UNREADABLE_DESTINATIONS: ConfiguredDestinations = { alsoSendToDorkos: fals
 export type TelemetryDispatchEnv = TelemetryEnv &
   TelemetrySinkEnv & { readonly OTEL_SDK_DISABLED?: unknown };
 
-/** What {@link createTelemetryDispatch} reads besides its arguments; tests replace them. */
+/**
+ * What {@link createTelemetryDispatch} reads besides its arguments; tests replace them.
+ *
+ * @internal Exported for testing.
+ */
 export interface TelemetryDispatchDeps {
   /** The kill switches, debug mode and sink variables, read on every delivery. */
   readonly readEnv?: () => TelemetryDispatchEnv;
@@ -236,6 +244,7 @@ export function encodeForDestination(
  * build their own with fake edges.
  *
  * @param deps - The edges to read and send through.
+ * @internal Exported for testing.
  */
 export function createTelemetryDispatch(deps: TelemetryDispatchDeps = {}): DeliverTelemetry {
   const readEnv = deps.readEnv ?? (() => env);

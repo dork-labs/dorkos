@@ -11,13 +11,19 @@
  * @module services/session/local-browser/connection/mac-quit
  */
 
-/** The one program that runs the Mac quit, by absolute path. */
+/**
+ * The one program that runs the Mac quit, by absolute path.
+ *
+ * @internal Exported for testing.
+ */
 export const OSASCRIPT = '/usr/bin/osascript';
 
 /**
  * The fixed JavaScript-for-Automation script: argv[0] is the pid, argv[1] the binary DorkOS
  * spawned. It quits that process only if the running app at that pid is that binary. It never
  * names an app or a bundle id, so the person's own Chrome is never addressed.
+ *
+ * @internal Exported for testing.
  */
 export const MAC_QUIT_SCRIPT = `function run(argv) {
   ObjC.import('AppKit');
@@ -36,6 +42,7 @@ export const MAC_QUIT_SCRIPT = `function run(argv) {
  *
  * @param pid - The spawned child's pid.
  * @param executable - The binary DorkOS spawned it from.
+ * @internal Exported for testing.
  */
 export function macQuitArgs(pid: number, executable: string): string[] {
   if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error('A quit needs the child’s own pid.');

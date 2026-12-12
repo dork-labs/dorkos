@@ -48,6 +48,7 @@ function recordedFolder(extensions: ExtensionsConfig, id: string): string | unde
  * @param extensions - The `extensions` config section.
  * @param found - Every id this scan found, shadowed copies included.
  * @param exists - Whether a path exists; the real filesystem by default.
+ * @internal Exported for testing.
  */
 export function withoutStaleApprovals(
   extensions: ExtensionsConfig,
@@ -91,7 +92,7 @@ export function withoutStaleApprovals(
  * @param records - The records this scan produced.
  * @param shadowed - The copies newer ones shadow.
  */
-export function dropStaleApprovals(
+function dropStaleApprovals(
   records: readonly ExtensionRecord[],
   shadowed: readonly ExtensionRecord[]
 ): string[] {

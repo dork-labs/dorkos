@@ -21,10 +21,29 @@ const TABLE = {
   'page.take_down': ['delete /api/pages/{pageId}', 'page take-down', 'page_take_down'],
 } as const;
 
+/** The share writes (Security, Dec 12): HTTP and the in-session server only, no command. */
+const SHARE_TABLE = {
+  'page.share_password': ['post /api/pages/{pageId}/password', 'page_share_password'],
+  'page.new_password': ['post /api/pages/{pageId}/new-password', 'page_new_password'],
+  'page.unshare': ['post /api/pages/{pageId}/unshare', 'page_unshare'],
+} as const;
+
 describe('the page capabilities on each surface (PS16)', () => {
   it('lists every page capability, and no other', () => {
-    expect(pageDomain.capabilities.map((c) => c.id).sort()).toEqual(Object.keys(TABLE).sort());
+    expect(pageDomain.capabilities.map((c) => c.id).sort()).toEqual(
+      [...Object.keys(TABLE), ...Object.keys(SHARE_TABLE)].sort()
+    );
   });
+
+  it.each(Object.entries(SHARE_TABLE))(
+    '%s shares through this install alone: never the remote MCP or a command',
+    (id, row) => {
+      const { http, cli, mcp } = pageDomain.capabilities.find((c) => c.id === id)!.surfaces;
+      expect([`${http?.method} ${http?.path}`, mcp?.toolName]).toEqual(row);
+      expect(mcp?.servers).toEqual(['in-session']);
+      expect(cli).toBeUndefined();
+    }
+  );
 
   it.each(Object.entries(TABLE))(
     '%s is on HTTP, the command line and both MCP servers',

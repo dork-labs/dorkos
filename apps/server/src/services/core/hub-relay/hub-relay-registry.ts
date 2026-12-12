@@ -40,16 +40,20 @@ import type { HubComputerConnection } from './computer-connection.js';
 export const HUB_RELAY_MAX_PENDING_DIALS = 3;
 
 /** Most proved dials one computer may have waiting for their first status at once. */
-export const HUB_RELAY_MAX_WAITING_DIALS = 3;
+const HUB_RELAY_MAX_WAITING_DIALS = 3;
 
-/** How long a proved dial that reports its runs may wait for its first status. */
+/**
+ * How long a proved dial that reports its runs may wait for its first status.
+ *
+ * @internal Exported for testing.
+ */
 export const HUB_RELAY_AWAIT_STATUS_MS = 15_000;
 
 /** The window same-boot takeovers are counted over. */
-export const HUB_RELAY_FLAP_WINDOW_MS = 5 * 60_000;
+const HUB_RELAY_FLAP_WINDOW_MS = 5 * 60_000;
 
 /** The same-boot takeover, in one window, that is refused as a second copy. */
-export const HUB_RELAY_FLAP_LIMIT = 3;
+const HUB_RELAY_FLAP_LIMIT = 3;
 
 /** A live connection whose last status is this recent was still reporting when replaced. */
 const REPORTING_WITHIN_MS = COMPUTER_STATUS_INTERVAL_MS + 5_000;

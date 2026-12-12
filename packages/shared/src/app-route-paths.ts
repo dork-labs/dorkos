@@ -25,6 +25,7 @@ export const APP_ROUTE_PATHS = [
   '/feedback-requests',
   '/marketplace',
   '/marketplace/sources',
+  '/published-pages',
   '/session',
   '/signed-in',
   '/tasks',

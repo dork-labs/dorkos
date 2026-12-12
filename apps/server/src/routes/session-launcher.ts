@@ -73,7 +73,7 @@ export function launcherTurnCeiling(
 }
 
 /** The refusal for a change to a waiting message from an agent turn under limits. */
-export const LIMITED_TURN_QUEUE_EDIT_MESSAGE =
+const LIMITED_TURN_QUEUE_EDIT_MESSAGE =
   'A turn under limits can’t change a waiting message. Send a new message instead.';
 
 /**

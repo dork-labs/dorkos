@@ -35,7 +35,7 @@ import { honoRequestFacts } from '../request-facts.js';
 import { deviceHeaders } from './device-headers.js';
 
 /** The path the finish answers on. */
-export const OWNER_PASSKEY_FINISH_PATH = '/api/owner-sign-in/passkey/finish';
+const OWNER_PASSKEY_FINISH_PATH = '/api/owner-sign-in/passkey/finish';
 
 /**
  * Mount the two routes, after `mountBetterAuth` so its attempt limit runs first.

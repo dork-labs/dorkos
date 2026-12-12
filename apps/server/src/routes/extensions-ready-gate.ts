@@ -46,6 +46,7 @@ const RETRY_AFTER_MS = 5_000;
  *
  * @param manager - The extension manager.
  * @param waitMs - The longest a request waits; tests shorten it.
+ * @internal Exported for testing.
  */
 export function extensionsReadyGate(
   manager: ExtensionManager,

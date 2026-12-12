@@ -131,7 +131,8 @@
  * invoke route. A person manages rooms in the app, over the HTTP room routes.
  * An identified agent reaches them when its resolved Rooms permission allows it.
  * A caller that presents no identity resolves against the install's defaults
- * only (spec `agent-permissions` D11), and `callerAuthor` below then gives it the
+ * only (spec `agent-permissions` D11), and `callerAuthor`
+ * (`service/room-caller-author.ts`) then gives it the
  * same author the HTTP routes would: an error with login on, the operator with
  * login off, which is the `local-trust` residual those routes already carry.
  *
@@ -216,8 +217,6 @@ import {
 import { projectDetail } from './service/room-detail-projection.js';
 import { POST_REPLY_TO_INPUT, POST_VERBATIM_INPUT } from './service/room-post-reply-to.js';
 import { holdIfStale, noteHistoryRead, noteSeen } from './messages/room-freshness.js';
-
-export { callerAuthor } from './service/room-caller-author.js';
 import {
   answering,
   answeringAsync,

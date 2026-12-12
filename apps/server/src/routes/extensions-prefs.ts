@@ -23,9 +23,13 @@ import { problem, readJsonBody } from '@dorkos/http-kit';
 import { refusedExtensionWrite } from './extension-write-binding.js';
 
 /** The file an app's screen data lives in, beside its server half's `data.json`. */
-export const PREFS_FILENAME = 'prefs.json';
+const PREFS_FILENAME = 'prefs.json';
 
-/** The most screen data one app may keep: 512 KB of JSON. */
+/**
+ * The most screen data one app may keep: 512 KB of JSON.
+ *
+ * @internal Exported for testing.
+ */
 export const PREFS_MAX_BYTES = 512 * 1024;
 
 /** What the prefs routes read from the extensions router. */
