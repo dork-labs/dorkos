@@ -15,7 +15,14 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { parseArgs, promisify } from 'util';
 import { relaxAdhocLibraryValidation } from '../smoke-codesign';
-import { judgeBackupWindow, frameHash, parseLogDuration, stillGaps, type Sample } from './measure';
+import {
+  changedRows,
+  judgeBackupWindow,
+  frameHash,
+  parseLogDuration,
+  stillGaps,
+  type Sample,
+} from './measure';
 import {
   createFakeLoginShell,
   findPackagedApp,
@@ -57,11 +64,14 @@ const DESKTOP_PKG = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 /** Saved frames and `result.json`, uploaded as the `data-update-proof` artifact. */
 const PROOF_DIR = path.join(DESKTOP_PKG, 'data-update-proof');
 
-/** How long the backup may take to finish, from launch. */
-const BACKUP_BUDGET_MS = 10 * 60_000;
+/**
+ * How long the backup may take to finish, from launch. This and the next fit
+ * the step's `timeout-minutes` with room to print the app's output on a failure.
+ */
+const BACKUP_BUDGET_MS = 8 * 60_000;
 
 /** How long the rest of the update and the boot may take, after the backup. */
-const READY_BUDGET_MS = 10 * 60_000;
+const READY_BUDGET_MS = 8 * 60_000;
 
 /** How often the app's output is read for the backup's end. */
 const LOG_POLL_MS = 100;
@@ -99,6 +109,7 @@ function startSampler(scratch: string): Sampler {
   let stopped = false;
   let failure: unknown = null;
   let lastKept = 0;
+  let previous: Buffer | null = null;
   const loop = (async () => {
     try {
       while (!stopped) {
@@ -106,7 +117,12 @@ function startSampler(scratch: string): Sampler {
         await run('screencapture', ['-x', '-t', 'bmp', file]);
         const after = Date.now();
         const at = Math.round((before + after) / 2);
-        samples.push({ at, hash: frameHash(readFileSync(file)) });
+        const frame = readFileSync(file);
+        const hash = frameHash(frame);
+        const last = samples.at(-1);
+        const rows = previous && last && last.hash !== hash ? changedRows(previous, frame) : null;
+        samples.push({ at, hash, rows });
+        previous = frame;
         if (at - lastKept >= KEEP_FRAME_EVERY_MS) {
           lastKept = at;
           copyFileSync(file, path.join(PROOF_DIR, `frame-${at}.bmp`));
@@ -131,6 +147,8 @@ function startSampler(scratch: string): Sampler {
 
 /** The backup's end as this script saw it, and its length as the server measured it. */
 interface BackupSeen {
+  /** Epoch ms the `backup started` line reached this process, if it did. */
+  startedAt: number | null;
   /** Epoch ms the `backup done` line reached this process. */
   doneAt: number;
   /** The server's own measure of the backup. */
@@ -146,15 +164,17 @@ interface BackupSeen {
 async function waitForBackupDone(app: LaunchedApp): Promise<BackupSeen> {
   const deadline = Date.now() + BACKUP_BUDGET_MS;
   let read = 0;
+  let startedAt: number | null = null;
   while (Date.now() < deadline) {
     for (; read < app.output.length; read++) {
       const line = app.output[read]!;
       if (line.includes('Data update failed')) throw new Error(`The data update failed: ${line}`);
+      if (line.includes('[DB] backup started')) startedAt ??= Date.now();
       const done = /\[DB\] backup done \(([^)]+)\)/.exec(line);
       if (!done) continue;
       const backupMs = parseLogDuration(done[1]!);
       if (backupMs === null) throw new Error(`Could not read the backup's length: ${line}`);
-      return { doneAt: Date.now(), backupMs };
+      return { startedAt, doneAt: Date.now(), backupMs };
     }
     if (app.exited)
       throw new Error(`The app exited (code ${app.exitCode}) before the backup ended.`);
@@ -236,16 +256,21 @@ async function main(): Promise<void> {
   console.log(`[2/4] Launched (pid ${app.pid}); sampling the screen.`);
 
   try {
-    const { doneAt, backupMs } = await waitForBackupDone(app);
+    const { startedAt, doneAt, backupMs } = await waitForBackupDone(app);
     await sampler.stop();
-    const start = doneAt - backupMs;
+    // The earlier of two starts, so a late pipe or a rounded duration can only
+    // make the check stricter: the `started` line as it arrived, and the end
+    // less the server's measure less its rounding (whole seconds past a minute).
+    const rounding = backupMs >= 60_000 ? 1_000 : 100;
+    const start = Math.min(startedAt ?? Infinity, doneAt - backupMs - rounding);
     const report = stillGaps(sampler.samples, start, doneAt);
     const failures = judgeBackupWindow(backupMs, report);
     console.log(
       `[3/4] Backup ${(backupMs / 1000).toFixed(1)} s; longest gap with no visible change ` +
         `${(report.longestGapMs / 1000).toFixed(1)} s; ${report.samples} samples, ` +
         `${report.changes} changes, ${report.stills} still pairs, widest sample interval ` +
-        `${(report.widestSampleIntervalMs / 1000).toFixed(1)} s.`
+        `${(report.widestSampleIntervalMs / 1000).toFixed(1)} s; changes fell in screen rows ` +
+        `${report.changedRowBand?.join('-') ?? 'none'}.`
     );
 
     await waitForReady(app);
@@ -279,6 +304,9 @@ async function main(): Promise<void> {
     convertKeptFrames();
     if (failures.length > 0) throw new Error(failures.map((f) => `  ✗ ${f}`).join('\n'));
     rmSync(scratch, { recursive: true, force: true });
+    // Several GB the later steps should not have to share the disk with.
+    rmSync(home, { recursive: true, force: true });
+    rmSync(`${home}.seed.json`, { force: true });
     console.log('[4/4] The window kept moving through the backup. Data update smoke PASSED.');
   } catch (err) {
     await sampler.stop().catch(() => undefined);
@@ -289,7 +317,15 @@ async function main(): Promise<void> {
     }
     const tail = app.output.slice(-200);
     console.error(`\n--- app output (last ${tail.length} lines) ---\n${tail.join('\n')}\n---\n`);
-    app.terminate('SIGKILL');
+    // The whole tree: the server is its own process, and during the backup its
+    // only thread is inside one SQLite statement, deaf to its parent going.
+    for (const pid of processTree(app.pid).reverse()) {
+      try {
+        process.kill(pid, 'SIGKILL');
+      } catch {
+        // Already gone.
+      }
+    }
     throw err;
   }
 }

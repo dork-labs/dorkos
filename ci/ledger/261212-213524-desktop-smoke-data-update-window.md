@@ -22,7 +22,7 @@ measured whether the window keeps visibly moving meanwhile. Desktop Smoke now pr
 every push to main and every daily run:
 
 - `smoke-data-update/seed.ts` (before the native rebuild) makes a data folder with exactly the
-  migrations v0.152.0 shipped, read from that tag's journal, and 3 GB of made-up recorded turn
+  migrations v0.152.0 shipped, read from that tag's journal, and 4 GB of made-up recorded turn
   text: the table the backup's scrub deletes and vacuums, so the copy, delete and vacuum all
   run on it.
 - `smoke-data-update/run.ts` launches the packaged app on that folder and captures the screen about
@@ -36,7 +36,13 @@ Why screen captures: the packaged app refuses every debugging switch, so its pag
 read over remote debugging, and pixels are what a person sees. Frames are saved to the
 `data-update-proof-macos` artifact with `result.json`.
 
-Cost: about 5-7 more minutes of the macOS job; `timeout-minutes` goes from 30 to 45.
+First run (branch dispatch, run 49029598450, 3 GB seed): seed 25 s, backup 43.2 s, longest gap
+with no visible change 1.4 s, 238 samples, 43 changes, widest sample interval 0.6 s. The kept
+frames show the window reading "Backing up · Step 1 of 4". The seed is now 4 GB for margin
+over the 30 s floor.
+
+Cost: about 2 more minutes of the macOS job (seed, then the timed launch);
+`timeout-minutes` goes from 30 to 45 because the whole job already took 19-28 minutes.
 
 Hypothesis: the new step adds no flaky reds. Desktop Smoke's failure rate on main stays at or
 under 5% over 14 days. Revert, or fix the step, if it fails on main with no change to the

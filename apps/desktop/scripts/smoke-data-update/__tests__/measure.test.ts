@@ -1,6 +1,13 @@
 import { describe, it, expect } from 'vitest';
 
-import { frameHash, judgeBackupWindow, parseLogDuration, stillGaps, type Sample } from '../measure';
+import {
+  changedRows,
+  frameHash,
+  judgeBackupWindow,
+  parseLogDuration,
+  stillGaps,
+  type Sample,
+} from '../measure';
 
 /**
  * The judgement half of the "Updating your data" timing proof. The capture
@@ -33,6 +40,13 @@ describe('frameHash', () => {
     const window = [...base.slice(0, 10), 9, ...base.slice(11)];
     expect(frameHash(bmp(menuBar))).toBe(frameHash(bmp(base)));
     expect(frameHash(bmp(window))).not.toBe(frameHash(bmp(base)));
+  });
+
+  it('names the rows that changed, counted from the top', () => {
+    const base = Array.from({ length: 20 }, () => 1);
+    const window = [...base.slice(0, 10), 9, 9, ...base.slice(12)];
+    expect(changedRows(bmp(base), bmp(window))).toEqual([10, 11]);
+    expect(changedRows(bmp(base), bmp(base))).toBeNull();
   });
 
   it('refuses a file that is not a BMP', () => {

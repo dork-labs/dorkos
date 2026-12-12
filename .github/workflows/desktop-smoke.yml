@@ -119,7 +119,7 @@ jobs:
     # is ~8 seconds. Generous headroom for a cold pnpm cache; the point of the
     # timeout is to bound a hung launch, not to police the happy path.
     # By Dec 12 the job took ~19 minutes, and the data update proof (DOR-5688)
-    # adds a 3 GB seed and a real upgrade of it; 45 keeps the job's p95 near
+    # adds a 4 GB seed and a real upgrade of it; 45 keeps the job's p95 near
     # 60% of its limit.
     timeout-minutes: 45
     steps:
@@ -191,11 +191,12 @@ jobs:
       # pinned release: an older base only means more migrations to run, so it
       # stays valid; the script leaves the newest migration pending if the head
       # adds none. DATA_UPDATE_SEED_MB is sized so the backup lasts over 30 s on
-      # this runner; the timing step fails if it does not, so raise it then.
+      # this runner (3 GB took 43 s on Dec 12, so 4 GB leaves room for a fast
+      # runner); the timing step fails if it does not, so raise it then.
       - name: Seed an older release's data folder for the data update proof
         env:
           DATA_UPDATE_BASE: v0.152.0
-          DATA_UPDATE_SEED_MB: '3072'
+          DATA_UPDATE_SEED_MB: '4096'
         run: |
           set -euo pipefail
           git fetch --no-tags --depth=1 origin "refs/tags/${DATA_UPDATE_BASE}:refs/tags/${DATA_UPDATE_BASE}"
@@ -287,7 +288,7 @@ jobs:
       # with no visible change. Over 5 s is a bug in the window: fix the window,
       # never loosen this step.
       - name: Time the "Updating your data" window during a real backup
-        timeout-minutes: 20
+        timeout-minutes: 25
         run: pnpm --filter @dorkos/desktop exec tsx scripts/smoke-data-update/run.ts --home "${RUNNER_TEMP}/data-update-home"
 
       - name: Upload the data update proof

@@ -32,6 +32,8 @@ export interface Sample {
   at: number;
   /** Hash of the frame's pixels below the menu bar. */
   hash: string;
+  /** Rows (from the top) that differ from the sample before, when any do. */
+  rows?: [number, number] | null;
 }
 
 /**
@@ -71,6 +73,34 @@ export function frameHash(bmp: Buffer, skipFraction = MENU_BAR_FRACTION): string
 }
 
 /**
+ * The rows, counted from the top, where two same-sized BMPs differ: so a run
+ * can show its changes came from where the window is, not something else on
+ * the screen.
+ *
+ * @param before - The earlier capture.
+ * @param after - The later one.
+ * @returns `[first, last]` row, or `null` when no row differs or the sizes differ.
+ */
+export function changedRows(before: Buffer, after: Buffer): [number, number] | null {
+  if (before.length !== after.length || before.length < 54) return null;
+  const dataOffset = after.readUInt32LE(10);
+  const width = after.readInt32LE(18);
+  const rawHeight = after.readInt32LE(22);
+  const stride = Math.ceil((width * after.readUInt16LE(28)) / 32) * 4;
+  const height = Math.abs(rawHeight);
+  let first = -1;
+  let last = -1;
+  for (let stored = 0; stored < height; stored++) {
+    const at = dataOffset + stored * stride;
+    if (before.compare(after, at, at + stride, at, at + stride) === 0) continue;
+    const row = rawHeight > 0 ? height - 1 - stored : stored;
+    first = first === -1 ? row : Math.min(first, row);
+    last = Math.max(last, row);
+  }
+  return first === -1 ? null : [first, last];
+}
+
+/**
  * Milliseconds from the server's own duration text (`logDuration` in
  * `apps/server/src/startup/boot-watch/migration-phase.ts`): "12.4s", "6m24s", "1h4m".
  *
@@ -101,6 +131,8 @@ export interface StillGapReport {
   stills: number;
   /** The widest gap between two samples in the stretch, in ms. */
   widestSampleIntervalMs: number;
+  /** The rows, from the top, every change in the stretch fell between; `null` with none. */
+  changedRowBand: [number, number] | null;
 }
 
 /**
@@ -120,6 +152,7 @@ export function stillGaps(samples: readonly Sample[], start: number, end: number
   let inside = 0;
   let stills = 0;
   let widest = 0;
+  let band: [number, number] | null = null;
   let previousAt = start;
   for (let i = 0; i < samples.length; i++) {
     const sample = samples[i]!;
@@ -130,7 +163,14 @@ export function stillGaps(samples: readonly Sample[], start: number, end: number
     const before = samples[i - 1];
     if (!before) continue;
     if (before.hash === sample.hash) stills += 1;
-    else changes.push(sample.at);
+    else {
+      changes.push(sample.at);
+      if (sample.rows) {
+        band = band
+          ? [Math.min(band[0], sample.rows[0]), Math.max(band[1], sample.rows[1])]
+          : sample.rows;
+      }
+    }
   }
   widest = Math.max(widest, end - previousAt);
   const points = [start, ...changes, end];
@@ -150,6 +190,7 @@ export function stillGaps(samples: readonly Sample[], start: number, end: number
     changes: changes.length,
     stills,
     widestSampleIntervalMs: widest,
+    changedRowBand: band,
   };
 }
 

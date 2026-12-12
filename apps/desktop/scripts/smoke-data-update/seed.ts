@@ -1,18 +1,10 @@
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  statfsSync,
-  writeFileSync,
-} from 'fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, statSync, statfsSync, writeFileSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { parseArgs } from 'util';
 import { createDb, migrationsFolder, runMigrations } from '@dorkos/db';
+import { baseEntries, readJournal } from './journal';
 
 /**
  * Seed a data folder shaped like an older release's, full of made-up data, for
@@ -47,57 +39,6 @@ const DISK_FACTOR = 3;
 
 /** Headroom left for the rest of the job (the packaged app, logs, the next steps). */
 const DISK_SPARE_BYTES = 5 * 1024 ** 3;
-
-/** One entry of a Drizzle migration journal. */
-interface JournalEntry {
-  /** Journal position. */
-  idx: number;
-  /** When the migration was generated; the ledger's `created_at`. */
-  when: number;
-  /** The migration's name, its `.sql` file without the extension. */
-  tag: string;
-}
-
-/** A Drizzle migration journal (`meta/_journal.json`). */
-interface Journal {
-  /** Every migration, in order. */
-  entries: JournalEntry[];
-}
-
-/** Read a journal file. */
-function readJournal(file: string): Journal {
-  return JSON.parse(readFileSync(file, 'utf-8')) as Journal;
-}
-
-/**
- * The migrations the base release shipped, as the head's journal lists them.
- *
- * Migrations are append-only, so the base's list must be the start of the
- * head's. When the head adds none, the newest one is left pending instead, so
- * there is always a real update to run.
- *
- * @param head - The head's journal.
- * @param base - The base release's journal.
- * @returns The entries to apply, and whether the fallback was taken.
- * @throws If the base is not the start of the head.
- */
-export function baseEntries(
-  head: Journal,
-  base: Journal
-): { applied: JournalEntry[]; fallback: boolean } {
-  const baseTags = base.entries.map((entry) => entry.tag);
-  const headTags = head.entries.slice(0, baseTags.length).map((entry) => entry.tag);
-  const mismatch = baseTags.findIndex((tag, i) => headTags[i] !== tag);
-  if (mismatch !== -1) {
-    throw new Error(
-      `The base release's migration ${mismatch + 1} (${baseTags[mismatch]}) is not the head's ` +
-        `(${headTags[mismatch] ?? 'none'}). Shipped migrations are append-only; one was changed.`
-    );
-  }
-  const applied = head.entries.slice(0, baseTags.length);
-  if (applied.length < head.entries.length) return { applied, fallback: false };
-  return { applied: applied.slice(0, -1), fallback: true };
-}
 
 /** Made-up turn text, `bytes` long, starting with `id` so no two rows are the same. */
 function madeUpText(id: number, filler: string, bytes: number): string {
