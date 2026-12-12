@@ -19,6 +19,10 @@ import {
 import { recordStopRequest, uninstallRunRecord } from '../../../services/runs/index.js';
 import { createRunTurnLevels } from '../../../services/runs/turn-levels/run-turn-levels.js';
 import { forgetLiveRuns } from '../../../services/session/turn-port/live-runs.js';
+import {
+  noteReadMark,
+  resetLiveOutsiderTurns,
+} from '../../../services/core/turn-power/live-outsider-turns.js';
 import { setBackgroundCalls } from '../background-call-reads.js';
 import { BACKGROUND_TOOL_ACTION, LIVE_HELPER_TOOL_ACTION } from '../background-calls.js';
 import { reportBackgroundWork } from '../../../services/session/turn-port/background-work.js';
@@ -67,6 +71,7 @@ afterEach(() => {
   uninstallRunRecord();
   resetAuditTrail();
   forgetLiveRuns();
+  resetLiveOutsiderTurns();
   vi.restoreAllMocks();
 });
 
@@ -108,6 +113,34 @@ describe('D7b: a registered helper of an ended run, inside the deadline', () => 
       expect(world.ran[0]?.facts?.chosenFull).toBe(full);
     }
   );
+
+  it('carries a mark the chat picked up after the run ended: ceiling-held, not Full', async () => {
+    world.frozen = { level: levelOf('bypassPermissions'), marks: {} };
+    await endedRunWithHelper();
+    // After the end, a read in the chat hands it an outsider's words.
+    noteReadMark(CHAT, undefined);
+    expect((await call(HELPER)).isError).toBeFalsy();
+    expect(world.ran[0]?.facts).toMatchObject({ chosenFull: false, ceilinged: true });
+    // Its record carries the mark it was decided at.
+    const record = world.audit.find((event) => event.action === BACKGROUND_TOOL_ACTION);
+    expect(record?.reason).toContain('marks: outside words');
+  });
+
+  it.each<[string, () => undefined, string]>([
+    ['cannot tell', () => undefined, 'not_your_run'],
+    [
+      'throws',
+      () => {
+        throw new Error('marks store gone');
+      },
+      'tools_unavailable',
+    ],
+  ])('is refused when the read of the chat’s marks now %s', async (_c, read, code) => {
+    await endedRunWithHelper();
+    world.marksNow = read;
+    expect(codeOf(await call(HELPER))).toBe(code);
+    expect(world.ran).toEqual([]);
+  });
 });
 
 describe('D7: refused, nothing runs, the refusal logged', () => {
@@ -286,6 +319,35 @@ describe('a helper of the chat’s live run, registered or not (Security S4 a)',
     let during: string | undefined;
     const warn = vi.spyOn(logger, 'warn');
     await turn(next, { during: async () => void (during = codeOf(await call(HELPER))) });
+    expect(during).toBe('not_your_run');
+    expect(refusalsIn(warn)).toEqual(['a helper not seen spawning in this run']);
+    expect(world.ran).toEqual([]);
+  });
+
+  it.each<[string, string | 'none', string | undefined]>([
+    ['spawned by the live turn’s main thread works', 'main', undefined],
+    ['spawned by an older turn’s helper is refused', 'agent-helper-made-up-old', 'not_your_run'],
+    ['spawned with no spawn call seen (a workflow) is refused', 'none', 'not_your_run'],
+  ])('an unregistered helper %s', async (_case, by, code) => {
+    const first = runningRun(world);
+    await turn(first, { during: () => spawn(world, 'agent-helper-made-up-old') });
+    endRun(world, first);
+    const next = runningRun(world);
+    let during: string | undefined = 'not called';
+    await turn(next, {
+      during: async () => {
+        await spawn(world, HELPER, by);
+        during = codeOf(await call(HELPER));
+      },
+    });
+    expect(during).toBe(code);
+  });
+
+  it('an unregistered helper never seen spawning, calling mid-turn, is refused', async () => {
+    const runId = runningRun(world);
+    let during: string | undefined;
+    const warn = vi.spyOn(logger, 'warn');
+    await turn(runId, { during: async () => void (during = codeOf(await call(HELPER))) });
     expect(during).toBe('not_your_run');
     expect(refusalsIn(warn)).toEqual(['a helper not seen spawning in this run']);
     expect(world.ran).toEqual([]);

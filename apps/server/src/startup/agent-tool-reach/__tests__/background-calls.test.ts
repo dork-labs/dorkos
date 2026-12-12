@@ -136,6 +136,38 @@ describe('a run’s level, frozen as it ends', () => {
     expect(frozen(run.id)).toEqual(before);
   });
 
+  it('freezes nothing when the run’s starting mark is unreadable, so its helpers are refused', () => {
+    const run = runningRun('chat-frozen-6');
+    db.update(turnRuns).set({ marks: 'not json' }).where(eq(turnRuns.id, run.id)).run();
+    store.endTurn(store.get(run.id)!, 'completed');
+    expect(frozen(run.id)).toBeUndefined();
+  });
+
+  it('freezes only an ended run: an early freeze writes nothing, and the end still freezes', () => {
+    const run = runningRun('chat-frozen-7');
+    const looser = { level: { asks: 'never', reach: 'everything' }, marks: {} } as never;
+    freezingAtEnd(
+      () => store,
+      () => ENDED_AT,
+      () => looser,
+      () => {}
+    )(store.get(run.id)!);
+    expect(frozen(run.id)).toBeUndefined();
+    store.endTurn(store.get(run.id)!, 'completed');
+    expect(frozen(run.id)?.level).toMatchObject({ asks: 'never', reach: 'full' });
+  });
+
+  it('keeps the run’s starting mark: a patch can add it, never clear it', () => {
+    const run = runningRun('chat-frozen-8');
+    store.annotate(run.id, { marks: '{"outsider":true}' } as never);
+    store.annotate(run.id, { waitingOnPerson: true, marks: null } as never);
+    const stored = db
+      .select({ marks: turnRuns.marks })
+      .from(turnRuns)
+      .where(eq(turnRuns.id, run.id));
+    expect(stored.get()?.marks).toBe('{"outsider":true}');
+  });
+
   it('reads as none when either frozen field is missing on an ended run', () => {
     const run = runningRun('chat-frozen-5');
     store.endTurn(run, 'completed');

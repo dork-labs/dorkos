@@ -7,8 +7,9 @@
  * is paused or its level lowered, and whether its chat has ended. Each is read
  * from the space's own records at that moment, never kept from the run's
  * start. After a call the port tells {@link BackgroundCalls.called}, which
- * writes the call's audit record (the run's metering follows from it,
- * `background-calls.ts`) and adds any marks the call picked up to the run.
+ * writes the call's audit record with the marks it was decided at (the run's
+ * metering follows from it, `background-calls.ts`). Nothing is written back
+ * onto the run's frozen level or marks.
  *
  * Boot wires one set ({@link setBackgroundCalls}); until then every call from
  * background work is refused.
@@ -19,6 +20,8 @@ import { eq, runBackgroundWork, type Db } from '@dorkos/db';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { isNoLooserThan, levelOfMode } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../lib/logger.js';
+import { marksOf } from '../../services/core/turn-power/turn-levels.js';
+import type { TurnMarks } from '../../services/core/turn-power/turn-marks.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
 import { auditTrail } from '../../services/record/audit/audit-trail.js';
 import { createRunBackgroundWork } from '../../services/runs/run-background-work.js';
@@ -43,6 +46,8 @@ export interface BackgroundCallsDeps {
   readonly paused?: (agentId: string) => boolean;
   /** The agent's level now, on Claude Code; defaults to the level a new chat of it starts at. */
   readonly levelOf?: (agentId: string) => Promise<TurnPermissionLevel | undefined>;
+  /** The chat's marks now; defaults to the turn-power record of the chat (`marksOf`). Tests only. */
+  readonly marksNow?: (chatId: string, agentHome: string | undefined) => TurnMarks | undefined;
 }
 
 /** The run record's store; reads before boot installed it throw, so the call is refused. */
@@ -85,6 +90,12 @@ export function createBackgroundCalls(deps: BackgroundCallsDeps): BackgroundCall
         .map((row) => row.runId)
         .filter((runId) => store.getForChat(runId, chatId) !== undefined);
     },
+    chatMarksNow: (chatId, agentId) => {
+      const marks = (deps.marksNow ?? marksOf)(chatId, deps.homeOf(agentId));
+      if (marks === undefined) return undefined;
+      const { outsider, teammate } = marks;
+      return { ...(outsider ? { outsider } : {}), ...(teammate !== undefined ? { teammate } : {}) };
+    },
     recordable: (runId) =>
       auditTrail()?.accounts !== undefined &&
       createRunTurnLevels(storeNow()).of(runId) !== undefined,
@@ -126,7 +137,8 @@ export function createBackgroundCalls(deps: BackgroundCallsDeps): BackgroundCall
         const agentHome = deps.homeOf(done.agentId);
         recordBackgroundToolCall({
           run,
-          frozen,
+          // The marks the call was decided at: frozen and the chat's at the call (C11-3).
+          frozen: done.marks ? { ...frozen, marks: done.marks } : frozen,
           backgroundWorkId: done.backgroundWorkId,
           tool: done.tool,
           runtime: run.runtime ?? IN_PROCESS_RUNTIME,

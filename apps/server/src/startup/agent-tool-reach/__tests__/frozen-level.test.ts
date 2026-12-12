@@ -63,13 +63,13 @@ describe('the facts an ended run’s helper call carries', () => {
     }),
   });
 
-  it('is held as by a ceiling when the run ended carrying a mark, even at Full', async () => {
+  it('is held as by a ceiling, never Full, when the run ended carrying a mark, even at Full', async () => {
     const facts = factsAtFrozenLevel(live, {
       level: level('bypassPermissions'),
       marks: { outsider: true },
     });
     expect((await facts('probe.read'))?.sessionTurnFacts).toMatchObject({
-      chosenFull: true,
+      chosenFull: false,
       ceilinged: true,
     });
   });

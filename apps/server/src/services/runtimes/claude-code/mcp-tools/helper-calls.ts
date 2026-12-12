@@ -16,6 +16,12 @@
  * (`performance.now()`, this process's monotonic clock), so a helper no run
  * registered counts as the live turn's only when it spawned inside that turn:
  * an older turn's fork that first calls after a newer turn started is refused.
+ * `SubagentStart` names no parent (SDK 0.3.304: `agent_id` and `agent_type`
+ * only), so a spawn counts only when it can be tied to the MAIN thread: a
+ * `PreToolUse` on the spawn tool (`Agent`, or the older `Task`) with no
+ * `agent_id` is waiting for it, and no helper's spawn call is. A spawn a helper
+ * or a workflow made, or one that cannot be told apart, is noted nowhere: its
+ * helper is refused mid-turn until its `task_started` registers it.
  *
  * A live fact for the call, like the session's other live facts: the glue
  * hands it on and decides nothing with it. Measured on SDK 0.3.304, the hook
@@ -40,6 +46,51 @@ const noted = new WeakMap<object, Map<string, string>>();
 
 /** Per session, each helper's `agent_id` → when it was seen spawning (`performance.now()`). */
 const spawned = new WeakMap<object, Map<string, number>>();
+
+/** The spawn tools: Claude Code's `Agent`, and `Task`, its older name. */
+const SPAWN_TOOLS = /^(Agent|Task)$/;
+
+/** How long a spawn call waits for its `SubagentStart` before it is forgotten. */
+const SPAWN_CALL_TTL_MS = 10_000;
+
+/** Per session, spawn calls not yet matched to a `SubagentStart`: when each came, by who made it. */
+const pendingSpawns = new WeakMap<object, { main: number[]; helper: number[] }>();
+
+/** The session's pending spawn calls, with those past their wait dropped. */
+function pendingOf(session: object, now: number): { main: number[]; helper: number[] } {
+  const fresh = (at: number) => now - at <= SPAWN_CALL_TTL_MS;
+  const was = pendingSpawns.get(session) ?? { main: [], helper: [] };
+  const pending = { main: was.main.filter(fresh), helper: was.helper.filter(fresh) };
+  pendingSpawns.set(session, pending);
+  return pending;
+}
+
+/**
+ * The `PreToolUse` hook that notes each spawn call and who made it: the main
+ * thread (no `agent_id`) or a helper. Observe-only: it answers `{}`.
+ *
+ * @param session - The live session the launch is for.
+ */
+export function createSpawnCallHook(session: object): HookCallback {
+  return async (hookInput) => {
+    if (hookInput.hook_event_name !== 'PreToolUse' || !SPAWN_TOOLS.test(hookInput.tool_name)) {
+      return {};
+    }
+    const now = performance.now();
+    const pending = pendingOf(session, now);
+    (hookInput.agent_id ? pending.helper : pending.main).push(now);
+    return {};
+  };
+}
+
+/**
+ * The matcher entry a launch adds to its `PreToolUse` list for the spawn tools.
+ *
+ * @param session - The live session the launch is for.
+ */
+export function spawnCallMatcher(session: object): HookCallbackMatcher {
+  return { matcher: SPAWN_TOOLS.source, hooks: [createSpawnCallHook(session)] };
+}
 
 /** The calls a session has noted, made on first use. */
 function callsOf(session: object): Map<string, string> {
@@ -91,13 +142,22 @@ export function helperCallMatcher(session: object): HookCallbackMatcher {
 export function createHelperSpawnHook(session: object): HookCallback {
   return async (hookInput) => {
     if (hookInput.hook_event_name !== 'SubagentStart') return {};
+    const now = performance.now();
+    const pending = pendingOf(session, now);
+    // A helper's spawn call waiting too: it cannot be told which one this is, so not the main's.
+    if (pending.helper.length > 0) {
+      pending.helper.shift();
+      return {};
+    }
+    if (pending.main.length === 0) return {};
+    pending.main.shift();
     let helpers = spawned.get(session);
     if (!helpers) {
       helpers = new Map();
       spawned.set(session, helpers);
     }
     helpers.delete(hookInput.agent_id);
-    helpers.set(hookInput.agent_id, performance.now());
+    helpers.set(hookInput.agent_id, now);
     if (helpers.size > MAX_NOTED_CALLS) {
       const oldest = helpers.keys().next().value;
       if (oldest !== undefined) helpers.delete(oldest);

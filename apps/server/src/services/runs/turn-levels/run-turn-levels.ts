@@ -85,14 +85,17 @@ function levelOnly(level: FrozenLevel): FrozenLevel {
   return { asks: level.asks, reach: level.reach, ...(level.auto ? { auto: true as const } : {}) };
 }
 
-/** Read stored marks, degrading an unreadable value to none. */
+/**
+ * Read the run's stored starting mark. An unreadable one throws, never reads as
+ * none: the freeze is then skipped and the run's helpers are refused.
+ */
 function parseMarks(json: string | null): FrozenMarks {
   if (json === null) return {};
-  try {
-    return mergeMarks(JSON.parse(json) as FrozenMarks, {});
-  } catch {
-    return {};
+  const parsed: unknown = JSON.parse(json);
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('The run’s starting mark is unreadable.');
   }
+  return mergeMarks(parsed as FrozenMarks, {});
 }
 
 /**

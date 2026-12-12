@@ -165,9 +165,10 @@ export function inSessionCallFacts(
 /**
  * The caller facts of a call from an ended run's background work (C11-3): the
  * session's live facts, made no looser than the level the run ended at. The
- * chat counts as set to Full only when the run also ended at Full; a run that
- * did not end at Full, or ended carrying a mark, holds the call as a ceiling
- * would; and the mode a spin-off would start at is clamped to that level. A
+ * marks are the union the run rule decided at: the run's frozen marks and the
+ * chat's marks at the call. The chat counts as set to Full only when the run
+ * also ended at Full and no mark holds; a run that did not end at Full, or a
+ * call carrying a mark, holds the call as a ceiling would; and the mode a spin-off would start at is clamped to that level. A
  * chat lowered since is already stricter, and stays so: nothing here widens.
  *
  * @param facts - The session's per-call facts.
@@ -193,7 +194,8 @@ export function factsAtFrozenLevel(
       ...live,
       sessionTurnFacts: Object.freeze({
         ...turn,
-        chosenFull: turn.chosenFull && endedAtFull,
+        // A mark (frozen, or the chat's since the run ended) never counts as Full.
+        chosenFull: turn.chosenFull && endedAtFull && !marked,
         ceilinged: turn.ceilinged || !endedAtFull || marked,
         ...(runningMode !== undefined ? { runningMode } : {}),
       }),

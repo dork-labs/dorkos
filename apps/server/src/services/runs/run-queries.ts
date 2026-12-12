@@ -370,7 +370,15 @@ export function frozenRunQueries(db: Db): FrozenRunQueries {
       db
         .update(turnRuns)
         .set({ frozenLevel: level, frozenMarks: marks, frozenAt: at })
-        .where(and(byId(runId), isNull(turnRuns.frozenLevel), isNull(turnRuns.frozenMarks)))
+        // Only an ended run, once: an early call can never pre-empt the freeze at its end.
+        .where(
+          and(
+            byId(runId),
+            eq(turnRuns.status, 'ended'),
+            isNull(turnRuns.frozenLevel),
+            isNull(turnRuns.frozenMarks)
+          )
+        )
         .run().changes > 0,
     countBackgroundCall: (runId, elapsedMs) =>
       db

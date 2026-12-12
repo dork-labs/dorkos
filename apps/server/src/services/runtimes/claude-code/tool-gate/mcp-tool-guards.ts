@@ -11,7 +11,7 @@ import type { HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import { browserToolHookMatcher } from './browser-tool-deny.js';
 import { managedServerHookMatcher } from './managed-server-deny.js';
 import { outsideTextHookMatcher } from './outside-text-hook.js';
-import { helperCallMatcher } from '../mcp-tools/helper-calls.js';
+import { helperCallMatcher, spawnCallMatcher } from '../mcp-tools/helper-calls.js';
 
 export { applyBrowserToolDeny } from './browser-tool-deny.js';
 
@@ -36,6 +36,6 @@ export function mcpToolHookMatchers(
     // A server the agent no longer gets, refused at its next call.
     managedServerHookMatcher(agentDir),
     // Which helper makes each DorkOS tool call, for its handler (C11-3). Observe-only.
-    ...(session ? [helperCallMatcher(session)] : []),
+    ...(session ? [helperCallMatcher(session), spawnCallMatcher(session)] : []),
   ];
 }

@@ -187,7 +187,7 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
         agentId: caller.agentId,
         tool,
         outcome,
-        ...(work ? {} : { live: true as const }),
+        ...(work ? { marks: work.frozen.marks } : { live: true as const }),
       });
     };
     try {

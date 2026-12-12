@@ -188,6 +188,11 @@ export interface BackgroundCallDone {
    * running): it is audited as that helper's, and is not the run's background metering.
    */
   readonly live?: true;
+  /**
+   * The marks an ended run's helper call was decided at: its frozen marks and
+   * the chat's marks at the call, together. Its record carries these.
+   */
+  readonly marks?: FrozenTurnLevel['marks'];
 }
 
 /**
@@ -233,6 +238,16 @@ export interface BackgroundCalls {
    * @param runId - The run.
    */
   recordable(runId: string): boolean;
+  /**
+   * The chat's marks now (an outsider's words read, a teammate's), read live at
+   * the call, so an ended run's helper is decided at its frozen marks and these
+   * together. `undefined` when the read cannot tell, and the call is refused; a
+   * read that throws refuses it too.
+   *
+   * @param chatId - The chat, by the id the call names.
+   * @param agentId - The calling agent's mesh id.
+   */
+  chatMarksNow(chatId: string, agentId: string): FrozenTurnLevel['marks'] | undefined;
   /**
    * Whether the agent is paused now.
    *

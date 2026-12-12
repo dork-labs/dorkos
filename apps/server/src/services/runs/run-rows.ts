@@ -160,10 +160,13 @@ export function patchColumns(patch: RunPatch): Partial<TurnRunRow> {
     frozenAt: _at,
     backgroundCalls: _calls,
     backgroundElapsedMs: _elapsed,
+    marks,
     ...rest
   } = patch as RunPatch & Partial<RunSeatColumns & FrozenPatchColumns>;
   return {
     ...rest,
+    // O7a's starting mark is only ever added (a corrected origin's), never cleared by a patch.
+    ...(marks ? { marks } : {}),
     ...(endingDetail !== undefined
       ? { endingDetail: Object.keys(endingDetail).length > 0 ? JSON.stringify(endingDetail) : null }
       : {}),

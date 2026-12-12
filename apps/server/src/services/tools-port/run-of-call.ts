@@ -53,6 +53,7 @@
  * @module services/tools-port/run-of-call
  */
 import type { ToolsPortContext } from '@dorkos/shared/tools-port';
+import { mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
 import { SESSIONS } from '../../config/constants.js';
 import type { RunRuleView } from '../runs/run-types.js';
 import type { FrozenTurnLevel } from '../runs/turn-levels/run-turn-levels.js';
@@ -232,7 +233,24 @@ async function runOfBackgroundCall(
   if (after !== undefined) return { refused: after };
   // Nothing runs that cannot be recorded and counted (C11-3, metering).
   if (!background.recordable(run.id)) return { refused: 'a call that could not be recorded' };
-  return { run, endedRunWork: { backgroundWorkId: named.backgroundWorkId, frozen } };
+  // Decided at the frozen marks AND the chat's marks now, never the frozen ones alone: a mark the
+  // chat picked up since the run ended counts. A read that cannot tell refuses (a throw too).
+  const marksNow = background.chatMarksNow(caller.sessionId, caller.agentId);
+  if (marksNow === undefined) return { refused: 'the chat’s marks could not be read' };
+  const marks = unionOfMarks(frozen.marks, marksNow);
+  return {
+    run,
+    endedRunWork: { backgroundWorkId: named.backgroundWorkId, frozen: { ...frozen, marks } },
+  };
+}
+
+/** Both sets of marks together: the outsider mark if either has it, every teammate origin once. */
+function unionOfMarks(a: FrozenTurnLevel['marks'], b: FrozenTurnLevel['marks']) {
+  const teammate = mergeTeammateOrigins(a.teammate, b.teammate);
+  return {
+    ...(a.outsider || b.outsider ? { outsider: true as const } : {}),
+    ...(teammate !== undefined ? { teammate } : {}),
+  };
 }
 
 /** Why an ended run's helper may not call now, read from the run as just read; none when it may. */

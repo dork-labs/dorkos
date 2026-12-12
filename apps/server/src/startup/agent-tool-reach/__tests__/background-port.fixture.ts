@@ -32,9 +32,11 @@ import { CLAUDE_CODE_CAPABILITIES } from '../../../services/runtimes/claude-code
 import {
   helperCallMatcher,
   helperSpawnMatcher,
+  spawnCallMatcher,
 } from '../../../services/runtimes/claude-code/mcp-tools/helper-calls.js';
 import { withRunTurn } from '../../../services/session/message-dispatcher/turn-deps.js';
 import { chatTurnRunOf } from '../../../services/session/turn-port/live-runs.js';
+import { marksOf } from '../../../services/core/turn-power/turn-levels.js';
 import type { TriggerTurnDeps } from '../../../services/session/trigger-turn.js';
 import { createBackgroundCalls, setBackgroundCalls } from '../background-call-reads.js';
 import { countBackgroundCallsInto } from '../background-calls.js';
@@ -68,6 +70,8 @@ export interface World {
   paused: boolean;
   /** The agent's level now. */
   agentLevel: TurnPermissionLevel;
+  /** Stands in for the chat's live marks read, when a case makes it fail. */
+  marksNow?: () => undefined;
   /** Runs while the run rule waits on the agent's level now, to land something in that wait. */
   duringLevelRead?: () => void;
   /** The live session object, as the runtime keeps it. */
@@ -109,6 +113,7 @@ export function makeWorld(): World {
       db,
       homeOf: () => HOME,
       paused: () => world.paused,
+      marksNow: (chat, home) => (world.marksNow ? world.marksNow() : marksOf(chat, home)),
       levelOf: async () => {
         world.duringLevelRead?.();
         return world.agentLevel;
@@ -237,8 +242,28 @@ export async function turn(
   }
 }
 
-/** Claude Code's `SubagentStart` for a helper of the chat: it is seen spawning now. */
-export async function spawn(world: World, helper: string): Promise<void> {
+/**
+ * A helper of the chat spawning now, as Claude Code reports it: the spawner's
+ * `PreToolUse` on `Agent` (the main thread's by default, a helper's when `by`
+ * names one, none for a spawn no tool call made), then its `SubagentStart`.
+ */
+export async function spawn(world: World, helper: string, by: string | 'main' | 'none' = 'main') {
+  if (by !== 'none') {
+    await spawnCallMatcher(world.session).hooks[0]!(
+      {
+        hook_event_name: 'PreToolUse',
+        session_id: CHAT,
+        transcript_path: '/tmp/none.jsonl',
+        cwd: HOME,
+        tool_name: 'Agent',
+        tool_input: {},
+        tool_use_id: `toolu_spawn_${helper}`,
+        ...(by !== 'main' ? { agent_id: by, agent_type: 'general-purpose' } : {}),
+      } as HookInput,
+      undefined,
+      { signal: new AbortController().signal }
+    );
+  }
   await helperSpawnMatcher(world.session).hooks[0]!(
     {
       hook_event_name: 'SubagentStart',
