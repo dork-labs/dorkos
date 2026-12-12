@@ -1,6 +1,6 @@
 /**
- * The problem documents the hand file routes (`routes/files.ts`,
- * `routes/file-entries.ts`) share (DOR-4979): one fixed sentence per case,
+ * The problem documents the hand file route (`routes/files.ts`) uses
+ * (DOR-4979): one fixed sentence per case,
  * never a path or an error's own text. The cause goes to the log. The file
  * capabilities keep the same sentences in `services/core/directory/file-refusals.ts`.
  *
@@ -10,12 +10,6 @@ import type { Context } from 'hono';
 import { problem } from '@dorkos/http-kit';
 import { pathRefusalProblem } from '../http/problems/boundary-refusal.js';
 import { logger } from '../lib/logger.js';
-
-/** A thing that already has the name a create, move or copy asked for. */
-export const NAME_TAKEN = 'Something with that name is already there.';
-
-/** The operating system refused DorkOS a change in the chat's folder. */
-export const NOT_ALLOWED_TO_CHANGE = 'DorkOS isn’t allowed to change that.';
 
 /** A file a read or a save named is not there. */
 export const FILE_MISSING = 'That file doesn’t exist.';

@@ -239,9 +239,7 @@ export function createSystemMethods(baseUrl: string) {
 
     /** Copy an entry (recursively for directories); rejects (409) if the target exists. */
     async copyEntry(cwd: string, from: string, to: string): Promise<FileMutationResponse> {
-      return (await api.call('files.createCopies', {
-        body: { cwd, from, to },
-      })) as FileMutationResponse;
+      return (await api.call('files.copy', { body: { cwd, from, to } })) as FileMutationResponse;
     },
 
     /** The server runs on a real desktop, so it can drive a file manager. */
@@ -580,7 +578,8 @@ export function createSystemMethods(baseUrl: string) {
       opts?: { runtime?: string }
     ): Promise<McpConfigResponse> {
       const query = { path: projectPath, ...(opts?.runtime && { runtime: opts.runtime }) };
-      return api.call('mcpConfig.get', { query });
+      // A read on the capability mount (DOR-4978); the cast keeps today's type.
+      return (await api.call('mcp.config', { query })) as McpConfigResponse;
     },
 
     // ── File Uploads ──────────────────────────────────────────────────────

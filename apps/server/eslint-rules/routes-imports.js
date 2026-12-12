@@ -29,7 +29,6 @@ export const FS_ALLOWED = [
   'src/routes/debug.ts',
   'src/routes/extensions-prefs.ts',
   'src/routes/extensions.ts',
-  'src/routes/file-entries.ts',
   'src/routes/files.ts',
   'src/routes/harness.ts',
   'src/routes/marketplace/packages.ts',

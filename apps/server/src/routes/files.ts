@@ -19,16 +19,14 @@ import {
   pathCheckFailure,
 } from './file-problems.js';
 import { readQuery } from '../http/request-query.js';
-import fileEntryRoutes from './file-entries.js';
 
 /** A file the server could not read for a reason that is not the caller's. */
 const FILE_UNREADABLE = 'Couldn’t read that file. Try again.';
 
 /**
- * Build the file routes that stay by hand: the media bytes (`GET /raw`), which a
- * capability cannot answer, and the copy (`POST /copies`), until it moves onto
- * the capability mount. The two lists, reading a text file and the other
- * changes are capabilities the mount serves
+ * Build the file route that stays by hand: the media bytes (`GET /raw`), which a
+ * capability cannot answer. The two lists, reading a text file and every change
+ * (the copy too) are capabilities the mount serves
  * (`services/core/directory/file-capabilities.ts`, DOR-4978).
  */
 export function createFileRoutes(): Hono<ApiEnv> {
@@ -143,9 +141,6 @@ export function createFileRoutes(): Hono<ApiEnv> {
     stream.on('error', (err) => logger.error('[files] GET /raw stream failed', { err, resolved }));
     return c.body(Readable.toWeb(stream) as ReadableStream<Uint8Array>, status, headers);
   });
-
-  // Copying stays by hand until it moves onto the mount (`routes/file-entries.ts`).
-  router.route('/', fileEntryRoutes);
 
   return router;
 }

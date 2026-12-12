@@ -1,7 +1,7 @@
 /**
  * The host's own settings in the API document: the person's own tunnel, DorkOS
- * managed remote access, the settings read, an agent folder's MCP servers and the
- * switches on an MCP server every agent gets. These entries
+ * managed remote access, the settings read and the switches on an MCP server
+ * every agent gets. These entries
  * describe what the hand routes answer today; they validate nothing (the
  * routes in `routes/` do).
  *
@@ -141,7 +141,7 @@ function registerRemoteAccessOpenApi(registry: OpenAPIRegistry): void {
   });
 }
 
-/** The settings read, and one agent folder's MCP servers. */
+/** The settings read. */
 function registerSettingsReadsOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
     method: 'get',
@@ -166,60 +166,6 @@ function registerSettingsReadsOpenApi(registry: OpenAPIRegistry): void {
         ...json(ServerConfigSchema),
       },
       401: READ_401,
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/mcp-config',
-    tags: ['Mcp'],
-    summary: 'List an agent folder’s MCP servers',
-    description:
-      'The MCP servers one runtime has for a folder: live from the runtime when it reports ' +
-      'them, otherwise from the folder’s `.mcp.json` for Claude Code, and none for any other ' +
-      'runtime. Any caller the login gate lets in may read it, for a folder inside the ones ' +
-      'DorkOS may use.',
-    request: {
-      query: z.object({
-        path: z.string().min(1).describe('The agent folder, an absolute path.'),
-        runtime: z
-          .string()
-          .min(1)
-          .optional()
-          .describe(
-            'The runtime to ask, such as `claude-code`. The default runtime when left out.'
-          ),
-      }),
-    },
-    responses: {
-      200: {
-        description: 'The folder’s MCP servers',
-        ...json(
-          z.object({
-            servers: z.array(
-              z.object({
-                name: z.string(),
-                type: z.enum(['stdio', 'sse', 'http']),
-                status: z
-                  .enum(['connected', 'failed', 'needs-auth', 'pending', 'disabled'])
-                  .optional()
-                  .describe('Left out when the list comes from `.mcp.json`.'),
-                error: z.string().optional().describe('Why it failed, when it did.'),
-                scope: z
-                  .string()
-                  .optional()
-                  .describe('Where it is set up, such as `project` or `user`.'),
-              })
-            ),
-          })
-        ),
-      },
-      400: error('No `path`, or no runtime by that name (`invalid_request`)'),
-      401: READ_401,
-      403: error(
-        'The folder is outside the ones DorkOS may use (`outside_boundary`) or can’t be read ' +
-          '(`forbidden`)'
-      ),
-      500: error('The folder’s MCP servers could not be read (`internal_error`)'),
     },
   });
 }
@@ -266,7 +212,7 @@ function registerGlobalMcpPatchOpenApi(registry: OpenAPIRegistry): void {
 
 /**
  * Register the host settings routes: the own tunnel, managed remote access, the
- * settings read, an agent folder's MCP servers and an MCP server's switches.
+ * settings read and an MCP server's switches.
  *
  * @param registry - The server's OpenAPI registry.
  */

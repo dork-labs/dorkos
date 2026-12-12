@@ -94,7 +94,6 @@ import {
   type MarketplaceOff,
 } from '../routes/marketplace-off.js';
 import { createMcpRoutes, type McpServerFactory } from '../routes/mcp.js';
-import mcpConfigRoutes from '../routes/mcp-config.js';
 import { createMcpOAuthRoutes } from '../routes/mcp-oauth.js';
 import { createSignInLandingRoutes } from '../routes/sign-in-landings.js';
 import { createMeshRoutes, type MeshRouterDeps } from '../routes/mesh.js';
@@ -426,7 +425,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // Settings → Backups: its own group, beside config (DOR-4253).
   app.route('/api/config/backups', createConfigBackupsRoutes());
   app.route('/api/config', configRoutes);
-  app.route('/api/mcp-config', mcpConfigRoutes);
   app.route(
     '/api/onboarding',
     createOnboardingRoutes(

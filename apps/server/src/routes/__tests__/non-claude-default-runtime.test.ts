@@ -99,9 +99,24 @@ vi.mock('../../services/core/config-manager.js', () => ({
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { composedListener, withRuntimeMenus } from '../../http/__tests__/composed-listener.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { runtimeMenuDomains } from '../../services/core/runtime-doors/runtime-menu-capabilities.js';
+import { mcpConfigDomain } from '../../services/core/runtime-doors/mcp-config-capability.js';
+import { mcpConfigReader } from '../../startup/steps/capability-wiring/mcp-config-reader.js';
 
 const admission = new MainRequestAdmission();
-const testServer = listeningServer(composedListener(admission, withRuntimeMenus()));
+// The runtime menus and `GET /api/mcp-config` (`mcp.config`) are capabilities the mount
+// serves (DOR-4978), wired over the real readers as boot wires them.
+const testServer = listeningServer(
+  composedListener(admission, {
+    ...withRuntimeMenus(),
+    capabilities: composeRegistry([...runtimeMenuDomains, mcpConfigDomain], {
+      logger: noopLogger,
+      mcpConfigDeps: mcpConfigReader,
+    }),
+  })
+);
 
 describe('cold-discovery routes with a non-Claude default runtime', () => {
   beforeEach(() => {

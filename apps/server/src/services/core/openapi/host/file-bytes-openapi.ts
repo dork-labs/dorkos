@@ -1,7 +1,7 @@
 /**
  * The file routes still served by hand: a file's raw bytes
- * (`routes/files.ts`), a file's earlier version (`routes/diff.ts`), uploads
- * (`routes/uploads.ts`) and copying an entry (`routes/file-entries.ts`).
+ * (`routes/files.ts`), a file's earlier version (`routes/diff.ts`) and uploads
+ * (`routes/uploads.ts`).
  * These entries describe what each route answers today; they validate nothing.
  *
  * @module services/core/openapi/host/file-bytes-openapi
@@ -9,9 +9,7 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
-  CopyEntryRequestSchema,
   DiffBaselineRawQuerySchema,
-  FileMutationResponseSchema,
   RawFileQuerySchema,
   UploadResponseSchema,
 } from '@dorkos/shared/schemas';
@@ -175,39 +173,4 @@ function registerUploads(registry: OpenAPIRegistry): void {
 export function registerFileBytesOpenApi(registry: OpenAPIRegistry): void {
   registerRawBytes(registry);
   registerUploads(registry);
-  registry.registerPath({
-    method: 'post',
-    path: '/api/files/copies',
-    tags: ['Files'],
-    summary: 'Copy a file or folder in a chat’s folder',
-    description:
-      'Copies `from` to `to`, both inside `cwd`; a folder is copied with everything in it. ' +
-      'Folders missing above `to` are made. Nothing is replaced: a name already taken is 409. ' +
-      'Not from a sign-in on your network.',
-    request: {
-      body: {
-        required: true,
-        content: { 'application/json': { schema: CopyEntryRequestSchema } },
-      },
-    },
-    responses: {
-      200: {
-        description: 'Copied',
-        content: { 'application/json': { schema: FileMutationResponseSchema } },
-      },
-      400: problemResponse(
-        '`invalid_request` (the body failed its checks, or a path can’t be followed), ' +
-          '`working_folder_root` (`from` or `to` is the chat’s top folder) or `copy_into_self` ' +
-          '(a folder into itself)'
-      ),
-      403: problemResponse(
-        '`outside_boundary` (a path is outside the chat’s folder), `forbidden` (DorkOS may not ' +
-          'read the folder, or the system refused the copy) or `not_from_network` (a sign-in on ' +
-          'your network)'
-      ),
-      404: problemResponse('`not_found`: nothing at `from`'),
-      409: problemResponse('`already_exists`: something already has the name `to`'),
-      500: problemResponse('`internal_error`: the copy failed; nothing was left half done'),
-    },
-  });
 }
