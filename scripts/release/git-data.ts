@@ -60,7 +60,7 @@ export interface TreeBlob {
 }
 
 /** A file to write, whole. */
-export interface FileWrite {
+interface FileWrite {
   /** Repo-relative path. */
   path: string;
   /** Its full new contents, UTF-8. */
@@ -235,7 +235,11 @@ function assertRepoPath(path: string): void {
     throw new ReleaseCommitError(`Not a plain repo path: ${JSON.stringify(path)}`);
 }
 
-/** Git's blob id for `text`: sha1 over `blob <byte length>\0` and the bytes. */
+/**
+ * Git's blob id for `text`: sha1 over `blob <byte length>\0` and the bytes.
+ *
+ * @internal Exported for testing.
+ */
 export function gitBlobSha(text: string): string {
   const bytes = Buffer.from(text, 'utf8');
   return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');

@@ -16,7 +16,7 @@
 import type { ComputerRecord } from '@dorkos/shared/computer-records';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { logger } from '../../../lib/logger.js';
-import { recordProducer } from './facts.js';
+import { recordProducer } from '../../core/record-producer/record-producer.js';
 
 /** The record label's most characters. */
 const LABEL_MAX = 500;

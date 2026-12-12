@@ -27,10 +27,14 @@
 import type { Items } from './rules.ts';
 
 /** Why a list never pages. */
-export type ListPagingExemptionCategory =
+type ListPagingExemptionCategory =
   'avoid-list' | 'order-not-reproducible' | 'small-fixed' | 'read-whole' | 'waits-later-item';
 
-/** Every category, for the tests. */
+/**
+ * Every category, for the tests.
+ *
+ * @internal Exported for testing.
+ */
 export const LIST_PAGING_EXEMPTION_CATEGORIES: readonly ListPagingExemptionCategory[] = [
   'avoid-list',
   'order-not-reproducible',
@@ -64,7 +68,11 @@ const e = (
   reason: string
 ): ListPagingExemption => ({ method: 'GET', path, category, reason });
 
-/** Every list `list-paging` never counts, grouped by category. */
+/**
+ * Every list `list-paging` never counts, grouped by category.
+ *
+ * @internal Exported for testing.
+ */
 export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   // The architect's avoid list.
   e('/api/relay/dead-letters', 'avoid-list', RELAY),
@@ -428,6 +436,7 @@ export function withoutExemptLists(
  *
  * @param items - What `listPagingItems` found, before exemptions.
  * @param exemptions - The lists never counted.
+ * @internal Exported for testing.
  */
 export function staleExemptions(
   items: Items,

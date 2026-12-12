@@ -36,7 +36,7 @@ import type { AuditReader } from '../../../record/audit/visibility.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { chatTitleOf } from '../chat-message-wiring.js';
 import { chatStateOf } from '../chat-read.js';
-import { getSessionStartedByStore } from '../../../session/origin/session-started-by-store.js';
+import { getSessionStartedByStore } from '../../chat-origin/session-started-by-store.js';
 import { listProjectorStatuses, peekProjector } from '../../../session/session-state-projector.js';
 import {
   backgroundWorkOf,

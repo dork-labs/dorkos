@@ -23,7 +23,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../../session/origin/session-started-by-store.js';
+} from '../../../conversations/chat-origin/session-started-by-store.js';
 import {
   liveRunOriginSources,
   scheduledOriginOf,

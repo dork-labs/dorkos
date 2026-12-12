@@ -76,7 +76,7 @@ async function assertLocalNodeInputs(sdk, node) {
 }
 
 /** Use the installed Node distribution's node-gyp against an existing local SDK. */
-export async function buildWindowsInboxArtifact(nodeSdk) {
+async function buildWindowsInboxArtifact(nodeSdk) {
   if (process.platform !== 'win32' || !['x64', 'arm64', 'ia32'].includes(process.arch))
     throw new Error('The inbox addon build requires an eligible Windows Node installation');
   if (typeof nodeSdk !== 'string' || !isAbsolute(nodeSdk))

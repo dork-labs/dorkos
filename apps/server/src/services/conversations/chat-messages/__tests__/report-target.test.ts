@@ -7,7 +7,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../../session/origin/session-started-by-store.js';
+} from '../../chat-origin/session-started-by-store.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { setRoomSeatReports } from '../chat-message-current.js';
 import { deliverToRoomSeat, reportTargetOf } from '../chat-message-wiring.js';

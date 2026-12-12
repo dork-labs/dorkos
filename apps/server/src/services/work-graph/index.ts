@@ -21,7 +21,7 @@
  *   `session_start` tool, a spin-off) is recorded as the starting chat
  *   `started` the new one, in the same step as its `session_started_by` row,
  *   through `onSessionStartRecorded`
- *   (`session/origin/session-started-by-store.ts`). A start no chat made (an
+ *   (`conversations/chat-origin/session-started-by-store.ts`). A start no chat made (an
  *   extension's own, or the work queue's) records nothing: it has no starting
  *   chat to name. A carry-over to another account records nothing either: it
  *   is a move, not a new start, and the lineage query follows carries from
@@ -94,7 +94,7 @@ import { logger } from '../../lib/logger.js';
 import {
   getSessionStartedByStore,
   onSessionStartRecorded,
-} from '../session/origin/session-started-by-store.js';
+} from '../conversations/chat-origin/session-started-by-store.js';
 import { onDurableSessionRekey } from '../session/turn-identity/durable-rekey.js';
 import { registerDurableRekeyResolver } from '../session/turn-identity/follow-chat-rekey.js';
 import { getRunRecord } from '../runs/index.js';

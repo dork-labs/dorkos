@@ -137,6 +137,8 @@
   "tasks.view_run GET /api/tasks/runs/{id} (observe)",
   "tasks.view_runs GET /api/tasks/runs (observe)",
   "team.list GET /api/team (observe)",
+  "templates.create POST /api/templates (act)",
+  "templates.delete DELETE /api/templates/{id} (act)",
   "templates.list GET /api/templates (observe)",
   "terminal.close DELETE /api/terminal/{id} (act)",
   "todos.view_card GET /api/todos/{id} (observe)",

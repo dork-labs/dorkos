@@ -375,6 +375,8 @@
   "telemetry.set_built_in_destination tier=act area=- audience=person mcp=-",
   "telemetry.test_destination tier=act area=- audience=person mcp=-",
   "telemetry.update_destination tier=act area=- audience=person mcp=-",
+  "templates.create tier=act area=- audience=- mcp=-",
+  "templates.delete tier=act area=- audience=- mcp=-",
   "templates.list tier=observe area=- audience=- mcp=-",
   "terminal.close tier=act area=- audience=- mcp=-",
   "todo_promises.add tier=act area=todos audience=- mcp=in-session,external",

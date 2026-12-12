@@ -45,6 +45,7 @@ function withoutLongPrefix(value: string, p: PathApi): string {
  * @param root - the containing directory.
  * @param p - the path functions to judge with; the platform's by default.
  * @returns `true` when `child` is inside `root`, or is `root` itself.
+ * @internal Exported for testing.
  */
 export function isInside(child: string, root: string, p: PathApi = path): boolean {
   const c = comparable(child, p);
@@ -59,6 +60,7 @@ export function isInside(child: string, root: string, p: PathApi = path): boolea
  * @param target - where a link's text points, absolute.
  * @param root - the owning root.
  * @param p - the path functions to judge with; the platform's by default.
+ * @internal Exported for testing.
  */
 export function ownerFolderUnder(
   target: string,

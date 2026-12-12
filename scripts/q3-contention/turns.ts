@@ -132,7 +132,7 @@ export function countCrossedTokens(text: string, expectedVocab: string): number 
 }
 
 /** One SSE frame off the durable session stream. */
-export interface Frame {
+interface Frame {
   readonly event: string;
   readonly data: Record<string, unknown>;
 }
@@ -166,7 +166,11 @@ export function drainFrames(buffer: string): { frames: Frame[]; rest: string } {
   return { frames, rest };
 }
 
-/** Mutable accumulator for one in-flight turn. */
+/**
+ * Mutable accumulator for one in-flight turn.
+ *
+ * @internal Exported for testing.
+ */
 export interface TurnState {
   /** Every `text_delta` seen so far, concatenated. */
   text: string;

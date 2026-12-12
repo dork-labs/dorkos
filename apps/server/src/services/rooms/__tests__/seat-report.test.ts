@@ -28,7 +28,7 @@ import { deliverToRoomSeat } from '../../conversations/chat-messages/chat-messag
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../session/origin/session-started-by-store.js';
+} from '../../conversations/chat-origin/session-started-by-store.js';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { recordTurnLevels } from '../../core/turn-power/turn-levels.js';

@@ -6,7 +6,7 @@
  */
 
 /** Test files, wherever they sit. */
-export const TEST_FILE = /(^|\/)__tests__\/|\.(test|spec)\.tsx?$/;
+const TEST_FILE = /(^|\/)__tests__\/|\.(test|spec)\.tsx?$/;
 
 /** Declaration and generated files: neither source anyone writes nor tests. */
 export const SKIPPED_FILE = /\.d\.ts$|\.gen\.tsx?$|(^|\/)generated\//;

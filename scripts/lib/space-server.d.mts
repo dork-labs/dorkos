@@ -21,6 +21,7 @@ export interface SpaceServer {
  *
  * @param text - The file's contents.
  * @param source - What to call the file in an error.
+ * @internal Exported for testing.
  */
 export function parseSpaceServerEnv(text: string, source?: string): SpaceServer;
 

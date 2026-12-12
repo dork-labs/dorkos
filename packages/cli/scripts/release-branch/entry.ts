@@ -9,7 +9,7 @@ import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Exit code when the script was clearly invoked but could not confirm it is the entry point. */
-export const UNCONFIRMED_ENTRY_EXIT = 2;
+const UNCONFIRMED_ENTRY_EXIT = 2;
 
 /**
  * Call `main` if `moduleUrl` is the started program. A thrown error, or a

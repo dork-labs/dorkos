@@ -31,7 +31,7 @@
 export type ConfigShape = Record<string, string>;
 
 /** A signature, parsed. */
-export interface Signature {
+interface Signature {
   /** Type names (`string`, `object`, ...) and JSON literals (`"dark"`, `1`), sorted. */
   atoms: string[];
   /** The schema gives a default, so a file may leave it out. */
@@ -212,7 +212,7 @@ function normalize(atoms: string[]): string[] {
 }
 
 /** The signature as stored in the shape file. */
-export function formatSignature(signature: Signature): string {
+function formatSignature(signature: Signature): string {
   const where = Object.keys(signature.constraints).length
     ? `${WHERE}${JSON.stringify(signature.constraints)}`
     : '';
@@ -220,7 +220,7 @@ export function formatSignature(signature: Signature): string {
 }
 
 /** Parse a stored signature back; JSON string literals may hold any character. */
-export function parseSignature(text: string): Signature {
+function parseSignature(text: string): Signature {
   const hasDefault = text.endsWith(DEFAULT_SUFFIX);
   let body = hasDefault ? text.slice(0, -DEFAULT_SUFFIX.length) : text;
   let constraints: Record<string, unknown> = {};

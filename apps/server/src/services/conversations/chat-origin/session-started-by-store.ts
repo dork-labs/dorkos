@@ -17,7 +17,13 @@
  * so the work graph can record which chat started which without this domain
  * importing it (ADR 261124-131941).
  *
- * @module services/session/origin/session-started-by-store
+ * The store is space side (spec `computer-side-starts-alone` §6, step C13). A
+ * new chat's birth writes its starter row from the computer side's birth
+ * transaction through {@link startedByStarterRows}, which only the Mac's boot
+ * registers; a re-key moves the rows through the `chat_rekeyed` writer
+ * (`chat-rekey.ts`).
+ *
+ * @module services/conversations/chat-origin/session-started-by-store
  */
 import {
   and,
@@ -25,83 +31,16 @@ import {
   gte,
   inArray,
   isNotNull,
-  sessionBirthAllocations,
   sessionStartedBy,
   sql,
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
-import { allocateChatStart, ownsChatStart, type ChatStartBirth } from './chat-start-birth.js';
+import type { StartedByInsert, StartedByRecord } from '@dorkos/shared/chat-origin';
+import type { ChatStartBirth, ChatStarterRows } from '../../session/origin/chat-start-birth.js';
 import { logger } from '../../../lib/logger.js';
 
-/** One stored start. */
-export interface StartedByRecord {
-  /** The started chat. */
-  sessionId: string;
-  /** An extension started it, or another chat did. */
-  kind: 'extension' | 'chat';
-  /** The extension that started it, for `kind = 'extension'`. */
-  extensionId: string | null;
-  /** The chat that started it, for `kind = 'chat'`. */
-  startedBySessionId: string | null;
-  /** The extension at the root of the chain, or null when none. */
-  originExtensionId: string | null;
-  /** Why it was started, or null. */
-  reason: string | null;
-  /** A move of a started chat to another account: outside the hourly count. */
-  carried: boolean;
-  /**
-   * The permission mode a chat's start was granted, or null (an extension's
-   * start, or a row from before the level was recorded).
-   */
-  permissionMode: string | null;
-  /** The starting chat's live mode when it started this one, or null. */
-  starterPermissionMode: string | null;
-  /**
-   * Whether the grant was the starter's level exactly, compared by declared
-   * level rather than id; null where the levels are.
-   */
-  permissionSameAsStarter: boolean | null;
-  /**
-   * Whether a chat's start reports back to the chat that started it (spec
-   * `spin-off-chats` §5). True unless `session_start` was told not to.
-   */
-  reportBack: boolean;
-  /**
-   * The scheduled thing behind the starting chat when it started this one
-   * (`run`, `heartbeat`), or null (DOR-3703, ME). Read by
-   * `agent-mode-run-origin.ts`, which takes any other value as a run.
-   */
-  scheduledOrigin: string | null;
-  /**
-   * The words a start asked of the new chat, kept until its turn has them,
-   * then cleared (spec `turns-survive-restarts` §3.2, DOR-5232): what a
-   * restart in between hands over again. Null otherwise.
-   */
-  prompt: string | null;
-  /** The title a start asked for, kept until the chat took it. Null otherwise. */
-  title: string | null;
-  /** When it was started (ISO 8601). */
-  createdAt: string;
-}
-
-/** The fields a writer may leave out of a start. */
-type DefaultedField =
-  | 'carried'
-  | 'permissionMode'
-  | 'starterPermissionMode'
-  | 'permissionSameAsStarter'
-  | 'reportBack'
-  | 'scheduledOrigin'
-  | 'prompt'
-  | 'title';
-
-/**
- * A start as a writer hands it in: `carried` defaults to false, the
- * permission levels and the scheduled origin to null, and `reportBack` to true.
- */
-export type StartedByInsert = Omit<StartedByRecord, DefaultedField> &
-  Partial<Pick<StartedByRecord, DefaultedField>>;
+export type { StartedByInsert, StartedByRecord } from '@dorkos/shared/chat-origin';
 
 /** Most ids one batched read asks SQLite for at once, well under its variable limit. */
 const BATCH = 500;
@@ -147,42 +86,30 @@ function announceStart({ sessionId, startedBySessionId, carried = false }: Start
   }
 }
 
-function chatBirth(sessionId: string, record?: StartedByInsert): ChatStartBirth {
-  const starter = record ? { ...record } : undefined;
-  const birth: ChatStartBirth = {
-    kind: 'chat-start',
-    sessionId,
-    allocationCreatedAt: starter?.createdAt ?? new Date().toISOString(),
-    mintAtFirstSettings: starter ? undefined : (tx) => allocateChatStart(tx, birth),
-    permissionMode: starter?.permissionMode ?? null,
-    sourceIsCurrent(tx, id, allocation) {
-      if (id !== sessionId || (allocation && !ownsChatStart(birth, allocation))) return false;
-      const row = tx
-        .select()
-        .from(sessionStartedBy)
-        .where(eq(sessionStartedBy.sessionId, sessionId))
-        .get();
-      if (!starter) return !row;
-      return (
-        row?.kind === 'chat' &&
-        !row.carried &&
-        row.extensionId === null &&
-        row.createdAt === starter.createdAt &&
-        row.startedBySessionId === starter.startedBySessionId &&
-        row.originExtensionId === starter.originExtensionId &&
-        row.permissionMode === (starter.permissionMode ?? null) &&
-        row.starterPermissionMode === (starter.starterPermissionMode ?? null) &&
-        row.permissionSameAsStarter === (starter.permissionSameAsStarter ?? null) &&
-        row.scheduledOrigin === (starter.scheduledOrigin ?? null)
-      );
-    },
-  };
-  return Object.freeze(birth);
+/** A new chat's birth, the computer side's half (`session/origin/chat-start-birth.ts`). */
+export interface ChatBirths {
+  /** Reserve a new chat and write its starter row in one transaction. */
+  insert(db: Db, record: StartedByInsert): ChatStartBirth;
+  /** Release only the reservation a birth made. */
+  cancel(db: Db, birth: ChatStartBirth): void;
 }
 
-/** A start with no recorded starter mints at the first settings write itself. */
-export function chatlessStartBirth(sessionId: string): ChatStartBirth {
-  return chatBirth(sessionId);
+/** The births the Mac's boot hands in; unset, a new chat's start refuses. */
+let births: ChatBirths | undefined;
+
+/**
+ * Hand in (or clear) a new chat's birth. Only the Mac's boot calls this, with
+ * the computer side's own functions, so this store imports no other domain.
+ *
+ * @param next - The births, or `undefined` to clear them.
+ */
+export function setChatBirths(next: ChatBirths | undefined): void {
+  births = next;
+}
+
+function birthsOrRefuse(): ChatBirths {
+  if (!births) throw new Error('No chat births are registered, so a new chat cannot start.');
+  return births;
 }
 
 /** Reads and writes `session_started_by`. */
@@ -217,40 +144,20 @@ export class SessionStartedByStore {
     return runId;
   }
 
-  /** Reserve a genuinely new chat and its starter atomically. Announce only the committed winner. */
+  /**
+   * Reserve a genuinely new chat and its starter atomically, through the
+   * birth's own transaction (`session/origin/chat-start-birth.ts`). Announce
+   * only the committed winner.
+   */
   insertChatStart(record: StartedByInsert): ChatStartBirth {
-    if (record.kind !== 'chat' || record.carried || record.extensionId !== null)
-      throw new Error('Expected a new chat start.');
-    const birth = chatBirth(record.sessionId, record);
-    this.db.transaction(
-      (tx) => {
-        tx.insert(sessionStartedBy).values(record).run();
-        allocateChatStart(tx, birth);
-      },
-      { behavior: 'immediate' }
-    );
+    const birth = birthsOrRefuse().insert(this.db, record);
     announceStart(record);
     return birth;
   }
 
   /** A held claim or refused launch releases only the reservation it made. */
   cancelChatStart(birth: ChatStartBirth): void {
-    this.db.transaction(
-      (tx) => {
-        const id = birth.sessionId;
-        const allocation = tx
-          .select()
-          .from(sessionBirthAllocations)
-          .where(eq(sessionBirthAllocations.sessionId, id))
-          .get();
-        if (birth.mintAtFirstSettings || !birth.sourceIsCurrent(tx, id, allocation)) return;
-        if (allocation) {
-          tx.delete(sessionBirthAllocations).where(eq(sessionBirthAllocations.sessionId, id)).run();
-        }
-        tx.delete(sessionStartedBy).where(eq(sessionStartedBy.sessionId, id)).run();
-      },
-      { behavior: 'immediate' }
-    );
+    birthsOrRefuse().cancel(this.db, birth);
   }
 
   /**
@@ -511,6 +418,40 @@ export class SessionStartedByStore {
     return row?.n ?? 0;
   }
 }
+
+/**
+ * The starter rows a new chat's birth writes inside its own transaction
+ * (`session/origin/chat-start-birth.ts`). Registered only by the Mac's boot,
+ * never a wire operation: a computer never writes who started a chat.
+ */
+export const startedByStarterRows: ChatStarterRows = {
+  insertWithin(tx, record) {
+    tx.insert(sessionStartedBy).values(record).run();
+  },
+  deleteWithin(tx, sessionId) {
+    tx.delete(sessionStartedBy).where(eq(sessionStartedBy.sessionId, sessionId)).run();
+  },
+  matchesWithin(tx, sessionId, starter) {
+    const row = tx
+      .select()
+      .from(sessionStartedBy)
+      .where(eq(sessionStartedBy.sessionId, sessionId))
+      .get();
+    if (!starter) return !row;
+    return (
+      row?.kind === 'chat' &&
+      !row.carried &&
+      row.extensionId === null &&
+      row.createdAt === starter.createdAt &&
+      row.startedBySessionId === starter.startedBySessionId &&
+      row.originExtensionId === starter.originExtensionId &&
+      row.permissionMode === (starter.permissionMode ?? null) &&
+      row.starterPermissionMode === (starter.starterPermissionMode ?? null) &&
+      row.permissionSameAsStarter === (starter.permissionSameAsStarter ?? null) &&
+      row.scheduledOrigin === (starter.scheduledOrigin ?? null)
+    );
+  },
+};
 
 let current: SessionStartedByStore | undefined;
 

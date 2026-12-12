@@ -147,8 +147,40 @@ function fixture() {
       clock += ms;
     },
     worker: new ManagedConnectorEventPullService(cloud, ingress, current, () => clock),
+    reading: (versions: Array<1 | 2>) =>
+      new ManagedConnectorEventPullService(cloud, ingress, current, () => clock, versions),
   };
 }
+
+describe('content versions (P17, install half)', () => {
+  const v2 = {
+    version: 2 as const,
+    title: 'New mail',
+    text: 'Protected content',
+    fields: { 'pull_request.title': 'Add a watcher' },
+  };
+
+  it('accepts and acknowledges version 2 content, which this build asks for', async () => {
+    const f = fixture();
+    f.delivery.content = v2;
+    expect(await f.worker.recover(new AbortController().signal)).toEqual({
+      accepted: 1,
+      acknowledged: 1,
+    });
+  });
+
+  it('refuses a version the pull did not ask for: nothing stored, nothing acknowledged', async () => {
+    // Fails if the worker accepts whatever version the hosted side sends.
+    const f = fixture();
+    f.delivery.content = v2;
+    expect(await f.reading([1]).recover(new AbortController().signal)).toEqual({
+      accepted: 0,
+      acknowledged: 0,
+    });
+    expect(f.db.select().from(connectorEventInbox).all()).toHaveLength(0);
+    expect(f.cloud.acknowledgeManagedConnectorEvents).not.toHaveBeenCalled();
+  });
+});
 
 describe('managed handoff durability', () => {
   it('commits protected content before ACK and recovers only the exact stored receipt after revocation and lost ACK', async () => {

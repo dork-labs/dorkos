@@ -20,17 +20,25 @@ import {
   type CommunityLiveAccess,
 } from './community-deploy-live-proof.js';
 
-/** How often the hold looks for the `done` file. */
+/**
+ * How often the hold looks for the `done` file.
+ *
+ * @internal Exported for testing.
+ */
 export const HOLD_POLL_MS = 5_000;
 
 /** The handoff file's name inside its private directory. */
-export const HANDOFF_FILE_NAME = 'handoff.json';
+const HANDOFF_FILE_NAME = 'handoff.json';
 
-/** The sibling file an operator creates to end the hold early. */
+/**
+ * The sibling file an operator creates to end the hold early.
+ *
+ * @internal Exported for testing.
+ */
 export const HOLD_DONE_FILE_NAME = 'done';
 
 /** Why a hold ended. */
-export type CommunityLiveHoldEnd =
+type CommunityLiveHoldEnd =
   /** The operator created the `done` file. */
   | 'done'
   /** The capped time ran out. */
@@ -45,7 +53,7 @@ export interface CommunityLiveHeldReceipt {
 }
 
 /** A written handoff: its private directory and the file inside it. */
-export interface CommunityLiveHandoffFile {
+interface CommunityLiveHandoffFile {
   directory: string;
   file: string;
 }
@@ -58,6 +66,7 @@ export interface CommunityLiveHandoffFile {
  *
  * @param parent - The existing directory to create the private handoff directory in.
  * @param access - The proven community and its two accounts.
+ * @internal Exported for testing.
  */
 export async function writeCommunityLiveHandoff(
   parent: string,
@@ -189,7 +198,11 @@ export async function isWithinDirectory(child: string, parent: string): Promise<
   return !fromParent.startsWith('..') && !isAbsolute(fromParent);
 }
 
-/** The process events the held phase listens to. */
+/**
+ * The process events the held phase listens to.
+ *
+ * @internal Exported for testing.
+ */
 export type HeldPhaseEvent =
   'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'uncaughtException' | 'unhandledRejection';
 
