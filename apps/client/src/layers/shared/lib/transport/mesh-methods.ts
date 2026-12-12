@@ -29,7 +29,7 @@ export function createMeshMethods(baseUrl: string) {
 
     async listMeshAgentPaths(): Promise<{ agents: AgentPathEntry[] }> {
       // Another agent reads the list without `projectPath`; the app reads it as a person.
-      return (await api.call('mesh.getAgentsPaths', {})) as { agents: AgentPathEntry[] };
+      return (await api.call('mesh.list_agent_paths', {})) as { agents: AgentPathEntry[] };
     },
 
     // The roster comes in pages, newest registered first (DOR-4982); the app reads it whole.
@@ -55,7 +55,7 @@ export function createMeshMethods(baseUrl: string) {
     },
 
     async getMeshAgent(id: string): Promise<AgentManifest> {
-      return (await api.call('mesh.getAgents', { path: { id } })) as AgentManifest;
+      return (await api.call('mesh.get_agent', { path: { id } })) as AgentManifest;
     },
 
     async registerMeshAgent(
@@ -165,7 +165,7 @@ export function createMeshMethods(baseUrl: string) {
     },
 
     async getMeshAgentHealth(id: string): Promise<AgentHealth> {
-      return (await api.call('mesh.getAgentsHealth', { path: { id } })) as AgentHealth;
+      return (await api.call('mesh.agent_health', { path: { id } })) as AgentHealth;
     },
 
     async sendMeshHeartbeat(id: string, event?: string): Promise<{ success: boolean }> {
@@ -189,7 +189,7 @@ export function createMeshMethods(baseUrl: string) {
     },
 
     async getMeshAgentAccess(agentId: string): Promise<{ agents: AgentManifest[] }> {
-      return (await api.call('mesh.getAgentsAccess', { path: { id: agentId } })) as {
+      return (await api.call('mesh.list_reachable_agents', { path: { id: agentId } })) as {
         agents: AgentManifest[];
       };
     },

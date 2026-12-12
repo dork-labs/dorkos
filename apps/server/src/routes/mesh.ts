@@ -3,14 +3,6 @@
  * `/api/mesh/*` path is a capability the mount serves
  * (`services/mesh/doors/mesh-capabilities.ts`).
  *
- * - `GET /agents/paths`, `/agents/:id/access` and `/agents/:id/health` answer
- *   lists that do not page yet; they move once paging is settled (A5).
- * - `GET /agents/:id` moves with them: on the mount its `{id}` would answer
- *   `/agents/paths` before this router could.
- * - Until then, the three that answer agents apply the mount's own per-reader
- *   rule ({@link forReader}, DOR-5300): an agent reading ANOTHER agent gets no
- *   persona, conventions, permissions, MCP servers, workspace or folder. A
- *   health snapshot carries none of those, so it answers everyone alike.
  * - `PATCH /agents/:id` holds a credits change for "Confirm it's you" and
  *   refuses an agent's runtime, model and effort changes in middleware
  *   (`mesh-agent-patch-http.ts`).
@@ -24,9 +16,7 @@
  *
  * @module routes/mesh
  */
-import { Hono, type Context } from 'hono';
-import type { MeshCore } from '@dorkos/mesh';
-import { projectComputerPlacement } from './computer-placement.js';
+import { Hono } from 'hono';
 import { HeartbeatRequestSchema } from '@dorkos/shared/mesh-schemas';
 import type { ActivityService } from '../services/record/activity/activity-service.js';
 import {
@@ -38,9 +28,6 @@ import { readJsonBody } from '@dorkos/http-kit';
 import { agentNotFound } from './mesh-problems.js';
 import type { TopologyEnrichmentDeps } from './mesh-topology.js';
 import { patchMeshAgent } from './mesh-agent-patch-http.js';
-import { honoRequestFacts } from '../http/request-facts.js';
-import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
-import { forReader } from '../services/mesh/doors/mesh-read-capabilities.js';
 
 /** Registry, activity and topology services the Mesh HTTP routes use. */
 export interface MeshRouterDeps extends TopologyEnrichmentDeps {
@@ -49,25 +36,7 @@ export interface MeshRouterDeps extends TopologyEnrichmentDeps {
 }
 
 /**
- * What this request's caller may read of each agent: the same rule the
- * registry reads on the mount apply, so the two never disagree.
- *
- * @param c - The request.
- * @param meshCore - The registry, for the folder each id lives in.
- */
-function readerOf(c: Context<ApiEnv>, meshCore: MeshCore) {
-  const facts = honoRequestFacts(c);
-  return forReader(
-    { meshCore },
-    {
-      ...(facts.agentIdentity ? { identity: facts.agentIdentity } : {}),
-      ...(presentsAgentIdentity(facts) ? { agentIdentityPresented: true } : {}),
-    }
-  );
-}
-
-/**
- * Create the hand-served Mesh routes: four reads, an agent's update and its heartbeat.
+ * Create the hand-served Mesh routes: an agent's update and its heartbeat.
  *
  * @param deps - MeshCore, the activity feed, and the subsystems topology enrichment reads
  * @returns The routes, to mount at `/api/mesh`.
@@ -75,37 +44,6 @@ function readerOf(c: Context<ApiEnv>, meshCore: MeshCore) {
 export function createMeshRoutes(deps: MeshRouterDeps): Hono<ApiEnv> {
   const { meshCore, activity: activityService } = deps;
   const router = new Hono<ApiEnv>();
-
-  // GET /agents/paths — Lightweight agent list with projectPath (for onboarding/scheduling)
-  router.get('/agents/paths', async (c) => {
-    const readable = await readerOf(c, meshCore);
-    const agents = meshCore
-      .listWithPaths()
-      .map((agent) => readable(projectComputerPlacement(agent)));
-    return c.json({ agents });
-  });
-
-  // GET /agents/:id/access — Get reachable agents for a specific agent
-  router.get('/agents/:id/access', async (c) => {
-    const agents = meshCore.getAgentAccess(c.req.param('id'));
-    if (!agents) return agentNotFound(c);
-    return c.json({ agents: agents.map(await readerOf(c, meshCore)) });
-  });
-
-  // GET /agents/:id — One agent. By hand while `/agents/paths` is: on the mount
-  // its `{id}` would answer that path first.
-  router.get('/agents/:id', async (c) => {
-    const agent = meshCore.get(c.req.param('id'));
-    if (!agent) return agentNotFound(c);
-    return c.json((await readerOf(c, meshCore))(agent));
-  });
-
-  // GET /agents/:id/health — Health snapshot for a single agent
-  router.get('/agents/:id/health', (c) => {
-    const health = meshCore.getAgentHealth(c.req.param('id'));
-    if (!health) return agentNotFound(c);
-    return c.json(health);
-  });
 
   // POST /agents/:id/heartbeat — Record a heartbeat for an agent
   router.post('/agents/:id/heartbeat', async (c) => {
