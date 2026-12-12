@@ -12965,7 +12965,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Check that a room’s chats still have their conversations
+         * Check that a room’s chats still have their history
          * @description For each agent chat bound to the room: the canonical answer the doctor gives, the raw look for the file under every project folder, and why the two differ. An unknown room answers an empty list. No path or error text is returned.
          */
         get: operations["debug.room_bindings"];
@@ -97560,7 +97560,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Check that a room’s chats still have their conversations result */
+            /** @description Check that a room’s chats still have their history result */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -97882,7 +97882,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `origin_not_allowed`: not from the DorkOS app; `person_only`: an agent, a program or no signed-in session; `owner_only`: only the owner can read document metrics. */
+            /** @description `origin_not_allowed`: not from the DorkOS app; `person_only`: an agent, a program or no sign-in; `owner_only`: only the owner can read document metrics. */
             403: {
                 headers: {
                     [name: string]: unknown;

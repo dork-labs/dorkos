@@ -208,7 +208,7 @@ const projectorsCapability = defineCapability({
 /** `debug.room_bindings`: whether a room's chats still have their conversations. */
 const roomBindingsCapability = defineCapability({
   id: 'debug.room_bindings',
-  title: 'Check that a room’s chats still have their conversations',
+  title: 'Check that a room’s chats still have their history',
   description:
     'For each agent chat bound to the room: the canonical answer the doctor gives, the raw ' +
     'look for the file under every project folder, and why the two differ. An unknown room ' +
@@ -264,7 +264,7 @@ const docChannelMetricsCapability = defineCapability({
     403: {
       description:
         '`origin_not_allowed`: not from the DorkOS app; `person_only`: an agent, a program or ' +
-        'no signed-in session; `owner_only`: only the owner can read document metrics.',
+        'no sign-in; `owner_only`: only the owner can read document metrics.',
     },
     503: {
       description: '`temporarily_unavailable`: the metrics could not be read, or are not set up.',

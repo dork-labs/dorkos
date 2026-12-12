@@ -2,6 +2,7 @@
 covers:
   - 'feat(api): the seven debug reads move onto the capability mount (DOR-4978)'
   - "fix(api): the doc metrics read takes the mount's owner bar; files under 500 lines (DOR-4978)"
+  - 'fix(api): debug read wording passes the vocabulary gate (DOR-4978)'
 ---
 
 ### Changed
