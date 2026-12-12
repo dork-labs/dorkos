@@ -52,6 +52,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runs/records/
 ^apps/server/src/services/conversations/chat-origin/chat-rekey\.ts$
 ^apps/server/src/services/session/recovery/rekey-metadata\.ts$
+^apps/server/src/services/notifications/emitters/run-lifecycle\.ts$
 ^packages/shared/src/chat-origin\.ts$
 ^apps/server/src/startup/space-views\.ts$
 ^apps/server/src/services/core/record-producer/

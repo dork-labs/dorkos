@@ -24,8 +24,9 @@ vi.mock('../../launch/launch-session.js', () => ({
   isSessionLaunchRefusal: (r: object) => 'refused' in r,
   isAgentLaunchCapFull: vi.fn(() => false),
 }));
-vi.mock('../../../notifications/emitters/session-lifecycle.js', () => ({
-  notifyAutoMoveFailed: vi.fn(),
+// The "could not move it" notice goes out as a record; these cases count the reports.
+vi.mock('../notices/chat-notice-actor.js', () => ({
+  reportChatNotice: vi.fn(async () => undefined),
 }));
 
 /** The stored `runtimes.claudeCode` block the account rules are read from. */
@@ -44,7 +45,7 @@ vi.mock('../../../core/usage/account-eligibility.js', async (importOriginal) => 
 }));
 
 import { dispatchSessionMessage } from '../../launch/launch-session.js';
-import { notifyAutoMoveFailed } from '../../../notifications/emitters/session-lifecycle.js';
+import { reportChatNotice } from '../notices/chat-notice-actor.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import {
   __resetAccountAdvisorForTests,
@@ -213,7 +214,7 @@ beforeEach(() => {
         queuePosition: 0,
       }) as never
   );
-  vi.mocked(notifyAutoMoveFailed).mockClear();
+  vi.mocked(reportChatNotice).mockClear();
   stopPlanning = startLimitPlanning({ now: () => new Date() });
   uninstall = installContinueService({});
 });
@@ -273,7 +274,7 @@ describe("core's automatic handoff (fireAutoHandoff)", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.waitFor(() => expect(plan('src-1')).toEqual({ mode: 'ask' }));
     expect(dispatchSessionMessage).not.toHaveBeenCalled();
-    expect(notifyAutoMoveFailed).toHaveBeenCalledTimes(1);
+    expect(reportChatNotice).toHaveBeenCalledTimes(1);
     // The re-rank at fire time offered the advisor only accounts allowed here.
     const candidates = rank.mock.calls[0]![0];
     expect(candidates.map((c) => c.id)).not.toContain('spare');

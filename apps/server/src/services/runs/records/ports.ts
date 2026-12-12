@@ -83,8 +83,11 @@ export interface RecordPorts {
   beatNoted?: (chatId: string) => void;
   /** The MCP revocation watch. */
   mcpEvidence?: McpAuthEvidencePort;
-  /** Renders and raises a notice from the space side's own notification registry. */
-  notice?: (record: ComputerRecordOf<'notice'>) => void;
+  /**
+   * Renders and raises a notice from the space side's own notification
+   * registry, with the record's agent from {@link agentOf} for a notice about one.
+   */
+  notice?: (record: ComputerRecordOf<'notice'>, agent: RecordAgent | undefined) => void;
   /** Counts what a teammate turn cost against the rooms in the run's own marks. */
   teammateCost?: (run: TurnRun, costUsd: number | undefined) => void;
   /**

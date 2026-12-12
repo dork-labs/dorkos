@@ -62,7 +62,7 @@
       "tables": 0
     },
     "src/services/core/session-relay/index.ts": {
-      "space": 2,
+      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },
@@ -247,7 +247,7 @@
       "tables": 0
     },
     "src/services/runtimes/claude-code/shell-guard/guard-service.ts": {
-      "space": 2,
+      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },
@@ -487,7 +487,7 @@
       "tables": 0
     },
     "src/services/session/fleet/auto-handoff.ts": {
-      "space": 2,
+      "space": 1,
       "frontDoor": 1,
       "tables": 0
     },
@@ -507,7 +507,7 @@
       "tables": 0
     },
     "src/services/session/fleet/resume-service.ts": {
-      "space": 2,
+      "space": 1,
       "frontDoor": 1,
       "tables": 0
     },

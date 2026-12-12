@@ -18,7 +18,7 @@ import path from 'node:path';
 import { logger } from '../../../lib/logger.js';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
 import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
-import { notify } from '../../notifications/notification-service.js';
+import { noticeProducer } from '../record-producer/record-producer.js';
 import { eventFanOut, type BroadcastAudience } from '../event-fan-out.js';
 import { ownerOnlyAudience } from '../../../lib/caller-principal.js';
 import { SERVER_VERSION } from '../../../lib/version.js';
@@ -125,6 +125,12 @@ export function dialOwnerFact(): boolean {
 
 let devices: RelayDeviceStore | null = null;
 
+/** The new-device notice, as a record the space side raises: this computer's own, no agent's. */
+const reportNotice = noticeProducer('session-relay', (line, data) => logger.warn(line, data));
+
+/** The most characters of the hub's label a notice record carries; the space side shows fewer. */
+const DEVICE_LABEL_RECORD_MAX = 200;
+
 /**
  * The browsers that have used chat from the web here, made on first use. A
  * new one raises one `web.new_device` notification and one audit entry,
@@ -133,7 +139,17 @@ let devices: RelayDeviceStore | null = null;
 export function sessionRelayDevices(): RelayDeviceStore {
   devices ??= new RelayDeviceStore({
     onNewDevice: announceNewDevice({
-      notify: (notice) => notify('web.new_device', notice),
+      notify: async (notice) =>
+        reportNotice(
+          'label' in notice
+            ? {
+                notificationKind: 'web.new_device',
+                deviceRef: notice.deviceRef,
+                label: [...notice.label].slice(0, DEVICE_LABEL_RECORD_MAX).join(''),
+              }
+            : { notificationKind: 'web.new_device', severalSince: notice.severalSince },
+          { actor: { kind: 'runtime', runtime: 'dorkos' } }
+        ),
       audit: (entry) => recordRelayAudit({ owner: relayOwnerActor, recordAudit }, entry),
     }),
   });
