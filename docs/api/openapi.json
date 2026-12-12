@@ -6392,63 +6392,6 @@
           "tokens"
         ]
       },
-      "AgentHealth": {
-        "type": "object",
-        "properties": {
-          "agentId": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/AgentHealthStatus"
-          },
-          "lastSeenAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "lastSeenEvent": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "registeredAt": {
-            "type": "string"
-          },
-          "runtime": {
-            "$ref": "#/components/schemas/AgentRuntime"
-          },
-          "capabilities": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "agentId",
-          "name",
-          "status",
-          "lastSeenAt",
-          "lastSeenEvent",
-          "registeredAt",
-          "runtime",
-          "capabilities"
-        ]
-      },
-      "AgentHealthStatus": {
-        "type": "string",
-        "enum": [
-          "active",
-          "inactive",
-          "stale",
-          "unreachable"
-        ]
-      },
       "HeartbeatRequest": {
         "type": "object",
         "properties": {
@@ -21696,6 +21639,16 @@
           }
         ]
       },
+      "AgentHealthStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "inactive",
+          "stale",
+          "unreachable"
+        ],
+        "default": "stale"
+      },
       "CrossNamespaceRule": {
         "type": "object",
         "properties": {
@@ -21750,6 +21703,54 @@
           "path",
           "deniedBy",
           "deniedAt"
+        ]
+      },
+      "AgentHealth": {
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AgentHealthStatus"
+          },
+          "lastSeenAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastSeenEvent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "registeredAt": {
+            "type": "string"
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/AgentRuntime"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "agentId",
+          "name",
+          "status",
+          "lastSeenAt",
+          "lastSeenEvent",
+          "registeredAt",
+          "runtime",
+          "capabilities"
         ]
       },
       "RegisterAgentRequest": {
@@ -44589,282 +44590,6 @@
         "x-stability": "stable"
       }
     },
-    "/api/mesh/agents/{id}/access": {
-      "get": {
-        "tags": [
-          "Mesh"
-        ],
-        "summary": "List the agents one agent may reach",
-        "description": "**Preview.** This operation may change in any release.\n\nEvery other registered agent in a namespace this one may reach, by the namespace rules, in registry order, in one list. Another agent reads them without their private fields, except its own.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The agent’s id."
-            },
-            "required": true,
-            "description": "The agent’s id.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The agents it may reach",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "agents": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
-                            "description": "ULID assigned at registration (DOR-5604)"
-                          },
-                          "localNames": {
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "pattern": "^[A-Za-z0-9_-]{1,64}$"
-                            },
-                            "maxItems": 1,
-                            "description": "The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it."
-                          },
-                          "name": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "displayName": {
-                            "type": "string",
-                            "maxLength": 100,
-                            "description": "Human-readable display name. Falls back to name (slug) when absent.",
-                            "example": "My Cool Agent"
-                          },
-                          "description": {
-                            "type": "string",
-                            "default": ""
-                          },
-                          "runtime": {
-                            "$ref": "#/components/schemas/AgentRuntime"
-                          },
-                          "capabilities": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            },
-                            "default": []
-                          },
-                          "behavior": {
-                            "$ref": "#/components/schemas/AgentBehavior"
-                          },
-                          "namespace": {
-                            "type": "string",
-                            "maxLength": 64
-                          },
-                          "registeredAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "registeredBy": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "persona": {
-                            "type": "string",
-                            "maxLength": 4000,
-                            "description": "System prompt persona text injected into Claude sessions",
-                            "example": "You are backend-bot, an expert in REST API design..."
-                          },
-                          "personaEnabled": {
-                            "type": "boolean",
-                            "default": true,
-                            "description": "Whether persona text is injected into system prompt"
-                          },
-                          "traits": {
-                            "$ref": "#/components/schemas/Traits"
-                          },
-                          "conventions": {
-                            "$ref": "#/components/schemas/Conventions"
-                          },
-                          "color": {
-                            "type": "string",
-                            "description": "CSS color override for visual identity (e.g., \"#6366f1\")",
-                            "example": "#6366f1"
-                          },
-                          "icon": {
-                            "type": "string",
-                            "description": "Emoji override for visual identity",
-                            "example": "🤖"
-                          },
-                          "isSystem": {
-                            "type": "boolean",
-                            "default": false,
-                            "description": "System agents are auto-managed and cannot be deleted"
-                          },
-                          "model": {
-                            "type": "string",
-                            "description": "Model new sessions for this agent start on, in its own runtime's id space. Absent = inherit the server default.",
-                            "example": "opus"
-                          },
-                          "effort": {
-                            "type": "string",
-                            "enum": [
-                              "none",
-                              "minimal",
-                              "low",
-                              "medium",
-                              "high",
-                              "max",
-                              "xhigh"
-                            ],
-                            "description": "Reasoning effort new sessions for this agent start at. Absent = inherit the server default.",
-                            "example": "high"
-                          },
-                          "account": {
-                            "type": "string",
-                            "description": "Claude Code account new sessions for this agent run and bill on, as a registry id (runtimes.claudeCode.accounts[].id). Absent = inherit the server default. Operator-only: agents cannot set this on themselves or on each other.",
-                            "example": "acme-corp"
-                          },
-                          "permissions": {
-                            "$ref": "#/components/schemas/AgentPermissions"
-                          },
-                          "mcpServers": {
-                            "type": "array",
-                            "items": {
-                              "$ref": "#/components/schemas/ManagedMcpServer"
-                            },
-                            "default": []
-                          },
-                          "workspace": {
-                            "type": "object",
-                            "description": "Where this agent works. Absent, or unreadable, means its own folder. 'managed' gives it a private checkout of a repository; 'none' means it uses whatever folder the session is opened in.",
-                            "properties": {
-                              "mode": {
-                                "type": "string",
-                                "enum": [
-                                  "home",
-                                  "managed",
-                                  "none"
-                                ]
-                              },
-                              "source": {
-                                "type": "string",
-                                "description": "Repository or directory the checkout is made from ('managed' only)."
-                              },
-                              "provider": {
-                                "type": "string",
-                                "enum": [
-                                  "worktree",
-                                  "clone"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "mode"
-                            ],
-                            "example": {
-                              "mode": "home"
-                            }
-                          },
-                          "reportsTo": {
-                            "type": "string",
-                            "description": "Account id this agent reports to: a mesh agent id, or a person’s account id. Absent or null = whoever created it, then the owner.",
-                            "example": "01HZY8Q0V6S3W1A2B3C4D5E6F7"
-                          },
-                          "readsOutsideText": {
-                            "type": "boolean",
-                            "description": "Set true when this agent reads mail, web pages or another app’s text. Every turn it runs is then treated as having read outside words. Only a person can set it back to false.",
-                            "example": true
-                          },
-                          "createdBy": {
-                            "type": "string",
-                            "description": "Account that created this agent (a person’s account id, or the creating agent’s mesh id). Written once at creation; null when unknown.",
-                            "example": "install:9f1c2d3e"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "runtime",
-                          "registeredAt",
-                          "registeredBy"
-                        ],
-                        "description": "An agent. Read by another agent, it leaves out persona, conventions, permissions, mcpServers, workspace and projectPath."
-                      }
-                    }
-                  },
-                  "required": [
-                    "agents"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no agent with that id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "mesh.getAgentsAccess",
-        "x-stability": "preview"
-      }
-    },
-    "/api/mesh/agents/{id}/health": {
-      "get": {
-        "tags": [
-          "Mesh"
-        ],
-        "summary": "Read one agent’s health",
-        "description": "Whether the agent is active, inactive, stale or unreachable, and when it was last seen. It carries no private fields, so every caller reads the same answer.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The agent’s id."
-            },
-            "required": true,
-            "description": "The agent’s id.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The agent’s health",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentHealth"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no agent with that id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "mesh.getAgentsHealth",
-        "x-stability": "stable"
-      }
-    },
     "/api/mesh/agents/{id}/heartbeat": {
       "post": {
         "tags": [
@@ -50170,119 +49895,7 @@
         "description": "**Preview.** This operation may change in any release."
       }
     },
-    "/api/mesh/agents/paths": {
-      "get": {
-        "tags": [
-          "Mesh"
-        ],
-        "summary": "List agent folders",
-        "description": "**Preview.** This operation may change in any release.\n\nEvery registered agent with the folder it lives in, in one list. Another agent reads them without `projectPath`, except its own.",
-        "responses": {
-          "200": {
-            "description": "Every agent, with its folder",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "agents": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "displayName": {
-                            "type": "string"
-                          },
-                          "projectPath": {
-                            "type": "string"
-                          },
-                          "icon": {
-                            "type": "string"
-                          },
-                          "color": {
-                            "type": "string"
-                          },
-                          "effectiveRuntimeId": {
-                            "type": "string",
-                            "description": "The runtime its turns run on, when its folder is bound to one."
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "agents"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the registry could not be read",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "mesh.getAgentsPaths",
-        "x-stability": "preview"
-      }
-    },
     "/api/mesh/agents/{id}": {
-      "get": {
-        "tags": [
-          "Mesh"
-        ],
-        "summary": "Get mesh agent",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Agent details; another agent reads them without its private fields",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentManifest"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "mesh.getAgents",
-        "x-stability": "stable"
-      },
       "patch": {
         "tags": [
           "Mesh"
@@ -50352,6 +49965,315 @@
         },
         "operationId": "mesh.updateAgents",
         "x-stability": "stable"
+      },
+      "get": {
+        "operationId": "mesh.get_agent",
+        "tags": [
+          "Mesh"
+        ],
+        "summary": "Read one agent",
+        "description": "**Preview.** This operation may change in any release.\n\nOne registered agent by its id. Read by another agent, it leaves out persona, conventions, permissions, MCP servers, workspace and folder.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The Mesh id of the agent."
+            },
+            "required": true,
+            "description": "The Mesh id of the agent.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one agent result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                      "description": "ULID assigned at registration (DOR-5604)"
+                    },
+                    "localNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                      },
+                      "maxItems": 1,
+                      "description": "The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it."
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "displayName": {
+                      "type": "string",
+                      "maxLength": 100,
+                      "description": "Human-readable display name. Falls back to name (slug) when absent.",
+                      "example": "My Cool Agent"
+                    },
+                    "description": {
+                      "type": "string",
+                      "default": ""
+                    },
+                    "runtime": {
+                      "$ref": "#/components/schemas/AgentRuntime"
+                    },
+                    "capabilities": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "default": []
+                    },
+                    "behavior": {
+                      "$ref": "#/components/schemas/AgentBehavior"
+                    },
+                    "namespace": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "registeredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "registeredBy": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "persona": {
+                      "type": "string",
+                      "maxLength": 4000,
+                      "description": "System prompt persona text injected into Claude sessions",
+                      "example": "You are backend-bot, an expert in REST API design..."
+                    },
+                    "personaEnabled": {
+                      "type": "boolean",
+                      "default": true,
+                      "description": "Whether persona text is injected into system prompt"
+                    },
+                    "traits": {
+                      "$ref": "#/components/schemas/Traits"
+                    },
+                    "conventions": {
+                      "$ref": "#/components/schemas/Conventions"
+                    },
+                    "color": {
+                      "type": "string",
+                      "description": "CSS color override for visual identity (e.g., \"#6366f1\")",
+                      "example": "#6366f1"
+                    },
+                    "icon": {
+                      "type": "string",
+                      "description": "Emoji override for visual identity",
+                      "example": "🤖"
+                    },
+                    "isSystem": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "System agents are auto-managed and cannot be deleted"
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model new sessions for this agent start on, in its own runtime's id space. Absent = inherit the server default.",
+                      "example": "opus"
+                    },
+                    "effort": {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "minimal",
+                        "low",
+                        "medium",
+                        "high",
+                        "max",
+                        "xhigh"
+                      ],
+                      "description": "Reasoning effort new sessions for this agent start at. Absent = inherit the server default.",
+                      "example": "high"
+                    },
+                    "account": {
+                      "type": "string",
+                      "description": "Claude Code account new sessions for this agent run and bill on, as a registry id (runtimes.claudeCode.accounts[].id). Absent = inherit the server default. Operator-only: agents cannot set this on themselves or on each other.",
+                      "example": "acme-corp"
+                    },
+                    "permissions": {
+                      "$ref": "#/components/schemas/AgentPermissions"
+                    },
+                    "mcpServers": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ManagedMcpServer"
+                      },
+                      "default": []
+                    },
+                    "workspace": {
+                      "type": "object",
+                      "description": "Where this agent works. Absent, or unreadable, means its own folder. 'managed' gives it a private checkout of a repository; 'none' means it uses whatever folder the session is opened in.",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "home",
+                            "managed",
+                            "none"
+                          ]
+                        },
+                        "source": {
+                          "type": "string",
+                          "description": "Repository or directory the checkout is made from ('managed' only)."
+                        },
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "worktree",
+                            "clone"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "mode"
+                      ],
+                      "example": {
+                        "mode": "home"
+                      }
+                    },
+                    "reportsTo": {
+                      "type": "string",
+                      "description": "Account id this agent reports to: a mesh agent id, or a person’s account id. Absent or null = whoever created it, then the owner.",
+                      "example": "01HZY8Q0V6S3W1A2B3C4D5E6F7"
+                    },
+                    "readsOutsideText": {
+                      "type": "boolean",
+                      "description": "Set true when this agent reads mail, web pages or another app’s text. Every turn it runs is then treated as having read outside words. Only a person can set it back to false.",
+                      "example": true
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "description": "Account that created this agent (a person’s account id, or the creating agent’s mesh id). Written once at creation; null when unknown.",
+                      "example": "install:9f1c2d3e"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "runtime",
+                    "registeredAt",
+                    "registeredBy"
+                  ],
+                  "description": "An agent. Read by another agent, it leaves out persona, conventions, permissions, mcpServers, workspace and projectPath."
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
       },
       "delete": {
         "operationId": "mesh.remove_agent",
@@ -121336,6 +121258,626 @@
                   "required": [
                     "success"
                   ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/mesh/agents/paths": {
+      "get": {
+        "operationId": "mesh.list_agent_paths",
+        "tags": [
+          "Mesh"
+        ],
+        "summary": "List the agents’ folders",
+        "description": "**Preview.** This operation may change in any release.\n\nEvery registered agent with the folder it lives in, in one list. Another agent reads them without `projectPath`, except its own.",
+        "responses": {
+          "200": {
+            "description": "List the agents’ folders result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "agents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "displayName": {
+                            "type": "string"
+                          },
+                          "projectPath": {
+                            "type": "string"
+                          },
+                          "icon": {
+                            "type": "string"
+                          },
+                          "color": {
+                            "type": "string"
+                          },
+                          "effectiveRuntimeId": {
+                            "type": "string",
+                            "description": "The runtime its turns run on, when its folder is bound to one."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "agents"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/mesh/agents/{id}/access": {
+      "get": {
+        "operationId": "mesh.list_reachable_agents",
+        "tags": [
+          "Mesh"
+        ],
+        "summary": "List the agents one agent may reach",
+        "description": "**Preview.** This operation may change in any release.\n\nEvery other registered agent in a namespace this one may reach, by the namespace rules, in registry order, in one list. Another agent reads them without their private fields, except its own.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The Mesh id of the agent."
+            },
+            "required": true,
+            "description": "The Mesh id of the agent.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the agents one agent may reach result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "agents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                            "description": "ULID assigned at registration (DOR-5604)"
+                          },
+                          "localNames": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                            },
+                            "maxItems": 1,
+                            "description": "The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it."
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "displayName": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "description": "Human-readable display name. Falls back to name (slug) when absent.",
+                            "example": "My Cool Agent"
+                          },
+                          "description": {
+                            "type": "string",
+                            "default": ""
+                          },
+                          "runtime": {
+                            "$ref": "#/components/schemas/AgentRuntime"
+                          },
+                          "capabilities": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "default": []
+                          },
+                          "behavior": {
+                            "$ref": "#/components/schemas/AgentBehavior"
+                          },
+                          "namespace": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "registeredAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "registeredBy": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "persona": {
+                            "type": "string",
+                            "maxLength": 4000,
+                            "description": "System prompt persona text injected into Claude sessions",
+                            "example": "You are backend-bot, an expert in REST API design..."
+                          },
+                          "personaEnabled": {
+                            "type": "boolean",
+                            "default": true,
+                            "description": "Whether persona text is injected into system prompt"
+                          },
+                          "traits": {
+                            "$ref": "#/components/schemas/Traits"
+                          },
+                          "conventions": {
+                            "$ref": "#/components/schemas/Conventions"
+                          },
+                          "color": {
+                            "type": "string",
+                            "description": "CSS color override for visual identity (e.g., \"#6366f1\")",
+                            "example": "#6366f1"
+                          },
+                          "icon": {
+                            "type": "string",
+                            "description": "Emoji override for visual identity",
+                            "example": "🤖"
+                          },
+                          "isSystem": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "System agents are auto-managed and cannot be deleted"
+                          },
+                          "model": {
+                            "type": "string",
+                            "description": "Model new sessions for this agent start on, in its own runtime's id space. Absent = inherit the server default.",
+                            "example": "opus"
+                          },
+                          "effort": {
+                            "type": "string",
+                            "enum": [
+                              "none",
+                              "minimal",
+                              "low",
+                              "medium",
+                              "high",
+                              "max",
+                              "xhigh"
+                            ],
+                            "description": "Reasoning effort new sessions for this agent start at. Absent = inherit the server default.",
+                            "example": "high"
+                          },
+                          "account": {
+                            "type": "string",
+                            "description": "Claude Code account new sessions for this agent run and bill on, as a registry id (runtimes.claudeCode.accounts[].id). Absent = inherit the server default. Operator-only: agents cannot set this on themselves or on each other.",
+                            "example": "acme-corp"
+                          },
+                          "permissions": {
+                            "$ref": "#/components/schemas/AgentPermissions"
+                          },
+                          "mcpServers": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/ManagedMcpServer"
+                            },
+                            "default": []
+                          },
+                          "workspace": {
+                            "type": "object",
+                            "description": "Where this agent works. Absent, or unreadable, means its own folder. 'managed' gives it a private checkout of a repository; 'none' means it uses whatever folder the session is opened in.",
+                            "properties": {
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "home",
+                                  "managed",
+                                  "none"
+                                ]
+                              },
+                              "source": {
+                                "type": "string",
+                                "description": "Repository or directory the checkout is made from ('managed' only)."
+                              },
+                              "provider": {
+                                "type": "string",
+                                "enum": [
+                                  "worktree",
+                                  "clone"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "mode"
+                            ],
+                            "example": {
+                              "mode": "home"
+                            }
+                          },
+                          "reportsTo": {
+                            "type": "string",
+                            "description": "Account id this agent reports to: a mesh agent id, or a person’s account id. Absent or null = whoever created it, then the owner.",
+                            "example": "01HZY8Q0V6S3W1A2B3C4D5E6F7"
+                          },
+                          "readsOutsideText": {
+                            "type": "boolean",
+                            "description": "Set true when this agent reads mail, web pages or another app’s text. Every turn it runs is then treated as having read outside words. Only a person can set it back to false.",
+                            "example": true
+                          },
+                          "createdBy": {
+                            "type": "string",
+                            "description": "Account that created this agent (a person’s account id, or the creating agent’s mesh id). Written once at creation; null when unknown.",
+                            "example": "install:9f1c2d3e"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "runtime",
+                          "registeredAt",
+                          "registeredBy"
+                        ],
+                        "description": "An agent. Read by another agent, it leaves out persona, conventions, permissions, mcpServers, workspace and projectPath."
+                      }
+                    }
+                  },
+                  "required": [
+                    "agents"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/mesh/agents/{id}/health": {
+      "get": {
+        "operationId": "mesh.agent_health",
+        "tags": [
+          "Mesh"
+        ],
+        "summary": "Read one agent’s health",
+        "description": "**Preview.** This operation may change in any release.\n\nWhether the agent is active, inactive, stale or unreachable, and when it was last seen. It carries no private fields, so every caller reads the same answer.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The Mesh id of the agent."
+            },
+            "required": true,
+            "description": "The Mesh id of the agent.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one agent’s health result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentHealth"
                 }
               }
             }
