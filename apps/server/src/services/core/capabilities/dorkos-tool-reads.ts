@@ -30,6 +30,7 @@ import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
 import { PAGE_READS } from './declarations/page-reads.js';
+import { PERSON_TOOL_READS } from './declarations/person-tool-reads.js';
 import { anySecuritySummary } from './declarations/security-summary-reads.js';
 
 /**
@@ -314,6 +315,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The owner's connector doors: agents are refused every one (`declarations/connector-door-reads.ts`).
   ...CONNECTOR_OWNER_DOOR_READS,
   ...PAGE_READS,
+  ...PERSON_TOOL_READS,
   // The person's extension doors (DOR-4978): agents are refused; extension records only.
   'extensions.dismiss_approval': 'local',
   'extensions.remove': 'local',
@@ -570,18 +572,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workspaces.read_ports': 'local',
   // The default agent (DOR-4978): the name the caller sent.
   'config.set_default_agent': 'local',
-  // The file browser (DOR-4978): a file's text can come from anywhere.
-  'files.read_text': 'outside',
   // A project's agent-file status (DOR-4978): file, skill and package names from its folder.
   'harness.status': 'outside',
-  'files.save': 'local',
-  'files.create': 'local',
-  'files.delete': 'local',
-  'files.rename': 'local',
-  'files.reveal': 'local',
-  // The file lists (DOR-4978): names are labels, as folder names are.
-  'files.list': 'local',
-  'files.list_tree': 'local',
   'templates.list': 'local',
   // The installed Shapes on `/api/shapes` (DOR-4978): names and flags of what the team installed.
   'shapes.list': 'local',

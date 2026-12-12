@@ -1,9 +1,9 @@
 /**
  * Reading a Claude Code `.mcp.json` at a workspace root, in two shapes the rest
  * of the server needs: a light `{ name, type }` summary for the discovered
- * roster (`routes/mcp-config.ts`), and a full connection resolver that maps one
- * named entry to the neutral {@link McpServerTransport} for the managed-store
- * import (`mcp.import`, DOR-894).
+ * roster (`mcp.config`), and a full connection resolver that maps one named
+ * entry to the neutral {@link McpServerTransport} for the managed-store import
+ * (`mcp.import`, DOR-894).
  *
  * The file is a Claude-specific artifact — its per-server entry is either a
  * stdio command (`command`/`args`/`env`, no `type` or `type: "stdio"`) or a

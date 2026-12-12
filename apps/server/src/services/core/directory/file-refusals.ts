@@ -26,8 +26,11 @@ export const FILE_SENTENCES = {
   rootReplaced: 'The chat’s top folder can’t be replaced.',
   rootDeleted: 'The chat’s top folder can’t be deleted.',
   rootMoved: 'The chat’s top folder can’t be moved.',
+  rootCopied: 'The chat’s top folder can’t be copied or replaced.',
   gone: 'That isn’t there anymore.',
   goneToMove: 'The item to move isn’t there anymore.',
+  goneToCopy: 'The item to copy isn’t there anymore.',
+  copyIntoItself: 'A folder can’t be copied into itself.',
   changedSinceOpened: 'This file changed since you opened it.',
   replacedWhileSaving: 'This file was replaced while saving. Reload it, then save again.',
   saveIdConflict: 'This save doesn’t match the one recorded under its id.',
@@ -42,6 +45,7 @@ export const FILE_SENTENCES = {
   moveFailed: 'Couldn’t move that. Try again.',
   saveFailed: 'Couldn’t save that file. Try again.',
   revealFailed: 'Couldn’t open the file manager.',
+  copyFailed: 'Couldn’t copy that. Try again.',
   // The two lists (`file-list-capabilities.ts`).
   fileNotFolder: 'That path is a file, not a folder.',
   folderMissing: 'That folder doesn’t exist.',
@@ -70,7 +74,7 @@ const S = FILE_SENTENCES;
 /** The file doors' tool codes, each with the hand route's problem code and sentence. */
 export const FILE_TOOL_REFUSALS: Readonly<Record<string, FileToolRefusal>> = {
   FILE_MISSING: { code: 'not_found', detail: S.fileMissing },
-  FILE_GONE: { code: 'not_found', detail: S.gone, alsoSays: [S.goneToMove] },
+  FILE_GONE: { code: 'not_found', detail: S.gone, alsoSays: [S.goneToMove, S.goneToCopy] },
   FILE_PATH_IS_FOLDER: { code: 'not_a_file', detail: S.folderNotFile },
   FILE_PATH_IS_FILE: { code: 'not_a_folder', detail: S.fileNotFolder },
   FILE_FOLDER_MISSING: { code: 'not_found', detail: S.folderMissing },
@@ -83,8 +87,9 @@ export const FILE_TOOL_REFUSALS: Readonly<Record<string, FileToolRefusal>> = {
   FILE_WORKING_FOLDER_ROOT: {
     code: 'working_folder_root',
     detail: S.rootReplaced,
-    alsoSays: [S.rootDeleted, S.rootMoved],
+    alsoSays: [S.rootDeleted, S.rootMoved, S.rootCopied],
   },
+  FILE_COPY_INTO_ITSELF: { code: 'copy_into_self', detail: S.copyIntoItself },
   // The editor reconciles from the file as it is now, so the refusal carries it.
   FILE_CHANGED_SINCE_OPENED: {
     code: 'precondition_failed',
@@ -117,6 +122,7 @@ export const FILE_TOOL_REFUSALS: Readonly<Record<string, FileToolRefusal>> = {
       S.moveFailed,
       S.saveFailed,
       S.revealFailed,
+      S.copyFailed,
     ],
   },
 };
