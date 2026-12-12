@@ -15,6 +15,7 @@ import { RoomError } from '../../room-errors.js';
 import type { RoomService } from '../../room-service.js';
 import { agentLookupFor, createRoomHarness, viewerOf } from '../../__tests__/room-test-harness.js';
 import { roomAuthorFacts, roomWorkSpace } from '../room-author-facts.js';
+import type { RoomAuthority } from '../room-authority.js';
 
 const agents = agentLookupFor({
   '/agents/ana': { name: 'ana', displayName: 'Ana', responseMode: 'always' },
@@ -106,6 +107,20 @@ describe("the owner's agent keeps exactly today's room powers", () => {
         )
       ),
     ]).toEqual(['allow', 'allow', 'allow', 'allow']);
+  });
+});
+
+describe('one caller per check', () => {
+  it('refuses to run a check handed a viewer for one author and a record for another', () => {
+    // Purpose: fails if a two-argument check could judge one author's kind by another's powers.
+    const { service, authors, viewer: owner } = createRoomHarness({ agents });
+    const ana = authors.resolveAgent('/agents/ana', 'Ana');
+    const authority = (service as unknown as { parts: { authority: RoomAuthority } }).parts
+      .authority;
+    expect(() => authority.requireRosterWriteAllowed(owner, ana, 'who is in a room')).toThrow(
+      /is not author/
+    );
+    expect(() => authority.requireSeedingAllowed(owner, ana, [ana])).toThrow(/is not author/);
   });
 });
 

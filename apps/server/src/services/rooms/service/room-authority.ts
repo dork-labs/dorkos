@@ -56,6 +56,20 @@ import { RoomError } from '../room-errors.js';
 import type { RoomCore } from './room-core.js';
 import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 
+/**
+ * Refuse a check handed a viewer for one author and an author record for another: the viewer
+ * decides what the caller may do, the record its kind, and the two must be one caller.
+ *
+ * @param viewer - The caller's viewer.
+ * @param author - The caller's author record.
+ * @throws {Error} When they name different authors (a programming error, never a refusal).
+ */
+function requireSameAuthor(viewer: RoomViewer, author: AuthorRecord): void {
+  if (viewer.authorId !== author.id) {
+    throw new Error(`room authority: viewer ${viewer.authorId} is not author ${author.id}`);
+  }
+}
+
 /** The caller checks a room's write paths are gated on. */
 export class RoomAuthority {
   /**
@@ -252,6 +266,7 @@ export class RoomAuthority {
     creator: AuthorRecord,
     seeded: readonly AuthorRecord[]
   ): void {
+    requireSameAuthor(viewer, creator);
     if (viewer.may('rooms.seat_agents')) return;
     const conscripted = seeded.find(
       (author) => author.id !== creator.id && author.kind === 'agent'
@@ -330,6 +345,7 @@ export class RoomAuthority {
    * @param what - What they are changing, for the refusal's own words.
    */
   requireRosterWriteAllowed(viewer: RoomViewer, caller: AuthorRecord, what: string): void {
+    requireSameAuthor(viewer, caller);
     if (viewer.may('rooms.write_roster')) return;
     if (caller.kind === 'agent') return;
     throw new RoomError('OPERATOR_ONLY', `Only you can change ${what}`);
