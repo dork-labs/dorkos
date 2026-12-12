@@ -28,8 +28,17 @@ import {
   dispatchSessionMessage,
   type DispatchSessionMessageOpts,
 } from '../../session/launch/launch-session.js';
-import { createComputerTurnPort } from '../../session/turn-port/computer-turn-port.js';
-import { getRunRecord, installRunRecord, uninstallRunRecord, type RunRecord } from '../index.js';
+import {
+  createComputerTurnPort,
+  type ComputerTurnPortDeps,
+} from '../../session/turn-port/computer-turn-port.js';
+import {
+  getRunRecord,
+  installRunRecord,
+  uninstallRunRecord,
+  type RunRecord,
+  type RunRecordOptions,
+} from '../index.js';
 import { RUN_LEASE_MS } from '../run-store.js';
 import { EFFECT_LEASE_MS } from '../effects/worker.js';
 
@@ -81,8 +90,17 @@ export interface WakeHarness {
  *
  * @param opts.db - The database, when the test owns one (an approval's store on it too).
  * @param opts.epoch - The first boot's epoch.
+ * @param opts.launchOrigin - The chat's recorded launch origin (a watcher's wake reads it).
+ * @param opts.computer - More for the computer face, such as the registry it reads.
+ * @param opts.record - More for each boot's run record, such as the handlers' reads.
  */
-export function wakeHarness(opts: { db?: Db; epoch: string }): WakeHarness {
+export function wakeHarness(opts: {
+  db?: Db;
+  epoch: string;
+  launchOrigin?: string;
+  computer?: Partial<ComputerTurnPortDeps>;
+  record?: Partial<RunRecordOptions>;
+}): WakeHarness {
   const db = opts.db ?? createTestDb();
   const home = '/demo/agents/waker';
   const sessionId = crypto.randomUUID();
@@ -104,6 +122,7 @@ export function wakeHarness(opts: { db?: Db; epoch: string }): WakeHarness {
       sessionId,
       runtime: runtime.type,
       agentPath: home,
+      ...(opts.launchOrigin ? { launchOrigin: opts.launchOrigin } : {}),
       createdAt: new Date().toISOString(),
     })
     .onConflictDoNothing()
@@ -117,8 +136,9 @@ export function wakeHarness(opts: { db?: Db; epoch: string }): WakeHarness {
       meshCore: () => undefined,
       roomSessionPlace: () => undefined,
       dispatch: launchPath,
+      ...opts.computer,
     });
-    installRunRecord(db, { epoch, now: () => clock, computer: () => computer });
+    installRunRecord(db, { ...opts.record, epoch, now: () => clock, computer: () => computer });
     return getRunRecord()!;
   };
   boot(opts.epoch);

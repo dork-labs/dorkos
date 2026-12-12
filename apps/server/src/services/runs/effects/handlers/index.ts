@@ -14,7 +14,8 @@ import { roomOutboxHandlers } from './room-outboxes.js';
  * What the handlers need from the rest of the server, handed in at startup.
  * `wake_chat` and `start_turn` are built beside the record, which they also need.
  */
-export type EffectHandlerDeps = NotifyPersonDeps & Pick<WakeChatDeps, 'chatExists'>;
+export type EffectHandlerDeps = NotifyPersonDeps &
+  Pick<WakeChatDeps, 'chatExists' | 'roomForSession'>;
 
 /**
  * Every handler the worker runs.

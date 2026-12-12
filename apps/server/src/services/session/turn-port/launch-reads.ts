@@ -5,12 +5,19 @@
  * are the resolver's own functions, called here so that a space-side file asks
  * the computer and never imports the resolver.
  *
+ * Beside them, the computer face's two refusals for a watcher's wake (spec
+ * `one-wake-and-watchers` §5.3, {@link watcherWakeRefusal}): whether the chat
+ * is bound here and its launch origin may be woken are this computer's facts,
+ * so the space side never reads them. Either refusal cancels the run with its
+ * reason; the wake store reads that off the run and ends the registration.
+ *
  * @module services/session/turn-port/launch-reads
  */
 import type { PermissionModeId } from '@dorkos/shared/types';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { levelOfMode } from '@dorkos/shared/permission-semantics';
 import type { AgentExecutionDefaults } from '@dorkos/shared/agent-execution-defaults';
+import { MESSAGEABLE_ORIGINS, type TurnStartRequest } from '@dorkos/shared/turn-port';
 import type {
   ComputerLaunchReads,
   FolderAnswer,
@@ -43,6 +50,8 @@ export type LaunchRegistry = Pick<
   | 'computerRuntimeForAgentPath'
   | 'getAllCapabilities'
   | 'getDefaultType'
+  | 'getSessionBindings'
+  | 'getSessionLaunchOrigin'
   | 'has'
   | 'resolveForSession'
   | 'resolveSessionRuntime'
@@ -240,4 +249,34 @@ export function launchReadsOf(
     folderMayHoldTurns: answerFolderMayHoldTurns,
     chatBusy: (chat) => answerChatBusy(chat, deps.registry),
   };
+}
+
+/** The registry reads the check uses: a chat's binding and its launch origin. */
+export type WatcherReachRegistry = Pick<
+  LaunchRegistry,
+  'getSessionBindings' | 'getSessionLaunchOrigin'
+>;
+
+/**
+ * Why this computer refuses a watcher's wake, or `undefined` when it takes it
+ * (and for every other origin): `chat_not_found` for a chat no runtime is bound
+ * to, `chat_not_reachable` for one whose launch origin is not in
+ * `MESSAGEABLE_ORIGINS` (the list a mini app's message meets). Without the
+ * registry nothing can be proven, so it refuses: a wake may never open a chat.
+ * Synchronous on purpose: the computer face awaits nothing between admission's
+ * cap check and the launch path's claim of a slot.
+ *
+ * @param request - The start the space face handed over.
+ * @param registry - This computer's runtimes, when startup handed them in.
+ */
+export function watcherWakeRefusal(
+  request: Pick<TurnStartRequest, 'origin' | 'sessionId'>,
+  registry: WatcherReachRegistry | undefined
+): 'chat_not_found' | 'chat_not_reachable' | undefined {
+  if (request.origin.kind !== 'watcher-wake') return undefined;
+  if (!registry) return 'chat_not_found';
+  const binding = registry.getSessionBindings([request.sessionId]).get(request.sessionId);
+  if (binding === undefined) return 'chat_not_found';
+  const origin = registry.getSessionLaunchOrigin(request.sessionId);
+  return origin !== null && MESSAGEABLE_ORIGINS.has(origin) ? undefined : 'chat_not_reachable';
 }

@@ -99,7 +99,7 @@ import { protectedRuntimeMoved, protectedTurnOf } from './protected-start.js';
 import { markLaunchDead } from './protected-line.js';
 import { stopRunTurn } from './run-events.js';
 import { stopChatBackground } from './stop-background-work.js';
-import { launchReadsOf, type LaunchRegistry } from './launch-reads.js';
+import { launchReadsOf, watcherWakeRefusal, type LaunchRegistry } from './launch-reads.js';
 import type { ComputerTurnPort, HandOverResult } from './computer-face.js';
 import { turnPortClientId } from './client-id.js';
 import { launchRoomTurn, type RoomLaunchDeps } from './room-launch.js';
@@ -274,6 +274,8 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     // was accepted for, and a chat bound to another since is refused here.
     if (protectedRuntimeMoved(request, deps.boundRuntimeOf))
       return { answer: { refused: 'runtime_mismatch' } };
+    const unreachable = watcherWakeRefusal(request, deps.registry);
+    if (unreachable) return { answer: { refused: unreachable } };
     let agentPath: string | undefined;
     if (request.agentId !== undefined) {
       agentPath = deps.meshCore()?.getProjectPath(request.agentId);

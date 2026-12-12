@@ -1,0 +1,158 @@
+/**
+ * The `wake_chat` handler's work for a watcher (spec `one-wake-and-watchers`
+ * §5.3): make the run one fire asks for, in the chat its registration names,
+ * in the order the registration's fires were saved. It adds no second effect
+ * and no second handler: `handlers/wake-chat.ts` hands a watcher's payload
+ * here. Besides it, the reader of a fire's words (`wake-fire:<fireId>`) and
+ * the run watch that ends a registration whose wake the computer refused.
+ *
+ * @module services/runs/wakes/wake-delivery
+ */
+import { logger } from '../../../lib/logger.js';
+import type { RunStore, TurnRun } from '../run-store.js';
+import { TurnStartRefusedError, type SpaceTurnPort, type WordSource } from '../turn-port.js';
+import type { EffectAnswer, EffectContext } from '../effects/effect-handler.js';
+import type { TurnEffect } from '../effects/effect-types.js';
+import { WAKE_FIRE_SOURCE } from './wake-fire.js';
+import type { WakeStore } from './wake-store.js';
+
+/** How soon a fire held behind an earlier one of its registration looks again (§5.3 step 2). */
+export const WATCHER_ORDER_RETRY_MS = 1_000;
+
+/** The computer's refusals that mean the chat cannot be woken (§5.3). */
+const UNREACHABLE_CHAT = new Set(['chat_not_found', 'chat_not_reachable']);
+
+/** What a watcher's delivery needs. */
+export interface WatcherDeliveryDeps {
+  wakes: Pick<
+    WakeStore,
+    | 'get'
+    | 'fireById'
+    | 'earlierFireWaits'
+    | 'recordFireRun'
+    | 'dropFire'
+    | 'expireFire'
+    | 'endForUnreachableChat'
+  >;
+  runs: Pick<RunStore, 'findByStartKey' | 'transaction'>;
+  port: Pick<SpaceTurnPort, 'start'>;
+  /**
+   * The room a chat is bound to, if any: space data, read from the rooms
+   * domain, which startup hands in. Absent, no chat counts as a room's.
+   */
+  roomForSession?: (sessionId: string) => string | undefined;
+}
+
+/**
+ * Deliver one watcher fire (§5.3 steps 1 to 6). Every ending writes its rows
+ * and settles the effect in one transaction.
+ *
+ * @param deps - The wake store, the run record, the space face and the rooms read.
+ * @param effect - The `wake_chat` effect, leased to this worker.
+ * @param fireId - The fire its payload names.
+ * @param ctx - The clock and the in-transaction finish.
+ */
+export function deliverWatcherWake(
+  deps: WatcherDeliveryDeps,
+  effect: TurnEffect,
+  fireId: string,
+  ctx: EffectContext
+): EffectAnswer {
+  const fire = deps.wakes.fireById(fireId);
+  const registration = fire && deps.wakes.get(fire.registrationId);
+  if (!fire || !registration) return { kind: 'drop', reason: 'fire_gone' };
+  // A start that already made the run (a handler that ran twice) answers it: one run.
+  const made = deps.runs.findByStartKey(effect.key);
+  if (made || fire.runId !== null || fire.outcome !== null) {
+    deps.runs.transaction(() => {
+      if (made) deps.wakes.recordFireRun(fire.id, made.id);
+      ctx.markDone({ runId: made?.id ?? fire.runId, again: true });
+    });
+    return { kind: 'done' };
+  }
+  if (deps.wakes.earlierFireWaits(fire)) {
+    return { kind: 'wait', retryAt: ctx.now() + WATCHER_ORDER_RETRY_MS };
+  }
+  // The room part of the reach check is space data, so the space side reads it (§4.6).
+  if (deps.roomForSession?.(registration.sessionId) !== undefined) {
+    deps.runs.transaction(() => {
+      deps.wakes.dropFire(fire.id);
+      deps.wakes.endForUnreachableChat(registration.id);
+      ctx.markDone({ dropped: 'room_bound' });
+    });
+    return { kind: 'done' };
+  }
+  try {
+    deps.runs.transaction(() => {
+      const answer = deps.port.start({
+        origin: { kind: 'watcher-wake' },
+        sessionId: registration.sessionId,
+        content: fire.content,
+        sourceRef: `${WAKE_FIRE_SOURCE}:${fire.id}`,
+        startKey: effect.key,
+        // A mini app's send passes the owner tier on a Mac; the outside mark bounds it (§5.3).
+        tier: 'owner',
+        ...(registration.askedByAgentId ? { agentId: registration.askedByAgentId } : {}),
+      });
+      deps.wakes.recordFireRun(fire.id, answer.runId);
+      ctx.markDone({ runId: answer.runId });
+    });
+    return { kind: 'done' };
+  } catch (err) {
+    if (!(err instanceof TurnStartRefusedError)) throw err;
+    // Asking again cannot change the answer: dropped, never retried (§5.3 step 5).
+    deps.runs.transaction(() => {
+      deps.wakes.dropFire(fire.id);
+      ctx.markDone({ dropped: err.reason });
+    });
+    return { kind: 'done' };
+  }
+}
+
+/**
+ * The reader of a watcher wake's words: the fire's stored `content`, by its id.
+ *
+ * @param wakes - The wake store.
+ */
+export function wakeFireWords(wakes: Pick<WakeStore, 'fireById'>): WordSource {
+  return { read: (fireId) => wakes.fireById(fireId)?.content };
+}
+
+/**
+ * Hear a fire's run cancelled because the computer could not find its chat or
+ * may not wake it (`chat_not_found`, `chat_not_reachable`), and end the fire's
+ * registration `chat_gone` if it is still `active` (§5.3). Nobody is told; the
+ * space side learns it from its own run record.
+ *
+ * @param port - The space face.
+ * @param wakes - The wake store.
+ * @returns A function that stops listening.
+ */
+export function watchWakeRuns(
+  port: Pick<SpaceTurnPort, 'watch'>,
+  wakes: Pick<WakeStore, 'get' | 'fireById' | 'endForUnreachableChat'>
+): () => void {
+  return port.watch((run) => {
+    const fireId = unreachableFireOf(run);
+    if (fireId === undefined) return;
+    const fire = wakes.fireById(fireId);
+    // A watch carried to another chat since is not ended by its old chat's refusal.
+    if (!fire || wakes.get(fire.registrationId)?.sessionId !== run.sessionId) return;
+    try {
+      wakes.endForUnreachableChat(fire.registrationId);
+    } catch (err) {
+      logger.error('[wakes] could not end a watch whose chat cannot be woken', {
+        runId: run.id,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  });
+}
+
+/** The fire of a watcher's run the computer refused for its chat, or `undefined`. */
+function unreachableFireOf(run: TurnRun): string | undefined {
+  if (run.status !== 'cancelled' || run.origin?.kind !== 'watcher-wake') return undefined;
+  if (!UNREACHABLE_CHAT.has(run.endingDetail.cancelledBecause ?? '')) return undefined;
+  const prefix = `${WAKE_FIRE_SOURCE}:`;
+  return run.sourceRef?.startsWith(prefix) ? run.sourceRef.slice(prefix.length) : undefined;
+}
