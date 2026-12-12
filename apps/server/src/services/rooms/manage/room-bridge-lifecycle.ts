@@ -110,7 +110,7 @@ export class RoomBridgeLifecycle {
    */
   archiveBridgedRoom(roomId: string, viewer: RoomViewer, opts: { reason?: string } = {}): void {
     const room = this.visibility.requireVisibleRoom(roomId, viewer);
-    this.authority.requireOperator(viewer.authorId, 'whether a chat is connected');
+    this.authority.requireOperator(viewer, 'whether a chat is connected');
     const bridge = this.bridges.findBridgeByRoom(roomId);
     if (!bridge) {
       throw new RoomError('NOT_A_BRIDGED_ROOM', 'This room is not bridged to an external chat');
