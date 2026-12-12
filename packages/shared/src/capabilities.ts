@@ -23,6 +23,7 @@ import type {
   HttpCallerBar,
   PersonBarCopy,
 } from './capability-caller-bars.js';
+import type { HttpExperiment } from './capability-experiments.js';
 
 /**
  * The ordered permission tiers a capability can declare, widest-blast-radius
@@ -207,6 +208,7 @@ export const PERSON_ONLY_AGENT_HINTS = [
 export type PersonOnlyAgentHint = (typeof PERSON_ONLY_AGENT_HINTS)[number];
 
 export * from './capability-caller-bars.js';
+export * from './capability-experiments.js';
 
 /**
  * A check the mount runs before anything else on a path, before any bar
@@ -230,9 +232,6 @@ export type HttpPrecheck = 'connector-store' | 'hosted-spaces' | 'hub-account-li
  * The request is the capability's input, gathered from three places: the
  * path's `{name}` segments (see {@link HttpSurface.params}), the query string
  * (see {@link HttpSurface.query}) and, for `post`/`put`/`patch`, the JSON body.
- *
- * Still to come, each in its own change: the error codes a route may answer
- * and its page shape. Each joins this interface as a field of its own.
  */
 export interface HttpSurface {
   /** HTTP method for the route. */
@@ -313,11 +312,12 @@ export interface HttpSurface {
   /** A check that answers first, before any bar. See {@link HttpPrecheck}. */
   precheck?: HttpPrecheck;
   /**
-   * Every answer on this path, refusals included, carries `Cache-Control:
-   * no-store`: for an answer about a person's own devices or sign-ins, which
-   * no browser or proxy should keep.
+   * Every answer on this path, refusals included, carries `Cache-Control: no-store`: for an
+   * answer about a person's own devices or sign-ins, which no browser or proxy should keep.
    */
   noStore?: true;
+  /** An experiment (`docs.enabled`): while it is off, both doors answer the `/api` 404 first. */
+  experiment?: HttpExperiment;
 }
 
 /**

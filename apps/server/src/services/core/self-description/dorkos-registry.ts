@@ -2,21 +2,19 @@
  * The single composition root for DorkOS's Capability Registry (spec
  * `capability-registry`, task 2.3).
  *
- * {@link composeDorkOsCapabilityRegistry} folds the migrated domains — operator,
- * marketplace, and the self-description domain — into ONE immutable registry.
- * Composing them together (rather than one registry per surface) is what restores
- * cross-domain duplicate detection: a tool name or capability id claimed by two
- * different domains throws at boot. It then back-writes the composed registry onto
- * the shared dependency bag so `capabilities.list` can serialize the registry it
- * belongs to (the late-binding self-reference; see `capabilities-domain.ts`).
+ * {@link composeDorkOsCapabilityRegistry} folds the migrated domains — operator, marketplace,
+ * and the self-description domain — into ONE immutable registry. Composing them together
+ * (rather than one registry per surface) is what restores cross-domain duplicate detection:
+ * a tool name or capability id claimed by two different domains throws at boot. It then
+ * back-writes the composed registry onto the shared dependency bag so `capabilities.list`
+ * can serialize the registry it belongs to (the late-binding self-reference; see `capabilities-domain.ts`).
  *
  * A domain is included only when its service handles are present in `deps`:
  * `operatorDeps` gates the operator domain, `marketplaceDeps` the marketplace
  * domain, `roomDeps` the rooms domain, `sessionCompactionDeps` the session
  * domain, `chatMessageDeps` the chat domain, `auditDeps` the audit domain, `agentPauseDeps` the agent pause domain, `linkDeps` the link domain, `localBrowserDeps` the local browser domain, and the memory, `ui` and self-description
- * domains are always present. Every included
- * domain's `assertDeps` runs inside `composeRegistry`, so a domain admitted
- * without its deps fails fast at boot.
+ * domains are always present. Every included domain's `assertDeps` runs inside
+ * `composeRegistry`, so a domain admitted without its deps fails fast at boot.
  *
  * @module services/core/self-description/dorkos-registry
  */
@@ -135,6 +133,7 @@ import { approvalsDomain } from '../approvals/approval-withdraw-capability.js';
 import { linkDomain } from '../links/link-capabilities.js';
 import { createLocalBrowserDomain } from '../../session/local-browser/capabilities.js';
 import { directoryDomain } from '../directory/directory-capabilities.js';
+import { documentsDomain } from '../../docs/doors/doc-link-capabilities.js';
 import { diffDomain } from '../../diff/diff-capabilities.js';
 import { workspacesDomain } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
@@ -399,10 +398,10 @@ export function composeDorkOsCapabilityRegistry(
   // account's reads and doors, on every server as the hand routes were (DOR-4978).
   domains.push(turnControlDomain, chatWindowDomain, cloudReadDomain, cloudAccountDomain);
   if (deps.continueOptionsDeps) domains.push(continueOptionsDomain);
-  // Unconditional too: the folder picker, the diff review, the workspace reads and the file
-  // browser read what every server has, so their paths answer wherever the hand routes did
+  // Unconditional too: the folder picker, the diff review, the workspace reads, the file browser
+  // and the docs read what every server has, so their paths answer wherever the hand routes did
   // (DOR-4978); the file save says so itself until boot hands it the writer.
-  domains.push(directoryDomain, diffDomain, workspacesDomain, filesDomain);
+  domains.push(directoryDomain, diffDomain, workspacesDomain, filesDomain, documentsDomain);
   // The crash-report intake, the dev-server port check, closing a terminal and the default
   // agent, each where its hand route answered (DOR-4978); the template list reads the data
   // directory the template routes write.
@@ -550,6 +549,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     diffDomain,
     workspacesDomain,
     filesDomain,
+    documentsDomain,
     defaultAgentDomain,
     templatesDomain,
     harnessStatusDomain,

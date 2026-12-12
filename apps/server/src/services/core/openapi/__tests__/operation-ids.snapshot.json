@@ -202,7 +202,7 @@
   "GET /api/direct-chats/by-session/{sessionId}": "directChats.getBySession",
   "GET /api/directory": "directory.browse",
   "GET /api/directory/default": "directory.default",
-  "GET /api/documents/index": "documents.getIndex",
+  "GET /api/documents/index": "documents.list_docs",
   "GET /api/documents/lookup": "documents.find_doc",
   "GET /api/events": "events.get",
   "GET /api/extension-decisions": "extensionDecisions.get",

@@ -37,6 +37,8 @@
   "diff.revert POST /api/diff/revert (act)",
   "directory.browse GET /api/directory (observe)",
   "directory.default GET /api/directory/default (observe)",
+  "documents.find_doc GET /api/documents/lookup (observe)",
+  "documents.list_docs GET /api/documents/index (observe)",
   "errors.report POST /api/errors (act)",
   "extensions.follow_folder POST /api/extensions/cwd-changed (act)",
   "extensions.list GET /api/extensions (observe)",

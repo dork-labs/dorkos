@@ -261,7 +261,7 @@ export const OPERATION_ROUTES = {
   "directory.default": { method: "GET", path: "/directory/default" },
   "discovery.create_scan": { method: "POST", path: "/discovery/scans" },
   "documents.find_doc": { method: "GET", path: "/documents/lookup" },
-  "documents.getIndex": { method: "GET", path: "/documents/index" },
+  "documents.list_docs": { method: "GET", path: "/documents/index" },
   "errors.report": { method: "POST", path: "/errors" },
   "events.get": { method: "GET", path: "/events" },
   "extensionDecisions.createAction": { method: "POST", path: "/extension-decisions/{id}/action" },

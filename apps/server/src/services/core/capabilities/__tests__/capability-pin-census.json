@@ -110,6 +110,8 @@
   "directory.browse tier=observe area=- audience=- mcp=-",
   "directory.create tier=act area=- audience=person mcp=-",
   "directory.default tier=observe area=- audience=- mcp=-",
+  "documents.find_doc tier=observe area=- audience=- mcp=-",
+  "documents.list_docs tier=observe area=- audience=- mcp=-",
   "errors.report tier=act area=- audience=- mcp=-",
   "extensions.create_extension tier=act area=packages audience=- mcp=in-session,external",
   "extensions.dismiss_approval tier=act area=- audience=person mcp=-",

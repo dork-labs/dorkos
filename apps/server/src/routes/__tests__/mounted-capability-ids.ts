@@ -311,6 +311,8 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'files.rename',
   'files.copy',
   'files.reveal',
+  'documents.list_docs',
+  'documents.find_doc',
   'config.set_default_agent',
   'templates.list',
   'templates.create',

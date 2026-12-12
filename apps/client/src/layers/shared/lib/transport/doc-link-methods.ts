@@ -11,14 +11,15 @@ import { createTransportApiClient } from './api-client';
 export function createDocLinkMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
-    getDocIndex(cwd: string): Promise<DocIndex> {
-      return api.call('documents.getIndex', { query: { cwd } });
+    // Capability reads: the generated result also names the approval answer, which a read never gives.
+    async getDocIndex(cwd: string): Promise<DocIndex> {
+      return (await api.call('documents.list_docs', { query: { cwd } })) as DocIndex;
     },
 
-    resolveDocLink(cwd: string, target: string, from: string | null): Promise<DocResolve> {
-      return api.call('documents.find_doc', {
+    async resolveDocLink(cwd: string, target: string, from: string | null): Promise<DocResolve> {
+      return (await api.call('documents.find_doc', {
         query: { cwd, target, ...(from ? { from } : {}) },
-      });
+      })) as DocResolve;
     },
   };
 }

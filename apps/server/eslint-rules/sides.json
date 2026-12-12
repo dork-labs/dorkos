@@ -38,6 +38,7 @@
       "conversations",
       "core-extensions",
       "decisions",
+      "docs/doors",
       "extensions",
       "extensions/http-capabilities",
       "heartbeats",
