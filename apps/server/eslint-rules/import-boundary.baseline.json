@@ -402,7 +402,6 @@
     "runtimes -> core/codex-rollouts": 2,
     "runtimes -> core/keep-awake": 1,
     "runtimes -> core/load-gate": 8,
-    "runtimes -> core/operator": 1,
     "runtimes -> core/protected-paths": 14,
     "runtimes -> core/room-conventions": 1,
     "runtimes -> core/room-turn-ref": 1,

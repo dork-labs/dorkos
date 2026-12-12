@@ -27,7 +27,8 @@ export function writeMark(
 ): boolean {
   const { raised, kind } = record;
   if (raised.mark === 'alias_level') {
-    portOf(ports, 'carryLevel', kind)(raised.fromChatId, raised.toChatId);
+    const source = { local: ctx.local === true };
+    portOf(ports, 'carryLevel', kind)(raised.fromChatId, raised.toChatId, source);
     return true;
   }
   if (raised.mark === 'teammate_meter') {
@@ -56,16 +57,22 @@ export function writeMark(
 }
 
 /**
- * A room chat's failed turn, kept for one recovery.
+ * A room chat's failed turn, kept for one recovery. Its account folder is a
+ * folder on the computer that reported it, so only this Mac's own record is
+ * kept: the home never looks a computer's folder up on its own disk (S-E).
+ * One from another computer keeps nothing, so a restart refuses its recovery.
  *
  * @param record - The checked record.
  * @param ports - The registered ports.
- * @returns Always `true`.
+ * @param ctx - Whether the record came from this Mac's own sink.
+ * @returns Whether it was kept.
  */
 export function writeSeatFailed(
   record: ComputerRecordOf<'seat_failed'>,
-  ports: RecordPorts
+  ports: RecordPorts,
+  ctx: RecordContext
 ): boolean {
+  if (ctx.local !== true) return false;
   const seatFailed = portOf(ports, 'seatFailed', record.kind);
   const agentPath = agentOfRecord(record, ports)?.path;
   const { chatId, dispatchId, entryId, root, inference, billing } = record;

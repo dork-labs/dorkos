@@ -14,7 +14,7 @@
  */
 import type { ComputerRecord, ComputerRecordOf } from '@dorkos/shared/computer-records';
 import type { UserConfig } from '@dorkos/shared/config-schema';
-import { portOf, type RecordAgent, type RecordPorts } from './ports.js';
+import { portOf, type RecordAgent, type RecordContext, type RecordPorts } from './ports.js';
 
 /** What today's Activity lines by DorkOS and by an advisor call their actor. */
 const DORKOS_LABEL = 'DorkOS';
@@ -120,16 +120,23 @@ export function writeFullAction(
 }
 
 /**
- * One config section's write, logged and recorded as today.
+ * One config section's write, logged and recorded as today. Only this Mac's
+ * own: the row keeps the section's values (credential references, never
+ * secrets) and names this install's settings, which no other computer's write
+ * may do. A computer's write will carry setting names only (S5, W14); until
+ * then one from another computer is refused.
  *
  * @param record - The checked record.
  * @param ports - The registered ports.
- * @returns Always `true`.
+ * @param ctx - Whether the record came from this Mac's own sink.
+ * @returns Whether it was written.
  */
 export function writeConfigWrite(
   record: ComputerRecordOf<'config_write'>,
-  ports: RecordPorts
+  ports: RecordPorts,
+  ctx: RecordContext
 ): boolean {
+  if (ctx.local !== true) return false;
   const configWrite = portOf(ports, 'configWrite', record.kind);
   const section = record.section as keyof UserConfig;
   configWrite(record.subsystem, section, record.before, record.after);

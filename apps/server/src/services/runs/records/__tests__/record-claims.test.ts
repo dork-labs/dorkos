@@ -367,6 +367,9 @@ describe('a re-key names no agent, whatever else it carries (Security S-1, C13-3
 });
 
 describe('a notice about an agentless chat, from its runtime (C11 K5, C13-3)', () => {
+  // The chat's own session record positively names no agent (Security S-A).
+  beforeEach(() => setRecordPorts({ chatAgent: () => 'none' }));
+
   const reset = (chatId: string, actor: ComputerRecord['actor'] = runtime): ComputerRecord => ({
     kind: 'notice',
     actor,
@@ -414,6 +417,42 @@ describe('a notice about an agentless chat, from its runtime (C11 K5, C13-3)', (
       throw new Error('the run is unreadable');
     });
     expect(write({ ...beat(live.sessionId), runId: live.id })).toBe(false);
+  });
+
+  // A run that recorded no agent is not that fact: only the chat's own record is (S-A).
+  it.each(['agent', 'unknown', undefined] as const)('refuses when its record says %s', (answer) => {
+    setRecordPorts({ chatAgent: answer && (() => answer) });
+    expect(write(reset(agentless()))).toBe(false);
+  });
+
+  it('refuses a runtime acting for the chat in any record but an account notice (S-B)', () => {
+    expect(write(beat(agentless(), runtime))).toBe(false);
+    const down: ComputerRecord = {
+      kind: 'notice',
+      actor: runtime,
+      at: AT,
+      chatId: agentless(),
+      notice: { notificationKind: 'shell.check_down', phase: 'down', since: AT, full: false },
+    };
+    expect(write(down)).toBe(false);
+  });
+});
+
+describe('a folder-rules notice whose agent the directory does not know (Security S-4 on C13-3)', () => {
+  it('is refused, and raises nothing', () => {
+    const chat = fresh();
+    runOf(chat);
+    const notice = vi.fn();
+    setRecordPorts({ agentOf: () => undefined, notice });
+    const rules: ComputerRecord = {
+      kind: 'notice',
+      actor: agent(),
+      at: AT,
+      chatId: chat,
+      notice: { notificationKind: 'agent.folder_rules_too_long', agentId: AGENT, hash: 'ab12' },
+    };
+    expect(write(rules)).toBe(false);
+    expect(notice).not.toHaveBeenCalled();
   });
 });
 
