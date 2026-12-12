@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261212-114311",
+ "file": "ci/ledger/261212-114311-untrusted-fence-port.md",
+ "pr": 5589,
+ "merged_at": "2026-12-12T13:28:44Z",
+ "sha": "bc921db1a0c02b8ec52f05b67c8cd0e81e7c7e64",
+ "resolved_at": "2026-12-12T20:33:11.699Z"
+}

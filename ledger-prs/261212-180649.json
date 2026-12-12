@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261212-180649",
+ "file": "ci/ledger/261212-180649-security-gate-rerun-match-pr.md",
+ "pr": 5605,
+ "merged_at": "2026-12-12T19:15:23Z",
+ "sha": "9c644d1a892797dace11261f299a4bb32c7a1736",
+ "resolved_at": "2026-12-12T20:33:11.699Z"
+}
