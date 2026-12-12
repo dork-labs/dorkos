@@ -507,6 +507,7 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   'models_cache.json': notKeyed("a runtime's model cache"),
   'models.json': notKeyed("a runtime's models"),
   'not-found-since.json': notKeyed('space connection side record, by owner and ref'),
+  'npm-shrinkwrap.json': notKeyed('a project file'),
   'official-space.json': notKeyed('the official space'),
   'openapi.json': notKeyed('the API document'),
   'opencode.json': notKeyed("OpenCode's config file, by path"),
