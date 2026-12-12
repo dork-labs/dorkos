@@ -11,10 +11,10 @@
  */
 
 /** The HTTP methods an OpenAPI path item can hold that the gate judges. */
-export const OPERATION_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
+const OPERATION_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
 /** One of {@link OPERATION_METHODS}. */
-export type OperationMethod = (typeof OPERATION_METHODS)[number];
+type OperationMethod = (typeof OPERATION_METHODS)[number];
 
 /** A JSON Schema node, as far as the rules read one. */
 export interface SchemaNode {

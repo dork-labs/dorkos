@@ -100,10 +100,31 @@ const config: KnipConfig = {
         'scripts/release/release-commit.ts!',
         // The back-merge stamps the shipped agent release notes with this (DOR-5123).
         'scripts/release/stamp-release-notes.ts!',
+        // `pnpm check preopen` and `pnpm check verify` spawn it from scripts/check/cli.ts.
+        'scripts/verify-proof/cli.ts!',
+        // Run by hand with `--agents <dir>` over a real agents folder (its header, ledger
+        // 261209-113717); its suite runs it over this repo.
+        'scripts/no-composio-cli/check-no-composio-cli.ts!',
+        // The outbound census gate's logic. Its only runner is its suite,
+        // scripts/__tests__/outbound-census.test.ts, in the required typecheck job.
+        'scripts/outbound-census/{scan,telemetry-ingest}.ts!',
+        // Attended agent computer qualification, run by hand on a Mac with Lima
+        // (qualify.ts's own usage line; specs/agent-computer-mvp/04-implementation.md
+        // records a run of qualify-app-runtime.ts).
+        'scripts/agent-computer/{qualify,qualify-app-runtime}.ts!',
       ],
+      // Test helpers and fixtures under __tests__ are not production code.
+      project: ['**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}!', '!**/__tests__/**!'],
       // Production mode skips devDependencies, but these CI scripts run with them installed:
       // .github/scripts/coverage-unique/run-chunk.mjs starts the root devDependency vitest.
       ignoreBinaries: ['vitest'],
+      ignoreDependencies: [
+        // run-chunk.mjs runs vitest with v8 coverage inside apps/server or packages/shared,
+        // which list it.
+        '@vitest/coverage-v8',
+        // mac-browser-reading/reading.mjs requires it from the installed dorkos CLI, not this repo.
+        'playwright-core',
+      ],
     },
     'apps/client': {
       // shadcn/ui add-on-demand registry (main.tsx + test-setup are auto-detected).
@@ -206,6 +227,9 @@ const config: KnipConfig = {
       // importer by design — a spec that ran them would turn a benchmark into a
       // gate, which is the opposite of what they are for.
       entry: ['perf/*.ts'],
+      // Nothing here ships: the browser tests, their helpers and fixtures, and tools run by
+      // hand. So `knip --production` measures none of it; a default-mode run still does.
+      project: ['**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}', '!**/*!'],
     },
     'apps/space': {
       // The space's web pages live in apps/client (server-merge step 7e), but the space image

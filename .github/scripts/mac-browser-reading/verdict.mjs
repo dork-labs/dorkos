@@ -5,10 +5,10 @@
  */
 
 /** The features that must be off in both windows. The agent's window also keeps Playwright's own list. */
-export const REQUIRED_DISABLED = ['HttpsUpgrades', 'HttpsFirstBalancedModeAutoEnable'];
+const REQUIRED_DISABLED = ['HttpsUpgrades', 'HttpsFirstBalancedModeAutoEnable'];
 
 /** Switches both windows must keep, so neither touches the macOS Keychain. */
-export const REQUIRED_SWITCHES = ['--use-mock-keychain', '--password-store=basic'];
+const REQUIRED_SWITCHES = ['--use-mock-keychain', '--password-store=basic'];
 
 /** Every row a run must report. A row that isn't here can't pass by being skipped. */
 export const EXPECTED_ROWS = [

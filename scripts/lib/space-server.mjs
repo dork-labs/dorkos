@@ -39,6 +39,7 @@ const LINE = /^(SPACE_[A-Z_]*)=(.*)$/;
  * @param {string} text - The file's contents.
  * @param {string} [source] - What to call the file in an error.
  * @returns {{ spaceDir: string, spaceSrcDir: string, spaceWebDir: string }}
+ * @internal Exported for testing.
  */
 export function parseSpaceServerEnv(text, source = 'ci/space-server.env') {
   /** @type {Record<string, string>} */

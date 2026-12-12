@@ -17,9 +17,13 @@ export const SERVER = 'apps/server';
 export const BASELINE_PATH = `${SERVER}/eslint-rules/owner-checks.baseline.json`;
 
 /** The classes a site can have (spec §8.1), and the definitions. */
-export type SiteClass = 'a' | 'b' | 'c' | 'd' | 'e' | 'definition';
+type SiteClass = 'a' | 'b' | 'c' | 'd' | 'e' | 'definition';
 
-/** One classed entry: how many sites of one name in one file share a class. */
+/**
+ * One classed entry: how many sites of one name in one file share a class.
+ *
+ * @internal Exported for testing.
+ */
 export interface Entry {
   /** The class (§8.1): `a` and `d` in `counted`; `b`, `c`, `e` and `definition` in `allowed`. */
   class: SiteClass;
@@ -32,7 +36,7 @@ export interface Entry {
 }
 
 /** File (relative to `apps/server/src`) → counted name → its entries. */
-export type Section = Record<string, Record<string, Entry[]>>;
+type Section = Record<string, Record<string, Entry[]>>;
 
 /** The baseline file. */
 export interface Baseline {
@@ -70,7 +74,7 @@ const COUNTED_CLASSES: readonly SiteClass[] = ['a', 'd'];
 const ALLOWED_CLASSES: readonly SiteClass[] = ['b', 'c', 'e', 'definition'];
 
 /** Every entry's total for each `file|name`, both sections together. */
-export function totals(baseline: Pick<Baseline, 'counted' | 'allowed'>): Record<string, number> {
+function totals(baseline: Pick<Baseline, 'counted' | 'allowed'>): Record<string, number> {
   const out: Record<string, number> = {};
   for (const section of [baseline.counted, baseline.allowed]) {
     for (const [file, names] of Object.entries(section)) {
