@@ -53,11 +53,7 @@ export default function CloudPrivacyPage() {
           <Link href="/privacy" className={LINK}>
             DorkOS privacy policy
           </Link>
-          . The app runs on your own computer, and we do not see what you do in it. The{' '}
-          <Link href="/cloud/terms" className={LINK}>
-            Terms for DorkOS Cloud
-          </Link>{' '}
-          are the agreement for the services themselves.
+          . The app runs on your own computer, and we do not see what you do in it.
         </P>
 
         <section className="border-warm-gray-light/30 space-y-3 rounded-xl border p-6">
@@ -90,7 +86,8 @@ export default function CloudPrivacyPage() {
                 <strong>Your password</strong>, stored only as a scrambled hash we cannot reverse.
                 Or, if you sign in with <strong>Google or GitHub</strong>, the link to that account
                 and the sign-in tokens that provider gives us. Or, if you add a{' '}
-                <strong>passkey</strong>, only its public key and the name you gave it.
+                <strong>passkey</strong>, its public key, the name you gave it, and technical
+                details such as what kind of device made it.
               </li>
               <li>
                 <strong>A record of each change to how you sign in</strong>, including an earlier
@@ -291,15 +288,14 @@ export default function CloudPrivacyPage() {
 
           <Sub title="Emails">
             <P>
-              We send email through <strong>Resend</strong>. Every email we send you is about your
-              account or something you use, for example: account emails (confirming your address,
-              resetting your password, confirming a deletion, two-step sign-in), security notices
-              when how you sign in changes or other devices are signed out, a note when your data
-              download is ready, notices about a linked computer about to be unlinked or a key about
-              to expire, notices about your pages, your managed connections and your communities, a
-              notice when your credit for community storage runs out, notices about plan changes we
-              grant you, early-access invitations, and one email when paid plans open if you asked
-              for early access. Resend handles your address and the email itself.
+              We send email through <strong>Resend</strong>, for example: account emails (confirming
+              your address, resetting your password, confirming a deletion, two-step sign-in),
+              security notices when how you sign in changes or other devices are signed out, a note
+              when your data download is ready, notices about a linked computer about to be unlinked
+              or a key about to expire, notices about your pages, your managed connections and your
+              communities, a notice when your credit for community storage runs out, notices about
+              plan changes we grant you, early-access invitations, and one email when paid plans
+              open if you asked for early access. Resend handles your address and the email itself.
             </P>
           </Sub>
 

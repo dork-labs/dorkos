@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(site): publish the privacy notice for DorkOS Cloud'
+  - 'fix(site): the Cloud privacy notice says what a passkey keeps, and gives sign-in counts a row'
 ---
 
 ### Added

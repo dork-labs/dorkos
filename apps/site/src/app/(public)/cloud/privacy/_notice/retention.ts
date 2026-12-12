@@ -17,6 +17,10 @@ export const RETENTION: ReadonlyArray<readonly [what: string, howLong: string]> 
     'A session ends about a week after you last use it. Signing out deletes it straight away. A session that ends any other way is deleted 30 days after it ends',
   ],
   [
+    'Sign-in attempt counts, by IP address',
+    'One count for each address, replaced by the next attempt from it. There is no fixed period yet',
+  ],
+  [
     'Linked computers',
     'Until you remove them. A computer that has not checked in for 30 days is unlinked. If it still has a managed connection, we email you about a week before. Its record stays until you delete your account',
   ],

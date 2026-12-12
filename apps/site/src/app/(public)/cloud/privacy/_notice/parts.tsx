@@ -58,6 +58,7 @@ export function RetentionTable() {
   return (
     <div className="overflow-x-auto">
       <table className="text-warm-gray w-full border-collapse text-left text-sm leading-relaxed">
+        <caption className="sr-only">How long we keep each record</caption>
         <thead>
           <tr className="border-warm-gray-light/30 border-b">
             <th scope="col" className="text-charcoal w-2/5 py-2 pr-4 font-semibold">
