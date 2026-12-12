@@ -44,6 +44,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.set_chat_connection': 'account-decision',
   // The owner's spend limit read, tightened on purpose (DOR-4978, Security t2d R13).
   'connectors.get_spending': 'account-decision',
+  // The document channels' metrics, the owner's alone as the hand route had it (DOR-4978).
+  'debug.doc_channel_metrics': 'account-decision',
   'extensions.dismiss_approval': 'person',
   'extensions.remove': 'person',
   'extensions.forget_approval': 'person',

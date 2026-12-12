@@ -304,6 +304,9 @@ export function conformanceSampleInputs(
     'runtimes.key_status': { type: 'claude-code' },
     // A chat id that does not parse, so the debug read answers its own `DEBUG_CHAT_ID_INVALID`.
     'debug.chat_spine': { sessionId: 'conformance-not-a-chat-id' },
+    // A room and a delivery nothing knows: each diagnostic read answers empty (DOR-4978).
+    'debug.room_bindings': { roomId: 'conformance-room' },
+    'debug.relay_trace': { traceId: 'conformance-trace' },
     // One agent's reads and a persona move on `/api/agents/*` (DOR-4978). The person-only
     // ones refuse the anonymous call before they run; the permission reads answer that
     // DorkOS is still starting (no reader set).

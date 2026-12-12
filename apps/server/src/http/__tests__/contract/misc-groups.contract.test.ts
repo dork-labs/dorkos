@@ -114,8 +114,9 @@ const DOC_METRICS = z
     requestAttempts: z.object({ rejectedRequestsByClass: z.object({}).loose() }).loose(),
   })
   .loose();
-const DOC_METRICS_FORBIDDEN = problemBody('owner_only', {
-  detail: 'Only the owner can read document metrics.',
+// The account-decision bar's refusal of an agent or a program (`lib/http/account-decision-bar.ts`).
+const DOC_METRICS_PERSON_ONLY = problemBody('person_only', {
+  detail: 'Programs and agents can’t make account decisions.',
 });
 const DOC_NOT_FOUND = problemBody('not_found', { detail: 'The document is not available.' });
 const DOC_EVENT_TOO_LARGE = problemBody('request_too_large', {
@@ -684,7 +685,7 @@ contractSuite(
       name: 'GET /api/debug/doc-channels refuses an agent',
       path: '/api/debug/doc-channels',
       headers: AGENT,
-      expect: { status: 403, body: DOC_METRICS_FORBIDDEN },
+      expect: { status: 403, body: DOC_METRICS_PERSON_ONLY },
     },
     {
       name: 'POST /api/debug/dispatches is the /api 404',
@@ -1672,7 +1673,7 @@ describe('contract: the same groups with login on', () => {
     await check(server, {
       path: '/api/debug/doc-channels',
       headers: apiKey,
-      expect: { status: 403, body: DOC_METRICS_FORBIDDEN },
+      expect: { status: 403, body: DOC_METRICS_PERSON_ONLY },
     });
     await check(server, {
       path: '/api/debug/doc-channels',

@@ -27,6 +27,9 @@ import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { readOwnerAccount } from '../../services/core/auth/index.js';
 import { wireCallerLookups } from '../../services/canvas/doc-channel/__tests__/doc-channel-http.js';
 import type { Db } from '@dorkos/db';
+import type { DebugDeps } from '../../routes/debug.js';
+import { computerReadsDomains } from '../../services/core/runtime-doors/computer-read-capabilities.js';
+import { COMPUTER_READS_PORTS, wireComputerReaders } from './computer-reads-registry.js';
 // The composed app launches turns, which read agent facts through the port; wired as boot does.
 import '../../services/core/agent-identity/__tests__/wire-test-facts.js';
 import '../../__tests__/wire-member-directory.js';
@@ -122,16 +125,30 @@ export function withReadState(deps: HonoApiDeps = {}): HonoApiDeps {
  *
  * @param deps - The route groups' deps; `capabilities` is set on this same object.
  * @param db - The test's database, when its agents call the reads with their tokens.
+ * @param debug - When given, the diagnostic reads (`GET /api/debug/*`) join the registry and
+ *   read these live parts, and the mount gets the account-decision bar the document metrics
+ *   declare, as boot wires them (DOR-4978).
  * @returns The same deps.
  */
-export function withCanvasDocReads(deps: HonoApiDeps, db?: Db): HonoApiDeps {
+export function withCanvasDocReads(
+  deps: HonoApiDeps,
+  db?: Db,
+  debug?: () => DebugDeps | undefined
+): HonoApiDeps {
   // `context.caller` names the owner by the reader boot hands it (`core-stores.ts`), and with
   // the test's database an agent by its folder, as boot does once Mesh is up.
   if (db) wireCallerLookups(db);
   else setCallerOwnerReader(() => readOwnerAccount()?.id ?? null);
-  deps.capabilities = composeRegistry([canvasDocReadDomain], {
-    logger: noopLogger,
-    canvasDocReadDeps: { channel: () => deps.docChannel },
-  });
+  if (debug) {
+    wireComputerReaders(debug);
+    deps.capabilityPorts = COMPUTER_READS_PORTS;
+  }
+  deps.capabilities = composeRegistry(
+    [canvasDocReadDomain, ...(debug ? computerReadsDomains : [])],
+    {
+      logger: noopLogger,
+      canvasDocReadDeps: { channel: () => deps.docChannel },
+    }
+  );
   return deps;
 }

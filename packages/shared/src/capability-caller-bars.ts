@@ -64,6 +64,8 @@ export const PERSON_BAR_CROSS_SITE = 'Open this from the DorkOS app.';
  */
 export const ACCOUNT_DECISION_OWNER_ONLY = [
   'Only the owner of this DorkOS can manage the connections on its DorkOS account.',
+  // The document channels' metrics (`debug.doc_channel_metrics`, DOR-4978).
+  'Only the owner can read document metrics.',
 ] as const;
 
 /** One of {@link ACCOUNT_DECISION_OWNER_ONLY}. */

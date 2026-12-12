@@ -21710,446 +21710,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/debug/relay/traces/{traceId}": {
-      "get": {
-        "tags": [
-          "Debug"
-        ],
-        "summary": "Read every step of one delivery",
-        "description": "For an operator mid-incident. Each step names its message, address, status and times, and only whether it failed: an error’s own text never leaves the server.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "traceId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The steps",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "spans": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "messageId": {
-                            "type": "string"
-                          },
-                          "subject": {
-                            "type": "string"
-                          },
-                          "status": {
-                            "$ref": "#/components/schemas/TraceSpanStatus"
-                          },
-                          "kind": {
-                            "type": "string",
-                            "enum": [
-                              "delivery",
-                              "lifecycle"
-                            ]
-                          },
-                          "sentAt": {
-                            "type": "string"
-                          },
-                          "deliveredAt": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "hasError": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": [
-                          "messageId",
-                          "subject",
-                          "status",
-                          "kind",
-                          "sentAt",
-                          "deliveredAt",
-                          "hasError"
-                        ]
-                      }
-                    },
-                    "available": {
-                      "type": "boolean",
-                      "description": "False when delivery tracing is off here; `spans` is then empty."
-                    }
-                  },
-                  "required": [
-                    "spans",
-                    "available"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "debug.getRelayTraces",
-        "x-stability": "internal"
-      }
-    },
-    "/api/debug/dispatches": {
-      "get": {
-        "tags": [
-          "Debug"
-        ],
-        "summary": "Read who is working now, and what ran recently",
-        "description": "The room claims held now, the messages waiting behind another room’s turn, and the most recent dispatches, newest first (at most 256, kept in memory until restart). A part that cannot be read comes back empty. The owner gets every row. Any other caller gets only rows about no chat, or about a chat it may read.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default."
-            },
-            "required": false,
-            "description": "How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Claims, holds and recent dispatches",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "claims": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/DebugActiveClaim"
-                      }
-                    },
-                    "holds": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/DebugHeldMessage"
-                      }
-                    },
-                    "recent": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/DebugRecentDispatch"
-                      },
-                      "description": "Newest first."
-                    }
-                  },
-                  "required": [
-                    "claims",
-                    "holds",
-                    "recent"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "debug.listDispatches",
-        "x-stability": "internal"
-      }
-    },
-    "/api/debug/refusals": {
-      "get": {
-        "tags": [
-          "Debug"
-        ],
-        "summary": "Read what DorkOS recently declined to do",
-        "description": "The most recent refusals, newest first (at most 256, kept in memory until restart). Ids and a reason code only; the detail stays in the log. The owner gets every row. Any other caller gets only rows about no chat, or about a chat it may read.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default."
-            },
-            "required": false,
-            "description": "How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Recent refusals",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "refusals": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/DebugRecentRefusal"
-                      },
-                      "description": "Newest first."
-                    }
-                  },
-                  "required": [
-                    "refusals"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "debug.listRefusals",
-        "x-stability": "internal"
-      }
-    },
-    "/api/debug/phantom-cancellations": {
-      "get": {
-        "tags": [
-          "Debug"
-        ],
-        "summary": "Read how often Claude Code cancelled its own tool calls",
-        "description": "Counts since this process started of tool calls the Claude Code CLI cancelled on its own, with no stop or deny behind them, and the most recent batches (at most 64). Every row is returned, whoever asks.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default."
-            },
-            "required": false,
-            "description": "How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The counts and recent batches",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "total": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "description": "Tool calls cancelled."
-                    },
-                    "batches": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "description": "Messages that carried at least one."
-                    },
-                    "byPath": {
-                      "type": "object",
-                      "properties": {
-                        "turn": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "pump": {
-                          "type": "integer",
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "turn",
-                        "pump"
-                      ]
-                    },
-                    "mainThread": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "subagent": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "steered": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "sessions": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "description": "Distinct chats that saw one."
-                    },
-                    "since": {
-                      "type": "string",
-                      "description": "When this process started counting."
-                    },
-                    "recent": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/DebugPhantomCancellation"
-                      },
-                      "description": "Newest first."
-                    }
-                  },
-                  "required": [
-                    "total",
-                    "batches",
-                    "byPath",
-                    "mainThread",
-                    "subagent",
-                    "steered",
-                    "sessions",
-                    "since",
-                    "recent"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "debug.listPhantomCancellations",
-        "x-stability": "internal"
-      }
-    },
-    "/api/debug/projectors": {
-      "get": {
-        "tags": [
-          "Debug"
-        ],
-        "summary": "Read the live chat streams in memory",
-        "description": "One row per chat stream this computer holds in memory now, with its counters. The owner gets every row. Any other caller gets only rows about no chat, or about a chat it may read.",
-        "responses": {
-          "200": {
-            "description": "The live chat streams",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "projectors": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/DebugProjector"
-                      }
-                    }
-                  },
-                  "required": [
-                    "projectors"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "debug.getProjectors",
-        "x-stability": "internal"
-      }
-    },
-    "/api/debug/rooms/{roomId}/bindings": {
-      "get": {
-        "tags": [
-          "Debug"
-        ],
-        "summary": "Check that a room’s chats still have their conversations",
-        "description": "For each agent chat bound to the room: the canonical answer the doctor gives, the raw look for the file under every project folder, and why the two differ. An unknown room answers an empty list. No path or error text is returned.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The room."
-            },
-            "required": true,
-            "description": "The room.",
-            "name": "roomId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The room’s bindings",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "bindings": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/DebugRoomBinding"
-                      }
-                    }
-                  },
-                  "required": [
-                    "bindings"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "debug.getRoomsBindings",
-        "x-stability": "internal"
-      }
-    },
-    "/api/debug/doc-channels": {
-      "get": {
-        "tags": [
-          "Debug"
-        ],
-        "summary": "Read the document channels’ metrics",
-        "description": "Counts of the document channels’ kept batches by state, how long the oldest waits, reviewed work and turn timing, plus refused requests since boot. Only the owner may read it: a person, never an agent, approval token or API key; and where the gate asks for a credential, the owner’s own signed-in browser.",
-        "responses": {
-          "200": {
-            "description": "The metrics",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DebugDocChannelMetrics"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`owner_only`: only the owner can read document metrics",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the metrics could not be read, or are not set up",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "debug.getDocChannels",
-        "x-stability": "internal"
-      }
-    },
     "/api/admin/reset-tokens": {
       "post": {
         "operationId": "admin.createResetToken",
@@ -33260,6 +32820,1596 @@
         "x-stability": "internal"
       }
     },
+    "/api/debug/dispatches": {
+      "get": {
+        "operationId": "debug.dispatches",
+        "tags": [
+          "Debug"
+        ],
+        "summary": "Read who is working now, and what ran recently",
+        "description": "The room claims held now, the messages waiting behind another room’s turn, and the most recent dispatches, newest first (at most 256, kept in memory until restart). A part that cannot be read comes back empty. The owner gets every row. Any other caller gets only rows about no chat, or about a chat it may read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default."
+            },
+            "required": false,
+            "description": "How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read who is working now, and what ran recently result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "claims": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "roomId": {
+                            "type": "string"
+                          },
+                          "authorId": {
+                            "type": "string"
+                          },
+                          "entryId": {
+                            "type": "string"
+                          },
+                          "cascadeRoot": {
+                            "type": "string"
+                          },
+                          "dispatchId": {
+                            "type": "string"
+                          },
+                          "claimedAt": {
+                            "type": "string",
+                            "description": "ISO 8601."
+                          },
+                          "heldMs": {
+                            "type": "number",
+                            "description": "How long the claim has been held, at the moment of the read."
+                          },
+                          "pastDeadline": {
+                            "type": "boolean",
+                            "description": "The room stopped waiting, but the turn still runs."
+                          }
+                        },
+                        "required": [
+                          "roomId",
+                          "authorId",
+                          "entryId",
+                          "cascadeRoot",
+                          "dispatchId",
+                          "claimedAt",
+                          "heldMs",
+                          "pastDeadline"
+                        ]
+                      }
+                    },
+                    "holds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "roomId": {
+                            "type": "string"
+                          },
+                          "authorId": {
+                            "type": "string"
+                          },
+                          "entryId": {
+                            "type": "string"
+                          },
+                          "behindRoomId": {
+                            "type": "string",
+                            "description": "The room whose turn is in the way."
+                          },
+                          "since": {
+                            "type": "string",
+                            "description": "ISO 8601."
+                          },
+                          "heldMs": {
+                            "type": "number",
+                            "description": "How long the message has waited, at the moment of the read."
+                          }
+                        },
+                        "required": [
+                          "roomId",
+                          "authorId",
+                          "entryId",
+                          "behindRoomId",
+                          "since",
+                          "heldMs"
+                        ]
+                      }
+                    },
+                    "recent": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "dispatchId": {
+                            "type": "string"
+                          },
+                          "origin": {
+                            "type": "string",
+                            "enum": [
+                              "room",
+                              "session",
+                              "task",
+                              "relay",
+                              "queue-recovery"
+                            ],
+                            "description": "Where the dispatch came from, for grouping."
+                          },
+                          "startedAt": {
+                            "type": "string",
+                            "description": "ISO 8601."
+                          },
+                          "endedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "`null` while the dispatch still runs."
+                          },
+                          "outcome": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "answered",
+                              "quiet",
+                              "refused",
+                              "failed",
+                              "halted",
+                              "unfinished",
+                              null
+                            ],
+                            "description": "How it ended; `null` while it still runs."
+                          },
+                          "roomId": {
+                            "type": "string"
+                          },
+                          "sessionId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "dispatchId",
+                          "origin",
+                          "startedAt",
+                          "endedAt",
+                          "outcome"
+                        ]
+                      },
+                      "description": "Newest first."
+                    }
+                  },
+                  "required": [
+                    "claims",
+                    "holds",
+                    "recent"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/debug/refusals": {
+      "get": {
+        "operationId": "debug.refusals",
+        "tags": [
+          "Debug"
+        ],
+        "summary": "Read what DorkOS recently declined to do",
+        "description": "The most recent refusals, newest first (at most 256, kept in memory until restart). Ids and a reason code only; the detail stays in the log. The owner gets every row. Any other caller gets only rows about no chat, or about a chat it may read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default."
+            },
+            "required": false,
+            "description": "How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read what DorkOS recently declined to do result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "refusals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "description": "ISO 8601."
+                          },
+                          "dispatchId": {
+                            "type": "string"
+                          },
+                          "origin": {
+                            "type": "string",
+                            "enum": [
+                              "room",
+                              "session",
+                              "task",
+                              "relay",
+                              "queue-recovery"
+                            ],
+                            "description": "Where the dispatch came from, for grouping."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "agent_busy",
+                              "not_addressed_to_me",
+                              "turn_failed",
+                              "agent_gone",
+                              "cascade_depth",
+                              "cascade_repeat",
+                              "room_budget",
+                              "agent_left",
+                              "agent_declined",
+                              "session_bind_failed",
+                              "runtime_gone",
+                              "agent_paused",
+                              "teammate_fence",
+                              "space_wake_budget",
+                              "teammate_spend_limit",
+                              "teammate_wake_held",
+                              "interaction_expired",
+                              "no_approval_surface",
+                              "no_binding",
+                              "chat_blocked",
+                              "unreadable_subject",
+                              "binding_paused",
+                              "receive_denied",
+                              "agent_missing",
+                              "session_failed",
+                              "rate_limited",
+                              "budget_exceeded",
+                              "delivery_failed",
+                              "empty_content"
+                            ],
+                            "description": "Why DorkOS declined, from one closed set."
+                          },
+                          "visibility": {
+                            "type": "string",
+                            "enum": [
+                              "shown",
+                              "damped",
+                              "silent",
+                              "chosen"
+                            ],
+                            "description": "Whether the refusal was shown to anyone."
+                          },
+                          "roomId": {
+                            "type": "string"
+                          },
+                          "authorId": {
+                            "type": "string"
+                          },
+                          "sessionId": {
+                            "type": "string"
+                          },
+                          "entryId": {
+                            "type": "string",
+                            "description": "The room entry it happened over, when there is one."
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "reason",
+                          "visibility"
+                        ]
+                      },
+                      "description": "Newest first."
+                    }
+                  },
+                  "required": [
+                    "refusals"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/debug/phantom-cancellations": {
+      "get": {
+        "operationId": "debug.phantom_cancellations",
+        "tags": [
+          "Debug"
+        ],
+        "summary": "Read how often Claude Code cancelled its own tool calls",
+        "description": "Counts since this process started of tool calls the Claude Code CLI cancelled on its own, with no stop or deny behind them, and the most recent batches (at most 64). Every row is returned, whoever asks.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default."
+            },
+            "required": false,
+            "description": "How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read how often Claude Code cancelled its own tool calls result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Tool calls cancelled."
+                    },
+                    "batches": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Messages that carried at least one."
+                    },
+                    "byPath": {
+                      "type": "object",
+                      "properties": {
+                        "turn": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "pump": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "turn",
+                        "pump"
+                      ]
+                    },
+                    "mainThread": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "subagent": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "steered": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "sessions": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Distinct chats that saw one."
+                    },
+                    "since": {
+                      "type": "string",
+                      "description": "When this process started counting."
+                    },
+                    "recent": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "description": "ISO 8601."
+                          },
+                          "sessionId": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string",
+                            "enum": [
+                              "turn",
+                              "pump"
+                            ],
+                            "description": "Which sender saw it."
+                          },
+                          "toolUseIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Every tool call cancelled in this one message."
+                          },
+                          "mainThread": {
+                            "type": "boolean",
+                            "description": "True when the calls belong to the main thread."
+                          },
+                          "parentToolUseId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "The call that started the subagent; `null` on the main thread."
+                          },
+                          "steered": {
+                            "type": "boolean",
+                            "description": "Whether a corrective note went back into the live turn."
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "sessionId",
+                          "path",
+                          "toolUseIds",
+                          "mainThread",
+                          "parentToolUseId",
+                          "steered"
+                        ]
+                      },
+                      "description": "Newest first."
+                    }
+                  },
+                  "required": [
+                    "total",
+                    "batches",
+                    "byPath",
+                    "mainThread",
+                    "subagent",
+                    "steered",
+                    "sessions",
+                    "since",
+                    "recent"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/debug/projectors": {
+      "get": {
+        "operationId": "debug.projectors",
+        "tags": [
+          "Debug"
+        ],
+        "summary": "Read the live chat streams in memory",
+        "description": "One row per chat stream this computer holds in memory now, with its counters. The owner gets every row. Any other caller gets only rows about no chat, or about a chat it may read.",
+        "responses": {
+          "200": {
+            "description": "Read the live chat streams in memory result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "projectors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sessionId": {
+                            "type": "string"
+                          },
+                          "retiredIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Older ids that now point at this chat."
+                          },
+                          "lifecycle": {
+                            "$ref": "#/components/schemas/SessionLifecycle"
+                          },
+                          "seq": {
+                            "type": "integer",
+                            "description": "The sequence number of the latest event taken in."
+                          },
+                          "subscribers": {
+                            "type": "integer",
+                            "description": "How many clients hold this chat’s stream."
+                          },
+                          "waiters": {
+                            "type": "integer",
+                            "description": "Of those, how many wait for the next event now."
+                          },
+                          "eventLogSize": {
+                            "type": "integer",
+                            "description": "Events kept to fill a gap on reconnect."
+                          },
+                          "ringSize": {
+                            "type": "integer",
+                            "description": "Events kept for the turn in progress."
+                          },
+                          "persistence": {
+                            "type": "string",
+                            "enum": [
+                              "history",
+                              "record",
+                              "off"
+                            ],
+                            "description": "Whether finished turns are saved, and what for."
+                          }
+                        },
+                        "required": [
+                          "sessionId",
+                          "retiredIds",
+                          "lifecycle",
+                          "seq",
+                          "subscribers",
+                          "waiters",
+                          "eventLogSize",
+                          "ringSize",
+                          "persistence"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "projectors"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/debug/rooms/{roomId}/bindings": {
+      "get": {
+        "operationId": "debug.room_bindings",
+        "tags": [
+          "Debug"
+        ],
+        "summary": "Check that a room’s chats still have their history",
+        "description": "For each agent chat bound to the room: the canonical answer the doctor gives, the raw look for the file under every project folder, and why the two differ. An unknown room answers an empty list. No path or error text is returned.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The room."
+            },
+            "required": true,
+            "description": "The room.",
+            "name": "roomId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Check that a room’s chats still have their history result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "bindings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "authorId": {
+                            "type": "string"
+                          },
+                          "sessionId": {
+                            "type": "string"
+                          },
+                          "canonical": {
+                            "type": "string",
+                            "enum": [
+                              "present",
+                              "missing",
+                              "not-applicable",
+                              "unreadable",
+                              "unavailable"
+                            ],
+                            "description": "The shared probe’s verdict, the one the doctor reads. `unavailable` means this computer has no Claude Code runtime to ask."
+                          },
+                          "anySlugSweepFound": {
+                            "type": "boolean",
+                            "description": "A transcript with this id is on disk under any project folder."
+                          },
+                          "divergence": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "stale-slug",
+                              "runtime-keeps-no-transcript",
+                              "canonical-unreadable",
+                              "canonical-unavailable",
+                              "sweep-blind",
+                              null
+                            ],
+                            "description": "Why the two answers differ, or `null` when reading them together misleads nobody."
+                          }
+                        },
+                        "required": [
+                          "authorId",
+                          "sessionId",
+                          "canonical",
+                          "anySlugSweepFound",
+                          "divergence"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "bindings"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/debug/relay/traces/{traceId}": {
+      "get": {
+        "operationId": "debug.relay_trace",
+        "tags": [
+          "Debug"
+        ],
+        "summary": "Read every step of one delivery",
+        "description": "For an operator mid-incident. Each step names its message, address, status and times, and only whether it failed: an error’s own text never leaves the server. `available` is false when delivery tracing is off here.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The delivery’s trace id."
+            },
+            "required": true,
+            "description": "The delivery’s trace id.",
+            "name": "traceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read every step of one delivery result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "spans": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "messageId": {
+                            "type": "string"
+                          },
+                          "subject": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "$ref": "#/components/schemas/TraceSpanStatus"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "delivery",
+                              "lifecycle"
+                            ]
+                          },
+                          "sentAt": {
+                            "type": "string"
+                          },
+                          "deliveredAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "hasError": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "messageId",
+                          "subject",
+                          "status",
+                          "kind",
+                          "sentAt",
+                          "deliveredAt",
+                          "hasError"
+                        ]
+                      }
+                    },
+                    "available": {
+                      "type": "boolean",
+                      "description": "False when delivery tracing is off here; `spans` is then empty."
+                    }
+                  },
+                  "required": [
+                    "spans",
+                    "available"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/debug/doc-channels": {
+      "get": {
+        "operationId": "debug.doc_channel_metrics",
+        "tags": [
+          "Debug"
+        ],
+        "summary": "Read the document channels’ metrics",
+        "description": "Counts of the document channels’ kept batches by state, how long the oldest waits, reviewed work and turn timing, plus refused requests since boot. Only the owner may read it: a person, never an agent, approval token or API key; and where the gate asks for a credential, the owner’s own signed-in browser.",
+        "responses": {
+          "200": {
+            "description": "Read the document channels’ metrics result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sampledAt": {
+                      "type": "string",
+                      "description": "ISO 8601."
+                    },
+                    "window": {
+                      "type": "string",
+                      "enum": [
+                        "retained_current_state"
+                      ]
+                    },
+                    "batchesByStatus": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "description": "Kept batches by status: pending, waiting, accepted, dispatching, turn_started, turn_done, failed, expired, cancelled, in_doubt and unknown."
+                    },
+                    "unclaimedWaitingBatches": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "oldestUnclaimedWaitMs": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "revokedGrants": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "inDoubtBatches": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "reviewedWork": {
+                      "type": "object",
+                      "properties": {
+                        "awaiting": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "replayed": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "cleared": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "awaiting",
+                        "replayed",
+                        "cleared"
+                      ]
+                    },
+                    "correlatedTurnLatency": {
+                      "type": "object",
+                      "properties": {
+                        "samples": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "sumMs": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "maxMs": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "invalidSamples": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "samples",
+                        "sumMs",
+                        "maxMs",
+                        "invalidSamples"
+                      ]
+                    },
+                    "requestAttempts": {
+                      "type": "object",
+                      "properties": {
+                        "sinceBoot": {
+                          "type": "string",
+                          "description": "ISO 8601."
+                        },
+                        "rejectedRequestsByClass": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "description": "Refused requests since boot by class: invalid, too_large, authority, conflict, manifest, rate_backlog, storage, unavailable and other."
+                        },
+                        "replayRetentionResetResponses": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "sinceBoot",
+                        "rejectedRequestsByClass",
+                        "replayRetentionResetResponses"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "sampledAt",
+                    "window",
+                    "batchesByStatus",
+                    "unclaimedWaitingBatches",
+                    "oldestUnclaimedWaitMs",
+                    "revokedGrants",
+                    "inDoubtBatches",
+                    "reviewedWork",
+                    "correlatedTurnLatency",
+                    "requestAttempts"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`origin_not_allowed`: not from the DorkOS app; `person_only`: an agent, a program or no sign-in; `owner_only`: only the owner can read document metrics.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the metrics could not be read, or are not set up.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/system/requirements": {
       "get": {
         "operationId": "system.requirements",
@@ -42660,516 +43810,6 @@
         },
         "required": [
           "roomIds"
-        ]
-      },
-      "DebugActiveClaim": {
-        "type": "object",
-        "properties": {
-          "roomId": {
-            "type": "string"
-          },
-          "authorId": {
-            "type": "string"
-          },
-          "entryId": {
-            "type": "string"
-          },
-          "cascadeRoot": {
-            "type": "string"
-          },
-          "dispatchId": {
-            "type": "string"
-          },
-          "claimedAt": {
-            "type": "string",
-            "description": "ISO 8601."
-          },
-          "heldMs": {
-            "type": "number",
-            "description": "How long the claim has been held, at the moment of the read."
-          },
-          "pastDeadline": {
-            "type": "boolean",
-            "description": "The room stopped waiting, but the turn still runs."
-          }
-        },
-        "required": [
-          "roomId",
-          "authorId",
-          "entryId",
-          "cascadeRoot",
-          "dispatchId",
-          "claimedAt",
-          "heldMs",
-          "pastDeadline"
-        ]
-      },
-      "DebugHeldMessage": {
-        "type": "object",
-        "properties": {
-          "roomId": {
-            "type": "string"
-          },
-          "authorId": {
-            "type": "string"
-          },
-          "entryId": {
-            "type": "string"
-          },
-          "behindRoomId": {
-            "type": "string",
-            "description": "The room whose turn is in the way."
-          },
-          "since": {
-            "type": "string",
-            "description": "ISO 8601."
-          },
-          "heldMs": {
-            "type": "number",
-            "description": "How long the message has waited, at the moment of the read."
-          }
-        },
-        "required": [
-          "roomId",
-          "authorId",
-          "entryId",
-          "behindRoomId",
-          "since",
-          "heldMs"
-        ]
-      },
-      "DebugRecentDispatch": {
-        "type": "object",
-        "properties": {
-          "dispatchId": {
-            "type": "string"
-          },
-          "origin": {
-            "type": "string",
-            "enum": [
-              "room",
-              "session",
-              "task",
-              "relay",
-              "queue-recovery"
-            ],
-            "description": "Where the dispatch came from, for grouping."
-          },
-          "startedAt": {
-            "type": "string",
-            "description": "ISO 8601."
-          },
-          "endedAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "`null` while the dispatch still runs."
-          },
-          "outcome": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "answered",
-              "quiet",
-              "refused",
-              "failed",
-              "halted",
-              "unfinished",
-              null
-            ],
-            "description": "How it ended; `null` while it still runs."
-          },
-          "roomId": {
-            "type": "string"
-          },
-          "sessionId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "dispatchId",
-          "origin",
-          "startedAt",
-          "endedAt",
-          "outcome"
-        ]
-      },
-      "DebugRecentRefusal": {
-        "type": "object",
-        "properties": {
-          "at": {
-            "type": "string",
-            "description": "ISO 8601."
-          },
-          "dispatchId": {
-            "type": "string"
-          },
-          "origin": {
-            "type": "string",
-            "enum": [
-              "room",
-              "session",
-              "task",
-              "relay",
-              "queue-recovery"
-            ],
-            "description": "Where the dispatch came from, for grouping."
-          },
-          "reason": {
-            "type": "string",
-            "enum": [
-              "agent_busy",
-              "not_addressed_to_me",
-              "turn_failed",
-              "agent_gone",
-              "cascade_depth",
-              "cascade_repeat",
-              "room_budget",
-              "agent_left",
-              "agent_declined",
-              "session_bind_failed",
-              "runtime_gone",
-              "agent_paused",
-              "teammate_fence",
-              "space_wake_budget",
-              "teammate_spend_limit",
-              "teammate_wake_held",
-              "interaction_expired",
-              "no_approval_surface",
-              "no_binding",
-              "chat_blocked",
-              "unreadable_subject",
-              "binding_paused",
-              "receive_denied",
-              "agent_missing",
-              "session_failed",
-              "rate_limited",
-              "budget_exceeded",
-              "delivery_failed",
-              "empty_content"
-            ],
-            "description": "Why DorkOS declined, from one closed set."
-          },
-          "visibility": {
-            "type": "string",
-            "enum": [
-              "shown",
-              "damped",
-              "silent",
-              "chosen"
-            ],
-            "description": "Whether the refusal was shown to anyone."
-          },
-          "roomId": {
-            "type": "string"
-          },
-          "authorId": {
-            "type": "string"
-          },
-          "sessionId": {
-            "type": "string"
-          },
-          "entryId": {
-            "type": "string",
-            "description": "The room entry it happened over, when there is one."
-          }
-        },
-        "required": [
-          "at",
-          "reason",
-          "visibility"
-        ]
-      },
-      "DebugPhantomCancellation": {
-        "type": "object",
-        "properties": {
-          "at": {
-            "type": "string",
-            "description": "ISO 8601."
-          },
-          "sessionId": {
-            "type": "string"
-          },
-          "path": {
-            "type": "string",
-            "enum": [
-              "turn",
-              "pump"
-            ],
-            "description": "Which sender saw it."
-          },
-          "toolUseIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Every tool call cancelled in this one message."
-          },
-          "mainThread": {
-            "type": "boolean",
-            "description": "True when the calls belong to the main thread."
-          },
-          "parentToolUseId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The call that started the subagent; `null` on the main thread."
-          },
-          "steered": {
-            "type": "boolean",
-            "description": "Whether a corrective note went back into the live turn."
-          }
-        },
-        "required": [
-          "at",
-          "sessionId",
-          "path",
-          "toolUseIds",
-          "mainThread",
-          "parentToolUseId",
-          "steered"
-        ]
-      },
-      "DebugProjector": {
-        "type": "object",
-        "properties": {
-          "sessionId": {
-            "type": "string"
-          },
-          "retiredIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Older ids that now point at this chat."
-          },
-          "lifecycle": {
-            "$ref": "#/components/schemas/SessionLifecycle"
-          },
-          "seq": {
-            "type": "integer",
-            "description": "The sequence number of the latest event taken in."
-          },
-          "subscribers": {
-            "type": "integer",
-            "description": "How many clients hold this chat’s stream."
-          },
-          "waiters": {
-            "type": "integer",
-            "description": "Of those, how many wait for the next event now."
-          },
-          "eventLogSize": {
-            "type": "integer",
-            "description": "Events kept to fill a gap on reconnect."
-          },
-          "ringSize": {
-            "type": "integer",
-            "description": "Events kept for the turn in progress."
-          },
-          "persistence": {
-            "type": "string",
-            "enum": [
-              "history",
-              "record",
-              "off"
-            ],
-            "description": "Whether finished turns are saved, and what for."
-          }
-        },
-        "required": [
-          "sessionId",
-          "retiredIds",
-          "lifecycle",
-          "seq",
-          "subscribers",
-          "waiters",
-          "eventLogSize",
-          "ringSize",
-          "persistence"
-        ]
-      },
-      "DebugRoomBinding": {
-        "type": "object",
-        "properties": {
-          "authorId": {
-            "type": "string"
-          },
-          "sessionId": {
-            "type": "string"
-          },
-          "canonical": {
-            "type": "string",
-            "enum": [
-              "present",
-              "missing",
-              "not-applicable",
-              "unreadable",
-              "unavailable"
-            ],
-            "description": "The shared probe’s verdict, the one the doctor reads. `unavailable` means this computer has no Claude Code runtime to ask."
-          },
-          "anySlugSweepFound": {
-            "type": "boolean",
-            "description": "A transcript with this id is on disk under any project folder."
-          },
-          "divergence": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "stale-slug",
-              "runtime-keeps-no-transcript",
-              "canonical-unreadable",
-              "canonical-unavailable",
-              "sweep-blind",
-              null
-            ],
-            "description": "Why the two answers differ, or `null` when reading them together misleads nobody."
-          }
-        },
-        "required": [
-          "authorId",
-          "sessionId",
-          "canonical",
-          "anySlugSweepFound",
-          "divergence"
-        ]
-      },
-      "DebugDocChannelMetrics": {
-        "type": "object",
-        "properties": {
-          "sampledAt": {
-            "type": "string",
-            "description": "ISO 8601."
-          },
-          "window": {
-            "type": "string",
-            "enum": [
-              "retained_current_state"
-            ]
-          },
-          "batchesByStatus": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "description": "Kept batches by status: pending, waiting, accepted, dispatching, turn_started, turn_done, failed, expired, cancelled, in_doubt and unknown."
-          },
-          "unclaimedWaitingBatches": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "oldestUnclaimedWaitMs": {
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "revokedGrants": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "inDoubtBatches": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "reviewedWork": {
-            "type": "object",
-            "properties": {
-              "awaiting": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "replayed": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "cleared": {
-                "type": "integer",
-                "minimum": 0
-              }
-            },
-            "required": [
-              "awaiting",
-              "replayed",
-              "cleared"
-            ]
-          },
-          "correlatedTurnLatency": {
-            "type": "object",
-            "properties": {
-              "samples": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "sumMs": {
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "maxMs": {
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "invalidSamples": {
-                "type": "integer",
-                "minimum": 0
-              }
-            },
-            "required": [
-              "samples",
-              "sumMs",
-              "maxMs",
-              "invalidSamples"
-            ]
-          },
-          "requestAttempts": {
-            "type": "object",
-            "properties": {
-              "sinceBoot": {
-                "type": "string",
-                "description": "ISO 8601."
-              },
-              "rejectedRequestsByClass": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "description": "Refused requests since boot by class: invalid, too_large, authority, conflict, manifest, rate_backlog, storage, unavailable and other."
-              },
-              "replayRetentionResetResponses": {
-                "type": "integer",
-                "minimum": 0
-              }
-            },
-            "required": [
-              "sinceBoot",
-              "rejectedRequestsByClass",
-              "replayRetentionResetResponses"
-            ]
-          }
-        },
-        "required": [
-          "sampledAt",
-          "window",
-          "batchesByStatus",
-          "unclaimedWaitingBatches",
-          "oldestUnclaimedWaitMs",
-          "revokedGrants",
-          "inDoubtBatches",
-          "reviewedWork",
-          "correlatedTurnLatency",
-          "requestAttempts"
         ]
       },
       "LoadGateWaitingLine": {
