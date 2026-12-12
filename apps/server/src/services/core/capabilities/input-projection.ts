@@ -1,6 +1,7 @@
 /** Recover advertised object fields without changing the registry's executable input schema. */
 import { z } from 'zod';
 import type { CapabilityDefinition } from './capability-definition.js';
+import { assertRefusalSentences } from './declarations/refusal-sentences.js';
 
 /** Outer preprocess pipes validate at invocation; their output describes the public object. */
 export function capabilityInputObject(
@@ -89,13 +90,15 @@ function assertHttpInputReachable(capability: CapabilityDefinition): void {
  * reachable ({@link assertHttpInputReachable}), and a person-only capability
  * (`audience: 'person'`) may not declare an MCP surface. Every MCP caller is an
  * agent, so such a tool could only ever refuse; leaving it off MCP hides it
- * there instead.
+ * there instead. Its declared refusal sentences must be sendable as written
+ * (`assertRefusalSentences`).
  *
  * @param capability - The capability being composed.
  * @throws Naming what no caller could use.
  */
 export function assertHttpSurface(capability: CapabilityDefinition): void {
   assertHttpInputReachable(capability);
+  assertRefusalSentences(capability);
   if (capability.surfaces.http?.audience === 'person' && capability.surfaces.mcp) {
     throw new Error(
       `Capability registry: "${capability.id}" is for a person only (http.audience), ` +
