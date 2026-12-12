@@ -103,12 +103,13 @@ jobs:
 
       # security-gate polls for this status for about 90 seconds after its own
       # event, then fails. When this run is later than that, re-run the head's
-      # newest security-gate run if it did not pass, so the PR does not need a push
+      # newest security-gate run for this PR if it did not pass, so the PR does not need a push
       # or a hand re-run. A run still going may have read its last poll already, so
       # wait up to 2 minutes for it to finish first. Best effort: a failure here
       # only warns. It lists the repository's copy of security-gate; once a ruleset
       # requires its own copy (ci/security-gate-promotion.md), list by workflow id
-      # as .github/scripts/required-workflow-runs.jq does.
+      # as .github/scripts/required-workflow-runs.jq does. Only this PR's own run
+      # counts, never another PR's at the same sha (.github/scripts/security-gate-rerun.jq).
       - name: Re-run security-gate for this head
         if: steps.verdict.outputs.head_sha != ''
         env:
@@ -119,9 +120,11 @@ jobs:
         run: |
           set -o pipefail
           [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::warning::unexpected head '$HEAD_SHA'"; exit 0; }
+          [[ "$PR" =~ ^[1-9][0-9]*$ ]] || { echo "::warning::unexpected PR '$PR'"; exit 0; }
           for attempt in 1 2 3 4 5 6 7 8 9; do
-            latest=$(gh api "repos/$REPO/actions/workflows/security-gate.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=20" \
-              --jq '.workflow_runs | sort_by(.created_at) | last | select(. != null) | [.id, .status, (.conclusion // "")] | @tsv') || {
+            latest=$(gh api "repos/$REPO/actions/workflows/security-gate.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=20" |
+              jq -r -L .github/scripts --arg repo "$REPO" --argjson pr "$PR" \
+                'include "security-gate-rerun"; newest_gate_run($repo; $pr)') || {
               echo "::warning::could not list security-gate runs for ${HEAD_SHA:0:7}"
               exit 0
             }
@@ -136,7 +139,6 @@ jobs:
           fi
           [[ "$id" =~ ^[1-9][0-9]*$ ]] || { echo "::warning::unexpected run id '$id'"; exit 0; }
           # A push during the wait: re-running the old head's gate would cancel the new head's.
-          [[ "$PR" =~ ^[1-9][0-9]*$ ]] || { echo "::warning::unexpected PR '$PR'"; exit 0; }
           now=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha) || { echo "::warning::could not read PR #$PR"; exit 0; }
           if [ "$now" != "$HEAD_SHA" ]; then
             echo "::notice::PR #$PR moved past ${HEAD_SHA:0:7}; its newer run re-runs the gate."
