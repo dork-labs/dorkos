@@ -429,6 +429,15 @@ export function conformanceSampleInputs(
     // its own `WORKSPACE_READ_FAILED` (DOR-4978).
     'workspaces.get': { id: 'conformance-workspace' },
     'workspaces.lookup': { path: '/nonexistent-conformance-folder' },
+    // A person's own templates (DOR-4978): a built-in's id, refused before the catalog is read.
+    'templates.create': {
+      id: 'blank',
+      name: 'B',
+      description: '',
+      source: '',
+      category: 'general',
+    },
+    'templates.delete': { id: 'blank' },
     'mcp.undo_global_allow': {
       name: 'conformance-srv',
       agentId: 'conformance-agent',
