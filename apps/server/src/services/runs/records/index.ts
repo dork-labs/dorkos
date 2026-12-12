@@ -9,10 +9,12 @@
  * A record is written only when, in this order:
  *
  * - it came from a source built here, and it parses;
- * - when it names a run: the run is this computer's, live, and its actor is
- *   the run's agent or runtime (and the run is the named chat's, if it names one);
+ * - when it names a run: the run is this computer's, live (or `starting`, for
+ *   the one notice a launch raises), and its actor is the run row's agent or
+ *   runtime (and the run is the named chat's, if it names one);
  * - when it names a chat and no run: the chat is placed on this computer, and
- *   its actor is that chat's agent;
+ *   its actor is that chat's agent, or its runtime when the chat has no agent
+ *   as a positive fact;
  * - when it names neither: its actor is a runtime, never an agent, so it is
  *   attributed to the computer;
  * - when it carries a chat to a new id: the new id is unknown or this
@@ -128,6 +130,17 @@ function carryOf(record: ComputerRecordOf<CheckedKind>): { from: string; to: str
   return undefined;
 }
 
+/**
+ * Whether a record may be reported on a run that is still `starting`: only a notice about the
+ * agent's own folder rules, which the launch raises before the turn starts. Its actor is still
+ * checked against the run row's own agent, or its runtime when the row has no agent.
+ */
+function reportsAtLaunch(record: ComputerRecordOf<CheckedKind>): boolean {
+  return (
+    record.kind === 'notice' && record.notice.notificationKind === 'agent.folder_rules_too_long'
+  );
+}
+
 /** Why the payload names something the actor is not, or `undefined` when it does not. */
 function payloadRefusal(record: ComputerRecordOf<CheckedKind>): string | undefined {
   if (
@@ -170,7 +183,16 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
   function chatRefusal(record: ComputerRecord, chatId: string): string | undefined {
     const own = placedRunsOf(chatId);
     if (own.length === 0) return 'a chat not placed on this computer';
-    if (record.actor.kind !== 'agent') return 'no agent is known for the chat';
+    if (record.actor.kind !== 'agent') {
+      // Its runtime, only when the chat has no agent as a positive fact (C11 K5): no run of it
+      // names one, and every run that started ran on the actor's runtime.
+      const runtimes = new Set(own.map((run) => run.runtime).filter((r) => r !== null));
+      return own.every((run) => run.agentId === null) &&
+        runtimes.size === 1 &&
+        runtimes.has(record.actor.runtime)
+        ? undefined
+        : 'no agent is known for the chat';
+    }
     const agents = new Set(own.map((run) => run.agentId).filter((id) => id !== null));
     return agents.size === 1 && agents.has(record.actor.agentId)
       ? undefined
@@ -183,10 +205,12 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     if (carry && record.chatId !== undefined && record.chatId !== carry.from) {
       return 'a carry from another chat';
     }
-    // A re-key is the runtime's own rename, never an agent's act. Its ids, their placement and
-    // whether it is required are decided by its writer from the space's data (M3, `chat-rekey.ts`).
-    if (record.kind === 'chat_rekeyed' && record.runId === undefined) {
-      return record.actor.kind === 'runtime' ? {} : 'a re-key that names an agent';
+    // A re-key is the runtime's own rename, never an agent's act, whatever else it carries
+    // (S-1). Its ids, their placement and whether it is required are decided by its writer
+    // from the space's data (M3, `chat-rekey.ts`).
+    if (record.kind === 'chat_rekeyed') {
+      if (record.actor.kind !== 'runtime') return 'a re-key that names an agent';
+      if (record.runId === undefined) return {};
     }
     const chatId = carry?.from ?? record.chatId;
     let run: TurnRun | undefined;
@@ -194,7 +218,10 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
       run = store.get(record.runId);
       // A live run another process holds is not this one's to report on.
       if (!run || run.ownerEpoch !== store.epoch) return 'no such run on this computer';
-      if (run.status !== 'started' && run.status !== 'running') return 'a run that is not live';
+      const live = run.status === 'started' || run.status === 'running';
+      if (!live && !(run.status === 'starting' && reportsAtLaunch(record))) {
+        return 'a run that is not live';
+      }
       if (!actsFor(record, run)) return 'an actor that is not the run’s';
       const runId = run.id;
       if (chatId !== undefined && !store.listForChat(chatId).some((r) => r.id === runId)) {

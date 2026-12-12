@@ -15,7 +15,7 @@ import { isDorkosScript, runsThisApp, terminalCommandScript, type ScriptTarget }
 import { shellLineFor, type ShellLine } from './shell-line';
 
 /** Where the script goes, in `~` form for display. */
-export const SCRIPT_DISPLAY_PATH = '~/.local/bin/dorkos';
+const SCRIPT_DISPLAY_PATH = '~/.local/bin/dorkos';
 
 /**
  * The row's state. Mirrored in the client as `TerminalCommandStatus`
@@ -197,6 +197,7 @@ export async function installTerminalCommand(
  *
  * @param temp - The finished script, beside its final name.
  * @param file - Where it goes.
+ * @internal Exported for testing.
  */
 export async function placeNew(temp: string, file: string): Promise<void> {
   await link(temp, file);

@@ -24,12 +24,6 @@ vi.mock('../../launch/launch-session.js', () => ({
   isSessionLaunchRefusal: (r: object) => 'refused' in r,
   isAgentLaunchCapFull: vi.fn(() => false),
 }));
-vi.mock('../../../notifications/emitters/session-lifecycle.js', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('../../../notifications/emitters/session-lifecycle.js')
-  >()),
-  notifyAutoMoveFailed: vi.fn(),
-}));
 
 import { dispatchSessionMessage, isAgentLaunchCapFull } from '../../launch/launch-session.js';
 import { NotificationStore } from '../../../notifications/notification-store.js';
@@ -49,6 +43,8 @@ import type { AccountUsageStore } from '../../../core/usage/account-usage-store.
 import type { RuntimeAccount } from '../../../core/usage/runtime-accounts.js';
 import { disposeProjector, getOrCreateProjector } from '../../session-state-projector.js';
 import { SessionLimitStore, setSessionLimitStore } from '../session-limit-store.js';
+import { setRecordSinkSlot } from '../../../core/record-producer/record-producer.js';
+import { writeComputerNotice } from '../../../notifications/computer-records/notice-port.js';
 import { setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
 import {
   TEAMMATE_LIMIT,
@@ -258,6 +254,11 @@ beforeEach(() => {
   setSessionLimitStore(store);
   notifications = new NotificationService(new NotificationStore(db));
   setNotificationService(notifications);
+  // A notice record goes to the space side's notice port, as the run record's writer hands it
+  // on once its claim holds (the claim has its own suite).
+  setRecordSinkSlot({
+    record: (record) => record.kind === 'notice' && writeComputerNotice(record, undefined),
+  });
   vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
   setAgentPathLookup({ getByPath: () => undefined });
   runtimeRegistry.setDb(db);
@@ -298,6 +299,7 @@ afterEach(() => {
   setSessionLimitStore(undefined);
   setAccountUsageStore(undefined);
   setNotificationService(null);
+  setRecordSinkSlot(undefined);
   resetAgentPathLookup();
   vi.restoreAllMocks();
   __resetAccountAdvisorForTests();

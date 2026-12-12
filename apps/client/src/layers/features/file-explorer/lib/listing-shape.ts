@@ -28,6 +28,8 @@ import type { ExplorerEntry } from '../model/source';
  * The dotfile rule covers most of these on its own — they are listed anyway, so
  * that the list reads as the whole answer rather than half of one, and so
  * `node_modules` is not the lone special case nobody remembers.
+ *
+ * @internal Exported for testing.
  */
 export const HIDDEN_ENTRY_NAMES: readonly string[] = [
   '.git',
@@ -42,6 +44,7 @@ export const HIDDEN_ENTRY_NAMES: readonly string[] = [
  * {@link HIDDEN_ENTRY_NAMES}.
  *
  * @param name - The entry's own name, with no directory in it.
+ * @internal Exported for testing.
  */
 export function isHiddenEntryName(name: string): boolean {
   return name.startsWith('.') || HIDDEN_ENTRY_NAMES.includes(name);
@@ -54,6 +57,8 @@ export function isHiddenEntryName(name: string): boolean {
  * their room, and the one a repository has always used for the same job. Matched
  * without regard to case, because a filesystem's opinion on that varies and a
  * reader's does not.
+ *
+ * @internal Exported for testing.
  */
 export const PINNED_ENTRY_NAMES: readonly string[] = ['ROOM.md', 'README.md'];
 

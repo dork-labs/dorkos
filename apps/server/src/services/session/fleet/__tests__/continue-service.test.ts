@@ -27,8 +27,9 @@ vi.mock('../../launch/launch-session.js', () => ({
   isSessionLaunchRefusal: (r: object) => 'refused' in r,
   isAgentLaunchCapFull: vi.fn(() => false),
 }));
-vi.mock('../../../notifications/emitters/session-lifecycle.js', () => ({
-  notifyAutoMoveFailed: vi.fn(),
+// The "could not move it" notice goes out as a record; these cases count the reports.
+vi.mock('../notices/chat-notice-actor.js', () => ({
+  reportChatNotice: vi.fn(async () => undefined),
 }));
 /** Whether this computer reads as linked to a DorkOS account (credits cases). */
 const cloudLink = vi.hoisted(() => ({ linked: false }));
@@ -37,7 +38,7 @@ vi.mock('../../../core/cloud/credits-availability.js', () => ({
 }));
 
 import { dispatchSessionMessage, isAgentLaunchCapFull } from '../../launch/launch-session.js';
-import { notifyAutoMoveFailed } from '../../../notifications/emitters/session-lifecycle.js';
+import { reportChatNotice } from '../notices/chat-notice-actor.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import { CODEX_CAPABILITIES } from '../../../runtimes/codex/runtime-constants.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
@@ -829,7 +830,7 @@ describe('core’s automatic handoff', () => {
 
   beforeEach(() => {
     vi.mocked(isAgentLaunchCapFull).mockReturnValue(false);
-    vi.mocked(notifyAutoMoveFailed).mockClear();
+    vi.mocked(reportChatNotice).mockClear();
   });
 
   it('plans auto for an unclaimed session, and shows it handing off', async () => {
@@ -921,8 +922,12 @@ describe('core’s automatic handoff', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.waitFor(() => expect(plan('src-1')).toEqual({ mode: 'ask' }));
     expect(dispatchSessionMessage).not.toHaveBeenCalled();
-    expect(notifyAutoMoveFailed).toHaveBeenCalledTimes(1);
-    expect(notifyAutoMoveFailed).toHaveBeenCalledWith('src-1', '/work/project', expect.anything());
+    expect(reportChatNotice).toHaveBeenCalledTimes(1);
+    expect(reportChatNotice).toHaveBeenCalledWith(
+      expect.any(Function),
+      'src-1',
+      expect.objectContaining({ notificationKind: 'account.limited' })
+    );
   });
 
   it('starts one session when a person’s continue is already running as the timer fires', async () => {

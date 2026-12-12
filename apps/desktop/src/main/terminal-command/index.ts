@@ -24,8 +24,6 @@ import {
   type TerminalCommandResult,
 } from './state';
 
-export type { TerminalCommandResult, TerminalCommandStatus } from './state';
-
 /** IPC channels (mirrored in `preload/index.ts`). */
 const STATUS_CHANNEL = 'terminal-command:status';
 const INSTALL_CHANNEL = 'terminal-command:install';

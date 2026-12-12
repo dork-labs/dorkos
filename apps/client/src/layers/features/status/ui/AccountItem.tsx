@@ -32,7 +32,7 @@ const TONE_CLASSES = {
 } as const;
 
 /** Props for {@link AccountTrigger}. */
-export interface AccountTriggerProps extends Omit<ComponentPropsWithRef<'button'>, 'color'> {
+interface AccountTriggerProps extends Omit<ComponentPropsWithRef<'button'>, 'color'> {
   /** The account's name, always printed. */
   name: string;
   /** The account's color, or `null` when unknown (no dot is drawn). */
@@ -56,7 +56,7 @@ export interface AccountTriggerProps extends Omit<ComponentPropsWithRef<'button'
  * reader hears "Acct 4, out until Tue 3pm" and color is never the only signal.
  * The name truncates first at narrow widths; the state words never do.
  */
-export function AccountTrigger({
+function AccountTrigger({
   name,
   color,
   chipState,
@@ -103,7 +103,7 @@ export function AccountTrigger({
 }
 
 /** Props for {@link AccountMenuRow}. */
-export interface AccountMenuRowProps {
+interface AccountMenuRowProps {
   /** What the row says: the account's name, or `Default: <name>`. */
   label: string;
   /** The account's color, or `null` when unknown. */
@@ -113,7 +113,7 @@ export interface AccountMenuRowProps {
 }
 
 /** One row of the pre-launch account menu: dot, name, and the account's usage bars. */
-export function AccountMenuRow({ label, color, usage }: AccountMenuRowProps) {
+function AccountMenuRow({ label, color, usage }: AccountMenuRowProps) {
   return (
     <span className="flex w-full min-w-0 items-center gap-2">
       {color && (
@@ -243,7 +243,7 @@ function AccountPicker({
 }
 
 /** Props for {@link AccountItem}. */
-export interface AccountItemProps {
+interface AccountItemProps {
   /** The session the chip belongs to; a pre-launch pick is stored with it. */
   sessionId: string;
   /** The session's account, from `useSessionAccount`. */

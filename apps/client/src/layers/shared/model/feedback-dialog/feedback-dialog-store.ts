@@ -22,7 +22,7 @@ import { create } from 'zustand';
 import type { FeedbackSubmissionKind } from '@dorkos/shared/telemetry-events';
 
 /** What an entry point can pre-fill when opening the dialog. */
-export interface FeedbackPrefill {
+interface FeedbackPrefill {
   /** Which kind to preselect. Defaults to `feedback` when omitted. */
   kind?: FeedbackSubmissionKind;
   /** A starting message (e.g. a crash stub or a failed-action summary). */

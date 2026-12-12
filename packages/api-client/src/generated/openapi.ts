@@ -939,6 +939,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/files/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a file or folder in a chat’s folder
+         * @description Copies `from` to `to`, both inside `cwd`; a folder is copied with everything in it. Folders missing above `to` are made. Nothing is replaced: a name already taken is 409. Not from a sign-in on your network.
+         */
+        post: operations["files.createCopies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/canvas/docs/{id}/events": {
         parameters: {
             query?: never;
@@ -2213,48 +2233,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/mesh/agents/{id}/access": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the agents one agent may reach
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Every other registered agent in a namespace this one may reach, by the namespace rules, in registry order, in one list. Another agent reads them without their private fields, except its own.
-         */
-        get: operations["mesh.getAgentsAccess"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/mesh/agents/{id}/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read one agent’s health
-         * @description Whether the agent is active, inactive, stale or unreachable, and when it was last seen. It carries no private fields, so every caller reads the same answer.
-         */
-        get: operations["mesh.getAgentsHealth"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/mesh/agents/{id}/heartbeat": {
         parameters: {
             query?: never;
@@ -2843,28 +2821,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/mesh/agents/paths": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List agent folders
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Every registered agent with the folder it lives in, in one list. Another agent reads them without `projectPath`, except its own.
-         */
-        get: operations["mesh.getAgentsPaths"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/mesh/agents/{id}": {
         parameters: {
             query?: never;
@@ -2872,8 +2828,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get mesh agent */
-        get: operations["mesh.getAgents"];
+        /**
+         * Read one agent
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     One registered agent by its id. Read by another agent, it leaves out persona, conventions, permissions, MCP servers, workspace and folder.
+         */
+        get: operations["mesh.get_agent"];
         put?: never;
         post?: never;
         /**
@@ -6758,6 +6719,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mesh/agents/paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the agents’ folders
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Every registered agent with the folder it lives in, in one list. Another agent reads them without `projectPath`, except its own.
+         */
+        get: operations["mesh.list_agent_paths"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mesh/agents/{id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the agents one agent may reach
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Every other registered agent in a namespace this one may reach, by the namespace rules, in registry order, in one list. Another agent reads them without their private fields, except its own.
+         */
+        get: operations["mesh.list_reachable_agents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mesh/agents/{id}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one agent’s health
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Whether the agent is active, inactive, stale or unreachable, and when it was last seen. It carries no private fields, so every caller reads the same answer.
+         */
+        get: operations["mesh.agent_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mesh/agents/{id}/data": {
         parameters: {
             query?: never;
@@ -8492,28 +8519,6 @@ export interface paths {
          *     Move the entry at `from` to `to`, both under `cwd`, making any folders above `to`. Refused when `from` is gone or `to` is taken. A person’s door: agents move files with their own tools.
          */
         post: operations["files.rename"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/files/copies": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Copy a file or folder
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Copy the entry at `from` to `to`, both under `cwd`, making any folders above `to`. A folder copies with everything in it, never into itself. Refused when `from` is gone or `to` is taken. Any caller the hand route answered may copy, as before.
-         */
-        post: operations["files.copy"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13347,26 +13352,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/mcp-config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List an agent folder’s MCP servers
-         * @description The MCP servers one runtime has for a folder: live from the runtime when it reports them, otherwise from the folder’s `.mcp.json` for Claude Code, and none for any other runtime. Names, types and statuses only; it changes nothing. `path` must be inside the folders DorkOS may use.
-         */
-        get: operations["mcp.config"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/errors": {
         parameters: {
             query?: never;
@@ -13790,6 +13775,26 @@ export interface paths {
          * @description Turns managed remote access off here and asks DorkOS Cloud to forget this computer. Only the install’s owner, using the app at this computer or over an encrypted link, may withdraw it: never an agent, an approval token or an API key. It works with login or Cloud down. Answers once the local part is done; Cloud’s answer arrives on `GET /api/events` as `tunnel_status`. A request over plain `http` from another device on your network is refused (`not_from_network`).
          */
         post: operations["remoteAccess.createWithdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an agent folder’s MCP servers
+         * @description The MCP servers one runtime has for a folder: live from the runtime when it reports them, otherwise from the folder’s `.mcp.json` for Claude Code, and none for any other runtime. Any caller the login gate lets in may read it, for a folder inside the ones DorkOS may use.
+         */
+        get: operations["mcpConfig.get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14540,6 +14545,15 @@ export interface components {
             commandCount: number;
             pluginCount: number;
             errorCount: number;
+        };
+        FileMutationResponse: {
+            /** @enum {boolean} */
+            ok: true;
+        };
+        CopyEntryRequest: {
+            cwd: string;
+            from: string;
+            to: string;
         };
         /** @description A `candidate` frame: a folder that looks like an agent. */
         DiscoveryCandidate: {
@@ -15736,18 +15750,6 @@ export interface components {
             }[];
             tokens: number;
         };
-        AgentHealth: {
-            agentId: string;
-            name: string;
-            status: components["schemas"]["AgentHealthStatus"];
-            lastSeenAt: string | null;
-            lastSeenEvent: string | null;
-            registeredAt: string;
-            runtime: components["schemas"]["AgentRuntime"];
-            capabilities: string[];
-        };
-        /** @enum {string} */
-        AgentHealthStatus: "active" | "inactive" | "stale" | "unreachable";
         HeartbeatRequest: {
             /** @description Defaults to `"heartbeat"`. */
             event?: string;
@@ -19505,6 +19507,11 @@ export interface components {
             /** @default null */
             lastSeenEvent: string | null;
         };
+        /**
+         * @default stale
+         * @enum {string}
+         */
+        AgentHealthStatus: "active" | "inactive" | "stale" | "unreachable";
         CrossNamespaceRule: {
             sourceNamespace: string;
             targetNamespace: string;
@@ -19522,6 +19529,16 @@ export interface components {
             deniedBy: string;
             /** Format: date-time */
             deniedAt: string;
+        };
+        AgentHealth: {
+            agentId: string;
+            name: string;
+            status: components["schemas"]["AgentHealthStatus"];
+            lastSeenAt: string | null;
+            lastSeenEvent: string | null;
+            registeredAt: string;
+            runtime: components["schemas"]["AgentRuntime"];
+            capabilities: string[];
         };
         RegisterAgentRequest: {
             path: string;
@@ -20410,16 +20427,7 @@ export interface components {
             type: "file" | "dir";
             content?: string;
         };
-        FileMutationResponse: {
-            /** @enum {boolean} */
-            ok: true;
-        };
         RenameEntryRequest: {
-            cwd: string;
-            from: string;
-            to: string;
-        };
-        CopyEntryRequest: {
             cwd: string;
             from: string;
             to: string;
@@ -26638,6 +26646,75 @@ export interface operations {
             };
         };
     };
+    "files.createCopies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Copied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileMutationResponse"];
+                };
+            };
+            /** @description `invalid_request` (the body failed its checks, or a path can’t be followed), `working_folder_root` (`from` or `to` is the chat’s top folder) or `copy_into_self` (a folder into itself) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary` (a path is outside the chat’s folder), `forbidden` (DorkOS may not read the folder, or the system refused the copy) or `not_from_network` (a sign-in on your network) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: nothing at `from` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `already_exists`: something already has the name `to` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the copy failed; nothing was left half done */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "canvas.createDocsEvents": {
         parameters: {
             query?: never;
@@ -31687,168 +31764,6 @@ export interface operations {
             };
         };
     };
-    "mesh.getAgentsAccess": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The agent’s id. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The agents it may reach */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        agents: {
-                            /** @description ULID assigned at registration (DOR-5604) */
-                            id: string;
-                            /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
-                            localNames?: string[];
-                            name: string;
-                            /**
-                             * @description Human-readable display name. Falls back to name (slug) when absent.
-                             * @example My Cool Agent
-                             */
-                            displayName?: string;
-                            /** @default  */
-                            description: string;
-                            runtime: components["schemas"]["AgentRuntime"];
-                            /** @default [] */
-                            capabilities: string[];
-                            behavior?: components["schemas"]["AgentBehavior"];
-                            namespace?: string;
-                            /** Format: date-time */
-                            registeredAt: string;
-                            registeredBy: string;
-                            /**
-                             * @description System prompt persona text injected into Claude sessions
-                             * @example You are backend-bot, an expert in REST API design...
-                             */
-                            persona?: string;
-                            /**
-                             * @description Whether persona text is injected into system prompt
-                             * @default true
-                             */
-                            personaEnabled: boolean;
-                            traits?: components["schemas"]["Traits"];
-                            conventions?: components["schemas"]["Conventions"];
-                            /**
-                             * @description CSS color override for visual identity (e.g., "#6366f1")
-                             * @example #6366f1
-                             */
-                            color?: string;
-                            /**
-                             * @description Emoji override for visual identity
-                             * @example 🤖
-                             */
-                            icon?: string;
-                            /**
-                             * @description System agents are auto-managed and cannot be deleted
-                             * @default false
-                             */
-                            isSystem: boolean;
-                            /**
-                             * @description Model new sessions for this agent start on, in its own runtime's id space. Absent = inherit the server default.
-                             * @example opus
-                             */
-                            model?: string;
-                            /**
-                             * @description Reasoning effort new sessions for this agent start at. Absent = inherit the server default.
-                             * @example high
-                             * @enum {string}
-                             */
-                            effort?: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh";
-                            /**
-                             * @description Claude Code account new sessions for this agent run and bill on, as a registry id (runtimes.claudeCode.accounts[].id). Absent = inherit the server default. Operator-only: agents cannot set this on themselves or on each other.
-                             * @example acme-corp
-                             */
-                            account?: string;
-                            permissions?: components["schemas"]["AgentPermissions"];
-                            /** @default [] */
-                            mcpServers: components["schemas"]["ManagedMcpServer"][];
-                            /**
-                             * @description Where this agent works. Absent, or unreadable, means its own folder. 'managed' gives it a private checkout of a repository; 'none' means it uses whatever folder the session is opened in.
-                             * @example {
-                             *       "mode": "home"
-                             *     }
-                             */
-                            workspace?: {
-                                /** @enum {string} */
-                                mode: "home" | "managed" | "none";
-                                /** @description Repository or directory the checkout is made from ('managed' only). */
-                                source?: string;
-                                /** @enum {string} */
-                                provider?: "worktree" | "clone";
-                            };
-                            /**
-                             * @description Account id this agent reports to: a mesh agent id, or a person’s account id. Absent or null = whoever created it, then the owner.
-                             * @example 01HZY8Q0V6S3W1A2B3C4D5E6F7
-                             */
-                            reportsTo?: string;
-                            /**
-                             * @description Set true when this agent reads mail, web pages or another app’s text. Every turn it runs is then treated as having read outside words. Only a person can set it back to false.
-                             * @example true
-                             */
-                            readsOutsideText?: boolean;
-                            /**
-                             * @description Account that created this agent (a person’s account id, or the creating agent’s mesh id). Written once at creation; null when unknown.
-                             * @example install:9f1c2d3e
-                             */
-                            createdBy?: string;
-                        }[];
-                    };
-                };
-            };
-            /** @description `not_found`: no agent with that id */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "mesh.getAgentsHealth": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The agent’s id. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The agent’s health */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentHealth"];
-                };
-            };
-            /** @description `not_found`: no agent with that id */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "mesh.createAgentsHeartbeat": {
         parameters: {
             query?: never;
@@ -34250,36 +34165,187 @@ export interface operations {
             500: components["responses"]["InternalErrorProblem"];
         };
     };
-    "mesh.getAgentsPaths": {
+    "mesh.get_agent": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description The Mesh id of the agent. */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Every agent, with its folder */
+            /** @description Read one agent result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        agents: {
-                            id: string;
-                            name: string;
-                            displayName?: string;
-                            projectPath?: string;
-                            icon?: string;
-                            color?: string;
-                            /** @description The runtime its turns run on, when its folder is bound to one. */
-                            effectiveRuntimeId?: string;
-                        }[];
+                        /** @description ULID assigned at registration (DOR-5604) */
+                        id: string;
+                        /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
+                        localNames?: string[];
+                        name: string;
+                        /**
+                         * @description Human-readable display name. Falls back to name (slug) when absent.
+                         * @example My Cool Agent
+                         */
+                        displayName?: string;
+                        /** @default  */
+                        description: string;
+                        runtime: components["schemas"]["AgentRuntime"];
+                        /** @default [] */
+                        capabilities: string[];
+                        behavior?: components["schemas"]["AgentBehavior"];
+                        namespace?: string;
+                        /** Format: date-time */
+                        registeredAt: string;
+                        registeredBy: string;
+                        /**
+                         * @description System prompt persona text injected into Claude sessions
+                         * @example You are backend-bot, an expert in REST API design...
+                         */
+                        persona?: string;
+                        /**
+                         * @description Whether persona text is injected into system prompt
+                         * @default true
+                         */
+                        personaEnabled: boolean;
+                        traits?: components["schemas"]["Traits"];
+                        conventions?: components["schemas"]["Conventions"];
+                        /**
+                         * @description CSS color override for visual identity (e.g., "#6366f1")
+                         * @example #6366f1
+                         */
+                        color?: string;
+                        /**
+                         * @description Emoji override for visual identity
+                         * @example 🤖
+                         */
+                        icon?: string;
+                        /**
+                         * @description System agents are auto-managed and cannot be deleted
+                         * @default false
+                         */
+                        isSystem: boolean;
+                        /**
+                         * @description Model new sessions for this agent start on, in its own runtime's id space. Absent = inherit the server default.
+                         * @example opus
+                         */
+                        model?: string;
+                        /**
+                         * @description Reasoning effort new sessions for this agent start at. Absent = inherit the server default.
+                         * @example high
+                         * @enum {string}
+                         */
+                        effort?: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh";
+                        /**
+                         * @description Claude Code account new sessions for this agent run and bill on, as a registry id (runtimes.claudeCode.accounts[].id). Absent = inherit the server default. Operator-only: agents cannot set this on themselves or on each other.
+                         * @example acme-corp
+                         */
+                        account?: string;
+                        permissions?: components["schemas"]["AgentPermissions"];
+                        /** @default [] */
+                        mcpServers: components["schemas"]["ManagedMcpServer"][];
+                        /**
+                         * @description Where this agent works. Absent, or unreadable, means its own folder. 'managed' gives it a private checkout of a repository; 'none' means it uses whatever folder the session is opened in.
+                         * @example {
+                         *       "mode": "home"
+                         *     }
+                         */
+                        workspace?: {
+                            /** @enum {string} */
+                            mode: "home" | "managed" | "none";
+                            /** @description Repository or directory the checkout is made from ('managed' only). */
+                            source?: string;
+                            /** @enum {string} */
+                            provider?: "worktree" | "clone";
+                        };
+                        /**
+                         * @description Account id this agent reports to: a mesh agent id, or a person’s account id. Absent or null = whoever created it, then the owner.
+                         * @example 01HZY8Q0V6S3W1A2B3C4D5E6F7
+                         */
+                        reportsTo?: string;
+                        /**
+                         * @description Set true when this agent reads mail, web pages or another app’s text. Every turn it runs is then treated as having read outside words. Only a person can set it back to false.
+                         * @example true
+                         */
+                        readsOutsideText?: boolean;
+                        /**
+                         * @description Account that created this agent (a person’s account id, or the creating agent’s mesh id). Written once at creation; null when unknown.
+                         * @example install:9f1c2d3e
+                         */
+                        createdBy?: string;
                     };
                 };
             };
-            /** @description `internal_error`: the registry could not be read */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -34288,30 +34354,17 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-        };
-    };
-    "mesh.getAgents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Agent details; another agent reads them without its private fields */
-            200: {
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgentManifest"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Validation error */
-            400: {
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -64691,6 +64744,451 @@ export interface operations {
             };
         };
     };
+    "mesh.list_agent_paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the agents’ folders result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        agents: {
+                            id: string;
+                            name: string;
+                            displayName?: string;
+                            projectPath?: string;
+                            icon?: string;
+                            color?: string;
+                            /** @description The runtime its turns run on, when its folder is bound to one. */
+                            effectiveRuntimeId?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "mesh.list_reachable_agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The Mesh id of the agent. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the agents one agent may reach result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        agents: {
+                            /** @description ULID assigned at registration (DOR-5604) */
+                            id: string;
+                            /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
+                            localNames?: string[];
+                            name: string;
+                            /**
+                             * @description Human-readable display name. Falls back to name (slug) when absent.
+                             * @example My Cool Agent
+                             */
+                            displayName?: string;
+                            /** @default  */
+                            description: string;
+                            runtime: components["schemas"]["AgentRuntime"];
+                            /** @default [] */
+                            capabilities: string[];
+                            behavior?: components["schemas"]["AgentBehavior"];
+                            namespace?: string;
+                            /** Format: date-time */
+                            registeredAt: string;
+                            registeredBy: string;
+                            /**
+                             * @description System prompt persona text injected into Claude sessions
+                             * @example You are backend-bot, an expert in REST API design...
+                             */
+                            persona?: string;
+                            /**
+                             * @description Whether persona text is injected into system prompt
+                             * @default true
+                             */
+                            personaEnabled: boolean;
+                            traits?: components["schemas"]["Traits"];
+                            conventions?: components["schemas"]["Conventions"];
+                            /**
+                             * @description CSS color override for visual identity (e.g., "#6366f1")
+                             * @example #6366f1
+                             */
+                            color?: string;
+                            /**
+                             * @description Emoji override for visual identity
+                             * @example 🤖
+                             */
+                            icon?: string;
+                            /**
+                             * @description System agents are auto-managed and cannot be deleted
+                             * @default false
+                             */
+                            isSystem: boolean;
+                            /**
+                             * @description Model new sessions for this agent start on, in its own runtime's id space. Absent = inherit the server default.
+                             * @example opus
+                             */
+                            model?: string;
+                            /**
+                             * @description Reasoning effort new sessions for this agent start at. Absent = inherit the server default.
+                             * @example high
+                             * @enum {string}
+                             */
+                            effort?: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh";
+                            /**
+                             * @description Claude Code account new sessions for this agent run and bill on, as a registry id (runtimes.claudeCode.accounts[].id). Absent = inherit the server default. Operator-only: agents cannot set this on themselves or on each other.
+                             * @example acme-corp
+                             */
+                            account?: string;
+                            permissions?: components["schemas"]["AgentPermissions"];
+                            /** @default [] */
+                            mcpServers: components["schemas"]["ManagedMcpServer"][];
+                            /**
+                             * @description Where this agent works. Absent, or unreadable, means its own folder. 'managed' gives it a private checkout of a repository; 'none' means it uses whatever folder the session is opened in.
+                             * @example {
+                             *       "mode": "home"
+                             *     }
+                             */
+                            workspace?: {
+                                /** @enum {string} */
+                                mode: "home" | "managed" | "none";
+                                /** @description Repository or directory the checkout is made from ('managed' only). */
+                                source?: string;
+                                /** @enum {string} */
+                                provider?: "worktree" | "clone";
+                            };
+                            /**
+                             * @description Account id this agent reports to: a mesh agent id, or a person’s account id. Absent or null = whoever created it, then the owner.
+                             * @example 01HZY8Q0V6S3W1A2B3C4D5E6F7
+                             */
+                            reportsTo?: string;
+                            /**
+                             * @description Set true when this agent reads mail, web pages or another app’s text. Every turn it runs is then treated as having read outside words. Only a person can set it back to false.
+                             * @example true
+                             */
+                            readsOutsideText?: boolean;
+                            /**
+                             * @description Account that created this agent (a person’s account id, or the creating agent’s mesh id). Written once at creation; null when unknown.
+                             * @example install:9f1c2d3e
+                             */
+                            createdBy?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "mesh.agent_health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The Mesh id of the agent. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read one agent’s health result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentHealth"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "mesh.delete_agent_data": {
         parameters: {
             query?: never;
@@ -75741,120 +76239,6 @@ export interface operations {
         };
         responses: {
             /** @description Move or rename a file or folder result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FileMutationResponse"];
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "files.copy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["CopyEntryRequest"];
-            };
-        };
-        responses: {
-            /** @description Copy a file or folder result */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -99679,136 +100063,6 @@ export interface operations {
             };
         };
     };
-    "mcp.config": {
-        parameters: {
-            query?: {
-                /** @description The agent folder, an absolute path. Send it once. */
-                path?: string | string[];
-                /** @description The runtime to ask, such as `claude-code`. The default runtime when left out. */
-                runtime?: string | string[];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description List an agent folder’s MCP servers result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        servers: {
-                            name: string;
-                            /** @enum {string} */
-                            type: "stdio" | "sse" | "http";
-                            /**
-                             * @description Left out when the list comes from `.mcp.json`.
-                             * @enum {string}
-                             */
-                            status?: "connected" | "failed" | "needs-auth" | "pending" | "disabled";
-                            /** @description Why it failed, when it did. */
-                            error?: string;
-                            /** @description Where it is set up, such as `project` or `user`. */
-                            scope?: string;
-                        }[];
-                    };
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: no `path`, a repeated value, or no runtime by that name. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `outside_boundary` or `forbidden`: the folder is outside the ones DorkOS may use, or can’t be read. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "errors.report": {
         parameters: {
             query?: never;
@@ -101524,6 +101778,82 @@ export interface operations {
             };
             /** @description Refused: no signed-in person while login is on, or an agent or approval token (`person_only`); not at this computer and not on an encrypted link, or not the owner using the app (`operator_only`); or from another device on your network over plain `http` (`not_from_network`) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "mcpConfig.get": {
+        parameters: {
+            query: {
+                /** @description The agent folder, an absolute path. */
+                path: string;
+                /** @description The runtime to ask, such as `claude-code`. The default runtime when left out. */
+                runtime?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The folder’s MCP servers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        servers: {
+                            name: string;
+                            /** @enum {string} */
+                            type: "stdio" | "sse" | "http";
+                            /**
+                             * @description Left out when the list comes from `.mcp.json`.
+                             * @enum {string}
+                             */
+                            status?: "connected" | "failed" | "needs-auth" | "pending" | "disabled";
+                            /** @description Why it failed, when it did. */
+                            error?: string;
+                            /** @description Where it is set up, such as `project` or `user`. */
+                            scope?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description No `path`, or no runtime by that name (`invalid_request`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Login is on and the request carries no sign-in or key: the login gate’s body */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthRequired"];
+                };
+            };
+            /** @description The folder is outside the ones DorkOS may use (`outside_boundary`) or can’t be read (`forbidden`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The folder’s MCP servers could not be read (`internal_error`) */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

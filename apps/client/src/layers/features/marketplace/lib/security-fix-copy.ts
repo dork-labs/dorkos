@@ -8,9 +8,13 @@
  */
 
 /** The longest summary shown before it is cut on a word. */
-export const SECURITY_SUMMARY_SHOWN_MAX = 200;
+const SECURITY_SUMMARY_SHOWN_MAX = 200;
 
-/** `text` whole when it fits under `max`, else cut at its last space before it, with "…". */
+/**
+ * `text` whole when it fits under `max`, else cut at its last space before it, with "…".
+ *
+ * @internal Exported for testing.
+ */
 export function cutOnWord(text: string, max: number): string {
   const chars = [...text];
   // The schema caps a summary at the same length, so one that fits is whole.

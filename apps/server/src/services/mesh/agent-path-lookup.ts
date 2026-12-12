@@ -10,8 +10,8 @@
  *
  * A process-wide singleton, set once at boot from the real `MeshCore`
  * ({@link setAgentPathLookup}) — mirrors `notification-service.ts` and
- * `agent-identity-service.ts`: the callers (a session-lifecycle projector
- * listener, an interaction-change listener) fire from module-level
+ * `agent-identity-service.ts`: the callers (an interaction-change listener,
+ * the run outbox's chat places) fire from module-level
  * subscriptions with no constructor to receive a dependency into, so they
  * read a singleton the same way `notify()` and `armEscalation()` do.
  *

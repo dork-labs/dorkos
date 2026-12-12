@@ -84,7 +84,7 @@ export function isChangedSinceAllowed(
  *
  * @param version - The manifest version.
  */
-export function versionLabel(version: string): string {
+function versionLabel(version: string): string {
   return /^\d/.test(version) ? `v${version}` : version;
 }
 

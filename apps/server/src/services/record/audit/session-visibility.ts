@@ -78,6 +78,7 @@ const KNOWN_KINDS: Record<TurnOrigin['kind'], true> = {
   'account-handoff': true,
   'account-resume': true,
   resume: true,
+  'watcher-wake': true,
   'test-harness': true,
 };
 
