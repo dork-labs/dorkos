@@ -36,7 +36,11 @@
  */
 import { assessProcessLiveness, isProcessAlive } from '@dorkos/shared/process-liveness';
 
-/** How often the dev child re-checks that the process that spawned it is still alive. */
+/**
+ * How often the dev child re-checks that the process that spawned it is still alive.
+ *
+ * @internal Exported for testing.
+ */
 export const ORPHAN_CHECK_INTERVAL_MS = 2_000;
 
 /** What {@link exitWhenOrphaned} reads from the environment, narrowed for testability. */
@@ -75,6 +79,7 @@ export interface OrphanWatchdogEnv {
  * @param parentStartedAt - When the shell reported it started, or `null` if
  *   that couldn't be established at spawn time (falls back to bare
  *   `isProcessAlive` liveness with no corroboration at all).
+ * @internal Exported for testing.
  */
 export function createParentLivenessCheck(
   parentPid: number,

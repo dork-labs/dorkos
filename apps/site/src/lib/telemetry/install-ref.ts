@@ -27,11 +27,15 @@
  * @module lib/telemetry/install-ref
  */
 
-/** The random part of a ref: 12 lowercase base-36 characters. */
+/**
+ * The random part of a ref: 12 lowercase base-36 characters.
+ *
+ * @internal Exported for testing.
+ */
 export const INSTALL_REF_TOKEN_PATTERN = /^[a-z0-9]{12}$/;
 
 /** A campaign tag carried by a ref: short, and only plain characters. */
-export const INSTALL_REF_UTM_PATTERN = /^[a-z0-9_-]{1,32}$/;
+const INSTALL_REF_UTM_PATTERN = /^[a-z0-9_-]{1,32}$/;
 
 const TOKEN_LENGTH = 12;
 const UTM_MAX_LENGTH = 32;

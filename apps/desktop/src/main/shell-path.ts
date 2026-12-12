@@ -110,7 +110,7 @@ function looksLikeAPath(value: string): boolean {
  * @param dump - The text between the markers.
  * @returns Each variable's name and value.
  */
-export function parseEnvDump(dump: string): ReadonlyMap<string, string> {
+function parseEnvDump(dump: string): ReadonlyMap<string, string> {
   const records = dump.includes('\0') ? dump.split('\0') : dump.split('\n');
   const vars = new Map<string, string>();
   for (const record of records) {

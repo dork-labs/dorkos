@@ -8,10 +8,10 @@ import type { SystemModule } from '@/layers/features/marketing/lib/modules';
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 /** Dot grid spacing in pixels */
-export const DOT_SPACING = 5;
+const DOT_SPACING = 5;
 
 /** Dot radius in pixels */
-export const DOT_RADIUS = 1.5;
+const DOT_RADIUS = 1.5;
 
 /** Cursor illumination radius in pixels */
 export const ILLUMINATE_RADIUS = 160;
@@ -39,7 +39,7 @@ export const ORANGE_B = 4;
 // 3×2 grid: Engine and Mesh occupy the inner columns, others wrap around.
 // These are multiplied by canvas dimensions at render time.
 
-export const MODULE_POSITIONS: Record<string, { nx: number; ny: number }> = {
+const MODULE_POSITIONS: Record<string, { nx: number; ny: number }> = {
   core: { nx: 0.38, ny: 0.38 }, // center-left — primary anchor
   mesh: { nx: 0.62, ny: 0.38 }, // center-right — network hub
   console: { nx: 0.17, ny: 0.27 }, // upper-left
@@ -49,7 +49,7 @@ export const MODULE_POSITIONS: Record<string, { nx: number; ny: number }> = {
 };
 
 /** Connections between modules */
-export const CONNECTIONS: Array<[string, string]> = [
+const CONNECTIONS: Array<[string, string]> = [
   ['engine', 'console'],
   ['engine', 'wing'],
   ['engine', 'mesh'],

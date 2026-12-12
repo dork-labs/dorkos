@@ -212,10 +212,31 @@ const config: KnipConfig = {
     'apps/desktop': {
       entry: [
         'electron.vite.config.ts',
-        'src/main/index.ts',
-        'src/preload/index.ts',
-        'src/server-entry.ts',
+        // Production entries (`!`): electron-vite builds main and the preload inputs its
+        // config names, and scripts/build-server.ts bundles the server entry with esbuild.
+        'src/main/index.ts!',
+        'src/preload/{index,step-up}.ts!',
+        'src/server-entry.ts!',
+        // The package `build` script; desktop-renderer.yml also runs check-renderer-defines.
+        'scripts/{build-server,check-renderer-defines}.ts!',
+        // The `pack` and `dist` scripts, and desktop-smoke, desktop-release and windows-custody-witness.
+        'scripts/rebuild-natives.ts!',
+        // desktop-smoke.yml runs both; smoke-packaged reaches the rest of the smoke checks.
+        'scripts/{smoke-packaged,smoke-public-chrome}.ts!',
+        // desktop-release.yml rewrites the DMG's update info with it.
+        'scripts/refresh-dmg-update-info.ts!',
+        // electron-builder.yml names it as the beforePack and afterPack hook.
+        'scripts/windows-opencode-owner.mjs!',
+        // smoke-public-chrome.ts starts public-chrome.mts with tsx; smoke-local-browser.ts
+        // bundles the rest with esbuild by name (`witness(...)`).
+        'scripts/local-browser-ci/public-chrome.mts!',
+        'scripts/local-browser-ci/{fixture,overlays,overlay-preload,chrome-tooltips}.ts!',
+        'scripts/local-browser-ci/{overlay-page,chrome-tooltip-page}.tsx!',
       ],
+      // Production source, as in the packages: test helpers and fixtures under `__tests__/`.
+      project: PRODUCTION_PROJECT,
+      // macOS system commands the packaged-app smoke checks run on the CI runner.
+      ignoreBinaries: ['openssl', 'xattr'],
       // Build- and bundle-time deps the Electron build needs but no source file
       // imports statically: the renderer (`@dorkos/client` + `tailwindcss`), the
       // native-module rebuild step (`@electron/rebuild`), and the bundled server
@@ -244,6 +265,10 @@ const config: KnipConfig = {
         'express', // build-server.ts external for the extension HTTP bridge.
         'hono',
         'node-pty', // build-server.ts external; electron-builder unpacks the native terminal addon.
+        // The local-browser-ci pages import them; smoke-local-browser.ts bundles those pages
+        // with esbuild's nodePaths set to apps/client/node_modules, which provides them.
+        'react',
+        'react-dom',
         'tailwindcss',
         'uuid', // build-server.ts server-bundle external.
       ],
@@ -256,6 +281,8 @@ const config: KnipConfig = {
       // absolute paths it rewrote apps/site/.source with empty collections (DOR-4629).
       entry: ['src/components/ui/**/*.{ts,tsx}', 'next.config.ts!'],
       next: { config: [] },
+      // Production source, as in the packages: test helpers and fixtures under `__tests__/`.
+      project: PRODUCTION_PROJECT,
       ignoreDependencies: [
         '@base-ui/react', // The UI registry imports its primitive subpaths.
         'class-variance-authority', // The UI registry imports cva and VariantProps.
@@ -296,6 +323,7 @@ const config: KnipConfig = {
         'drizzle-orm', // The space build compiles the server's PostgreSQL queries.
         'fflate', // The space build compiles the server's ZIP export modules.
         'hono', // The space build compiles the server's HTTP routes.
+        'kysely', // The space build compiles the server's sign-in database module.
         'lucide-react',
         'nodemailer', // The space build compiles the server's email delivery modules.
         'pg', // The space build compiles the server's PostgreSQL connection module.
