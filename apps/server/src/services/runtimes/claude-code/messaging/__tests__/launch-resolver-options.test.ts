@@ -14,6 +14,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { runtimeRegistry } from '../../../../core/runtime-registry.js';
 import { eq, roomSeatLaunchRequirements, sessionMetadata } from '@dorkos/db';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { rekeyTestDb } from '../../../../conversations/chat-origin/__tests__/chat-rekey.fixture.js';
 // Computer-side code reads agent facts through the port, wired as boot does.
 import '../../../../core/agent-identity/__tests__/wire-test-facts.js';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -183,8 +184,7 @@ describe('the launch options every Claude Code turn is given', () => {
               },
             }
           : undefined) as typeof configManager.get);
-      const db = createTestDb();
-      runtimeRegistry.setDb(db);
+      const db = rekeyTestDb(); // as boot: a required rekey's record needs its sink
       db.insert(roomSeatLaunchRequirements)
         .values({
           id: 'cold-required',

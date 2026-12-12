@@ -5,6 +5,9 @@
  * settle. A required rekey refuses without them (security S3).
  */
 import type { Db } from '@dorkos/db';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { onTestFinished } from 'vitest';
+import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { wireChatRekey } from '../../../../startup/space-views.js';
 import { createRunBackgroundWork } from '../../../runs/run-background-work.js';
 import { RunStore } from '../../../runs/run-store.js';
@@ -40,4 +43,15 @@ export function wireChatRekeyForTest(db: Db): () => void {
     setRecordPorts({ chatRekeyed: undefined });
     setChatRekeySettled(undefined);
   };
+}
+
+/**
+ * A fresh database for the running test, set on the runtime registry and wired
+ * for re-key records as boot does; both are undone when the test finishes.
+ */
+export function rekeyTestDb(): Db {
+  const db = createTestDb();
+  runtimeRegistry.setDb(db);
+  onTestFinished(wireChatRekeyForTest(db));
+  return db;
 }
