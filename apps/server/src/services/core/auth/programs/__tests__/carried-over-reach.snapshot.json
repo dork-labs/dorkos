@@ -27,7 +27,6 @@
   "debug.auto_mode_stops GET /api/debug/auto-mode-stops (observe)",
   "debug.chat_spine GET /api/debug/sessions/{sessionId} (observe)",
   "debug.dispatches GET /api/debug/dispatches (observe)",
-  "debug.doc_channel_metrics GET /api/debug/doc-channels (observe)",
   "debug.phantom_cancellations GET /api/debug/phantom-cancellations (observe)",
   "debug.projectors GET /api/debug/projectors (observe)",
   "debug.refusals GET /api/debug/refusals (observe)",

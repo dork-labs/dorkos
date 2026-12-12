@@ -874,40 +874,6 @@
         }
       ]
     },
-    "services/record/audit/account-ids.ts": {
-      "owner": [
-        {
-          "class": "e",
-          "n": 1,
-          "reason": "who is calling, or names the owner: map the owner to an account id"
-        }
-      ],
-      "readOwnerAccount": [
-        {
-          "class": "e",
-          "n": 2,
-          "reason": "who is calling, or names the owner: map the owner to an account id"
-        }
-      ]
-    },
-    "services/record/audit/activity-tee.ts": {
-      "owner": [
-        {
-          "class": "e",
-          "n": 1,
-          "reason": "who is calling, or names the owner: the audit actor for an activity with no person: the owner"
-        }
-      ]
-    },
-    "services/record/audit/wire-audit-trail.ts": {
-      "readOwnerAccount": [
-        {
-          "class": "e",
-          "n": 1,
-          "reason": "who is calling, or names the owner: the owner reader handed to the audit trail"
-        }
-      ]
-    },
     "services/canvas/doc-channel/doc-source-policy.ts": {
       "readOwnerAccount": [
         {
@@ -1033,15 +999,6 @@
         }
       ]
     },
-    "services/core/runtime-doors/debug-read-capabilities.ts": {
-      "accountOwner": [
-        {
-          "class": "e",
-          "n": 1,
-          "reason": "who is calling, or names the owner: read document-channel metrics: the owner in person"
-        }
-      ]
-    },
     "services/core/session-relay/index.ts": {
       "ownerExists": [
         {
@@ -1157,6 +1114,40 @@
           "class": "e",
           "n": 1,
           "reason": "who is calling, or names the owner: the audit actor for a pause"
+        }
+      ]
+    },
+    "services/record/audit/account-ids.ts": {
+      "owner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: map the owner to an account id"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 2,
+          "reason": "who is calling, or names the owner: map the owner to an account id"
+        }
+      ]
+    },
+    "services/record/audit/activity-tee.ts": {
+      "owner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: the audit actor for an activity with no person: the owner"
+        }
+      ]
+    },
+    "services/record/audit/wire-audit-trail.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: the owner reader handed to the audit trail"
         }
       ]
     },

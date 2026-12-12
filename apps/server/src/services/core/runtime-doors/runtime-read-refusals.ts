@@ -38,8 +38,7 @@ export const COMPUTER_READ_SENTENCES = {
   notReady: 'DorkOS is still starting. Try again in a moment.',
   chatIdInvalid: 'That isn’t a chat id.',
   chatNotFound: 'No chat with that id.',
-  // The document metrics (`debug-read-capabilities.ts`), as the hand route said them.
-  docMetricsOwnerOnly: 'Only the owner can read document metrics.',
+  // The document metrics (`debug-read-capabilities.ts`), as the hand route said it.
   docMetricsUnavailable: 'Document metrics are not available.',
   // The hand route answered a bare `internal_error`, whose title is this sentence.
   gitFailed: 'DorkOS hit an error on its side.',
@@ -80,7 +79,6 @@ export const RUNTIME_TOOL_REFUSALS: Readonly<Record<string, RuntimeToolRefusal>>
   COMPUTER_READS_UNAVAILABLE: { code: 'temporarily_unavailable', detail: C.notReady },
   DEBUG_CHAT_ID_INVALID: { code: 'invalid_request', detail: C.chatIdInvalid },
   DEBUG_CHAT_NOT_FOUND: { code: 'session_not_found', detail: C.chatNotFound },
-  DEBUG_DOC_METRICS_OWNER_ONLY: { code: 'owner_only', detail: C.docMetricsOwnerOnly },
   DEBUG_DOC_METRICS_UNAVAILABLE: {
     code: 'temporarily_unavailable',
     detail: C.docMetricsUnavailable,

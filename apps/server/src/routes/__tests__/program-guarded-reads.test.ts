@@ -52,17 +52,19 @@ async function both(url: string) {
 }
 
 describe('with login off, a key is refused where only the person reads', () => {
-  // `debug.doc_channel_metrics` on the capability mount since DOR-4978: the handler asks the
-  // owner bar's answer first.
-  it('GET /api/debug/doc-channels (the agent bar)', async () => {
+  // `debug.doc_channel_metrics` on the capability mount since DOR-4978, behind its
+  // account-decision bar: a key is a program, refused before the handler.
+  it('GET /api/debug/doc-channels (the account-decision bar)', async () => {
     const snapshot = { channels: [] };
     const deps = { docChannelMetrics: { readCommittedSnapshot: () => snapshot } };
     setDebugReader(debugReader(() => deps as never));
     const debug = computerReadsDomains.find((domain) => domain.name === 'debug')!;
-    target.mount(honoGroupListener(capabilityGroup(debug)));
+    const owner = { kind: 'local_install', installationId: 'guarded-reads' } as const;
+    const accountDecision = { resolveOwner: () => owner, loginEnabled: () => false };
+    target.mount(honoGroupListener(capabilityGroup(debug, {}, { accountDecision })));
     const { program, person } = await both('/api/debug/doc-channels');
     expect(program.status).toBe(403);
-    expect(program.body.code).toBe('owner_only');
+    expect(program.body.code).toBe('person_only');
     expect(person.status).toBe(200);
     expect(person.body).toEqual(snapshot);
   });

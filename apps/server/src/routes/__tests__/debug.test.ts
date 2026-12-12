@@ -79,7 +79,7 @@ import {
 } from '../../services/session/session-state-projector.js';
 import type { RawSessionEvent } from '../../services/session/session-state-projector.js';
 import type { DebugDeps } from '../debug.js';
-import { computerReadsRegistry } from '../../http/__tests__/computer-reads-registry.js';
+import { computerReadsDeps } from '../../http/__tests__/computer-reads-registry.js';
 
 const SESSION_ID = '00000000-0000-4000-8000-0000000dbb01';
 const target = swappableServer();
@@ -93,8 +93,8 @@ const POISON = {
 
 // Every debug read is a capability the mount serves, reading `deps` (DOR-4978).
 function buildApp(deps?: DebugDeps) {
-  const capabilities = computerReadsRegistry(() => deps);
-  return target.mount(composedListener(new MainRequestAdmission(), { capabilities }));
+  const app = computerReadsDeps(() => deps);
+  return target.mount(composedListener(new MainRequestAdmission(), app));
 }
 
 beforeEach(() => {

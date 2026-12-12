@@ -21,10 +21,10 @@
  * destroys the state you wanted to read. Any caller may read the first six, as
  * before; the dispatch, refusal and projector lists keep only rows about no
  * chat, or about a chat the caller may read, and the owner gets every row. The
- * document metrics are the owner's alone: a person, never an agent, an
- * approval token or an API key, and where the gate asks for a credential, the
- * owner's own browser session (`context.request.accountOwner`, the bar the
- * hand route ran). No capability bar says exactly that, so the handler keeps it.
+ * document metrics are the owner's alone, behind the account-decision bar the
+ * mount runs (`lib/http/account-decision-bar.ts`): a person in the DorkOS app,
+ * never an agent, an approval token or a program credential, and with login on
+ * the owner's own browser session, as the hand route asked.
  *
  * Every answer is ids, counts, coarse enums and ISO timestamps. The reads run
  * on this computer and are wired in by the composition layer
@@ -34,6 +34,7 @@
  * @module services/core/runtime-doors/debug-read-capabilities
  */
 import { z } from 'zod';
+import { ACCOUNT_DECISION_OWNER_ONLY } from '@dorkos/shared/capabilities';
 
 import {
   CapabilityToolError,
@@ -260,27 +261,26 @@ const docChannelMetricsCapability = defineCapability({
   input: z.object({}),
   output: DocChannelMetricsSchema,
   httpErrors: {
-    403: { description: '`owner_only`: only the owner can read document metrics.' },
+    403: {
+      description:
+        '`origin_not_allowed`: not from the DorkOS app; `person_only`: an agent, a program or ' +
+        'no signed-in session; `owner_only`: only the owner can read document metrics.',
+    },
     503: {
       description: '`temporarily_unavailable`: the metrics could not be read, or are not set up.',
     },
   },
-  surfaces: { http: { method: 'get', path: '/api/debug/doc-channels' } },
-  invoke: async (_deps, _input, context) => {
-    // The hand route's bar, asked first: an owner lookup that fails is the
-    // unavailable answer, as it was there.
-    let owner: boolean;
-    try {
-      owner = context.request?.accountOwner === true;
-    } catch {
-      throw metricsUnavailable();
-    }
-    if (!owner) {
-      throw new CapabilityToolError({
-        code: 'DEBUG_DOC_METRICS_OWNER_ONLY',
-        error: SAYS.docMetricsOwnerOnly,
-      });
-    }
+  surfaces: {
+    http: {
+      method: 'get',
+      path: '/api/debug/doc-channels',
+      audience: 'person',
+      callerBar: 'account-decision',
+      ownerOnly: ACCOUNT_DECISION_OWNER_ONLY[1],
+    },
+  },
+  // The mount ran the account-decision bar before this: only the owner gets here.
+  invoke: async () => {
     const read = readerOf();
     try {
       return read.docChannelMetrics();

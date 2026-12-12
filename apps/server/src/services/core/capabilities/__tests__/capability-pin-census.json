@@ -97,7 +97,7 @@
   "debug.auto_mode_stops tier=observe area=- audience=- mcp=-",
   "debug.chat_spine tier=observe area=- audience=- mcp=-",
   "debug.dispatches tier=observe area=- audience=- mcp=-",
-  "debug.doc_channel_metrics tier=observe area=- audience=- mcp=-",
+  "debug.doc_channel_metrics tier=observe area=- audience=person mcp=-",
   "debug.phantom_cancellations tier=observe area=- audience=- mcp=-",
   "debug.projectors tier=observe area=- audience=- mcp=-",
   "debug.refusals tier=observe area=- audience=- mcp=-",
