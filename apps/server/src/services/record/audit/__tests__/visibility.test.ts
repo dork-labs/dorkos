@@ -98,6 +98,7 @@ describe('sessionVisibilityForOrigin', () => {
       'account-handoff': 'participants',
       'account-resume': 'participants',
       resume: 'participants',
+      'watcher-wake': 'participants',
       'test-harness': 'participants',
     };
     for (const [kind, expected] of Object.entries(table)) {

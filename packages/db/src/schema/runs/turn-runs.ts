@@ -105,6 +105,15 @@ export const turnRuns = sqliteTable(
      * recorded.
      */
     originJson: text('origin_json'),
+    /**
+     * The starting mark the run's ORIGIN gives it, JSON: `{"outsider":true}`,
+     * or NULL for none. Written in the run's own insert from
+     * `originCarriesOutsideWords(origin)` and added when the origin is
+     * corrected (a room turn's author), never cleared (spec
+     * `one-wake-and-watchers` §6.4). A mark carried from elsewhere (a relay
+     * sender, a recovered turn) is not recorded here: a reader merges it.
+     */
+    marks: text('marks'),
     /** `caller`, `runtime` (a turn nobody asked for) or `recovery`. */
     openedBy: text('opened_by', { enum: TURN_RUN_OPENERS }).notNull(),
     /** One of {@link TURN_RUN_STATUSES}. */
