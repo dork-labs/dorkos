@@ -91,6 +91,9 @@ beforeEach(() => {
   vi.mocked(configManager.get).mockImplementation((key) => config[key] as never);
 });
 
+/** What both owner refusals say, as the hand route always said them. */
+const SETUP = 'Only the owner can set up DorkOS.';
+
 describe('POST /api/onboarding/first-run', () => {
   for (const header of ['X-DorkOS-Agent', 'X-DorkOS-Approval']) {
     it(`refuses ${header} before any write, even on loopback with login off`, async () => {
@@ -99,12 +102,17 @@ describe('POST /api/onboarding/first-run', () => {
         .set(header, 'present')
         .send({ path: 'dorkos' });
       expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({ code: 'person_only', detail: SETUP });
       expect(config.runtimes.default).toBe('claude-code');
       expect(setDorkBotRuntime).not.toHaveBeenCalled();
     });
   }
 
-  for (const user of ['owner-api-key', 'member-cookie']) {
+  // With login on and no owner account yet, a key is not a person and a cookie owns nothing.
+  for (const [user, code] of [
+    ['owner-api-key', 'person_only'],
+    ['member-cookie', 'owner_only'],
+  ] as const) {
     it(`refuses ${user} under login before any write`, async () => {
       config.auth.enabled = true;
       const res = await request(server)
@@ -112,9 +120,19 @@ describe('POST /api/onboarding/first-run', () => {
         .set('X-Fixture-User', user)
         .send({ path: 'dorkos' });
       expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({ code, detail: SETUP });
       expect(config.onboarding.firstRunPath).toBeNull();
     });
   }
+
+  it('lets a program key on this computer through with login off, as before (DOR-505)', async () => {
+    const res = await request(server)
+      .post('/api/onboarding/first-run')
+      .set('Authorization', 'Bearer made-up-program-key')
+      .send({ path: 'dorkos' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ path: 'dorkos', runtime: 'doe' });
+  });
 
   it('applies the pick for the local operator and answers what it set up', async () => {
     const res = await request(server).post('/api/onboarding/first-run').send({ path: 'dorkos' });

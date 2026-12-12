@@ -32,7 +32,11 @@ import {
   thisComputerPassed,
 } from '../../services/core/capabilities/context/owner-authority.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
-import { createOnboardingDomain } from '../../services/core/onboarding/welcome-capability.js';
+import {
+  createOnboardingDomain,
+  onboardingDomain,
+  setWelcomeDeps,
+} from '../../services/core/onboarding/welcome-capability.js';
 import type { WelcomeDeps } from '../../services/core/onboarding/welcome.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
@@ -256,6 +260,35 @@ describe('who it lets through, on both doors', () => {
       status: 409,
       code: 'already_resolved',
       detail: 'Setup is already finished.',
+    });
+  });
+});
+
+describe('the running server’s welcome', () => {
+  it('answers 503 that #team is not ready until the onboarding routes install its deps', async () => {
+    setWelcomeDeps(undefined);
+    const live = composeRegistry([onboardingDomain], { logger: noopLogger });
+    const router = new Hono<ApiEnv>();
+    router.use(async (c, next) => {
+      c.set('body', await c.req.json().catch(() => undefined));
+      await next();
+    });
+    router.route(
+      '/',
+      createCapabilityHttpRoutes({
+        registry: () => live,
+        capabilities: onboardingDomain.capabilities,
+      })
+    );
+    const res = await router.request(
+      '/api/onboarding/welcome',
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' },
+      { incoming: { headers: { host: 'localhost' }, socket: { remoteAddress: '127.0.0.1' } } }
+    );
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({
+      code: 'temporarily_unavailable',
+      detail: '#team or DorkBot isn’t ready yet. Try again.',
     });
   });
 });
