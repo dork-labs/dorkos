@@ -36445,6 +36445,218 @@
         "x-stability": "internal"
       }
     },
+    "/api/mcp-config": {
+      "get": {
+        "operationId": "mcp.config",
+        "tags": [
+          "Mcp"
+        ],
+        "summary": "List an agent folder’s MCP servers",
+        "description": "The MCP servers one runtime has for a folder: live from the runtime when it reports them, otherwise from the folder’s `.mcp.json` for Claude Code, and none for any other runtime. Names, types and statuses only; it changes nothing. `path` must be inside the folders DorkOS may use.",
+        "parameters": [
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ],
+              "description": "The agent folder, an absolute path. Send it once."
+            },
+            "required": false,
+            "description": "The agent folder, an absolute path. Send it once.",
+            "name": "path",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ],
+              "description": "The runtime to ask, such as `claude-code`. The default runtime when left out."
+            },
+            "required": false,
+            "description": "The runtime to ask, such as `claude-code`. The default runtime when left out.",
+            "name": "runtime",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List an agent folder’s MCP servers result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "servers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "stdio",
+                              "sse",
+                              "http"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "connected",
+                              "failed",
+                              "needs-auth",
+                              "pending",
+                              "disabled"
+                            ],
+                            "description": "Left out when the list comes from `.mcp.json`."
+                          },
+                          "error": {
+                            "type": "string",
+                            "description": "Why it failed, when it did."
+                          },
+                          "scope": {
+                            "type": "string",
+                            "description": "Where it is set up, such as `project` or `user`."
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "servers"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: no `path`, a repeated value, or no runtime by that name.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`outside_boundary` or `forbidden`: the folder is outside the ones DorkOS may use, or can’t be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/errors": {
       "post": {
         "operationId": "errors.report",
@@ -39594,140 +39806,6 @@
           }
         },
         "operationId": "remoteAccess.createWithdraw",
-        "x-stability": "internal"
-      }
-    },
-    "/api/mcp-config": {
-      "get": {
-        "tags": [
-          "Mcp"
-        ],
-        "summary": "List an agent folder’s MCP servers",
-        "description": "The MCP servers one runtime has for a folder: live from the runtime when it reports them, otherwise from the folder’s `.mcp.json` for Claude Code, and none for any other runtime. Any caller the login gate lets in may read it, for a folder inside the ones DorkOS may use.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The agent folder, an absolute path."
-            },
-            "required": true,
-            "description": "The agent folder, an absolute path.",
-            "name": "path",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The runtime to ask, such as `claude-code`. The default runtime when left out."
-            },
-            "required": false,
-            "description": "The runtime to ask, such as `claude-code`. The default runtime when left out.",
-            "name": "runtime",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The folder’s MCP servers",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "servers": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string"
-                          },
-                          "type": {
-                            "type": "string",
-                            "enum": [
-                              "stdio",
-                              "sse",
-                              "http"
-                            ]
-                          },
-                          "status": {
-                            "type": "string",
-                            "enum": [
-                              "connected",
-                              "failed",
-                              "needs-auth",
-                              "pending",
-                              "disabled"
-                            ],
-                            "description": "Left out when the list comes from `.mcp.json`."
-                          },
-                          "error": {
-                            "type": "string",
-                            "description": "Why it failed, when it did."
-                          },
-                          "scope": {
-                            "type": "string",
-                            "description": "Where it is set up, such as `project` or `user`."
-                          }
-                        },
-                        "required": [
-                          "name",
-                          "type"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "servers"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "No `path`, or no runtime by that name (`invalid_request`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login is on and the request carries no sign-in or key: the login gate’s body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthRequired"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The folder is outside the ones DorkOS may use (`outside_boundary`) or can’t be read (`forbidden`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The folder’s MCP servers could not be read (`internal_error`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "mcpConfig.get",
         "x-stability": "internal"
       }
     },
