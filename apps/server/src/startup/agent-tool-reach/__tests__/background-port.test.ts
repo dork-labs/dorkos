@@ -7,28 +7,30 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chatLinks, roomSessions, sessionMetadata } from '@dorkos/db';
+import { chatLinks, eq, turnRuns } from '@dorkos/db';
 import { runReference } from '@dorkos/shared/turn-port';
 import { SESSIONS } from '../../../config/constants.js';
+import { logger } from '../../../lib/logger.js';
 import { resetAuditTrail } from '../../../services/record/audit/audit-trail.js';
 import {
   clearTestHomes,
   registerEveryFolderAsHome,
 } from '../../../services/core/agent-identity/__tests__/agent-home-fixture.js';
-import { RoomStore } from '../../../services/rooms/room-store.js';
 import { recordStopRequest, uninstallRunRecord } from '../../../services/runs/index.js';
 import { createRunTurnLevels } from '../../../services/runs/turn-levels/run-turn-levels.js';
 import { forgetLiveRuns } from '../../../services/session/turn-port/live-runs.js';
 import { setBackgroundCalls } from '../background-call-reads.js';
-import { BACKGROUND_TOOL_ACTION } from '../background-calls.js';
+import { BACKGROUND_TOOL_ACTION, LIVE_HELPER_TOOL_ACTION } from '../background-calls.js';
+import { reportBackgroundWork } from '../../../services/session/turn-port/background-work.js';
+import type { StreamEvent } from '@dorkos/shared/types';
 import {
-  AGENT,
   CHAT,
   HELPER,
   codeOf,
   endRun,
   levelOf,
   makeWorld,
+  refusalsIn,
   runningRun,
   turn,
   warmServer,
@@ -37,7 +39,6 @@ import {
 } from './background-port.fixture.js';
 
 const T0 = Date.parse('2026-12-11T12:00:00.000Z');
-const ROOM = 'room-made-up-1';
 
 let world: World;
 let call: Call;
@@ -48,25 +49,6 @@ async function endedRunWithHelper(): Promise<string> {
   await turn(runId, { helpers: [HELPER] });
   endRun(world, runId);
   return runId;
-}
-
-/** Make the chat an agent's seat in a room, as a room's first turn leaves it. */
-function seatInRoom(): RoomStore {
-  const rooms = new RoomStore(world.db);
-  const at = new Date().toISOString();
-  rooms.createRoom(
-    { id: ROOM, kind: 'channel', slug: 'made-up', title: 'Made up', topic: null, createdAt: at },
-    [{ authorId: AGENT, responseMode: 'always', joinedAt: at }]
-  );
-  world.db
-    .insert(roomSessions)
-    .values({ roomId: ROOM, authorId: AGENT, sessionId: CHAT, createdAt: at })
-    .run();
-  world.db
-    .insert(sessionMetadata)
-    .values({ sessionId: CHAT, launchOrigin: 'room', createdAt: at })
-    .run();
-  return rooms;
 }
 
 beforeEach(async () => {
@@ -84,6 +66,7 @@ afterEach(() => {
   uninstallRunRecord();
   resetAuditTrail();
   forgetLiveRuns();
+  vi.restoreAllMocks();
 });
 
 describe('D7b: a registered helper of an ended run, inside the deadline', () => {
@@ -127,20 +110,35 @@ describe('D7b: a registered helper of an ended run, inside the deadline', () => 
 });
 
 describe('D7: refused, nothing runs, the refusal logged', () => {
-  it.each<[string, (runId: string) => void | Promise<void>, string?]>([
-    ['after a restart: no live run and no marker', () => forgetLiveRuns()],
-    ['an unregistered helper (the run names no such item)', () => {}, 'agent-helper-made-up-2'],
-    ['a main-thread call naming the ended run', () => {}, ''],
+  it.each<[string, (runId: string) => void | Promise<void>, string, string?]>([
+    // A restart leaves no marker: the call names no run, and is never passed on.
+    [
+      'after a restart: no live run and no marker',
+      () => forgetLiveRuns(),
+      'no run in this process',
+    ],
+    [
+      'an unregistered helper (the run names no such item)',
+      () => {},
+      'a helper the run never registered',
+      'agent-helper-made-up-2',
+    ],
+    ['a main-thread call naming the ended run', () => {}, 'a run that is not live', ''],
     [
       'a person’s stop, asked after the run ended',
       () => void recordStopRequest(CHAT, { via: 'stop' }),
+      'a run asked to stop or pause',
     ],
-    // The pause service's answer, read at the call; the written request is the stop's path.
-    ['the agent paused after the run ended', () => void (world.paused = true)],
-    ['the agent’s level lowered below the run’s', () => void (world.agentLevel = levelOf('plan'))],
+    ['the agent paused after the run ended', () => void (world.paused = true), 'a paused agent'],
+    [
+      'the agent’s level lowered below the run’s',
+      () => void (world.agentLevel = levelOf('plan')),
+      'an agent whose level was lowered',
+    ],
     [
       'the deadline passed',
       () => vi.setSystemTime(T0 + SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS + 1),
+      'past the deadline after its run ended',
     ],
     [
       'the chat moved to a new chat',
@@ -160,14 +158,14 @@ describe('D7: refused, nothing runs, the refusal logged', () => {
           } as never)
           .run();
       },
+      'the run’s chat ended',
     ],
-  ])('%s', async (_case, after, helper = HELPER) => {
-    const runId = await endedRunWithHelper();
-    await after(runId);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  ])('%s', async (_case, after, why, helper = HELPER) => {
+    await after(await endedRunWithHelper());
+    const warn = vi.spyOn(logger, 'warn');
     const answer = await call(helper === '' ? undefined : helper);
-    warn.mockRestore();
     expect(codeOf(answer)).toBe('not_your_run');
+    expect(refusalsIn(warn)).toEqual([why]);
     expect(world.ran).toEqual([]);
     expect(world.audit.some((event) => event.action === BACKGROUND_TOOL_ACTION)).toBe(false);
   });
@@ -184,33 +182,85 @@ describe('D7: refused, nothing runs, the refusal logged', () => {
     await endedRunWithHelper();
     const newer = runningRun(world);
     let during: string | undefined;
+    const warn = vi.spyOn(logger, 'warn');
     await turn(newer, { during: async () => void (during = codeOf(await call(HELPER))) });
     endRun(world, newer);
     expect(during).toBe('not_your_run');
+    expect(refusalsIn(warn)).toEqual(['an older run’s helper']);
     expect(codeOf(await call(HELPER))).toBe('not_your_run');
     expect(world.ran).toEqual([]);
   });
+});
 
-  it('the agent removed from the room mid-run: its helper’s next call is refused', async () => {
-    const rooms = seatInRoom();
+describe('a helper of the chat’s live run, registered or not (Security S4 a)', () => {
+  it('is that run’s own call while the turn runs, audited as the helper’s; refused once it ends', async () => {
+    const runId = runningRun(world);
+    let during: string | undefined = 'not called';
+    // Its `task_started` never registered it: a fork, a workflow agent, or one that raced.
+    await turn(runId, { during: async () => void (during = codeOf(await call(HELPER))) });
+    endRun(world, runId);
+    const warn = vi.spyOn(logger, 'warn');
+    expect(during).toBeUndefined();
+    expect(world.audit.find((event) => event.action === LIVE_HELPER_TOOL_ACTION)).toMatchObject({
+      source: { turnId: runId },
+      links: { causedBy: `helper:${HELPER}` },
+    });
+    // No ended-run pass for a helper the run never registered.
+    expect(codeOf(await call(HELPER))).toBe('not_your_run');
+    expect(refusalsIn(warn)).toEqual(['a helper the run never registered']);
+    expect(world.ran).toHaveLength(1);
+  });
+
+  // The run the hook context names is a claim: accepted only when it is the run the
+  // space's record holds live for the chat at the call.
+  it.each<[string, (runId: string) => void, string]>([
+    [
+      'the record holds another run live (a mismatched id)',
+      (runId) => {
+        world.db.update(turnRuns).set({ status: 'ended' }).where(eq(turnRuns.id, runId)).run();
+        runningRun(world);
+      },
+      'a helper the run never registered',
+    ],
+    ['the process names no run (a missing id)', () => forgetLiveRuns(), 'no run in this process'],
+  ])('is refused mid-turn when %s', async (_case, mismatch, why) => {
+    const runId = runningRun(world);
+    let during: string | undefined;
+    const warn = vi.spyOn(logger, 'warn');
+    await turn(runId, {
+      during: async () => {
+        mismatch(runId);
+        during = codeOf(await call(HELPER));
+      },
+    });
+    expect(during).toBe('not_your_run');
+    expect(refusalsIn(warn)).toEqual([why]);
+    expect(world.ran).toEqual([]);
+  });
+
+  it('is decided per call from the live run: a stop written mid-turn refuses the next one', async () => {
     const runId = runningRun(world);
     const answers: (string | undefined)[] = [];
     await turn(runId, {
-      helpers: [HELPER],
       during: async () => {
         answers.push(codeOf(await call(HELPER)));
-        rooms.removeMember(ROOM, AGENT);
+        recordStopRequest(CHAT, { via: 'stop' });
         answers.push(codeOf(await call(HELPER)));
       },
     });
     expect(answers).toEqual([undefined, 'not_your_run']);
-    expect(world.ran.map((r) => r.tool)).toEqual(['probe_read']);
   });
 
-  it('the room archived after the run ended: refused', async () => {
-    seatInRoom();
-    await endedRunWithHelper();
-    new RoomStore(world.db).updateRoom(ROOM, { archived: true });
+  it('a `task_started` landing after its run ended registers nothing, so the helper stays refused', async () => {
+    const runId = runningRun(world);
+    await turn(runId);
+    endRun(world, runId);
+    reportBackgroundWork(runId, 'claude-code', {
+      type: 'background_task_started',
+      data: { taskId: HELPER, taskType: 'agent', startedAt: Date.now(), description: 'Late' },
+    } as StreamEvent);
+    const warn = vi.spyOn(logger, 'warn');
     expect(codeOf(await call(HELPER))).toBe('not_your_run');
+    expect(refusalsIn(warn)).toContain('a helper the run never registered');
   });
 });

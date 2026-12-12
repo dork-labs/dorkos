@@ -22,7 +22,11 @@ import type { AuditEvent } from '@dorkos/shared/audit-schemas';
 import type { TurnOrigin } from '@dorkos/shared/turn-port';
 import { runReference } from '@dorkos/shared/turn-port';
 import { logger } from '../../lib/logger.js';
-import { lastTurnLevelOf, marksOf } from '../../services/core/turn-power/turn-levels.js';
+import {
+  lastTurnLevelOf,
+  latestTurnLevelAmong,
+  marksOf,
+} from '../../services/core/turn-power/turn-levels.js';
 import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
 import type { Db } from '@dorkos/db';
 import { getRunRecord, type TurnRun } from '../../services/runs/index.js';
@@ -36,30 +40,35 @@ import { primaryOf } from '../../services/session/resolution/session-key-registr
 /** The audit action of one DorkOS tool call from a run's background work. */
 export const BACKGROUND_TOOL_ACTION = 'runtime.background_tool_used';
 
+/** The audit action of one DorkOS tool call a helper made while its turn was still running. */
+export const LIVE_HELPER_TOOL_ACTION = 'runtime.helper_tool_used';
+
 /**
  * The level and marks a run's turn ended at, as this process recorded them:
- * under the id the run keeps its chat by, else the id the chat was filed
- * under before a rename. `undefined` when this process recorded no level for
- * it (a turn from before a restart), which freezes nothing.
+ * the newest record among the ids the chat answers to (the id the run keeps it
+ * by, and the id it was filed under before a rename), by the order turns were
+ * sent, so a record a rename left under the other id never wins over the turn
+ * that just ended. The marks are read under the id that record is kept under.
+ * `undefined` when this process recorded no level for it (a turn from before a
+ * restart), which freezes nothing.
  *
  * @param run - The run, as it moves to `ended`.
  */
 export function turnLevelAtEnd(run: Pick<TurnRun, 'sessionId'>): FrozenTurnLevel | undefined {
-  for (const id of new Set([run.sessionId, primaryOf(run.sessionId)])) {
-    const level = lastTurnLevelOf(id);
-    if (level === undefined) continue;
-    const { outsider: _outsider, teammate: _teammate, ...power } = level;
-    // `marksOf` adds a read of outside text the turn's level record does not carry.
-    const { outsider, teammate } = marksOf(id, undefined);
-    return {
-      level: power,
-      marks: {
-        ...(outsider ? { outsider } : {}),
-        ...(teammate !== undefined ? { teammate } : {}),
-      },
-    };
-  }
-  return undefined;
+  const ids = [...new Set([run.sessionId, primaryOf(run.sessionId)])];
+  const level = latestTurnLevelAmong(ids);
+  const id = ids.find((candidate) => level !== undefined && lastTurnLevelOf(candidate) === level);
+  if (level === undefined || id === undefined) return undefined;
+  const { outsider: _outsider, teammate: _teammate, ...power } = level;
+  // `marksOf` adds a read of outside text the turn's level record does not carry.
+  const { outsider, teammate } = marksOf(id, undefined);
+  return {
+    level: power,
+    marks: {
+      ...(outsider ? { outsider } : {}),
+      ...(teammate !== undefined ? { teammate } : {}),
+    },
+  };
 }
 
 /** One DorkOS tool call from a run's registered background work, after the run ended. */
@@ -72,16 +81,14 @@ export interface BackgroundToolCall {
   readonly backgroundWorkId: string;
   /** The tool's listed name. */
   readonly tool: string;
-  /** The runtime's id for the call, when it sent one. */
-  readonly toolCallId?: string;
   /** The runtime the run ran on. */
   readonly runtime: string;
   /** The agent's home folder, to name it as the team does; else its mesh id names it. */
   readonly agentHome?: string;
   /** The agent's mesh id. */
   readonly agentId: string;
-  /** How it came out. */
-  readonly outcome: 'ok' | 'failed' | 'refused';
+  /** How it came out. A refused call is the run rule's log line, never a record here. */
+  readonly outcome: 'ok' | 'failed';
 }
 
 /** How a turn was started, in a few plain words, for the record's reason. */
@@ -122,7 +129,6 @@ export function recordBackgroundToolCall(call: BackgroundToolCall): AuditEvent |
         runtime: call.runtime,
         sessionId: call.run.sessionId,
         turnId: call.run.id,
-        ...(call.toolCallId ? { toolCallId: call.toolCallId } : {}),
       },
       action: BACKGROUND_TOOL_ACTION,
       operation: 'execute',
@@ -162,4 +168,59 @@ export function countBackgroundCallsInto(db: Db): (event: AuditEvent) => void {
       });
     }
   };
+}
+
+/** One DorkOS tool call a helper made while its run's turn was still running. */
+export interface LiveHelperToolCall {
+  /** The live run it was decided as. */
+  readonly run: Pick<TurnRun, 'id' | 'sessionId'>;
+  /** The helper's id, as Claude Code's hook named it (registered or not). */
+  readonly helperId: string;
+  /** The tool's listed name. */
+  readonly tool: string;
+  /** The runtime the run runs on. */
+  readonly runtime: string;
+  /** The agent's home folder, to name it as the team does; else its mesh id names it. */
+  readonly agentHome?: string;
+  /** The agent's mesh id. */
+  readonly agentId: string;
+  /** How it came out. */
+  readonly outcome: 'ok' | 'failed';
+}
+
+/**
+ * Record a live run's helper call in the audit log, naming the helper
+ * (`links.causedBy: helper:<id>`, as a helper's other tool calls are), tied to
+ * the run. Not background metering: the run's turn was still running. Never throws.
+ *
+ * @param call - The call and the run it was decided as.
+ */
+export function recordLiveHelperToolCall(call: LiveHelperToolCall): AuditEvent | undefined {
+  try {
+    const accounts = auditTrail()?.accounts;
+    if (!accounts) return undefined;
+    return recordAudit({
+      actor: call.agentHome
+        ? accounts.agentAtHome(call.agentHome)
+        : accounts.agent(call.agentId, 'An agent'),
+      source: {
+        surface: 'runtime-tool',
+        runtime: call.runtime,
+        sessionId: call.run.sessionId,
+        turnId: call.run.id,
+      },
+      action: LIVE_HELPER_TOOL_ACTION,
+      operation: 'execute',
+      target: { type: 'tool', id: call.tool, name: call.tool },
+      outcome: call.outcome,
+      links: { causedBy: `helper:${call.helperId}`, refs: [runReference(call.run.id)] },
+      summary: `${call.outcome === 'ok' ? 'Used' : 'Tried'} ${call.tool} (in a helper)`,
+    });
+  } catch (error) {
+    logger.warn('[tools-port] could not record a helper call', {
+      runId: call.run.id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return undefined;
+  }
 }

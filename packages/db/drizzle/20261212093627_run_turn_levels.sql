@@ -7,3 +7,6 @@ CREATE TABLE `run_turn_levels` (
 	`background_elapsed_ms` integer DEFAULT 0 NOT NULL,
 	FOREIGN KEY (`run_id`) REFERENCES `turn_runs`(`id`) ON UPDATE no action ON DELETE cascade
 );
+--> statement-breakpoint
+ALTER TABLE `turn_runs` ADD `seat_room_id` text;--> statement-breakpoint
+ALTER TABLE `turn_runs` ADD `seat_author_id` text;

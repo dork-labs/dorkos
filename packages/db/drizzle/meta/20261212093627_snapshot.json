@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "259754d8-dd75-46a5-9c02-8a84f708b16d",
-  "prevId": "5b83d559-674b-4f6b-b1b7-37bbf5fd0927",
+  "id": "46e7565b-11d3-4536-8e3d-10456c171b1e",
+  "prevId": "da39969a-4df4-4972-91e6-f24497859ce8",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -18093,6 +18093,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "marks": {
+          "name": "marks",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "opened_by": {
           "name": "opened_by",
           "type": "text",
@@ -18174,6 +18181,20 @@
         },
         "account_ref": {
           "name": "account_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "seat_room_id": {
+          "name": "seat_room_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "seat_author_id": {
+          "name": "seat_author_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -18894,6 +18915,268 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "wake_fires": {
+      "name": "wake_fires",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "registration_id": {
+          "name": "registration_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fence_nonce": {
+          "name": "fence_nonce",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fired_at": {
+          "name": "fired_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "wake_fires_event_unique": {
+          "name": "wake_fires_event_unique",
+          "columns": [
+            "registration_id",
+            "event_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "wake_fires_outcome": {
+          "name": "wake_fires_outcome",
+          "value": "\"wake_fires\".\"outcome\" IS NULL OR \"wake_fires\".\"outcome\" IN ('dropped', 'expired')"
+        },
+        "wake_fires_run_or_outcome": {
+          "name": "wake_fires_run_or_outcome",
+          "value": "\"wake_fires\".\"run_id\" IS NULL OR \"wake_fires\".\"outcome\" IS NULL"
+        }
+      }
+    },
+    "wake_registrations": {
+      "name": "wake_registrations",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "extension_id": {
+          "name": "extension_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "watches_ref": {
+          "name": "watches_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "not_after": {
+          "name": "not_after",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "once": {
+          "name": "once",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "asked_by_agent_id": {
+          "name": "asked_by_agent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "asked_by_run_id": {
+          "name": "asked_by_run_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "asked_by_background_work_id": {
+          "name": "asked_by_background_work_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "asked_by": {
+          "name": "asked_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'active'"
+        },
+        "ended_by": {
+          "name": "ended_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fire_count": {
+          "name": "fire_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "last_fired_at": {
+          "name": "last_fired_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "wake_registrations_chat_idx": {
+          "name": "wake_registrations_chat_idx",
+          "columns": [
+            "session_id",
+            "state"
+          ],
+          "isUnique": false
+        },
+        "wake_registrations_extension_idx": {
+          "name": "wake_registrations_extension_idx",
+          "columns": [
+            "extension_id",
+            "state"
+          ],
+          "isUnique": false
+        },
+        "wake_registrations_deadline_idx": {
+          "name": "wake_registrations_deadline_idx",
+          "columns": [
+            "state",
+            "not_after"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "wake_registrations_state": {
+          "name": "wake_registrations_state",
+          "value": "\"wake_registrations\".\"state\" IN ('active', 'fired', 'expired', 'cancelled', 'ended')"
+        },
+        "wake_registrations_ended_by": {
+          "name": "wake_registrations_ended_by",
+          "value": "\"wake_registrations\".\"ended_by\" IS NULL OR \"wake_registrations\".\"ended_by\" IN ('fire', 'deadline', 'agent', 'person', 'app', 'app_removed', 'chat_gone')"
+        },
+        "wake_registrations_asked_by": {
+          "name": "wake_registrations_asked_by",
+          "value": "\"wake_registrations\".\"asked_by\" IN ('tool_call')"
+        },
+        "wake_registrations_end": {
+          "name": "wake_registrations_end",
+          "value": "(\"wake_registrations\".\"state\" = 'active' AND \"wake_registrations\".\"ended_by\" IS NULL AND \"wake_registrations\".\"ended_at\" IS NULL) OR (\"wake_registrations\".\"state\" <> 'active' AND \"wake_registrations\".\"ended_at\" IS NOT NULL AND ((\"wake_registrations\".\"state\" = 'fired' AND \"wake_registrations\".\"ended_by\" IN ('fire')) OR (\"wake_registrations\".\"state\" = 'expired' AND \"wake_registrations\".\"ended_by\" IN ('deadline')) OR (\"wake_registrations\".\"state\" = 'cancelled' AND \"wake_registrations\".\"ended_by\" IN ('agent', 'person', 'app')) OR (\"wake_registrations\".\"state\" = 'ended' AND \"wake_registrations\".\"ended_by\" IN ('app_removed', 'chat_gone'))))"
+        },
+        "wake_registrations_fire_count": {
+          "name": "wake_registrations_fire_count",
+          "value": "\"wake_registrations\".\"fire_count\" >= 0"
+        }
+      }
     },
     "run_turn_levels": {
       "name": "run_turn_levels",

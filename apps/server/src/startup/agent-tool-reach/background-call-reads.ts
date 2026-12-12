@@ -15,7 +15,7 @@
  *
  * @module startup/agent-tool-reach/background-call-reads
  */
-import type { Db } from '@dorkos/db';
+import { eq, runBackgroundWork, type Db } from '@dorkos/db';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { isNoLooserThan, levelOfMode } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../lib/logger.js';
@@ -27,7 +27,7 @@ import { createRunTurnLevels } from '../../services/runs/turn-levels/run-turn-le
 import { CLAUDE_CODE_CAPABILITIES } from '../../services/runtimes/claude-code/runtime-constants.js';
 import { resolveAgentLaunchLevel } from '../../services/session/resolution/agent-launch-level.js';
 import type { BackgroundCalls } from '../../services/tools-port/index.js';
-import { recordBackgroundToolCall } from './background-calls.js';
+import { recordBackgroundToolCall, recordLiveHelperToolCall } from './background-calls.js';
 import { chatHasEnded } from './chat-ended.js';
 
 /** The runtime whose in-process calls these reads answer: only Claude Code's reach here. */
@@ -75,6 +75,16 @@ export function createBackgroundCalls(deps: BackgroundCallsDeps): BackgroundCall
     runOfChat: (chatId, runId) => storeNow().getForChat(runId, chatId),
     registered: (runId, backgroundWorkId) =>
       createRunBackgroundWork(db, storeNow()).registered(runId, backgroundWorkId) !== undefined,
+    runsRegistering: (chatId, backgroundWorkId) => {
+      const store = storeNow();
+      return db
+        .select({ runId: runBackgroundWork.runId })
+        .from(runBackgroundWork)
+        .where(eq(runBackgroundWork.backgroundWorkId, backgroundWorkId))
+        .all()
+        .map((row) => row.runId)
+        .filter((runId) => store.getForChat(runId, chatId) !== undefined);
+    },
     frozenLevel: (runId) => {
       const row = createRunTurnLevels(db, storeNow()).of(runId);
       return row ? { level: row.level, marks: row.marks } : undefined;
@@ -83,13 +93,31 @@ export function createBackgroundCalls(deps: BackgroundCallsDeps): BackgroundCall
     async agentLevelAdmits(agentId, level) {
       const now = await levelOf(agentId);
       // Unknown is not a level: an agent whose level cannot be read admits nothing.
-      return now !== undefined && isNoLooserThan(now, level);
+      if (now === undefined || !isNoLooserThan(now, level)) return false;
+      // Auto fits only under a level that is itself Auto or never asks, as a mode does.
+      return level.auto !== true || now.auto === true || now.asks === 'never';
     },
-    chatEnded: (chatId) => chatHasEnded(db, chatId),
+    chatEnded(chatId, runId) {
+      const run = storeNow().getForChat(runId, chatId);
+      return run === undefined || chatHasEnded(db, chatId, run.seat);
+    },
     called(done) {
       try {
         const store = storeNow();
         const run = store.get(done.runId);
+        if (run && done.live) {
+          const home = deps.homeOf(done.agentId);
+          recordLiveHelperToolCall({
+            run,
+            helperId: done.backgroundWorkId,
+            tool: done.tool,
+            runtime: run.runtime ?? IN_PROCESS_RUNTIME,
+            agentId: done.agentId,
+            ...(home !== undefined ? { agentHome: home } : {}),
+            outcome: done.outcome,
+          });
+          return;
+        }
         const levels = createRunTurnLevels(db, store);
         const frozen = levels.of(done.runId);
         if (!run || !frozen) return;

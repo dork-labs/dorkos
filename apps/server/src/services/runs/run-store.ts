@@ -42,6 +42,7 @@ import {
 import { canTransition, type RunStatus, type TurnUsageQuery } from '@dorkos/shared/turn-port';
 import { chatKeyOf } from '../session/turn-port/index.js';
 import { marksColumn, patchColumns, toRun } from './run-rows.js';
+import { seatColumnsAt } from './seat/run-seat.js';
 import {
   hasRunForKey,
   selectEndedPendingExtensionStop,
@@ -586,6 +587,8 @@ export class RunStore {
           askedByRef: input.askedByRef ?? null,
           runtime: input.runtime ?? null,
           runtimeTurnRef: input.runtimeTurnRef ?? null,
+          // The chat's room seat now, from the space's own seat row; never written again.
+          ...seatColumnsAt(this.db, [input.chatKey, chatKey]),
           createdAt: at,
           ...(input.status === 'running' && { ...this.lease(), startedAt: at, deliveredAt: at }),
         })

@@ -144,6 +144,16 @@ export const turnRuns = sqliteTable(
     runtimeTurnRef: integer('runtime_turn_ref'),
     /** The account the turn ran on. */
     accountRef: text('account_ref'),
+    /**
+     * The room seat the chat held when the run was created, read from
+     * `room_sessions` inside the insert and never changed after (C11-3): the
+     * room, and the agent member (`seat_author_id`). Both NULL for a chat that
+     * held no seat; both `''` when the seat could not be read, which the run
+     * rule refuses. The run rule checks the room's live membership against
+     * these on every DorkOS tool call the run makes.
+     */
+    seatRoomId: text('seat_room_id'),
+    seatAuthorId: text('seat_author_id'),
     /** The playbook it started under; NULL until playbooks exist. */
     playbookId: text('playbook_id'),
     /** The boot epoch of the process running it. */

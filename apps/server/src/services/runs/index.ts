@@ -38,6 +38,7 @@ import { logger } from '../../lib/logger.js';
 import { linkingFactsSink } from './run-bindings.js';
 import { createTurnUsageStore } from './turn-usage/turn-usage-store.js';
 import { freezingAtEnd } from './turn-levels/run-turn-levels.js';
+import { writeAfterEndStop } from './turn-levels/after-end-stops.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import type { RunBootOptions } from './run-types.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
@@ -143,6 +144,8 @@ export interface RunRecord {
   usage: TurnUsageStore;
   /** Watchers' registrations and fires (spec `one-wake-and-watchers` §4, §5). */
   wakes: WakeStore;
+  /** A stop or pause asked after a chat's turn ended, onto that run, for its background work (C11-3). */
+  afterEndStop: (chatKey: string, request: Pick<RunStopRequest, 'by' | 'via'>) => undefined;
   /**
    * Make the room's slots again from the record, after a restart and before the
    * worker's first pass: one for every live room run (§3.10).
@@ -418,6 +421,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     line,
     usage: createTurnUsageStore(db, store),
     wakes,
+    afterEndStop: (chatKey, request) => writeAfterEndStop(db, store, chatKey, request),
     rebuildRoomSlots: () => {
       const slotted = seat();
       if (!slotted) return;
@@ -535,10 +539,8 @@ export function setRoomSlotSeat(seat: RoomSlotSeat | undefined): void {
  */
 export function wakeChat(request: WakeRequest, claim?: () => boolean): boolean {
   if (!installed) {
-    logger.warn('[runs] a wake came before the run record was built', {
-      sourceKind: request.sourceKind,
-      eventId: request.eventId,
-    });
+    const { sourceKind, eventId } = request;
+    logger.warn('[runs] a wake came before the run record was built', { sourceKind, eventId });
     return false;
   }
   return installed.wake(request, claim);
@@ -573,9 +575,8 @@ export function handOverTurn(
  *
  * @param source - The scheduler's limit and its other live runs.
  */
-export function setScheduleCap(source: ScheduleCapSource | undefined): void {
+export const setScheduleCap = (source: ScheduleCapSource | undefined): void =>
   installed?.scheduleCap.setSource(source);
-}
 
 /** The installed run record and its outbox, or `undefined` before startup wired them. */
 export function getRunRecord(): RunRecord | undefined {
@@ -633,8 +634,9 @@ export function recordStopRequest(
   const store = installed?.store;
   if (!store) return undefined;
   try {
+    const chatKey = chatKeyOf(sessionId);
     // With no live turn, onto the run that ended last, for its background work (C11-3).
-    return writeStopRequest(store, chatKeyOf(sessionId), request, { endedRunToo: true });
+    return writeStopRequest(store, chatKey, request) ?? installed?.afterEndStop(chatKey, request);
   } catch (err) {
     logger.warn('[runs] could not record a stop request', {
       sessionId,

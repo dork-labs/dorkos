@@ -176,16 +176,18 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
       return { refused: 'not_your_run' };
     }
     const work = decided.endedRunWork;
+    const helper = work?.backgroundWorkId ?? decided.liveRunHelper;
     const runId = decided.run.id;
-    /** Record a call from an ended run's background work as that run's (C11-3). */
+    /** Record a helper's call as its run's (C11-3): background work, or a live run's helper. */
     const recorded = (outcome: BackgroundCallDone['outcome']) => {
-      if (!work || caller.transport !== 'in-process') return;
+      if (helper === undefined || caller.transport !== 'in-process') return;
       deps.runs.background?.called({
         runId,
-        backgroundWorkId: work.backgroundWorkId,
+        backgroundWorkId: helper,
         agentId: caller.agentId,
         tool,
         outcome,
+        ...(work ? {} : { live: true as const }),
       });
     };
     try {

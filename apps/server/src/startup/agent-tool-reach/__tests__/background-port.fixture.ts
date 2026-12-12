@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { eq, turnRuns, type Db } from '@dorkos/db';
+import { eq, roomSessions, sessionMetadata, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
@@ -26,6 +26,7 @@ import type { AgentToolDeps } from '../../../services/core/agent-tool-kit/agent-
 import { AccountIds } from '../../../services/record/audit/account-ids.js';
 import { AuditLog } from '../../../services/record/audit/audit-log.js';
 import { initAuditTrail } from '../../../services/record/audit/audit-trail.js';
+import { RoomStore } from '../../../services/rooms/room-store.js';
 import { installRunRecord, type RunStore } from '../../../services/runs/index.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../services/runtimes/claude-code/runtime-constants.js';
 import { helperCallMatcher } from '../../../services/runtimes/claude-code/mcp-tools/helper-calls.js';
@@ -230,4 +231,30 @@ export function codeOf(answer: CallToolResult): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The reasons the port logged for the calls it refused, in order, read off a `logger.warn` spy. */
+export function refusalsIn(warn: { mock: { calls: unknown[][] } }): string[] {
+  return warn.mock.calls
+    .filter((args) => args[0] === '[tools-port] a call was refused')
+    .map((args) => (args[1] as { why: string }).why);
+}
+
+/** Make the chat an agent's seat in a room; its first message was typed there, not a room turn's. */
+export function seatInRoom(world: World, roomId: string): RoomStore {
+  const rooms = new RoomStore(world.db);
+  const at = new Date().toISOString();
+  rooms.createRoom(
+    { id: roomId, kind: 'channel', slug: 'made-up', title: 'Made up', topic: null, createdAt: at },
+    [{ authorId: AGENT, responseMode: 'always', joinedAt: at }]
+  );
+  world.db
+    .insert(roomSessions)
+    .values({ roomId, authorId: AGENT, sessionId: CHAT, createdAt: at })
+    .run();
+  world.db
+    .insert(sessionMetadata)
+    .values({ sessionId: CHAT, launchOrigin: 'interactive', createdAt: at })
+    .run();
+  return rooms;
 }

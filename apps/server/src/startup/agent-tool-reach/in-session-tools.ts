@@ -141,12 +141,13 @@ export function inSessionToolReach(wiring: InSessionToolWiring): InSessionToolRe
           });
         const named = runOfTurn(turn);
         // A helper's call names its helper too (C11-3): the run rule then holds it to the
-        // run it names, which must have registered that helper.
+        // run it names, which must have registered that helper. With no run here (a
+        // restart), the call names neither, and the rule refuses it for that.
         const run = {
           agentId,
           sessionId: named?.sessionId ?? chat ?? '',
           ...(named ? { runId: named.runId } : {}),
-          ...(live?.helperId !== undefined ? { backgroundWorkId: live.helperId } : {}),
+          ...(named && live?.helperId !== undefined ? { backgroundWorkId: live.helperId } : {}),
         };
         return inProcessToolsPort(registry).callInProcess(
           run,

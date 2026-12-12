@@ -165,7 +165,7 @@ export interface RunReads {
   readonly background?: BackgroundCalls;
 }
 
-/** One finished call from an ended run's background work, for its record. */
+/** One finished helper call, of a live run or from an ended run's background work, for its record. */
 export interface BackgroundCallDone {
   /** The run it belongs to. */
   readonly runId: string;
@@ -177,6 +177,11 @@ export interface BackgroundCallDone {
   readonly tool: string;
   /** How it came out. */
   readonly outcome: 'ok' | 'failed';
+  /**
+   * The call was decided as the chat's live run's own (a helper of the turn still
+   * running): it is audited as that helper's, and is not the run's background metering.
+   */
+  readonly live?: true;
 }
 
 /**
@@ -201,6 +206,13 @@ export interface BackgroundCalls {
    */
   registered(runId: string, backgroundWorkId: string): boolean;
   /**
+   * The runs of the chat that registered a helper under this id, any status.
+   *
+   * @param chatId - The chat, by any id it answers to.
+   * @param backgroundWorkId - The runtime's id for the item.
+   */
+  runsRegistering(chatId: string, backgroundWorkId: string): readonly string[];
+  /**
    * The level and marks the run's turn ended at, with any marks its background
    * work picked up since; `undefined` when none was frozen.
    *
@@ -222,17 +234,21 @@ export interface BackgroundCalls {
    */
   agentLevelAdmits(agentId: string, level: FrozenTurnLevel['level']): Promise<boolean>;
   /**
-   * Whether the run's chat has ended: its room seat is gone (the room archived,
-   * or the agent removed from it), or the space moved it to a new chat. Read
-   * from the space's own records at the call; a direct chat never ends.
+   * Whether the run's chat has ended: the seat the run was created in is gone
+   * (the room archived or deleted, the agent no longer its member, or the seat
+   * moved to another chat), or the space moved the chat to a new one. Read from
+   * the space's own records at the call; a run of a chat that held no seat has
+   * no seat to lose. An unknown run, or a seat the record could not read, has ended.
    *
-   * @param chatId - The chat, by the id the run keeps it under.
+   * @param chatId - The chat, by the id the call names.
+   * @param runId - The run the call names.
    */
-  chatEnded(chatId: string): boolean;
+  chatEnded(chatId: string, runId: string): boolean;
   /**
-   * Record one finished call as background work of its run: its audit record,
-   * the run's metering from that record, and the marks it picked up. Never
-   * throws.
+   * Record one finished helper call. From an ended run's background work: its
+   * audit record, the run's metering from that record, and the marks it picked
+   * up. Of a live run (`done.live`): its audit record only, naming the helper.
+   * Never throws.
    *
    * @param done - The call.
    */

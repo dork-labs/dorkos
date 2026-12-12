@@ -276,6 +276,7 @@ describe('an agent file whose id is not a ULID (DOR-5604)', () => {
       agentId,
       status: 'running',
       endingDetail: {},
+      seat: null,
     } as unknown as TurnRun;
     return createToolsPort({
       source: source(),

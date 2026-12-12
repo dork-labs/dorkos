@@ -13,6 +13,7 @@ import {
   type TurnOrigin,
 } from '@dorkos/shared/turn-port';
 import type { LostBackgroundWork, RunEndingDetail, RunPatch, TurnRun } from './run-types.js';
+import { seatOfRow, type RunSeatColumns } from './seat/run-seat.js';
 
 /** The `marks` a run starts with, stored as JSON. */
 const OUTSIDER_MARKS = JSON.stringify({ outsider: true });
@@ -130,6 +131,7 @@ export function toRun(row: TurnRunRow): TurnRun {
     startKey: row.startKey,
     lostBackground: parseLost(row.lostBackgroundJson),
     settledAt: row.settledAt,
+    seat: seatOfRow(row),
   };
 }
 
@@ -139,7 +141,13 @@ export function toRun(row: TurnRunRow): TurnRun {
  * @param patch - The patch.
  */
 export function patchColumns(patch: RunPatch): Partial<TurnRunRow> {
-  const { endingDetail, ...rest } = patch;
+  // The seat is written once, at insert (`seat/run-seat.ts`): a patch never carries it.
+  const {
+    endingDetail,
+    seatRoomId: _room,
+    seatAuthorId: _author,
+    ...rest
+  } = patch as RunPatch & Partial<RunSeatColumns>;
   return {
     ...rest,
     ...(endingDetail !== undefined
