@@ -56,6 +56,15 @@ export const PUBLISHING_SENTENCES = {
   linkOn: 'Anyone with the link can already open this page.',
 } as const;
 
+/**
+ * DorkOS Publish's code for "sharing is switched off", answered to a share
+ * write when DorkOS Cloud turns sharing off server-side, with no app release.
+ *
+ * TODO: import `sharing_off` from `@dork-labs/cloud-api` once the contract
+ * carries it; until then the same string, kept here.
+ */
+const CLOUD_SHARING_OFF = 'sharing_off';
+
 /** How long a caller waits after DorkOS Publish did not answer. */
 const UNREACHABLE_RETRY_MS = 30_000;
 
@@ -213,7 +222,10 @@ export function programCannotPublish(): CapabilityToolError {
   return refuse('PAGE_PROGRAM_CANNOT_PUBLISH', PUBLISHING_SENTENCES.programCannotPublish);
 }
 
-/** Sharing is off: the Published pages experiment is off on this install. */
+/**
+ * Sharing is off: the Published pages experiment is off on this install, or
+ * DorkOS Cloud switched sharing off (`serviceRefusal`).
+ */
 export function sharingOff(): CapabilityToolError {
   return refuse('PAGE_SHARING_OFF', PUBLISHING_SENTENCES.sharingOff);
 }
@@ -276,6 +288,10 @@ export function serviceRefusal(error: unknown): unknown {
       return publishingUnavailable('key_lacks_ability');
     case 'plan_required':
       return publishingUnavailable('plan_required');
+    // DorkOS Cloud switched sharing off for everyone, server-side: the person
+    // reads the same "Sharing pages is off." as when this install has it off.
+    case CLOUD_SHARING_OFF:
+      return sharingOff();
     case 'not_found':
       return pageNotFound();
     case 'page_changed':

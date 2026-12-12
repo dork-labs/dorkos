@@ -12,7 +12,9 @@ import { publishExpectOf } from '@dork-labs/cloud-api';
 
 import { logger } from '../../../lib/logger.js';
 import { toolRefusalProblem } from '../../../routes/capability-refusals.js';
-import { createPublishClient } from '../publish-client.js';
+import { CapabilityToolError } from '../../core/capabilities/capability-definition.js';
+import { PublishServiceRefusal, createPublishClient } from '../publish-client.js';
+import { serviceRefusal } from '../publishing-refusals.js';
 import type { TestPublishKey } from '../../../../../../packages/cloud-api/src/__tests__/support/publish-test-store.js';
 import type { PublishingKeyEntry } from '../publishing-key.js';
 import {
@@ -68,6 +70,26 @@ let asking: ReturnType<typeof askCloud> | undefined;
 let minted: string[] = [];
 /** When set, the service fails every call that takes an entry off a page's list. */
 let failListRemove = false;
+/**
+ * When set, DorkOS Cloud has switched sharing off server-side: the service
+ * answers `sharing_off` to every call that would widen who can open a page (a
+ * password on, a new password, an entry added to the list), and lets the rest
+ * through, as the switch must never stop a page from being unshared or taken down.
+ */
+let cloudSharingOff = false;
+/** The calls the service answered `sharing_off` to, as `METHOD /path-end`. */
+let sharingOffAnswers: string[] = [];
+
+/** Whether a call to the service would widen who can open a page. */
+async function widensSharing(request: Request): Promise<boolean> {
+  if (request.method !== 'POST') return false;
+  const path = new URL(request.url).pathname;
+  if (path.endsWith('/password') || path.endsWith('/list')) return true;
+  if (!path.endsWith('/ways')) return false;
+  // `{ password: true, expect }` turns a way on; `false` turns one off.
+  const body = (await request.clone().json()) as Record<string, unknown>;
+  return Object.values(body).some((on) => on === true);
+}
 
 /**
  * The test service's fetch, noting each password it answers.
@@ -79,7 +101,15 @@ function notingPasswords(harness: PageHarness): typeof fetch {
     if (failListRemove && String(input).endsWith('/list/remove')) {
       return new Response('{"code":"internal"}', { status: 500 });
     }
-    const response = await harness.service.fetch(new Request(input, init));
+    const request = new Request(input, init);
+    if (cloudSharingOff && (await widensSharing(request))) {
+      sharingOffAnswers.push(`POST ${new URL(request.url).pathname.split('/').pop()}`);
+      return new Response('{"code":"sharing_off","title":"Sharing is off."}', {
+        status: 403,
+        headers: { 'content-type': 'application/problem+json' },
+      });
+    }
+    const response = await harness.service.fetch(request);
     const body = await response.clone().text();
     for (const [, password] of body.matchAll(/"password":"([^"]+)"/g)) minted.push(password!);
     return response;
@@ -115,6 +145,8 @@ beforeEach(() => {
   cloudEntry = undefined;
   minted = [];
   failListRemove = false;
+  cloudSharingOff = false;
+  sharingOffAnswers = [];
   h.build();
 });
 
@@ -283,6 +315,66 @@ describe('sharing a page by password', () => {
       code: 'PAGE_PROGRAM_CANNOT_PUBLISH',
     });
     expect(h.audits.map((a) => a.input.action)).toEqual(['page.published']);
+  });
+});
+
+describe('DorkOS Cloud switches sharing off server-side, with no app release', () => {
+  /** The HTTP problem a refusal answers with, as the app shows it. */
+  const SHARING_OFF_PROBLEM = {
+    status: 501,
+    code: 'sharing_off',
+    title: 'Sharing pages is off.',
+  } as const;
+
+  it('says "Sharing pages is off." for a password on and a new password', async () => {
+    // Purpose: fails if a Cloud switch-off reads as a broken key or a service error.
+    const shared = await aPage();
+    ran(await h.call('page.share_password', { pageId: shared }, AS_MAYA));
+    const fresh = await aPage();
+    cloudSharingOff = true;
+
+    for (const [id, pageId] of [
+      ['page.share_password', fresh],
+      ['page.new_password', shared],
+    ] as const) {
+      const payload = refused(await h.call(id, { pageId }, AS_MAYA));
+      expect(payload).toMatchObject({ code: 'PAGE_SHARING_OFF' });
+      expect(toolRefusalProblem(payload)).toMatchObject(SHARING_OFF_PROBLEM);
+    }
+    expect(sharingOffAnswers).toEqual(['POST ways', 'POST password']);
+    // Nothing after the switch went into the record as shared.
+    expect(h.audits.map((a) => a.input.action)).toEqual([
+      'page.published',
+      'page.shared',
+      'page.published',
+    ]);
+  });
+
+  it('says the same for any share write Cloud refuses, adding to a list included', () => {
+    // Purpose: fails if the mapping depends on which share call Cloud refused.
+    const mapped = serviceRefusal(new PublishServiceRefusal(403, 'sharing_off', {}));
+    expect(mapped).toBeInstanceOf(CapabilityToolError);
+    const payload = (mapped as CapabilityToolError).payload;
+    expect(payload).toMatchObject({ code: 'PAGE_SHARING_OFF' });
+    expect(toolRefusalProblem(payload)).toMatchObject(SHARING_OFF_PROBLEM);
+  });
+
+  it('still lets a page stop sharing and come down, and never says sharing is off for either', async () => {
+    // Purpose: fails if the switch could trap a page shared, or unshare/take-down mapped to it.
+    const pageId = await aPage();
+    ran(await h.call('page.share_password', { pageId }, AS_MAYA));
+    cloudSharingOff = true;
+
+    const off = ran(await h.call('page.unshare', { pageId }, AS_MAYA));
+    expect(off.page.waysIn).toEqual({ list: false, password: false, link: false });
+    ran(await h.call('page.take_down', { pageId }, AS_MAYA));
+    expect(sharingOffAnswers).toEqual([]);
+    expect(h.audits.map((a) => a.input.action)).toEqual([
+      'page.published',
+      'page.shared',
+      'page.unshared',
+      'page.taken_down',
+    ]);
   });
 });
 
