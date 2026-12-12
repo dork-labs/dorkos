@@ -13,7 +13,10 @@
  */
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { McpServerId } from '@dorkos/shared/capabilities';
+import { clampModeToCeiling } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../lib/logger.js';
+import { CLAUDE_CODE_CAPABILITIES } from '../../services/runtimes/claude-code/runtime-constants.js';
+import type { FrozenTurnLevel } from '../../services/runs/turn-levels/run-turn-levels.js';
 import type { AgentToolDeps } from '../../services/core/agent-tool-kit/agent-tool-kit.js';
 import { createInSessionContextResolver } from '../../services/core/agent-identity/index.js';
 import type {
@@ -156,6 +159,45 @@ export function inSessionCallFacts(
     if (!turn.connectorTools || !readsCallerConnections(capabilityId)) return invocation;
     const serverPrincipal = await connectorTurn.resolvePrincipal().catch(() => undefined);
     return serverPrincipal ? { ...invocation, serverPrincipal } : invocation;
+  };
+}
+
+/**
+ * The caller facts of a call from an ended run's background work (C11-3): the
+ * session's live facts, made no looser than the level the run ended at. The
+ * chat counts as set to Full only when the run also ended at Full; a run that
+ * did not end at Full, or ended carrying a mark, holds the call as a ceiling
+ * would; and the mode a spin-off would start at is clamped to that level. A
+ * chat lowered since is already stricter, and stays so: nothing here widens.
+ *
+ * @param facts - The session's per-call facts.
+ * @param frozen - The level and marks the run ended at.
+ */
+export function factsAtFrozenLevel(
+  facts: InSessionCallFacts,
+  frozen: FrozenTurnLevel
+): InSessionCallFacts {
+  const { level, marks } = frozen;
+  const endedAtFull = level.asks === 'never' && level.reach === 'everything';
+  const marked = marks.outsider === true || marks.teammate !== undefined;
+  const declared = CLAUDE_CODE_CAPABILITIES.permissionModes;
+  return async (capabilityId, signal) => {
+    const live = await facts(capabilityId, signal);
+    const turn = live?.sessionTurnFacts;
+    if (!live || !turn) return live;
+    const runningMode =
+      turn.runningMode !== undefined
+        ? clampModeToCeiling(declared, turn.runningMode, level)
+        : undefined;
+    return {
+      ...live,
+      sessionTurnFacts: Object.freeze({
+        ...turn,
+        chosenFull: turn.chosenFull && endedAtFull,
+        ceilinged: turn.ceilinged || !endedAtFull || marked,
+        ...(runningMode !== undefined ? { runningMode } : {}),
+      }),
+    };
   };
 }
 

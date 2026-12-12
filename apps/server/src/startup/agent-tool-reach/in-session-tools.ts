@@ -61,7 +61,10 @@ const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
  * at the call (its running turn, or the marker of the turn that ended last,
  * C11-3), read under every id the chat may be known by (its runtime id first,
  * then the trigger id), with the id it was found under. The one place a call's
- * run is chosen, so which run a later helper call names is decided here alone.
+ * run is chosen. A helper's call names this run too, never the run that
+ * registered it: once a newer turn starts, an older run's helpers name a run
+ * that never registered them and are refused for good, even after that newer
+ * turn ends (the strict later-helper rule, settled with Security for C11-3).
  */
 function runOfTurn(turn: InSessionToolTurn): { sessionId: string; runId: string } | undefined {
   for (const sessionId of [turn.session?.sdkSessionId, turn.sessionId]) {
@@ -126,7 +129,7 @@ export function inSessionToolReach(wiring: InSessionToolWiring): InSessionToolRe
       // Through the tools port whenever the session's agent is registered, naming the
       // run read at the call (C11-2b). A call that finds no run here (a restart, no
       // turn yet) still goes through the port, which refuses it (C11-3).
-      async call(name, args, signal) {
+      async call(name, args, signal, live) {
         const chat = turn.session?.sdkSessionId ?? turn.sessionId;
         const agentId = registered?.agentId;
         if (agentId === undefined)
@@ -137,10 +140,13 @@ export function inSessionToolReach(wiring: InSessionToolWiring): InSessionToolRe
             sessionId: chat,
           });
         const named = runOfTurn(turn);
+        // A helper's call names its helper too (C11-3): the run rule then holds it to the
+        // run it names, which must have registered that helper.
         const run = {
           agentId,
           sessionId: named?.sessionId ?? chat ?? '',
           ...(named ? { runId: named.runId } : {}),
+          ...(live?.helperId !== undefined ? { backgroundWorkId: live.helperId } : {}),
         };
         return inProcessToolsPort(registry).callInProcess(
           run,

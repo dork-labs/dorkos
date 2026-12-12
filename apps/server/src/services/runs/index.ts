@@ -618,7 +618,9 @@ export function uninstallRunRecord(): void {
 
 /**
  * Write a stop request on a chat's running turn, before the runtime is asked
- * (§4.4). Never throws: a record that cannot be written must not stop a Stop.
+ * (§4.4), or, with no turn running, on the run that ended last while its
+ * background work may still call (C11-3). Never throws: a record that cannot be
+ * written must not stop a Stop.
  *
  * @param sessionId - The chat, by any id it answers to.
  * @param request - Who asked, and through which door.
@@ -631,7 +633,8 @@ export function recordStopRequest(
   const store = installed?.store;
   if (!store) return undefined;
   try {
-    return writeStopRequest(store, chatKeyOf(sessionId), request);
+    // With no live turn, onto the run that ended last, for its background work (C11-3).
+    return writeStopRequest(store, chatKeyOf(sessionId), request, { endedRunToo: true });
   } catch (err) {
     logger.warn('[runs] could not record a stop request', {
       sessionId,

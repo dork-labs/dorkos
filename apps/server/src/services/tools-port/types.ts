@@ -19,6 +19,7 @@ import type { CapabilityInvocationContext } from '../core/capabilities/index.js'
 import type { InSessionSurface } from '../core/capabilities/mcp-projection.js';
 import type { ServerPrincipalProof } from '../core/connections-lease/index.js';
 import type { RunRuleView } from '../runs/run-types.js';
+import type { FrozenTurnLevel } from '../runs/turn-levels/run-turn-levels.js';
 
 /**
  * Who is calling, as the loopback listener proved it: the bearer's principal,
@@ -74,6 +75,12 @@ export interface InProcessCaller {
    * neither (a restart, or no turn yet), and such a call is refused.
    */
   readonly runId?: string;
+  /**
+   * The helper agent that made the call, by the id its `task_started`
+   * registered it under, when a helper made it (C11-3): Claude Code's hooks
+   * name it, read at the call. Absent for a call on the main thread.
+   */
+  readonly backgroundWorkId?: string;
   /** The caller facts each call carries, resolved per call. */
   readonly facts: InProcessCallFacts;
   /** The in-session hold, without the call's own signal, when the session can hold. */
@@ -125,12 +132,15 @@ export interface ToolSource {
    * @param input - The arguments, as the model sent them.
    * @param caller - Who the server proved is calling.
    * @param signal - Ends a held call; an in-process call may have none.
+   * @param frozen - For a call from an ended run's background work, the level and
+   *   marks that run ended at: the call is decided at those, or stricter (C11-3).
    */
   invoke(
     name: string,
     input: unknown,
     caller: ToolsPortCaller,
-    signal: AbortSignal | undefined
+    signal: AbortSignal | undefined,
+    frozen?: FrozenTurnLevel
   ): Promise<CallToolResult>;
 }
 
@@ -148,6 +158,85 @@ export interface RunReads {
    * @param chatId - The chat.
    */
   liveRunOf(chatId: string): RunRuleView | undefined;
+  /**
+   * What the rule reads, and the one thing it writes, for a call from a run's
+   * background work (C11-3). Absent, every such call is refused.
+   */
+  readonly background?: BackgroundCalls;
+}
+
+/** One finished call from an ended run's background work, for its record. */
+export interface BackgroundCallDone {
+  /** The run it belongs to. */
+  readonly runId: string;
+  /** The registered item it came from. */
+  readonly backgroundWorkId: string;
+  /** The calling agent. */
+  readonly agentId: string;
+  /** The tool's listed name. */
+  readonly tool: string;
+  /** How it came out. */
+  readonly outcome: 'ok' | 'failed';
+}
+
+/**
+ * The space side's reads for a call from background work, each made at the
+ * call (spec `computer-side-starts-alone` §5.1, conditions 1 to 5; C11-3). A
+ * read that throws refuses the call with `tools_unavailable`, and nothing runs.
+ */
+export interface BackgroundCalls {
+  /**
+   * A run of the chat by its id, whatever its status, or `undefined` when the
+   * chat has no such run.
+   *
+   * @param chatId - The chat, by any id it answers to.
+   * @param runId - The run.
+   */
+  runOfChat(chatId: string, runId: string): RunRuleView | undefined;
+  /**
+   * Whether the run registered an item under this id as it started.
+   *
+   * @param runId - The run.
+   * @param backgroundWorkId - The runtime's id for the item.
+   */
+  registered(runId: string, backgroundWorkId: string): boolean;
+  /**
+   * The level and marks the run's turn ended at, with any marks its background
+   * work picked up since; `undefined` when none was frozen.
+   *
+   * @param runId - The run.
+   */
+  frozenLevel(runId: string): FrozenTurnLevel | undefined;
+  /**
+   * Whether the agent is paused now.
+   *
+   * @param agentId - The agent's mesh id.
+   */
+  agentPaused(agentId: string): boolean;
+  /**
+   * Whether the agent's level now still admits the level a run ended at: false
+   * once a person lowered it below that, or when it cannot be read.
+   *
+   * @param agentId - The agent's mesh id.
+   * @param level - The level the run ended at.
+   */
+  agentLevelAdmits(agentId: string, level: FrozenTurnLevel['level']): Promise<boolean>;
+  /**
+   * Whether the run's chat has ended: its room seat is gone (the room archived,
+   * or the agent removed from it), or the space moved it to a new chat. Read
+   * from the space's own records at the call; a direct chat never ends.
+   *
+   * @param chatId - The chat, by the id the run keeps it under.
+   */
+  chatEnded(chatId: string): boolean;
+  /**
+   * Record one finished call as background work of its run: its audit record,
+   * the run's metering from that record, and the marks it picked up. Never
+   * throws.
+   *
+   * @param done - The call.
+   */
+  called(done: BackgroundCallDone): void;
 }
 
 /**

@@ -263,7 +263,7 @@ export type RunPatch = Partial<
  */
 export type RunRuleView = Pick<
   TurnRun,
-  'id' | 'sessionId' | 'agentId' | 'status' | 'startedAt' | 'endingDetail'
+  'id' | 'sessionId' | 'agentId' | 'status' | 'startedAt' | 'endedAt' | 'endingDetail'
 >;
 
 /** Configuration passed from the run record to its store. */

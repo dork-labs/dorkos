@@ -44,6 +44,10 @@ import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js'
 import { ulid } from 'ulidx';
 import { countBackgroundCallsInto, turnLevelAtEnd } from '../agent-tool-reach/background-calls.js';
 import {
+  createBackgroundCalls,
+  setBackgroundCalls,
+} from '../agent-tool-reach/background-call-reads.js';
+import {
   outboxLeases,
   setOutboxLeases,
 } from '../../services/rooms/handoff/outbox/outbox-leases.js';
@@ -488,6 +492,10 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   });
   // A run's background calls are counted from their audit records as they land (C11-3).
   auditLog.observe(countBackgroundCallsInto(db));
+  // What the run rule reads for a call from a run's background work, at the call (C11-3).
+  setBackgroundCalls(
+    createBackgroundCalls({ db, homeOf: (agentId) => refs.meshCore?.getProjectPath(agentId) })
+  );
   // The record writers' ports, then a sink for each kind a producer reports, before turns (R4).
   wireRecordPorts(db, () => refs.meshCore);
 

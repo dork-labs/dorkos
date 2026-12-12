@@ -29,6 +29,7 @@
  * @module services/runs/run-stops
  */
 import { LIVE_TURN_RUN_STATUSES } from '@dorkos/db';
+import { SESSIONS } from '../../config/constants.js';
 import { InterruptReceiptSchema, type InterruptSessionResponse } from '@dorkos/shared/schemas';
 import type { RunEndingDetail, RunStopRequest, RunStore, TurnRun } from './run-store.js';
 import type { SpaceTurnPortDeps } from './turn-port.js';
@@ -188,16 +189,23 @@ export interface StopRequestRef {
  * @param target - A chat's queue key, or one exact run. A run-specific request
  *   must not retire other runs or reach a successor turn during chat lookup.
  * @param request - Who asked, and through which door.
+ * @param opts.endedRunToo - With no live turn, write it onto the chat's run that
+ *   ended last, for its background work (C11-3); that write returns `undefined`.
  * @returns The request as written, for {@link writeStopReceipt}; `undefined`
  *   when no turn of the chat is `started` or `running` (or `starting`, for a Stop).
  */
 export function writeStopRequest(
   store: RunStore,
   target: string | { runId: string },
-  request: Pick<RunStopRequest, 'by' | 'via'>
+  request: Pick<RunStopRequest, 'by' | 'via'>,
+  opts: { endedRunToo?: boolean } = {}
 ): StopRequestRef | undefined {
   return store.transaction(() => {
     const live = typeof target === 'string' ? store.liveRunOf(target) : store.get(target.runId);
+    if (!live && typeof target === 'string' && opts.endedRunToo) {
+      writeEndedRunStop(store, target, request);
+      return undefined;
+    }
     if (!live || !LIVE_TURN_RUN_STATUSES.some((status) => status === live.status)) return undefined;
     if (live.status === 'starting' && request.via !== 'stop') return undefined;
     const at = store.stamp();
@@ -208,6 +216,34 @@ export function writeStopRequest(
     store.annotate(live.id, { endingDetail: { ...live.endingDetail, stopRequests } });
     return { runId: live.id, at, via: request.via };
   });
+}
+
+/**
+ * A stop or pause asked of a chat whose turn already ended, written onto the
+ * run that ended last while its background work may still call DorkOS tools
+ * (C11-3, condition 3): inside the deadline after it ended. The run rule reads
+ * it and refuses that work's next call. No receipt follows: a stop's receipt
+ * may write the ending `stopped`, and a run that ended on its own keeps its own
+ * ending, so the request returns nothing to attach one to.
+ */
+function writeEndedRunStop(
+  store: RunStore,
+  chatKey: string,
+  request: Pick<RunStopRequest, 'by' | 'via'>
+): void {
+  const ended = store.shownRunsOf(chatKey).lastEnded;
+  if (!ended || ended.endedAt === null) return;
+  const since = Date.parse(store.stamp()) - Date.parse(ended.endedAt);
+  if (!(since <= SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS)) return;
+  const stopRequests = [
+    ...(ended.endingDetail.stopRequests ?? []),
+    {
+      at: store.stamp(),
+      via: request.via,
+      ...(request.by !== undefined ? { by: request.by } : {}),
+    },
+  ];
+  store.annotate(ended.id, { endingDetail: { ...ended.endingDetail, stopRequests } });
 }
 
 /**

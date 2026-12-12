@@ -8,8 +8,8 @@
  * refused, and nothing runs, when:
  *
  * - the context names another agent or chat than the caller's;
- * - it names background work (no loopback runtime can; C11 opens that branch
- *   with its own plan read, security M2);
+ * - it names background work (no loopback runtime can: its bearer ends with
+ *   its turn; security M2);
  * - the binding was never linked to a run;
  * - that run records another agent than the caller's, or the context names
  *   another run;
@@ -23,10 +23,20 @@
  * now, or the marker of the one that ended last, C11-3). It is refused, the
  * same way, when the caller names no run at all (after a restart, or before
  * any turn), when the context names another agent, chat or run than the
- * caller's, names background work, or when the chat's live run in the record
- * is not that run (an ended run's marker), records another agent (no agent
- * recorded is an unknown one, as on the loopback), is still starting, or was
- * asked to stop or pause.
+ * caller's, or, for a call on the main thread, when the chat's live run in the
+ * record is not that run (an ended run's marker), records another agent (no
+ * agent recorded is an unknown one, as on the loopback), is still starting, or
+ * was asked to stop or pause.
+ *
+ * **Background work (C11-3).** A helper's call names its run and its helper
+ * (`backgroundWorkId`). It is the run's own only when the run registered that
+ * helper, the run's chat has not ended, and either the run is the chat's live
+ * run (decided as that run's call) or the run has ended and every condition
+ * holds: no newer run is live, it is inside the deadline after the run ended
+ * (`SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS`, on the port's clock, which the
+ * computer cannot move), nobody asked it to stop or pause, the agent is not
+ * paused, a level was frozen when it ended, and the agent's level now still
+ * admits that level. Such a call is decided at the frozen level and marks.
  *
  * Every refusal is the one `not_your_run` code, so a refusal says nothing
  * about another run (M4). The plain-words reason beside it is for the log
@@ -36,11 +46,26 @@
  * @module services/tools-port/run-of-call
  */
 import type { ToolsPortContext } from '@dorkos/shared/tools-port';
+import { SESSIONS } from '../../config/constants.js';
 import type { RunRuleView } from '../runs/run-types.js';
-import type { InProcessCaller, RunReads, ToolsPortCaller } from './types.js';
+import type { FrozenTurnLevel } from '../runs/turn-levels/run-turn-levels.js';
+import type { BackgroundCalls, InProcessCaller, RunReads, ToolsPortCaller } from './types.js';
+
+/** A call from an ended run's background work, decided at the level and marks the run ended at. */
+export interface EndedRunWork {
+  /** The registered item the call came from. */
+  readonly backgroundWorkId: string;
+  /** What the run ended at, plus marks its background work picked up since. */
+  readonly frozen: FrozenTurnLevel;
+}
 
 /** The run a call belongs to, or why it belongs to none. */
-export type RunOfCall = { readonly run: RunRuleView } | { readonly refused: string };
+export type RunOfCall =
+  | { readonly run: RunRuleView; readonly endedRunWork?: EndedRunWork }
+  | { readonly refused: string };
+
+/** Ending statuses a run's background work may still call from. */
+const ENDED_STATUSES: ReadonlySet<string> = new Set(['ended', 'settled']);
 
 /**
  * Decide which run a call belongs to.
@@ -48,13 +73,15 @@ export type RunOfCall = { readonly run: RunRuleView } | { readonly refused: stri
  * @param reads - The run record's reads.
  * @param ctx - What the call names.
  * @param caller - Who the server proved is calling.
+ * @param now - The port's clock, epoch ms.
  */
-export function runOfCall(
+export async function runOfCall(
   reads: RunReads,
   ctx: ToolsPortContext,
-  caller: ToolsPortCaller
-): RunOfCall {
-  if (caller.transport === 'in-process') return runOfInProcessCall(reads, ctx, caller);
+  caller: ToolsPortCaller,
+  now: number
+): Promise<RunOfCall> {
+  if (caller.transport === 'in-process') return runOfInProcessCall(reads, ctx, caller, now);
   const claims = caller.principal.claims;
   if (claims.kind !== 'runtime') return { refused: 'not a runtime caller' };
   if (ctx.agentId !== claims.agentId || ctx.sessionId !== claims.canonicalSessionId) {
@@ -78,22 +105,28 @@ export function runOfCall(
   return { run: live };
 }
 
-/** The run rule for an in-process call: its run is the one its chat's turn is running now. */
-function runOfInProcessCall(
+/** The run rule for an in-process call: its run is the one its chat's entry names now. */
+async function runOfInProcessCall(
   reads: RunReads,
   ctx: ToolsPortContext,
-  caller: InProcessCaller
-): RunOfCall {
+  caller: InProcessCaller,
+  now: number
+): Promise<RunOfCall> {
   // Startup builds the context and the caller from the same read, so these
   // three checks are consistency checks, not proof: what proves the call is the
   // run record's answer below.
   if (ctx.agentId !== caller.agentId || ctx.sessionId !== caller.sessionId) {
     return { refused: 'another agent or chat than the caller' };
   }
-  if (ctx.backgroundWorkId !== undefined) return { refused: 'background work' };
+  if (ctx.backgroundWorkId !== caller.backgroundWorkId) return { refused: 'another helper' };
   // No live run and no marker here: a restart, or no turn yet. Never passed on (C11-3).
   if (caller.runId === undefined) return { refused: 'no run in this process' };
   if (ctx.runId !== caller.runId) return { refused: 'another run' };
+  if (caller.backgroundWorkId !== undefined) {
+    if (!reads.background) return { refused: 'background work' };
+    const named = { runId: caller.runId, backgroundWorkId: caller.backgroundWorkId };
+    return runOfBackgroundCall(reads, reads.background, caller, named, now);
+  }
   const live = reads.liveRunOf(caller.sessionId);
   if (live?.id !== caller.runId || live.status === 'starting') {
     return { refused: 'a run that is not live' };
@@ -105,4 +138,55 @@ function runOfInProcessCall(
     return { refused: 'a run asked to stop or pause' };
   }
   return { run: live };
+}
+
+/** The checks a live run's call passes: it is not still starting and nobody asked it to stop. */
+function liveRunRefusal(live: RunRuleView): string | undefined {
+  if (live.status === 'starting') return 'a run that is not live';
+  if ((live.endingDetail.stopRequests ?? []).length > 0) return 'a run asked to stop or pause';
+  return undefined;
+}
+
+/**
+ * The run rule for a helper's call (C11-3): the run it names, by its registered
+ * item, live or ended inside every condition of §5.1.
+ */
+async function runOfBackgroundCall(
+  reads: RunReads,
+  background: BackgroundCalls,
+  caller: InProcessCaller,
+  named: { readonly runId: string; readonly backgroundWorkId: string },
+  now: number
+): Promise<RunOfCall> {
+  const run = background.runOfChat(caller.sessionId, named.runId);
+  if (!run) return { refused: 'no such run of the chat' };
+  if (run.agentId !== null && run.agentId !== caller.agentId) {
+    return { refused: 'another agent’s run' };
+  }
+  if (!background.registered(run.id, named.backgroundWorkId)) {
+    return { refused: 'a helper the run never registered' };
+  }
+  if (background.chatEnded(run.sessionId)) return { refused: 'the run’s chat ended' };
+  const live = reads.liveRunOf(caller.sessionId);
+  if (live?.id === run.id) {
+    const why = liveRunRefusal(live);
+    return why !== undefined ? { refused: why } : { run: live };
+  }
+  if (live) return { refused: 'a newer run is live' };
+  if (!ENDED_STATUSES.has(run.status) || run.endedAt === null) {
+    return { refused: 'a run that is not live' };
+  }
+  if (now > Date.parse(run.endedAt) + SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS) {
+    return { refused: 'past the deadline after its run ended' };
+  }
+  if ((run.endingDetail.stopRequests ?? []).length > 0) {
+    return { refused: 'a run asked to stop or pause' };
+  }
+  if (background.agentPaused(caller.agentId)) return { refused: 'a paused agent' };
+  const frozen = background.frozenLevel(run.id);
+  if (!frozen) return { refused: 'a run with no frozen level' };
+  if (!(await background.agentLevelAdmits(caller.agentId, frozen.level))) {
+    return { refused: 'an agent whose level was lowered' };
+  }
+  return { run, endedRunWork: { backgroundWorkId: named.backgroundWorkId, frozen } };
 }
