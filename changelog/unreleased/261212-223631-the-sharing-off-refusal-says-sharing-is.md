@@ -3,6 +3,7 @@ covers:
   - 'fix(publishing): the sharing-off refusal says sharing is off'
   - 'fix(publishing): the sharing-off detail names the experiment'
   - 'fix(publishing): stopping a share works with the experiment off'
+  - 'fix(publishing): the sharing-off detail says unshare and take-down still work'
 ---
 
 ### Fixed

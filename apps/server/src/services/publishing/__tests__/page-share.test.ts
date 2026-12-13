@@ -251,6 +251,18 @@ describe('sharing a page by password', () => {
     });
   });
 
+  it('takes a page down while the experiment is off, as the refusal promises', async () => {
+    const pageId = await aPage();
+    sharing = false;
+    const answer = await h.call('page.take_down', { pageId }, AS_MAYA);
+    expect(answer).not.toMatchObject({ payload: { code: 'PAGE_SHARING_OFF' } });
+    ran(answer);
+    expect(refused(await h.call('page.get', { pageId }, AS_MAYA))).toMatchObject({
+      code: 'PAGE_NOT_FOUND',
+    });
+    expect(h.audits.map((a) => a.input.action)).toEqual(['page.published', 'page.taken_down']);
+  });
+
   it('shares nothing while the experiment is off, nor for a program', async () => {
     const pageId = await aPage();
     sharing = false;
@@ -262,7 +274,8 @@ describe('sharing a page by password', () => {
         status: 501,
         code: 'sharing_off',
         title: 'Sharing pages is off.',
-        detail: 'It’s the Published pages experiment, in Settings → Advanced → Experiments.',
+        detail:
+          'It’s the Published pages experiment, in Settings → Advanced → Experiments. You can still unshare or take down pages.',
       });
     }
     sharing = true;
