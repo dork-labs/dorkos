@@ -21,24 +21,19 @@ import type {
   WakeRegistration,
 } from '../../runs/wakes/wake-store.js';
 
-/**
- * How a registration's run was bound to its tool call. `live-run`: the chat's
- * live run when the call opened, still live at `register` (until step 6's C10,
- * DOR-4926, binds each call to its own run, `call-run`).
- */
-export interface WakeRunBinding {
-  runId: string;
-  how: 'live-run';
-}
-
 /** What a mini app's watches may ask of the core. */
 export interface ExtensionWakesPort {
   /**
    * Make a registration. Its `sessionId` is the one the surface bound the
    * tool call to; the port resolves it to the chat's own key before saving,
-   * records the run, and writes the audit line naming how the run was bound.
+   * records the run, and writes the audit line naming how the run was bound:
+   * `live-run`, the chat's live run when the call opened and still live at
+   * `register`, until step 6's C10 (DOR-4926) binds each call to its own run.
    */
-  register(input: NewWakeRegistration, binding: WakeRunBinding): WakeRegistration;
+  register(
+    input: NewWakeRegistration,
+    binding: { runId: string; how: 'live-run' }
+  ): WakeRegistration;
   /** Fire one; saved before it answers. */
   fire(input: WakeFireInput): Promise<WakeFireAnswer>;
   /** Stop one the mini app holds (`cancelled` by `app`); its chat is told once. */

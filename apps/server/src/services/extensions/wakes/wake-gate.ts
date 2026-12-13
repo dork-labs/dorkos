@@ -11,7 +11,7 @@ import type { DataProviderContext } from '@dorkos/extension-api/server';
 import type { WireError } from '../isolation/ipc-protocol.js';
 
 /** What the host tells an isolated extension that has no `allow.wakes`. */
-export const WAKES_REFUSAL = "This app didn't ask to wake your chats.";
+const WAKES_REFUSAL = "This app didn't ask to wake your chats.";
 
 /**
  * The refusal for a call gated `wakes` on a ctx without `wakes`, or `null`

@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DataProviderContext } from '@dorkos/extension-api/server';
 import { setup } from '../../isolation/__tests__/ctx-dispatcher/fixtures.js';
-import { WAKES_REFUSAL, wakeGateRefusal } from '../wake-gate.js';
+import { wakeGateRefusal } from '../wake-gate.js';
 
 describe('the wakes gate', () => {
   // Purpose: a child that sends wakes.* anyway is refused by the host with a code it can branch on.
@@ -23,7 +23,7 @@ describe('the wakes gate', () => {
       expect(ret.error).toMatchObject({
         name: 'WakeError',
         code: 'not_allowed',
-        message: WAKES_REFUSAL,
+        message: "This app didn't ask to wake your chats.",
       });
     }
   });
