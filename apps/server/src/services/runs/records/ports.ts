@@ -30,7 +30,9 @@ export interface RecordAgent {
 /** What a chat's own session record says about its agent. */
 export type ChatAgentState = 'agent' | 'none' | 'unknown';
 
-/** What a writer knows beyond the record: the run it was checked against, if it names one. */
+/**
+ * What a writer knows beyond the record: the run it was checked against, if it names one.
+ */
 export interface RecordContext {
   /** The record's run, live and this computer's. */
   run?: TurnRun;
@@ -162,7 +164,11 @@ export function setRecordPorts(next: RecordPorts): void {
   ports = { ...ports, ...next };
 }
 
-/** Forget every service. For tests. */
+/**
+ * Forget every service.
+ *
+ * @internal Exported for testing.
+ */
 export function resetRecordPorts(): void {
   ports = {};
 }

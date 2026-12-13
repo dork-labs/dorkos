@@ -241,14 +241,6 @@ const config: KnipConfig = {
       ignore: [
         // Marketplace install fixtures are intentionally standalone sample packages.
         'src/services/marketplace/fixtures/**',
-        // C11/C13 staging for specs/computer-side-starts-alone/02-specification.md (DOR-5152):
-        // writer ports and tools-port pieces nothing calls yet. C13-4 and C13-5 have merged and
-        // these still hide findings; remove each path once nothing in it is unused.
-        'src/services/runs/records/**',
-        'src/services/session/turn-port/**',
-        // C13's record-producer leaf port (from #5567), staged for
-        // specs/computer-side-starts-alone/02-specification.md (DOR-5152).
-        'src/services/core/record-producer/**',
         // W14-2 (DOR-5292): the turn port's facts and records into an agent computer's outbox.
         // The computer entry (W20) composes it in place of the in-process sink. Remove then.
         'src/services/core/session-relay/wire-clients/outbox/outbox-sink.ts',
@@ -279,6 +271,8 @@ const config: KnipConfig = {
         'scripts/rebuild-natives.ts!',
         // desktop-smoke.yml runs both; smoke-packaged reaches the rest of the smoke checks.
         'scripts/{smoke-packaged,smoke-public-chrome}.ts!',
+        // desktop-smoke.yml's data-update check runs seed.ts, then run.ts; they reach the rest.
+        'scripts/smoke-data-update/{seed,run}.ts!',
         // desktop-release.yml rewrites the DMG's update info with it.
         'scripts/refresh-dmg-update-info.ts!',
         // electron-builder.yml names it as the beforePack and afterPack hook.
@@ -299,7 +293,7 @@ const config: KnipConfig = {
         'scripts/local-browser-ci/{reload-wall.mts,reload-wall-profile.ts}',
       ],
       // macOS system commands the packaged-app smoke checks run on the CI runner.
-      ignoreBinaries: ['openssl', 'xattr'],
+      ignoreBinaries: ['openssl', 'sips', 'xattr'],
       // Build- and bundle-time deps the Electron build needs but no source file
       // imports statically: the renderer (`@dorkos/client` + `tailwindcss`), the
       // native-module rebuild step (`@electron/rebuild`), and the bundled server
@@ -429,11 +423,6 @@ const config: KnipConfig = {
           // selected-docker-guardian.ts forks it by URL, so no import names it.
           'src/runner/isolation/selected-docker-guardian-worker.ts!',
         ],
-      },
-      shared: {
-        // C11/C13 staging for specs/computer-side-starts-alone/02-specification.md (DOR-5152):
-        // writer ports and tools-port pieces nothing calls yet.
-        ignore: ['src/computer-records.ts', 'src/computer-records/**'],
       },
       'operating-skills': {
         // Run by hand when the vendored App Builder Pack moves (its header).

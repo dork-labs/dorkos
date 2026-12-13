@@ -1,8 +1,8 @@
 ---
+name: browsertest
 description: Run, create, debug, and maintain browser tests
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, AskUserQuestion, mcp__plugin_playwright_playwright__browser_navigate, mcp__plugin_playwright_playwright__browser_snapshot
 argument-hint: '<run|debug|maintain|report|create> [feature] [description]'
-category: testing
 ---
 
 # Browser Test Command
@@ -108,7 +108,7 @@ Debug a failing test:
 Delegate to the maintain command:
 
 ```
-Read and follow the instructions in .claude/commands/browsertest/maintain.md
+Read and follow the instructions in .claude/skills/browsertest-maintain/SKILL.md
 ```
 
 ### `report`

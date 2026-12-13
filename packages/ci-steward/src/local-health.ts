@@ -6,7 +6,7 @@ import type { HandFiles } from './load.ts';
  * Every warning that says the local export stopped (no clone fresh) carries
  * this text; triage turns the newest day's into one amber trigger.
  */
-export const LOCAL_EXPORT_STOPPED = 'local-commit and local-push are';
+const LOCAL_EXPORT_STOPPED = 'local-commit and local-push are';
 
 /** Whether a health warning says the local export stopped. */
 export function isLocalExportStopped(warning: string): boolean {

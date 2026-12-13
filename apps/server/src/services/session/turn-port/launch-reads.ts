@@ -155,6 +155,9 @@ async function chatFactsOf(
  *
  * @param question - What to settle; every key is optional.
  * @param deps - The room port and test seams.
+ * @public Staged for W15 (DOR-5163, specs/space-computer-contract step table, "new child:
+ *   turn.start"): kept for the computer side's answer over the wire. Remove the tag when W15
+ *   uses it.
  */
 export async function answerLaunchFacts(
   question: LaunchFactsQuestion,
@@ -218,6 +221,9 @@ export async function answerLaunchFacts(
  *
  * @param folder - The folder.
  * @param agentFolder - The calling agent's own home, when known.
+ * @public Staged for W15 (DOR-5163, specs/space-computer-contract step table, "new child:
+ *   turn.start"): kept for the computer side's answer over the wire. Remove the tag when W15
+ *   uses it.
  */
 export function answerFolderMayHoldTurns(folder: string, agentFolder?: string): FolderAnswer {
   return isProtectedLaunchFolder(folder, agentFolder) ? 'no' : 'yes';
@@ -231,6 +237,9 @@ export function answerFolderMayHoldTurns(folder: string, agentFolder?: string): 
  *
  * @param chat - The chat, by any id it has held.
  * @param registry - This computer's runtimes.
+ * @public Staged for W15 (DOR-5163, specs/space-computer-contract step table, "new child:
+ *   turn.start"): kept for the computer side's answer over the wire. Remove the tag when W15
+ *   uses it.
  */
 export async function answerChatBusy(chat: string, registry: LaunchRegistry): Promise<boolean> {
   return isTurnInFlight(chat, await registry.resolveForSession(chat));

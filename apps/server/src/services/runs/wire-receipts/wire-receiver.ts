@@ -43,19 +43,19 @@ import { isOwnedBy, remoteRunOwner } from './remote-owner.js';
 import type { RunStore } from '../run-store.js';
 
 /** How long a receipt is kept: 7 days after its run settles, or after it was made. */
-export const WIRE_RECEIPT_KEEP_MS = 7 * 24 * 60 * 60 * 1_000;
+const WIRE_RECEIPT_KEEP_MS = 7 * 24 * 60 * 60 * 1_000;
 
 /** How long a tool call's receipt is kept after its run settles (W12). */
-export const TOOL_CALL_RECEIPT_KEEP_MS = 10 * 60 * 1_000;
+const TOOL_CALL_RECEIPT_KEEP_MS = 10 * 60 * 1_000;
 
 /**
  * When an ask's receipt still `running` was left by a restart: no card waits
  * longer than the hold cap and its grace, so past this one never will.
  */
-export const WIRE_ASK_ABANDONED_MS = 11 * 60 * 1_000;
+const WIRE_ASK_ABANDONED_MS = 11 * 60 * 1_000;
 
 /** How far ahead of the home's clock a report's id may be; one further ahead is dropped. */
-export const WIRE_REPORT_SKEW_MS = 5 * 60 * 1_000;
+const WIRE_REPORT_SKEW_MS = 5 * 60 * 1_000;
 
 /** A report refused inside its savepoint: the reason, rolling back what it began. */
 class Refused extends Error {
@@ -65,12 +65,16 @@ class Refused extends Error {
 }
 
 /** The computer a report came on, as the channel proved it. */
-export interface WireCaller {
+interface WireCaller {
   /** Its computer record, `dork:host:` and a ULID. */
   hostId: string;
 }
 
-/** One report, as the frame carried it. */
+/**
+ * One report, as the frame carried it.
+ *
+ * @internal Exported for testing.
+ */
 export type WireReport = RecordsPutCall | RunFactCall;
 
 /** What the receiver needs. */

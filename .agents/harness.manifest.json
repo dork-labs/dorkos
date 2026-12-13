@@ -121,6 +121,41 @@
       "name": "debug-types",
       "path": ".claude/skills/debug-types",
       "reason": "Was /debug:types (DOR-2146). It escalates to the Claude Code typescript-expert agent and allows context7 MCP tools; the portable method is debugging-typescript-errors."
+    },
+    {
+      "name": "spec-audit",
+      "path": ".claude/skills/spec-audit",
+      "reason": "Was /spec:audit (DOR-2146). It reads the audit report through Claude Code's !`cmd` injection, which Codex and OpenCode print literally."
+    },
+    {
+      "name": "spec-feedback",
+      "path": ".claude/skills/spec-feedback",
+      "reason": "Was /spec:feedback (DOR-2146). It always dispatches Claude Code's Explore subagent to investigate the affected code."
+    },
+    {
+      "name": "chat-rooms-test",
+      "path": ".claude/skills/chat-rooms-test",
+      "reason": "Was /chat:rooms-test (DOR-2146). It drives the Playwright MCP plugin's browser tools by their Claude Code names."
+    },
+    {
+      "name": "chat-self-test",
+      "path": ".claude/skills/chat-self-test",
+      "reason": "Was /chat:self-test (DOR-2146). It drives Claude Code's browser tools by name (claude-in-chrome, or the Playwright MCP plugin)."
+    },
+    {
+      "name": "chat-session-switch-test",
+      "path": ".claude/skills/chat-session-switch-test",
+      "reason": "Was /chat:session-switch-test (DOR-2146). It drives the Playwright MCP plugin's browser tools by their Claude Code names."
+    },
+    {
+      "name": "browsertest",
+      "path": ".claude/skills/browsertest",
+      "reason": "Was /browsertest (DOR-2146). It drives the Playwright MCP plugin's browser tools by their Claude Code names."
+    },
+    {
+      "name": "browsertest-maintain",
+      "path": ".claude/skills/browsertest-maintain",
+      "reason": "Was /browsertest:maintain (DOR-2146). It drives the Playwright MCP plugin's browser tools by their Claude Code names."
     }
   ],
   "hookPolicies": [

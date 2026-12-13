@@ -1,8 +1,8 @@
 ---
+name: spec-doc-update
 description: Review documentation for updates needed based on a spec file
 allowed-tools: Agent, Read, Glob
 argument-hint: '<path-to-spec-file>'
-category: workflow
 ---
 
 # Documentation Update Review Based on Spec
@@ -36,5 +36,5 @@ For a handful of docs, review them inline. For a larger set, dispatch **general-
 ## Usage
 
 ```bash
-/spec:doc-update specs/<slug>/02-specification.md
+/spec-doc-update specs/<slug>/02-specification.md
 ```

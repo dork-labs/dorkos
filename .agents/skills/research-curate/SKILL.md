@@ -1,8 +1,8 @@
 ---
+name: research-curate
 description: Curate research files — inventory by type, identify stale/superseded candidates, update frontmatter status
 argument-hint: '[reduce]'
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash(date:*), Bash(rm:*), Bash(du:*)
-category: documentation
 ---
 
 # Curate Research Files
@@ -44,7 +44,7 @@ This resets the SessionStart maintenance nag (`.claude/hooks/session-maintenance
 
 ### 4. Report
 
-Summarize: total files and size; counts by type; what changed (archived / superseded / backfilled, with filenames); promotion candidates worth considering; anything ambiguous that was left alone and why. If many archived/superseded files have accumulated, suggest `/research:curate reduce`.
+Summarize: total files and size; counts by type; what changed (archived / superseded / backfilled, with filenames); promotion candidates worth considering; anything ambiguous that was left alone and why. If many archived/superseded files have accumulated, suggest `/research-curate reduce`.
 
 ## `reduce` mode (interactive, destructive)
 

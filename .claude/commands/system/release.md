@@ -87,7 +87,7 @@ options:
     description: "Exit so you can add fragments yourself"
 ```
 
-If backfilling: write one fragment per missing change under `changelog/unreleased/` (`/changelog:backfill --apply` does this), rewritten to be user-friendly per the `writing-changelogs` skill (focus on what users can DO, imperative verbs, benefits over mechanisms).
+If backfilling: write one fragment per missing change under `changelog/unreleased/` (`/changelog-backfill --apply` does this), rewritten to be user-friendly per the `writing-changelogs` skill (focus on what users can DO, imperative verbs, benefits over mechanisms).
 
 **If both `changelog/unreleased/` and the commit history are empty** since the last release, **STOP** — there is nothing to release.
 
@@ -315,7 +315,7 @@ If `--dry-run`, **STOP** here — `--dry-run` is the way to preview this plan wi
 A release is the natural checkpoint for the decision/docs/research records. Run these before cutting the tag so the release ships with a curated record:
 
 1. **ADR lifecycle** — run `/adr-review` scoped to specs implemented since the last tag (or `--all` if the proposed backlog is small). Accept implemented proposed ADRs, deprecate stale ones.
-2. **Docs reconciliation** — run `/docs:reconcile --since "<last tag date>"` to catch developer-guide and external-doc drift from the changes going into this release. Apply high-priority updates now; note deferred items in the final report.
+2. **Docs reconciliation** — run `/docs-reconcile --since "<last tag date>"` to catch developer-guide and external-doc drift from the changes going into this release. Apply high-priority updates now; note deferred items in the final report.
 3. **Stamp maintenance markers** with the current date so the SessionStart nags reset:
 
    ```bash
@@ -875,7 +875,7 @@ emailed / GitHub issues answered and closed / held / skipped) in the report.
 
 ## Related Commands
 
-- `/changelog:backfill` — Emit fragments in `changelog/unreleased/` for commits since the last tag that lack one
+- `/changelog-backfill` — Emit fragments in `changelog/unreleased/` for commits since the last tag that lack one
 
 ## When to Use
 

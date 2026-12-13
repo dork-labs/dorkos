@@ -24,7 +24,7 @@ export const COMPUTER_ACTIVITY_EVENTS: ReadonlySet<string> = new Set([
 ]);
 
 /** Most characters of another computer's resource id. */
-export const COMPUTER_RESOURCE_ID_MAX = 1_024;
+const COMPUTER_RESOURCE_ID_MAX = 1_024;
 
 /** Characters a row never shows when another computer wrote them: controls, format characters, line and paragraph separators. */
 const UNSHOWN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;

@@ -59,20 +59,20 @@ if [ -f "$DOCS_MARKER" ] && [ -f "$COVERAGE_MAP" ]; then
     HITS=$(git -C "$REPO_ROOT" log --since="$LAST_TS" --name-only --pretty=format: 2>/dev/null |
       sort -u | node "$COVERAGE_MAP" --match 2>/dev/null | grep -c . || true)
     if [ "${HITS:-0}" -gt 0 ] 2>/dev/null; then
-      echo "[Harness] docs review >21d old with changes in $HITS tracked area(s) — run /docs:status"
+      echo "[Harness] docs review >21d old with changes in $HITS tracked area(s) — run /docs-status"
     fi
   fi
 fi
 
 # --- (d) Unclassified research ------------------------------------------------
 # One grep -L pass over research/*.md (no per-file spawns). README.md and
-# plan.md are meta files that /research:curate skips.
+# plan.md are meta files that /research-curate skips.
 RESEARCH_DIR="$REPO_ROOT/research"
 if [ -d "$RESEARCH_DIR" ]; then
   UNCLASSIFIED=$(grep -L '^status:' "$RESEARCH_DIR"/*.md 2>/dev/null |
     grep -cv -e '/README\.md$' -e '/plan\.md$' || true)
   if [ "${UNCLASSIFIED:-0}" -gt 10 ] 2>/dev/null; then
-    echo "[Harness] $UNCLASSIFIED research files lack status: frontmatter — run /research:curate"
+    echo "[Harness] $UNCLASSIFIED research files lack status: frontmatter — run /research-curate"
   fi
 fi
 

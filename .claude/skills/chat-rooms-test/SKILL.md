@@ -1,13 +1,13 @@
 ---
+name: chat-rooms-test
 description: 'Self-test DorkOS rooms in a live browser — two agents in one channel, driven through bursts, mid-turn steering, halt, reactions, threads, the shared canvas, and the three-way DM rule, cross-checked against the API and SQLite. Logs an evidence-based findings report.'
 argument-hint: '[url] [mode:sandbox|live] [perm:default|acceptEdits|bypassPermissions] [model:claude-haiku-4-5] [agents:ana,bo]'
 allowed-tools: Read, Write, Edit, Bash, Grep, Glob, AskUserQuestion, Skill, WebSearch, WebFetch, mcp__plugin_playwright_playwright__browser_navigate, mcp__plugin_playwright_playwright__browser_snapshot, mcp__plugin_playwright_playwright__browser_click, mcp__plugin_playwright_playwright__browser_type, mcp__plugin_playwright_playwright__browser_press_key, mcp__plugin_playwright_playwright__browser_evaluate, mcp__plugin_playwright_playwright__browser_take_screenshot, mcp__plugin_playwright_playwright__browser_console_messages, mcp__plugin_playwright_playwright__browser_network_requests, mcp__plugin_playwright_playwright__browser_hover, mcp__plugin_playwright_playwright__browser_wait_for
-category: testing
 ---
 
 Self-test the parts of DorkOS that only exist when **more than one participant shares a room**: a channel with two agents and you, driven through a message burst, a mid-turn arrival, a halt, a reaction, a thread, a document on the room's shared canvas, and the three-way rule that keeps you in any room two agents share. The command drives the browser, cross-checks the room API and the SQLite rows underneath it, and writes an evidence-based report.
 
-It is the rooms sibling of `/chat:self-test` (one session, in depth) and `/chat:session-switch-test` (two sessions, switching). Use it whenever you touch `RoomService`, the trigger dispatcher, the collector, room notices, reactions, threads, the room canvas, or the room event stream.
+It is the rooms sibling of `/chat-self-test` (one session, in depth) and `/chat-session-switch-test` (two sessions, switching). Use it whenever you touch `RoomService`, the trigger dispatcher, the collector, room notices, reactions, threads, the room canvas, or the room event stream.
 
 Every check below cites the capability row it verifies in `contributing/capabilities/chat.md` — a run of this command is a report against that contract, not a vibe check.
 
@@ -30,7 +30,7 @@ Store as `TEST_URL`, `MODE`, `PERM_MODE`, `MODEL`, `AGENT_A`, `AGENT_B`.
 
 ## Tooling
 
-Drive the browser with the **Playwright MCP** (`mcp__plugin_playwright_playwright__browser_*`). `claude-in-chrome` is often unavailable in this repo; Playwright MCP is the supported path. Gotchas carried over from `/chat:session-switch-test`, plus the rooms-specific ones:
+Drive the browser with the **Playwright MCP** (`mcp__plugin_playwright_playwright__browser_*`). `claude-in-chrome` is often unavailable in this repo; Playwright MCP is the supported path. Gotchas carried over from `/chat-session-switch-test`, plus the rooms-specific ones:
 
 - `browser_click` takes a **`target`** (ref from snapshot, or a CSS/`text=` selector), not `ref`.
 - **The room composer submits on plain `Enter`**, unlike the session composer's `Meta+Enter`. So a newline inside a room message is `Shift+Enter`, and pasting multi-line text sends the first line and strands the rest. Keep room messages to one line wherever the check allows it.
@@ -622,7 +622,7 @@ For any genuine bug, trace the code before writing the recommendation. The root-
 | What a room turn may do to the canvas                       | `apps/server/src/services/runtimes/shared/room-tools-context.ts`, `apps/server/src/services/runtimes/claude-code/mcp-tools/ui-tools.ts`                                                                                                                                                                                                                                                    |
 | Client                                                      | `apps/client/src/layers/widgets/room-view/ui/` — `RoomHeader`, `ChannelComposer`, `RoomMessage`, `RoomFlow`, `RoomThreadPanel`, `RoomLiveLane`; the room's canvas is `apps/client/src/layers/features/canvas/ui/room/` over `app-store-room-canvas.ts`; the row itself, `NoticeRow`, the one list, the composer card and the live lane are `apps/client/src/layers/features/conversation/` |
 
-If the run found bugs, close with the `/flow:ideate` prompt shape `/chat:self-test` uses — problem statement, this report's path, the affected files found while tracing, and what "fixed" looks like.
+If the run found bugs, close with the `/flow:ideate` prompt shape `/chat-self-test` uses — problem statement, this report's path, the affected files found while tracing, and what "fixed" looks like.
 
 ## Phase 5 — Re-test loop
 
