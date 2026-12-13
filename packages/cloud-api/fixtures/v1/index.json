@@ -195,6 +195,7 @@
     "publish/mcp-turn-off-way-input.json": "PublishMcpTurnOffWayInputSchema",
     "publish/mcp-turn-on-way-input.json": "PublishMcpTurnOnWayInputSchema",
     "publish/open-log.json": "PublishOpenLogSchema",
+    "publish/open-log-link.json": "PublishOpenLogSchema",
     "publish/page-detail.json": "PublishPageDetailSchema",
     "publish/set-ways-request.json": "PublishSetWaysRequestSchema",
     "publish/set-ways-response.json": "PublishSetWaysResponseSchema",
