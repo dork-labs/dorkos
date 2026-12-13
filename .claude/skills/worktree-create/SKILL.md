@@ -1,8 +1,8 @@
 ---
+name: worktree-create
 description: Create an isolated git worktree for parallel feature work
 argument-hint: '<branch-name> [--from-current]'
 allowed-tools: Bash(git gtr:*), Bash(git rev-parse:*), Bash(git worktree list:*), Bash(git -C:*), Read, EnterWorktree, AskUserQuestion
-category: git
 ---
 
 # Worktree Create
@@ -20,8 +20,8 @@ Parse `$ARGUMENTS` for:
 
 **Examples:**
 
-- `/worktree:create feat-auth` — New worktree from `origin/main`
-- `/worktree:create feat-auth --from-current` — New worktree from current branch
+- `/worktree-create feat-auth` — New worktree from `origin/main`
+- `/worktree-create feat-auth --from-current` — New worktree from current branch
 
 ## Task
 

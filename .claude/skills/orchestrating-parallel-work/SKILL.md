@@ -147,7 +147,7 @@ Each batch runs the same chain, and no step is optional:
 1. **Worktree** from `origin/main`, one per batch (`isolation: "worktree"`, or
    an explicit worktree the agent is told to work in). Never two agents in one
    checkout. The base rule, the port model, and the cleanup protocol belong to
-   the **`working-in-worktrees`** skill (`/worktree:create`); this playbook adds
+   the **`working-in-worktrees`** skill (`/worktree-create`); this playbook adds
    nothing to them.
 2. **Implement** with a self-contained brief: the task list verbatim, the
    verification commands, and the constraint that the agent touches nothing
@@ -269,7 +269,7 @@ than waiting for a whole wave to drain. Two conditions on that:
   green" is not proof, and neither is "it merged" on its own — a squash rewrites
   history, so the test is that the PR merged **and** the branch tip is still the
   commit that merged (anything pushed after the merge is not in `main`). In this
-  repo `/worktree:prune` and `scripts/should-reap-worktree.sh` make exactly that
+  repo `/worktree-prune` and `scripts/should-reap-worktree.sh` make exactly that
   decision; use them rather than eyeballing it, and never remove a worktree
   holding uncommitted or unpushed work.
 

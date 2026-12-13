@@ -364,7 +364,7 @@ Based on investigation, suggest:
 
 ### 7.3 Offer Next Steps
 
-Mention natural follow-ups where relevant: other areas worth optimizing, monitoring to add, or `/git:commit` to save the changes.
+Mention natural follow-ups where relevant: other areas worth optimizing, monitoring to add, or `/git-commit` to save the changes.
 
 ## Quick Reference
 

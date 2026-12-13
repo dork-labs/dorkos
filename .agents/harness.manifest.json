@@ -70,7 +70,7 @@
     {
       "name": "working-in-worktrees",
       "path": ".claude/skills/working-in-worktrees",
-      "reason": "Same undeclared drift as above. Genuinely Claude-coupled: it drives the EnterWorktree/ExitWorktree tools and the /worktree:* commands. The portable half is the janitor it points at (scripts/worktree-janitor.sh), which any harness can run."
+      "reason": "Same undeclared drift as above. Genuinely Claude-coupled: it drives the EnterWorktree/ExitWorktree tools and the /worktree-* skills. The portable half is the janitor it points at (scripts/worktree-janitor.sh), which any harness can run."
     },
     {
       "name": "cc-notify-on",
@@ -91,6 +91,11 @@
       "name": "handoff-prompt",
       "path": ".claude/skills/handoff-prompt",
       "reason": "Was the /handoff-prompt command (DOR-2146). Fills its context with Claude Code's !`cmd` injection, which Codex and OpenCode print literally."
+    },
+    {
+      "name": "worktree-create",
+      "path": ".claude/skills/worktree-create",
+      "reason": "Was /worktree:create (DOR-2146). It ends by moving the session into the new worktree with Claude Code's EnterWorktree tool."
     }
   ],
   "hookPolicies": [

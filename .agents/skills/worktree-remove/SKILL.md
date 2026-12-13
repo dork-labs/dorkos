@@ -1,8 +1,8 @@
 ---
+name: worktree-remove
 description: Remove a git worktree safely
 argument-hint: '<branch-name> [--delete-branch]'
 allowed-tools: Bash(git worktree list:*), Bash(git -C:*), Bash(git gtr rm:*), Bash(git branch -d:*)
-category: git
 ---
 
 # Worktree Remove
@@ -20,8 +20,8 @@ Parse `$ARGUMENTS` for:
 
 **Examples:**
 
-- `/worktree:remove feat-auth` — Remove worktree, keep branch
-- `/worktree:remove feat-auth --delete-branch` — Remove worktree and branch
+- `/worktree-remove feat-auth` — Remove worktree, keep branch
+- `/worktree-remove feat-auth --delete-branch` — Remove worktree and branch
 
 ## Task
 

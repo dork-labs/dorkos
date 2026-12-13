@@ -102,8 +102,8 @@ The `/flow` intent stages — `/flow:ideate`, `/flow:specify`, `/flow:decompose`
 3. **Create the worktree** (keyed by unit of work — `spec-<slug>`, `DOR-123`):
 
    ```
-   /worktree:create <branch-name>            # from origin/main (default)
-   /worktree:create <branch-name> --from-current
+   /worktree-create <branch-name>            # from origin/main (default)
+   /worktree-create <branch-name> --from-current
    ```
 
    **Do not key the branch by ticket id unless the branch will _complete_ that ticket.** Linear closes an issue whose identifier appears in the merged PR's branch name, so `DOR-123` on a branch that only partly delivers DOR-123 closes it anyway. Use a descriptive slug for partial work; see `creating-pull-requests` → **A merged PR closes the ticket it names**.
@@ -114,7 +114,7 @@ The `/flow` intent stages — `/flow:ideate`, `/flow:specify`, `/flow:decompose`
 
    **Lighter dev runs:** when you only need the app (e.g. testing a server/client change), skip the site and plugin builds entirely: `pnpm exec dotenv -- turbo dev --filter=@dorkos/server --filter=@dorkos/client`.
 
-4. **Verify it exists before you rely on it — `gtr` reports success either way.** (`/worktree:create` runs `git gtr new` underneath, so this applies however you created it.)
+4. **Verify it exists before you rely on it — `gtr` reports success either way.** (`/worktree-create` runs `git gtr new` underneath, so this applies however you created it.)
 
    On 2026-07-28 `git gtr new … --yes` printed `[OK] Worktree created: <path>` **four times for paths that did not exist** when an agent went to use them; `git worktree list` had no record of them either. Worktrees that were **never written to** did not survive; every one an author actually committed in did. The mechanism is unknown, so treat that success line as a claim, not a fact:
 
@@ -143,11 +143,11 @@ The `/flow` intent stages — `/flow:ideate`, `/flow:specify`, `/flow:decompose`
 
 7. **Exit** with **ExitWorktree** (`keep` to leave it on disk, `remove` to delete) before cleanup, or `cd` back to the main checkout.
 
-8. **Clean up after merge** — for the one worktree you know about, `/worktree:remove <branch> --delete-branch`. But the merge usually lands after your session is over (auto-merge and the merge queue both run on their own clock), so the more reliable habit is to sweep at the **start** of a session rather than the end of one:
+8. **Clean up after merge** — for the one worktree you know about, `/worktree-remove <branch> --delete-branch`. But the merge usually lands after your session is over (auto-merge and the merge queue both run on their own clock), so the more reliable habit is to sweep at the **start** of a session rather than the end of one:
 
    ```
-   /worktree:prune          # what would go, and why
-   /worktree:prune --fix    # remove it
+   /worktree-prune          # what would go, and why
+   /worktree-prune --fix    # remove it
    ```
 
    That collects everything that merged while you were away, not just the branch you happen to be thinking about. It refuses anything it cannot prove is safe — uncommitted, unpushed, still open, or unaskable — and names the reason for each. `/flow:done` (`closing-work`) also offers cleanup for a worktree recorded in `04-implementation.md`, but only when a session is alive to accept the offer, which is exactly the case that keeps not happening.
@@ -173,7 +173,7 @@ Better still: start the work in a worktree from the outset (the steps above, min
 ## Best Practices
 
 - **Key by unit of work, not session.** `spec-<slug>` or `DOR-123` — a workspace outlives any one session and can be reattached. Use `DOR-123` only when the branch will **complete** that ticket; merging a branch whose name carries the id closes the issue (step 3).
-- **Prefer gtr worktrees** (`/worktree:create`) over native `claude -w`/`.claude/worktrees/` for anything that runs lint/typecheck hooks or a dev server — gtr ones are fully provisioned; native ones are instant but unprovisioned (fine for docs-only).
+- **Prefer gtr worktrees** (`/worktree-create`) over native `claude -w`/`.claude/worktrees/` for anything that runs lint/typecheck hooks or a dev server — gtr ones are fully provisioned; native ones are instant but unprovisioned (fine for docs-only).
 - **`main` is the merge target, not the workbench.** Land branches into it; don't accumulate ad-hoc code edits there.
 - **Record the worktree** in `04-implementation.md` (specs) so completion and the `/flow:done` stage can offer cleanup.
 
@@ -185,14 +185,14 @@ Better still: start the work in a worktree from the outset (the steps above, min
 - ❌ Silently recreating or relocating a worktree path you were handed. Say it is wrong; the orchestrator cannot see what you quietly fixed, and the replacement may be based on a stale local `main`.
 - ❌ Auto-removing a worktree with **uncommitted, untracked, or unpushed** work — refuse and confirm first. This is where Claude Code and Cursor both shipped data-loss bugs.
 - ❌ Forcing the `/flow` intent stages (`/flow:ideate`, `/flow:specify`, `/flow:decompose`) into worktrees — they only write `specs/` markdown; stay in `main`.
-- ❌ Reading `.env` directly to learn a worktree's ports (the file-guard hook denies it) — use `/worktree:list`.
+- ❌ Reading `.env` directly to learn a worktree's ports (the file-guard hook denies it) — use `/worktree-list`.
 - ❌ Naming `origin/main` twice in one investigation. Pin it once (`git rev-parse origin/main`, then paste that SHA) and compare against the SHA — another session's `git fetch` moves the shared ref between your commands, and every command still exits `0`.
 - ❌ Believing a file list that surprised you. In a shared checkout that is first evidence the ref moved, not a finding to reason from.
 
 ## References
 
 - Repo rule: `AGENTS.md` → **Worktrees**
-- Commands: `/worktree:create`, `/worktree:list`, `/worktree:remove`
+- Skills: `/worktree-create`, `/worktree-list`, `/worktree-prune`, `/worktree-remove`
 - Execution gate: the `/flow:execute` stage, the workspace-choice phase of the flow plugin's `executing-specs` skill
 - Cleanup: the `/flow:done` stage (`closing-work` skill)
 - Strategy + industry failure modes: `research/20260611_workspace_strategy_runtimes_symphony.md`

@@ -1,7 +1,7 @@
 ---
+name: worktree-list
 description: List all git worktrees with port assignments
 allowed-tools: Bash(git worktree list:*), Bash(.claude/scripts/worktree-ports.sh:*), Bash(bash .claude/scripts/worktree-ports.sh:*)
-category: git
 ---
 
 # Worktree List
