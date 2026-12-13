@@ -1,6 +1,8 @@
 ---
+name: cc-notify-off
 description: Disable notification sound when Claude finishes responding
 allowed-tools: Read, Bash
+disable-model-invocation: true
 ---
 
 # Disable Notification Sound

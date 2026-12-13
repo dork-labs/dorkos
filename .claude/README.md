@@ -8,10 +8,10 @@ This directory contains the **Claude Code Harness** — the customization framew
 
 | Component     | Count | Location                                                                     |
 | ------------- | ----- | ---------------------------------------------------------------------------- |
-| Commands      | 48    | `.claude/commands/` (legacy, moving to skills: DOR-2146)                     |
+| Commands      | 41    | `.claude/commands/` (legacy, moving to skills: DOR-2146)                     |
 | Agents        | 7     | `.claude/agents/`                                                            |
-| Skills        | 48    | `.claude/skills/` (14 Claude-only dirs + 34 symlinks into `.agents/skills/`) |
-| Shared Skills | 34    | `.agents/skills/` (canonical, projected to other harnesses)                  |
+| Skills        | 55    | `.claude/skills/` (18 Claude-only dirs + 37 symlinks into `.agents/skills/`) |
+| Shared Skills | 37    | `.agents/skills/` (canonical, projected to other harnesses)                  |
 | Rules         | 15    | `.claude/rules/`                                                             |
 | Claude Hooks  | 14    | `.claude/hooks/`, wired in `.claude/settings.json`                           |
 | Git Hooks     | —     | `lefthook.yml` (pre-commit/pre-push) + `.claude/git-hooks/` (post-commit)    |
@@ -26,24 +26,22 @@ The `/flow` workflow engine (commands + stage skills) is **not** in this repo �
 
 `.claude/commands/` is the older format: Claude Code merged commands into skills, and a command reaches Claude Code only. These are moving to hyphen-named skills one namespace at a time (`/adr:create` → `/adr-create`; DOR-2146, ADR-261213-003832). **Never add a command**: write a skill ([Adding an Entry Point](#adding-an-entry-point)). A namespace leaves this table when its batch merges.
 
-| Namespace    | Commands                                                       | Purpose                                                |
-| ------------ | -------------------------------------------------------------- | ------------------------------------------------------ |
-| `app/`       | cleanup, runtime-upgrade, upgrade                              | Dependency and dead-code management                    |
-| `cc/notify/` | on, off, status                                                | Notification sounds                                    |
-| `cc/ide/`    | set, reset                                                     | VS Code color schemes                                  |
-| `changelog/` | backfill                                                       | Backfill missing changelog fragments from git commits  |
-| `chat/`      | rooms-test, self-test, session-switch-test                     | Chat and rooms UI self-testing in a live browser       |
-| `debug/`     | api, browser, data, logs, performance, test, types             | Systematic debugging                                   |
-| `docs/`      | coverage, reconcile, status                                    | Documentation coverage, drift, health                  |
-| `feedback/`  | triage                                                         | User-feedback queue triage                             |
-| `git/`       | commit, push                                                   | Version control with validation                        |
-| `research/`  | curate                                                         | Research library curation (non-interactive by default) |
-| `spec/`      | audit, doc-update, feedback                                    | Spec-file utilities                                    |
-| `system/`    | ask, learn, release, review, update                            | Harness maintenance                                    |
-| `test/`      | all                                                            | The whole verification ladder, asking before any spend |
-| `ui-audit/`  | execute, init, measure, pulse, run                             | Lens-based UI audits (see the `auditing-ui` skill)     |
-| `worktree/`  | create, list, prune, remove                                    | Git worktree management                                |
-| root         | browsertest, browsertest:maintain, handoff-prompt, multiwindow | Browser tests; session handoff; multi-window drive     |
+| Namespace    | Commands                                           | Purpose                                                |
+| ------------ | -------------------------------------------------- | ------------------------------------------------------ |
+| `app/`       | cleanup, runtime-upgrade, upgrade                  | Dependency and dead-code management                    |
+| `changelog/` | backfill                                           | Backfill missing changelog fragments from git commits  |
+| `chat/`      | rooms-test, self-test, session-switch-test         | Chat and rooms UI self-testing in a live browser       |
+| `debug/`     | api, browser, data, logs, performance, test, types | Systematic debugging                                   |
+| `docs/`      | coverage, reconcile, status                        | Documentation coverage, drift, health                  |
+| `feedback/`  | triage                                             | User-feedback queue triage                             |
+| `git/`       | commit, push                                       | Version control with validation                        |
+| `research/`  | curate                                             | Research library curation (non-interactive by default) |
+| `spec/`      | audit, doc-update, feedback                        | Spec-file utilities                                    |
+| `system/`    | ask, learn, release, review, update                | Harness maintenance                                    |
+| `test/`      | all                                                | The whole verification ladder, asking before any spend |
+| `ui-audit/`  | execute, init, measure, pulse, run                 | Lens-based UI audits (see the `auditing-ui` skill)     |
+| `worktree/`  | create, list, prune, remove                        | Git worktree management                                |
+| root         | browsertest, browsertest:maintain                  | Browser tests                                          |
 
 ## Agents (Tool-Invoked)
 
@@ -89,6 +87,7 @@ Skills load their description into every session (the retrieval index) and their
 | `maintaining-dev-playground`     | Dev playground coverage when editing UI components                                                                   |
 | `managing-specs`                 | Spec file management, timestamp ids, archive lifecycle                                                               |
 | `marketplace-dev`                | Marketplace package development                                                                                      |
+| `multiwindow`                    | Drive a running DorkOS through several browser windows; wraps `pnpm --filter @dorkos/e2e multi-window`               |
 | `opensrc`                        | Fetching dependency source for implementation context                                                                |
 | `orchestrating-parallel-work`    | Agent-tool fan-out, batching, background agents                                                                      |
 | `organizing-fsd-architecture`    | FSD layer placement (defers to rules/fsd-layers.md for the import matrix)                                            |
@@ -113,10 +112,16 @@ Skills load their description into every session (the retrieval index) and their
 | `writing-for-humans`             | Plain-language standard for all user-facing prose (9th-grade readability)                                            |
 | `writing-to-users`               | Direct replies to one person about their own report or question                                                      |
 
-**Person-invoked skills** (`disable-model-invocation: true`: a person types them, the model never loads them on its own). Each is a thin wrapper over one engine command (`pnpm ci:<verb>`, or a script). Entry points an agent may also run, such as the `adr-*` skills, sit in the table above.
+**Person-invoked skills** (`disable-model-invocation: true`: a person types them, the model never loads them on its own). Most are thin wrappers over one engine command (`pnpm ci:<verb>`, or a script). Entry points an agent may also run, such as the `adr-*` skills, sit in the table above.
 
 | Skill                | What it runs                                                                                                       |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `cc-ide-set`         | Set this project's VS Code colour scheme from one colour (`.vscode/settings.json` only)                            |
+| `cc-ide-reset`       | Remove that colour scheme                                                                                          |
+| `cc-notify-on`       | Turn on a sound when Claude finishes responding (Claude-only: edits Claude Code's settings)                        |
+| `cc-notify-off`      | Turn that sound off                                                                                                |
+| `cc-notify-status`   | Show whether the sound is on, per user and per project                                                             |
+| `handoff-prompt`     | Write a self-deleting handoff doc to `.temp/` and print a paste-ready prompt for a fresh agent (Claude-only)       |
 | `ci-status`          | `pnpm ci:status`: SLOs, the constraint, ledger verdicts and collector health from `ci-steward-data`                |
 | `ci-pulse`           | `pnpm ci:pulse`: collect now into a temp directory and show the same screen; pushes nothing                        |
 | `ci-quarantine`      | Put a known-flaky test into, or out of, CI Steward's quarantine lane (runs and reports, cannot fail the queue)     |

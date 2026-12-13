@@ -1,7 +1,9 @@
 ---
+name: handoff-prompt
 description: Write a self-destructing handoff doc to .temp/ and print a paste-ready prompt that bootstraps a fresh agent with full context
-argument-hint: [optional focus / special instructions for the next agent]
+argument-hint: "[optional focus / special instructions for the next agent]"
 allowed-tools: Bash(git:*), Bash(gh:*), Bash(date:*), Bash(mkdir:*), Bash(ls:*), Bash(echo:*), Read, Write, Glob, Grep
+disable-model-invocation: true
 ---
 
 Produce a **handoff** so a brand-new agent — empty context, fresh session — can resume this exact work with an incredible start. Aim higher than the handoff you'd want to receive: the next agent should act correctly within its first few tool calls and never relearn what this session already paid for.

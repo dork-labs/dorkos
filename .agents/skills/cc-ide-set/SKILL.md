@@ -1,7 +1,9 @@
 ---
+name: cc-ide-set
 description: Set VS Code color scheme from a single color
 argument-hint: <color>
 allowed-tools: Read, Edit, Write, Bash
+disable-model-invocation: true
 ---
 
 # Set VS Code IDE Color Scheme
@@ -10,7 +12,7 @@ Generate a cohesive, professional VS Code color scheme from a single seed color.
 
 ## Scope
 
-**IMPORTANT: This command ONLY modifies project-level settings.**
+**IMPORTANT: This skill ONLY modifies project-level settings.**
 
 | Setting               | Path                                                    | Modified? |
 | --------------------- | ------------------------------------------------------- | --------- |

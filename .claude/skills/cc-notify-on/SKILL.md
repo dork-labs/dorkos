@@ -1,6 +1,8 @@
 ---
+name: cc-notify-on
 description: Enable notification sound when Claude finishes responding
 allowed-tools: Read, Bash, AskUserQuestion
+disable-model-invocation: true
 ---
 
 # Enable Notification Sound

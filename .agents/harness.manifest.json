@@ -71,6 +71,26 @@
       "name": "working-in-worktrees",
       "path": ".claude/skills/working-in-worktrees",
       "reason": "Same undeclared drift as above. Genuinely Claude-coupled: it drives the EnterWorktree/ExitWorktree tools and the /worktree:* commands. The portable half is the janitor it points at (scripts/worktree-janitor.sh), which any harness can run."
+    },
+    {
+      "name": "cc-notify-on",
+      "path": ".claude/skills/cc-notify-on",
+      "reason": "Was /cc:notify:on (DOR-2146). Adds a Stop hook to Claude Code's own settings.json; no other harness has that file."
+    },
+    {
+      "name": "cc-notify-off",
+      "path": ".claude/skills/cc-notify-off",
+      "reason": "Was /cc:notify:off (DOR-2146). Removes the Stop hook cc-notify-on adds to Claude Code's settings.json."
+    },
+    {
+      "name": "cc-notify-status",
+      "path": ".claude/skills/cc-notify-status",
+      "reason": "Was /cc:notify:status (DOR-2146). Reads Claude Code's settings.json for the cc-notify-on hook."
+    },
+    {
+      "name": "handoff-prompt",
+      "path": ".claude/skills/handoff-prompt",
+      "reason": "Was the /handoff-prompt command (DOR-2146). Fills its context with Claude Code's !`cmd` injection, which Codex and OpenCode print literally."
     }
   ],
   "hookPolicies": [
