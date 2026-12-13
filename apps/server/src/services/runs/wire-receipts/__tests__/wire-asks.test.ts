@@ -90,6 +90,17 @@ describe('wire asks', () => {
     expect(decide).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps its receipt from the later of now and its id’s own time, so it outlives every repeat', async () => {
+    const now = Date.now();
+    const ahead = ulid(now + 4 * 60 * 1_000);
+    const decide = vi.fn<WireAskDecider>(async () => ({ outcome: 'denied' }));
+    await createWireAsks(db, decide, { now: () => now }).raise(
+      { ...call, id: ahead },
+      { hostId: HOST, bootId: BOOT }
+    );
+    expect(db.select().from(wireReceipts).all()[0]!.createdAt).toBe(now + 4 * 60 * 1_000);
+  });
+
   it('answers expired when the home restarted while the card waited', async () => {
     const { decide } = heldDecider();
     void createWireAsks(db, decide).raise(call, { hostId: HOST, bootId: BOOT });

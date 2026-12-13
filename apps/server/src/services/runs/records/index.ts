@@ -52,6 +52,7 @@ import {
   writeNotice,
   writeSeatFailed,
 } from './chat.js';
+import { writeProjectConfigSeen, writeRelayEvent } from './reports.js';
 import { isOwnedBy, isOwnedByHost } from '../wire-receipts/remote-owner.js';
 import { agentlessRefusal } from './agentless.js';
 import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
@@ -61,6 +62,7 @@ import {
   type RecordContext,
   type RecordPorts,
 } from './ports.js';
+export type { ToolCallPhase } from './ports.js';
 
 // `mintLocalRecordFrom` is not re-exported: only the in-process sink mints it.
 export type {
@@ -125,6 +127,8 @@ const WRITERS: { [K in CheckedKind]: Writer<K> } = {
   seat_failed: writeSeatFailed,
   beat_noted: writeBeatNoted,
   chat_rekeyed: writeChatRekeyed,
+  relay_event: writeRelayEvent,
+  project_config_seen: writeProjectConfigSeen,
 };
 
 /**
@@ -146,6 +150,10 @@ const LOCAL_ONLY: ReadonlySet<CheckedKind> = new Set(['seat_failed', 'config_wri
  */
 function remoteRefusal(record: ComputerRecordOf<CheckedKind>): string | undefined {
   if (LOCAL_ONLY.has(record.kind)) return 'a record only this Mac may report';
+  // A project config line is about a run of that computer's, checked like any run's (W14).
+  if (record.kind === 'project_config_seen' && record.runId === undefined) {
+    return 'a project config line with no run';
+  }
   if (record.kind !== 'tool_use') return undefined;
   if (record.runId === undefined || record.chatId === undefined) return 'a tool use with no run';
   return record.entry.via === 'tool_call' ? undefined : 'an audit row only this Mac may report';

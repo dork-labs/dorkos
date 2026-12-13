@@ -22,7 +22,16 @@ import { createRunBackgroundWork } from '../../run-background-work.js';
 import { createRunFactsSink } from '../../run-facts-sink.js';
 import { RunStore, type TurnRun } from '../../run-store.js';
 import { createTurnUsageStore } from '../../turn-usage/turn-usage-store.js';
-import { createWireReceiver, type WireReceiver, type WireReport } from '../wire-receiver.js';
+import {
+  createWireReceiver,
+  outcomeJsonOf,
+  WIRE_OUTCOME_MAX_BYTES,
+  type WireReceiver,
+  type WireReport,
+} from '../wire-receiver.js';
+
+/** How far ahead of the home's clock a report's id may be (`wire-receiver.ts`, file-local). */
+const WIRE_REPORT_SKEW_MS = 5 * 60 * 1_000;
 
 const EPOCH = '01BOOTEPOCH000000000000000';
 const HOST = 'dork:host:01HZY8X3K7Q4M2N6P9R5T1V0WH';
@@ -331,6 +340,42 @@ describe('another computer’s Activity line is cleaned before anyone reads it',
   });
 });
 
+describe('the kinds only another computer reports, through the receiver', () => {
+  it('writes a relay event, and a project config line only on a run it holds', () => {
+    const computerRelay = vi.fn(() => true);
+    setRecordPorts({
+      toolCall,
+      activity: { emit },
+      agentOf: (agentId) => (agentId === AGENT ? { name: 'Ada', path: '/agents/ada' } : undefined),
+      computerRelay,
+    });
+    const run = runOf(chat(), 'running');
+    const relay = {
+      kind: 'relay_event',
+      actor: { kind: 'runtime', runtime: 'dorkos' },
+      at: NOW,
+      action: 'computer_relay.device.new',
+      deviceRef: 'device-7',
+    };
+    const config = {
+      kind: 'project_config_seen',
+      actor: { kind: 'agent', agentId: AGENT },
+      at: NOW,
+      runId: run.id,
+      activityKind: 'codex_project_config.loaded',
+      folder: '/work/cedar',
+      fileCount: 1,
+      filesDigest: 'c'.repeat(64),
+    };
+    receiver.receive(put(relay), { hostId: HOST });
+    receiver.receive(put(config), { hostId: HOST });
+    receiver.receive(put({ ...config, runId: undefined }), { hostId: HOST });
+    expect(computerRelay).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(receiver.dropsOf(HOST)).toBe(1);
+  });
+});
+
 describe('a source is the one the receiver minted', () => {
   it('a copy of a computer’s source is refused', () => {
     const writers = createRecordWriters({ work: createRunBackgroundWork(db, store), store });
@@ -381,12 +426,57 @@ describe('the sweep', () => {
   it('keeps a report’s row 7 days after its run settles and after it was made, never a running row', () => {
     const run = runOf(chat(), 'ended');
     settle(run, 11 * 60 * 1_000);
-    receipt(run.id, 'records.put', 'done', NOW - 8 * DAY);
+    // Past its own 7 days, but not yet past the hard ceiling (7 days and the clock skew).
+    receipt(run.id, 'records.put', 'done', NOW - 7 * DAY - 60_000);
     receipt(run.id, 'records.put', 'done', NOW - DAY);
     receipt(run.id, 'tools.call', 'running');
     expect(receiver.sweep()).toBe(0);
     settle(run, 8 * DAY);
     expect(receiver.sweep()).toBe(1);
     expect(receipts().map((row) => row.createdAt)).toEqual([NOW - DAY, NOW]);
+  });
+
+  it('keeps an ask a restart left waiting as expired past the hold cap, never deleting it early', () => {
+    const ask = (createdAt: number) =>
+      db
+        .insert(wireReceipts)
+        .values({
+          hostId: HOST,
+          bootId: BOOT,
+          callId: ulid(NOW),
+          op: 'asks.raise',
+          runId: null,
+          state: 'running',
+          createdAt,
+        })
+        .run();
+    ask(NOW - 12 * 60 * 1_000);
+    ask(NOW - 60_000);
+    expect(receiver.sweep()).toBe(0);
+    expect(receipts().map((row) => [row.state, row.outcomeJson])).toEqual([
+      ['done', '{"outcome":"expired"}'],
+      ['running', null],
+    ]);
+  });
+
+  it('deletes any row past the hard ceiling, a tool call whose run never settles and a running one included', () => {
+    const live = runOf(chat(), 'running');
+    const old = NOW - 7 * DAY - WIRE_REPORT_SKEW_MS - 1;
+    receipt(live.id, 'tools.call', 'done', old);
+    receipt(live.id, 'tools.call', 'running', old);
+    receipt(live.id, 'records.put', 'done', old);
+    receipt(live.id, 'tools.call', 'running', NOW - DAY);
+    expect(receiver.sweep()).toBe(3);
+    expect(receipts().map((row) => row.createdAt)).toEqual([NOW - DAY]);
+  });
+});
+
+describe('a receipt’s kept answer', () => {
+  it('is kept up to the wire’s largest answer, and not past it', () => {
+    const fits = 'x'.repeat(WIRE_OUTCOME_MAX_BYTES - 2);
+    expect(outcomeJsonOf(fits)).toBe(JSON.stringify(fits));
+    expect(outcomeJsonOf(`${fits}x`)).toBeNull();
+    // Counted in bytes, not characters.
+    expect(outcomeJsonOf('é'.repeat(WIRE_OUTCOME_MAX_BYTES / 2))).toBeNull();
   });
 });

@@ -23,6 +23,7 @@ import { and, eq, wireReceipts, type Db } from '@dorkos/db';
 import { AskAnswerSchema, type AskAnswer, type AskRequest } from '@dorkos/shared/computer-asks';
 import type { AsksRaiseCall } from '@dorkos/shared/wire/records';
 import { decodeTime } from 'ulidx';
+import { outcomeJsonOf } from './wire-receiver.js';
 
 /** The computer an ask came on, as the channel proved it. */
 interface AskCaller {
@@ -116,15 +117,15 @@ export function createWireAsks(
     return answer.success ? answer.data : { outcome: 'unknown' };
   }
 
-  /** Whether an ask's id is too far from this home's clock to take (as for reports). */
-  function outOfWindow(id: string): boolean {
+  /** When an ask's id says it was made, or `undefined` when that is too far from this home's clock to take (as for reports). */
+  function madeAt(id: string): number | undefined {
     let made: number;
     try {
       made = decodeTime(id);
     } catch {
-      return true;
+      return undefined;
     }
-    return made < now() - ASK_ID_PAST_MS || made > now() + ASK_ID_AHEAD_MS;
+    return made < now() - ASK_ID_PAST_MS || made > now() + ASK_ID_AHEAD_MS ? undefined : made;
   }
 
   /** Ask the decider, a throw included, never rejecting; an `unwired` answer is counted. */
@@ -140,8 +141,8 @@ export function createWireAsks(
 
   return {
     raise(call, caller) {
-      if (outOfWindow(call.id))
-        return Promise.resolve(unwired(caller, 'an id far from this clock'));
+      const made = madeAt(call.id);
+      if (made === undefined) return Promise.resolve(unwired(caller, 'an id far from this clock'));
       // Nothing shown and nothing recorded: asking again is the same, so no receipt is kept.
       if (decide.recordsNothing) return asked(call, caller);
       const key = keyOf(caller, call.id);
@@ -157,13 +158,14 @@ export function createWireAsks(
           op: 'asks.raise',
           runId: null,
           state: 'running',
-          createdAt: now(),
+          // The later of now and the id's own time, so the receipt outlives every repeat of it.
+          createdAt: Math.max(now(), made),
         })
         .run();
       const answer = asked(call, caller)
         .then((decided) => {
           db.update(wireReceipts)
-            .set({ state: 'done', outcome: 'answered', outcomeJson: JSON.stringify(decided) })
+            .set({ state: 'done', outcome: 'answered', outcomeJson: outcomeJsonOf(decided) })
             .where(rowOf(caller, call.id))
             .run();
           return decided;

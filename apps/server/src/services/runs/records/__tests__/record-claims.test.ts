@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
-import type { ComputerRecord } from '@dorkos/shared/computer-records';
+import type { ComputerRecord, ComputerRecordOf } from '@dorkos/shared/computer-records';
 import type { RunStatus } from '@dorkos/shared/turn-port';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
@@ -57,7 +57,10 @@ function runOf(chat: string, status: RunStatus = 'running', agentId = AGENT, epo
 
 const agent = (agentId = AGENT) => ({ kind: 'agent', agentId }) as const;
 const runtime = { kind: 'runtime', runtime: 'codex' } as const;
-const beat = (chatId: string, actor: ComputerRecord['actor'] = agent()): ComputerRecord => ({
+const beat = (
+  chatId: string,
+  actor: ComputerRecord['actor'] = agent()
+): ComputerRecordOf<'beat_noted'> => ({
   kind: 'beat_noted',
   actor,
   at: AT,
@@ -384,7 +387,10 @@ describe('a notice about an agentless chat, from its runtime (C11 K5, C13-3)', (
   // The chat's own session record positively names no agent (Security S-A).
   beforeEach(() => setRecordPorts({ chatAgent: () => 'none' }));
 
-  const reset = (chatId: string, actor: ComputerRecord['actor'] = runtime): ComputerRecord => ({
+  const reset = (
+    chatId: string,
+    actor: ComputerRecord['actor'] = runtime
+  ): ComputerRecordOf<'notice'> => ({
     kind: 'notice',
     actor,
     at: AT,

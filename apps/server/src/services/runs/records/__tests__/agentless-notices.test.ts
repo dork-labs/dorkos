@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq, sessionMetadata, sessionNativeBindings, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
-import type { ComputerRecord } from '@dorkos/shared/computer-records';
+import type { ComputerRecord, ComputerRecordOf } from '@dorkos/shared/computer-records';
 import { registerTestHomes } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { setAgentHomeRegistry } from '../../../core/agent-identity/agent-home.js';
 import { chatAgentOf } from '../../../../startup/records/record-ports.js';
@@ -46,7 +46,7 @@ function noRecordedAgent(): string {
   return chat;
 }
 
-const reset = (chatId: string): ComputerRecord => ({
+const reset = (chatId: string): ComputerRecordOf<'notice'> => ({
   kind: 'notice',
   actor: runtime,
   at: AT,
@@ -66,7 +66,7 @@ const shellDown = (chatId: string): ComputerRecord => ({
   chatId,
   notice: { notificationKind: 'shell.check_down', phase: 'down', since: AT, full: false },
 });
-const beat = (chatId: string): ComputerRecord => ({
+const beat = (chatId: string): ComputerRecordOf<'beat_noted'> => ({
   kind: 'beat_noted',
   actor: runtime,
   at: AT,
