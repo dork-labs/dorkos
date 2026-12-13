@@ -119,7 +119,7 @@ export interface HomeCallServer {
 }
 
 /** Who a call came from, from the home's own record of the computer: never from the call. */
-export interface CallCaller {
+interface CallCaller {
   /** Its computer record's id, `dork:host:` and a ULID; `undefined` when it has none. */
   hostId: string | undefined;
   /** The boot the connection's first status named; `null` before one. */
