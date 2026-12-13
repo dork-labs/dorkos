@@ -34,6 +34,11 @@ import {
 } from '../../services/record/audit/record-tool-use.js';
 import { recordFailedSeatTurn } from '../../services/rooms/reseat/failed-seat-record.js';
 import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js';
+import { setLiveRunRead } from '../../services/core/record-producer/record-producer.js';
+import { getRunRecord } from '../../services/runs/index.js';
+import { liveRunReadOf } from './live-run-read.js';
+// declares the tool-call producer at boot so requireRecordSink covers it; W20 replaces this with the real install
+import '../../services/core/record-producer/tool-call-records.js';
 import {
   setRecordPorts,
   type RecordPorts,
@@ -155,6 +160,8 @@ export const writeComputerRelay: NonNullable<RecordPorts['computerRelay']> = (ro
  * @param meshCore - Mesh, read when a record names an agent; absent until it is built.
  */
 export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): void {
+  // A computer-side record names its chat’s live run and that run’s own actor (W14).
+  setLiveRunRead(liveRunReadOf(() => getRunRecord()?.store));
   setRecordPorts({
     agentOf: (agentId) => {
       const mesh = meshCore();

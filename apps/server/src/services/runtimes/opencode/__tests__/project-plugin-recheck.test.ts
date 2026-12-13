@@ -146,6 +146,7 @@ describe('after an OpenCode turn, a folder that gained its own plugins', () => {
         folder: dir,
         folders: [dir],
         summary: 'OpenCode restarted because northwind-widgets gained its own plugins.',
+        chatId: 'a',
       },
     ]);
 
@@ -355,6 +356,7 @@ describe("when an OpenCode turn's first event arrives", () => {
         folder: dir,
         folders: [dir],
         summary: 'OpenCode restarted because northwind-widgets gained its own plugins.',
+        chatId: 'a',
       },
     ]);
 
