@@ -18,11 +18,13 @@ import {
 /**
  * How long a start with no update runs before its window shows the clock. A
  * plain start is usually quick, and a counting clock makes a short wait look long.
+ *
+ * @internal Exported for testing.
  */
 export const PLAIN_START_CLOCK_DELAY_MS = 5_000;
 
 /** One segment of the step bar: done, the step running now, or still to come. */
-export type StepSegment = 'done' | 'now' | 'todo';
+type StepSegment = 'done' | 'now' | 'todo';
 
 /** Everything the page shows, as text and flags. */
 export interface DataUpdatePage {
@@ -67,6 +69,7 @@ export interface DataUpdatePage {
  * the CLI's (the server's `formatElapsed`).
  *
  * @param ms - Milliseconds elapsed; negative counts as none.
+ * @internal Exported for testing.
  */
 export function formatElapsed(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -87,6 +90,7 @@ export function formatElapsed(ms: number): string {
  * @param step - "Step 3 of 4", or `null`.
  * @param starting - Whether it stopped in the last step, starting DorkOS.
  * @param kind - The kind of start: it names what stopped when the step is unknown.
+ * @internal Exported for testing.
  */
 export function failedNotice(
   cause: 'error' | 'stalled' | 'too-long',

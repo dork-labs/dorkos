@@ -19,10 +19,18 @@
 /** Name of the page, in {@link DATA_UPDATE_PAGE_SOURCE_DIR} and beside the compiled main process. */
 export const DATA_UPDATE_PAGE_FILE = 'data-update.html';
 
-/** Directory the page is authored in, relative to `apps/desktop/`. */
+/**
+ * Directory the page is authored in, relative to `apps/desktop/`.
+ *
+ * @public Read by electron.vite.config.ts at build; knip's electron-vite plugin loads that config but never follows its imports.
+ */
 export const DATA_UPDATE_PAGE_SOURCE_DIR = 'src/main/data-update';
 
-/** The app icon the page shows, emitted beside the page from `build/icon.svg`. */
+/**
+ * The app icon the page shows, emitted beside the page from `build/icon.svg`.
+ *
+ * @public Read by electron.vite.config.ts at build; knip's electron-vite plugin loads that config but never follows its imports.
+ */
 export const DATA_UPDATE_ICON_FILE = 'data-update-icon.svg';
 
 /** Name of the window's preload, beside the app's own in `dist/preload/`. */

@@ -146,7 +146,7 @@ const NON_APP_PATHS = ['/api/', '/mcp', '/a2a', '/.well-known/', '/relay-passkey
  * @param url - The URL a navigation or `window.open` is about to load.
  * @param rendererUrl - The app's own origin right now.
  */
-export function isAppDocument(url: string, rendererUrl?: string): boolean {
+function isAppDocument(url: string, rendererUrl?: string): boolean {
   if (!isOwnOrigin(url, rendererUrl)) return false;
   let pathname: string;
   try {

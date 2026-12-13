@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** Kept free beyond what the update itself needs, so the computer is not left full. */
-export const DISK_MARGIN_BYTES = 1_000_000_000;
+const DISK_MARGIN_BYTES = 1_000_000_000;
 
 /** Bytes in the GB the message counts in: the decimal one the Finder shows. */
 const GB = 1_000_000_000;

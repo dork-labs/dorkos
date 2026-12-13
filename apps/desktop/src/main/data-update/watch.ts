@@ -30,7 +30,7 @@ import type { DataUpdateMigration } from '../../shared/data-update-page';
 import { DataUpdateFailedError, reportDataUpdate, type DataUpdateCause } from './progress';
 
 /** Why a quiet update was stopped. */
-export const UPDATE_WENT_QUIET =
+const UPDATE_WENT_QUIET =
   'DorkOS stopped responding while updating your data. Your data is unchanged.';
 
 /** What the watch needs from the supervisor's start. */
