@@ -56,6 +56,7 @@ export const OWNER_ONLY_SETUP: AccountOwnerCopy = {
  * @param welcome - The config, rooms and name for one call: the running server's, installed by
  *   the onboarding routes ({@link setWelcomeDeps}), or a test's.
  * @returns The domain, served on `/api/onboarding/welcome`.
+ * @internal Exported for testing.
  */
 export function createOnboardingDomain(
   welcome: () => WelcomeDeps | Promise<WelcomeDeps>

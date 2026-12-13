@@ -15,15 +15,7 @@ import { createRunFactsSink, type HandedStarts } from '../run-facts-sink.js';
 import type { RunStore } from '../run-store.js';
 import { createWireReceiver, type WireReceiver } from './wire-receiver.js';
 
-export {
-  createWireReceiver,
-  TOOL_CALL_RECEIPT_KEEP_MS,
-  WIRE_RECEIPT_KEEP_MS,
-  type WireCaller,
-  type WireReceiver,
-  type WireReceiverDeps,
-  type WireReport,
-} from './wire-receiver.js';
+export type { WireReceiver } from './wire-receiver.js';
 export { createWireAsks, refuseRemoteAsks } from './wire-asks.js';
 
 /** The parts of the installed run record the receiver writes through. */

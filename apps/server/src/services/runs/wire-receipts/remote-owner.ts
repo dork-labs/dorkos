@@ -38,6 +38,7 @@ export function remoteRunOwner(hostId: string, bootId: string): string {
  * Whether a run's owner is another computer's boot, whichever.
  *
  * @param owner - The run's `ownerEpoch`.
+ * @internal Exported for testing.
  */
 export function isRemoteRunOwner(owner: string | null): boolean {
   return owner !== null && owner.startsWith(PREFIX);

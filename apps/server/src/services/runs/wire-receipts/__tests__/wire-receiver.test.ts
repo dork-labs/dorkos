@@ -22,7 +22,7 @@ import { createRunBackgroundWork } from '../../run-background-work.js';
 import { createRunFactsSink } from '../../run-facts-sink.js';
 import { RunStore, type TurnRun } from '../../run-store.js';
 import { createTurnUsageStore } from '../../turn-usage/turn-usage-store.js';
-import { createWireReceiver, type WireReceiver, type WireReport } from '../index.js';
+import { createWireReceiver, type WireReceiver, type WireReport } from '../wire-receiver.js';
 
 const EPOCH = '01BOOTEPOCH000000000000000';
 const HOST = 'dork:host:01HZY8X3K7Q4M2N6P9R5T1V0WH';

@@ -138,7 +138,7 @@ Queue settings: squash, `ALLGREEN`, build and merge up to 5 per group, check tim
 
 A ratchet is a count held in a committed baseline file that may only fall: files over 500 lines, mocks of our own modules, each package's test budget, imports across the server's walls, design-token misses, API lint findings, unused code. `scripts/ratchets/registry.ts` is the one list of them; `pnpm ratchet --help` says how to run and fix them.
 
-- **`pnpm ratchet`** runs every ratchet at once (about 20 s, no build) and fails when one that is not advisory fails. knip is advisory.
+- **`pnpm ratchet`** runs every ratchet at once (about 20 s) and fails when one that is not advisory fails. knip is not advisory (DOR-4191) and needs the packages built first, or it fails with "cannot measure": `pnpm heavy pnpm exec turbo run build --filter='./packages/*' --filter='!dorkos'`. A stale knip allowance only prints a note; `node scripts/check-knip.ts --update` locks it in.
 - **Pre-push** runs `pnpm ratchet --pre-push`. The required `typecheck` job runs all of them in its `Ratchets (DOR-4948)` step.
 - **`pnpm ratchet --update`** only lowers. It refuses to run under CI.
 - A new baseline file under `scripts/` or `apps/server/eslint-rules/` must be listed in the registry; `scripts/__tests__/ratchets.test.ts` fails until it is.

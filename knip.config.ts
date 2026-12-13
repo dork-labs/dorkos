@@ -279,6 +279,8 @@ const config: KnipConfig = {
         'scripts/rebuild-natives.ts!',
         // desktop-smoke.yml runs both; smoke-packaged reaches the rest of the smoke checks.
         'scripts/{smoke-packaged,smoke-public-chrome}.ts!',
+        // desktop-smoke.yml's data-update check runs seed.ts, then run.ts; they reach the rest.
+        'scripts/smoke-data-update/{seed,run}.ts!',
         // desktop-release.yml rewrites the DMG's update info with it.
         'scripts/refresh-dmg-update-info.ts!',
         // electron-builder.yml names it as the beforePack and afterPack hook.
@@ -299,7 +301,7 @@ const config: KnipConfig = {
         'scripts/local-browser-ci/{reload-wall.mts,reload-wall-profile.ts}',
       ],
       // macOS system commands the packaged-app smoke checks run on the CI runner.
-      ignoreBinaries: ['openssl', 'xattr'],
+      ignoreBinaries: ['openssl', 'sips', 'xattr'],
       // Build- and bundle-time deps the Electron build needs but no source file
       // imports statically: the renderer (`@dorkos/client` + `tailwindcss`), the
       // native-module rebuild step (`@electron/rebuild`), and the bundled server
