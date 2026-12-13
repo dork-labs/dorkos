@@ -9,22 +9,22 @@
 import { createHash } from 'crypto';
 
 /** The backup must last at least this long on the runner, or the run proves nothing. */
-export const MIN_BACKUP_MS = 30_000;
+const MIN_BACKUP_MS = 30_000;
 
 /** The longest the window may go with no visible change during the backup. */
-export const MAX_STILL_GAP_MS = 5_000;
+const MAX_STILL_GAP_MS = 5_000;
 
 /**
  * The widest gap between two screen samples that still lets the run judge a
  * 5 s bar. Wider, and a still stretch could hide between two samples.
  */
-export const MAX_SAMPLE_INTERVAL_MS = 2_000;
+const MAX_SAMPLE_INTERVAL_MS = 2_000;
 
 /**
  * The share of the screen's height, from the top, left out of every frame: the
  * menu bar, whose clock changes once a minute and would read as the window moving.
  */
-export const MENU_BAR_FRACTION = 0.05;
+const MENU_BAR_FRACTION = 0.05;
 
 /** One screen sample: when it was taken and a hash of what was on screen. */
 export interface Sample {
