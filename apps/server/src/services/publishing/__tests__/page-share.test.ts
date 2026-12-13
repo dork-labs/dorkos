@@ -2,7 +2,7 @@
  * Sharing a page by password (Security's ruling, Dec 12): only this install's
  * key shares, only a person in the app ever receives a password, every change
  * leaves an audit row with no password in it, nothing shares while the
- * experiment is off, and a Cloud key from before the account could share is
+ * setting is off, and a Cloud key from before the account could share is
  * replaced once, never in a loop. Against DorkOS Publish's own test service.
  * Made-up people: Maya owns the install, Juniper is her agent.
  */
@@ -259,7 +259,7 @@ describe('sharing a page by password', () => {
     expect(row?.summary).toBe('Partly stopped sharing “Q3 deck”: list still on');
   });
 
-  it('stops sharing while the experiment is off: taking a share back always works', async () => {
+  it('stops sharing while Published pages is off: taking a share back always works', async () => {
     const pageId = await aPage();
     ran(await h.call('page.share_password', { pageId }, AS_MAYA));
     sharing = false;
@@ -284,7 +284,7 @@ describe('sharing a page by password', () => {
     });
   });
 
-  it('takes a page down while the experiment is off, as the refusal promises', async () => {
+  it('takes a page down while Published pages is off, as the refusal promises', async () => {
     const pageId = await aPage();
     sharing = false;
     const answer = await h.call('page.take_down', { pageId }, AS_MAYA);
@@ -296,7 +296,7 @@ describe('sharing a page by password', () => {
     expect(h.audits.map((a) => a.input.action)).toEqual(['page.published', 'page.taken_down']);
   });
 
-  it('shares nothing while the experiment is off, nor for a program', async () => {
+  it('shares nothing while Published pages is off, nor for a program', async () => {
     const pageId = await aPage();
     sharing = false;
     for (const id of ['page.share_password', 'page.new_password']) {
@@ -308,7 +308,7 @@ describe('sharing a page by password', () => {
         code: 'sharing_off',
         title: 'Sharing pages is off.',
         detail:
-          'Published pages is under Settings → Advanced → Experiments. Unsharing and take-down still work.',
+          'Turn on Published pages in the Control Center. Unsharing and take-down still work.',
       });
     }
     sharing = true;

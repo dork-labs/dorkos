@@ -14,6 +14,7 @@ export {
   useSpacesEnabled,
   useSpacesState,
   useSpacesAccess,
+  usePublishedPagesState,
   type ExperimentEnabledState,
   type SpacesAccessState,
 } from './model/use-experiment-enabled';

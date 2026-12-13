@@ -1,4 +1,9 @@
-import { SPACES_EXPERIMENT, isExperimentEnabled, officialSpaceLink } from '@/layers/shared/model';
+import {
+  SPACES_EXPERIMENT,
+  isExperimentEnabled,
+  isPublishedPagesEnabled,
+  officialSpaceLink,
+} from '@/layers/shared/model';
 import { useConfig } from './use-config';
 
 /** Whether an experiment is on, and whether that answer can be believed yet. */
@@ -64,4 +69,14 @@ export function useSpacesAccess(): SpacesAccessState {
   const enabled = isExperimentEnabled(data, SPACES_EXPERIMENT);
   const officialLink = officialSpaceLink(data);
   return { enabled, isLoading, officialLink, anySpace: enabled || officialLink !== null };
+}
+
+/**
+ * Whether published pages are on (DOR-5302), with its loading state. Not an
+ * experiment since 0.153.2, but the same shape, so the screen can wait for the
+ * config before it says the feature is off.
+ */
+export function usePublishedPagesState(): ExperimentEnabledState {
+  const { data, isLoading } = useConfig();
+  return { enabled: isPublishedPagesEnabled(data), isLoading };
 }

@@ -79,7 +79,11 @@ import {
   seedAgentsUseMainSignInOff,
   seedTelemetryChannelNotice,
 } from './v0-90-onward.js';
-import { seedTelemetryDestinations, settlePublishingLimits } from './v0-147-onward.js';
+import {
+  seedTelemetryDestinations,
+  settlePublishingLimits,
+  turnOnPublishedPages,
+} from './v0-147-onward.js';
 
 /**
  * Append-only `conf` migration chain keyed by app version. See
@@ -1244,4 +1248,12 @@ export const CONFIG_MIGRATIONS = {
   // each stored limit to the contract's maximum (DOR-5405). See
   // `settlePublishingLimits`.
   '0.148.0': settlePublishingLimits,
+  // 0.153.1 is cut without this, so this opens 0.153.2. Frozen from merge;
+  // anything further opens '0.154.0'.
+  //
+  // Changes a stored `publishedPages.enabled: false`, the old default, to
+  // `true`, once, and touches nothing else (DOR-5302): published pages ship on
+  // from here. A stored false a person chose reads the same, so it is turned on
+  // too. See `turnOnPublishedPages`.
+  '0.153.2': turnOnPublishedPages,
 } as const;

@@ -20918,6 +20918,11 @@ export interface components {
                 /** @description The most posts one return may produce, however many agents qualify. Read-only here, for the same reason. `0` silences the posts while leaving the feature on */
                 maxPosts: number;
             };
+            /** @description Published pages, read here because the setting graduated out of Settings → Experiments. A server too old to report it lists the setting as an experiment instead */
+            publishedPages?: {
+                /** @description Whether the Published pages screen shows and pages may be shared by password (`publishedPages.enabled`, DOR-5302). On by default since 0.153.2; written through PATCH /api/config, and its switch is in the Control Center */
+                enabled: boolean;
+            };
             /** @description Right-panel workbench configuration */
             workbench?: {
                 /** @description Extension → canvas-viewer overrides for the mime→viewer registry (workbench D7) */
