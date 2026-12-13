@@ -538,7 +538,7 @@ export class AppServerCodexTransport implements CodexTransport {
         : {}),
     };
     turn.deliver = queue.deliveryBefore(sink, early);
-    turn.view = requestTurnView(mapper, loadInput.tools.filePolicy?.roots);
+    turn.view = requestTurnView(mapper, loadInput.tools.filePolicy);
     turn.helpers = () => mapper.runningAgentCount;
     (turn as { abandon: () => void }).abandon = () => {
       turn.abandoned = true;
