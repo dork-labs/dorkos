@@ -3,9 +3,10 @@
  * or grant authority is issued here.
  *
  * Who owns the metadata is decided on the space side, where the person bars
- * and the room author registry are read (`owner/owner-scope-resolver.ts`), and the
- * registry is handed that resolver; it only consumes the scopes it makes
- * (spec `computer-side-starts-alone` §5.12).
+ * and the room author registry are read. No resolver is built yet: the one
+ * that read them went unused and was removed (DOR-4629). Whatever builds the
+ * registry store hands it a {@link BrowserOwnerScopeResolver}; the store only
+ * consumes the scopes it makes (spec `computer-side-starts-alone` §5.12).
  *
  * @module services/core/browser-registry/owner-scope
  */

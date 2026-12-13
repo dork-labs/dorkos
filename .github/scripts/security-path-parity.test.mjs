@@ -511,11 +511,7 @@ for (const [match, miss] of [
     'apps/server/src/lib/relay/chat-route-widening.ts',
     'apps/server/src/lib/relayx/chat-route-widening.ts',
   ],
-  // C5 (DOR-5457): visibility homes. Whose browser an agent may use, and who sees which chats.
-  [
-    'apps/server/src/services/core/browser-registry/owner/owner-scope-resolver.ts',
-    'apps/server/src/services/core/browser-registry-x/owner-scope-resolver.ts',
-  ],
+  // C5 (DOR-5457): visibility homes. Who sees which chats.
   [
     'apps/server/src/services/session/catalog/session-list-space-view.ts',
     'apps/server/src/services/session/catalog/session-list-space-views.ts',

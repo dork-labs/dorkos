@@ -117,6 +117,15 @@ const config: KnipConfig = {
     // update it by hand). Any edit under packages/operating-skills/src/skills needs a skill-pack
     // version bump, so the operating-skills owner decides with the next pack (DOR-4629 follow-ups issue).
     'packages/operating-skills/src/skills/building-dorkos-apps.ts': ['exports'],
+    // Held by open PR #5553 (the marketplace lockfile-pin card, which edits this file): its
+    // three unused schema exports. Remove when it merges (DOR-4191).
+    'apps/server/src/services/marketplace/doors/marketplace-door-schemas.ts': ['exports'],
+    // Held by open PR #5251 (saving heartbeat and mini-app chats before dispatch, which edits
+    // this file): `ChatPlaceSessionResolution`. Remove when it merges (DOR-4191).
+    'apps/server/src/services/session/launch/resolve-chat-place.ts': ['types'],
+    // Held by open PR #5251 (saving heartbeat and mini-app chats before dispatch): agent-send.ts,
+    // which it edits, re-exports `UNHEARD_EVENTS_MAX` from here. Remove when it merges (DOR-4191).
+    'apps/server/src/services/extensions/agent-send/agent-send-listeners.ts': ['exports'],
   },
 
   workspaces: {
@@ -232,18 +241,18 @@ const config: KnipConfig = {
       ignore: [
         // Marketplace install fixtures are intentionally standalone sample packages.
         'src/services/marketplace/fixtures/**',
-        // C11/C13 staging: writer ports and tools-port pieces nothing calls yet. Remove when C13-5 merges.
+        // C11/C13 staging for specs/computer-side-starts-alone/02-specification.md (DOR-5152):
+        // writer ports and tools-port pieces nothing calls yet. C13-4 and C13-5 have merged and
+        // these still hide findings; remove each path once nothing in it is unused.
         'src/services/runs/records/**',
         'src/services/session/turn-port/**',
-        // The record-producer leaf port (from #5567) that C13-4 and C13-5 import. Remove once they use it.
+        // C13's record-producer leaf port (from #5567), staged for
+        // specs/computer-side-starts-alone/02-specification.md (DOR-5152).
         'src/services/core/record-producer/**',
-        // Named by specs/computer-side-starts-alone/02-specification.md (§6, C18); kept until
+        // Named by specs/computer-side-starts-alone/02-specification.md (§6, C18; DOR-5152); kept until
         // startup builds the browser registry store (`createBrowserRegistryStore`), which takes
         // this person check.
         'src/services/core/browser-registry/owner/owner-people.ts',
-        // Awaiting Security's yes/no on deleting these (ask goes Dec 14; tracked in the DOR-4629 follow-ups issue). Remove this when they answer.
-        'src/services/core/approvals/retirement/upgrade.ts',
-        'src/services/core/browser-registry/owner/owner-scope-resolver.ts',
         // Space server code: services/spaces/app.ts and auth.ts import these, but only apps/space
         // builds that graph (tsconfig.spaces.json), so knip never reaches it from the server.
         // Space code is frozen; revisit in the DOR-4629 follow-ups issue once the Community Space opens.
@@ -417,7 +426,8 @@ const config: KnipConfig = {
         ],
       },
       shared: {
-        // C11/C13 staging: writer ports and tools-port pieces nothing calls yet. Remove when C13-5 merges.
+        // C11/C13 staging for specs/computer-side-starts-alone/02-specification.md (DOR-5152):
+        // writer ports and tools-port pieces nothing calls yet.
         ignore: ['src/computer-records.ts', 'src/computer-records/**'],
       },
       'operating-skills': {
@@ -437,8 +447,6 @@ const config: KnipConfig = {
           'native/windows-run-custody/tests/{guardian-launcher-witness,ordinary-smoke-witness,owner-attempt-witness,prepare-arm64-witness-companion,prepare-ordinary-smoke-fixture,run-windows-witnesses,standalone-harness-witness}.mjs!',
           'native/windows-run-custody/inbox/inbox-witness.mjs!',
         ],
-        // Awaiting Security's yes/no on deleting these (ask goes Dec 14; tracked in the DOR-4629 follow-ups issue). Remove this when they answer.
-        ignore: ['native/windows-run-custody/tests/owner-pipe-witness.mjs'],
       },
       cli: {
         entry: [

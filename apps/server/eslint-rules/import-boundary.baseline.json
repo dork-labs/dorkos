@@ -108,8 +108,6 @@
     "core/auth -> core/session-relay": 2,
     "core/auth -> core/streams": 1,
     "core/auth -> record": 4,
-    "core/browser-registry -> core/auth": 2,
-    "core/browser-registry -> rooms": 2,
     "core/capabilities -> connectors": 4,
     "core/capabilities -> core/agent-computer": 1,
     "core/capabilities -> core/approvals": 9,

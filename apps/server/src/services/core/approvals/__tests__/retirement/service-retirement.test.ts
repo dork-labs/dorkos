@@ -1,7 +1,6 @@
-/** Readable durable-write failures prevent cutover admission, not merely failed queries. */
+/** A failed retirement write throws and changes nothing; an empty list is inert; a repeat is a no-op. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { retirementFixture, type RetirementFixture } from './fixture.js';
-import { retireRenamedApprovalsBeforeAdmission } from '../../retirement/upgrade.js';
 import { retireRenamedActionApprovals } from '../../retirement/renamed-actions.js';
 let f: RetirementFixture;
 beforeEach(async () => {
@@ -11,56 +10,36 @@ afterEach(async () => {
   await f.close();
 });
 
-describe('obsolete approval boot admission ordering', () => {
-  it('refuses admission after a real SQLite retirement-write failure while the old grant remains readable', () => {
+describe('retiring renamed approval actions through the service', () => {
+  it('throws on a real SQLite retirement-write failure while the old grant remains readable', () => {
     const ticket = f.ask('fixture.old.delete', 'owned');
     f.service.grant(ticket.approvalId, 'owned-person');
     const before = f.row(ticket.approvalId);
     f.db.$client
       .exec(`CREATE TRIGGER owned_retirement_refusal BEFORE UPDATE OF consumed_at ON approvals
       WHEN OLD.capability_id = 'fixture.old.delete' BEGIN SELECT RAISE(ABORT, 'owned retirement write refused'); END;`);
-    let admissions = 0;
-    expect(() =>
-      retireRenamedApprovalsBeforeAdmission(f.service, ['fixture.old.delete'], () => {
-        admissions += 1;
-      })
-    ).toThrow('owned retirement write refused');
-    expect(admissions).toBe(0);
+    expect(() => f.service.retireRenamedActions(['fixture.old.delete'])).toThrow(
+      'owned retirement write refused'
+    );
     expect(f.row(ticket.approvalId)).toEqual(before);
     expect(f.expired).toHaveLength(0);
     expect(f.db.$client.prepare('SELECT 1 AS readable').get()).toEqual({ readable: 1 });
     f.db.$client.exec('DROP TRIGGER owned_retirement_refusal');
-    expect(
-      retireRenamedApprovalsBeforeAdmission(f.service, ['fixture.old.delete'], () => {
-        admissions += 1;
-        return 'admitted';
-      })
-    ).toBe('admitted');
-    expect(admissions).toBe(1);
+    f.service.retireRenamedActions(['fixture.old.delete']);
     expect(f.row(ticket.approvalId).consumedAt).not.toBeNull();
     expect(f.expired).toEqual([ticket.approvalId]);
   });
 
-  it('keeps the empty configuration inert and admits only after a completed idempotent retirement', () => {
+  it('keeps the empty list inert and retires idempotently', () => {
     const ticket = f.ask('fixture.old.delete', 'owned');
     const before = f.row(ticket.approvalId);
-    expect(
-      retireRenamedApprovalsBeforeAdmission(f.service, [], () => f.row(ticket.approvalId))
-    ).toEqual(before);
-    expect(
-      retireRenamedApprovalsBeforeAdmission(
-        f.service,
-        ['fixture.old.delete'],
-        () => f.row(ticket.approvalId).consumedAt
-      )
-    ).not.toBeNull();
-    expect(
-      retireRenamedApprovalsBeforeAdmission(
-        f.service,
-        ['fixture.old.delete'],
-        () => f.row(ticket.approvalId).consumedAt
-      )
-    ).toBe(f.row(ticket.approvalId).consumedAt);
+    f.service.retireRenamedActions([]);
+    expect(f.row(ticket.approvalId)).toEqual(before);
+    f.service.retireRenamedActions(['fixture.old.delete']);
+    const consumedAt = f.row(ticket.approvalId).consumedAt;
+    expect(consumedAt).not.toBeNull();
+    f.service.retireRenamedActions(['fixture.old.delete']);
+    expect(f.row(ticket.approvalId).consumedAt).toBe(consumedAt);
     expect(f.expired).toEqual([ticket.approvalId]);
   });
 

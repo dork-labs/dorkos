@@ -30,7 +30,7 @@ export {
 /**
  * Whether the space's owner linked a computer.
  *
- * @public Named by specs/space-computer-contract/02-specification.md (§5.3, W12); kept until the gate note's §4 standing-change rule for a linked computer reads it.
+ * @public Named by specs/space-computer-contract/02-specification.md (§5.3, W12; DOR-5163); kept until the gate note's §4 standing-change rule for a linked computer reads it.
  */
 export { linkedByOwner } from './records.js';
 
