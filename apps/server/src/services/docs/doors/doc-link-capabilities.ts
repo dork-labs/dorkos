@@ -36,8 +36,8 @@ import {
   CapabilityToolError,
   defineCapability,
   type CapabilityDomain,
-  type CapabilityHttpError,
 } from '../../core/capabilities/capability-definition.js';
+import type { CapabilityHttpError } from '../../core/capabilities/declarations/refusal-sentences.js';
 
 /** How far one walk through a space may go before it stops. */
 interface DocWalkLimits {
