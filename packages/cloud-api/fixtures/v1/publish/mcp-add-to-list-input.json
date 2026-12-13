@@ -1,0 +1,18 @@
+{
+  "pageId": "pg_000001",
+  "add": {
+    "kind": "address",
+    "value": "sam@example.org"
+  },
+  "expect": {
+    "waysIn": {
+      "list": false,
+      "password": false,
+      "link": false
+    },
+    "newestVersion": 2,
+    "pinnedVersion": null,
+    "shownDigest": "93a15841415a4af0c2ba77c26dfbd8d46fcf1d175f6bde3e72c7e229db6f2125",
+    "passwordGeneration": 0
+  }
+}

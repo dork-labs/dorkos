@@ -103,17 +103,33 @@ describe('sharing_off', () => {
     expect(parsed.data?.code).toBe('sharing_off');
   });
 
-  it('the MCP tool list is closed, with no tool that lets someone new in', () => {
-    // A widening tool joining this closed list must also join the calls above.
+  it('the MCP tool list is closed, and each share tool is a call refused while sharing is off', () => {
+    // A widening tool joining this closed list must also be one of the calls above.
     expect([...api.PublishMcpToolNameSchema.options].sort()).toEqual([
+      'publish_add_to_list',
       'publish_commit_upload',
       'publish_get_page',
       'publish_list_pages',
+      'publish_new_password',
       'publish_remove_from_list',
       'publish_start_upload',
       'publish_take_down',
       'publish_turn_off_way',
+      'publish_turn_on_way',
       'publish_whoami',
     ]);
+    const shareTools = api.PublishMcpToolNameSchema.options.filter(
+      (name) => api.PUBLISH_MCP_TOOLS[name].ability === 'pages:share'
+    );
+    const callOf: Record<string, keyof typeof api.PUBLISH_SHARING_OFF_CALLS> = {
+      publish_add_to_list: 'listAdd',
+      publish_new_password: 'newPassword',
+      publish_turn_on_way: 'setPassword',
+    };
+    expect([...shareTools].sort()).toEqual(Object.keys(callOf).sort());
+    for (const name of shareTools) {
+      expect(api.PUBLISH_SHARING_OFF_CALLS[callOf[name]!], name).toBe(true);
+    }
+    expect(api.PUBLISH_SHARING_OFF_CALLS.setLink).toBe(true);
   });
 });

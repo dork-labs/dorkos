@@ -702,12 +702,15 @@ and `DELETE` answer 405. It signs in with an account key as `Authorization: Bear
 every Publish call. A missing or failed key is the 401 Problem with `WWW-Authenticate: Bearer`,
 before any tool runs.
 
-- **Each tool is one Publish call**, with that call's ability and refusals (`PUBLISH_MCP_TOOLS`).
-  The list is closed (`PublishMcpToolNameSchema`): who am I, list and get pages, start and commit
-  an upload, turn the password or the link off, remove a list entry, take a page down.
-- **Widening always needs a person.** No tool turns a way in on or adds a list entry. A commit
-  that would show new content while a way beyond the owner is on answers
-  `widening_needs_approval`, whatever the key's abilities, and changes nothing.
+- **Each tool is one Publish call**, with that call's ability, `expect` and refusals
+  (`PUBLISH_MCP_TOOLS`). The list is closed (`PublishMcpToolNameSchema`): who am I, list and get
+  pages, start and commit an upload, turn the password or the link on or off, make a new
+  password, add or remove a list entry, take a page down.
+- **The key's abilities are the rule.** A key that holds `pages:share` may share through MCP as
+  through the API. A key without it, asking a share tool or committing new content to a shared
+  page, gets `widening_needs_approval` with `PUBLISH_MCP_NEEDS_SHARE_MESSAGE`, and nothing
+  changes. From `publish_new_password` the words add that the key can still turn the password
+  off.
 - **Files never ride in a tool call.** `publish_start_upload` answers an upload address for each
   missing blob (`PublishUploadAddressSchema`). `PUT` the bytes there with no `Authorization`
   header: the address is the permission. It is single use and ends with its upload. A wrong

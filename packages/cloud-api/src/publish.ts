@@ -40,6 +40,11 @@ export * from './publish-files.js';
  * - `pages:narrow`: turning a way in off, removing a list entry, taking a page
  *   down.
  *
+ * A key's abilities are the whole rule, whoever made it and however it is
+ * reached: any key may hold all four, including one a person makes for an
+ * agent, and the same key may do the same things through the API and through
+ * the MCP server (`publish-mcp.ts`).
+ *
  * A call outside a key's abilities answers `403` `scope_required`, whose
  * `missingAbility` names the one ability it lacked and nothing about the page.
  *
@@ -428,9 +433,10 @@ export const PUBLISH_SHARING_OFF = {
  * - `unshare`: `POST .../ways` with a way turned off, and `POST .../list/remove`.
  * - `takeDown`: `DELETE .../pages/{pageId}`.
  *
- * Through the Publish MCP server, the commit tool (`publish_commit_upload`)
- * returns the tool error `sharing_off` while sharing is switched off, on a
- * page with a way in on; the other MCP tools never do.
+ * Through the Publish MCP server, each tool is one of these calls and
+ * returns the tool error `sharing_off` exactly when its call answers it: the
+ * share tools always, and the commit tool (`publish_commit_upload`) on a page
+ * with a way in on. The narrowing tools never do.
  */
 export const PUBLISH_SHARING_OFF_CALLS = {
   setPassword: true,
