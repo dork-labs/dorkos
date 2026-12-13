@@ -38,10 +38,8 @@ import {
 } from './effect-types.js';
 
 export type {
-  EffectDelivery,
   EffectKind,
   EffectLease,
-  EffectState,
   NewEffect,
   TerminalEffectState,
   TurnEffect,

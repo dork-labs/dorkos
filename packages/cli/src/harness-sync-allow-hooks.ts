@@ -1,10 +1,10 @@
 /**
  * `--allow-hooks <package>` — recording a person's yes to an installed package's
- * hook commands, and the two things that must be true before it is written down.
+ * hook commands, and the three things that must be true before it is written down.
  *
  * It lives apart from `harness-sync-command.ts` because it is the only place the
  * sync command WRITES a decision rather than a projection, and the ordering of
- * its guards is the whole safety of it. Both refusals happen before anything
+ * its guards is the whole safety of it. Every refusal happens before anything
  * opens the config store:
  *
  * 1. an unreadable `config.json` — `initConfigManager` would run `conf`'s
@@ -13,7 +13,8 @@
  *    hook;
  * 2. a `hookPolicies` entry that suppresses every harness those hooks could
  *    reach — the yes is durable and outlives the manifest, so one taken here
- *    would install itself unprompted the day that line goes (DOR-1858 review).
+ *    would install itself unprompted the day that line goes (DOR-1858 review);
+ * 3. on Full, a package whose hooks no yes could let run (DOR-3448).
  *
  * @module harness-sync-allow-hooks
  */
@@ -24,7 +25,7 @@ import {
   type HarnessManifest,
 } from '@dorkos/harness';
 
-import { configPathFor, readStoredDecisions } from './harness-consent.js';
+import { configPathFor, DEV_LINK_HINT, readStoredDecisions } from './harness-consent.js';
 import { openConsentConfig } from './consent-config-store.js';
 import type { HookProjectionRequest } from '../server/services/harness/hook-consent.js';
 
@@ -78,6 +79,32 @@ export async function resolveAllowHooks(opts: {
         ? `  Packages with hooks in this project: ${requests.map((r) => r.packageName).join(', ')}`
         : '  No installed package in this project declares any hooks.'
     );
+    return { exitCode: 1 };
+  }
+
+  // On Full, a package DorkOS did not install whose hooks name no file it can
+  // pin stays withheld whatever the lists say, so a yes for it changes nothing
+  // and printing "Allowed" over it would be untrue (DOR-3448). Asked of the
+  // projection seam itself, with nothing decided, so a refusal on file cannot
+  // hide the answer and the two can never disagree about which packages these are.
+  // This only keeps the record honest: the projection still withholds these
+  // packages whatever is recorded, so it stays the one that enforces it.
+  const unpinnable = await unpinnablePackages(repoRoot, dorkHome, decisions.full === true);
+  const refused = allowHooks.filter((name) => unpinnable.has(name));
+  if (refused.length > 0) {
+    const names = quotedList(refused);
+    console.error(
+      `DorkOS did not record that: hooks from ${names} can't be allowed, because DorkOS can't check what they run.`
+    );
+    console.error('  To run them, install the package through DorkOS.');
+    console.error(`  ${DEV_LINK_HINT}`);
+    // Same rule as a typo above: nothing is half-recorded. The refused names
+    // are spelled out, so "without" cannot be read as the other ones.
+    if (refused.length < allowHooks.length) {
+      console.error(
+        `  Nothing else was recorded either. Run it again without ${names} to allow the rest.`
+      );
+    }
     return { exitCode: 1 };
   }
 
@@ -145,4 +172,44 @@ export async function resolveAllowHooks(opts: {
   console.log('');
 
   return { decisions };
+}
+
+/**
+ * Package names quoted and joined for a sentence: `"a"`, `"a" and "b"`, `"a", "b" and "c"`.
+ *
+ * @param names - At least one package name.
+ */
+function quotedList(names: readonly string[]): string {
+  const quoted = names.map((n) => `"${n}"`);
+  return quoted.length === 1
+    ? quoted[0]!
+    : `${quoted.slice(0, -1).join(', ')} and ${quoted[quoted.length - 1]}`;
+}
+
+/**
+ * The packages here whose hooks no yes could let run: on Full, not installed by
+ * DorkOS (or changed since), not a dev link, and naming no file to pin.
+ *
+ * @param repoRoot - The project root.
+ * @param dorkHome - The resolved DorkOS data directory.
+ * @param full - Whether the stored preset is Full; below Full there are none.
+ * @returns Their package names.
+ */
+async function unpinnablePackages(
+  repoRoot: string,
+  dorkHome: string,
+  full: boolean
+): Promise<Set<string>> {
+  if (!full) return new Set();
+  const { consentedHookPackages, withProvenInstalls } =
+    await import('../server/services/harness/project-with-consent.js');
+  const opts = await withProvenInstalls(repoRoot, {
+    dorkHome,
+    decisions: { approved: [], refused: [], full: true },
+  });
+  return new Set(
+    consentedHookPackages(repoRoot, opts)
+      .withheld.filter((held) => held.unpinnable === true)
+      .map((held) => held.request.packageName)
+  );
 }

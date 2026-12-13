@@ -26,10 +26,10 @@ import {
 } from '@dorkos/shared/entity-ref';
 
 /** The prefix of a stored branch reference. */
-export const BRANCH_REF_PREFIX = 'branch:';
+const BRANCH_REF_PREFIX = 'branch:';
 
 /** The prefix of a stored worktree reference. */
-export const WORKTREE_REF_PREFIX = 'worktree:';
+const WORKTREE_REF_PREFIX = 'worktree:';
 
 /**
  * The stored spelling of a reference.

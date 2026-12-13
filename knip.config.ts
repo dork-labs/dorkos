@@ -113,6 +113,10 @@ const config: KnipConfig = {
     // openapi-typescript always emits the unused `webhooks` and `$defs` aliases, and
     // `pnpm api-client:generate` rewrites the file, so its type findings are ignored file-wide.
     'packages/api-client/src/generated/openapi.ts': ['types'],
+    // Only its test imports `APP_BUILDER_PACK_PIN` (scripts/sync-app-builder-pack.ts's header says to
+    // update it by hand). Any edit under packages/operating-skills/src/skills needs a skill-pack
+    // version bump, so the operating-skills owner decides with the next pack (DOR-4629 follow-ups issue).
+    'packages/operating-skills/src/skills/building-dorkos-apps.ts': ['exports'],
   },
 
   workspaces: {
@@ -201,8 +205,13 @@ const config: KnipConfig = {
     },
     'apps/server': {
       entry: [
-        // Runtime-compiled extensions loaded by the esbuild core-extension host.
-        'src/core-extensions/**/*.{ts,tsx}',
+        // Shipped extensions that ensure-core-extensions.ts copies into the data folder on
+        // every start, where the extension host compiles and loads them; nothing imports them.
+        'src/core-extensions/**/*.{ts,tsx}!',
+        // Package scripts: `build` runs copy-assets.mjs after tsc, and `shell-guard:dry-run`
+        // and `migrate:claude-memory` start the two scripts with tsx.
+        'scripts/copy-assets.mjs!',
+        'src/scripts/{shell-guard-dry-run,migrate-claude-memory}.ts!',
         // Forked child processes, found by path through `resolveChildBundle`
         // (guard-child-file.ts, startup/runtimes/opencode-sidecar.ts) and bundled by
         // packages/cli/scripts/build-server-children.ts and apps/desktop/scripts/build-guard-child.ts.
@@ -212,9 +221,14 @@ const config: KnipConfig = {
       ignoreDependencies: [
         '@openai/codex', // check-dependencies.ts resolves the CLI's package.json and native binary.
         '@noble/curves', // Buzz identity signing imports schnorr from the secp256k1.js subpath.
+        // services/spaces/sign-in/auth-database.ts imports it. The space's sources are built by
+        // apps/space and checked by `typecheck` (tsconfig.spaces.json), not reached from the server.
+        'kysely',
       ],
-      // Production source, as in the packages: test helpers and fixtures under `__tests__/`.
-      project: PRODUCTION_PROJECT,
+      // Production source, as in the packages: test helpers and fixtures under `__tests__/`, the
+      // lint rules eslint.config.js loads (and the ratchet scripts read), and the vitest config
+      // runner-parent-exit.test.ts starts for its child run, are not production code.
+      project: [...PRODUCTION_PROJECT, '!eslint-rules/**!', '!vitest.*.config.ts!'],
       ignore: [
         // Marketplace install fixtures are intentionally standalone sample packages.
         'src/services/marketplace/fixtures/**',
@@ -223,6 +237,18 @@ const config: KnipConfig = {
         'src/services/session/turn-port/**',
         // The record-producer leaf port (from #5567) that C13-4 and C13-5 import. Remove once they use it.
         'src/services/core/record-producer/**',
+        // Named by specs/computer-side-starts-alone/02-specification.md (§6, C18); kept until
+        // startup builds the browser registry store (`createBrowserRegistryStore`), which takes
+        // this person check.
+        'src/services/core/browser-registry/owner/owner-people.ts',
+        // Awaiting Security's yes/no on deleting these (ask goes Dec 14; tracked in the DOR-4629 follow-ups issue). Remove this when they answer.
+        'src/services/core/approvals/retirement/upgrade.ts',
+        'src/services/core/browser-registry/owner/owner-scope-resolver.ts',
+        // Space server code: services/spaces/app.ts and auth.ts import these, but only apps/space
+        // builds that graph (tsconfig.spaces.json), so knip never reaches it from the server.
+        // Space code is frozen; revisit in the DOR-4629 follow-ups issue once the Community Space opens.
+        'src/services/spaces/routes/test-control.ts',
+        'src/services/spaces/sign-in/auth-database.ts',
       ],
     },
     'apps/desktop': {
@@ -251,6 +277,13 @@ const config: KnipConfig = {
       ],
       // Production source, as in the packages: test helpers and fixtures under `__tests__/`.
       project: PRODUCTION_PROJECT,
+      ignore: [
+        // The reload-wall witness: smoke-reload-wall.ts starts reload-wall.mts, which reads
+        // reload-wall-profile.ts. No workflow or package script runs it; the desktop owner
+        // decides whether a smoke workflow runs it or it goes (DOR-4629 follow-ups issue).
+        'scripts/smoke-reload-wall.ts',
+        'scripts/local-browser-ci/{reload-wall.mts,reload-wall-profile.ts}',
+      ],
       // macOS system commands the packaged-app smoke checks run on the CI runner.
       ignoreBinaries: ['openssl', 'xattr'],
       // Build- and bundle-time deps the Electron build needs but no source file
@@ -362,6 +395,14 @@ const config: KnipConfig = {
           'scripts/generate.ts!', // The root `api-client:generate` package script.
         ],
       },
+      db: {
+        entry: [
+          ...DEFAULT_ENTRY,
+          // The data update's worker thread: run.ts starts it by path, and
+          // build-server-children.ts and build-server-entry.ts bundle it on its own.
+          'src/data-update/worker.ts!',
+        ],
+      },
       doe: {
         ignoreDependencies: [
           'typebox', // boundary.test.ts pins the audited schema runtime shared by the Pi packages.
@@ -396,6 +437,8 @@ const config: KnipConfig = {
           'native/windows-run-custody/tests/{guardian-launcher-witness,ordinary-smoke-witness,owner-attempt-witness,prepare-arm64-witness-companion,prepare-ordinary-smoke-fixture,run-windows-witnesses,standalone-harness-witness}.mjs!',
           'native/windows-run-custody/inbox/inbox-witness.mjs!',
         ],
+        // Awaiting Security's yes/no on deleting these (ask goes Dec 14; tracked in the DOR-4629 follow-ups issue). Remove this when they answer.
+        ignore: ['native/windows-run-custody/tests/owner-pipe-witness.mjs'],
       },
       cli: {
         entry: [

@@ -7,22 +7,35 @@
  * same thing reported as a record through the run record's writers. Both must
  * equal the golden rows, captured from today's code at the pinned base
  * (`__fixtures__/records-r1.golden.json`). C13-1 proves the cases its writers
- * can already reach; the steps that move each producer add theirs.
+ * can already reach; the steps that move each producer add theirs (C13-4: a
+ * Forget row in a person's scope, a relay pin's row, repo settings paused).
  */
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { activityEvents, auditEvents, eq, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { ComputerRecord } from '@dorkos/shared/computer-records';
+import { UserConfigSchema } from '@dorkos/shared/config-schema';
+import { logConfigWrite } from '../../../core/operator/config-write.js';
+import { doeCredentialId, storeDoeCredential } from '../../../runtimes/connect/doe-credentials.js';
 import { setMarkedFullActivity, recordFullAction } from '../../../core/turn-power/full-autonomy.js';
 import { ActivityService } from '../../../record/activity/activity-service.js';
 import { createProjectConfigActivityWriter } from '../../../runtimes/codex/app-server/project-config-activity.js';
+import {
+  forgetRepoConfigActivity,
+  notePaused,
+} from '../../../runtimes/claude-code/repo-settings/repo-config-activity.js';
+import { auditProducer } from '../../../core/record-producer/record-producer.js';
+import { BrowserProfileRemoval } from '../../../session/local-browser/profile-removal/index.js';
 import {
   forgetSecretFileRenders,
   noteRenderedSecrets,
 } from '../../../runtimes/codex/policy/secret-file-activity.js';
 import {
   captureActivityRecords,
+  captureRecords,
   stopCapturingRecords,
   type ReportedActivity,
 } from '../../../session/turn-port/__tests__/record-capture.js';
@@ -46,6 +59,15 @@ const PROJECT_SUMMARY = 'Codex loads the settings in this folder';
 const SECRET_FILE = path.join(PROJECT, '.env.local');
 const SECRET_SUMMARY = `A secret file appeared after the last Codex turn started: ${SECRET_FILE}. It's protected now.`;
 const NOW = new Date('2026-12-11T12:00:00.000Z');
+const REPO_PAUSED = 'Paused repo hooks in demo: 2 hook files changed.';
+/** The orphan-keys row the relay pin's upkeep writes. */
+const RELAY_PIN_ROW = {
+  action: 'relay.passkey.removed-stale',
+  operation: 'remove',
+  outcome: 'ok',
+  target: { type: 'session-relay', id: 'this-computer' },
+  summary: 'Removed approvals passkeys left from before this computer was linked',
+} as const;
 const by = { actor: { kind: 'agent', agentId: AGENT }, at: NOW.getTime(), chatId: CHAT } as const;
 
 /** Fields that differ on every write by design: ids, hashes and the clock. */
@@ -68,6 +90,7 @@ function world() {
   setRecordPorts({
     activity,
     fullAction: recordFullAction,
+    configWrite: logConfigWrite,
     audit: (input) => recordAudit(input) !== undefined,
     agentOf: (id) => (id === AGENT ? { name: 'Demo agent', path: '/agents/demo' } : undefined),
   });
@@ -106,37 +129,107 @@ async function rowsOf(db: Db) {
 
 type World = ReturnType<typeof world>;
 
-/** Each case: today's direct call, and the same thing as a record. */
+/** The DorkOS key a Doe setup saves, with a store that keeps nothing. */
+const DOE_INFERENCE = {
+  source: 'api-key' as const,
+  provider: 'fixture',
+  protocol: 'openai-chat-completions' as const,
+  endpoint: 'http://127.0.0.1:4444/v1',
+  model: 'fixture',
+  contextWindow: 8192,
+  maxOutputTokens: 100,
+};
+const DOE_REF = 'file:fixture-key';
+
+/** A Doe setup on a fresh default config, as the setup route runs it. */
+async function doeSetup() {
+  const state = UserConfigSchema.parse({ version: 1 });
+  const before = structuredClone(state);
+  const saved = await storeDoeCredential(DOE_INFERENCE, 'offline-fixture-key', {
+    config: { get: (key) => state[key], set: (key, value) => void (state[key] = value) },
+    store: { put: async () => DOE_REF, delete: async () => undefined, get: async () => null },
+  });
+  return { before, saved };
+}
+
+/** Each case: today's direct call, and the same thing as one or more records. */
 const cases: Array<{
   name: string;
   direct: (w: World) => void | Promise<void>;
-  record: (w: World) => ComputerRecord;
+  record: (w: World) => ComputerRecord | ComputerRecord[] | Promise<ComputerRecord[]>;
   scoped?: boolean;
 }> = [
   {
-    name: 'an audit row inside a request’s audit scope takes the scope’s actor',
+    name: 'a Forget audit row inside a person’s request scope keeps the person as actor',
     scoped: true,
+    // Today's call in `profile-removal/index.ts` (`auditTamper`), at the pinned base.
     direct: () => {
       recordAudit({
-        action: 'workspace.created',
-        operation: 'create',
-        target: { type: 'workspace', id: 'w1', name: 'p/w1' },
-        outcome: 'ok',
-        summary: 'Made the workspace p/w1',
+        action: 'local_browser.profiles.root_not_directory',
+        operation: 'remove',
+        summary: 'Forget found the sign-ins folder changed outside DorkOS, and cleared nothing',
+        outcome: 'refused',
+        target: null,
       });
     },
-    record: () => ({
-      kind: 'tool_use',
-      ...by,
-      entry: {
-        via: 'audit',
-        action: 'workspace.created',
-        operation: 'create',
-        target: { type: 'workspace', id: 'w1', name: 'p/w1' },
-        outcome: 'ok',
-        summary: 'Made the workspace p/w1',
-      },
-    }),
+    // The real producer: Forget finds the profiles folder is a file.
+    record: async () => {
+      const home = await mkdtemp(path.join(tmpdir(), 'dorkos-r1-forget-'));
+      const reported: ComputerRecord[] = [];
+      try {
+        await writeFile(path.join(home, 'browser-profiles'), 'made-up');
+        captureRecords(reported, ['tool_use']);
+        const removal = new BrowserProfileRemoval({ dataDirectory: () => home, busy: () => false });
+        await expect(removal.forget(null)).rejects.toMatchObject({
+          code: 'profiles_folder_changed',
+        });
+      } finally {
+        stopCapturingRecords();
+        await rm(home, { recursive: true, force: true });
+      }
+      expect(reported).toHaveLength(1);
+      return reported;
+    },
+  },
+  {
+    name: 'a relay pin’s upkeep audit row, by DorkOS outside any scope',
+    // Today's call in `pin-store.ts` (`dropOrphanApprovalKeys`), at the pinned base.
+    direct: () => {
+      recordAudit(RELAY_PIN_ROW);
+    },
+    // The producer `pin-store.ts` reports through.
+    record: () => {
+      const reported: ComputerRecord[] = [];
+      captureRecords(reported, ['tool_use']);
+      auditProducer('relay-pin', () => undefined)(RELAY_PIN_ROW);
+      stopCapturingRecords();
+      return reported;
+    },
+  },
+  {
+    name: 'an Activity line (Claude Code repo settings paused), by DorkOS',
+    // Today's writer (`createRepoConfigActivityWriter`), inlined: the record replaced it.
+    direct: ({ activity }) =>
+      void activity.emit({
+        actorType: 'system',
+        actorLabel: 'DorkOS',
+        category: 'system',
+        eventType: 'repo_config.paused',
+        resourceType: 'folder',
+        resourceId: PROJECT,
+        summary: REPO_PAUSED,
+        metadata: { kind: 'hooks' },
+      }),
+    // The real producer.
+    record: () => {
+      const reported: ReportedActivity[] = [];
+      forgetRepoConfigActivity();
+      captureActivityRecords(reported);
+      notePaused('hooks', PROJECT, 'demo', '2 hook files changed', 'digest-1');
+      stopCapturingRecords();
+      expect(reported).toHaveLength(1);
+      return reported[0]!;
+    },
   },
   {
     name: 'an Activity line (Codex project config), by DorkOS',
@@ -205,6 +298,33 @@ const cases: Array<{
       limit: 'its repository settings failed the check',
     }),
   },
+  {
+    name: 'a Doe key setup’s two config writes, inside a request’s audit scope',
+    scoped: true,
+    // Today's calls in `storeDoeCredential`, at the pinned base.
+    direct: async () => {
+      const { before, saved } = await doeSetup();
+      const id = doeCredentialId(DOE_INFERENCE.endpoint);
+      const subsystem = 'the DorkOS API key setup';
+      logConfigWrite(subsystem, 'providers', before.providers, {
+        ...before.providers,
+        [id]: DOE_REF,
+      });
+      logConfigWrite(subsystem, 'runtimes', before.runtimes, {
+        ...before.runtimes,
+        doe: { ...before.runtimes.doe, inference: saved },
+      });
+    },
+    // The real producer.
+    record: async () => {
+      const reported: ComputerRecord[] = [];
+      captureRecords(reported, ['config_write']);
+      await doeSetup();
+      stopCapturingRecords();
+      expect(reported).toHaveLength(2);
+      return reported;
+    },
+  },
 ];
 
 beforeEach(() => {
@@ -216,6 +336,7 @@ afterEach(() => {
   vi.useRealTimers();
   resetAuditTrail();
   resetRecordPorts();
+  stopCapturingRecords();
   setMarkedFullActivity(undefined);
 });
 
@@ -232,9 +353,9 @@ describe('a record leaves the rows today’s direct call leaves (R1)', () => {
       direct[c.name] = await rowsOf(before.db);
 
       const after = world();
-      expect(run(after, () => after.writers.write(c.record(after), mintLocalRecordFrom()))).toBe(
-        true
-      );
+      for (const record of [await c.record(after)].flat()) {
+        expect(run(after, () => after.writers.write(record, mintLocalRecordFrom()))).toBe(true);
+      }
       recorded[c.name] = await rowsOf(after.db);
     }
     await expect(JSON.stringify(direct, null, 2) + '\n').toMatchFileSnapshot(GOLDEN);

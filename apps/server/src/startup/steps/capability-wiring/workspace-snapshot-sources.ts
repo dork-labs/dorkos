@@ -30,7 +30,7 @@ const CHAT_ADAPTER_TYPES: ReadonlySet<string> = new Set(['telegram', 'slack']);
  * The live services the readers count, as the server's refs hold them: each is
  * `undefined` until its startup step runs, or when it is turned off.
  */
-export interface WorkspaceSnapshotRefs {
+interface WorkspaceSnapshotRefs {
   /** The agent directory. */
   meshCore: { list(): Array<{ id: string; isSystem?: boolean; registeredAt: string }> } | undefined;
   /** Mini apps. */

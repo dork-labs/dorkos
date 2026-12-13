@@ -76,10 +76,10 @@ export class DocWorkReviewError extends Error {
 }
 
 /** Where a batch stands for review. */
-export type DocWorkReviewState = 'expired' | 'in_doubt' | 'reviewed' | 'other';
+type DocWorkReviewState = 'expired' | 'in_doubt' | 'reviewed' | 'other';
 
 /** Read a batch's review state from its own row. */
-export function docWorkReviewState(
+function docWorkReviewState(
   batch: Pick<DocBatchRow, 'status' | 'errorCode' | 'admissionReceiptId'>
 ): DocWorkReviewState {
   if (batch.status === 'in_doubt') return 'in_doubt';

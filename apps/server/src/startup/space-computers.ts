@@ -73,7 +73,11 @@ import { hostRefOf } from '@dorkos/shared/space-computers';
 import { auditTrail, recordAudit } from '../services/record/audit/audit-trail.js';
 import { notify } from '../services/notifications/notification-service.js';
 
-/** The home's own record's name, until a person renames it. */
+/**
+ * The home's own record's name, until a person renames it.
+ *
+ * @internal Exported for testing.
+ */
 export const OWN_COMPUTER_NAME = 'This computer';
 
 /** The read-only computer lookup used by extension starts on this installation. */
@@ -91,6 +95,7 @@ export function extensionStartComputerReader() {
  * An install's one-way hash, as provenance lines sign it.
  *
  * @param installId - The install's id.
+ * @internal Exported for testing.
  */
 export function installHostHash(installId: string): string {
   return createHash('sha256')
@@ -118,6 +123,7 @@ async function ownInstallHash(dorkHome: string): Promise<string | null> {
  *
  * @param store - The records.
  * @param dorkHome - The data folder, whose linked computers' file the join reads.
+ * @internal Exported for testing.
  */
 export function channelRecordPort(store: SpaceComputerStore, dorkHome: string): ComputerRecordPort {
   const onRecord = (computerId: string, write: (record: SpaceComputerRecord) => void): void => {
@@ -157,7 +163,7 @@ export function channelRecordPort(store: SpaceComputerStore, dorkHome: string): 
  * @param placements - The placements' sync columns.
  * @param dorkHome - The data folder, whose linked computers' file the join reads.
  */
-export function agentSyncPorts(
+function agentSyncPorts(
   store: SpaceComputerStore,
   placements: PlacementSync,
   dorkHome: string

@@ -48,7 +48,7 @@ import {
 } from '@dorkos/shared/wire/link';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
 import { logger } from '../../../lib/logger.js';
-import { recordAudit } from '../../record/audit/audit-trail.js';
+import { auditProducer } from '../record-producer/record-producer.js';
 import {
   approvalKeysPath,
   readApprovalKeys,
@@ -62,6 +62,12 @@ const FOLDER = 'session-relay';
 const PIN_FILE = 'pin.json';
 const KEY_FILE = 'computer-key.pem';
 const FILE_MODE = 0o600;
+
+/**
+ * The pin's upkeep rows: the computer's own `tool_use` records, written by the
+ * space side with the actor of whoever changed the pin (step C13-4).
+ */
+const auditPin = auditProducer('relay-pin', (line, data) => logger.warn(line, data));
 
 /**
  * A pin as format 2 wrote it. Format 2 added the level, the pause, the name
@@ -242,7 +248,7 @@ export async function writeRelayPin(
 function dropOrphanApprovalKeys(dorkHome: string): void {
   if (!fs.existsSync(approvalKeysPath(dorkHome))) return;
   removeApprovalKeysFile(dorkHome);
-  recordAudit({
+  auditPin({
     action: 'relay.passkey.removed-stale',
     operation: 'remove',
     outcome: 'ok',
@@ -262,7 +268,7 @@ function dropStaleApprovalKeys(pin: RelayPin, dorkHome: string): void {
   const handle = pin.accountId ? approvalUserHandle(pin.accountId, pin.computerId) : null;
   if (keys.userHandle === handle) return;
   fs.rmSync(approvalKeysPath(dorkHome), { force: true });
-  recordAudit({
+  auditPin({
     action: 'relay.passkey.removed-stale',
     operation: 'remove',
     outcome: 'ok',

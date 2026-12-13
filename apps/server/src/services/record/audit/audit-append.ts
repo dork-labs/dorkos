@@ -89,6 +89,7 @@ function json(value: unknown): string | null {
  * than derived, because this list IS the contract a verifier implements.
  *
  * @param row - The row as stored.
+ * @internal Exported for testing.
  */
 export function hashInput(row: Omit<AuditRow, 'hash'>): Record<string, unknown> {
   return {

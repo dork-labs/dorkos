@@ -14,7 +14,11 @@
 /** The hosts plain `http:` may name. */
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 
-/** What a refused value is told, at boot. */
+/**
+ * What a refused value is told, at boot.
+ *
+ * @internal Exported for testing.
+ */
 export const PUBLISH_URL_MESSAGE =
   'must be an https:// URL (http:// only for localhost or 127.0.0.1, or under DORKOS_TEST_RUNTIME)';
 

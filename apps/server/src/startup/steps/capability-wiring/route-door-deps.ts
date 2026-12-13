@@ -35,6 +35,8 @@ import type { ContinueOptionsDeps } from '../../../services/core/runtime-doors/c
 /**
  * Where a chat that ran out of usage could continue, read through the continue
  * service: `no-limit` for a chat that never ran out, its only refusal there.
+ *
+ * @internal Exported for testing.
  */
 export const continueOptionsDeps: ContinueOptionsDeps = {
   read: async (sessionId) => {
@@ -54,6 +56,7 @@ export const continueOptionsDeps: ContinueOptionsDeps = {
  *
  * @param activity - The Activity feed.
  * @returns What the removal calls once the connection is gone.
+ * @internal Exported for testing.
  */
 export function connectionRemovedRecorder(
   activity: Pick<ActivityService, 'emit'>
@@ -77,6 +80,7 @@ export function connectionRemovedRecorder(
  * (`readActivityActor`'s three answers).
  *
  * @param activity - The Activity feed.
+ * @internal Exported for testing.
  */
 export function chatRouteRemovedRecorder(
   activity: Pick<ActivityService, 'emit'>

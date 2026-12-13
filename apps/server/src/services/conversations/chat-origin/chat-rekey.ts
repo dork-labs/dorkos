@@ -62,7 +62,11 @@ import { SessionTouchStore } from './session-touch-store.js';
 /** One re-key, as the record reports it. */
 export type ChatRekeyRecord = ComputerRecordOf<'chat_rekeyed'>;
 
-/** Where the space places a chat, from the reporting computer's view. */
+/**
+ * Where the space places a chat, from the reporting computer's view.
+ *
+ * @internal Exported for testing.
+ */
 export type ChatPlacement = 'reporter' | 'other' | 'none';
 
 /** How the space places chats on computers. Absent until W14 builds it. */
@@ -99,7 +103,11 @@ export interface ChatRekeySource {
   local: boolean;
 }
 
-/** A re-key the space refuses. */
+/**
+ * A re-key the space refuses.
+ *
+ * @internal Exported for testing.
+ */
 export class ChatRekeyRefusedError extends Error {
   /**
    * Say why.
@@ -161,8 +169,16 @@ export const chatRekeySettle: ChatRekeySettled = {
   },
 };
 
-/** Why the new id is not free, or `undefined` when it is. */
-function destinationRefusal(
+/**
+ * Why the new id is not free, or `undefined` when it is.
+ *
+ * @param tx - The open transaction.
+ * @param from - The old id.
+ * @param to - The new id.
+ * @param required - The required launch that holds the old id, if any.
+ * @param ownedAlias - Whether the new id is that launch's own destination.
+ */
+export function destinationRefusal(
   tx: DbTransaction,
   from: string,
   to: string,
@@ -213,8 +229,15 @@ function destinationRefusal(
   return occupied ? 'Recovery destination is independently occupied.' : undefined;
 }
 
-/** Why a re-key from another computer may not place its ids, or `undefined` when it may. */
-function placementRefusal(
+/**
+ * Why a re-key from another computer may not place its ids, or `undefined` when it may.
+ *
+ * @param placements - How the space places chats; absent refuses.
+ * @param from - The old id.
+ * @param to - The new id.
+ * @param ownedAlias - Whether the new id is the old id's required launch's own destination.
+ */
+export function placementRefusal(
   placements: ChatPlacements | undefined,
   from: string,
   to: string,

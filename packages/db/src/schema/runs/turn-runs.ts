@@ -114,6 +114,7 @@ export const turnRuns = sqliteTable(
      * sender, a recovered turn) is not recorded here: a reader merges it.
      */
     marks: text('marks'),
+    // `frozen_marks` (below) is not this: it is the union at the run's end, for its helpers.
     /** `caller`, `runtime` (a turn nobody asked for) or `recovery`. */
     openedBy: text('opened_by', { enum: TURN_RUN_OPENERS }).notNull(),
     /** One of {@link TURN_RUN_STATUSES}. */
@@ -144,6 +145,41 @@ export const turnRuns = sqliteTable(
     runtimeTurnRef: integer('runtime_turn_ref'),
     /** The account the turn ran on. */
     accountRef: text('account_ref'),
+    /**
+     * The room seat the chat held when the run was created, read from
+     * `room_sessions` inside the insert and never changed after (C11-3): the
+     * room, and the agent member (`seat_author_id`). Both NULL for a chat that
+     * held no seat; both `''` when the seat could not be read, which the run
+     * rule refuses. The run rule checks the room's live membership against
+     * these on every DorkOS tool call the run makes.
+     */
+    seatRoomId: text('seat_room_id'),
+    seatAuthorId: text('seat_author_id'),
+    /**
+     * The level the run's turn ended at (`TurnPermissionLevel` without its
+     * marks), JSON (C11-3). Written once, in the move to `ended`, from the
+     * space side's own record of the turn; never changed after. NULL until
+     * then, and on a run whose level nobody recorded: a helper of an ended run
+     * whose `frozen_level` or `frozen_marks` is NULL is refused, never decided
+     * at `marks` or at the agent's level now.
+     */
+    frozenLevel: text('frozen_level'),
+    /**
+     * The marks the run's turn ended with, JSON (`TurnMarks`), used by its
+     * helpers after the run ended (C11-3): the union of `marks` (the starting
+     * mark from its origin), the marks it carried in and the marks it picked up
+     * mid-turn. Written once with `frozen_level`, never changed after.
+     */
+    frozenMarks: text('frozen_marks'),
+    /** When `frozen_level` and `frozen_marks` were written, ISO 8601. */
+    frozenAt: text('frozen_at'),
+    /**
+     * How many DorkOS tool calls the run's helpers made after the run ended,
+     * counted by the space side from their audit records (C11-3).
+     */
+    backgroundCalls: integer('background_calls').notNull().default(0),
+    /** How long after the run ended its latest helper call came, in ms, from the same records. */
+    backgroundElapsedMs: integer('background_elapsed_ms').notNull().default(0),
     /** The playbook it started under; NULL until playbooks exist. */
     playbookId: text('playbook_id'),
     /** The boot epoch of the process running it. */

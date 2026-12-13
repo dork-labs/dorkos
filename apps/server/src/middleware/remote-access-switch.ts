@@ -48,7 +48,7 @@ import { configManager } from '../services/core/config-manager.js';
 import { honoRequestFacts, type RequestFactsEnv } from '../http/request-facts.js';
 
 /** The `403 forbidden` problem every refused request gets. */
-export const REMOTE_ACCESS_OFF_BODY = problemBody('forbidden', {
+const REMOTE_ACCESS_OFF_BODY = problemBody('forbidden', {
   detail: 'Remote access is off. Only this computer can reach DorkOS.',
 });
 
@@ -129,6 +129,7 @@ export function registerRemoteListener(dropConnections: () => void): () => void 
  * never thrown.
  *
  * @returns How many streams on the main listener were closed.
+ * @internal Exported for testing.
  */
 export function closeRemoteStreams(): number {
   const open = [...remoteStreams];
@@ -157,7 +158,11 @@ export function watchRemoteAccessSwitch(): () => void {
   });
 }
 
-/** Forget every registered stream and listener without closing them. Tests only. */
+/**
+ * Forget every registered stream and listener without closing them. Tests only.
+ *
+ * @internal Exported for testing.
+ */
 export function resetRemoteStreamsForTests(): void {
   remoteStreams.clear();
   remoteListeners.clear();

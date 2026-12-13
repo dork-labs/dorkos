@@ -32,7 +32,10 @@ import { COMPUTER_READS } from './declarations/computer-reads.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
 import { MESH_READS } from './declarations/mesh-reads.js';
 import { PAGE_READS } from './declarations/page-reads.js';
+import { PERSON_READS } from './declarations/person-reads.js';
 import { PERSON_TOOL_READS } from './declarations/person-tool-reads.js';
+import { SYSTEM_READS } from './declarations/system-reads.js';
+import { ACCOUNT_READS } from './declarations/account-reads.js';
 import { TEMPLATE_READS } from './declarations/template-reads.js';
 import { anySecuritySummary } from './declarations/security-summary-reads.js';
 
@@ -147,7 +150,11 @@ const orAuditFinding =
   (returned) =>
     holdsAuditFinding(returned) || (check?.(returned) ?? false);
 
-/** Every DorkOS tool an agent can reach, by capability id or hand-registered tool name. */
+/**
+ * Every DorkOS tool an agent can reach, by capability id or hand-registered tool name.
+ *
+ * @internal Exported for testing.
+ */
 export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // ── Pages and browsers: whatever the page says ─────────────────────────────
   'ui.read_page': 'outside',
@@ -315,6 +322,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The owner's connector doors: agents are refused every one (`declarations/connector-door-reads.ts`).
   ...CONNECTOR_OWNER_DOOR_READS,
   ...PAGE_READS,
+  ...PERSON_READS,
   ...MESH_READS,
   ...PERSON_TOOL_READS,
   ...TEMPLATE_READS,
@@ -362,13 +370,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workbench.check_port': 'local',
   // Closing a terminal (DOR-4978): it answers nothing.
   'terminal.close': 'local',
-  // The person's profile writes and read cursors (DOR-4978): an agent is refused each; each
-  // answers a name the person typed, nothing, or a read position.
-  'profile.update': 'local',
-  'profile.remove_photo': 'local',
-  'profile.link_identity': 'local',
-  'profile.unlink_identity': 'local',
-  'read-cursors.advance': 'local',
   // A canvas document's reads (DOR-5595): its channel holds the events its page sent, and a
   // page may be any site, so it is outside text; a receipt, the routes, the waiting work and the
   // save evidence are ids, statuses and labels DorkOS or the team wrote.
@@ -595,9 +596,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'models.get': 'local',
   'commands.list': 'outside',
   'subagents.list': 'outside',
-  // The project list and the team roster (DOR-4978): names and statuses on this install.
+  // The project list (DOR-4978): names and statuses on this install.
   'projects.list': 'local',
-  'team.list': 'local',
   // The app's runtime setup reads (DOR-4978): settings, labels, folder names, key hints.
   'runtimes.account_usage': 'local',
   'runtimes.found_accounts': 'local',
@@ -606,23 +606,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.opencode_key_setup': 'local',
   'runtimes.doe_model_setup': 'local',
   ...COMPUTER_READS,
-  // The DorkOS account's reads (DOR-4978): what DorkOS's own service keeps for this account.
-  'cloud.link_summary': 'local',
-  'cloud.plan': 'local',
-  'cloud.usage': 'local',
-  'cloud.nudge': 'local',
-  'cloud.offers': 'local',
-  'cloud.check_community_name': 'local',
-  // Its held writes (DOR-4978): the account's own answers, or the service's refusal.
-  'cloud.start_link_flow': 'local',
-  'cloud.assign_seat': 'local',
-  'cloud.open_billing_page': 'local',
-  'cloud.request_account_export': 'local',
-  'cloud.request_account_deletion': 'local',
-  'cloud.start_community': 'local',
-  'cloud.take_community_claim_link': 'local',
-  'cloud.keep_community': 'local',
-  'cloud.restore_community': 'local',
+  ...SYSTEM_READS,
+  ...ACCOUNT_READS,
   relay_list_endpoints: 'local',
   relay_notify_user: 'local',
   relay_list_adapters: 'local',
@@ -651,6 +636,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
  * fails closed.
  *
  * @param name - The capability id or hand-registered tool name.
+ * @internal Exported for testing.
  */
 export function dorkosToolReadOf(name: string): DorkosToolRead {
   return Object.hasOwn(DORKOS_TOOL_READS, name) ? DORKOS_TOOL_READS[name]! : 'outside';

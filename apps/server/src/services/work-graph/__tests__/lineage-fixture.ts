@@ -17,13 +17,13 @@ import { setWorkClaims } from '../../conversations/claims/work-claim-current.js'
 import { wireChatRekeyForTest } from '../../conversations/chat-origin/__tests__/chat-rekey.fixture.js';
 import { RunStore } from '../../runs/index.js';
 import {
-  ChatLineageReader,
   getWorkLinkStore,
   installWorkLinkStore,
   uninstallWorkLinkStore,
   WorkLinkStore,
   type ChatLineage,
 } from '../index.js';
+import { ChatLineageReader } from '../chat-lineage.js';
 
 /** The stores of the running test. */
 export interface LineageStores {

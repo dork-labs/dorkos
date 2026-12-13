@@ -23,7 +23,7 @@ export type WakeEndState = Exclude<WakeState, 'active'>;
 export type WakeEndCause = (typeof WAKE_END_CAUSES)[number];
 
 /** Who asked for a registration (§4.1). */
-export type WakeAsker = (typeof WAKE_ASKERS)[number];
+type WakeAsker = (typeof WAKE_ASKERS)[number];
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;

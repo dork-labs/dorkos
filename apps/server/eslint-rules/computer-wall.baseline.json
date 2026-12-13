@@ -71,11 +71,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/core/session-relay/pin-store.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/core/session-relay/relay-audit.ts": {
       "space": 1,
       "frontDoor": 0,
@@ -221,11 +216,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/runtimes/claude-code/repo-settings/repo-config-activity.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/claude-code/sdk/server-failure-witness.ts": {
       "space": 1,
       "frontDoor": 0,
@@ -349,11 +339,6 @@
     "src/services/runtimes/codex/transport/codex-transport.ts": {
       "space": 0,
       "frontDoor": 1,
-      "tables": 0
-    },
-    "src/services/runtimes/connect/doe-credentials.ts": {
-      "space": 1,
-      "frontDoor": 0,
       "tables": 0
     },
     "src/services/runtimes/connector-mcp/agent-identity-snapshots.ts": {
@@ -563,11 +548,6 @@
     },
     "src/services/session/local-browser/outside-turn.ts": {
       "space": 3,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/session/local-browser/profile-removal/index.ts": {
-      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },

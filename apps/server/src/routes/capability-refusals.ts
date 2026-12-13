@@ -50,6 +50,7 @@ import { TEAM_TOOL_REFUSALS } from '../services/identity/team-capabilities.js';
 import { CANVAS_DOC_TOOL_REFUSALS } from '../services/canvas/doc-channel/doors/doc-read-refusals.js';
 import { CONTINUE_OPTIONS_TOOL_REFUSALS } from '../services/core/runtime-doors/continue-options-capability.js';
 import { PUBLISHING_TOOL_REFUSALS } from '../services/publishing/publishing-refusals.js';
+import { ONBOARDING_TOOL_REFUSALS } from '../services/core/onboarding/welcome-capability.js';
 import { LINEAR_QUERY_TOOL_REFUSALS } from '../services/connectors/execution/linear-query/linear-query-refusals.js';
 import {
   CAPABILITY_SERVICES,
@@ -403,6 +404,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...DEFAULT_AGENT_TOOL_REFUSALS,
   // Published pages (spec publish-and-share §8.3), each with its own members.
   ...PUBLISHING_TOOL_REFUSALS,
+  // DorkBot's first-run welcome kept its hand route's codes and sentences (DOR-4978).
+  ...ONBOARDING_TOOL_REFUSALS,
 };
 
 /** How a tool code ends or starts, and the family that spelling means. */
@@ -488,7 +491,11 @@ function carried(
     : undefined;
 }
 
-/** The tool codes whose refusal carries fields to the caller; pinned by a test. */
+/**
+ * The tool codes whose refusal carries fields to the caller; pinned by a test.
+ *
+ * @internal Exported for testing.
+ */
 export function codesThatCarry(): string[] {
   return Object.keys(TOOL_REFUSALS).filter((code) => TOOL_REFUSALS[code]?.carries);
 }
@@ -577,6 +584,7 @@ const GATE_REFUSALS: Readonly<Record<TierDeniedReason, Refusal>> = {
  *
  * @param payload - The gate's refusal.
  * @returns The problem document, always a `403`.
+ * @internal Exported for testing.
  */
 export function gateRefusalProblem(payload: TierDeniedPayload): Problem {
   const refusal = GATE_REFUSALS[payload.reason];

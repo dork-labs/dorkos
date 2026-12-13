@@ -33,7 +33,7 @@ import type { RoomOutcomeOwner, RoomOutcomes } from './effects/handlers/room-out
 import { moveWaitingRun } from './effects/move-waiting-run.js';
 
 /** A room trigger's run to save. */
-export interface RoomTriggerSave {
+interface RoomTriggerSave {
   /** The room's seat for the member, when the run is saved: its chat. */
   sessionId: string;
   /** The agent's Mesh id, when known. */
@@ -51,7 +51,7 @@ export interface RoomTriggerSave {
 }
 
 /** One waiting room run with what it holds. */
-export interface WaitingRoomRun {
+interface WaitingRoomRun {
   run: TurnRun;
   hold: RoomHold;
   /** Whether its start may be let go now: its collector wait has passed, or it has waited on a slot. */

@@ -37,7 +37,7 @@ import {
 } from './in-session-call.js';
 
 /** How {@link inSessionCapabilityTools} lists and calls. */
-export interface InSessionCapabilityOptions {
+interface InSessionCapabilityOptions {
   /** Which server's tool list to project; the in-session server's by default. */
   readonly transport?: McpServerId;
   /**
@@ -62,6 +62,7 @@ export interface InSessionCapabilityOptions {
  * that moved off the hand gate, its description, as its hint always was (C9a).
  *
  * @param capability - The capability being listed.
+ * @internal Exported for testing.
  */
 export function searchHintSourceOf(
   capability: Pick<CapabilityDefinition, 'title' | 'description' | 'surfaces'>
@@ -81,6 +82,7 @@ export function searchHintSourceOf(
  *
  * @param registry - The composed capability registry.
  * @param options - Which list, the caller facts, the hold and what to leave out.
+ * @internal Exported for testing.
  */
 export function inSessionCapabilityTools(
   registry: CapabilityRegistry,
@@ -170,8 +172,12 @@ export function sealedInSessionTools(
   return { tools: set.tools, direct };
 }
 
-/** Why an in-session call went straight to the registry rather than through the tools port. */
-export type DirectCallReason = 'no-registered-agent' | 'no-live-run';
+/**
+ * Why an in-session call went straight to the registry rather than through the
+ * tools port. Only one is left: a call with no live run here goes through the
+ * port since C11-3, which refuses it.
+ */
+export type DirectCallReason = 'no-registered-agent';
 
 /** One call that skips the port: what it is and which chat made it. */
 export interface DirectCall {
@@ -188,12 +194,11 @@ export interface DirectCall {
 /**
  * The one way an in-session call skips the tools port: straight to the
  * registry, under the same caller facts and hold, as every call went before
- * C11-2b. Kept for a session whose identity is no registered agent (the port
- * never guesses one) and for a call made while its chat has no live run in
- * this process (a warm-up, a `/compact` outside the dispatcher). Each call
- * site names its reason as a string literal: `pnpm check:in-session-direct`
- * counts them by reason, and the count only falls. A call with no live run is
- * logged at warn, so a change that sent every call this way would be seen.
+ * C11-2b. Kept only for a session whose identity is no registered agent (the
+ * port never guesses one). A call made while its chat has no live run here
+ * goes through the port since C11-3, and is refused there. Each call site
+ * names its reason as a string literal: `pnpm check:in-session-direct` counts
+ * them by reason, and the count only falls.
  *
  * @param reason - Why this call skips the port.
  * @param handle - The build's handle from {@link sealedInSessionTools}.
@@ -206,9 +211,10 @@ export function directInSessionCall(
 ): Promise<CallToolResult> {
   const run = directCalls.get(handle);
   if (!run) throw new Error('No in-session tool set for this handle.');
-  const line = { tool: call.name, sessionId: call.sessionId, reason };
-  if (reason === 'no-live-run')
-    logger.warn('[in-session-tools] a call went straight to the registry: no live run', line);
-  else logger.debug('[in-session-tools] a call went straight to the registry', line);
+  logger.debug('[in-session-tools] a call went straight to the registry', {
+    tool: call.name,
+    sessionId: call.sessionId,
+    reason,
+  });
   return run(call.name, call.args, call.signal);
 }

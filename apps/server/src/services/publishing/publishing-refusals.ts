@@ -25,7 +25,11 @@ import { CapabilityToolError } from '../core/capabilities/capability-definition.
 import type { PublishCopyFailure } from './copy-port.js';
 import { PublishServiceRefusal, PublishServiceUnreachable } from './publish-client.js';
 
-/** The sentences, each a fixed string (app copy, §12.6). */
+/**
+ * The sentences, each a fixed string (app copy, §12.6).
+ *
+ * @internal Exported for testing.
+ */
 export const PUBLISHING_SENTENCES = {
   noAccount: 'Publishing needs a DorkOS Publish account. You can open this on the canvas.',
   keyRefused: 'Your DorkOS Publish key doesn’t work. Check it in Settings.',
@@ -45,6 +49,10 @@ export const PUBLISHING_SENTENCES = {
   personOnly: 'Only a person can set the DorkOS Publish key, in Settings.',
   programCannotPublish: 'A program can’t publish or update a page. A person or an agent can.',
   serviceError: 'DorkOS Publish couldn’t read that call. Nothing was saved.',
+  sharingOff: 'Sharing pages is off. A person turns it on in Settings → Advanced → Experiments.',
+  passwordOn: 'This page’s password is already on. Ask for a new one instead.',
+  passwordOff: 'This page’s password is off. Turn it on first.',
+  linkOn: 'Anyone with the link can already open this page.',
 } as const;
 
 /** How long a caller waits after DorkOS Publish did not answer. */
@@ -124,6 +132,12 @@ export const PUBLISHING_TOOL_REFUSALS: Readonly<Record<string, PublishingToolRef
     detail: PUBLISHING_SENTENCES.programCannotPublish,
   },
   PUBLISHING_SERVICE_ERROR: { code: 'internal_error', detail: PUBLISHING_SENTENCES.serviceError },
+  PAGE_SHARING_OFF: { code: 'not_supported', detail: PUBLISHING_SENTENCES.sharingOff },
+  PAGE_PASSWORD_STATE: {
+    code: 'conflict',
+    detail: PUBLISHING_SENTENCES.passwordOn,
+    alsoSays: [PUBLISHING_SENTENCES.passwordOff, PUBLISHING_SENTENCES.linkOn],
+  },
 };
 
 /** A refusal with its tool code, sentence and members. */
@@ -196,6 +210,33 @@ export function keyPersonOnly(): CapabilityToolError {
 /** `forbidden`: a caller that is neither a person nor an agent publishes nothing (Security, PS5). */
 export function programCannotPublish(): CapabilityToolError {
   return refuse('PAGE_PROGRAM_CANNOT_PUBLISH', PUBLISHING_SENTENCES.programCannotPublish);
+}
+
+/** Sharing is off: the Published pages experiment is off on this install. */
+export function sharingOff(): CapabilityToolError {
+  return refuse('PAGE_SHARING_OFF', PUBLISHING_SENTENCES.sharingOff);
+}
+
+/**
+ * Refuse a password change the page's ways in already settle: turning it on
+ * while it is on or while the link is on, or a new one while it is off.
+ *
+ * @param page - The page as just read.
+ * @param need - Whether the change needs the password `on` or `off` first.
+ */
+export function passwordState(
+  page: { readonly waysIn: { readonly password: boolean; readonly link: boolean } },
+  need: 'on' | 'off'
+): void {
+  if (need === 'off' && page.waysIn.link) {
+    throw refuse('PAGE_PASSWORD_STATE', PUBLISHING_SENTENCES.linkOn);
+  }
+  if (need === 'off' && page.waysIn.password) {
+    throw refuse('PAGE_PASSWORD_STATE', PUBLISHING_SENTENCES.passwordOn);
+  }
+  if (need === 'on' && !page.waysIn.password) {
+    throw refuse('PAGE_PASSWORD_STATE', PUBLISHING_SENTENCES.passwordOff);
+  }
 }
 
 /** The copy maker's refusal, as the capability's. */

@@ -47,9 +47,12 @@ import { PublishProblemFieldsSchema } from './publish.js';
  *     start cap (`hub-wake.ts`), or it cannot be reached. Sent with a
  *     `Retry-After` header and `retryAfterMs`.
  *
- * Five codes are DorkOS Publish's (`publish.ts`, which lists each one's
+ * Six codes are DorkOS Publish's (`publish.ts`, which lists each one's
  * status and the fields it adds): `page_changed`, `source_changed`,
- * `not_publishable`, `publish_limit` and `approval_unavailable`.
+ * `not_publishable`, `publish_limit`, `approval_unavailable` and
+ * `sharing_off`. `sharing_off` (`501`, "Sharing pages is off.") answers only
+ * setting a password, a new password and adding to the list; unsharing and
+ * taking a page down never answer it.
  *
  * One more is DorkOS Cloud's answer to a machine asking for its Publish key
  * (`publish-credential.ts`): `publish_not_enabled` (`403`), DorkOS Publish is
@@ -122,6 +125,7 @@ export const ProblemCodeSchema = z
     'not_publishable',
     'publish_limit',
     'approval_unavailable',
+    'sharing_off',
     // A machine asking DorkOS Cloud for its Publish key (`publish-credential.ts`).
     'publish_not_enabled',
     // Publishing needs an active plan: both of the above.

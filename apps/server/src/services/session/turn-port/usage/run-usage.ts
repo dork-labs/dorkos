@@ -27,9 +27,13 @@ import {
 import type { StreamEvent } from '@dorkos/shared/types';
 import { logger } from '../../../../lib/logger.js';
 import { reportAgentTurnCompleted } from '../../../../lib/telemetry-events/product-events.js';
+import {
+  createTurnUsageFold,
+  type RunUsageHarvest,
+  type StreamEnd,
+} from '../../../../lib/telemetry-events/turn-usage-fold.js';
 import { reportRun } from '../../message-dispatcher/run-feed.js';
 import { turnFacts } from '../facts.js';
-import { createTurnUsageFold, type RunUsageHarvest, type StreamEnd } from './turn-usage-fold.js';
 
 /** One turn's meter. */
 export interface RunUsageMeter {

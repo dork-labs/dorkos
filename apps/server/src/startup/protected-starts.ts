@@ -151,7 +151,7 @@ function wakePageRuns(deps: ProtectedStartsDeps): number {
  * @param runs - The space face, as the source reads it.
  * @returns How many receipts were upgraded.
  */
-export function upgradeQueuedReceipts(
+function upgradeQueuedReceipts(
   deps: ProtectedStartsDeps,
   runs: Pick<ProtectedRunPort, 'startProtected'>
 ): number {

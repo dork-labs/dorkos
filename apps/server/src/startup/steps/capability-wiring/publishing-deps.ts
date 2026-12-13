@@ -51,7 +51,7 @@ import { resolveDorkHome } from '../../../lib/dork-home.js';
  *
  * @param read - Reads one dotted config key.
  */
-export function readCopyLimits(read: (key: string) => unknown): PublishCopyLimits {
+function readCopyLimits(read: (key: string) => unknown): PublishCopyLimits {
   return clampPublishingLimits(read('publishing.limits'));
 }
 
@@ -87,6 +87,7 @@ export function publishingDepsFor(
       serviceUrl: () => env.DORKOS_PUBLISH_URL,
       cloudKey: createCloudPublishKeySource({ keys, captureContext: captureCloudV1Context }),
       copyLimits: () => readCopyLimits((key) => configManager.getDot(key)),
+      sharingOn: () => configManager.getDot('publishedPages.enabled') === true,
       agentFolderOf: (agentId) => meshCore()?.agentRegistry.get(agentId)?.projectPath,
       agentIdOf: (folder) => meshCore()?.getByPath(folder)?.id,
       turnReadOutsideWords: (context) =>

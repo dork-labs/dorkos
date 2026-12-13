@@ -13,7 +13,7 @@
  */
 
 /** The four protected source kinds, as a queue row's lock identity names them. */
-export const PRIVATE_SOURCE_ROW_KINDS = [
+const PRIVATE_SOURCE_ROW_KINDS = [
   'connector_event',
   'connector_agent_request',
   'room_handoff_terminal',

@@ -5,9 +5,9 @@ import { request as httpRequest } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   ConnectorRuntimePrincipalPort,
-  ConnectorTurnRefusalReason,
   ServerPrincipalProof,
 } from '../../../core/connections-lease/index.js';
+import type { ConnectorTurnRefusalReason } from '../../../core/connections-lease/runtime-principal-port.js';
 import {
   CONNECTOR_RUNTIME_CWD_HEADER,
   CONNECTOR_RUNTIME_KIND_HEADER,

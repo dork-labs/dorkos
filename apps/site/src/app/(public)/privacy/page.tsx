@@ -63,6 +63,14 @@ export default function PrivacyPolicyPage() {
             different information. Connecting an account or turning on notifications can send
             information beyond your computer, as explained below.
           </p>
+          <p className="text-warm-gray leading-relaxed">
+            If you have a DorkOS Cloud account, the services we run for you under it are covered by
+            the{' '}
+            <Link href="/cloud/privacy" className="text-charcoal hover:text-brand-orange underline">
+              privacy notice for DorkOS Cloud
+            </Link>
+            .
+          </p>
         </section>
 
         <section className="space-y-4">

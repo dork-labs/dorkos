@@ -472,7 +472,11 @@ export function requirePersonAtThisComputer(
   return facts.user && !isInstallOwner(facts.user) ? 'not-a-person' : undefined;
 }
 
-/** Refusal code when only the owner, at this computer, may make a change. */
+/**
+ * Refusal code when only the owner, at this computer, may make a change.
+ *
+ * @internal Exported for testing.
+ */
 export const NEEDS_PERSON_AT_THIS_COMPUTER = 'NEEDS_PERSON_AT_THIS_COMPUTER';
 
 /**

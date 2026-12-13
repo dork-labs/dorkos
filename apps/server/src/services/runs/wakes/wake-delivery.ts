@@ -18,7 +18,7 @@ import { WAKE_FIRE_SOURCE } from './wake-fire.js';
 import type { WakeStore } from './wake-store.js';
 
 /** How soon a fire held behind an earlier one of its registration looks again (§5.3 step 2). */
-export const WATCHER_ORDER_RETRY_MS = 1_000;
+const WATCHER_ORDER_RETRY_MS = 1_000;
 
 /** The computer's refusals that mean the chat cannot be woken (§5.3). */
 const UNREACHABLE_CHAT = new Set(['chat_not_found', 'chat_not_reachable']);

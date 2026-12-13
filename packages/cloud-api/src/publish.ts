@@ -349,6 +349,7 @@ export const PublishLimitKindSchema = z
  * | `not_publishable` | 422 | `reason`, `path` |
  * | `publish_limit` | 422 | `limit`, `max` |
  * | `rate_limited` | 429 | `retryAfterMs`, with `Retry-After` |
+ * | `sharing_off` | 501 | (sharing is switched off; only the calls in {@link PUBLISH_SHARING_OFF_CALLS}) |
  */
 export const PublishProblemFieldsSchema = z
   .object({
@@ -387,6 +388,36 @@ export const PublishProblemFieldsSchema = z
       .describe('On publish_limit: the stated value of that limit.'),
   })
   .describe('The fields a Publish refusal adds to the shared error envelope.');
+
+/**
+ * The refusal a share call answers while sharing pages is switched off: `501`
+ * `sharing_off`, titled "Sharing pages is off." It adds no field. Nothing
+ * changed, and the same call works again once sharing is back on.
+ */
+export const PUBLISH_SHARING_OFF = {
+  code: 'sharing_off',
+  status: 501,
+  title: 'Sharing pages is off.',
+} as const;
+
+/**
+ * Which share calls may answer {@link PUBLISH_SHARING_OFF}, and which never do.
+ *
+ * - `setPassword`: `POST .../ways` with `password: true`.
+ * - `newPassword`: `POST .../password`.
+ * - `listAdd`: `POST .../list`.
+ * - `unshare`: `POST .../ways` with a way turned off, and `POST .../list/remove`.
+ *   **Never** answered `sharing_off`: narrowing who may open a page always works.
+ * - `takeDown`: `DELETE .../pages/{pageId}`. **Never** answered `sharing_off`:
+ *   taking a page down always works.
+ */
+export const PUBLISH_SHARING_OFF_CALLS = {
+  setPassword: true,
+  newPassword: true,
+  listAdd: true,
+  unshare: false,
+  takeDown: false,
+} as const satisfies Record<string, boolean>;
 
 // ---------------------------------------------------------------------------
 // The key
@@ -647,6 +678,9 @@ export const PublishCommitResponseSchema = z
  *   the page, so a password would let in nobody new; the answer carries
  *   `passwordCleared: true` when there was one. The list is kept and ignored.
  * - **`link: false`** leaves the list as it was and no password.
+ *
+ * While sharing is switched off, `password: true` answers `501` `sharing_off`
+ * ({@link PUBLISH_SHARING_OFF}). Turning a way off never does.
  */
 export const PublishSetWaysRequestSchema = z
   .object({
@@ -681,6 +715,8 @@ export const PublishSetWaysResponseSchema = z
  * passed on, so a key that may only narrow must not make one. Turning the
  * password off (set-ways `password: false`) needs only `pages:narrow`. Ends
  * only the sessions the old password opened; list and owner sessions stay.
+ * While sharing is switched off it answers `501` `sharing_off`
+ * ({@link PUBLISH_SHARING_OFF}).
  */
 export const PublishNewPasswordRequestSchema = z
   .object({ expect: PublishPageExpectSchema })
@@ -696,7 +732,8 @@ export const PublishNewPasswordResponseSchema = z
  * `pages:share`. A full list answers `publish_limit` with `list_entries` or
  * `list_domains`. A public suffix, a public mail provider and a domain the
  * service keeps for itself are refused (`malformed_request` with
- * `public_suffix`, `public_mail_provider` or `domain_refused`).
+ * `public_suffix`, `public_mail_provider` or `domain_refused`). While sharing
+ * is switched off it answers `501` `sharing_off` ({@link PUBLISH_SHARING_OFF}).
  */
 export const PublishListAddRequestSchema = z
   .object({ add: PublishListEntrySchema, expect: PublishPageExpectSchema })
@@ -719,7 +756,8 @@ export const PublishListAddResponseSchema = z
 
 /**
  * `POST /v1/publish/pages/{pageId}/list/remove`: remove one entry. Every
- * remove needs `pages:narrow`, and ends the sessions that entry opened.
+ * remove needs `pages:narrow`, and ends the sessions that entry opened. Never
+ * answered `sharing_off`: narrowing always works.
  */
 export const PublishListRemoveRequestSchema = z
   .object({ remove: PublishListEntrySchema, expect: PublishPageExpectSchema })
@@ -760,7 +798,8 @@ export const PublishPageResponseSchema = z
 /**
  * `DELETE /v1/publish/pages/{pageId}` with this body: take the page down.
  * Needs `pages:narrow`. Answered `204`; after it the page's link answers
- * `410` and this API answers `not_found`.
+ * `410` and this API answers `not_found`. Never answered `sharing_off`:
+ * taking a page down always works.
  */
 export const PublishTakeDownRequestSchema = z
   .object({ expect: PublishPageExpectSchema })

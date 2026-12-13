@@ -95,3 +95,19 @@ export function refusalText(error: unknown): string {
   if (responseErrorDetails(error) && error instanceof Error && error.message) return error.message;
   return NO_ANSWER;
 }
+
+/** What a share call says when the account's key can't share yet. */
+const SHARING_NOT_LIVE = 'Sharing isn’t available for your DorkOS Publish account yet.';
+
+/**
+ * The sentence for a failed share change: a key that can't share means sharing
+ * isn't live for the account yet; anything else as {@link refusalText}.
+ *
+ * @param error - What the call threw.
+ */
+export function shareRefusalText(error: unknown): string {
+  const body = responseErrorDetails(error)?.body;
+  const reason =
+    body !== null && typeof body === 'object' && 'reason' in body ? String(body.reason) : '';
+  return reason === 'key_lacks_ability' ? SHARING_NOT_LIVE : refusalText(error);
+}

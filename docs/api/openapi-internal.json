@@ -958,71 +958,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/onboarding/welcome": {
-      "post": {
-        "tags": [
-          "Onboarding"
-        ],
-        "summary": "Post DorkBot's first-run welcome into #team, once",
-        "description": "Posts the welcome as DorkBot without starting any agent turn or notification (and never to a chat bridge), keeps its entry id in `onboarding.welcomeEntryId`, and answers with it. A later call answers with the same entry while #team still holds it, and posts nothing.",
-        "responses": {
-          "200": {
-            "description": "The welcome entry",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "roomId": {
-                      "type": "string"
-                    },
-                    "entryId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "roomId",
-                    "entryId"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` or `owner_only`: not the owner",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`already_resolved`: the first run finished or was dismissed without a welcome",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: #team, or DorkBot in it, is not ready yet",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "onboarding.createWelcome",
-        "x-stability": "internal"
-      }
-    },
     "/api/local-browser/profiles/{id}/forget-sign-ins": {
       "post": {
         "tags": [
@@ -21930,334 +21865,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/system/load-gate/waiting": {
-      "get": {
-        "tags": [
-          "System"
-        ],
-        "summary": "Read the heavy jobs waiting for this computer",
-        "description": "Only a person at this computer: an agent, an approval token, a program credential or another site is refused, and so is any other computer or device. There is no MCP tool for it. The heavy shell jobs waiting for the computer to be less busy, first in line first. A job is named by its program only, never its arguments.",
-        "responses": {
-          "200": {
-            "description": "The waiting line",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LoadGateWaitingLine"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (not a person), or `operator_only` (not at this computer)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "system.getLoadGateWaiting",
-        "x-stability": "internal"
-      }
-    },
-    "/api/system/load-gate/jobs/{jobId}/let-through": {
-      "post": {
-        "operationId": "system.letThroughLoadGateJob",
-        "tags": [
-          "System"
-        ],
-        "summary": "Let a waiting heavy job run now",
-        "description": "Only a person at this computer: an agent, an approval token, a program credential or another site is refused, and so is any other computer or device. There is no MCP tool for it. Runs it on its next check, past the load limit. The action is written to the audit trail. Answers the new line.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{16}$",
-              "description": "A waiting job’s id."
-            },
-            "required": true,
-            "description": "A waiting job’s id.",
-            "name": "jobId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Done. The waiting line after it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LoadGateWaitingLine"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a waiting job’s id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (not a person), or `operator_only` (not at this computer)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: the job is not waiting anymore",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the waiting jobs could not be reached",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "internal"
-      }
-    },
-    "/api/system/load-gate/jobs/{jobId}/urgent": {
-      "post": {
-        "operationId": "system.markLoadGateJobUrgent",
-        "tags": [
-          "System"
-        ],
-        "summary": "Mark a waiting heavy job urgent",
-        "description": "Only a person at this computer: an agent, an approval token, a program credential or another site is refused, and so is any other computer or device. There is no MCP tool for it. Moves it ahead of every normal job. The action is written to the audit trail. Answers the new line.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{16}$",
-              "description": "A waiting job’s id."
-            },
-            "required": true,
-            "description": "A waiting job’s id.",
-            "name": "jobId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Done. The waiting line after it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LoadGateWaitingLine"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a waiting job’s id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (not a person), or `operator_only` (not at this computer)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: the job is not waiting anymore",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the waiting jobs could not be reached",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "internal"
-      }
-    },
-    "/api/system/load-gate/jobs/{jobId}/front": {
-      "post": {
-        "operationId": "system.moveLoadGateJobToFront",
-        "tags": [
-          "System"
-        ],
-        "summary": "Move a waiting heavy job to the front",
-        "description": "Only a person at this computer: an agent, an approval token, a program credential or another site is refused, and so is any other computer or device. There is no MCP tool for it. Puts it first, ahead of urgent jobs too. The action is written to the audit trail. Answers the new line.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{16}$",
-              "description": "A waiting job’s id."
-            },
-            "required": true,
-            "description": "A waiting job’s id.",
-            "name": "jobId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Done. The waiting line after it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LoadGateWaitingLine"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a waiting job’s id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (not a person), or `operator_only` (not at this computer)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: the job is not waiting anymore",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the waiting jobs could not be reached",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "internal"
-      }
-    },
-    "/api/system/shell-check/continue": {
-      "post": {
-        "operationId": "system.continueWithoutShellCheck",
-        "tags": [
-          "System"
-        ],
-        "summary": "Go on without the shell check until restart",
-        "description": "Only a person at this computer: an agent, an approval token, a program credential or another site is refused, and so is any other computer or device. There is no MCP tool for it. Agents’ shell commands run at Full without DorkOS’s protected-files check until the next restart. Refused unless the check is down and a restart was already tried. The choice is written to the audit trail.",
-        "responses": {
-          "200": {
-            "description": "Done. The check’s state after it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "down": {
-                      "type": "boolean",
-                      "description": "The check can’t start."
-                    },
-                    "full": {
-                      "type": "boolean",
-                      "description": "Whether the command that found it down ran at Full."
-                    },
-                    "canContinue": {
-                      "type": "boolean",
-                      "description": "A restart was tried and it is still down."
-                    },
-                    "continuing": {
-                      "type": "boolean",
-                      "description": "A person chose to go on without it."
-                    }
-                  },
-                  "required": [
-                    "down",
-                    "full",
-                    "canContinue",
-                    "continuing"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (not a person), or `operator_only` (not at this computer)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: the check is not down, or a restart has not been tried",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "internal"
-      }
-    },
     "/api/agent-instructions": {
       "get": {
         "tags": [
@@ -25169,70 +24776,6 @@
             }
           }
         },
-        "x-stability": "internal"
-      }
-    },
-    "/api/team/{memberId}/rooms": {
-      "get": {
-        "tags": [
-          "Team"
-        ],
-        "summary": "List the rooms one roster member is in",
-        "description": "Where a member can be found, for their profile (spec `profile-unification` §3.2). `memberId` is a ROSTER id, which is why this lives under `/api/team` rather than `/api/rooms`: for a person it is their `authors` row id, and for an agent — a system agent included — it is the mesh manifest ULID, whose author row is found by the generation stamp `minted_for_manifest_id`. An agent’s own author id is deliberately NOT accepted; the roster never hands one out. Archived rooms are left out, and rooms come back newest activity first. Each room carries the three fields a renderer needs to name it — `kind`, `slug` and `name` (the title) — rather than a pre-rendered `#general`: a channel reads as its slug and a direct message as its title, and the client owns that rule in one place. `slug` is null on a DM. A member who is in no rooms answers 200 with an empty list — only an id this install has never heard of is a 404, so a client can tell \"nobody by that name\" from \"nowhere yet\". A newly registered agent has no author row until it is first in a room, and is answered as the empty list rather than as unknown. **People only.** The path takes any member’s id, so an agent that could call it would read the title of every direct message the operator has — the membership scope the rooms domain imposes, walked around by asking about somebody else. An agent presenting `X-DorkOS-Agent` is refused (403 `person_only`), the same way read state is.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "memberId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The member’s rooms, newest activity first",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MemberRoomsResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller is an agent — a profile is read by people (`person_only`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No member on this install carries that id (`not_found`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The membership read failed (`internal_error`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "team.getRooms",
         "x-stability": "internal"
       }
     },
@@ -34792,16 +34335,20 @@
                   "type": "object",
                   "properties": {
                     "down": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "The check can’t start."
                     },
                     "full": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Whether the command that found it down ran at Full."
                     },
                     "canContinue": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "A restart was tried and it is still down."
                     },
                     "continuing": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "A person chose to go on without it."
                     }
                   },
                   "required": [
@@ -34866,6 +34413,901 @@
           },
           "409": {
             "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/system/load-gate/waiting": {
+      "get": {
+        "operationId": "system.load_gate_waiting",
+        "tags": [
+          "System"
+        ],
+        "summary": "Read the heavy jobs waiting for this computer",
+        "description": "The heavy shell jobs waiting for the computer to be less busy, first in line first. A job is named by its program only, never its arguments. Only a person at this computer.",
+        "responses": {
+          "200": {
+            "description": "Read the heavy jobs waiting for this computer result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{16}$"
+                          },
+                          "position": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "ownedHere": {
+                            "type": "boolean"
+                          },
+                          "agentName": {
+                            "type": "string"
+                          },
+                          "chatTitle": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "waitingSinceMs": {
+                            "type": "number"
+                          },
+                          "urgent": {
+                            "type": "boolean"
+                          },
+                          "front": {
+                            "type": "boolean"
+                          },
+                          "letThrough": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "position",
+                          "ownedHere",
+                          "label",
+                          "waitingSinceMs",
+                          "urgent",
+                          "front",
+                          "letThrough"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "jobs"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/system/load-gate/jobs/{jobId}/let-through": {
+      "post": {
+        "operationId": "system.let_load_gate_job_through",
+        "tags": [
+          "System"
+        ],
+        "summary": "Let a waiting heavy job run now",
+        "description": "Runs it on its next check, past the load limit. The action is written to the audit trail. Answers the new line. Only a person at this computer.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "A waiting job’s id."
+            },
+            "required": true,
+            "description": "A waiting job’s id.",
+            "name": "jobId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Let a waiting heavy job run now result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{16}$"
+                          },
+                          "position": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "ownedHere": {
+                            "type": "boolean"
+                          },
+                          "agentName": {
+                            "type": "string"
+                          },
+                          "chatTitle": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "waitingSinceMs": {
+                            "type": "number"
+                          },
+                          "urgent": {
+                            "type": "boolean"
+                          },
+                          "front": {
+                            "type": "boolean"
+                          },
+                          "letThrough": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "position",
+                          "ownedHere",
+                          "label",
+                          "waitingSinceMs",
+                          "urgent",
+                          "front",
+                          "letThrough"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "jobs"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: not a waiting job’s id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the job is not waiting anymore.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the waiting jobs could not be reached.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/system/load-gate/jobs/{jobId}/urgent": {
+      "post": {
+        "operationId": "system.mark_load_gate_job_urgent",
+        "tags": [
+          "System"
+        ],
+        "summary": "Mark a waiting heavy job urgent",
+        "description": "Moves it ahead of every normal job. The action is written to the audit trail. Answers the new line. Only a person at this computer.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "A waiting job’s id."
+            },
+            "required": true,
+            "description": "A waiting job’s id.",
+            "name": "jobId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mark a waiting heavy job urgent result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{16}$"
+                          },
+                          "position": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "ownedHere": {
+                            "type": "boolean"
+                          },
+                          "agentName": {
+                            "type": "string"
+                          },
+                          "chatTitle": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "waitingSinceMs": {
+                            "type": "number"
+                          },
+                          "urgent": {
+                            "type": "boolean"
+                          },
+                          "front": {
+                            "type": "boolean"
+                          },
+                          "letThrough": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "position",
+                          "ownedHere",
+                          "label",
+                          "waitingSinceMs",
+                          "urgent",
+                          "front",
+                          "letThrough"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "jobs"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: not a waiting job’s id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the job is not waiting anymore.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the waiting jobs could not be reached.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/system/load-gate/jobs/{jobId}/front": {
+      "post": {
+        "operationId": "system.move_load_gate_job_to_front",
+        "tags": [
+          "System"
+        ],
+        "summary": "Move a waiting heavy job to the front",
+        "description": "Puts it first, ahead of urgent jobs too. The action is written to the audit trail. Answers the new line. Only a person at this computer.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "A waiting job’s id."
+            },
+            "required": true,
+            "description": "A waiting job’s id.",
+            "name": "jobId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Move a waiting heavy job to the front result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{16}$"
+                          },
+                          "position": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "ownedHere": {
+                            "type": "boolean"
+                          },
+                          "agentName": {
+                            "type": "string"
+                          },
+                          "chatTitle": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "waitingSinceMs": {
+                            "type": "number"
+                          },
+                          "urgent": {
+                            "type": "boolean"
+                          },
+                          "front": {
+                            "type": "boolean"
+                          },
+                          "letThrough": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "position",
+                          "ownedHere",
+                          "label",
+                          "waitingSinceMs",
+                          "urgent",
+                          "front",
+                          "letThrough"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "jobs"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: not a waiting job’s id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the job is not waiting anymore.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the waiting jobs could not be reached.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/system/shell-check/continue": {
+      "post": {
+        "operationId": "system.continue_without_shell_check",
+        "tags": [
+          "System"
+        ],
+        "summary": "Go on without the shell check until restart",
+        "description": "Agents’ shell commands run at Full without DorkOS’s protected-files check until the next restart. Refused unless the check is down and a restart was already tried. The choice is written to the audit trail. Only a person at this computer.",
+        "responses": {
+          "200": {
+            "description": "Go on without the shell check until restart result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "down": {
+                      "type": "boolean",
+                      "description": "The check can’t start."
+                    },
+                    "full": {
+                      "type": "boolean",
+                      "description": "Whether the command that found it down ran at Full."
+                    },
+                    "canContinue": {
+                      "type": "boolean",
+                      "description": "A restart was tried and it is still down."
+                    },
+                    "continuing": {
+                      "type": "boolean",
+                      "description": "A person chose to go on without it."
+                    }
+                  },
+                  "required": [
+                    "down",
+                    "full",
+                    "canContinue",
+                    "continuing"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the check is not down, or a restart has not been tried.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -35809,6 +36251,142 @@
         "x-stability": "internal"
       }
     },
+    "/api/team/{memberId}/rooms": {
+      "get": {
+        "operationId": "team.member_rooms",
+        "tags": [
+          "Team"
+        ],
+        "summary": "List the rooms one roster member is in",
+        "description": "Where a member can be found, for their profile (spec `profile-unification` §3.2). `memberId` is a ROSTER id: for a person their `authors` row id, and for an agent (a system agent included) the mesh manifest ULID. An agent’s own author id is not accepted; the roster never hands one out. Archived rooms are left out, and rooms come back newest activity first, each with its `kind`, `slug` (null on a DM) and `name`. A member who is in no rooms answers an empty list; only an id this install has never heard of is a `404`. A newly registered agent with no author row yet answers the empty list. People only: an agent is refused `person_only`. Changes nothing.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The member’s roster id."
+            },
+            "required": true,
+            "description": "The member’s roster id.",
+            "name": "memberId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the rooms one roster member is in result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRoomsResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: the caller is an agent; a profile is read by people.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no member on this install carries that id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the membership read failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/lan-access": {
       "get": {
         "operationId": "lan-access.status",
@@ -36396,6 +36974,141 @@
           },
           "503": {
             "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/onboarding/welcome": {
+      "post": {
+        "operationId": "onboarding.post_welcome",
+        "tags": [
+          "Onboarding"
+        ],
+        "summary": "Post DorkBot’s first-run welcome",
+        "description": "Posts DorkBot’s welcome into #team as DorkBot, once, without starting any agent turn or notification (and never to a chat bridge), keeps its entry id in `onboarding.welcomeEntryId`, and answers with it. A later call answers with the same entry while #team still holds it, and posts nothing. Only the owner of this DorkOS.",
+        "responses": {
+          "200": {
+            "description": "Post DorkBot’s first-run welcome result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "roomId": {
+                      "type": "string"
+                    },
+                    "entryId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "roomId",
+                    "entryId"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`already_resolved`: the first run finished or was dismissed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: #team, or DorkBot in it, is not ready yet.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -43890,64 +44603,6 @@
           "roomIds"
         ]
       },
-      "LoadGateWaitingLine": {
-        "type": "object",
-        "properties": {
-          "jobs": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "pattern": "^[0-9a-f]{16}$"
-                },
-                "position": {
-                  "type": "integer",
-                  "exclusiveMinimum": 0
-                },
-                "ownedHere": {
-                  "type": "boolean"
-                },
-                "agentName": {
-                  "type": "string"
-                },
-                "chatTitle": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "waitingSinceMs": {
-                  "type": "number"
-                },
-                "urgent": {
-                  "type": "boolean"
-                },
-                "front": {
-                  "type": "boolean"
-                },
-                "letThrough": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "id",
-                "position",
-                "ownedHere",
-                "label",
-                "waitingSinceMs",
-                "urgent",
-                "front",
-                "letThrough"
-              ]
-            }
-          }
-        },
-        "required": [
-          "jobs"
-        ]
-      },
       "DoeCreditsCatalog": {
         "type": "object",
         "properties": {
@@ -45449,53 +46104,6 @@
             "type": "boolean"
           }
         }
-      },
-      "MemberRoomsResponse": {
-        "type": "object",
-        "properties": {
-          "rooms": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MemberRoom"
-            }
-          }
-        },
-        "required": [
-          "rooms"
-        ]
-      },
-      "MemberRoom": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "slug": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "kind": {
-            "$ref": "#/components/schemas/RoomKind"
-          },
-          "memberCount": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "slug",
-          "kind",
-          "memberCount"
-        ]
       },
       "ProfileAvatarResponse": {
         "type": "object",
@@ -47079,6 +47687,53 @@
         },
         "required": [
           "members"
+        ]
+      },
+      "MemberRoomsResponse": {
+        "type": "object",
+        "properties": {
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberRoom"
+            }
+          }
+        },
+        "required": [
+          "rooms"
+        ]
+      },
+      "MemberRoom": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RoomKind"
+          },
+          "memberCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "kind",
+          "memberCount"
         ]
       },
       "LanAccessStatus": {

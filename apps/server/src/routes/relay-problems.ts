@@ -9,17 +9,24 @@ import type { Context } from 'hono';
 import { problem } from '@dorkos/http-kit';
 import type { BindingConflictError } from '../services/relay/binding-store.js';
 
-// The three sentences the setup reads on the mount answer too, kept in one place.
+// The sentences the setup reads on the mount answer too, kept in one place.
 export {
   BINDING_NOT_FOUND,
   BINDINGS_STARTING,
-  CONNECTION_NOT_FOUND,
 } from '../services/relay/setup-reads/relay-setup-words.js';
 
-/** An agent id the agent registry doesn't know. */
+/**
+ * An agent id the agent registry doesn't know.
+ *
+ * @public Awaiting Security's yes/no on deleting this (ask goes Dec 14; tracked in the DOR-4629 follow-ups issue). Remove this tag when they answer.
+ */
 export const UNKNOWN_AGENT = 'That agent isn’t registered here.';
 
-/** A channel needs one chat: a route for every chat can't become one. */
+/**
+ * A channel needs one chat: a route for every chat can't become one.
+ *
+ * @public Awaiting Security's yes/no on deleting this (ask goes Dec 14; tracked in the DOR-4629 follow-ups issue). Remove this tag when they answer.
+ */
 export const BRIDGE_NEEDS_ONE_CHAT = 'Pick one chat before turning this route into a channel.';
 
 /** This server keeps no delivery traces. */
@@ -33,6 +40,7 @@ export const TRACING_OFF = 'Delivery tracing is off here.';
  * @param c - The Hono context.
  * @param err - The store's refusal.
  * @returns The response.
+ * @public Awaiting Security's yes/no on deleting this (ask goes Dec 14; tracked in the DOR-4629 follow-ups issue). Remove this tag when they answer.
  */
 export function chatAlreadyBound(c: Context, err: BindingConflictError): Response {
   return problem(c, 'chat_already_bound', {

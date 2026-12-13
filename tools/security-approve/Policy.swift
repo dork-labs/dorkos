@@ -56,6 +56,9 @@ let gatePathEntries = #"""
 ^packages/shared/src/chat-origin\.ts$
 ^apps/server/src/startup/space-views\.ts$
 ^apps/server/src/services/core/record-producer/
+^apps/server/src/startup/records/record-ports\.ts$
+^apps/server/src/services/conversations/chat-origin/carried-level\.ts$
+^apps/server/src/services/notifications/computer-records/
 ^apps/server/src/services/session/turn-port/computer-turn-port\.ts$
 ^apps/server/src/services/session/turn-port/live-runs\.ts$
 ^scripts/in-session-direct/
@@ -146,7 +149,7 @@ let gatePathEntries = #"""
 ^apps/server/src/startup/steps/team-room-relay-adapters\.ts$
 ^apps/server/src/startup/steps/connector-events-approvals\.ts$
 ^apps/server/src/startup/relay-adapters\.ts$
-^apps/server/src/services/runtimes/(claude-code/(tool-gate/|turn-permission\.ts$|messaging/(interactive-handlers|launch-resolver|permission-mode-guard|turn-context/tasks-tools-context)\.ts$|mcp-tools/(index|session-turn-facts|tool-exposure)\.ts$)|shared/(permission-tool-filter|approval-verdict-block)\.ts$|opencode/messaging/approvals\.ts$|doe/approvals\.ts$)
+^apps/server/src/services/runtimes/(claude-code/(tool-gate/|turn-permission\.ts$|messaging/(interactive-handlers|launch-resolver|permission-mode-guard|turn-context/tasks-tools-context)\.ts$|mcp-tools/(index|session-turn-facts|tool-exposure|helper-calls)\.ts$)|shared/(permission-tool-filter|approval-verdict-block)\.ts$|opencode/messaging/approvals\.ts$|doe/approvals\.ts$)
 ^apps/server/src/services/(spaces|identity|computers|memory|marketplace|marketplace-mcp|terminal|core-extensions|mcp-apps)/
 ^apps/server/src/services/space-computers/
 ^apps/server/src/services/tools-port/

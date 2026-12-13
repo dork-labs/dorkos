@@ -7,8 +7,8 @@
  * and calls is handed to it from here, the composition root, as one
  * {@link InSessionToolReach}: the registry's in-session capabilities and, when
  * the launch says so, the principal-bound connection tools; each call run
- * through the tools port as an in-process caller, with the run its chat's turn
- * is running now (C11-2b), and from there through `invokeCapabilityAsMcpResult`
+ * through the tools port as an in-process caller, with the run its chat's entry
+ * names at the call (C11-2b; an ended run's marker, C11-3), and from there through `invokeCapabilityAsMcpResult`
  * (the registry validates, gates, audits and invokes) under the caller facts
  * the session's calls always carried (`in-session-call.ts`); the in-session
  * hold; and the read-only `dorkos://` resources.
@@ -24,7 +24,7 @@ import type { CapabilityRegistry } from '../../services/core/capabilities/index.
 import { registerDorkOsResources } from '../../services/core/mcp-resources/index.js';
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
 import type { MarketplaceMcpDeps } from '../../services/marketplace-mcp/marketplace-mcp-tools.js';
-import { liveRunOf } from '../../services/session/turn-port/live-runs.js';
+import { chatTurnRunOf, type ChatTurnRun } from '../../services/session/turn-port/live-runs.js';
 import {
   createDorkOsToolServer,
   type InSessionToolLaunch,
@@ -36,12 +36,18 @@ import { inProcessToolsPort } from './agent-tools-port.js';
 import { inSessionCallFacts, inSessionHold } from './in-session-call.js';
 import { directInSessionCall, sealedInSessionTools } from './in-session-tool-set.js';
 
+/**
+ * The caller facts and hold the in-session tools read, for the tests' MCP client.
+ *
+ * @internal Exported for testing.
+ */
 export type { InSessionCallFacts, InSessionCapabilityHold } from './in-session-call.js';
-export {
-  inSessionCapabilityTools,
-  searchHintSourceOf,
-  type InSessionCapabilityOptions,
-} from './in-session-tool-set.js';
+/**
+ * The unsealed tool set and its search hints, for the tests that list and call it.
+ *
+ * @internal Exported for testing.
+ */
+export { inSessionCapabilityTools, searchHintSourceOf } from './in-session-tool-set.js';
 
 /**
  * Who reads the registry through this session: its agent, or for a folder that
@@ -57,15 +63,20 @@ function readerOfHome(identity: HomeResolution): PageCaller {
 const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
 
 /**
- * The run the session's chat is running now in this process, read at the call
- * under every id the chat may be known by (its runtime id first, then the
- * trigger id), with the id it was found under.
+ * The run a call names: the one the session's chat entry names in this process
+ * at the call (its running turn, or the marker of the turn that ended last,
+ * C11-3), read under every id the chat may be known by (its runtime id first,
+ * then the trigger id), with the id it was found under. The one place a call's
+ * run is chosen. A helper's call names this run too, never the run that
+ * registered it: once a newer turn starts, an older run's helpers name a run
+ * that never registered them and are refused for good, even after that newer
+ * turn ends (the strict later-helper rule, settled with Security for C11-3).
  */
-function liveRunOfTurn(turn: InSessionToolTurn): { sessionId: string; runId: string } | undefined {
+function runOfTurn(turn: InSessionToolTurn): ({ sessionId: string } & ChatTurnRun) | undefined {
   for (const sessionId of [turn.session?.sdkSessionId, turn.sessionId]) {
     if (!sessionId) continue;
-    const runId = liveRunOf(sessionId);
-    if (runId !== undefined) return { sessionId, runId };
+    const named = chatTurnRunOf(sessionId);
+    if (named !== undefined) return { sessionId, ...named };
   }
   return undefined;
 }
@@ -121,9 +132,10 @@ export function inSessionToolReach(wiring: InSessionToolWiring): InSessionToolRe
       identityPath !== undefined ? deps.meshCore?.getSubjectByPath(identityPath) : undefined;
     return {
       tools,
-      // Through the tools port when the session's agent is registered and its
-      // chat has a live run in this process, the run read at the call (C11-2b).
-      async call(name, args, signal) {
+      // Through the tools port whenever the session's agent is registered, naming the
+      // run read at the call (C11-2b). A call that finds no run here (a restart, no
+      // turn yet) still goes through the port, which refuses it (C11-3).
+      async call(name, args, signal, live) {
         const chat = turn.session?.sdkSessionId ?? turn.sessionId;
         const agentId = registered?.agentId;
         if (agentId === undefined)
@@ -133,20 +145,28 @@ export function inSessionToolReach(wiring: InSessionToolWiring): InSessionToolRe
             signal,
             sessionId: chat,
           });
-        const live = liveRunOfTurn(turn);
-        if (!live)
-          return directInSessionCall('no-live-run', direct, {
-            name,
-            args,
-            signal,
-            sessionId: chat,
-          });
-        const run = { agentId, sessionId: live.sessionId, runId: live.runId };
+        const named = runOfTurn(turn);
+        // A helper's call names its helper too (C11-3): the run rule then holds it to the
+        // run it names, which must have registered that helper. With no run here (a
+        // restart), the call names neither, and the rule refuses it for that.
+        const run = {
+          agentId,
+          sessionId: named?.sessionId ?? chat ?? '',
+          ...(named ? { runId: named.runId } : {}),
+          ...(named && live?.helperId !== undefined ? { backgroundWorkId: live.helperId } : {}),
+        };
+        // Seen spawning inside the turn running now: a fork no run registered may count as its.
+        const spawnedInRun =
+          run.backgroundWorkId !== undefined &&
+          named !== undefined &&
+          !named.ended &&
+          (live?.helperSpawnedAt ?? -1) >= named.heldAt;
         return inProcessToolsPort(registry).callInProcess(
           run,
           {
             transport: 'in-process',
             ...run,
+            ...(spawnedInRun ? { helperSpawnedInRun: true as const } : {}),
             facts,
             ...(hold ? { hold } : {}),
             // Claude Code is shown every tool its launch lists; a Blocked one is the gate's.

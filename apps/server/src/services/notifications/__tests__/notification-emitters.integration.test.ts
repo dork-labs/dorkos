@@ -11,6 +11,7 @@ import { notifyRunCompleted } from '../emitters/run-completed.js';
 import { watchAskResolution } from '../emitters/ask-resolution.js';
 import { watchRunLifecycle, type StoredLimit } from '../emitters/run-lifecycle.js';
 import { createRunRecord, setQuietTurn, type RunRecord, type TurnRun } from '../../runs/index.js';
+import { createRunTurnLevels } from '../../runs/turn-levels/run-turn-levels.js';
 import { createRunFactsSink } from '../../runs/run-facts-sink.js';
 import { createChatRekey } from '../../conversations/chat-origin/chat-rekey.js';
 import type { TurnMarks } from '../../core/turn-power/turn-marks.js';
@@ -324,7 +325,7 @@ describe('what a run’s ending tells the person', () => {
   const BOOT = '01BOOTLIFECYCLE00000000000';
   let record: RunRecord;
   let limits: Map<string, StoredLimit>;
-  let marks: (chatId: string) => TurnMarks;
+  let marks: (chatId: string) => TurnMarks | undefined;
   let woken: string[];
   let hub: EventWakes;
 
@@ -333,6 +334,10 @@ describe('what a run’s ending tells the person', () => {
       epoch: BOOT,
       ownerHolds: () => true,
       handlers: { placeOf: () => ({ cwd: '/Users/dev/acme' }) },
+      turnLevelAtEnd: ({ sessionId }) => {
+        const ended = marks(sessionId);
+        return ended && { level: { asks: 'person', reach: 'full' } as never, marks: ended };
+      },
     });
     setQuietTurn((chatId) => chatStarted.has(chatId));
     limits = new Map();
@@ -355,7 +360,7 @@ describe('what a run’s ending tells the person', () => {
           cwdOf: () => '/Users/dev/acme',
           limitOf: (chatId) => limits.get(chatId) ?? null,
           lastRunOf: (chatId) => record.store.listForChat(chatId).at(-1),
-          marksOf: (chatId) => marks(chatId),
+          frozenMarksOf: (runId) => createRunTurnLevels(record.store).of(runId)?.marks,
         },
       }),
       () => hub.uninstall(),
@@ -441,12 +446,9 @@ describe('what a run’s ending tells the person', () => {
     expect(rows('session.error')).toEqual([expect.objectContaining({ sessionId: 'sess-new' })]);
   });
 
-  it('a failed run wakes its own agent only when it is positively unmarked (M6, DOR-3036)', async () => {
-    marks = (chatId) => {
-      if (chatId === 'sess-marked') return { outsider: true } as TurnMarks;
-      if (chatId === 'sess-unreadable') throw new Error('marks unreadable');
-      return {};
-    };
+  it('a failed run wakes its agent only when its own frozen marks are none (M6, DOR-3036)', async () => {
+    marks = (chatId) =>
+      chatId === 'sess-marked' ? { outsider: true } : chatId === 'sess-unreadable' ? undefined : {};
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await ended(started('sess-marked'), 'failed');
     await ended(started('sess-unreadable'), 'failed');

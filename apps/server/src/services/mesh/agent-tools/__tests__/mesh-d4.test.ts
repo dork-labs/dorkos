@@ -42,7 +42,8 @@ import {
   resetAgentIdentityService,
 } from '../../../core/agent-identity/agent-identity-service.js';
 import { createMeshToolReach } from '../../../../startup/agent-tool-reach/mesh-tool-reach.js';
-import { MESH_AGENT_TOOL_NAMES, meshAgentToolsDomain } from '../mesh-agent-capabilities.js';
+import { MESH_AGENT_TOOL_NAMES } from '../../../core/tool-names/tool-names.js';
+import { meshAgentToolsDomain } from '../mesh-agent-capabilities.js';
 
 /** The hand table's rows, as they stood before C9b (the hand table, gone since C9b). */
 const HAND_ROWS = {

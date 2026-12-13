@@ -59,7 +59,11 @@ import { packageFacts } from '../services/marketplace/package-facts.js';
 import { resolveWorkspaceRoot } from '../services/workspace/index.js';
 import type { ServerRefs } from './server-refs.js';
 
-/** The agent facts port, over this server's own space side. */
+/**
+ * The agent facts port, over this server's own space side.
+ *
+ * @internal Exported for testing.
+ */
 export const agentFacts: AgentFactsPort = {
   ...agentIdentityFacts,
   ...packageFacts,

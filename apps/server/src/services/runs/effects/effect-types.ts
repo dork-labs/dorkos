@@ -11,7 +11,7 @@ import { TERMINAL_TURN_EFFECT_STATES, type TurnEffectRow } from '@dorkos/db';
 export type EffectKind = TurnEffectRow['kind'];
 
 /** How safe an effect is to run twice (§6.2). */
-export type EffectDelivery = TurnEffectRow['delivery'];
+type EffectDelivery = TurnEffectRow['delivery'];
 
 /** An effect's state (§6.1). */
 export type EffectState = TurnEffectRow['state'];

@@ -2,7 +2,8 @@
 import { lstat, readlink, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { LocalBrowserProfileIdSchema } from '@dorkos/shared/local-browser';
-import { recordAudit } from '../../../record/audit/audit-trail.js';
+import { logger } from '../../../../lib/logger.js';
+import { auditProducer } from '../../../core/record-producer/record-producer.js';
 import { LocalBrowserError } from '../errors.js';
 import { profileHeld } from '../plain-chromium.js';
 import type { LocalBrowserProfileStore } from '../profile-store.js';
@@ -39,13 +40,18 @@ function folderChanged(): LocalBrowserError {
   );
 }
 
+/** Forget's audit rows: the computer's own `tool_use` records (step C13-4). */
+const auditForget = auditProducer('browser-profile-removal', (line, data) =>
+  logger.warn(line, data)
+);
+
 /**
  * Record a tamper finding in the audit trail. The actor is whoever ran Forget, so each
  * summary says what Forget found, never that the actor changed the folder. The target is
  * the profile id alone.
  */
 const auditTamper: ProfileTamperWriter = (finding, profileId) => {
-  recordAudit({
+  auditForget({
     action: `local_browser.profiles.${finding}`,
     operation: 'remove',
     summary:

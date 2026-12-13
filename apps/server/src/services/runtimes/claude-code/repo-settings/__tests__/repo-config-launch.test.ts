@@ -36,11 +36,11 @@ import {
   resolveRepoConfigForLaunch,
   type RepoConfigTurn,
 } from '../launch-repo-config.js';
+import { forgetRepoConfigActivity } from '../repo-config-activity.js';
 import {
-  forgetRepoConfigActivity,
-  setRepoConfigActivity,
-  type RepoConfigActivityEntry,
-} from '../repo-config-activity.js';
+  captureActivityRecords,
+  stopCapturingRecords,
+} from '../../../../session/turn-port/__tests__/record-capture.js';
 import { _internal, askForRepoConfig } from '../repo-config-approval.js';
 import { _internal as cardWait } from '../../../../core/approvals/computer-asks/repo-config-card-ask.js';
 import { isRepoConfigApproved, isRepoConfigRefused } from '../repo-config-consent.js';
@@ -100,7 +100,7 @@ let restoreEnv: () => void;
 let cards: { capabilityId: string; summary: string; detail?: string; inputHash: string }[];
 let denied: { approvalId: string; reason?: string }[];
 let answer: { outcome: 'pending' | 'granted' | 'denied' };
-let activity: RepoConfigActivityEntry[];
+let activity: Parameters<typeof captureActivityRecords>[0];
 let gateway: FolderAllowApprovalGateway & { deny: (id: string, reason?: string) => void };
 
 const turn = (cwd: string, extra: Partial<RepoConfigTurn> = {}): RepoConfigTurn => ({
@@ -162,7 +162,7 @@ beforeEach(async () => {
     },
   };
   wireTestAsks(gateway);
-  setRepoConfigActivity((entry) => activity.push(entry));
+  captureActivityRecords(activity);
 });
 
 afterEach(async () => {
@@ -170,7 +170,7 @@ afterEach(async () => {
   answer.outcome = 'denied';
   await new Promise((resolve) => setTimeout(resolve, 100));
   wireTestAsks(null);
-  setRepoConfigActivity(undefined);
+  stopCapturingRecords();
   vi.restoreAllMocks();
   repo.cleanup();
   restoreEnv();
@@ -190,7 +190,7 @@ describe('settings.local.json', () => {
     expect(cards[0].capabilityId).toBe('runtime.apply_repo_local_settings');
     expect(activity).toEqual([
       expect.objectContaining({
-        state: 'paused',
+        eventType: 'repo_config.paused',
         summary: 'Paused local settings in wt: settings.local.json sets hooks.',
       }),
     ]);
@@ -232,8 +232,8 @@ describe('settings.local.json in every folder the launch reads', () => {
     expect(cards[0].summary).toContain('Local settings paused in "repo".');
     expect(activity).toEqual([
       expect.objectContaining({
-        state: 'paused',
-        cwd: repo.main,
+        eventType: 'repo_config.paused',
+        resourceId: repo.main,
         summary: 'Paused local settings in repo: settings.local.json sets hooks.',
       }),
     ]);
@@ -260,9 +260,9 @@ describe('settings.local.json in every folder the launch reads', () => {
       readLocalSettings(repo.main, '/nonexistent-dork-home')!.digest
     );
     expect((await resolveRepoConfigForLaunch(turn(wt))).dropLocal).toBe(false);
-    expect(activity.map((a) => [a.state, a.cwd])).toEqual([
-      ['paused', repo.main],
-      ['running', repo.main],
+    expect(activity.map((a) => [a.eventType, a.resourceId])).toEqual([
+      ['repo_config.paused', repo.main],
+      ['repo_config.running', repo.main],
     ]);
   });
 
@@ -324,7 +324,7 @@ describe('settings.local.json in every folder the launch reads', () => {
     expect(decision.compared).toBeUndefined();
     await settle();
     expect(cards).toHaveLength(1);
-    expect(activity).toEqual([expect.objectContaining({ state: 'paused', cwd: repo.main })]);
+    expect(activity).toMatchObject([{ eventType: 'repo_config.paused', resourceId: repo.main }]);
   });
 
   it('reads the person’s home folder from the launch, not this process', async () => {
@@ -503,7 +503,7 @@ describe('committed hooks', () => {
     );
     const next = await resolveRepoConfigForLaunch(turn(wt));
     expect(next.pauseHooks).toBe(false);
-    expect(activity.map((a) => a.state)).toEqual(['paused', 'running']);
+    expect(activity.map((a) => a.eventType)).toEqual(['repo_config.paused', 'repo_config.running']);
   });
 
   it('skips the agent home', async () => {
@@ -572,7 +572,7 @@ describe('the card while it is open', () => {
     writeFile(path.join(wt, '.claude/hooks/guard.mjs'), 'process.exit(0);\n\n');
     await vi.waitFor(() => expect(denied.length).toBeGreaterThan(0), { timeout: 5_000 });
     expect(denied[0].reason).toBe('The hook changed again. Review the new version.');
-    expect(activity.map((a) => a.state)).not.toContain('running');
+    expect(activity.map((a) => a.eventType)).not.toContain('repo_config.running');
   });
 
   it('raises the card with its own title and spends the yes under the same capability', async () => {
@@ -997,7 +997,7 @@ describe('a git submodule (DOR-5244)', () => {
       expect((await resolveRepoConfigForLaunch(turn(home, { home }))).dropLocal).toBe(true);
       await settle();
       expect(cards.map((card) => card.capabilityId)).toEqual(['runtime.apply_repo_local_settings']);
-      expect(activity).toEqual([expect.objectContaining({ state: 'paused', cwd: top })]);
+      expect(activity).toMatchObject([{ eventType: 'repo_config.paused', resourceId: top }]);
     }
   );
 

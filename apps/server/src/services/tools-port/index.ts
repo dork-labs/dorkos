@@ -39,22 +39,19 @@ import { boundMessage, outcomeOf } from './outcome.js';
 import { runOfCall, type RunOfCall } from './run-of-call.js';
 import {
   ToolCallNotYours,
+  type BackgroundCallDone,
   type InProcessCaller,
   type RunReads,
   type ToolSource,
   type ToolsPortCaller,
 } from './types.js';
 
-export type { LeftOutTools } from './list.js';
-export { CUT_MARK, MESSAGE_MAX } from './outcome.js';
 export type {
+  BackgroundCalls,
   InProcessCaller,
-  InProcessCallFacts,
   LoopbackCaller,
-  RunReads,
   SourceTool,
   ToolSource,
-  ToolsPortCaller,
 } from './types.js';
 export { ToolCallNotYours } from './types.js';
 
@@ -66,6 +63,11 @@ export interface ToolsPortDeps {
   readonly runs: RunReads;
   /** Hears, once per tool, the tools a list left out. */
   readonly tellLeftOut: (left: LeftOutTools) => void;
+  /**
+   * The space side's clock, epoch ms, which a background call's deadline is
+   * read on (C11-3); the computer's reports cannot move it. Tests pass their own.
+   */
+  readonly now?: () => number;
 }
 
 /** The port as the server holds it: both callers, and the in-process door. */
@@ -103,7 +105,12 @@ type Attempt = { readonly refused: ToolsPortRefusalCode } | { readonly result: C
 function logRefusal(caller: ToolsPortCaller, tool: string, why: string): void {
   let who: Record<string, string> = {};
   if (caller.transport === 'in-process')
-    who = { transport: 'in-process', sessionId: caller.sessionId, runId: caller.runId };
+    who = {
+      transport: 'in-process',
+      sessionId: caller.sessionId,
+      ...(caller.runId !== undefined ? { runId: caller.runId } : {}),
+      ...(caller.backgroundWorkId !== undefined ? { helper: caller.backgroundWorkId } : {}),
+    };
   else if (caller.principal.claims.kind === 'runtime')
     who = { bindingId: caller.principal.claims.bindingId };
   logger.warn('[tools-port] a call was refused', { ...who, tool, why });
@@ -124,6 +131,7 @@ function refusalResult(code: ToolsPortRefusalCode): CallToolResult {
  */
 export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
   const list: ToolLister = createToolLister(deps.source, deps.tellLeftOut);
+  const now = deps.now ?? Date.now;
 
   /** Whether the caller may call a tool by this name: a hidden one reads like a missing one. */
   function visible(caller: ToolsPortCaller, tool: string): boolean {
@@ -147,7 +155,7 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
       if (!visible(caller, tool)) return { refused: 'tool_not_found' };
       const parsed = ToolsPortContextSchema.safeParse(ctx);
       decided = parsed.success
-        ? runOfCall(deps.runs, parsed.data, caller)
+        ? await runOfCall(deps.runs, parsed.data, caller, now())
         : { refused: 'a malformed context' };
     } catch (error) {
       // A read that failed before anything was decided runs nothing.
@@ -161,10 +169,30 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
       logRefusal(caller, tool, decided.refused);
       return { refused: 'not_your_run' };
     }
+    const work = decided.endedRunWork;
+    const helper = work?.backgroundWorkId ?? decided.liveRunHelper;
+    const runId = decided.run.id;
+    /** Record a helper's call as its run's (C11-3): background work, or a live run's helper. */
+    const recorded = (outcome: BackgroundCallDone['outcome']) => {
+      if (helper === undefined || caller.transport !== 'in-process') return;
+      deps.runs.background?.called({
+        runId,
+        backgroundWorkId: helper,
+        agentId: caller.agentId,
+        tool,
+        outcome,
+        ...(work ? { marks: work.frozen.marks } : { live: true as const }),
+      });
+    };
     try {
-      return { result: await deps.source.invoke(tool, input, caller, signal) };
+      const result = await deps.source.invoke(tool, input, caller, signal, work?.frozen);
+      recorded(result.isError === true ? 'failed' : 'ok');
+      return { result };
     } catch (error) {
-      if (!(error instanceof ToolCallNotYours)) throw error;
+      if (!(error instanceof ToolCallNotYours)) {
+        recorded('failed');
+        throw error;
+      }
       logRefusal(caller, tool, error.message);
       return { refused: 'not_your_run' };
     }
@@ -190,7 +218,11 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
   };
 }
 
-/** The port when nothing is wired: no tools, and every call refused. */
+/**
+ * The port when nothing is wired: no tools, and every call refused.
+ *
+ * @internal Exported for testing.
+ */
 export const unwiredToolsPort: ToolsPort<unknown> = {
   list: async () => [],
   call: async () => toolsPortRefusal('tools_unavailable'),

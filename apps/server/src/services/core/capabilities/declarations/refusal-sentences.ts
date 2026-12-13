@@ -26,7 +26,7 @@ import type { CapabilityDefinition, CapabilityHttpErrorStatus } from '../capabil
  * a problem code whose own status is that status, and a sentence that may name
  * fields of the validated input as `{field}`.
  */
-export interface CapabilityRefusalSentence {
+interface CapabilityRefusalSentence {
   /** The problem code sent; its status on the shared list must be the declared status. */
   readonly code: ProblemCode;
   /** The sentence, with `{field}` for each input field it names: "No template is called '{id}'." */
@@ -47,7 +47,11 @@ export interface CapabilityHttpError {
   readonly says?: Readonly<Record<string, CapabilityRefusalSentence>>;
 }
 
-/** The most characters one filled value keeps; a longer one is cut and ends in `…`. */
+/**
+ * The most characters one filled value keeps; a longer one is cut and ends in `…`.
+ *
+ * @internal Exported for testing.
+ */
 export const FILLED_VALUE_MAX_CHARS = 64;
 
 /** A `{field}` placeholder: an input field's name. */
@@ -64,7 +68,7 @@ const TOOL_CODE = /^[A-Z][A-Z0-9_]*$/;
  *
  * @param detail - The declared sentence.
  */
-export function placeholdersOf(detail: string): string[] {
+function placeholdersOf(detail: string): string[] {
   return Array.from(detail.matchAll(PLACEHOLDER), (match) => match[1] as string);
 }
 
@@ -74,6 +78,7 @@ export function placeholdersOf(detail: string): string[] {
  *
  * @param value - The validated input's field.
  * @returns The text, or `undefined` when there is nothing safe to show.
+ * @internal Exported for testing.
  */
 export function filledValue(value: unknown): string | undefined {
   const raw = typeof value === 'number' && Number.isFinite(value) ? String(value) : value;

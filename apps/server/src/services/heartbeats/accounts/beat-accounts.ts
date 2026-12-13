@@ -22,7 +22,7 @@ import type { AccountPreview, SpaceTurnPort } from '../../runs/index.js';
 import { usageLimitNow, storedUsageLimit } from '../../rooms/notices/usage-limit.js';
 
 /** The agent an account is decided for. */
-export interface BeatAccountAgent {
+interface BeatAccountAgent {
   id: string;
   runtime: string;
   projectPath: string;

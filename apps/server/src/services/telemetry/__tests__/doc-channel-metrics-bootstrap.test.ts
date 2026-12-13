@@ -57,9 +57,20 @@ describe('production document metrics bootstrap', () => {
     expect(construction.arguments?.map((node) => node.getText(source))).toEqual(['db']);
     expect(ts.isVariableDeclaration(construction.parent)).toBe(true);
     const name = (construction.parent as ts.VariableDeclaration).name.getText(source);
-    const migrations = calls.filter((node) => node.expression.getText(source) === 'runMigrations');
+    // The boot's data update (`startup/boot-watch/migration-phase.ts`) migrates `db`,
+    // and is awaited before anything after it runs.
+    const migrations = calls.filter(
+      (node) => node.expression.getText(source) === 'updateDataOnBoot'
+    );
     expect(migrations).toHaveLength(1);
-    expect(migrations[0]!.arguments.map((node) => node.getText(source))).toEqual(['db']);
+    expect(ts.isAwaitExpression(migrations[0]!.parent)).toBe(true);
+    const [input] = migrations[0]!.arguments;
+    expect(input && ts.isObjectLiteralExpression(input)).toBe(true);
+    expect(
+      (input as ts.ObjectLiteralExpression).properties
+        .filter(ts.isShorthandPropertyAssignment)
+        .map((node) => node.name.getText(source))
+    ).toContain('db');
     expect(migrations[0]!.pos).toBeLessThan(construction.pos);
     const http = handedOver('docChannel');
     const metrics = http.properties

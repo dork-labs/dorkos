@@ -10,7 +10,8 @@ import type { AgentIdentity } from '../../../core/agent-identity/index.js';
 import type { CapabilityRegistry } from '../../../core/capabilities/index.js';
 import type { ServerPrincipalProof } from '../../../core/connections-lease/index.js';
 import type { TurnRun } from '../../../runs/run-types.js';
-import { createToolsPort, type RunReads } from '../../../tools-port/index.js';
+import { createToolsPort } from '../../../tools-port/index.js';
+import type { RunReads } from '../../../tools-port/types.js';
 import {
   registryToolShapes,
   registryToolSource,
@@ -28,6 +29,7 @@ export function liveRunReads(principal: ServerPrincipalProof): RunReads {
     agentId: claims.agentId,
     status: 'running',
     endingDetail: {},
+    seat: null,
   } as unknown as TurnRun;
   return {
     runOfBinding: (bindingId) => (bindingId === claims.bindingId ? run : undefined),

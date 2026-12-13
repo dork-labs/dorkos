@@ -80,6 +80,7 @@ function noteKeyLost(
  *
  * @param dorkHome - The data folder.
  * @param facts - The experiment and owner readers; the live ones by default.
+ * @internal Exported for testing.
  */
 export function composeMacHome(
   dorkHome: string,
@@ -121,6 +122,7 @@ let stopWatching: (() => void) | null = null;
  *
  * @param onChange - Subscribe to config writes; the live config by default.
  * @param isOn - Whether the experiment is on now; the live config by default.
+ * @internal Exported for testing.
  */
 export function watchRemoteComputersSwitch(
   onChange: typeof configManager.onChange = (listener) => configManager.onChange(listener),

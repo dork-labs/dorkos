@@ -20,7 +20,10 @@ import { matchNetworkRefusedRoute } from '../sessions/network-level.js';
 const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   // Security's PS5 ruling (item 3): a take-down only takes a page off the web, so a device the
   // owner let run agents keeps it; publishing a page, and the key, happen on the computer.
-  'Published pages: taking a page down, which lets nobody new in': ['DELETE /api/pages/:pageId'],
+  'Published pages: taking a page down or stopping sharing it, which lets nobody new in': [
+    'DELETE /api/pages/:pageId',
+    'POST /api/pages/:pageId/unshare',
+  ],
   'Chat: sending, steering and answering inside a chat, at the chat’s own level': [
     'POST /api/direct-chats',
     'POST /api/sessions/:id/opened',
@@ -327,11 +330,11 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'POST /api/browser-viewers/:viewerId/paste',
     'POST /api/browser-viewers/:viewerId/files',
     'DELETE /api/browser-viewers/:viewerId',
+    // A person's switches at this computer, behind the `this-computer` bar (DOR-4209, DOR-4978).
     'POST /api/system/shell-check/continue',
-    // The load gate's waiting line: let one job through, or move it up (DOR-4209).
-    'POST /api/system/load-gate/jobs/:id/let-through',
-    'POST /api/system/load-gate/jobs/:id/urgent',
-    'POST /api/system/load-gate/jobs/:id/front',
+    'POST /api/system/load-gate/jobs/:jobId/let-through',
+    'POST /api/system/load-gate/jobs/:jobId/urgent',
+    'POST /api/system/load-gate/jobs/:jobId/front',
     'POST /api/desktop/sign-in',
     'POST /api/person-session',
     'POST /api/onboarding/first-run',

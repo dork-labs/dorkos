@@ -257,6 +257,8 @@ class MockBrowserWindowImpl {
   show = vi.fn<() => void>();
   close = vi.fn<() => void>();
   isDestroyed = vi.fn((): boolean => false);
+  /** Closes without a `close` event, as the real one does. */
+  destroy = vi.fn(() => this.isDestroyed.mockReturnValue(true));
   isVisible = vi.fn((): boolean => true);
   restore = vi.fn(() => {
     this.minimized = false;

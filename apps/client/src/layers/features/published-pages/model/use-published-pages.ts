@@ -7,12 +7,12 @@
  */
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { PageRow, PageUpdateOutput } from '@dorkos/shared/publishing-schemas';
+import type { PageRow, PageShareOutput, PageUpdateOutput } from '@dorkos/shared/publishing-schemas';
 import { useTransport } from '@/layers/shared/model';
-import { refusalText } from '../lib/page-copy';
+import { refusalText, shareRefusalText } from '../lib/page-copy';
 
 /** TanStack Query key for the person's published pages. */
-export const publishedPagesKey = ['published-pages'] as const;
+const publishedPagesKey = ['published-pages'] as const;
 
 /** The biggest page the server answers, so a list is one call for nearly everyone. */
 const PAGE = 200;
@@ -43,8 +43,16 @@ export function usePublishedPages() {
   });
 }
 
-/** A change to one page: its run, whether it is running, and why it failed. */
-function usePageChange<T>(change: (page: PageRow) => Promise<T>) {
+/**
+ * A change to one page: its run, whether it is running, and why it failed.
+ *
+ * @param change - The call.
+ * @param describe - The sentence for a refusal.
+ */
+function usePageChange<T>(
+  change: (page: PageRow) => Promise<T>,
+  describe: (error: unknown) => string = refusalText
+) {
   const queryClient = useQueryClient();
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,17 +64,17 @@ function usePageChange<T>(change: (page: PageRow) => Promise<T>) {
       try {
         return await change(page);
       } catch (err) {
-        setError(refusalText(err));
+        setError(describe(err));
         return null;
       } finally {
         setIsPending(false);
         await queryClient.invalidateQueries({ queryKey: publishedPagesKey });
       }
     },
-    [change, queryClient]
+    [change, describe, queryClient]
   );
 
-  return { run, isPending, error };
+  return { run, isPending, error, reset: () => setError(null) };
 }
 
 /**
@@ -108,4 +116,27 @@ export function useTakeDownPage() {
     [transport]
   );
   return usePageChange(change);
+}
+
+/** Which password change: turn it on, make a new one, or stop sharing. */
+export type ShareChange = 'share' | 'new-password' | 'unshare';
+
+/**
+ * Share a page by password, give it a new one, or stop sharing it. A new
+ * password comes back in the answer, once; nothing keeps it.
+ *
+ * @param kind - Which change.
+ */
+export function usePageShare(kind: ShareChange) {
+  const transport = useTransport();
+  const change = useCallback(
+    (page: PageRow): Promise<PageShareOutput> =>
+      kind === 'share'
+        ? transport.sharePagePassword(page.pageId)
+        : kind === 'new-password'
+          ? transport.newPagePassword(page.pageId)
+          : transport.unsharePage(page.pageId),
+    [transport, kind]
+  );
+  return usePageChange(change, shareRefusalText);
 }
