@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(runtimes): harden held turns against changing code that runs without a click (DOR-5023)'
+  - "fix(runtimes): keep the git reader's own helpers private (DOR-5023)"
 ---
 
 ### Security

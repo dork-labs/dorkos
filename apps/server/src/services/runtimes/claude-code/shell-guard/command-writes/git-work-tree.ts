@@ -65,7 +65,7 @@ const PROGRAM_VARIABLES =
   /^(GIT_PAGER|PAGER|GIT_EXTERNAL_DIFF|GIT_EDITOR|EDITOR|GIT_SSH_COMMAND|GIT_SSH|GIT_CONFIG_PARAMETERS|GIT_CONFIG_VALUE_\w+)=(.*)$/s;
 
 /** What a held turn's git command may write, as {@link heldGitWords} reads it. */
-export interface HeldGitWords {
+interface HeldGitWords {
   /** The work tree and git folder it writes, unless it only reads. */
   trees: string[];
   /** Program text git may run (config values, pager and editor variables), read as a one-liner. */
@@ -82,7 +82,7 @@ export interface HeldGitWords {
  * @param before - The words before `git`: the command's variable assignments, among others.
  * @param args - The words after `git`.
  */
-export function heldGitWords(before: readonly string[], args: readonly string[]): HeldGitWords {
+function heldGitWords(before: readonly string[], args: readonly string[]): HeldGitWords {
   let from = '.';
   let workTree: string | undefined;
   let gitDir: string | undefined;
