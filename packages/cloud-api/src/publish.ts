@@ -47,6 +47,8 @@ export * from './publish-files.js';
  *
  * A call outside a key's abilities answers `403` `scope_required`, whose
  * `missingAbility` names the one ability it lacked and nothing about the page.
+ * When that ability is `pages:share`, its title is
+ * {@link PUBLISH_NEEDS_SHARE_MESSAGE}.
  *
  * **Publishing is by content address, in three steps.** The caller sends the
  * file list ({@link PublishUploadRequestSchema}) and is told which blobs the
@@ -345,7 +347,7 @@ export const PublishLimitKindSchema = z
  * | `malformed_identifier` | 400 | |
  * | `unauthenticated` | 401 | (no key was sent) |
  * | `invalid_token` | 401 | (a key that does not work, whatever the cause) |
- * | `scope_required` | 403 | `missingAbility` |
+ * | `scope_required` | 403 | `missingAbility` (titled {@link PUBLISH_NEEDS_SHARE_MESSAGE} when it is `pages:share`) |
  * | `plan_required` | 403 | (a write, once the account's plan has lapsed) |
  * | `not_found` | 404 | (one body for missing and not yours) |
  * | `page_changed` | 412 | |
@@ -393,6 +395,20 @@ export const PublishProblemFieldsSchema = z
       .describe('On publish_limit: the stated value of that limit.'),
   })
   .describe('The fields a Publish refusal adds to the shared error envelope.');
+
+/**
+ * The words a key without `pages:share` is told when it asks for a share
+ * call: the `title` of the API's `403` `scope_required` whose
+ * `missingAbility` is `pages:share`, and the `message` of the Publish MCP
+ * server's `widening_needs_approval`. The service sends exactly these words,
+ * the same for every page.
+ *
+ * Such a key can still turn a page's password off (that needs only
+ * `pages:narrow`), but cannot make a new one: a new password is a secret that
+ * can be passed on, so it needs share.
+ */
+export const PUBLISH_NEEDS_SHARE_MESSAGE =
+  "This agent can't share pages. Give it a new agent key from your DorkOS account, or share the page there yourself." as const;
 
 /**
  * The refusal a share call answers while sharing pages is switched off: `501`

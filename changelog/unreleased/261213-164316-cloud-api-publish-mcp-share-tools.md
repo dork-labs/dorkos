@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(cloud-api): Publish MCP share tools; a key's abilities are the whole rule"
+  - 'fix(cloud-api): one refusal for a key without share, word for word, over MCP and the API'
 ---
 
 ### Added

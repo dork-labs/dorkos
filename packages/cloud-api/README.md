@@ -708,9 +708,9 @@ before any tool runs.
   password, add or remove a list entry, take a page down.
 - **The key's abilities are the rule.** A key that holds `pages:share` may share through MCP as
   through the API. A key without it, asking a share tool or committing new content to a shared
-  page, gets `widening_needs_approval` with `PUBLISH_MCP_NEEDS_SHARE_MESSAGE`, and nothing
-  changes. From `publish_new_password` the words add that the key can still turn the password
-  off.
+  page, gets `widening_needs_approval` with `PUBLISH_NEEDS_SHARE_MESSAGE` (the same words the
+  API's `scope_required` for `pages:share` carries as its title), and nothing changes. Such a key
+  can still turn a password off, but not make a new one.
 - **Files never ride in a tool call.** `publish_start_upload` answers an upload address for each
   missing blob (`PublishUploadAddressSchema`). `PUT` the bytes there with no `Authorization`
   header: the address is the permission. It is single use and ends with its upload. A wrong

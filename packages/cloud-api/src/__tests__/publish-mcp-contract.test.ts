@@ -260,32 +260,30 @@ describe('tool errors', () => {
     expect(api.PublishMcpToolErrorSchema.parse(widening)).toEqual(widening);
   });
 
-  it('tells a key without share, in fixed words, where to share instead', () => {
-    expect(api.PUBLISH_MCP_NEEDS_SHARE_MESSAGE).toBe(
+  it('tells a key without share the designer`s words, exactly, over MCP and the API alike', () => {
+    expect(api.PUBLISH_NEEDS_SHARE_MESSAGE).toBe(
       "This agent can't share pages. Give it a new agent key from your DorkOS account, or share the page there yourself."
     );
     expect(fixture('mcp-tool-error-widening.json')).toEqual({
       code: 'widening_needs_approval',
-      message: api.PUBLISH_MCP_NEEDS_SHARE_MESSAGE,
+      message: api.PUBLISH_NEEDS_SHARE_MESSAGE,
+    });
+    const problem = JSON.parse(
+      readFileSync(path.join(fixturesRoot, '..', 'problem', 'publish-scope-required.json'), 'utf8')
+    ) as Record<string, unknown>;
+    expect(problem).toMatchObject({
+      code: 'scope_required',
+      missingAbility: 'pages:share',
+      title: api.PUBLISH_NEEDS_SHARE_MESSAGE,
     });
   });
 
-  it('tells a key without share that it can turn a password off, but not make a new one', () => {
-    expect(api.PUBLISH_MCP_NEEDS_SHARE_NEW_PASSWORD_MESSAGE).toBe(
-      "This agent can't share pages. Give it a new agent key from your DorkOS account, or share the page there yourself. This agent can still turn the password off, but not make a new one."
-    );
-  });
-
-  it('keeps the refusal words plain: one line, no link, no host', () => {
-    for (const message of [
-      api.PUBLISH_MCP_NEEDS_SHARE_MESSAGE,
-      api.PUBLISH_MCP_NEEDS_SHARE_NEW_PASSWORD_MESSAGE,
-    ]) {
-      expect(message).not.toMatch(/https?:|\n|\.(ai|com|app|page)\b/);
-      expect(
-        api.PublishMcpToolErrorSchema.parse({ code: 'widening_needs_approval', message })
-      ).toEqual({ code: 'widening_needs_approval', message });
-    }
+  it('keeps the refusal words plain: one sentence pair, no link, no host, no password note', () => {
+    const message = api.PUBLISH_NEEDS_SHARE_MESSAGE;
+    expect(message).not.toMatch(/https?:|\n|\.(ai|com|app|page)\b|password/);
+    expect(
+      api.PublishMcpToolErrorSchema.parse({ code: 'widening_needs_approval', message })
+    ).toEqual({ code: 'widening_needs_approval', message });
   });
 
   it('knows the Publish refusals and widening, but never the sign-in answers', () => {

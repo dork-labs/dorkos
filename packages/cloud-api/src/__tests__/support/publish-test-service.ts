@@ -55,7 +55,9 @@ export function createPublishTestService(options: PublishTestServiceOptions) {
 
   function need(key: TestPublishKey, ability: api.PublishAbility) {
     if (!key.abilities.includes(ability)) {
-      throw new Refusal(403, 'scope_required', 'This key may not do that.', {
+      const title =
+        ability === 'pages:share' ? api.PUBLISH_NEEDS_SHARE_MESSAGE : 'This key may not do that.';
+      throw new Refusal(403, 'scope_required', title, {
         missingAbility: ability,
       });
     }
