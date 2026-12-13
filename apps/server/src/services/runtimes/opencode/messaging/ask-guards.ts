@@ -20,43 +20,10 @@ import type { ProtectedPathRoots } from '../../../core/protected-paths/protected
 import { checkShellCommand } from '../../shared/policy/package-hooks.js';
 import { checkShellProtectedWrites } from '../../shared/policy/shell-protected-writes.js';
 import { heldRefusalReason, recordRuntimeRefusal } from '../../claude-code/audit-tool-hooks.js';
-import { isInsideAnyFolder } from '../../claude-code/folder-settings/agent-extensions-deny.js';
-import {
-  devLinkReadOnlyMessage,
-  heldShellFolders,
-  type FolderHold,
-  type HeldFolders,
-} from '../../claude-code/folder-settings/dev-link-deny.js';
-import { ownExtensionsReadOnlyMessage } from '../../claude-code/folder-settings/agent-extensions-deny.js';
-import { SHELL_WRITE_DENY_REASON } from '../../claude-code/shell-guard/shell-path-guard.js';
+import type { FolderHold, HeldFolders } from '../../claude-code/folder-settings/dev-link-deny.js';
+import { heldWriteRefusal } from '../../shared/policy/held-folders.js';
 import { askedPaths } from './protected-files.js';
 import type { ApprovalGateDeps, ApprovalRouting } from './approvals.js';
-
-/**
- * The folders this turn may not write because it is held, or `undefined` when it isn't. Read at
- * each ask, so a mark that lands mid-turn, or a link made since, counts from the next one.
- *
- * The agent homes come from the turn's protected roots, taken when the turn starts: its own is
- * the one of its folders that is a registered home, and every registered home is another's. An
- * agent registered mid-turn counts from the next turn, as the file rules' launch snapshot does.
- *
- * @param turn - The turn's routing: its session and ceiling.
- * @param roots - The turn's protected roots: its folders, every agent home, DorkOS's data folder.
- */
-export function turnHeldFolders(
-  turn: Pick<ApprovalRouting, 'sessionId' | 'permissionCeiling'>,
-  roots: ProtectedPathRoots
-): Promise<HeldFolders | undefined> {
-  return heldShellFolders({
-    session: turn.permissionCeiling ? { turnPermissionCeiling: turn.permissionCeiling } : {},
-    sessionId: turn.sessionId,
-    agentHome: roots.agentFolders.find((folder) => roots.agentHomes.includes(folder)),
-    registry: {
-      listWithPaths: () => roots.agentHomes.map((projectPath) => ({ projectPath })) as never,
-    },
-    dorkHome: roots.data,
-  });
-}
 
 /**
  * The refusal for a held turn's `edit` ask into a held-only folder, or `undefined` when it names
@@ -79,12 +46,7 @@ export function heldEditRefusal(
     paths = null;
   }
   // A malformed edit ask is the protected-files check's to refuse; it names nothing here.
-  const base = turn.directory || turn.cwd;
-  const files = (paths ?? []).map((file) => path.resolve(base, file));
-  const inside = (names: readonly string[]) => files.some((file) => isInsideAnyFolder(file, names));
-  if (inside(folders.devLinks)) return devLinkReadOnlyMessage();
-  if (inside(folders.ownMiniApps)) return ownExtensionsReadOnlyMessage();
-  return inside(folders.otherMiniApps) ? SHELL_WRITE_DENY_REASON : undefined;
+  return heldWriteRefusal(paths ?? [], turn.directory || turn.cwd, folders);
 }
 
 /**
