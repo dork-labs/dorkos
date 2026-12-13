@@ -40,10 +40,11 @@ export * from './publish-files.js';
  * - `pages:narrow`: turning a way in off, removing a list entry, taking a page
  *   down.
  *
- * A key's abilities are the whole rule, whoever made it and however it is
- * reached: any key may hold all four, including one a person makes for an
- * agent, and the same key may do the same things through the API and through
- * the MCP server (`publish-mcp.ts`).
+ * A key's abilities are the whole rule, however it is reached: the same key
+ * may do the same things through the API and through the MCP server
+ * (`publish-mcp.ts`). Keys of the kinds allowed to share may hold all four
+ * abilities, including a key a person makes for an agent; a key the service
+ * makes for its own operators never holds `pages:share`.
  *
  * A call outside a key's abilities answers `403` `scope_required`, whose
  * `missingAbility` names the one ability it lacked and nothing about the page.

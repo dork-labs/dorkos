@@ -42,6 +42,8 @@ A key that can't share gets `widening_needs_approval` for anything that would le
 | `publish_remove_from_list` | Removes one address or domain from a page's list.                                |
 | `publish_take_down`        | Takes a page down. Its link stops working for everyone.                          |
 
+Opening a page by its link alone isn't switched on yet: until it is, turning the link on answers `link_not_available` and changes nothing.
+
 An argument a tool doesn't take is refused, not ignored. Inside a file, `expect` or a list entry, an unknown field is dropped. Your client's tool list has each tool's full input.
 
 ## Publishing a page, step by step

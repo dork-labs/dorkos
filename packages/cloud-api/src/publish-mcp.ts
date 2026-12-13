@@ -248,7 +248,9 @@ export const PublishMcpTurnOffWayInputSchema = z
  * `way: 'password'` answers the new password, once; it is refused while the
  * password is on (`password_on`; `publish_new_password` makes a new one) and
  * while the link is on (`link_on`). `way: 'link'` clears the password and
- * says so with `passwordCleared`.
+ * says so with `passwordCleared`. It is in the contract, but while the hosted
+ * service has not switched link sharing on, it answers `malformed_request`
+ * with `link_not_available` and changes nothing.
  */
 export const PublishMcpTurnOnWayInputSchema = z
   .object({
