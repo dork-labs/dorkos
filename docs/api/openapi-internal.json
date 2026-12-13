@@ -45335,6 +45335,16 @@
                   "type": "string"
                 },
                 "maxItems": 20
+              },
+              "wakes": {
+                "type": "boolean"
+              },
+              "watchTools": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 64
               }
             },
             "required": [
@@ -46259,6 +46269,16 @@
                             "type": "string"
                           },
                           "maxItems": 20
+                        },
+                        "wakes": {
+                          "type": "boolean"
+                        },
+                        "watchTools": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "maxItems": 64
                         }
                       },
                       "required": [
@@ -46311,6 +46331,12 @@
                 }
               },
               "agents": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "wakes": {
                 "type": "array",
                 "items": {
                   "type": "string"
@@ -46397,6 +46423,16 @@
           },
           "agents": {
             "type": "boolean"
+          },
+          "wakes": {
+            "type": "boolean"
+          },
+          "watchTools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64
           },
           "hasPage": {
             "type": "boolean"
@@ -46640,6 +46676,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "wakes": {
+            "type": "boolean"
+          },
+          "watchTools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64
           }
         },
         "default": null,
@@ -48633,6 +48679,16 @@
                         "type": "string"
                       },
                       "maxItems": 20
+                    },
+                    "wakes": {
+                      "type": "boolean"
+                    },
+                    "watchTools": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 64
                     }
                   },
                   "required": [

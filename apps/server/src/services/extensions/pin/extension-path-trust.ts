@@ -81,11 +81,14 @@ export function grantsDigestOf(manifest: ExtensionManifest): string {
     // an operation is a change of reach, so it waits for a person too. Only
     // present when declared, so every digest stored before it stays the same.
     ...(caps?.connections ? { connections: caps.connections } : {}),
+    // Waking chats (one-wake §7.3): only when declared, for the same reason.
+    ...(caps?.allow?.wakes === true ? { wakes: true } : {}),
     // What its screens reach (DOR-3293, Security): each only when declared,
     // for the same reason.
     ...screenGrants(manifest),
+    // A tool that registers watches says so; every other entry is as it was.
     tools: (manifest.tools ?? [])
-      .map((tool) => [tool.name, tool.tier])
+      .map((tool) => [tool.name, tool.tier, ...(tool.registersWatches === true ? [true] : [])])
       .sort(([a], [b]) => String(a).localeCompare(String(b))),
   };
   return `sha256:${createHash('sha256').update(JSON.stringify(grants)).digest('hex')}`;
