@@ -362,46 +362,49 @@ export const PUBLISH_MCP_TOOLS = {
     input: PublishMcpCommitUploadInputSchema,
     output: PublishCommitResponseSchema,
     description:
-      'Finish an upload once every file is sent. Showing new content on a shared page needs a key that may share.',
+      'Finish an upload once every file is sent. Showing new content on a shared page needs a key that may share. Also refused while sharing is switched off, if it would change what a shared page shows.',
   },
   publish_turn_on_way: {
     ability: 'pages:share',
     input: PublishMcpTurnOnWayInputSchema,
     output: PublishSetWaysResponseSchema,
     description:
-      'Turn the password or the link on for a page. A new password is shown once; the link clears the password.',
+      'Turn the password or the link on for a page. A new password is shown once; the link clears the password. Refused while sharing is switched off (`sharing_off`).',
   },
   publish_new_password: {
     ability: 'pages:share',
     input: PublishMcpNewPasswordInputSchema,
     output: PublishNewPasswordResponseSchema,
     description:
-      'Make a new password for a page, shown once. Only people who opened it with the old one are signed out.',
+      'Make a new password for a page, shown once. Only people who opened it with the old one are signed out. Refused while sharing is switched off (`sharing_off`).',
   },
   publish_add_to_list: {
     ability: 'pages:share',
     input: PublishMcpAddToListInputSchema,
     output: PublishListAddResponseSchema,
-    description: 'Add one email address or domain to the list of people who may open a page.',
+    description:
+      'Add one email address or domain to the list of people who may open a page. Refused while sharing is switched off (`sharing_off`).',
   },
   publish_turn_off_way: {
     ability: 'pages:narrow',
     input: PublishMcpTurnOffWayInputSchema,
     output: PublishPageResponseSchema,
     description:
-      'Turn the password or the link off for a page, so fewer people can open it. A way already off stays off.',
+      'Turn the password or the link off for a page, so fewer people can open it. A way already off stays off. Always works, even while sharing is switched off.',
   },
   publish_remove_from_list: {
     ability: 'pages:narrow',
     input: PublishMcpRemoveFromListInputSchema,
     output: PublishListRemoveResponseSchema,
-    description: 'Remove one address or domain from a page`s list, and end the sessions it opened.',
+    description:
+      'Remove one address or domain from a page`s list, and end the sessions it opened. Always works, even while sharing is switched off.',
   },
   publish_take_down: {
     ability: 'pages:narrow',
     input: PublishMcpTakeDownInputSchema,
     output: PublishMcpTakeDownResultSchema,
-    description: 'Take a page down. Its link stops opening it, for everyone.',
+    description:
+      'Take a page down. Its link stops opening it, for everyone. Always works, even while sharing is switched off.',
   },
 } as const satisfies Record<PublishMcpToolName, PublishMcpTool>;
 
