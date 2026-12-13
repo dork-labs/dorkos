@@ -597,6 +597,10 @@
       "types": "./src/wire/turns.ts",
       "default": "./dist/wire/turns.js"
     },
+    "./wire/tools": {
+      "types": "./src/wire/tools.ts",
+      "default": "./dist/wire/tools.js"
+    },
     "./session-relay-link": {
       "types": "./src/session-relay-link.ts",
       "default": "./dist/session-relay-link.js"

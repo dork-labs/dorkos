@@ -62,6 +62,21 @@ import { AGENTS_SYNC_FEATURES, AGENTS_SYNC_LAUNCH_FEATURE } from '@dorkos/shared
 import { forwardingRuntimes } from './forwarding-runtime/index.js';
 import type { HomeCallServer } from './agent-computer-hello.js';
 import { serveAsk, serveReport } from './records-receiver/index.js';
+import { serveTools } from './tools-receiver/index.js';
+
+/**
+ * The tools features the home serves (W12, `tools-receiver/`): the two calls, the run they
+ * name, how each tool is listed, pictures in an answer, and the computer's marks and turn facts.
+ */
+const WIRE_TOOLS_FEATURES = [
+  'tools.list',
+  'tools.call',
+  'tools.call.run',
+  'tools.list.exposure',
+  'tools.call.images',
+  'tools.call.marks',
+  'tools.call.facts',
+] as const;
 
 /** A relay secret as computers present it: 32 random bytes, base64url. */
 const SECRET_PATTERN = /^Bearer ([A-Za-z0-9_-]{43})$/;
@@ -186,10 +201,14 @@ export const HOME_CALLS: HomeCallServer = {
     'records.put',
     'run.fact',
     'asks.raise',
+    ...WIRE_TOOLS_FEATURES,
   ],
-  serve: async (call, _signal, caller) => {
+  serve: async (call, signal, caller) => {
     if (call.op === 'records.put' || call.op === 'run.fact') return serveReport(call, caller);
     if (call.op === 'asks.raise') return serveAsk(call, caller);
+    if (call.op === 'tools.list' || call.op === 'tools.call') {
+      return serveTools(call, signal, caller);
+    }
     throw new Error('No such call is served yet');
   },
 };

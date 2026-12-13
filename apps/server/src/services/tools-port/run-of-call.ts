@@ -95,6 +95,8 @@ export async function runOfCall(
   now: number
 ): Promise<RunOfCall> {
   if (caller.transport === 'in-process') return runOfInProcessCall(reads, ctx, caller, now);
+  // A call from an agent computer is decided by its own rule (`run-of-wire-call.ts`, W12).
+  if (caller.transport === 'wire') return { refused: 'a wire call decided by the wrong rule' };
   const claims = caller.principal.claims;
   if (claims.kind !== 'runtime') return { refused: 'not a runtime caller' };
   if (ctx.agentId !== claims.agentId || ctx.sessionId !== claims.canonicalSessionId) {
@@ -178,12 +180,20 @@ function liveRunRefusal(live: RunRuleView): string | undefined {
 
 /**
  * The run rule for a helper's call (C11-3): the run it names, by its registered
- * item, live or ended inside every condition of §5.1.
+ * item, live or ended inside every condition of §5.1. Shared with the wire's
+ * rule (`run-of-wire-call.ts`, W12), whose caller never claims a helper it saw
+ * spawn.
+ *
+ * @param reads - The run record's reads.
+ * @param background - The background reads.
+ * @param caller - The calling agent and chat, and whether the helper was seen spawning in the run.
+ * @param named - The run and the item the call names.
+ * @param now - The port's clock, epoch ms.
  */
-async function runOfBackgroundCall(
+export async function runOfBackgroundCall(
   reads: RunReads,
   background: BackgroundCalls,
-  caller: InProcessCaller,
+  caller: Pick<InProcessCaller, 'agentId' | 'sessionId' | 'helperSpawnedInRun'>,
   named: { readonly runId: string; readonly backgroundWorkId: string },
   now: number
 ): Promise<RunOfCall> {

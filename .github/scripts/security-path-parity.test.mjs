@@ -276,6 +276,12 @@ const additions = [
     'apps/server/src/services/runs/wire-receipts/wire-receiver.ts',
     'apps/server/src/services/run/wire-receipts/wire-receiver.ts',
   ],
+  // DOR-5291 (W12): the home's server for an agent computer's DorkOS tool calls, which reads
+  // whether the owner linked the computer and mints the proof the gate decides on.
+  [
+    'apps/server/src/startup/wire-tools/wire-tools-server.ts',
+    'apps/server/src/startup/wire-tool/wire-tools-server.ts',
+  ],
   // DOR-5152 (C13-2): the re-key writer that decides from the space's data whether a re-key's
   // destination is free, the computer's re-key that keeps its own checks, the shared
   // started-by and touch shapes, and the boot step that hands the writer its reads.
