@@ -8,13 +8,13 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { publishExpectOf } from '@dork-labs/cloud-api';
+import { PUBLISH_SHARING_OFF, publishExpectOf } from '@dork-labs/cloud-api';
 
 import { logger } from '../../../lib/logger.js';
 import { toolRefusalProblem } from '../../../routes/capability-refusals.js';
 import { CapabilityToolError } from '../../core/capabilities/capability-definition.js';
 import { PublishServiceRefusal, createPublishClient } from '../publish-client.js';
-import { serviceRefusal } from '../publishing-refusals.js';
+import { serviceRefusal, sharingOff, sharingOffInPublish } from '../publishing-refusals.js';
 import type { TestPublishKey } from '../../../../../../packages/cloud-api/src/__tests__/support/publish-test-store.js';
 import type { PublishingKeyEntry } from '../publishing-key.js';
 import {
@@ -104,8 +104,9 @@ function notingPasswords(harness: PageHarness): typeof fetch {
     const request = new Request(input, init);
     if (cloudSharingOff && (await widensSharing(request))) {
       sharingOffAnswers.push(`POST ${new URL(request.url).pathname.split('/').pop()}`);
-      return new Response('{"code":"sharing_off","title":"Sharing is off."}', {
-        status: 403,
+      // The contract's answer, exactly: 501 `sharing_off` (PUBLISH_SHARING_OFF).
+      return new Response(JSON.stringify(PUBLISH_SHARING_OFF), {
+        status: PUBLISH_SHARING_OFF.status,
         headers: { 'content-type': 'application/problem+json' },
       });
     }
@@ -319,11 +320,12 @@ describe('sharing a page by password', () => {
 });
 
 describe('DorkOS Cloud switches sharing off server-side, with no app release', () => {
-  /** The HTTP problem a refusal answers with, as the app shows it. */
-  const SHARING_OFF_PROBLEM = {
+  /** The HTTP problem the app answers when DorkOS Publish switched sharing off. */
+  const SHARING_OFF_IN_PUBLISH = {
     status: 501,
     code: 'sharing_off',
     title: 'Sharing pages is off.',
+    detail: 'Sharing is switched off in DorkOS Publish. Unsharing and take-down still work.',
   } as const;
 
   it('says "Sharing pages is off." for a password on and a new password', async () => {
@@ -338,8 +340,8 @@ describe('DorkOS Cloud switches sharing off server-side, with no app release', (
       ['page.new_password', shared],
     ] as const) {
       const payload = refused(await h.call(id, { pageId }, AS_MAYA));
-      expect(payload).toMatchObject({ code: 'PAGE_SHARING_OFF' });
-      expect(toolRefusalProblem(payload)).toMatchObject(SHARING_OFF_PROBLEM);
+      expect(payload).toMatchObject({ code: 'PAGE_SHARING_OFF_IN_PUBLISH' });
+      expect(toolRefusalProblem(payload)).toMatchObject(SHARING_OFF_IN_PUBLISH);
     }
     expect(sharingOffAnswers).toEqual(['POST ways', 'POST password']);
     // Nothing after the switch went into the record as shared.
@@ -352,11 +354,20 @@ describe('DorkOS Cloud switches sharing off server-side, with no app release', (
 
   it('says the same for any share write Cloud refuses, adding to a list included', () => {
     // Purpose: fails if the mapping depends on which share call Cloud refused.
-    const mapped = serviceRefusal(new PublishServiceRefusal(403, 'sharing_off', {}));
+    const mapped = serviceRefusal(new PublishServiceRefusal(501, 'sharing_off', {}));
     expect(mapped).toBeInstanceOf(CapabilityToolError);
     const payload = (mapped as CapabilityToolError).payload;
-    expect(payload).toMatchObject({ code: 'PAGE_SHARING_OFF' });
-    expect(toolRefusalProblem(payload)).toMatchObject(SHARING_OFF_PROBLEM);
+    expect(payload).toMatchObject({ code: 'PAGE_SHARING_OFF_IN_PUBLISH' });
+    expect(toolRefusalProblem(payload)).toMatchObject(SHARING_OFF_IN_PUBLISH);
+  });
+
+  it('keeps the two details apart: this install off and DorkOS Publish off', () => {
+    // Purpose: fails if one sharing-off detail is shown for the other case.
+    const local = toolRefusalProblem(sharingOff().payload);
+    const publish = toolRefusalProblem(sharingOffInPublish().payload);
+    expect(local).toMatchObject({ code: 'sharing_off', title: 'Sharing pages is off.' });
+    expect(publish).toMatchObject(SHARING_OFF_IN_PUBLISH);
+    expect(local.detail).not.toBe(publish.detail);
   });
 
   it('still lets a page stop sharing and come down, and never says sharing is off for either', async () => {
