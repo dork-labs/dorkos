@@ -68,6 +68,8 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     'A contract, so it stays in shared for good: what a computer reports beside its run facts, for the space side to write (spec computer-side-starts-alone §5.5, DOR-5484). A remote computer will send the same records over the wire; both ends live in the server today.',
   'chat-origin':
     "A shared home between the space side and the computer side of the computer wall (C13, DOR-5152): the started-by and touch row types the space-side stores write and the computer side's overlays read. Both sides live in the server today.",
+  'hub-owned-actions':
+    "A shared home between the space side and the computer side of the computer wall (W12, DOR-5291): what only the hub may do to an agent computer, which the agent computer refuses locally and the home's wire table refuses or cards over the wire. Both sides live in the server today; one list keeps them from disagreeing.",
   'tools-port':
     "A contract, so it stays in shared for good: the tools port's context, list entries, answers and refusals, between a runtime's turn and the space side's tools (spec computer-side-starts-alone §5.1, DOR-5484). An agent computer's tools.list and tools.call carry the same shapes (W12); both ends live in the server today.",
   'wire/records':
