@@ -144,16 +144,17 @@ function forgetPersonChoices(id: string, subsystem: string): void {
 
 /**
  * End every active watch a removed mini app holds (`app_removed`), unless
- * another copy of the same id stays (it holds the same watches). Before
- * startup set the wake port there are none to end; any failure is logged and
- * the removal goes on, since each watch still ends at its deadline.
+ * another copy of the same id provably stays (it holds the same watches). When
+ * that can't be read, the watches end: a removed app never keeps a live watch.
+ * Before startup set the wake port there are none to end; a failure to end
+ * them is logged and the removal goes on, since each still ends at its deadline.
  *
  * @param manager - The extension manager, for the copies that stay.
  * @param id - The extension being removed.
  */
 function endWatchesOf(manager: RemovalManager, id: string): void {
+  if (anotherCopyStays(manager, id)) return;
   try {
-    if (manager.listShadowedPublic().some((other) => other.id === id)) return;
     const ended = extensionWakes.get()?.endForRemovedApp(id) ?? 0;
     if (ended > 0) logger.info(`[Extensions] Ended ${ended} watch(es) of ${id}`);
   } catch (err) {
@@ -161,6 +162,19 @@ function endWatchesOf(manager: RemovalManager, id: string): void {
       extensionId: id,
       ...logError(err),
     });
+  }
+}
+
+/** Whether another copy of `id` stays installed; `false` when that can't be read. */
+function anotherCopyStays(manager: RemovalManager, id: string): boolean {
+  try {
+    return manager.listShadowedPublic().some((other) => other.id === id);
+  } catch (err) {
+    logger.warn('[Extensions] could not read the other copies of a removed extension', {
+      extensionId: id,
+      ...logError(err),
+    });
+    return false;
   }
 }
 

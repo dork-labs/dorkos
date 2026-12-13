@@ -22,6 +22,7 @@ vi.mock('../../../core/config-manager.js', () => ({
 vi.mock('../../../core/operator/config-write.js', () => ({ logConfigWrite: vi.fn() }));
 vi.mock('../../../../lib/logger.js', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
+  logError: (err: unknown) => ({ error: String(err) }),
 }));
 
 import {
@@ -275,6 +276,18 @@ describe('removeExtension and its watches (one-wake §7.6)', () => {
     manager.forgetRunApproval = vi.fn(async () => void calls.push('forget')) as never;
     await expect(removeExtension(manager, 'ledger')).resolves.toMatchObject({ ok: true });
     expect(calls).toEqual(['end:ledger', 'forget']);
+  });
+
+  // Purpose: when the other copies can't be read, the removed app's watches still end.
+  it('ends the watches when the other copies can’t be read', async () => {
+    calls.length = 0;
+    approve('ledger');
+    const manager = managerOf([await copyAt(path.join(home, 'extensions'), 'ledger')]);
+    manager.listShadowedPublic = (() => {
+      throw new Error('copies unreadable');
+    }) as never;
+    await expect(removeExtension(manager, 'ledger')).resolves.toMatchObject({ ok: true });
+    expect(calls).toContain('end:ledger');
   });
 
   // Purpose: another copy of the same id still runs and still holds those watches.
