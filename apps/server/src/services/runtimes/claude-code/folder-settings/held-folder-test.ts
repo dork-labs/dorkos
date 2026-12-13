@@ -36,6 +36,8 @@ export function heldFolderTest(
 ):
   | {
       reaches(target: string, whole: boolean): HeldFolderKind | undefined;
+      /** {@link reaches} for any of `targets`, each as named and where it really is. */
+      reachesAny(targets: readonly string[]): HeldFolderKind | undefined;
       mayName(word: string, cwd: string): boolean;
     }
   | undefined {
@@ -60,6 +62,11 @@ export function heldFolderTest(
   );
   return {
     reaches,
+    reachesAny: (targets) =>
+      targets
+        .flatMap((one) => [one, realLocation(one)])
+        .map((one) => reaches(one, false))
+        .find(Boolean),
     mayName: (word, cwd) => {
       const lower = fold(word).toLowerCase();
       if (lastNames.some((name) => lower.includes(name))) return true;

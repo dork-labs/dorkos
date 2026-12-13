@@ -589,11 +589,7 @@ export function shellWriteVerdict(
       const kind = heldGitReach(segment.words, args, (word, pieces) => {
         const keep = (name: string) => held.mayName(name, cwd);
         const named = resolve(word, { pieces, writingFrom: cwd, keep });
-        if (named === null) return null;
-        return named.paths
-          .flatMap((one) => [one, realLocation(one)])
-          .map((one) => held.reaches(one, false))
-          .find(Boolean);
+        return named === null ? null : held.reachesAny(named.paths);
       });
       if (kind === null) return 'unreadable';
       if (kind) {
