@@ -230,15 +230,15 @@ describe('claudeOnlySkills — this repo’s own manifest', () => {
     return parseHarnessManifest(JSON.parse(readFileSync(path, 'utf8')));
   }
 
-  it('accounts for all 31 Claude-only skills per harness, by what that harness reads', () => {
+  it('accounts for all 33 Claude-only skills per harness, by what that harness reads', () => {
     // Every entry is a real directory in `.claude/skills` and none is in
     // `.agents/skills`, so each gets exactly one line per enabled harness — and
     // WHICH line is the vendor's answer, not the manifest's. Claude Code and
-    // OpenCode both read that directory (their own docs), so both load all 31;
-    // Codex does not, so all 31 are honest drops there. Not a single warning:
+    // OpenCode both read that directory (their own docs), so both load all 33;
+    // Codex does not, so all 33 are honest drops there. Not a single warning:
     // nothing about the manifest is stale, and no name breaks a rule.
     const manifest = repoManifest();
-    expect(manifest.claudeOnlySkills.length).toBe(31);
+    expect(manifest.claudeOnlySkills.length).toBe(33);
     expect(manifest.harnesses.length).toBeGreaterThan(1);
 
     const plan = planIn(manifest, (repo) => {
@@ -259,8 +259,8 @@ describe('claudeOnlySkills — this repo’s own manifest', () => {
         drops: linesFor(harness, 'drops'),
       }).toEqual({
         harness,
-        natives: reads ? 31 : 0,
-        drops: reads ? 0 : 31,
+        natives: reads ? 33 : 0,
+        drops: reads ? 0 : 33,
       });
     }
     expect(plan.warnings.filter((w) => w.artifact === 'skill')).toEqual([]);

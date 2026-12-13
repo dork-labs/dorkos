@@ -1,14 +1,14 @@
 ---
+name: app-upgrade
 description: Keep dependencies current and the GitHub security tab clean — CVE fixes through pnpm overrides, red Dependabot PRs taken over, routine bumps landed, CodeQL alerts triaged. Autonomous by default, one PR per lane, asks nothing.
 argument-hint: '[check|audit|plan|interactive] [package...] [--lanes=security,dependabot,routine,majors,scanning,pipeline] [--patch|--minor|--major] [--security] [--no-cooldown] [--dry-run]'
 allowed-tools: Bash, Read, Write, Edit, Grep, Glob, WebSearch, WebFetch, AskUserQuestion, TodoWrite, PushNotification, mcp__plugin_context7_context7__resolve-library-id, mcp__plugin_context7_context7__query-docs
-category: application
 ---
 
 # Application Upgrade
 
 Dependency maintenance for the whole workspace, built to run **unattended on a
-schedule**. A plain `/app:upgrade` reads the GitHub security tab and the local
+schedule**. A plain `/app-upgrade` reads the GitHub security tab and the local
 tree, fixes what a machine can safely fix, opens one small PR per kind of
 change, files a ticket for what needs a person, and reports. It asks nothing.
 
@@ -47,13 +47,13 @@ Parse `$ARGUMENTS`.
 ### Examples
 
 ```bash
-/app:upgrade                                  # the daily run
-/app:upgrade plan                             # see what the daily run would do
-/app:upgrade audit                            # the security picture, read-only
-/app:upgrade --security                       # CVEs, scanning, pipeline; skip routine bumps
-/app:upgrade --lanes=dependabot               # just take over the red Dependabot PR
-/app:upgrade interactive react --major        # guided major bump of the React cluster
-/app:upgrade check                            # counts only
+/app-upgrade                                  # the daily run
+/app-upgrade plan                             # see what the daily run would do
+/app-upgrade audit                            # the security picture, read-only
+/app-upgrade --security                       # CVEs, scanning, pipeline; skip routine bumps
+/app-upgrade --lanes=dependabot               # just take over the red Dependabot PR
+/app-upgrade interactive react --major        # guided major bump of the React cluster
+/app-upgrade check                            # counts only
 ```
 
 ---
@@ -349,7 +349,7 @@ For each culprit:
   to this file; it accepts a version-scoped entry for a non-family package.
 
 - **File a ticket** via the tracker adapter (the `flow__linear-adapter`
-  skill): title `Unblock <package> <version> (held by /app:upgrade)`, body =
+  skill): title `Unblock <package> <version> (held by /app-upgrade)`, body =
   failure signature, the Dependabot PR, the drop condition. One ticket per
   culprit, deduped on title.
 
@@ -440,7 +440,7 @@ stays current.
   `upgrading-runtime-dependencies` skill already defers it.
 - Every runtime-SDK drift — the three families in
   `.claude/config/runtime-deps.json` — as `current → latest`, with the
-  changelog source URL from that file. These go to `/app:runtime-upgrade`,
+  changelog source URL from that file. These go to `/app-runtime-upgrade`,
   never to a bump here.
 - Every Lane 1 advisory whose only fix crosses a major, and every advisory
   with no patched version.
@@ -483,7 +483,7 @@ One per month, refreshed by every run. Via the tracker adapter:
   replace its description.
 
 Description sections, in order: **Blocked advisories** (fix needs a major or
-has no patch), **Runtime SDK drift** (→ `/app:runtime-upgrade`), **Majors
+has no patch), **Runtime SDK drift** (→ `/app-runtime-upgrade`), **Majors
 assessed** (the three tables), **Majors listed**, **Held by Lane 2 / dropped
 by Lane 3** (with ticket ids). End with the run date.
 
@@ -577,7 +577,7 @@ python3 .claude/scripts/changelog_backfill.py --since "$BASE" --validate --chang
 #      ## Verification
 #      - pnpm install --frozen-lockfile ✓ · pnpm audit: <before> → <after>
 #      - override-masking check: <packages compared> ✓
-#      Opened by /app:upgrade (auto). Ledger: contributing/dependency-overrides.md.
+#      Opened by /app-upgrade (auto). Ledger: contributing/dependency-overrides.md.
 git push -u origin HEAD
 scripts/open-pr.sh --title "<subject of the first commit>" --body-file <body-file> --extra-label skip-changelog
 ```
@@ -644,7 +644,7 @@ section is non-empty, also send one `PushNotification` with its first line.
 ## Skipped, and why
 
 - lucide-react 1.44.0: dedupe override moved with it in #1849 (Lane 2)
-- @openai/codex-sdk 0.153.4 → 0.154.0: runtime SDK → /app:runtime-upgrade (in DOR-yyyy)
+- @openai/codex-sdk 0.153.4 → 0.154.0: runtime SDK → /app-runtime-upgrade (in DOR-yyyy)
 
 ## Pipeline
 

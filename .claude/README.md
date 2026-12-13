@@ -8,10 +8,10 @@ This directory contains the **Claude Code Harness** — the customization framew
 
 | Component     | Count | Location                                                                     |
 | ------------- | ----- | ---------------------------------------------------------------------------- |
-| Commands      | 8     | `.claude/commands/` (legacy, moving to skills: DOR-2146)                     |
+| Commands      | 5     | `.claude/commands/` (legacy, moving to skills: DOR-2146)                     |
 | Agents        | 7     | `.claude/agents/`                                                            |
-| Skills        | 88    | `.claude/skills/` (31 Claude-only dirs + 57 symlinks into `.agents/skills/`) |
-| Shared Skills | 57    | `.agents/skills/` (canonical, projected to other harnesses)                  |
+| Skills        | 91    | `.claude/skills/` (33 Claude-only dirs + 58 symlinks into `.agents/skills/`) |
+| Shared Skills | 58    | `.agents/skills/` (canonical, projected to other harnesses)                  |
 | Rules         | 15    | `.claude/rules/`                                                             |
 | Claude Hooks  | 14    | `.claude/hooks/`, wired in `.claude/settings.json`                           |
 | Git Hooks     | —     | `lefthook.yml` (pre-commit/pre-push) + `.claude/git-hooks/` (post-commit)    |
@@ -26,10 +26,9 @@ The `/flow` workflow engine (commands + stage skills) is **not** in this repo �
 
 `.claude/commands/` is the older format: Claude Code merged commands into skills, and a command reaches Claude Code only. These are moving to hyphen-named skills one namespace at a time (`/adr:create` → `/adr-create`; DOR-2146, ADR-261213-003832). **Never add a command**: write a skill ([Adding an Entry Point](#adding-an-entry-point)). A namespace leaves this table when its batch merges.
 
-| Namespace | Commands                            | Purpose                             |
-| --------- | ----------------------------------- | ----------------------------------- |
-| `app/`    | cleanup, runtime-upgrade, upgrade   | Dependency and dead-code management |
-| `system/` | ask, learn, release, review, update | Harness maintenance                 |
+| Namespace | Commands                            | Purpose             |
+| --------- | ----------------------------------- | ------------------- |
+| `system/` | ask, learn, release, review, update | Harness maintenance |
 
 ## Agents (Tool-Invoked)
 
@@ -61,6 +60,9 @@ Skills load their description into every session (the retrieval index) and their
 | `adr-from-spec`                  | Extract ADRs from a spec, applying the significance rubric at extraction                                             |
 | `adr-list`                       | Show every ADR in a table                                                                                            |
 | `adr-review`                     | Move proposed ADRs on: accept the implemented ones, deprecate stale ones, archive trivial ones                       |
+| `app-cleanup`                    | Find and remove dead code and unused dependencies                                                                    |
+| `app-runtime-upgrade`            | Upgrade one runtime SDK with a changelog-driven impact review (Claude-only: context7 MCP)                            |
+| `app-upgrade`                    | The dependency upgrade procedure: patch, minor and security lanes, majors by ticket (Claude-only: context7 MCP)      |
 | `auditing-ui`                    | Lens-based UI/UX audits and how findings become tracked work                                                         |
 | `browser-testing`                | Playwright browser-test methodology (apps/e2e); parallel/signed-in browsers → `contributing/browser-verification.md` |
 | `browsertest`                    | Write, run, debug and maintain the Playwright browser suite (Claude-only: Playwright MCP)                            |
@@ -82,7 +84,7 @@ Skills load their description into every session (the retrieval index) and their
 | `debugging-systematically`       | Debugging methodology + DorkOS ground-truth paths                                                                    |
 | `debugging-test-failures`        | Test-failure diagnosis (portable twin of `/debug-test`)                                                              |
 | `debugging-typescript-errors`    | Type-error tracing (portable twin of `/debug-types`)                                                                 |
-| `deps-weekly`                    | Monday dependency upkeep from @dorkos-qa's heartbeat: `/app:upgrade` in a throwaway worktree, one PR per lane        |
+| `deps-weekly`                    | Monday dependency upkeep from @dorkos-qa's heartbeat: `/app-upgrade` in a throwaway worktree, one PR per lane        |
 | `designing-frontend`             | Calm Tech design language, UI decisions                                                                              |
 | `docs-coverage`                  | Map developer guides to the code they cover and find gaps                                                            |
 | `docs-reconcile`                 | Find developer-guide and docs drift against recent code                                                              |

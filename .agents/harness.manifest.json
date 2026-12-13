@@ -60,7 +60,7 @@
     {
       "name": "maintaining-dependencies",
       "path": ".claude/skills/maintaining-dependencies",
-      "reason": "The judgment half of /app:upgrade, a Claude command; cites the git guard, the /app:* commands and Claude-only skills by name."
+      "reason": "The judgment half of /app-upgrade, a Claude-only skill; cites the git guard, the /app-* skills and Claude-only skills by name."
     },
     {
       "name": "upgrading-runtime-dependencies",
@@ -156,6 +156,16 @@
       "name": "browsertest-maintain",
       "path": ".claude/skills/browsertest-maintain",
       "reason": "Was /browsertest:maintain (DOR-2146). It drives the Playwright MCP plugin's browser tools by their Claude Code names."
+    },
+    {
+      "name": "app-upgrade",
+      "path": ".claude/skills/app-upgrade",
+      "reason": "Was /app:upgrade (DOR-2146). It allows and calls context7 by its Claude Code MCP names and sends PushNotification; the judgment it leans on is maintaining-dependencies."
+    },
+    {
+      "name": "app-runtime-upgrade",
+      "path": ".claude/skills/app-runtime-upgrade",
+      "reason": "Was /app:runtime-upgrade (DOR-2146). Its steps call context7 by its Claude Code MCP names."
     }
   ],
   "hookPolicies": [
