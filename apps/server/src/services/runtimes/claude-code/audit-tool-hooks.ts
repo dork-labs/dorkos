@@ -118,6 +118,16 @@ export function heldRefusalReason(heldBy: FolderHold): string {
 }
 
 /**
+ * What the person is told in the chat when DorkOS declines a held turn's edit there, with the
+ * same reason as its audit line ({@link heldRefusalReason}).
+ *
+ * @param heldBy - What held the turn.
+ */
+export function heldEditNotice(heldBy: FolderHold): string {
+  return `DorkOS declined this edit: it changes a folder whose code runs without asking, and ${HELD_BY_WORDS[heldBy]}.`;
+}
+
+/**
  * Records a shell command the guard refused (DOR-3300), main thread and helper alike: the refusal
  * is the record, whichever route reports the call next finds it settled.
  *

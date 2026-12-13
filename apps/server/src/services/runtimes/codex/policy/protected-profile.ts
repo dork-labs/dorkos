@@ -22,6 +22,8 @@ import { codexExactKeys, codexGlobLiteral, type CodexFilesystemValue } from './c
 import { expandDeepGlobs } from './expand-deep-globs.js';
 import { withMacKnownSecrets } from './mac-known-secrets.js';
 import { noteRenderedSecrets } from './secret-file-activity.js';
+import type { CodexHeldWrites } from './held-folders.js';
+import { isInsideAnyFolder } from '../../claude-code/folder-settings/agent-extensions-deny.js';
 
 /** Stable reserved names; the profile selection is explicit on every thread load and turn. */
 export function codexPermissionProfile(settings: Pick<SessionSettings, 'permissionMode'>): string {
@@ -32,6 +34,10 @@ export function codexPermissionProfile(settings: Pick<SessionSettings, 'permissi
 export interface CodexFilePolicy {
   roots: ProtectedPathRoots;
   writable: readonly string[];
+  /** Existing folders a held turn may not write (`held-folders.ts`); absent when not held. */
+  held?: readonly string[];
+  /** The turn's held-only folders and live hold, for file-change approvals. */
+  heldWrites?: CodexHeldWrites;
 }
 
 /** A write must respect both read and write restrictions. Resolve paths afresh at answer time. */
@@ -47,7 +53,7 @@ export function allowsFileApproval(roots: ProtectedPathRoots, paths: readonly st
 
 /** Render the shared protected list in Codex's absolute path/glob spelling. */
 async function protectedEntries(
-  { roots, writable }: CodexFilePolicy,
+  { roots, writable, held = [] }: CodexFilePolicy,
   onMissingTargets?: (targets: string[]) => void,
   metadataFolders: readonly string[] = [],
   linuxBelowFull = false,
@@ -99,6 +105,7 @@ async function protectedEntries(
     ...roots.agentFolders,
     ...agentHomes,
     ...savedCopies,
+    ...held,
     ...roots.accounts,
   ];
   let listed: Set<string> | undefined;
@@ -187,6 +194,10 @@ async function protectedEntries(
   for (const saved of savedCopies.sort())
     entries[saved] =
       entries[saved] === 'deny' || isProtectedPath(saved, 'read', roots) ? 'deny' : 'read';
+  // A held turn's dev-linked and mini apps folders run code with no click (DOR-5023).
+  for (const folder of [...held].sort())
+    entries[folder] =
+      entries[folder] === 'deny' || isProtectedPath(folder, 'read', roots) ? 'deny' : 'read';
   const collapsed = collapseProtectedPaths(
     entries,
     collapseBases,
@@ -244,10 +255,18 @@ export async function codexProtectedConfig(
   sessionId?: string
 ): Promise<NonNullable<CodexOptions['config']>> {
   const mode = MODE_TO_SANDBOX[settings.permissionMode ?? 'default'] ?? 'read-only';
+  // `:workspace` grants the cwd and each writable folder, and a held folder's read-only entry is
+  // no more specific than a grant on that folder or inside it. So a held turn standing in one
+  // writes nothing below Full, and gets no writable folder inside one; a grant that contains a
+  // held folder stays, since the held entry is the more specific (DOR-5023).
+  const held = policy.held ?? [];
+  const writable = policy.writable.filter((dir) => !isInsideAnyFolder(dir, held));
+  const workspace =
+    mode === 'workspace-write' && !(held.length > 0 && isInsideAnyFolder(cwd, held));
   const metadataRules = gitMetadataReadRules([cwd, ...policy.writable], policy.roots, {
     enforced: mode !== 'danger-full-access',
     // `:workspace` writes: the cwd, the writable folders, /tmp and $TMPDIR.
-    writable: mode === 'workspace-write' ? [cwd, ...policy.writable, '/tmp', os.tmpdir()] : [],
+    writable: workspace ? [cwd, ...writable, '/tmp', os.tmpdir()] : [],
   });
   // Linked worktree metadata can sit outside every active folder. Reuse the
   // shared anywhere-secret rules there too, without granting directory writes.
@@ -272,7 +291,7 @@ export async function codexProtectedConfig(
     permissions: {
       [profile]: {
         ...(mode !== 'danger-full-access'
-          ? { extends: mode === 'workspace-write' ? ':workspace' : ':read-only' }
+          ? { extends: workspace ? ':workspace' : ':read-only' }
           : {}),
         filesystem: {
           ':root': mode === 'danger-full-access' ? 'write' : 'read',
@@ -291,8 +310,8 @@ export async function codexProtectedConfig(
           ...(mode !== 'danger-full-access' ? codexExactKeys(metadataRules) : {}),
           ...protectedFiles,
         },
-        ...(mode === 'workspace-write'
-          ? { workspace_roots: Object.fromEntries(policy.writable.map((dir) => [dir, true])) }
+        ...(workspace
+          ? { workspace_roots: Object.fromEntries(writable.map((dir) => [dir, true])) }
           : {}),
         network: { enabled: mode === 'danger-full-access' },
       },

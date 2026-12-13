@@ -2,7 +2,7 @@ import { runtimeTurnPermissionConformance } from '@dorkos/test-utils';
 import { appServerTurnPermissionFixture } from '../app-server-conformance.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StreamEvent } from '@dorkos/shared/types';
-import { toolTurnFixture } from './fixture.js';
+import { throwawayConfig, toolTurnFixture } from './fixture.js';
 import type { RuntimeToolTurnFacts } from '../../../../core/connections-lease/index.js';
 import { RuntimeToolContextUnavailableError } from '@dorkos/shared/connections-lease';
 import { feedProjector } from '../../../../session/session-event-normalizer.js';
@@ -35,9 +35,10 @@ function deferred() {
   return { promise, release };
 }
 
-runtimeTurnPermissionConformance('Codex app-server', () =>
-  appServerTurnPermissionFixture('/projects/conformance')
-);
+runtimeTurnPermissionConformance('Codex app-server', async () => {
+  await throwawayConfig();
+  return appServerTurnPermissionFixture('/projects/conformance');
+});
 
 // Native process/model execution is the only scripted boundary: the runtime and wire are real.
 describe('Codex current tool turn', () => {

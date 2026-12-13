@@ -237,13 +237,27 @@ export async function heldShellFolders(turn: {
 }): Promise<HeldFolders | undefined> {
   const heldBy = folderHold(turn.session, turn.sessionId, turn.agentHome) ?? turn.held;
   if (!heldBy) return undefined;
+  return { heldBy, ...(await heldFolderNames(turn)) };
+}
+
+/**
+ * The folders a held turn may not write, whether or not this turn is held: what
+ * {@link heldShellFolders} returns without the hold. A home whose mini apps folder is DorkOS's
+ * global one is left out (`ownExtensionsDeniable`).
+ *
+ * @param turn - The turn's agent home, the agent registry and DorkOS's data directory.
+ */
+export async function heldFolderNames(turn: {
+  agentHome: string | undefined;
+  registry: Parameters<typeof storedAgentHomesOf>[0];
+  dorkHome: string;
+}): Promise<Omit<HeldFolders, 'heldBy'>> {
   const deniable = (home: string) => ownExtensionsDeniable(home, turn.dorkHome);
   const own = turn.agentHome && deniable(turn.agentHome) ? turn.agentHome : undefined;
   const others = storedAgentHomesOf(turn.registry).filter(
     (home) => deniable(home) && (!own || path.resolve(home) !== path.resolve(own))
   );
   return {
-    heldBy,
     devLinks: await devLinkFolderNames(turn.dorkHome),
     ownMiniApps: own ? extensionFolderNames(own) : [],
     otherMiniApps: [...new Set(others.flatMap(extensionFolderNames))],
