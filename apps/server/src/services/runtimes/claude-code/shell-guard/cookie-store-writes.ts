@@ -12,6 +12,7 @@
  * @module services/runtimes/claude-code/shell-guard/cookie-store-writes
  */
 import path from 'node:path';
+import { diskName } from '../tool-gate/held-turn-reads.js';
 import {
   HOME_PERSON_ONLY_PATHS,
   PERSON_ONLY_DATA_PATHS,
@@ -71,9 +72,14 @@ export function cookieStoreRules(
   });
 }
 
+/** `child` measured from `parent`, in any letter case ({@link diskName} too). */
+function relativeAnyCase(parent: string, child: string): string {
+  return path.relative(diskName(parent).toLowerCase(), diskName(child).toLowerCase());
+}
+
 /** Whether `child` is `parent` or below it, in any letter case. */
 function within(parent: string, child: string): boolean {
-  const relative = path.relative(parent.toLowerCase(), child.toLowerCase());
+  const relative = relativeAnyCase(parent, child);
   return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
@@ -93,7 +99,7 @@ export function writesCookieStore(
   return rules.some((rule) => {
     if (whole && within(target, rule.fixed)) return true;
     if (!within(rule.base, target)) return false;
-    const relative = path.relative(rule.base.toLowerCase(), target.toLowerCase());
+    const relative = relativeAnyCase(rule.base, target);
     return rule.test.test(relative.split(path.sep).join('/'));
   });
 }

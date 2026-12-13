@@ -126,9 +126,35 @@ const SHELL_SYNTAX = /[;&|<>`$(){}\\\n\r!~]/;
 /** An option carrying a path in the same word: `--file=/x`, `--from=~/x`, `-f/x`. */
 const OPTION_WITH_PATH = /(=[/~])|^-[A-Za-z]+\//;
 
+/** Whether this computer's disks usually ignore letter case: macOS and Windows. */
+const CASE_BLIND = process.platform === 'darwin' || process.platform === 'win32';
+
 /**
- * Where a path really is: the deepest part of it that exists, symlinks resolved, with the rest
- * appended. A path that does not exist yet resolves through the folders it would be in.
+ * A path folded for comparing on a disk that ignores letter case: one Unicode form (NFC), letters
+ * case folded through upper case, so more spellings compare equal than the disk would open as one
+ * file, never fewer. An approximation that errs toward a match. Never a compatibility fold, which
+ * can turn a name into `/`, `.` or `..`. Elsewhere, the path as given.
+ *
+ * @param name - A path or a name.
+ */
+export function diskName(name: string): string {
+  return CASE_BLIND ? name.normalize('NFC').toUpperCase().toLowerCase() : name;
+}
+
+/**
+ * `child` measured from `parent`, both folded by {@link diskName}.
+ *
+ * @param parent - The folder measured from.
+ * @param child - The path measured.
+ */
+export function relativeOnDisk(parent: string, child: string): string {
+  return path.relative(diskName(parent), diskName(child));
+}
+
+/**
+ * Where a path really is: the deepest part of it that exists, symlinks resolved and named as the
+ * disk stores it, with the rest appended. A path that does not exist yet resolves through the
+ * folders it would be in.
  *
  * @param target - An absolute path.
  */
@@ -137,7 +163,7 @@ export function realLocation(target: string): string {
   const rest: string[] = [];
   for (;;) {
     try {
-      return path.join(fs.realpathSync(existing), ...rest.reverse());
+      return path.join(fs.realpathSync.native(existing), ...rest.reverse());
     } catch {
       const parent = path.dirname(existing);
       if (parent === existing) return target;

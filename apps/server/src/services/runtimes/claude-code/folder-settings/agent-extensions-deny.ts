@@ -37,6 +37,7 @@ import { configManager } from '../../../core/config-manager.js';
 import { heldToACeiling } from '../turn-permission.js';
 import { marksOf } from '../../../core/turn-power/turn-levels.js';
 import { marksHold } from '../../../core/turn-power/turn-marks.js';
+import { relativeOnDisk } from '../tool-gate/held-turn-reads.js';
 import {
   addLaunchDenyRules,
   realpathOrUndefined,
@@ -96,8 +97,14 @@ export function isInsideAnyFolder(file: string, folders: readonly string[]): boo
   }
   const spellings = [target];
   if (real !== undefined) spellings.push(path.join(real, path.relative(probe, target)));
+  // Folded (`diskName`), so a spelling a case-blind disk opens as the folder counts too.
   return folders.some((folder) =>
-    spellings.some((name) => name === folder || name.startsWith(folder + path.sep))
+    spellings.some((name) => {
+      const relative = relativeOnDisk(folder, name);
+      return (
+        relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)
+      );
+    })
   );
 }
 

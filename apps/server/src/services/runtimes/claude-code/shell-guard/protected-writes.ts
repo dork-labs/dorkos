@@ -23,6 +23,7 @@ import {
   protectedPathTest,
   wholeTakesProtectedWrite,
 } from '../../../core/protected-paths/protected-path-check.js';
+import { diskName } from '../tool-gate/held-turn-reads.js';
 import type { ShellGuardRoots } from './shell-check.js';
 
 /** What a command's earlier steps changed: the paths they wrote, and whether one ran `cd`. */
@@ -80,9 +81,9 @@ export function namesProtectedWrite(text: string): boolean {
   return [...listedNames(false), ...listedNames(true)].some((name) => lower.includes(name));
 }
 
-/** Whether `child` is `parent` or below it, in any letter case. */
+/** Whether `child` is `parent` or below it, in any letter case ({@link diskName} too). */
 function within(parent: string, child: string): boolean {
-  const relative = path.relative(parent.toLowerCase(), child.toLowerCase());
+  const relative = path.relative(diskName(parent).toLowerCase(), diskName(child).toLowerCase());
   return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
