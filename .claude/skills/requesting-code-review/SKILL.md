@@ -73,8 +73,8 @@ it once you have reported. Review checkouts are disposable by construction: they
 duplicate a branch that already lives on origin, so nothing is lost.
 
 ```bash
-/worktree:prune          # what would go, and why
-/worktree:prune --fix    # remove it
+/worktree-prune          # what would go, and why
+/worktree-prune --fix    # remove it
 ```
 
 Do it in the same turn you report the review. This is the step whose absence

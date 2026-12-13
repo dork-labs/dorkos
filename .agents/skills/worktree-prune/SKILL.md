@@ -1,8 +1,8 @@
 ---
+name: worktree-prune
 description: Remove worktrees and local branches whose work has landed
 argument-hint: '[--fix]'
 allowed-tools: Bash(scripts/worktree-janitor.sh:*), Bash(bash scripts/worktree-janitor.sh:*)
-category: git
 ---
 
 # Worktree Prune
@@ -72,7 +72,7 @@ reflog too — so point the user at it if something went that should not have:
 
 ## Notes
 
-- **Branches on origin are not this command's job.** GitHub deletes merged head
+- **Branches on origin are not this skill's job.** GitHub deletes merged head
   branches on its own — the repo's "automatically delete head branches" setting,
   enabled 2026-08-03, which covers everything merged from that date on. It did
   not clear the earlier backlog; that was deleted by hand on 2026-08-01

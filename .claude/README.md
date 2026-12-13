@@ -8,10 +8,10 @@ This directory contains the **Claude Code Harness** — the customization framew
 
 | Component     | Count | Location                                                                     |
 | ------------- | ----- | ---------------------------------------------------------------------------- |
-| Commands      | 41    | `.claude/commands/` (legacy, moving to skills: DOR-2146)                     |
+| Commands      | 35    | `.claude/commands/` (legacy, moving to skills: DOR-2146)                     |
 | Agents        | 7     | `.claude/agents/`                                                            |
-| Skills        | 55    | `.claude/skills/` (18 Claude-only dirs + 37 symlinks into `.agents/skills/`) |
-| Shared Skills | 37    | `.agents/skills/` (canonical, projected to other harnesses)                  |
+| Skills        | 61    | `.claude/skills/` (19 Claude-only dirs + 42 symlinks into `.agents/skills/`) |
+| Shared Skills | 42    | `.agents/skills/` (canonical, projected to other harnesses)                  |
 | Rules         | 15    | `.claude/rules/`                                                             |
 | Claude Hooks  | 14    | `.claude/hooks/`, wired in `.claude/settings.json`                           |
 | Git Hooks     | —     | `lefthook.yml` (pre-commit/pre-push) + `.claude/git-hooks/` (post-commit)    |
@@ -34,13 +34,11 @@ The `/flow` workflow engine (commands + stage skills) is **not** in this repo �
 | `debug/`     | api, browser, data, logs, performance, test, types | Systematic debugging                                   |
 | `docs/`      | coverage, reconcile, status                        | Documentation coverage, drift, health                  |
 | `feedback/`  | triage                                             | User-feedback queue triage                             |
-| `git/`       | commit, push                                       | Version control with validation                        |
 | `research/`  | curate                                             | Research library curation (non-interactive by default) |
 | `spec/`      | audit, doc-update, feedback                        | Spec-file utilities                                    |
 | `system/`    | ask, learn, release, review, update                | Harness maintenance                                    |
 | `test/`      | all                                                | The whole verification ladder, asking before any spend |
 | `ui-audit/`  | execute, init, measure, pulse, run                 | Lens-based UI audits (see the `auditing-ui` skill)     |
-| `worktree/`  | create, list, prune, remove                        | Git worktree management                                |
 | root         | browsertest, browsertest:maintain                  | Browser tests                                          |
 
 ## Agents (Tool-Invoked)
@@ -83,6 +81,8 @@ Skills load their description into every session (the retrieval index) and their
 | `debugging-typescript-errors`    | Type-error tracing (portable twin of `/debug:types`)                                                                 |
 | `deps-weekly`                    | Monday dependency upkeep from @dorkos-qa's heartbeat: `/app:upgrade` in a throwaway worktree, one PR per lane        |
 | `designing-frontend`             | Calm Tech design language, UI decisions                                                                              |
+| `git-commit`                     | Stage, validate (lint + typecheck) and commit                                                                        |
+| `git-push`                       | Validate (lint, typecheck, build) and push                                                                           |
 | `maintaining-dependencies`       | Unattended dependency patching, advisories, red Dependabot PRs                                                       |
 | `maintaining-dev-playground`     | Dev playground coverage when editing UI components                                                                   |
 | `managing-specs`                 | Spec file management, timestamp ids, archive lifecycle                                                               |
@@ -104,6 +104,10 @@ Skills load their description into every session (the retrieval index) and their
 | `verification-before-completion` | Evidence before completion claims                                                                                    |
 | `visual-companion`               | Browser-based visual mockups/diagrams                                                                                |
 | `working-in-worktrees`           | Worktree isolation decision + mechanics                                                                              |
+| `worktree-create`                | Create an isolated `gtr` worktree off `origin/main` (Claude-only: offers EnterWorktree)                              |
+| `worktree-list`                  | List worktrees with their port assignments                                                                           |
+| `worktree-prune`                 | Find worktrees and branches whose work has landed; `--fix` removes them                                              |
+| `worktree-remove`                | Remove one worktree safely                                                                                           |
 | `writing-adrs`                   | ADR quality, significance rubric, lifecycle                                                                          |
 | `writing-app-copy`               | In-app copy standard: voice, the 15-word cap per block, buttons, errors, approvals (apps/client)                     |
 | `writing-blog-posts`             | Non-release blog posts (release posts belong to `/system:release` 6.7)                                               |
@@ -193,7 +197,7 @@ Naming: entry-point skills `area-verb` (`adr-create`, `ci-status`; ADR-261213-00
 
 ## Core Workflows
 
-**Feature development** runs through the `/flow` plugin (capture → triage → ideate → specify → decompose → execute → verify → done), installed from the DorkOS Marketplace and projected into `.claude/` by Harness Sync (`.claude/commands/flow/`, `.claude/skills/flow__*`). Without the plugin installed, use specs in `specs/<slug>/` + `/worktree:create` for execution isolation; there is no in-repo fallback skill.
+**Feature development** runs through the `/flow` plugin (capture → triage → ideate → specify → decompose → execute → verify → done), installed from the DorkOS Marketplace and projected into `.claude/` by Harness Sync (`.claude/commands/flow/`, `.claude/skills/flow__*`). Without the plugin installed, use specs in `specs/<slug>/` + `/worktree-create` for execution isolation; there is no in-repo fallback skill.
 
 **Debugging**: `/debug:browser|types|test|api|data|logs|performance` — each defers methodology to its twin skill and carries the project-specific entry points.
 

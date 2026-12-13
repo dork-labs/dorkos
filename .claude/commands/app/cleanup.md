@@ -453,8 +453,8 @@ every other worktree.
 | Command        | Relationship                              |
 | -------------- | ----------------------------------------- |
 | `/app:upgrade` | Run cleanup BEFORE upgrading dependencies |
-| `/git:commit`  | Cleanup commits follow same validation    |
-| `/git:push`    | Full validation before push               |
+| `/git-commit`  | Cleanup commits follow same validation    |
+| `/git-push`    | Full validation before push               |
 
 ---
 

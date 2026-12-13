@@ -91,8 +91,8 @@ git fetch origin
 git gtr new <branch> --from origin/main --yes   # the repo's worktree helper
 ```
 
-Commit conventions and the pre-push gate live in the `git:commit` / `git:push`
-commands. End commit messages with the `Co-Authored-By` trailer.
+Commit conventions and the pre-push gate live in the `git-commit` / `git-push`
+skills. End commit messages with the `Co-Authored-By` trailer.
 
 ### Stack on a PR you depend on, otherwise branch from `origin/main`
 

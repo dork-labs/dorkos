@@ -1,8 +1,8 @@
 ---
+name: git-commit
 description: Stage, validate, and commit changes with lint and type checks
 argument-hint: '[-m "message"] [--amend] [--no-verify] [files...]'
 allowed-tools: Bash, Read, Grep
-category: git
 ---
 
 # Git Commit
@@ -22,11 +22,11 @@ Parse `$ARGUMENTS` for these optional flags:
 
 **Examples:**
 
-- `/git:commit` — Auto-generate message, stage all, validate
-- `/git:commit -m "fix: resolve auth race condition"` — Use provided message
-- `/git:commit --amend` — Amend previous commit
-- `/git:commit src/lib/auth.ts` — Only stage and commit specific file
-- `/git:commit -m "wip" --no-verify` — Quick WIP commit, skip checks
+- `/git-commit` — Auto-generate message, stage all, validate
+- `/git-commit -m "fix: resolve auth race condition"` — Use provided message
+- `/git-commit --amend` — Amend previous commit
+- `/git-commit src/lib/auth.ts` — Only stage and commit specific file
+- `/git-commit -m "wip" --no-verify` — Quick WIP commit, skip checks
 
 ## Task
 
@@ -124,8 +124,7 @@ Refer to the `verification-before-completion` skill: never claim work is ready t
 git commit --amend -m "$(cat <<'EOF'
 <commit message here>
 
-Generated with Claude Code
-Co-Authored-By: Claude <noreply@anthropic.com>
+<your harness's attribution trailer, if it sets one>
 EOF
 )"
 ```
@@ -136,13 +135,12 @@ EOF
 git commit -m "$(cat <<'EOF'
 <commit message here>
 
-Generated with Claude Code
-Co-Authored-By: Claude <noreply@anthropic.com>
+<your harness's attribution trailer, if it sets one>
 EOF
 )"
 ```
 
-**Note**: When using `-m` with user-provided message, still append the Claude Code attribution.
+**Note**: When using `-m` with a user-provided message, still append the attribution trailer your harness asks for (Claude Code's `Co-Authored-By: Claude …` line, for example). Never claim another harness's authorship.
 
 ### Step 7: Verify
 
