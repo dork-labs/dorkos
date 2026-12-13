@@ -51163,6 +51163,13 @@
                               },
                               "optional": {
                                 "type": "boolean"
+                              },
+                              "locked": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
                               }
                             },
                             "required": [
@@ -52255,6 +52262,13 @@
                               },
                               "optional": {
                                 "type": "boolean"
+                              },
+                              "locked": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
                               }
                             },
                             "required": [
@@ -53483,6 +53497,13 @@
                               },
                               "optional": {
                                 "type": "boolean"
+                              },
+                              "locked": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
                               }
                             },
                             "required": [
@@ -55428,6 +55449,13 @@
                                 },
                                 "optional": {
                                   "type": "boolean"
+                                },
+                                "locked": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "description": "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
                                 }
                               },
                               "required": [
@@ -55450,6 +55478,13 @@
                                 },
                                 "optional": {
                                   "type": "boolean"
+                                },
+                                "locked": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "description": "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
                                 }
                               },
                               "required": [
@@ -56409,6 +56444,13 @@
                                 },
                                 "optional": {
                                   "type": "boolean"
+                                },
+                                "locked": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "description": "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
                                 }
                               },
                               "required": [
@@ -56431,6 +56473,13 @@
                                 },
                                 "optional": {
                                   "type": "boolean"
+                                },
+                                "locked": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "description": "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
                                 }
                               },
                               "required": [

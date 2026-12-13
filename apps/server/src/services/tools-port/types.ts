@@ -49,7 +49,7 @@ export interface LoopbackCaller {
 }
 
 /** Resolves the caller facts one in-process call carries, told the capability id and the call's signal. */
-export type InProcessCallFacts = (
+type InProcessCallFacts = (
   capabilityId: string,
   signal?: AbortSignal
 ) => Promise<CapabilityInvocationContext | undefined>;

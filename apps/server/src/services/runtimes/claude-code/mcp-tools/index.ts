@@ -43,11 +43,8 @@ export type {
   InSessionToolSession,
   InSessionToolSet,
   InSessionToolTurn,
-  InSessionCallLive,
-  McpToolSession,
 } from './types.js';
 export { dorkosToolSurfaceOf } from './tool-surface.js';
-export { helperCallMatcher, helperSpawnMatcher } from './helper-calls.js';
 
 /**
  * Whether the session's reads answer narrowed right now, read at call time: its turn runs where the

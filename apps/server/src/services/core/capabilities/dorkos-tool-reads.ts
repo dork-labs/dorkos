@@ -150,7 +150,11 @@ const orAuditFinding =
   (returned) =>
     holdsAuditFinding(returned) || (check?.(returned) ?? false);
 
-/** Every DorkOS tool an agent can reach, by capability id or hand-registered tool name. */
+/**
+ * Every DorkOS tool an agent can reach, by capability id or hand-registered tool name.
+ *
+ * @internal Exported for testing.
+ */
 export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // ── Pages and browsers: whatever the page says ─────────────────────────────
   'ui.read_page': 'outside',
@@ -632,6 +636,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
  * fails closed.
  *
  * @param name - The capability id or hand-registered tool name.
+ * @internal Exported for testing.
  */
 export function dorkosToolReadOf(name: string): DorkosToolRead {
   return Object.hasOwn(DORKOS_TOOL_READS, name) ? DORKOS_TOOL_READS[name]! : 'outside';

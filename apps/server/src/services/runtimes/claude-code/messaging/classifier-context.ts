@@ -139,6 +139,8 @@ export const CLASSIFIER_SENTENCES = {
  * symptom, which is why the matcher is pinned by
  * `__tests__/classifier-context.test.ts` against the CLI's own rule rather than
  * only against its own spelling.
+ *
+ * @internal Exported for testing.
  */
 export const CLASSIFIER_CONTEXT_MATCHER = `^${IN_SESSION_TOOL_PREFIX}` as const;
 
@@ -283,6 +285,7 @@ const SILENT: HookJSONOutput = { continue: true };
  *
  * @param options - The session, and whether notes are on.
  * @returns The hook callback to register under `PostToolUse`.
+ * @internal Exported for testing.
  */
 export function createClassifierContextHook(options: ClassifierContextHookOptions): HookCallback {
   const { sessionId, enabled } = options;

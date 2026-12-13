@@ -48,6 +48,7 @@ const processAuth: PersonGateSources = { auth: () => getAuth(), db: () => readAu
  * so a test can point them at its own Better Auth instance.
  *
  * @param sources - Where those three read; this process's own by default.
+ * @internal Exported for testing.
  */
 export function createPersonGate(sources: PersonGateSources = processAuth): PersonGate {
   return {

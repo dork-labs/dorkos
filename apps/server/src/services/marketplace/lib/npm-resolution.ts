@@ -73,7 +73,11 @@ function fingerprintOf(parts: readonly [string, Part][]): string {
   return `sha256:${hash.digest('hex')}`;
 }
 
-/** The fingerprint of a package that ships none of the four. */
+/**
+ * The fingerprint of a package that ships none of the four.
+ *
+ * @internal Exported for testing.
+ */
 export const NPM_RESOLUTION_NONE = fingerprintOf([
   ['lock', null],
   ['shrinkwrap', null],

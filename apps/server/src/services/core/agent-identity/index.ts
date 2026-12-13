@@ -15,11 +15,7 @@ export {
   type AgentIdentity,
   type MintAgentTokenInput,
 } from './agent-identity-service.js';
-export {
-  ensureInSessionAgentIdentity,
-  createInSessionContextResolver,
-  AGENT_TOKEN_ENV_VAR,
-} from './agent-token-env.js';
+export { ensureInSessionAgentIdentity, createInSessionContextResolver } from './agent-token-env.js';
 /**
  * The token resolver itself, for the agent-token env tests.
  *
@@ -34,9 +30,7 @@ export { resolveAgentTokenEnv } from './agent-token-env.js';
 export { setAgentHomeRegistry } from './agent-home.js';
 export {
   resolveAgentHome,
-  canonicalDir,
   homeOf,
-  turnAgentOf,
   readHomeManifest,
   assertOwnDesk,
   assertNobodysDesk,
@@ -46,8 +40,6 @@ export {
   type AgentHome,
   type AgentHomeRegistry,
   type DeskBinding,
-  type HomeResolution,
-  type HomeVia,
 } from './agent-home.js';
 export { mayRunGitHere } from './may-run-git.js';
 export { createCapabilityAttributionObserver } from './capability-attribution.js';

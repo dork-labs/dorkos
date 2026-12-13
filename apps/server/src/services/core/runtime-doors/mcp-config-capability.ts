@@ -47,7 +47,7 @@ function onceOrAbsent(value: z.infer<typeof QueryValue> | undefined): value is s
 }
 
 /** What the read answers: the folder's MCP servers. */
-export const McpConfigResponseSchema = z.object({ servers: z.array(McpConfigServerSchema) });
+const McpConfigResponseSchema = z.object({ servers: z.array(McpConfigServerSchema) });
 
 /** What the MCP config read reads. */
 export interface McpConfigDeps {
@@ -87,7 +87,7 @@ function mcpConfigDepsOf(deps: CapabilityDeps): McpConfigDeps {
 }
 
 /** `mcp.config`: the MCP servers one runtime has for an agent folder. */
-export const mcpConfigCapability = defineCapability({
+const mcpConfigCapability = defineCapability({
   id: 'mcp.config',
   title: 'List an agent folder’s MCP servers',
   description:

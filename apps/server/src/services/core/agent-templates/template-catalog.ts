@@ -61,7 +61,7 @@ const USER_CATALOG_FILENAME = 'agent-templates.json';
  *
  * @param dorkHome - The DorkOS data directory.
  */
-export function userTemplateCatalogPath(dorkHome: string): string {
+function userTemplateCatalogPath(dorkHome: string): string {
   return path.join(dorkHome, USER_CATALOG_FILENAME);
 }
 
@@ -71,7 +71,7 @@ export function userTemplateCatalogPath(dorkHome: string): string {
  *
  * @param catalogPath - The user catalog's path ({@link userTemplateCatalogPath}).
  */
-export async function readUserTemplates(catalogPath: string): Promise<TemplateEntry[]> {
+async function readUserTemplates(catalogPath: string): Promise<TemplateEntry[]> {
   let raw: string;
   try {
     raw = await fs.readFile(catalogPath, 'utf-8');
@@ -110,7 +110,7 @@ export async function readUserTemplates(catalogPath: string): Promise<TemplateEn
  * @param write - The atomic writer supplied by the enclosing `withFileLock`.
  * @param templates - The user templates to persist.
  */
-export async function writeUserTemplates(
+async function writeUserTemplates(
   write: (data: string) => Promise<void>,
   templates: TemplateEntry[]
 ): Promise<void> {
@@ -162,7 +162,7 @@ function said(code: keyof typeof SAYS, id: string): string {
 }
 
 /** `templates.create`: add a user template; its id may not be a built-in's or one already added. */
-export const templatesCreateCapability = defineCapability({
+const templatesCreateCapability = defineCapability({
   id: 'templates.create',
   title: 'Add an agent template',
   description:
@@ -218,7 +218,7 @@ export const templatesCreateCapability = defineCapability({
 });
 
 /** `templates.delete`: remove a user template; built-in templates stay. */
-export const templatesDeleteCapability = defineCapability({
+const templatesDeleteCapability = defineCapability({
   id: 'templates.delete',
   title: 'Remove an agent template',
   description:

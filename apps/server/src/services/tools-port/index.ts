@@ -46,18 +46,12 @@ import {
   type ToolsPortCaller,
 } from './types.js';
 
-export type { LeftOutTools } from './list.js';
-export { CUT_MARK, MESSAGE_MAX } from './outcome.js';
 export type {
-  BackgroundCallDone,
   BackgroundCalls,
   InProcessCaller,
-  InProcessCallFacts,
   LoopbackCaller,
-  RunReads,
   SourceTool,
   ToolSource,
-  ToolsPortCaller,
 } from './types.js';
 export { ToolCallNotYours } from './types.js';
 

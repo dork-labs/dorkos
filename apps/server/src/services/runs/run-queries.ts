@@ -320,7 +320,7 @@ export function selectTurnUsageChats(db: Db, from: string, to: string): string[]
 }
 
 /** A run's frozen level and marks, its starting mark, and its helpers' metering (C11-3). */
-export interface FrozenRunColumns {
+interface FrozenRunColumns {
   /** The starting mark its origin gave it (`marks`), JSON, or NULL. */
   readonly startMarks: string | null;
   /** The level its turn ended at, JSON, or NULL before it ended or when none was recorded. */

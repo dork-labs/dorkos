@@ -22,7 +22,7 @@ import type { TurnRun } from './run-store.js';
 const HOLDING: ReadonlySet<RunStatus> = new Set(['queued', 'starting', 'started', 'running']);
 
 /** Whether a run opens a chat started from the web. */
-export function opensWebChat(run: Pick<TurnRun, 'origin'>): boolean {
+function opensWebChat(run: Pick<TurnRun, 'origin'>): boolean {
   return run.origin?.kind === 'session-relay' && run.origin.newChat === true;
 }
 

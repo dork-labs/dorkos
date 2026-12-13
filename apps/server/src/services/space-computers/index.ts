@@ -23,11 +23,16 @@ export {
   ComputerLinkRefusedError,
   inRecordQueue,
   linkFromCode,
-  linkedByOwner,
   recordForChannel,
   recordUnlinked,
   repairLinkedComputers,
 } from './records.js';
+/**
+ * Whether the space's owner linked a computer.
+ *
+ * @public Named by specs/space-computer-contract/02-specification.md (§5.3, W12); kept until the gate note's §4 standing-change rule for a linked computer reads it.
+ */
+export { linkedByOwner } from './records.js';
 
 /** The store; `none` on an agent computer, which is no home and keeps no records. */
 let installed: SpaceComputerStore | 'none' | undefined;

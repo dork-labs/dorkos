@@ -84,7 +84,7 @@ export function turnFinishedNotice(run: TurnRun, ending: string, now: number): N
 }
 
 /** Where a chat runs, as far as this boot can tell, for the row's label and agent. */
-export interface ChatPlace {
+interface ChatPlace {
   /** The folder its runtime runs it in. */
   cwd?: string;
   /** The agent whose home that folder is. */

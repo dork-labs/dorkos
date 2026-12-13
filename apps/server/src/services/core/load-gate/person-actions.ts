@@ -19,7 +19,7 @@ export type LoadGateForPerson = Pick<
 >;
 
 /** What one action did, and the agent whose job it was when this server holds its name. */
-export interface PersonJobActionResult {
+interface PersonJobActionResult {
   readonly result: JobActionResult;
   readonly agentName?: string;
 }

@@ -169,6 +169,8 @@ export function recordedConnection(
  * W18 writes a placement, with the runtime each computer says would run one
  * (`agents.sync.launch`, W11 PR2), kept as a label. No other call is served
  * yet; each later step adds its own here.
+ *
+ * @internal Exported for testing.
  */
 export const HOME_CALLS: HomeCallServer = {
   features: [

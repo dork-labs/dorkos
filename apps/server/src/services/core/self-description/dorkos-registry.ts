@@ -195,6 +195,8 @@ const cloudAccountDomain = createCloudAccountDomain({
  * names a person (DOR-4972's read reads a caller nobody named as no owner), and what the
  * owner reads of a program that held a claim (DOR-5463). Each is read when a call runs,
  * never when this module loads.
+ *
+ * @internal Exported for testing.
  */
 export const workGraphReadDomain = createWorkGraphReadDomain({
   readerOf: (audit, context) => readerFor(audit, context),
@@ -223,6 +225,8 @@ export const workGraphReadDomain = createWorkGraphReadDomain({
  * The app's chat reads (DOR-4978), handed the session read guard's rule and the
  * runtime registry's two lookups here, at the composition root. Each is read
  * when a call runs, never when this module loads.
+ *
+ * @internal Exported for testing.
  */
 export const sessionReadsDomain = createSessionReadsDomain({
   mayRead: (context, chatId) =>

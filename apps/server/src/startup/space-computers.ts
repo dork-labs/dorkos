@@ -95,6 +95,7 @@ export function extensionStartComputerReader() {
  * An install's one-way hash, as provenance lines sign it.
  *
  * @param installId - The install's id.
+ * @internal Exported for testing.
  */
 export function installHostHash(installId: string): string {
   return createHash('sha256')

@@ -537,6 +537,7 @@ async function invokeAs(
  * @param personOnRestPath - Whether the capability's own REST path minted a person proof for
  *   this read, with no program credential (no API key or bearer).
  * @returns The derived answers; no header value is in them.
+ * @internal Exported for testing.
  */
 export function capabilityRequestFacts(
   facts: RequestFacts,

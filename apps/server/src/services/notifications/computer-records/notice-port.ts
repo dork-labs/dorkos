@@ -19,7 +19,11 @@ import { writeAccountNotice } from '../emitters/run-lifecycle.js';
 import { armEscalation } from '../escalation-service.js';
 import { notify, resolveStanding } from '../notification-service.js';
 
-/** The most characters of a computer's label for a device a row shows. */
+/**
+ * The most characters of a computer's label for a device a row shows.
+ *
+ * @internal Exported for testing.
+ */
 export const DEVICE_LABEL_MAX = 64;
 
 /** What a row says when a computer's label for a device has nothing left to show. */
@@ -37,6 +41,7 @@ const UNSHOWN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
  * {@link DEVICE_LABEL_MAX} characters. A normal label passes unchanged.
  *
  * @param label - The label as the computer reported it.
+ * @internal Exported for testing.
  */
 export function deviceLabel(label: string): string {
   const shown = [...label.replace(UNSHOWN, '').trim()].slice(0, DEVICE_LABEL_MAX).join('').trim();

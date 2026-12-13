@@ -36,10 +36,18 @@ import {
 } from '../../services/runs/turn-levels/run-turn-levels.js';
 import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
 
-/** The audit action of one DorkOS tool call from a run's background work. */
+/**
+ * The audit action of one DorkOS tool call from a run's background work.
+ *
+ * @internal Exported for testing.
+ */
 export const BACKGROUND_TOOL_ACTION = 'runtime.background_tool_used';
 
-/** The audit action of one DorkOS tool call a helper made while its turn was still running. */
+/**
+ * The audit action of one DorkOS tool call a helper made while its turn was still running.
+ *
+ * @internal Exported for testing.
+ */
 export const LIVE_HELPER_TOOL_ACTION = 'runtime.helper_tool_used';
 
 /**

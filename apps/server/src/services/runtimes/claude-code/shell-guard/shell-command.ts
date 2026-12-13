@@ -245,7 +245,7 @@ export interface ResolveOptions {
  * The paths a word could name, and whether the reader knows them exactly: `unclear` says why
  * not. Only a plain word is judged; a script's text (`pieces`) is another language.
  */
-export interface Resolved {
+interface Resolved {
   paths: string[];
   unclear?: UnclearWhy;
   /** For `unmodelled-form`, which kind of form, for counting only. */

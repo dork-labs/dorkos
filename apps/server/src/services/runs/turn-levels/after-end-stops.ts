@@ -27,7 +27,7 @@ import type { RunStopRequest, RunStore } from '../run-store.js';
  * @param request - Who asked, and through which door.
  * @returns Always `undefined`: no receipt is attached to such a request.
  */
-export function writeAfterEndStop(
+function writeAfterEndStop(
   db: Db,
   store: RunStore,
   markerRunId: string | undefined,

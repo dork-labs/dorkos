@@ -361,7 +361,4 @@ export interface RunStoreOptions extends RunBootOptions {
  * ran out, recovery put it back), is never a hand-back: a claimed protected
  * run ends `outcome_unknown` instead.
  */
-export const REQUEUE_CAUSES = ['hand_back', 'runtime_opened'] as const;
-
-/** One of {@link REQUEUE_CAUSES}. */
-export type RequeueCause = (typeof REQUEUE_CAUSES)[number];
+export type RequeueCause = 'hand_back' | 'runtime_opened';

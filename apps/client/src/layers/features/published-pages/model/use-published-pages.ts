@@ -12,7 +12,7 @@ import { useTransport } from '@/layers/shared/model';
 import { refusalText, shareRefusalText } from '../lib/page-copy';
 
 /** TanStack Query key for the person's published pages. */
-export const publishedPagesKey = ['published-pages'] as const;
+const publishedPagesKey = ['published-pages'] as const;
 
 /** The biggest page the server answers, so a list is one call for nearly everyone. */
 const PAGE = 200;

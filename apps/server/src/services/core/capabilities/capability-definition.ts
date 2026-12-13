@@ -101,9 +101,6 @@ export type CapabilityNetworkMode = 'lowers-power' | 'person-held' | 'handler-ru
 /** A refusal status a capability's HTTP route may document on its own. */
 export type CapabilityHttpErrorStatus = 400 | 403 | 404 | 409 | 412 | 413 | 415 | 500 | 503;
 
-/** One documented refusal, and the sentence it may declare (`declarations/refusal-sentences.ts`). */
-export type { CapabilityHttpError } from './declarations/refusal-sentences.js';
-
 /**
  * A capability declared by a service domain: the single source of truth every
  * agent-facing surface is generated from.

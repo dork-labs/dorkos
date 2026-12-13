@@ -73,36 +73,31 @@ import type { RunSlots } from './effects/handlers/start-turn.js';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 
-export {
-  IllegalRunTransitionError,
-  RunStore,
-  RUN_LEASE_MS,
-  RUN_LEASE_RENEW_MS,
-  type RunEndingDetail,
-  type RunStopRequest,
-  type TurnRun,
-} from './run-store.js';
+export { RunStore, type RunEndingDetail, type RunStopRequest, type TurnRun } from './run-store.js';
+/**
+ * How long a run's lease lasts, for the tests that age one past it.
+ *
+ * @internal Exported for testing.
+ */
+export { RUN_LEASE_MS } from './run-store.js';
+/**
+ * The run facts sink, for the tests that build a record without {@link installRunRecord}.
+ *
+ * @internal Exported for testing.
+ */
 export { createRunFactsSink } from './run-facts-sink.js';
-export { setQuietTurn, type QuietTurn } from './effects/turn-notices.js';
+export { setQuietTurn } from './effects/turn-notices.js';
 export { ExtensionStartIntents } from './extension-start/intents.js';
 export type { ScheduleCapSource } from './schedule-cap.js';
 export type { RoomSlotHolder, RoomSlotSeat } from './room-admission.js';
-export {
-  ROOM_TRIGGER_SOURCE,
-  roomTriggerRef,
-  type RoomHold,
-  type RoomTrigger,
-} from './room-hold.js';
-export type { RoomLine, RoomTriggerSave, WaitingRoomRun } from './room-line.js';
-export type { RoomOutcomeOwner, RoomOutcomePayload } from './effects/handlers/room-outcome.js';
-export type { RunTurnReading } from './run-turn-stream.js';
+export type { RoomHold, RoomTrigger } from './room-hold.js';
+export type { RoomLine } from './room-line.js';
+export type { RoomOutcomePayload } from './effects/handlers/room-outcome.js';
 export type { StopRequestRef } from './run-stops.js';
 export {
   RUN_ENDS,
   SpaceTurnPort,
   TurnStartRefusedError,
-  type RunWatchFilter,
-  type SpaceRefusalReason,
   type AccountMove,
   type AccountPreview,
   type BuiltTurn,
@@ -201,6 +196,7 @@ export interface RunRecordOptions extends RunBootOptions {
  *
  * @param db - The machine store.
  * @param opts - This boot's epoch (§6.1), what the handlers need, and in tests the clock.
+ * @internal Exported for testing.
  */
 export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
   const {

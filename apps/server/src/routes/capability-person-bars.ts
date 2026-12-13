@@ -35,7 +35,7 @@ export interface CallerBarPasses {
  * t1j): `person` or `program` behind a person bar, the owner (hashed) behind
  * the account-decision bar.
  */
-export type CallerBarOutcome =
+type CallerBarOutcome =
   | { readonly ok: true; readonly tag: string; readonly passes: CallerBarPasses }
   | { readonly ok: false; readonly problem: Problem };
 

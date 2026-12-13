@@ -114,6 +114,8 @@ export interface InSessionLiveFacts {
  * (C11-3): the helper agent that made it, by the `agent_id` its hook named,
  * which is the id its `task_started` registered the helper under. Absent for a
  * call on the main thread.
+ *
+ * @internal Exported for testing.
  */
 export interface InSessionCallLive {
   /** The helper's `agent_id`, when a helper made the call. */
@@ -164,7 +166,7 @@ export interface InSessionToolSet {
 }
 
 /** Everything one build of the in-session server reaches on the space side. */
-export interface InSessionTools extends InSessionToolSet {
+interface InSessionTools extends InSessionToolSet {
   /** Whether the session's identity is a registered agent (eager-loads the agent-to-agent tools). */
   readonly registeredAgent: boolean;
   /**
