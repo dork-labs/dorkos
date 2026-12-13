@@ -186,6 +186,17 @@ export const ApprovedPermissionSetSchema = z.object({
    * its card named then, a panel tab and a Settings page.
    */
   slots: z.array(z.string()).optional(),
+  /**
+   * Whether waking chats (`allow.wakes`) was approved (spec
+   * `one-wake-and-watchers` §7.3). Absent: not approved, even on an approval
+   * that recorded no set at all.
+   */
+  wakes: z.boolean().optional(),
+  /**
+   * The tools approved to register watches (`registersWatches: true`), sorted.
+   * One newly marked asks again. Absent: none.
+   */
+  watchTools: z.array(z.string()).optional(),
 });
 
 /** The permission set a person approved for one extension. */

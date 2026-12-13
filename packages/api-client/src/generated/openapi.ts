@@ -21726,6 +21726,8 @@ export interface components {
                 };
                 appOpens?: string[];
                 slots?: string[];
+                wakes?: boolean;
+                watchTools?: string[];
             };
             expectedDigest?: string;
         };
@@ -21939,6 +21941,8 @@ export interface components {
                         };
                         appOpens?: string[];
                         slots?: string[];
+                        wakes?: boolean;
+                        watchTools?: string[];
                     };
                 };
             }[];
@@ -21947,6 +21951,7 @@ export interface components {
                 programs: string[];
                 agentTools: string[];
                 agents: string[];
+                wakes?: string[];
                 network: {
                     anything: boolean;
                     hosts: string[];
@@ -21965,6 +21970,8 @@ export interface components {
                 refusedReason?: string;
             }[];
             agents: boolean;
+            wakes?: boolean;
+            watchTools?: string[];
             hasPage: boolean;
             slots?: string[];
             writes?: ("data" | "canvas" | "inbox" | "work" | "files" | "rooms" | "forward")[];
@@ -22016,6 +22023,8 @@ export interface components {
             runtime: boolean;
             apps?: string[];
             slots?: string[];
+            wakes?: boolean;
+            watchTools?: string[];
         } | null;
         ExtensionAgentToolSummary: {
             name: string;
@@ -22475,6 +22484,8 @@ export interface components {
                     };
                     appOpens?: string[];
                     slots?: string[];
+                    wakes?: boolean;
+                    watchTools?: string[];
                 };
             }[];
             setHash: string;

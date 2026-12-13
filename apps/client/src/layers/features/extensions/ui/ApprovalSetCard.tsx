@@ -78,6 +78,10 @@ export function grantLines(grant: ApprovalSetGrant): Array<[string, string]> {
   if (grant.agents.length > 0) {
     lines.push(['Agents', `${grant.agents.join(', ')} can message your agents and start chats`]);
   }
+  const wakes = grant.wakes ?? [];
+  if (wakes.length > 0) {
+    lines.push(['Wakes', `${wakes.join(', ')} can wake a chat that asks them to watch`]);
+  }
   if (grant.network.anything) lines.push(['Network', 'Can reach anything this computer can']);
   else if (grant.network.hosts.length > 0) {
     lines.push(['Network', `Can reach ${grant.network.hosts.join(', ')}`]);

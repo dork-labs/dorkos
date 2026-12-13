@@ -116,9 +116,12 @@ export function ratchetFullAccessApprovals(records: readonly ExtensionRecord[]):
     // The places stay as the stored yes had them (DOR-4282): one that never
     // recorded places keeps reading as such, so it covers the same places,
     // keeps its grace (`isolation/place-grace.ts`), and a place its card
-    // never named still asks once. A ratchet never widens.
+    // never named still asks once. A ratchet never widens. Nor does it record
+    // wakes: no approval from before them covers them (one-wake §7.3).
     const reach: ApprovedPermissionSet = { ...declared };
     delete reach.slots;
+    delete reach.wakes;
+    delete reach.watchTools;
     additions[record.id] = stored?.slots ? { ...reach, slots: stored.slots } : reach;
   }
   if (Object.keys(additions).length === 0) return;

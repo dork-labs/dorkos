@@ -104,6 +104,10 @@ interface AgentAddsSinceApproval {
   runtime: boolean;
   /** Apps it now calls, the same way, when the approval record names any. */
   apps?: string[];
+  /** Whether waking chats (`allow.wakes`) is new. */
+  wakes?: boolean;
+  /** Tools newly marked to register watches, the same way. */
+  watchTools?: string[];
 }
 
 /** {@link waitingForAgents}' answer: nothing for an extension that is not waiting. */
@@ -139,6 +143,8 @@ export function waitingForAgents(
       agents: added.agents,
       runtime: added.runtime,
       ...(added.apps && { apps: labels(added.apps) }),
+      ...(added.wakes && { wakes: true }),
+      ...(added.watchTools && { watchTools: labels(added.watchTools) }),
     },
   };
 }
