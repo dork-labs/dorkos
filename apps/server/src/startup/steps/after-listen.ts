@@ -84,6 +84,8 @@ import {
 } from '../../services/core/hub-relay/index.js';
 import { hubRelayWake } from '../../services/core/hub/hub-relay-wake.js';
 import { keepSessionRelayUp } from '../../services/core/session-relay/index.js';
+import { readRelayPin } from '../../services/core/session-relay/pin-store.js';
+import { setEnvComputerName } from '../../services/runtimes/shared/source/agent-context-source.js';
 import { remoteComputersOn, startMacHome } from '../mac-home/mac-home.js';
 
 /** What {@link startAfterListen} reads from the startup steps before it. */
@@ -137,6 +139,10 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     PORT,
     docDeliveryRunner,
   } = built;
+
+  // An agent computer's agents' `<env>` block names this computer (W12): set before any turn can
+  // start or resume here, so the block is the same for every turn of this process.
+  if (isAgentComputer()) setEnvComputerName(readRelayPin()?.computerName);
 
   // Recovery, first (spec `turns-survive-restarts` §7.3): every run a restart
   // ended is decided, and what follows it saved, before the worker carries

@@ -513,6 +513,10 @@ async function buildEnvBlock(
     `Platform: ${facts.platform}`,
     `OS Version: ${facts.osVersion}`,
     `Node.js: ${facts.node}`,
+    // Which computer the agent runs on, said only on an agent computer (W12): a Mac's is unchanged.
+    ...(facts.computer !== undefined
+      ? [`Computer: ${facts.computer}, an agent computer; its home runs your DorkOS tools`]
+      : []),
   ];
 
   return `<env>\n${lines.join('\n')}\n</env>`;
