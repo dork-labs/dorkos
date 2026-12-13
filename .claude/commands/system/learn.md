@@ -55,8 +55,8 @@ Execute these phases sequentially. This is an **interactive, collaborative** pro
   # Check existing skills
   Search .claude/skills/ for related patterns
 
-  # Check existing commands
-  Search .claude/commands/ for related functionality
+  # Check legacy commands (being moved to skills)
+  Search .claude/commands/ and .agents/skills/ for related functionality
 
   # Check hooks (configured in settings.json)
   Read .claude/settings.json for hook configurations
@@ -139,15 +139,15 @@ Skip this phase for retrospective mode.
 
 - [ ] **4.1** Determine what type of component to create:
 
-  | If the behavior...                                     | Create a...          |
-  | ------------------------------------------------------ | -------------------- |
-  | Should be available automatically when context matches | **Skill** (default)  |
-  | User should explicitly trigger it                      | **Command**          |
-  | Must happen at specific lifecycle events               | **Hook**             |
-  | Needs context isolation for complex tasks              | **Agent**            |
-  | Is core system knowledge                               | **AGENTS.md update** |
+  | If the behavior...                                     | Create a...                                                        |
+  | ------------------------------------------------------ | ------------------------------------------------------------------ |
+  | Should be available automatically when context matches | **Skill** (default)                                                |
+  | User should explicitly trigger it                      | **Skill** with `disable-model-invocation: true`, named `area-verb` |
+  | Must happen at specific lifecycle events               | **Hook**                                                           |
+  | Needs context isolation for complex tasks              | **Agent**                                                          |
+  | Is core system knowledge                               | **AGENTS.md update**                                               |
 
-  **Default to Skill** unless there's a clear reason for another type.
+  **Default to Skill** unless there's a clear reason for another type. Never create a command in `.claude/commands/` (legacy; ADR-261213-003832).
   Only ask the user if it's genuinely unclear which type is best.
 
 - [ ] **4.2** Check for conflicts with existing behaviors:

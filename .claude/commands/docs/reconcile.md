@@ -303,7 +303,7 @@ staleness nag (`.claude/hooks/session-maintenance.sh`) resets:
 date -u +"%Y-%m-%dT%H:%M:%SZ" > docs/.last-reviewed
 ```
 
-This marker is local to each checkout and mirrors how `/adr:review` stamps
+This marker is local to each checkout and mirrors how `/adr-review` stamps
 `decisions/.last-reviewed`. Stamp it here, not in
 `/docs:status`: reconcile is the action that actually reviews guides against the
 code and updates the freshness table, so it is the true "I just reviewed the

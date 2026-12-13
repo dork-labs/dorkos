@@ -1,8 +1,8 @@
 ---
-description: Create a new Architecture Decision Record
+name: adr-create
+description: "Create a new Architecture Decision Record. Use when a significant technical decision needs recording outside a spec."
 argument-hint: '<decision-title>'
 allowed-tools: Read, Write, Edit, Grep, Glob, AskUserQuestion, Bash(node:*)
-category: documentation
 ---
 
 # Create Architecture Decision Record
@@ -119,5 +119,5 @@ ADR Created
 ## Example
 
 ```
-/adr:create Use SSE for real-time streaming instead of WebSockets
+/adr-create Use SSE for real-time streaming instead of WebSockets
 ```

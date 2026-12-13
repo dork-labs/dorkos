@@ -10,31 +10,30 @@ Add a new process, update an existing one, or improve the Claude Code harness pe
 
 ## Component reference
 
-The component types, their locations, when to use each (command vs agent vs skill vs rule vs hook), naming conventions, and per-component templates all live in `.claude/README.md` under **"Maintaining the Harness"**. That is the source of truth — follow its templates rather than inventing structure. Quick orientation:
+The component types, their locations, when to use each (skill vs agent vs rule vs hook), naming conventions, and per-component templates all live in `.claude/README.md` under **"Maintaining the Harness"**. That is the source of truth — follow its templates rather than inventing structure. Quick orientation:
 
-| Type            | Location                                 | Invocation                                       |
-| --------------- | ---------------------------------------- | ------------------------------------------------ |
-| Command         | `.claude/commands/[namespace]/[name].md` | User types `/namespace:name`                     |
-| Agent           | `.claude/agents/[name].md`               | Dispatched via the Agent tool (isolated context) |
-| Skill           | `.claude/skills/[name]/SKILL.md`         | Model-invoked when context matches               |
-| Rule            | `.claude/rules/[topic].md`               | Path-triggered via `paths:` frontmatter          |
-| Hook            | `.claude/settings.json`                  | Lifecycle-event-triggered                        |
-| Developer guide | `contributing/[name].md`                 | Reference docs (use `writing-developer-guides`)  |
+| Type            | Location                         | Invocation                                       |
+| --------------- | -------------------------------- | ------------------------------------------------ |
+| Agent           | `.claude/agents/[name].md`       | Dispatched via the Agent tool (isolated context) |
+| Skill           | `.claude/skills/[name]/SKILL.md` | `/name`, or model-invoked when context matches   |
+| Rule            | `.claude/rules/[topic].md`       | Path-triggered via `paths:` frontmatter          |
+| Hook            | `.claude/settings.json`          | Lifecycle-event-triggered                        |
+| Developer guide | `contributing/[name].md`         | Reference docs (use `writing-developer-guides`)  |
 
-Skills that must work in both Claude Code and Codex live canonically in `.agents/skills/` — see the `syncing-agent-skills` skill before creating or renaming one.
+Never create a command in `.claude/commands/`: that format is legacy and being moved to skills (ADR-261213-003832). Something a person types is a skill named `area-verb`, with `disable-model-invocation: true` only when no agent should run it (README → "Adding an Entry Point"). Skills that must work in Claude Code, Codex and OpenCode live canonically in `.agents/skills/` — see the `syncing-agent-skills` skill before creating or renaming one.
 
 ## Workflow
 
 ### 1. Research
 
-- Read `.claude/README.md` (inventory, conventions) and the components related to the request — grep `.claude/commands`, `.claude/agents`, `.claude/skills`, `.claude/rules` for overlapping functionality.
+- Read `.claude/README.md` (inventory, conventions) and the components related to the request — grep `.claude/skills`, `.agents/skills`, `.claude/commands` (legacy), `.claude/agents`, `.claude/rules` for overlapping functionality.
 - Identify what the change interacts with: existing processes that reference it, hooks that validate it, README tables that list it.
 - If the request involves Claude Code architecture decisions (new hook events, skill mechanics, recent features), dispatch the `claude-code-guide` agent to check current official guidance first.
 - If the request is ambiguous, ask before planning. If the user actually wants to _discover_ an approach through experimentation, redirect to `/system:learn` — it runs the experimentation loop and calls back into this command to codify.
 
 ### 2. Plan and batch-confirm
 
-Present one plan covering everything: files to create (with purpose), files to modify (with what changes), and a preview of the key content. Wait for explicit confirmation **before writing any files**. If there are genuine design choices (e.g. skill vs command), present them with a recommendation.
+Present one plan covering everything: files to create (with purpose), files to modify (with what changes), and a preview of the key content. Wait for explicit confirmation **before writing any files**. If there are genuine design choices (e.g. skill vs hook), present them with a recommendation.
 
 ### 3. Execute
 
@@ -51,4 +50,4 @@ Read back what was written, confirm no broken cross-references, and report what 
 
 ## Quality bar
 
-Before presenting the plan, check: follows existing naming conventions; right component type for the invocation model (who decides when it runs — user → command, model → skill, event → hook, isolated execution → agent, file-path context → rule); complete frontmatter; no conflict or duplication with existing processes.
+Before presenting the plan, check: follows existing naming conventions; right component type for the invocation model (who decides when it runs — a person → skill with `disable-model-invocation: true`, a person or the model → skill, event → hook, isolated execution → agent, file-path context → rule); complete frontmatter; no conflict or duplication with existing processes.

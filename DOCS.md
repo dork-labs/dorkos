@@ -62,8 +62,8 @@ The doc trees are kept honest by harness mechanisms, not by hope:
   (drift against recent code), and `/docs:coverage` (the doc-to-code coverage
   map). The `writing-developer-guides` skill structures new guides.
 - **Research**: `/research:curate` inventories and updates frontmatter status.
-- **Decisions**: `/adr:from-spec` applies the significance rubric at extraction
-  (no draft state); `/adr:review` accepts, deprecates, or archives proposed ADRs.
+- **Decisions**: `/adr-from-spec` applies the significance rubric at extraction
+  (no draft state); `/adr-review` accepts, deprecates, or archives proposed ADRs.
 - **Specs**: `/spec:audit` reconciles `specs/manifest.json` against the
   filesystem.
 - **SessionStart digest**: `.claude/hooks/session-maintenance.sh` surfaces ADR

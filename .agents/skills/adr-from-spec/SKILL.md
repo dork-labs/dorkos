@@ -1,8 +1,8 @@
 ---
-description: Extract Architecture Decision Records from a completed spec
+name: adr-from-spec
+description: "Extract Architecture Decision Records from a completed spec. Use when a spec is specified or validated and has no extracted ADRs yet."
 argument-hint: '<spec-slug>'
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash(node:*), Bash(gh:*), Bash(git:*)
-category: documentation
 ---
 
 # Extract ADRs from Specification
@@ -60,7 +60,7 @@ Then for each qualifying decision:
    Partial supersession). Undocumented drift — code moving on with no successor record — is the
    dominant way this corpus has rotted; this step is where it gets prevented.
 1. Draft the ADR using the `decisions/TEMPLATE.md` format with its allocated `<id>`: Context from the spec's research/ideation sections, Decision from its design/recommendation sections, Consequences from its trade-off analysis.
-2. Set the status by shipped-ness: **`accepted`** if the spec has already shipped (spec manifest status `implemented`/`completed`, or the implementing PR is merged — verify with `gh pr list --state merged --search "$ARGUMENTS"` or the spec's `04-implementation.md`); otherwise **`proposed`** (it will progress via `/adr:review` once implemented). Never `draft`.
+2. Set the status by shipped-ness: **`accepted`** if the spec has already shipped (spec manifest status `implemented`/`completed`, or the implementing PR is merged — verify with `gh pr list --state merged --search "$ARGUMENTS"` or the spec's `04-implementation.md`); otherwise **`proposed`** (it will progress via `/adr-review` once implemented). Never `draft`.
 3. Set `spec:` frontmatter to `$ARGUMENTS`, write the file at `decisions/<id>-<slug>.md`, and add a manifest entry to `decisions/manifest.json` keyed by `id` (there is no `nextNumber` counter).
 
 ### Step 6: Display Summary
@@ -74,5 +74,5 @@ Report three groups:
 ## Example
 
 ```
-/adr:from-spec cross-client-session-sync
+/adr-from-spec cross-client-session-sync
 ```
