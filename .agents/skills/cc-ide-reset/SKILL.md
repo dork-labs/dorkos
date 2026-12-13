@@ -1,6 +1,8 @@
 ---
+name: cc-ide-reset
 description: Remove custom VS Code color scheme
 allowed-tools: Read, Edit
+disable-model-invocation: true
 ---
 
 # Reset VS Code IDE Color Scheme
@@ -9,7 +11,7 @@ Remove the custom `workbench.colorCustomizations` from `.vscode/settings.json`, 
 
 ## Scope
 
-**IMPORTANT: This command ONLY modifies project-level settings.**
+**IMPORTANT: This skill ONLY modifies project-level settings.**
 
 | Setting               | Path                                                    | Modified? |
 | --------------------- | ------------------------------------------------------- | --------- |

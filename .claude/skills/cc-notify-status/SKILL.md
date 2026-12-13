@@ -1,6 +1,8 @@
 ---
+name: cc-notify-status
 description: Show notification sound status at user and project levels
 allowed-tools: Bash
+disable-model-invocation: true
 ---
 
 # Notification Sound Status
@@ -55,8 +57,8 @@ echo "║"
 echo "╠══════════════════════════════════════════════════════════════╣"
 echo "║"
 echo "║  Commands:"
-echo "║    /cc:notify:on   - Enable notification sound"
-echo "║    /cc:notify:off  - Disable notification sound"
+echo "║    /cc-notify-on   - Enable notification sound"
+echo "║    /cc-notify-off  - Disable notification sound"
 echo "║"
 echo "╚══════════════════════════════════════════════════════════════╝"
 ```

@@ -1,7 +1,7 @@
 ---
-description: Drive a running DorkOS through several browser windows at once and report what an operator would see
+name: multiwindow
+description: "Drive a running DorkOS through several browser windows at once and report what an operator would see. Use when asked to check DorkOS under several concurrent windows; needs an instance that is already running, and spends model time per window."
 argument-hint: '[windows] [base-url] [--headed]'
-category: testing
 ---
 
 # Multi-window check
