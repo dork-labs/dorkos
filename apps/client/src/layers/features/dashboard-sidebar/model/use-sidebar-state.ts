@@ -23,7 +23,7 @@ import { useRouterState, useSearch } from '@tanstack/react-router';
 import { useShallow } from 'zustand/shallow';
 import type { SessionLifecycle } from '@dorkos/shared/session-stream';
 import { listedPageAt, useRenderSlot } from '@/layers/shared/lib';
-import { PUBLISHED_PAGES_EXPERIMENT, useMenuExtensionPages, useNow } from '@/layers/shared/model';
+import { useMenuExtensionPages, useNow } from '@/layers/shared/model';
 import {
   disambiguateDisplayNames,
   useExecutionExceptions,
@@ -31,7 +31,7 @@ import {
 } from '@/layers/entities/agent';
 import {
   toSidebarModelPrefs,
-  useExperimentEnabledState,
+  usePublishedPagesState,
   useSidebarPrefs,
 } from '@/layers/entities/config';
 import { appAccessibleName, useAppCatalog } from '@/layers/entities/extension';
@@ -392,8 +392,8 @@ export function useSidebarState(): SidebarState {
     [todosEnabled, todoBadge]
   );
 
-  // ── The Published pages door (DOR-5302) ── absent while its experiment is off.
-  const publishedPages = useExperimentEnabledState(PUBLISHED_PAGES_EXPERIMENT).enabled;
+  // ── The Published pages door (DOR-5302) ── absent while a person has it off.
+  const publishedPages = usePublishedPagesState().enabled;
 
   return useMemo(
     () => ({

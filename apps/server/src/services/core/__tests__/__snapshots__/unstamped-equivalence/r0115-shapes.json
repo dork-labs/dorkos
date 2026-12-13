@@ -166,7 +166,7 @@
   },
   "providers": {},
   "publishedPages": {
-    "enabled": false
+    "enabled": true
   },
   "publishing": {
     "limits": {

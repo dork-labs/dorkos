@@ -22,8 +22,9 @@
  *   did it (a person, or an agent and its chat) and whether the turn was
  *   marked. The password is never in a row, a log or an agent's answer: only a
  *   person calling from the app receives it, once.
- * - **Sharing is off until the experiment is on** (`publishedPages.enabled`), so
- *   nothing asks DorkOS Cloud for a key that can share before sharing is live.
+ * - **Sharing is off while a person has Published pages off**
+ *   (`publishedPages.enabled`, on by default since 0.153.2), so nothing asks
+ *   DorkOS Cloud for a key that can share then.
  *   Stopping a share always works: taking one back is the safe direction. It
  *   needs only `pages:narrow`, so it never asks Cloud to replace a key.
  *
