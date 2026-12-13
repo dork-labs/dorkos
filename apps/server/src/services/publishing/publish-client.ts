@@ -13,6 +13,7 @@
 import { createHash } from 'node:crypto';
 import {
   PUBLISH_BLOB_CONTENT_TYPE,
+  PUBLISH_SHARING_OFF,
   PublishCommitResponseSchema,
   PublishKeySchema,
   PublishListRemoveResponseSchema,
@@ -119,6 +120,20 @@ function refusalOf(res: Response, body: unknown): PublishServiceRefusal {
 }
 
 /**
+ * What a `5xx` answer means. Every one is a passing outage, except the
+ * contract's `501` `sharing_off` (`PUBLISH_SHARING_OFF`): sharing is switched
+ * off in DorkOS Publish, a refusal the app passes on rather than retrying.
+ *
+ * @param res - The `5xx` answer.
+ */
+async function serverSideRefusal(res: Response): Promise<Error> {
+  if (res.status !== PUBLISH_SHARING_OFF.status) return new PublishServiceUnreachable();
+  const data: unknown = await res.json().catch(() => undefined);
+  const refusal = refusalOf(res, data);
+  return refusal.code === PUBLISH_SHARING_OFF.code ? refusal : new PublishServiceUnreachable();
+}
+
+/**
  * Build a client for one key.
  *
  * @param options - The service's origin, the key and the fetch.
@@ -144,7 +159,7 @@ export function createPublishClient(options: PublishClientOptions) {
     } catch {
       throw new PublishServiceUnreachable();
     }
-    if (res.status >= 500) throw new PublishServiceUnreachable();
+    if (res.status >= 500) throw await serverSideRefusal(res);
     if (res.status === 204) return undefined;
     const data: unknown = await res.json().catch(() => undefined);
     if (res.status >= 400) throw refusalOf(res, data);
