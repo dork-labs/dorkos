@@ -456,13 +456,13 @@ export class CtxDispatcher {
       this.refuse(id, toWireError(gateRefusal(path)));
       return false;
     }
-    // The real ctx has `connections` only when the host built it for a copy
-    // that declares connections and may hold them (DOR-3547).
     const wakes = wakeGateRefusal(gate, this.options.ctx);
     if (wakes) {
       this.refuse(id, wakes);
       return false;
     }
+    // The real ctx has `connections` only when the host built it for a copy
+    // that declares connections and may hold them (DOR-3547).
     if (gate === 'connections' && !this.options.ctx.connections) {
       this.refuse(id, refusal(CONNECTIONS_REFUSAL, 'EXTENSION_CONNECTION_NOT_DECLARED'));
       return false;

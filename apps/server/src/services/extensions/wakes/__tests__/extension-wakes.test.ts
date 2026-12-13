@@ -154,8 +154,8 @@ describe('who gets ctx.wakes', () => {
     expect(createExtensionWakes({ ...base, manifest: manifest() })).toBeDefined();
   });
 
-  // Purpose: an in-process copy whose tool is marked registersWatches still can't register.
-  it('refuses an in-process copy that marks a watch tool, even if it were handed one', () => {
+  // Purpose: an in-process copy whose manifest says allow.wakes and marks a watch tool gets none.
+  it('gives no ctx.wakes to an in-process copy that claims allow.wakes and a watch tool', () => {
     const inProcess = {
       ...manifest(),
       serverCapabilities: { serverEntry: './server.ts', allow: { wakes: true } },
@@ -245,6 +245,68 @@ describe('register', () => {
   });
 });
 
+describe('register while the reach rule is still answering', () => {
+  /** A reach rule held open until the test lets it answer. */
+  function heldReach() {
+    let answer!: () => void;
+    const gate = new Promise<void>((resolve) => (answer = resolve));
+    const made = createExtensionWakes({
+      extensionId: APP,
+      appName: 'PR Pal',
+      manifest: manifest(),
+      reach: async () => {
+        await gate;
+        return null;
+      },
+    })!;
+    return { made, answer };
+  }
+
+  // Purpose: the call or its turn can end during the await; register checks again after it.
+  it('refuses when the call ends or the turn changes while it waits', async () => {
+    const closing = heldReach();
+    const id = call();
+    const pending = code(closing.made.register({ callId: id, label }));
+    closeCall(id);
+    closing.answer();
+    expect(await pending).toBe('call_ended');
+
+    const moving = heldReach();
+    const pending2 = code(moving.made.register({ callId: call(), label }));
+    live.set(CHAT, 'run-2');
+    moving.answer();
+    expect(await pending2).toBe('call_ended');
+    expect(wakes.list({})).toEqual([]);
+  });
+
+  // Purpose: the claim is taken before the await, so two registers at once on one call save one.
+  it('saves one watch for two registers racing on one call', async () => {
+    const racing = heldReach();
+    const id = call();
+    const both = [
+      code(racing.made.register({ callId: id, label })),
+      code(racing.made.register({ callId: id, label })),
+    ];
+    racing.answer();
+    expect((await Promise.all(both)).sort()).toEqual(['call_used', undefined].sort());
+    expect(wakes.list({})).toHaveLength(1);
+  });
+});
+
+describe('list by id', () => {
+  // Purpose: an old watch is found by id however many newer ones the app has made since.
+  it('finds an old active watch behind more than 500 newer ones', async () => {
+    const old = await api().register({ callId: call(), label });
+    for (let i = 0; i < 500; i++) {
+      const newer = await api().register({ callId: call(), label: `${label} ${i}` });
+      await api().cancel({ registrationId: newer.id });
+    }
+    expect((await api().list({ registrationIds: [old.id] })).map((w) => w.state)).toEqual([
+      'active',
+    ]);
+  }, 30_000);
+});
+
 describe('a call that threw', () => {
   // Purpose (Security, PR 3): the binding closes the call however it ends, so its id is dead.
   it('answers call_ended for the callId of a handler that threw', async () => {
@@ -300,6 +362,9 @@ describe('fire, cancel and list', () => {
     );
     await api(manifest(), OTHER).register({ callId: call('watch_thing', CHAT, OTHER), label });
     expect((await api().list()).map((w) => w.id)).toEqual([watch.id]);
+    expect((await api().list({ registrationIds: [watch.id, 'made-up'] })).map((w) => w.id)).toEqual(
+      [watch.id]
+    );
     expect(await api().list({ state: 'active' })).toEqual([]);
   });
 });

@@ -18,8 +18,8 @@
  * or one made while the next turn runs, can't register (spec
  * `one-wake-and-watchers` §7.1). With no run at open, there is none to match.
  *
- * Nothing outside tests reads the table yet: a later wake API resolves a
- * `callId` through {@link getOpenCall}, for the calling extension only.
+ * `ctx.wakes.register` resolves a `callId` through {@link getOpenCall}, for the
+ * calling extension only (`wakes/extension-wakes.ts`).
  *
  * @module services/extensions/agent-tools/open-calls
  */
@@ -119,7 +119,7 @@ export function releaseRegistration(callId: string): void {
  *
  * @param callId - The id the extension was handed.
  * @param extensionId - The extension asking.
- * @internal Read only by tests until the wake API's `register` uses it.
+ * @internal Read by `ctx.wakes.register` (`wakes/extension-wakes.ts`).
  */
 export function getOpenCall(callId: string, extensionId: string): OpenCall | undefined {
   const entry = openCalls.get(callId);

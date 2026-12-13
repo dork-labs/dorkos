@@ -197,12 +197,19 @@ export function createExtensionWakes(deps: ExtensionWakesDeps): WakesApi | undef
 
     async list(input) {
       const parsed = parse(ListInputSchema, input) ?? {};
-      const rows = port().list(
-        { extensionId, ...(parsed.state ? { states: [parsed.state] } : {}) },
-        LIST_MAX
-      );
-      const wanted = parsed.registrationIds ? new Set(parsed.registrationIds) : null;
-      return rows.filter((row) => !wanted || wanted.has(row.id)).map(viewOf);
+      const wakes = port();
+      // By id, each read on its own, so an old watch is found however many newer ones there are.
+      const rows = parsed.registrationIds
+        ? [...new Set(parsed.registrationIds)]
+            .map((id) => wakes.get(id, extensionId))
+            .filter((row): row is StoredRegistration => row !== undefined)
+            .filter((row) => !parsed.state || row.state === parsed.state)
+            .sort((a, b) => (a.id < b.id ? 1 : -1))
+        : wakes.list(
+            { extensionId, ...(parsed.state ? { states: [parsed.state] } : {}) },
+            LIST_MAX
+          );
+      return rows.map(viewOf);
     },
   };
 }
@@ -216,7 +223,9 @@ export function createExtensionWakes(deps: ExtensionWakesDeps): WakesApi | undef
  */
 export function stoppedGuard(wakes: WakesApi, stopped: () => boolean): WakesApi {
   const refuse = (): Promise<never> =>
-    Promise.reject(new Error('This extension was stopped, so it cannot use watches.'));
+    Promise.reject(
+      new WakeError('not_allowed', 'This extension was stopped, so it can’t use watches.')
+    );
   return {
     register: (input) => (stopped() ? refuse() : wakes.register(input)),
     fire: (input) => (stopped() ? refuse() : wakes.fire(input)),

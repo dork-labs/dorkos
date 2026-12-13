@@ -175,8 +175,8 @@ describe('ctx.wakes in an isolated mini app', () => {
     await host.stop();
   });
 
-  // Purpose: P23 and P3 across the boundary: without allow.wakes the child has no ctx.wakes,
-  // and a raw call the child sends anyway is refused by the host.
+  // Purpose: P23 across the boundary: without allow.wakes the child has no ctx.wakes. (A raw
+  // call it sends anyway is refused by the host: `wake-gate.test.ts`.)
   it('gives a copy without allow.wakes no ctx.wakes', async () => {
     const { host } = await start('plain-pal', false);
     expect(await host.probe('hasWakes')).toEqual({ ok: true, value: false });
