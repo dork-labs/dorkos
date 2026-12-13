@@ -51,7 +51,10 @@ import { PublishProblemFieldsSchema } from './publish.js';
  * status and the fields it adds): `page_changed`, `source_changed`,
  * `not_publishable`, `publish_limit`, `approval_unavailable` and
  * `sharing_off`. `sharing_off` (`501`, "Sharing pages is off.") answers only
- * setting a password, a new password and adding to the list; unsharing and
+ * a call that widens who may open a page (turning the password or the link
+ * on, a new password, adding to the list), a commit, pin or unpin that
+ * changes what a page with a way in shows, or asking a person to approve one
+ * of those (approving one still pending answers it too). Unsharing and
  * taking a page down never answer it.
  *
  * One more is DorkOS Cloud's answer to a machine asking for its Publish key

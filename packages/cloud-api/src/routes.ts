@@ -531,6 +531,7 @@ export const v1Path = {
     `/v1/publish/uploads/${enc(uploadId)}/blobs/${enc(sha256)}`,
   /**
    * DorkOS Publish, step three: commit an upload (`PublishCommitRequestSchema`).
+   * May answer `sharing_off` when it changes what a page with a way in shows.
    *
    * @param uploadId - The upload from step one.
    */
@@ -569,7 +570,8 @@ export const v1Path = {
     `/v1/publish/pages/${enc(pageId)}/versions/${enc(String(version))}/download`,
   /**
    * DorkOS Publish: turn one way in on or off (`PublishSetWaysRequestSchema`).
-   * Turning the password on may answer `sharing_off`; turning a way off never does.
+   * Turning a way on (password or link) may answer `sharing_off`; turning a way
+   * off never does.
    *
    * @param pageId - The page's identifier.
    */
@@ -596,13 +598,15 @@ export const v1Path = {
    */
   publishPageListRemove: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/list/remove`,
   /**
-   * DorkOS Publish: show one version (`PublishPinRequestSchema`).
+   * DorkOS Publish: show one version (`PublishPinRequestSchema`). May answer
+   * `sharing_off` when it changes what a page with a way in shows.
    *
    * @param pageId - The page's identifier.
    */
   publishPagePin: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/pin`,
   /**
    * DorkOS Publish: show the newest version again (`PublishUnpinRequestSchema`).
+   * May answer `sharing_off` when it changes what a page with a way in shows.
    *
    * @param pageId - The page's identifier.
    */
@@ -615,6 +619,7 @@ export const v1Path = {
   publishPageOpens: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/opens`,
   /**
    * DorkOS Publish: ask a person to approve a widening (`PublishWideningRequestSchema`).
+   * May answer `sharing_off` when the call it stands for would.
    *
    * @param pageId - The page's identifier.
    */
