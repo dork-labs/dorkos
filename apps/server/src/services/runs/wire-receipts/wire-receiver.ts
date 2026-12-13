@@ -48,6 +48,12 @@ export const WIRE_RECEIPT_KEEP_MS = 7 * 24 * 60 * 60 * 1_000;
 /** How long a tool call's receipt is kept after its run settles (W12). */
 export const TOOL_CALL_RECEIPT_KEEP_MS = 10 * 60 * 1_000;
 
+/**
+ * When an ask's receipt still `running` was left by a restart: no card waits
+ * longer than the hold cap and its grace, so past this one never will.
+ */
+export const WIRE_ASK_ABANDONED_MS = 11 * 60 * 1_000;
+
 /** How far ahead of the home's clock a report's id may be; one further ahead is dropped. */
 export const WIRE_REPORT_SKEW_MS = 5 * 60 * 1_000;
 
@@ -94,17 +100,25 @@ export interface WireReceiver {
    */
   receive(report: WireReport, caller: WireCaller): void;
   /**
-   * Delete the receipts whose time is up. A `running` row is never deleted.
+   * Delete the receipts whose time is up. A `running` row is never deleted, but an ask's left by a restart goes past the hold cap.
    *
    * @returns How many went.
    */
   sweep(): number;
   /**
-   * How many reports from this computer were refused since the home started.
+   * How many reports and asks from this computer were refused since the home started.
    *
    * @param hostId - The computer record.
    */
   dropsOf(hostId: string): number;
+  /**
+   * Log and count one call from this computer the home refused elsewhere (an ask answered `unwired`).
+   *
+   * @param caller - The computer it came on.
+   * @param op - The call.
+   * @param why - Why, for the log only.
+   */
+  dropped(caller: WireCaller, op: WireReceiptOp, why: string): void;
 }
 
 /** Why a run fact may not be written, or `undefined` when it may. */
@@ -135,7 +149,7 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
 
   function dropped(caller: WireCaller, op: WireReceiptOp, why: string): void {
     drops.set(caller.hostId, (drops.get(caller.hostId) ?? 0) + 1);
-    logger.warn('[runs] a report from another computer was dropped', {
+    logger.warn('[runs] a call from another computer was dropped', {
       hostId: caller.hostId,
       op,
       why,
@@ -242,20 +256,23 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
       const result = db
         .delete(wireReceipts)
         .where(
-          sql`${wireReceipts.state} = 'done' AND (
+          sql`(${wireReceipts.state} = 'done' AND (
             (${wireReceipts.settlesAfter} IS NOT NULL AND ${wireReceipts.settlesAfter} < ${at})
             OR (${wireReceipts.op} = 'tools.call' AND ${settledBefore(toolCallsSince)})
             OR (${wireReceipts.op} <> 'tools.call' AND ${settledBefore(keptSince)} AND ${ownWeekOver})
             OR (${wireReceipts.runId} IS NULL AND ${wireReceipts.createdAt} < ${at - WIRE_RECEIPT_KEEP_MS})
             OR (${wireReceipts.runId} NOT IN (SELECT id FROM turn_runs)
                 AND ${wireReceipts.createdAt} < ${at - WIRE_RECEIPT_KEEP_MS})
-          )`
+          ))
+          OR (${wireReceipts.op} = 'asks.raise' AND ${wireReceipts.state} = 'running'
+              AND ${wireReceipts.createdAt} < ${at - WIRE_ASK_ABANDONED_MS})`
         )
         .run();
       return result.changes;
     },
 
     dropsOf: (hostId) => drops.get(hostId) ?? 0,
+    dropped,
   };
 }
 

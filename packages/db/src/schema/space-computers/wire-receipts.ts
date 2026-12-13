@@ -15,7 +15,8 @@
  * it; the sweep there deletes each row once its time is up: a tool call's 10
  * minutes after its run settles, any other row with a run 7 days after the
  * run settles, a row with no run 7 days after it was made. A row still
- * `running` is never swept.
+ * `running` is never swept, but an ask's a home restart left waiting goes once
+ * past the hold cap: no card waits that long.
  *
  * @module db/schema/space-computers/wire-receipts
  */

@@ -49,8 +49,15 @@ import {
   type RunTurnLevels,
 } from '../services/runs/turn-levels/run-turn-levels.js';
 import type { RunStore } from '../services/runs/run-store.js';
-import { createRunWireReceiver } from '../services/runs/wire-receipts/index.js';
-import { setWireReportSink } from '../services/core/hub-relay/records-receiver/index.js';
+import {
+  createRunWireReceiver,
+  createWireAsks,
+  refuseRemoteAsks,
+} from '../services/runs/wire-receipts/index.js';
+import {
+  setWireAskSink,
+  setWireReportSink,
+} from '../services/core/hub-relay/records-receiver/index.js';
 import { RequiredRoomLaunchStore } from '../services/rooms/reseat/required-launch-store.js';
 import { moveRunSessions } from '../services/tasks/session/active-run-sessions.js';
 import { moveBeatChats } from '../services/heartbeats/heartbeat-store.js';
@@ -120,6 +127,9 @@ export function wireSpaceRecords(db: Db): void {
   if (!record) throw new Error('The run record must be wired before another computer’s reports.');
   const receiver = createRunWireReceiver(db, record);
   setWireReportSink(receiver);
+  // Another computer's asks are answered unwired until its consent is kept apart (W19),
+  // each counted with that computer's dropped reports.
+  setWireAskSink(createWireAsks(db, refuseRemoteAsks(), { dropped: receiver.dropped }));
   setInterval(() => receiver.sweep(), RECEIPT_SWEEP_MS).unref();
 }
 

@@ -122,6 +122,8 @@ export interface HomeCallServer {
 export interface CallCaller {
   /** Its computer record's id, `dork:host:` and a ULID; `undefined` when it has none. */
   hostId: string | undefined;
+  /** The boot the connection's first status named; `null` before one. */
+  bootId: string | null;
 }
 
 /** What a connection is told about the agent-computer path. */
@@ -283,7 +285,9 @@ export class AgentComputerLink {
       if (!signal) return this.refuseLater(id, ALREADY_RUNNING);
       // A server that throws at once fails the one call, like one that rejects.
       void Promise.resolve()
-        .then(() => server.serve(call, signal, { hostId: this.options.computer?.hostId }))
+        .then(() =>
+          server.serve(call, signal, { hostId: this.options.computer?.hostId, bootId: this.bootId })
+        )
         .then((body) => this.answer(id, call, body), failed)
         .finally(() => this.home.calls.finish(computerId, id));
     });

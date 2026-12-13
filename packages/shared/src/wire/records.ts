@@ -1,8 +1,9 @@
 /**
- * `records.put` and `run.fact`: what an agent computer reports to its home
+ * `records.put` and `run.fact`, what an agent computer reports to its home, and
+ * `asks.raise`, a decision it asks a person for
  * (spec `space-computer-contract` §5, §5.7 and §7.2, step W14).
  *
- * Each is a call the computer sends from its outbox, one at a time per run,
+ * Each report is a call the computer sends from its outbox, one at a time per run,
  * the next only after the last was answered. Each carries a ULID `id` made on
  * the computer and the `bootId` of the boot that made it, which may be an
  * earlier boot than the connection's: an entry left in the outbox is sent
@@ -23,6 +24,7 @@
  */
 import { z } from 'zod';
 import { JsonObjectSchema, withJsonBounds } from '../bounded-json.js';
+import { AskRequestSchema } from '../computer-asks.js';
 import { AGENT_ID_PATTERN } from '../dork-ref.js';
 
 /** Most serialized UTF-8 bytes of one record or fact. A record's own fields are capped well under it. */
@@ -61,6 +63,30 @@ export const RunFactCallSchema = z.strictObject({
 
 /** See {@link RunFactCallSchema}. */
 export type RunFactCall = z.infer<typeof RunFactCallSchema>;
+
+/** Most serialized UTF-8 bytes of one ask: a card's detail (a diff, a file) is its largest part. */
+export const WIRE_ASK_MAX_BYTES = 256 * 1024;
+
+/**
+ * One ask for a person's decision (feature `asks.raise`): a held call,
+ * answered only once the card is decided. Its `id` is a ULID made on the
+ * computer; the home keys the card by the proven computer, its boot and that
+ * id, so a repeat of the same id joins the card already waiting. The ask's
+ * own words are the computer's: whatever shows the card must clean them and
+ * label it with the computer's name (Security, W14 design Should 3). Until
+ * that decider exists the home shows no card for another computer's ask.
+ */
+export const AsksRaiseCallSchema = z.strictObject({
+  op: z.literal('asks.raise'),
+  id: UlidSchema,
+  ask: withJsonBounds(AskRequestSchema, {
+    maxBytes: WIRE_ASK_MAX_BYTES,
+    maxDepth: WIRE_REPORT_MAX_DEPTH,
+  }),
+});
+
+/** See {@link AsksRaiseCallSchema}. */
+export type AsksRaiseCall = z.infer<typeof AsksRaiseCallSchema>;
 
 /**
  * The home's one answer to a report: it has this id now, so the computer
