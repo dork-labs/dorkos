@@ -1,8 +1,8 @@
 ---
+name: ui-audit-init
 description: Scaffold the UI audit charter and capture this repo's landing profile
 argument-hint: ''
 allowed-tools: Read, Write, Edit, Grep, Glob, AskUserQuestion, Bash
-category: workflow
 ---
 
 # Initialize the UI audit
@@ -38,4 +38,4 @@ one-time setup.
 
 4. **Report** which files were created, which already existed and were left alone, and the
    captured profile. Note that no stamps exist yet, so the first audit must be `full` or scoped;
-   `diff` and `/ui-audit:pulse` have no baseline until one has run. Do not run an audit.
+   `diff` and `/ui-audit-pulse` have no baseline until one has run. Do not run an audit.

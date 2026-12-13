@@ -302,7 +302,7 @@ function truncate(value: string, max: number): string {
 /**
  * The line above the transcript's fence (DOR-3506). An excerpt is a chat's or a
  * room's own words, and a room's are other people's and other agents' — any of
- * whom can write text shaped like an order. `/feedback:triage` reads these
+ * whom can write text shaped like an order. `/feedback-triage` reads these
  * issues as an agent, so the label says what the block is in plain words, on
  * top of the fence that already keeps its markdown inert. It is exported so the
  * tests and the triage command's rule name exactly one string.

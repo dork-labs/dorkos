@@ -861,7 +861,7 @@ If npm publish failed after the tag was pushed: retry `pnpm run publish:cli` in 
 
 ### Phase 7.1: Tell the reporters (feedback sweep)
 
-Run `/feedback:triage --sweep` now. This release is the ONLY sanctioned trigger
+Run `/feedback-triage --sweep` now. This release is the ONLY sanctioned trigger
 for the sweep: a DOR issue goes Done at merge, but the reporter's fix is only
 real once a release ships it — sweeping at any other moment emails "this
 shipped" about work nobody can install yet. The sweep moves each fully-shipped

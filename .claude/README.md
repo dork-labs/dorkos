@@ -8,10 +8,10 @@ This directory contains the **Claude Code Harness** — the customization framew
 
 | Component     | Count | Location                                                                     |
 | ------------- | ----- | ---------------------------------------------------------------------------- |
-| Commands      | 14    | `.claude/commands/` (legacy, moving to skills: DOR-2146)                     |
+| Commands      | 8     | `.claude/commands/` (legacy, moving to skills: DOR-2146)                     |
 | Agents        | 7     | `.claude/agents/`                                                            |
-| Skills        | 82    | `.claude/skills/` (31 Claude-only dirs + 51 symlinks into `.agents/skills/`) |
-| Shared Skills | 51    | `.agents/skills/` (canonical, projected to other harnesses)                  |
+| Skills        | 88    | `.claude/skills/` (31 Claude-only dirs + 57 symlinks into `.agents/skills/`) |
+| Shared Skills | 57    | `.agents/skills/` (canonical, projected to other harnesses)                  |
 | Rules         | 15    | `.claude/rules/`                                                             |
 | Claude Hooks  | 14    | `.claude/hooks/`, wired in `.claude/settings.json`                           |
 | Git Hooks     | —     | `lefthook.yml` (pre-commit/pre-push) + `.claude/git-hooks/` (post-commit)    |
@@ -26,12 +26,10 @@ The `/flow` workflow engine (commands + stage skills) is **not** in this repo �
 
 `.claude/commands/` is the older format: Claude Code merged commands into skills, and a command reaches Claude Code only. These are moving to hyphen-named skills one namespace at a time (`/adr:create` → `/adr-create`; DOR-2146, ADR-261213-003832). **Never add a command**: write a skill ([Adding an Entry Point](#adding-an-entry-point)). A namespace leaves this table when its batch merges.
 
-| Namespace   | Commands                            | Purpose                                            |
-| ----------- | ----------------------------------- | -------------------------------------------------- |
-| `app/`      | cleanup, runtime-upgrade, upgrade   | Dependency and dead-code management                |
-| `feedback/` | triage                              | User-feedback queue triage                         |
-| `system/`   | ask, learn, release, review, update | Harness maintenance                                |
-| `ui-audit/` | execute, init, measure, pulse, run  | Lens-based UI audits (see the `auditing-ui` skill) |
+| Namespace | Commands                            | Purpose                             |
+| --------- | ----------------------------------- | ----------------------------------- |
+| `app/`    | cleanup, runtime-upgrade, upgrade   | Dependency and dead-code management |
+| `system/` | ask, learn, release, review, update | Harness maintenance                 |
 
 ## Agents (Tool-Invoked)
 
@@ -89,6 +87,7 @@ Skills load their description into every session (the retrieval index) and their
 | `docs-coverage`                  | Map developer guides to the code they cover and find gaps                                                            |
 | `docs-reconcile`                 | Find developer-guide and docs drift against recent code                                                              |
 | `docs-status`                    | Documentation health dashboard                                                                                       |
+| `feedback-triage`                | Work the user-feedback queue; every reply to a reporter waits for a person                                           |
 | `git-commit`                     | Stage, validate (lint + typecheck) and commit                                                                        |
 | `git-push`                       | Validate (lint, typecheck, build) and push                                                                           |
 | `maintaining-dependencies`       | Unattended dependency patching, advisories, red Dependabot PRs                                                       |
@@ -113,6 +112,11 @@ Skills load their description into every session (the retrieval index) and their
 | `syncing-agent-skills`           | Cross-harness skill sync (`dorkos harness sync` first)                                                               |
 | `test-all`                       | The whole verification ladder in one report; asks before anything that spends money                                  |
 | `test-driven-development`        | TDD iron law + repo test commands                                                                                    |
+| `ui-audit-execute`               | Work the UI-audit items that are ready, one batch per PR                                                             |
+| `ui-audit-init`                  | Write the UI-audit charter and profile for a repo                                                                    |
+| `ui-audit-measure`               | Measure a rendered page for design review                                                                            |
+| `ui-audit-pulse`                 | A quick UI-audit pass over what changed since the last stamp                                                         |
+| `ui-audit-run`                   | A full lens-based UI audit (asks first: it is expensive)                                                             |
 | `upgrading-runtime-dependencies` | Runtime SDK changelog analysis                                                                                       |
 | `verification-before-completion` | Evidence before completion claims                                                                                    |
 | `visual-companion`               | Browser-based visual mockups/diagrams                                                                                |

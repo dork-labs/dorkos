@@ -1,8 +1,8 @@
 ---
+name: ui-audit-execute
 description: Land audit batches on the audit path — fence verified first, items stay blocked until merge
 argument-hint: '<batch-range, e.g. 1-4 or 7>'
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent, AskUserQuestion, TodoWrite
-category: workflow
 ---
 
 # Execute UI audit batches
