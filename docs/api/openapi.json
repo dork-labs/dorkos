@@ -22290,6 +22290,16 @@
           },
           "userAgent": {
             "type": "string"
+          },
+          "via": {
+            "type": "string",
+            "enum": [
+              "computer"
+            ]
+          },
+          "hostId": {
+            "type": "string",
+            "maxLength": 64
           }
         },
         "required": [

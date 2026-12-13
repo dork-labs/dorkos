@@ -19790,6 +19790,9 @@ export interface components {
             toolCallId?: string;
             ip?: string;
             userAgent?: string;
+            /** @enum {string} */
+            via?: "computer";
+            hostId?: string;
         };
         /** @enum {string} */
         AuditSurface: "app" | "http" | "mcp" | "cli" | "relay" | "task" | "bridge" | "runtime-tool" | "system" | "flow-cli";

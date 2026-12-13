@@ -44,7 +44,13 @@ import {
   type StopRequestRef,
 } from '../services/runs/index.js';
 import { setRecordPorts } from '../services/runs/records/index.js';
-import { createRunTurnLevels } from '../services/runs/turn-levels/run-turn-levels.js';
+import {
+  createRunTurnLevels,
+  type RunTurnLevels,
+} from '../services/runs/turn-levels/run-turn-levels.js';
+import type { RunStore } from '../services/runs/run-store.js';
+import { createRunWireReceiver } from '../services/runs/wire-receipts/index.js';
+import { setWireReportSink } from '../services/core/hub-relay/records-receiver/index.js';
 import { RequiredRoomLaunchStore } from '../services/rooms/reseat/required-launch-store.js';
 import { moveRunSessions } from '../services/tasks/session/active-run-sessions.js';
 import { moveBeatChats } from '../services/heartbeats/heartbeat-store.js';
@@ -95,6 +101,26 @@ export function wireChatRowsPort(store: ChatMessageStore): void {
 export function wireChatRekey(db: Db): void {
   setRecordPorts({ chatRekeyed: createChatRekey(db, chatRekeyDeps()) });
   setChatRekeySettled(chatRekeySettle);
+}
+
+/** How often the home sweeps the receipts of other computers' reports whose time is up. */
+const RECEIPT_SWEEP_MS = 60 * 60 * 1_000;
+
+/**
+ * Hand the records the space writes their space-side pieces: the re-key
+ * ({@link wireChatRekey}), and the receiver for what another computer reports
+ * (`records.put`, `run.fact`, step W14), which the home's channel reaches only
+ * through its slot, with its receipts swept hourly.
+ *
+ * @param db - The DorkOS database.
+ */
+export function wireSpaceRecords(db: Db): void {
+  wireChatRekey(db);
+  const record = getRunRecord();
+  if (!record) throw new Error('The run record must be wired before another computer’s reports.');
+  const receiver = createRunWireReceiver(db, record);
+  setWireReportSink(receiver);
+  setInterval(() => receiver.sweep(), RECEIPT_SWEEP_MS).unref();
 }
 
 /**
@@ -156,6 +182,19 @@ export function wireSessionRelayStep(
   watchSessionRelaySwitch();
 }
 
+/** The run turn-levels reader, built once per run store (security review of #5611, Should 2). */
+const turnLevelReaders = new WeakMap<RunStore, RunTurnLevels>();
+
+/** The one turn-levels reader over `store`. */
+function levelsOf(store: RunStore): RunTurnLevels {
+  let levels = turnLevelReaders.get(store);
+  if (!levels) {
+    levels = createRunTurnLevels(store);
+    turnLevelReaders.set(store, levels);
+  }
+  return levels;
+}
+
 /**
  * Wire what a run's ending tells the person (step C13-3): the record's
  * "finished" notice stays quiet for a turn a beat or another chat's message
@@ -187,7 +226,7 @@ export function wireRunLifecycle(db: Db): () => void {
       // The failed run's own frozen marks (C11-3), never the chat's now (M6).
       frozenMarksOf: (runId) => {
         const store = getRunRecord()?.store;
-        return store ? createRunTurnLevels(store).of(runId)?.marks : undefined;
+        return store ? levelsOf(store).of(runId)?.marks : undefined;
       },
     },
   });
