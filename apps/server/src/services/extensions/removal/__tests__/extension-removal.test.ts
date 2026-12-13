@@ -4,7 +4,7 @@
  * and no approval behind, so nothing put back at that path inherits an old
  * yes; and Remove never deletes a folder DorkOS did not put there.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -265,7 +265,7 @@ describe('removeExtension and its watches (one-wake §7.6)', () => {
     },
     liveRunOf: () => undefined,
   } as unknown as ExtensionWakesPort;
-  extensionWakes.set(port);
+  beforeAll(() => extensionWakes.set(port));
 
   // Purpose: a removed app's watches end, each chat told, before its approval is forgotten.
   it('ends its watches before forgetting its approval', async () => {

@@ -101,8 +101,9 @@ export function getOpenCall(callId: string, extensionId: string): OpenCall | und
 }
 
 /**
- * The chat's live run as the call opens, or `null`. Read only: the run record
- * answers, and a failed read leaves the call with no run, so it can't register.
+ * The chat's live run as the call opens, or `null`. The run record answers
+ * (retiring a gone boot's dead runs first, as every read of a live run does);
+ * a failed read leaves the call with no run, so it can't register.
  */
 function liveRunAtOpen(sessionId: string | undefined): string | null {
   if (!sessionId) return null;

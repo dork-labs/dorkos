@@ -176,6 +176,11 @@ export interface UninstallFlowDeps {
    * existed (spec §9); `null` when none can be rebuilt.
    */
   rebuildLegacy?: (installRoot: string) => Promise<InstalledFiles | null>;
+  /**
+   * End every active watch a removed mini app holds, each asking chat told once
+   * (spec `one-wake-and-watchers` §7.6); omit when watches are not wired.
+   */
+  endWatches?: (extensionId: string) => void;
   logger: Logger;
 }
 

@@ -61,6 +61,7 @@ import {
   getActiveShapeName,
   getEnabledExtensionIds,
 } from '../services/shapes/shape-services.js';
+import { extensionWakes } from '../services/extensions/wakes/wake-port.js';
 import { UninstallFlow } from '../services/marketplace/flows/uninstall/uninstall.js';
 import {
   DevLinkService,
@@ -277,6 +278,8 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       // from the commit it was installed at (DOR-2245 §9).
       rebuildLegacy: (installRoot: string) =>
         rebuildInstalledFiles(installRoot, { fetcher: marketplaceFetcher, logger }),
+      // A removed mini app's watches end with it (one-wake §7.6).
+      endWatches: (extensionId) => void extensionWakes.get()?.endForRemovedApp(extensionId),
       logger,
     });
 

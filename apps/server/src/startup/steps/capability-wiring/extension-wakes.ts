@@ -19,7 +19,7 @@ import {
  * The port over one wake store and run record.
  *
  * @param wakes - The run record's wake store.
- * @param runs - The run record's store, read only for a chat's live run.
+ * @param runs - The run record's store, used only to read a chat's live run.
  */
 export function wakesPortOver(
   wakes: WakeStore,
