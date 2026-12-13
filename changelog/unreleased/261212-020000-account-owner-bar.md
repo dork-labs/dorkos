@@ -2,6 +2,7 @@
 covers:
   - 'feat(api): a capability can require the account owner with its own words; onboarding moves onto the mount (DOR-4978)'
   - 'fix(api): the welcome has an area line for agents (DOR-4978)'
+  - 'feat(api): a capability can require the account owner with its own words; the onboarding welcome moves onto the mount (DOR-4978) (#5614)'
 ---
 
 ### Changed
