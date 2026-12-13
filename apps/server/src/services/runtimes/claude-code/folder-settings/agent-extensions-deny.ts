@@ -256,7 +256,8 @@ export function otherAgentHomesOf(
  * @param registry - The agent registry the launch was given, if any.
  */
 export function storedAgentHomesOf(registry: Parameters<typeof otherAgentHomesOf>[0]): string[] {
-  return otherAgentHomesOf(registry, configManager.get('extensions'));
+  // Config not loaded yet (a test, or startup) records no approvals, rather than failing the ask.
+  return otherAgentHomesOf(registry, configManager?.get('extensions') ?? {});
 }
 
 /**
