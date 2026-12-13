@@ -85,6 +85,7 @@ import type { AgentComputerReadFrame } from '../agent-computer-server.js';
 import { AGENT_COMPUTER_CAPPED_CALLS } from '@dorkos/shared/wire/limits';
 import { CallLanes } from './call-lanes.js';
 import { StatusReporter, type ComputerReportSource } from './status-reporter.js';
+import type { OutboxSender } from './outbox/outbox-sender.js';
 
 /** How long one call that the home answers at once waits for its `call.result`. */
 const RELAY_CALL_TIMEOUT_MS = 30_000;
@@ -196,6 +197,8 @@ export interface HubFeatureLinkOptions {
   onAccepted?: () => void;
   /** How long a call the home answers at once waits; injectable for tests. */
   callTimeoutMs?: number;
+  /** This computer's outbox sender: sends once the home answered the first status (W14). */
+  outbox?: Pick<OutboxSender, 'attach' | 'detach'> | null;
 }
 
 interface PendingCall {
@@ -331,6 +334,7 @@ export class HubFeatureLink {
   /** The connection ended: every call still waiting fails, and reporting stops. */
   closeAll(): void {
     this.reporter?.stop();
+    this.options.outbox?.detach();
     this.lanes.closeAll();
     this.readyNow?.();
     const waiting = [...this.pending.values()];
@@ -406,8 +410,11 @@ export class HubFeatureLink {
   private async sendStatus(status: ComputerStatusCall): Promise<boolean> {
     const outcome = await this.call(status);
     if (outcome.ok) {
+      const first = this.ready !== null;
       this.readyNow?.();
       this.options.onAccepted?.();
+      // The status goes first after a connection, then the outbox drains (spec §7.4).
+      if (first) this.options.outbox?.attach((report) => this.call(report));
     }
     return outcome.ok;
   }

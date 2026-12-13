@@ -207,7 +207,9 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
             op,
             runId,
             state: 'running',
-            createdAt: now(),
+            // The later of now and the id's own time: its receipt is never swept while the
+            // same id could still be taken again (Security, on #5634).
+            createdAt: Math.max(now(), made),
           })
           .onConflictDoNothing()
           .run();
