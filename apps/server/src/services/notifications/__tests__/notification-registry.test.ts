@@ -11,6 +11,7 @@ import {
   type NotificationPayloads,
 } from '../notification-registry.js';
 import { parseExtensionApprovalSubjectId } from '@dorkos/shared/extension-approval-schemas';
+import { STANDING } from './standing-kinds.js';
 
 /**
  * One payload per kind, so every entry can be exercised. Typed against the
@@ -365,27 +366,6 @@ const EXPECTED_TIERS: Record<NotificationKind, string> = {
   // Packages that are only behind: history, never a ping (DOR-3829).
   'marketplace.updates_available': 'quiet',
 };
-
-/**
- * The kinds ADR 260819-234828 says are standing conditions — the three it named,
- * plus `approval.pending`, which DOR-1570 brought onto the same discipline so a
- * destructive capability waiting on a person can reach the escalation ladder,
- * plus `signin.required`, which DOR-1657 did the same for once the sign-in watch
- * gained a store that answers "is this credential still dead?" and an edge where
- * it stops being one, plus `extension.approval` (DOR-2517), whose "is it still
- * waiting?" store is the extension manager.
- */
-const STANDING: NotificationKind[] = [
-  'ask.pending',
-  'schedule.parked',
-  'approval.pending',
-  'session.error',
-  'signin.required',
-  'shell.check_down',
-  'program.carried_over',
-  'extension.approval',
-  'extension.decision',
-];
 
 describe('notification registry', () => {
   it('declares an entry for every kind', () => {
