@@ -50,7 +50,7 @@ export const PUBLISHING_SENTENCES = {
   programCannotPublish: 'A program can’t publish or update a page. A person or an agent can.',
   serviceError: 'DorkOS Publish couldn’t read that call. Nothing was saved.',
   sharingOff:
-    'It’s the Published pages experiment, in Settings → Advanced → Experiments. You can still unshare or take down pages.',
+    'Published pages is under Settings → Advanced → Experiments. Unsharing and take-down still work.',
   passwordOn: 'This page’s password is already on. Ask for a new one instead.',
   passwordOff: 'This page’s password is off. Turn it on first.',
   linkOn: 'Anyone with the link can already open this page.',

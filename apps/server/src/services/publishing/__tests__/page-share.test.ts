@@ -275,7 +275,7 @@ describe('sharing a page by password', () => {
         code: 'sharing_off',
         title: 'Sharing pages is off.',
         detail:
-          'It’s the Published pages experiment, in Settings → Advanced → Experiments. You can still unshare or take down pages.',
+          'Published pages is under Settings → Advanced → Experiments. Unsharing and take-down still work.',
       });
     }
     sharing = true;

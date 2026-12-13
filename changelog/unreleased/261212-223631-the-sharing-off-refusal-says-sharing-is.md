@@ -4,6 +4,7 @@ covers:
   - 'fix(publishing): the sharing-off detail names the experiment'
   - 'fix(publishing): stopping a share works with the experiment off'
   - 'fix(publishing): the sharing-off detail says unshare and take-down still work'
+  - 'fix(publishing): a shorter sharing-off detail'
 ---
 
 ### Fixed
