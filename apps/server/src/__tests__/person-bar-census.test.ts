@@ -38,8 +38,6 @@ const CREDENTIAL_GATED_ALLOWED: Record<string, string> = {
   'lib/caller-authority.ts': 'isPersonAtTheApp: only ordering rides on it, never power',
   'lib/person-without-session.ts': 'tells the open gate apart, to answer with the step-up',
   'routes/relay-delivery-receipts.ts': 'a read: whose receipts a view shows',
-  'services/core/browser-registry/owner/owner-scope-resolver.ts':
-    'a locality check beside refuseUnlessAccountOwner, which asks the person question',
 };
 
 /** Each route the step-up protects, and the session-aware bar it must run. */

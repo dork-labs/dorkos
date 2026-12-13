@@ -8382,6 +8382,23 @@
         "apps/server/src/services/core/turn-power/**",
         "packages/shared/src/wire/**"
       ]
+    },
+    {
+      "id": "261213-003832",
+      "slug": "repo-entry-points-are-hyphen-named-skills",
+      "title": "Repo entry points are hyphen-named skills, not commands",
+      "status": "accepted",
+      "created": "2026-12-13",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "affects": [
+        ".claude/commands/**",
+        ".claude/skills/**",
+        ".agents/skills/**",
+        ".agents/harness.manifest.json",
+        ".claude/README.md"
+      ]
     }
   ]
 }

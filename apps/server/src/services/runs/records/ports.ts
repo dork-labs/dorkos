@@ -36,6 +36,8 @@ export interface RecordContext {
   run?: TurnRun;
   /** Whether the record came from this Mac's own in-process sink (compared by identity). */
   local?: boolean;
+  /** The computer that reported it, when another computer did (step W14): its row says so. */
+  reportedBy?: { via: 'computer'; hostId: string };
 }
 
 /** The services, each absent until its boot step registers it. */

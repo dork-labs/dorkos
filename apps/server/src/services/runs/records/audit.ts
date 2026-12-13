@@ -13,18 +13,28 @@
  *
  * An audit row a computer reports names an action from a closed list, each
  * with its one operation and the targets it may name, and carries no change
- * (S7), so no record reads as a settings change or a grant. A tool use is this
- * Mac's own until W14: its row's actor comes from the ambient audit scope, and
- * another computer's would need the computer named as actor (M2), so it is
- * refused (`LOCAL_ONLY` in `index.ts`). Activity and Full-autonomy text that
- * reaches a person or a model is bounded by the record's schema, and from
- * another computer has every control and format character dropped (S8); this
- * Mac's own keeps today's text unchanged (R1).
+ * (S7), so no record reads as a settings change or a grant. An audit row's
+ * actor comes from the ambient audit scope, so only this Mac's own sink may
+ * report one (M2). Another computer's runtime tool call is that run's agent's
+ * or runtime's, and its row's source names the computer (`via: 'computer'`,
+ * step W14), kept apart from this home's own decisions. Activity and
+ * Full-autonomy text that reaches a person or a model is bounded by the
+ * record's schema, and from another computer has every control and format
+ * character dropped (S8), as do an Activity line's resource id and facts,
+ * whose event must be one a computer reports; this Mac's own keeps today's
+ * text unchanged (R1).
  *
  * @module services/runs/records/audit
  */
 import type { ComputerRecord, ComputerRecordOf } from '@dorkos/shared/computer-records';
 import type { UserConfig } from '@dorkos/shared/config-schema';
+import {
+  cleanFacts,
+  cleanResourceId,
+  cleanText,
+  COMPUTER_ACTIVITY_EVENTS,
+  stripUnshown,
+} from './clean.js';
 import { portOf, type RecordAgent, type RecordContext, type RecordPorts } from './ports.js';
 
 /** What today's Activity lines by DorkOS and by an advisor call their actor. */
@@ -52,9 +62,6 @@ const AUDIT_ACTIONS = new Map<string, AuditActionRule>([
   ['local_browser.profiles.root_not_directory', { operation: 'remove', targets: new Set([null]) }],
 ]);
 
-/** Characters a row never shows when another computer wrote them: controls, format characters, line and paragraph separators. */
-const UNSHOWN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
-
 /**
  * Text as the space shows it: this Mac's own unchanged (R1); another
  * computer's with every unshown character dropped (S8). `undefined` when
@@ -64,9 +71,7 @@ const UNSHOWN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
  * @param ctx - Whether the record came from this Mac's own sink.
  */
 function shownText(text: string, ctx: RecordContext): string | undefined {
-  if (ctx.local === true) return text;
-  const shown = text.replace(UNSHOWN, '').trim();
-  return shown.length > 0 ? shown : undefined;
+  return ctx.local === true ? text : cleanText(text);
 }
 
 /** {@link shownText} for an optional field: absent and `null` stay as they are. */
@@ -99,9 +104,15 @@ export function agentOfRecord(record: ComputerRecord, ports: RecordPorts): Recor
  * @returns Whether it was written: an action off the closed list, another
  *   operation or a change (S7) writes nothing.
  */
-export function writeToolUse(record: ComputerRecordOf<'tool_use'>, ports: RecordPorts): boolean {
+export function writeToolUse(
+  record: ComputerRecordOf<'tool_use'>,
+  ports: RecordPorts,
+  ctx: RecordContext = {}
+): boolean {
   const { entry } = record;
   if (entry.via === 'audit') {
+    // Its actor is whoever's request is open here, so never another computer's (M2).
+    if (ctx.local === false || ctx.reportedBy !== undefined) return false;
     const { via: _via, ...input } = entry;
     const rule = AUDIT_ACTIONS.get(input.action);
     if (!rule || rule.operation !== input.operation || input.change !== undefined) return false;
@@ -112,18 +123,25 @@ export function writeToolUse(record: ComputerRecordOf<'tool_use'>, ports: Record
   if (record.chatId === undefined) return false;
   const agent = agentOfRecord(record, ports);
   if (record.actor.kind === 'agent' && !agent) return false;
+  // Another computer's words reach the row, and a model reading it, with nothing unshown (S8).
+  const runtime = shownText(entry.runtime, ctx);
+  const toolCallId = shownText(entry.toolCallId, ctx);
+  const name = shownText(entry.name, ctx);
+  if (runtime === undefined || toolCallId === undefined || name === undefined) return false;
+  const helperId = shownOptional(entry.helperId, ctx);
   toolCall(
     {
-      runtime: entry.runtime,
+      runtime,
       sessionId: record.chatId,
-      toolCallId: entry.toolCallId,
-      name: entry.name,
-      input: entry.input,
-      ...(entry.helperId ? { helperId: entry.helperId } : {}),
+      toolCallId,
+      name,
+      input: ctx.local === true ? entry.input : stripUnshown(entry.input),
+      ...(helperId ? { helperId } : {}),
       ...(agent ? { agentPath: agent.path } : {}),
+      ...(ctx.reportedBy ? { reportedBy: ctx.reportedBy } : {}),
     },
     entry.outcome,
-    entry.error
+    shownOptional(entry.error, ctx)
   );
   return true;
 }
@@ -164,6 +182,8 @@ export function writeActivity(
   const actorLabel = activityLabel(record, ports, ctx);
   const summary = shownText(record.summary, ctx);
   if (actorLabel === undefined || summary === undefined) return false;
+  const remote = ctx.local === true ? undefined : remoteActivity(record, ctx);
+  if (remote === null) return false;
   const {
     kind: _kind,
     actor: _actor,
@@ -182,8 +202,33 @@ export function writeActivity(
     ...(event.resourceLabel !== undefined
       ? { resourceLabel: shownOptional(event.resourceLabel, ctx) ?? null }
       : {}),
+    ...remote,
   });
   return true;
+}
+
+/**
+ * Another computer's Activity line, its id and facts cleaned and its facts
+ * naming the computer that reported it; `null` when it may not be written: an
+ * event no computer reports, or a resource id with nothing left to show.
+ */
+function remoteActivity(
+  record: ComputerRecordOf<'activity'>,
+  ctx: RecordContext
+): { resourceId?: string | null; metadata: Record<string, unknown> } | null {
+  if (!COMPUTER_ACTIVITY_EVENTS.has(record.eventType)) return null;
+  let resourceId: string | null | undefined = record.resourceId;
+  if (typeof resourceId === 'string') {
+    resourceId = cleanResourceId(resourceId);
+    if (resourceId === undefined) return null;
+  }
+  return {
+    ...(resourceId !== undefined ? { resourceId } : {}),
+    metadata: {
+      ...cleanFacts(record.metadata ?? {}),
+      ...(ctx.reportedBy ? { reportedBy: ctx.reportedBy } : {}),
+    },
+  };
 }
 
 /**

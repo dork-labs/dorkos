@@ -286,7 +286,7 @@ describe('the local source has one minter (S-B)', () => {
   const specifiers = (text: string) =>
     [...text.matchAll(/\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/gu)].map((match) => match[1]!);
 
-  it('only the record writers and the in-process sink import the source module', () => {
+  it('only the writers, the in-process sink and the wire receiver import it', () => {
     const importers = fs
       .readdirSync(src, { recursive: true, encoding: 'utf8' })
       .filter((file) => /\.[cm]?[jt]sx?$/u.test(file) && !/(^|\/)__tests__\//u.test(file))
@@ -299,7 +299,21 @@ describe('the local source has one minter (S-B)', () => {
         )
       )
       .sort();
-    expect(importers).toEqual(['services/runs/records/index.ts', 'services/runs/run-bindings.ts']);
+    expect(importers).toEqual([
+      'services/runs/records/index.ts',
+      'services/runs/run-bindings.ts',
+      'services/runs/wire-receipts/wire-receiver.ts',
+    ]);
+  });
+
+  it('the wire receiver mints only another computer’s source, never the local one (W14)', () => {
+    const receiver = fs.readFileSync(
+      path.join(src, 'services/runs/wire-receipts/wire-receiver.ts'),
+      'utf8'
+    );
+    const [statement] = receiver.match(/^import[^;]*from '\.\.\/records\/from\.js';/mu) ?? [];
+    expect(statement).toMatch(/mintComputerRecordFrom/u);
+    expect(statement).not.toMatch(/mintLocalRecordFrom|\*/u);
   });
 
   it('the record writers neither take the minter nor pass it on', () => {

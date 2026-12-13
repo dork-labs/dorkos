@@ -108,6 +108,7 @@ import { projectsDomain } from '../../projects/project-capabilities.js';
 import { teamDomain } from '../../identity/team-capabilities.js';
 import { CLOUD_FOLDER_READS, createCloudReadDomain } from '../cloud/cloud-read-capabilities.js';
 import { createCloudAccountDomain } from '../cloud/cloud-account-capabilities.js';
+import { onboardingDomain } from '../onboarding/welcome-capability.js';
 import { spendingReadDomain } from '../../connectors/spending/spending-read-capability.js';
 import { getCloudLinkManager } from '../auth/cloud-link.js';
 import { connectionAccessDomain } from '../../connectors/owner-access/owner-access-capabilities.js';
@@ -166,10 +167,7 @@ async function readLanAccessStatus() {
   return lanAccess.status();
 }
 
-/**
- * Where remote access stands, read through a late import for the same reason: the
- * coordinator is built when its module loads (DOR-4978).
- */
+/** Where remote access stands, late-imported too: its coordinator is built on load (DOR-4978). */
 async function readRemoteAccessReport() {
   const { managedRemoteCoordinator } = await import('../remote/managed-remote-coordinator.js');
   return managedRemoteCoordinator.report();
@@ -399,9 +397,15 @@ export function composeDorkOsCapabilityRegistry(
   // Where remote access stands, on every server as the hand route was (DOR-4978).
   domains.push(createRemoteAccessReadDomain(readRemoteAccessReport));
   // A person stops a chat or a task, reads its queue, a window's reads and report (starting until
-  // the session routes wire them), where a chat out of usage could continue, and the DorkOS
-  // account's reads and doors, on every server as the hand routes were (DOR-4978).
-  domains.push(turnControlDomain, chatWindowDomain, cloudReadDomain, cloudAccountDomain);
+  // the session routes wire them), where a chat out of usage could continue, the DorkOS account's
+  // reads and doors, and DorkBot's welcome, on every server as the hand routes were (DOR-4978).
+  domains.push(
+    turnControlDomain,
+    chatWindowDomain,
+    cloudReadDomain,
+    cloudAccountDomain,
+    onboardingDomain
+  );
   if (deps.continueOptionsDeps) domains.push(continueOptionsDomain);
   // Unconditional too: the folder picker, the diff review, the workspace reads and the file
   // browser read what every server has, so their paths answer wherever the hand routes did
@@ -547,6 +551,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     continueOptionsDomain,
     cloudReadDomain,
     cloudAccountDomain,
+    onboardingDomain,
     spendingReadDomain,
     connectionAccessDomain,
     providerKeyDomain,

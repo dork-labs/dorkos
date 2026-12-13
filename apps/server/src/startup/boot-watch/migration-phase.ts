@@ -55,13 +55,13 @@ export const DESKTOP_MIGRATION_PHASE = Symbol.for('dorkos.desktop.migrationPhase
  * stopped (agent ids, the session stores and their orphaned asks, the session
  * services), and `start` from there until the server listens.
  */
-export const DATA_UPDATE_STEPS = ['backup', 'update', 'check-chats', 'start'] as const;
+const DATA_UPDATE_STEPS = ['backup', 'update', 'check-chats', 'start'] as const;
 
 /** One of {@link DATA_UPDATE_STEPS}. */
-export type DataUpdateStep = (typeof DATA_UPDATE_STEPS)[number];
+type DataUpdateStep = (typeof DATA_UPDATE_STEPS)[number];
 
 /** The two steps every start runs, update or not: the boot's own. */
-export type BootStep = Extract<DataUpdateStep, 'check-chats' | 'start'>;
+type BootStep = Extract<DataUpdateStep, 'check-chats' | 'start'>;
 
 /**
  * What the hook is told. A data update sends, in order: `start`, step 1 (the
@@ -115,7 +115,7 @@ export type MigrationPhaseEvent =
     };
 
 /** How often the hook hears that the update is still running. */
-export const HEARTBEAT_MS = 5_000;
+const HEARTBEAT_MS = 5_000;
 
 /** What {@link updateDataOnBoot} needs. */
 export interface UpdateDataInput {
@@ -154,7 +154,7 @@ function tell(hook: unknown, event: MigrationPhaseEvent): void {
  *
  * @param ms - Milliseconds
  */
-export function logDuration(ms: number): string {
+function logDuration(ms: number): string {
   if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
   const seconds = Math.floor(ms / 1000);
   const minutes = Math.floor(seconds / 60);
@@ -167,6 +167,7 @@ export function logDuration(ms: number): string {
  *
  * @param source - Where the settings come from; the parsed environment by default.
  * @returns The step after which the update stops the process, or undefined.
+ * @internal Exported for testing.
  */
 export function testStopAfterStep(
   source: Pick<typeof env, 'DORKOS_TEST_RUNTIME' | 'DORKOS_TEST_MIGRATION_STOP_AFTER_STEP'> = env

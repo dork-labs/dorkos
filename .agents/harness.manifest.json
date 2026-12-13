@@ -70,7 +70,57 @@
     {
       "name": "working-in-worktrees",
       "path": ".claude/skills/working-in-worktrees",
-      "reason": "Same undeclared drift as above. Genuinely Claude-coupled: it drives the EnterWorktree/ExitWorktree tools and the /worktree:* commands. The portable half is the janitor it points at (scripts/worktree-janitor.sh), which any harness can run."
+      "reason": "Same undeclared drift as above. Genuinely Claude-coupled: it drives the EnterWorktree/ExitWorktree tools and the /worktree-* skills. The portable half is the janitor it points at (scripts/worktree-janitor.sh), which any harness can run."
+    },
+    {
+      "name": "cc-notify-on",
+      "path": ".claude/skills/cc-notify-on",
+      "reason": "Was /cc:notify:on (DOR-2146). Adds a Stop hook to Claude Code's own settings.json; no other harness has that file."
+    },
+    {
+      "name": "cc-notify-off",
+      "path": ".claude/skills/cc-notify-off",
+      "reason": "Was /cc:notify:off (DOR-2146). Removes the Stop hook cc-notify-on adds to Claude Code's settings.json."
+    },
+    {
+      "name": "cc-notify-status",
+      "path": ".claude/skills/cc-notify-status",
+      "reason": "Was /cc:notify:status (DOR-2146). Reads Claude Code's settings.json for the cc-notify-on hook."
+    },
+    {
+      "name": "handoff-prompt",
+      "path": ".claude/skills/handoff-prompt",
+      "reason": "Was the /handoff-prompt command (DOR-2146). Fills its context with Claude Code's !`cmd` injection, which Codex and OpenCode print literally."
+    },
+    {
+      "name": "worktree-create",
+      "path": ".claude/skills/worktree-create",
+      "reason": "Was /worktree:create (DOR-2146). It ends by moving the session into the new worktree with Claude Code's EnterWorktree tool."
+    },
+    {
+      "name": "debug-api",
+      "path": ".claude/skills/debug-api",
+      "reason": "Was /debug:api (DOR-2146). Its steps dispatch Claude Code's Agent tool and drive MCP browser tools by name."
+    },
+    {
+      "name": "debug-browser",
+      "path": ".claude/skills/debug-browser",
+      "reason": "Was /debug:browser (DOR-2146). Its steps drive MCP browser tools and Claude Code's Agent tool by name."
+    },
+    {
+      "name": "debug-performance",
+      "path": ".claude/skills/debug-performance",
+      "reason": "Was /debug:performance (DOR-2146). Its steps dispatch Claude Code's Agent tool and drive MCP browser tools by name."
+    },
+    {
+      "name": "debug-test",
+      "path": ".claude/skills/debug-test",
+      "reason": "Was /debug:test (DOR-2146). It escalates to the Claude Code typescript-expert agent and allows context7 MCP tools; the portable method is debugging-test-failures."
+    },
+    {
+      "name": "debug-types",
+      "path": ".claude/skills/debug-types",
+      "reason": "Was /debug:types (DOR-2146). It escalates to the Claude Code typescript-expert agent and allows context7 MCP tools; the portable method is debugging-typescript-errors."
     }
   ],
   "hookPolicies": [

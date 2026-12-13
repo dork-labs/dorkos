@@ -111,7 +111,7 @@ If compaction fires mid-`/flow`, keep verbatim: the work item id and title, stag
 
 ## Worktrees
 
-**One checkout, one writer.** Several agents work in this repo at once, and two writers in one checkout corrupt each other's work. Make code changes in your own worktree (`working-in-worktrees` skill, `/worktree:create`). Stay in `main` only when you are surely the only writer and the change is non-code (research, specs, tracker). Don't create a worktree from inside one, and don't remove one with uncommitted or unpushed work.
+**One checkout, one writer.** Several agents work in this repo at once, and two writers in one checkout corrupt each other's work. Make code changes in your own worktree (`working-in-worktrees` skill, `/worktree-create`). Stay in `main` only when you are surely the only writer and the change is non-code (research, specs, tracker). Don't create a worktree from inside one, and don't remove one with uncommitted or unpushed work.
 
 **Pin the base once.** Worktrees share `origin/*` and the object store, so another session's `git fetch` can move `origin/main` between two of your commands. Run `git rev-parse origin/main` once and compare against that SHA, pasted literally (Claude Code can't check a `$VAR` before it runs and will ask a person).
 
@@ -169,7 +169,7 @@ Build it, never by hand: `pnpm exec tsx scripts/provenance/provenance-line.ts --
 
 - **Research:** `research/YYYYMMDD_topic-slug.md`. Check `research/` before doing new research ([research/README.md](research/README.md)).
 - **Ids:** new ADRs and specs use timestamp ids from `.claude/scripts/id.ts` (ADR-0312).
-- **ADRs:** `decisions/<id>-<slug>.md` plus `manifest.json`; `/adr:*` commands.
+- **ADRs:** `decisions/<id>-<slug>.md` plus `manifest.json`; the `/adr-*` skills.
 - **Specs:** `specs/<slug>/` with `manifest.json` ([specs/README.md](specs/README.md)). **Plans:** `plans/`.
 - **Audits:** one charter per domain in `audits/<domain>.md` (`audits/README.md`).
 - **Changelog:** fragments in `changelog/unreleased/`, compiled at release. Don't edit `CHANGELOG.md` by hand (`changelog/README.md`).

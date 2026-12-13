@@ -6,6 +6,7 @@
  * @module services/runs/effects/handlers
  */
 import type { EffectHandlers } from '../worker.js';
+import type { WakeStoreOptions } from '../../wakes/wake-store.js';
 import { notifyPersonHandler, type NotifyPersonDeps } from './notify-person.js';
 import type { WakeChatDeps } from './wake-chat.js';
 import { roomOutboxHandlers } from './room-outboxes.js';
@@ -15,7 +16,8 @@ import { roomOutboxHandlers } from './room-outboxes.js';
  * `wake_chat` and `start_turn` are built beside the record, which they also need.
  */
 export type EffectHandlerDeps = NotifyPersonDeps &
-  Pick<WakeChatDeps, 'chatExists' | 'roomForSession'>;
+  Pick<WakeChatDeps, 'chatExists' | 'roomForSession'> &
+  Pick<WakeStoreOptions, 'audit'>;
 
 /**
  * Every handler the worker runs.

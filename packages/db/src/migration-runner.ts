@@ -48,7 +48,7 @@ export interface PendingMigration extends MigrationMeta {
 }
 
 /** Called as each pending migration starts: 1-based, out of how many are pending. */
-export type MigrationStepListener = (step: number, total: number, tag: string) => void;
+type MigrationStepListener = (step: number, total: number, tag: string) => void;
 
 /** Options for {@link applyPendingMigrations}. */
 export interface ApplyMigrationsOptions {

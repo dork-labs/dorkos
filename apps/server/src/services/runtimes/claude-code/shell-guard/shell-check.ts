@@ -18,7 +18,7 @@ import {
   PROTECTED_PATHS,
   type ProtectedPath,
 } from '../../../core/protected-paths/protected-paths.js';
-import { realLocation } from '../tool-gate/held-turn-reads.js';
+import { diskName, realLocation, relativeOnDisk } from '../tool-gate/held-turn-reads.js';
 import { cookieStoreRules, namesCookieStore, writesCookieStore } from './cookie-store-writes.js';
 import { desktopDataTest } from './desktop-data.js';
 import { MADE_NAME } from './known-outputs.js';
@@ -178,7 +178,7 @@ function spellings(folder: string): string[] {
 
 /** Whether `child` is `parent` or below it. */
 function within(parent: string, child: string): boolean {
-  const relative = path.relative(parent, child);
+  const relative = relativeOnDisk(parent, child);
   return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
@@ -207,7 +207,7 @@ function fixedReadRules(roots: ShellGuardRoots): RootRule[] {
 /** Whether `target` falls under a rule. */
 function underRule(target: string, rule: RootRule): boolean {
   if (!within(rule.base, target)) return false;
-  return rule.test.test(path.relative(rule.base, target));
+  return rule.test.test(relativeOnDisk(rule.base, target));
 }
 
 /**
@@ -544,8 +544,9 @@ export function shellWriteVerdict(
   const inHome = (home: string, target: string, whole: boolean): boolean => {
     if (whole && within(target, home)) return true;
     if (!within(home, target)) return false;
-    const relative = path.relative(home, target).split(path.sep).join('/');
-    return (open.includes(home) ? OPEN_HOME_KEEPS : SETUP).test(relative);
+    const relative = relativeOnDisk(home, target).split(path.sep).join('/');
+    const opened = open.some((one) => diskName(one) === diskName(home));
+    return (opened ? OPEN_HOME_KEEPS : SETUP).test(relative);
   };
   // What the command's earlier steps changed, for a path the disk can't resolve yet.
   const earlier = { changed: [] as string[], folderMoved: false };
@@ -568,7 +569,7 @@ export function shellWriteVerdict(
     // A home the registry hasn't noticed yet is still a home.
     return agentsFolders.some((agents) => {
       if (!within(agents, target) || target === agents) return wholeHome && within(target, agents);
-      const owner = path.relative(agents, target).split(path.sep)[0]!;
+      const owner = relativeOnDisk(agents, target).split(path.sep)[0]!;
       return inHome(path.join(agents, owner), target, wholeHome);
     });
   };

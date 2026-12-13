@@ -48,6 +48,11 @@ escalation, discovery from the schedule run list (deduplicated, unsafe names and
 paths skipped, Evals not read twice, paging), the issue's title, owner and body, the close,
 and an unreadable list failing the poll only after the listed workflows were handled.
 
+After QA's review (follow-up PR): a workflow renamed while both names are in the window is
+watched once, under its newest name (newest run first, then a stable group), so its issue
+title never switches between polls. An open schedule issue whose runs then end cancelled or
+skipped every time neither closes nor comments; QA's daily watches for that.
+
 Evaluate Dec 22: every scheduled workflow on main that is red 2 runs in a row has a
 `main schedule is red` issue within one poll, and the issues it opened were real (not
 flakes that cleared on their own). Raise the streak, or drop discovery, if they mostly were.

@@ -165,7 +165,10 @@ describe('a held turn’s shell and the held-only folders', () => {
     const hook = guard({}, 'held-2');
     for (const command of [
       `cp /etc/hosts ${path.join(home, '.dork', 'extensions', 'desk', 'server.js')}`,
-      `echo x > ${path.join(home, '.Dork', 'Extensions', 'desk', 'index.js')}`,
+      // Another letter case names the same folder only on a disk that ignores case.
+      ...(process.platform === 'darwin' || process.platform === 'win32'
+        ? [`echo x > ${path.join(home, '.Dork', 'Extensions', 'desk', 'index.js')}`]
+        : []),
       `rm -rf ${path.join(home, '.dork')}`,
       `sed -i '' s/a/b/ .dork/extensions/desk/index.js`,
     ]) {

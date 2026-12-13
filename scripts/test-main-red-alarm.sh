@@ -465,6 +465,13 @@ check 'a main-is-red issue is not a schedule issue: a schedule issue opens' \
   'api --method POST repos/made-up/repo/issues -f title=main schedule is red: ci-steward -f body=@1 -f labels[]=main-red' "$(writes)"
 
 reset_act
+sched_fx 'nightly-new|nightly.yml' 'nightly-old|nightly.yml'
+runs_fx nightly.yml '1 failure 2026-11-25T05:00:00Z' '2 failure 2026-11-26T05:00:00Z'
+run_act
+check 'a renamed workflow is watched once, under its newest name' \
+  'api --method POST repos/made-up/repo/issues -f title=main schedule is red: nightly-new -f body=@1 -f labels[]=main-red' "$(writes)"
+
+reset_act
 jq -n '{workflow_runs: [range(100) | {name: "ci-steward", path: ".github/workflows/ci-steward.yml"}]}' >"$FX/schedule-runs"
 run_act
 check 'a full page reads the next, up to three pages' 3 "$(grep -c 'event=schedule&per_page=100&page=' "$FX/reads")"

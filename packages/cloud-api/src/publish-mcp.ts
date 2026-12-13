@@ -204,7 +204,8 @@ export const PublishMcpStartUploadResultSchema = z
  * `publish_commit_upload`'s input: the upload, and step three's body. Refused
  * with `widening_needs_approval` when the commit would change what is shown
  * while a way beyond the owner is in force (`publishNeedsShare`), whatever
- * the key's abilities.
+ * the key's abilities. While sharing is switched off, that same commit is
+ * refused with `sharing_off` instead.
  */
 export const PublishMcpCommitUploadInputSchema = z
   .object({ uploadId: PublishUploadIdSchema })
@@ -342,9 +343,16 @@ export const PUBLISH_MCP_TOOLS = {
  * | `publish_limit` | a stated limit was met | `limit`, `max` |
  * | `rate_limited` | too many calls; wait and try again | `retryAfterMs` |
  * | `widening_needs_approval` | the call would let someone new open the page, or show them new content; through MCP that always needs a person, whatever the key's abilities; nothing changed | |
+ * | `sharing_off` | sharing is switched off; only `publish_commit_upload`, on a page with a way in on; nothing changed | |
  *
  * `unauthenticated` and `invalid_token` are never tool errors: they are the
  * `401` Problem before any tool runs.
+ *
+ * The commit tool (`publish_commit_upload`) returns the tool error
+ * `sharing_off` while sharing is switched off, on a page with a way in on: the
+ * case that is otherwise `widening_needs_approval`. The other tools never do;
+ * narrowing (`publish_turn_off_way`, `publish_remove_from_list`,
+ * `publish_take_down`) always works.
  */
 export const PublishMcpToolErrorCodeSchema = z
   .enum([
@@ -358,6 +366,7 @@ export const PublishMcpToolErrorCodeSchema = z
     'publish_limit',
     'rate_limited',
     'widening_needs_approval',
+    'sharing_off',
   ])
   .describe(
     'The codes a Publish MCP tool error may carry. Read as an open string: a later code still reads.'

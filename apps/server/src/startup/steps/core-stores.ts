@@ -91,7 +91,7 @@ import { carryMovedChatMarks } from '../../services/core/turn-power/seat-marks.j
 import { writeContinuationSettings } from '../../services/core/runtime-seam/save-session-settings.js';
 import { readableSessionIds } from '../../services/record/audit/session-visibility.js';
 import { readerFor } from '../../services/record/audit/audit-capabilities.js';
-import { auditTrail } from '../../services/record/audit/audit-trail.js';
+import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
 import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { onSessionAccountLaunched } from '../../services/runtimes/claude-code/accounts/account-usage-feed.js';
 import {
@@ -126,7 +126,7 @@ import { isAgentLaunchCapFull } from '../../services/session/launch/launch-cap.j
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import type { ServerRefs } from '../server-refs.js';
-import { wireChatRekey } from '../space-views.js';
+import { wireSpaceRecords } from '../space-views.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { startSpaceComputers } from '../space-computers.js';
 import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
@@ -282,6 +282,9 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       // A watcher's wake into a room's chat is dropped by the space side (one-wake §5.3). Read at
       // call time: the room binding port is wired later in boot.
       roomForSession: (sessionId) => refs.roomSessionPlacePort?.roomFor(sessionId)?.roomId,
+      // A watcher's notices name its app (one-wake §5.4, §6.5). Read at call time: apps load later.
+      appNameOf: (extensionId) => refs.extensionManager?.get(extensionId)?.manifest.name,
+      audit: (line) => void recordAudit(line),
     },
   });
   // Which boot carries out a room hand-off or a report is the outbox worker's lease on the
@@ -376,8 +379,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // and write the `session_metadata` table. Must happen before any route or
   // service uses these methods. See ADR 0255.
   runtimeRegistry.setDb(db);
-  // A rekey's space rows move by its chat_rekeyed record: lineage, touches, task runs, beats.
-  wireChatRekey(db);
+  // Re-keys move space rows by record; another computer's reports are written once (W14).
+  wireSpaceRecords(db);
   // Whether each chat's latest turn was held, for the turns that pick it up on their own (DOR-3037).
   setContinuationHoldDb(db);
   // Whether each chat's latest turn read outside words, so a restart cannot clear it (DOR-4148).

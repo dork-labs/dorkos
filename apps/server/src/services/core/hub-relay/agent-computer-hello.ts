@@ -111,8 +111,19 @@ export interface HomeCallServer {
    * protocol refusal.
    */
   admit?(call: RelayCall): RelayError | null | Promise<RelayError | null>;
-  /** Answer one call. The body is checked before it is sent. `signal` aborts on `cancel`. */
-  serve(call: RelayCall, signal: AbortSignal): Promise<unknown>;
+  /**
+   * Answer one call. The body is checked before it is sent. `signal` aborts on
+   * `cancel`. `caller` is the computer the home's own record says this is.
+   */
+  serve(call: RelayCall, signal: AbortSignal, caller: CallCaller): Promise<unknown>;
+}
+
+/** Who a call came from, from the home's own record of the computer: never from the call. */
+export interface CallCaller {
+  /** Its computer record's id, `dork:host:` and a ULID; `undefined` when it has none. */
+  hostId: string | undefined;
+  /** The boot the connection's first status named; `null` before one. */
+  bootId: string | null;
 }
 
 /** What a connection is told about the agent-computer path. */
@@ -127,6 +138,8 @@ export interface AgentComputerHomeOptions {
   agentComputers?: () => boolean;
   /** The calls this home serves. */
   calls?: HomeCallServer;
+  /** The home's record of the computer: where a served call's caller comes from. */
+  computer?: { hostId?: string };
   /** This home's view of its computers; the live one when not given. */
   home?: HomeComputers;
 }
@@ -272,7 +285,9 @@ export class AgentComputerLink {
       if (!signal) return this.refuseLater(id, ALREADY_RUNNING);
       // A server that throws at once fails the one call, like one that rejects.
       void Promise.resolve()
-        .then(() => server.serve(call, signal))
+        .then(() =>
+          server.serve(call, signal, { hostId: this.options.computer?.hostId, bootId: this.bootId })
+        )
         .then((body) => this.answer(id, call, body), failed)
         .finally(() => this.home.calls.finish(computerId, id));
     });

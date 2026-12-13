@@ -40,7 +40,7 @@ When adding or editing frontmatter, preserve all content below the frontmatter b
 date -u +"%Y-%m-%dT%H:%M:%SZ" > research/.last-curated
 ```
 
-This resets the SessionStart maintenance nag (`.claude/hooks/session-maintenance.sh`); `/adr:review` stamps the analogous `decisions/.last-reviewed`. Stamp at the end of the default pass regardless of whether `reduce` runs.
+This resets the SessionStart maintenance nag (`.claude/hooks/session-maintenance.sh`); `/adr-review` stamps the analogous `decisions/.last-reviewed`. Stamp at the end of the default pass regardless of whether `reduce` runs.
 
 ### 4. Report
 

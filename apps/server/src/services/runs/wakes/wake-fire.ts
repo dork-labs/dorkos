@@ -30,7 +30,7 @@ const FIRE_TEXT_MAX = 20_000;
 const EVENT_ID = /^[A-Za-z0-9._:-]{1,128}$/u;
 
 /** The prefix of the core's own event ids, such as the ended notice's (§6.5). */
-const CORE_EVENT_PREFIX = 'dorkos.';
+export const CORE_EVENT_PREFIX = 'dorkos.';
 
 /** Where a fire's run reads its words back: the fire's stored `content` (§5.3 step 4). */
 export const WAKE_FIRE_SOURCE = 'wake-fire';

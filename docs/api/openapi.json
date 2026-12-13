@@ -19802,6 +19802,7 @@
           "extension.stopped",
           "extension.work_not_started",
           "turn.restarted",
+          "wake.expired",
           "community.owner-replacement",
           "community.teammate-limit",
           "community.teammate-limits-reset",
@@ -22290,6 +22291,16 @@
           },
           "userAgent": {
             "type": "string"
+          },
+          "via": {
+            "type": "string",
+            "enum": [
+              "computer"
+            ]
+          },
+          "hostId": {
+            "type": "string",
+            "maxLength": 64
           }
         },
         "required": [

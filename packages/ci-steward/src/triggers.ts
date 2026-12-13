@@ -41,6 +41,7 @@ import { mainCanary } from './canary.ts';
 import { mainEpisodes } from './main-episodes.ts';
 import { deadlineMinutes, effectiveTimeouts } from './slo.ts';
 import { machineSaturated } from './machine.ts';
+import { isLocalExportStopped } from './local-health.ts';
 
 /** The twelve rules, in the order `ci/config.yaml` documents them. */
 export const TRIGGER_RULES = [
@@ -510,9 +511,24 @@ function collectorHealth(inp: TriageInput, snaps: readonly Snapshot[]): NewTrigg
   const t = inp.files.config.triage;
   const recent = snaps.slice(-t.collector_health_days);
   const bad = recent.filter((s) => !s.healthy);
-  if (bad.length === 0) return [];
+  const out: NewTrigger[] = [];
+  // A stopped local export is amber, never red (local-health.ts): the newest
+  // day's warning only, so it clears the day an export runs again.
+  const stopped = (snaps.at(-1)?.health.warnings ?? []).find(isLocalExportStopped);
+  if (stopped)
+    out.push({
+      id: 'collector-health:local-export',
+      rule: 'collector-health',
+      severity: 'amber',
+      scope: '',
+      what: stopped,
+      action: `Approve or re-run the ci-local-export scheduled skill on that machine. It gates nothing, so this is amber.`,
+      ledger_entry: null,
+    });
+  if (bad.length === 0) return out;
   const failures = [...new Set(bad.flatMap((s) => s.health.failures))];
   return [
+    ...out,
     {
       id: 'collector-health',
       rule: 'collector-health',

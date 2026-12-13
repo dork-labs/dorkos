@@ -10,6 +10,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { EffectStore } from '../../effects/effect-store.js';
 import { WakeStore, WakeStoreError, type WakeFireInput } from '../wake-store.js';
 import { WATCHER_WAKE_NOT_AFTER_MS } from '../wake-fire.js';
+import { ENDED_EVENT_ID, isWatchDeadlineKey } from '../wake-ended.js';
 
 const CHAT = 'chat-demo-1';
 const APP = 'pr-watcher-demo';
@@ -60,9 +61,20 @@ async function refusal(call: Promise<unknown>): Promise<string | undefined> {
   }
 }
 
-const fires = () => db.select().from(wakeFires).all();
+// The mini app's own fires and wakes: not the core's deadline or ended notice (`wake-ended.ts`).
+const fires = () =>
+  db
+    .select()
+    .from(wakeFires)
+    .all()
+    .filter((row) => !row.eventId.startsWith('dorkos.'));
 const wakeEffects = () =>
-  db.select().from(turnEffects).where(eq(turnEffects.kind, 'wake_chat')).all();
+  db
+    .select()
+    .from(turnEffects)
+    .where(eq(turnEffects.kind, 'wake_chat'))
+    .all()
+    .filter((row) => !isWatchDeadlineKey(row.key) && !row.key.endsWith(`/${ENDED_EVENT_ID}`));
 
 describe('fire (§5.1, §5.2)', () => {
   it('saves the fire, its wake with references only, and the count, under the chat’s lock', async () => {
@@ -128,6 +140,23 @@ describe('fire (§5.1, §5.2)', () => {
 
     expect(fires()).toEqual([]);
     expect(wakeEffects()).toEqual([]);
+  });
+
+  it('ends a watch it finds past its deadline, with one notice, though the sweep has not run', async () => {
+    // Fails if a late fire only refuses: the deadline must hold without its own effect.
+    const late = register();
+    const earlier = await fire(late.id, { eventId: 'before' });
+    now = late.notAfter + 1;
+    expect(await refusal(fire(late.id))).toBe('ended');
+    expect(wakes.get(late.id)).toMatchObject({ state: 'expired', endedBy: 'deadline' });
+    expect(await refusal(fire(late.id, { eventId: 'again' }))).toBe('ended');
+    const notices = db.select().from(wakeFires).where(eq(wakeFires.eventId, 'dorkos.ended')).all();
+    expect(notices).toHaveLength(1);
+    // A repeat is answered as one, whatever the state now (§5.2 step 2).
+    expect(await fire(late.id, { eventId: 'before' })).toEqual({
+      status: 'repeat',
+      fireId: earlier.fireId,
+    });
   });
 
   it('answers not_found alike for another mini app’s registration and for none', async () => {
@@ -200,6 +229,38 @@ describe('a waiting wake follows its chat (§6.7; P12, P13 store halves)', () =>
     expect((await fire(id)).status).toBe('saved');
     expect(locked).toEqual([CHAT, 'chat-demo-2']);
     expect(wakeEffects()[0]?.sessionId).toBe('chat-demo-2');
+  });
+
+  it('refuses as rate_limited, saving nothing, when it moves twice while the fire waits', async () => {
+    const { id } = register();
+    const hops = ['chat-demo-2', 'chat-demo-3'];
+    wakes = new WakeStore(db, {
+      now: () => now,
+      effects,
+      chatLock: async (chatKey, fn) => {
+        const to = hops.shift();
+        if (to) wakes.carryChat(chatKey, to);
+        return fn();
+      },
+    });
+    expect(await refusal(fire(id))).toBe('rate_limited');
+    expect(fires()).toEqual([]);
+  });
+
+  it('answers ended, saving nothing, when the watch ends while the fire waits for the lock', async () => {
+    // Fails if the fire does not read the watch again inside its own transaction.
+    const { id } = register();
+    wakes = new WakeStore(db, {
+      now: () => now,
+      effects,
+      chatLock: async (_chatKey, fn) => {
+        wakes.end(id, 'cancelled', 'agent');
+        return fn();
+      },
+    });
+    expect(await refusal(fire(id))).toBe('ended');
+    expect(fires()).toEqual([]);
+    expect(wakeEffects()).toEqual([]);
   });
 
   it('moves on a re-key, with every registration', async () => {

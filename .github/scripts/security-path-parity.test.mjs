@@ -270,6 +270,12 @@ const additions = [
     'apps/server/src/services/runs/records/index.ts',
     'apps/server/src/services/run/records/index.ts',
   ],
+  // DOR-5292 (W14-1): the receiver that writes another computer's reports once, with the one
+  // place a remote run's owner is built and compared (`wire-receipts/remote-owner.ts`).
+  [
+    'apps/server/src/services/runs/wire-receipts/wire-receiver.ts',
+    'apps/server/src/services/run/wire-receipts/wire-receiver.ts',
+  ],
   // DOR-5152 (C13-2): the re-key writer that decides from the space's data whether a re-key's
   // destination is free, the computer's re-key that keeps its own checks, the shared
   // started-by and touch shapes, and the boot step that hands the writer its reads.
@@ -511,11 +517,7 @@ for (const [match, miss] of [
     'apps/server/src/lib/relay/chat-route-widening.ts',
     'apps/server/src/lib/relayx/chat-route-widening.ts',
   ],
-  // C5 (DOR-5457): visibility homes. Whose browser an agent may use, and who sees which chats.
-  [
-    'apps/server/src/services/core/browser-registry/owner/owner-scope-resolver.ts',
-    'apps/server/src/services/core/browser-registry-x/owner-scope-resolver.ts',
-  ],
+  // C5 (DOR-5457): visibility homes. Who sees which chats.
   [
     'apps/server/src/services/session/catalog/session-list-space-view.ts',
     'apps/server/src/services/session/catalog/session-list-space-views.ts',

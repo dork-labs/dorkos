@@ -3,35 +3,26 @@
  * `everything-is-a-space`, design note `design-agent-computers.md` §2, step
  * A7 part 3).
  *
- * An agent computer is a sealed cloud computer that runs a person's agents for
- * their hub. It dials in exactly as a linked Mac does (`session-relay.ts`: the
- * same version, handshake, signatures and sealed frames) and serves the same
- * chat operations, plus the ones here. The protocol stays at version 1: every
- * operation below is a feature, and it travels only when both sides
- * advertised it, so a peer that does not know it keeps today's behaviour. An
- * old peer closes the connection on a frame it cannot parse, so these frames
- * are never sent "just in case".
+ * An agent computer runs a person's agents for their hub. It dials in exactly
+ * as a linked Mac does (`session-relay.ts`: same version, handshake,
+ * signatures and sealed frames) and serves the same chat operations, plus the
+ * ones here. Every operation below is a feature, sent only when both sides
+ * advertised it: an old peer closes on a frame it cannot parse.
  *
  * **Hub to computer**, as `request` frames answered by one `result` or
- * `error`, like the chat operations:
+ * `error`: `agents.sync` pushes or removes one agent's read-only identity copy;
+ * `turn.start` starts a turn the hub decided. The hub sends one only when
+ * {@link missingAgentComputerFeature} says the computer named it
+ * ({@link AGENT_COMPUTER_RELAY_FEATURES}).
  *
- * - `agents.sync` pushes one agent's read-only identity copy (its manifest,
- *   identity files such as `SOUL.md` and its package list), or removes it;
- * - `turn.start` starts a turn for an agent and names it. The hub decides the
- *   turn's origin and tier from its own records; the computer runs what it is
- *   told.
- *
- * The computer advertises these two in `hello`, from
- * {@link AGENT_COMPUTER_RELAY_FEATURES}; the hub sends one only when
- * {@link missingAgentComputerFeature} says the computer has it.
- *
- * **Computer to hub**, which the chat operations never needed: two new frame
- * types with their own id space, sealed like every other frame. The computer
- * sends `call`; the hub answers each with exactly one `call.result`.
+ * **Computer to hub**: a `call`, with its own id space, sealed like every
+ * other frame, answered by exactly one `call.result`.
  *
  * - `tools.list`: which DorkOS tools an agent may see now;
  * - `tools.call`: run one DorkOS tool as that agent, in that session;
- * - `computer.status`: its report of itself (`wire/status.ts`).
+ * - `computer.status`: its report of itself (`wire/status.ts`);
+ * - `records.put`, `run.fact`: a record or a run fact it reports (`wire/records.ts`);
+ * - `asks.raise`: a decision it asks a person for, held until the card is decided.
  *
  * Both sides advertise these. The computer names the ones it may ask in
  * `hello`; the hub answers, only when the computer named at least one
@@ -42,40 +33,28 @@
  * any other call with `needs_update` (`wireFeatureRefusal`).
  *
  * **What the computer is comes from the hub's records, never from `hello`.**
- * The hub decodes a connection's frames with {@link AgentComputerFrameSchema},
- * and sends it a `features` frame at all, only when its own proven
- * record of that computer (made when it was linked, and checked by the
- * computer's `finish` signature) says it is an agent computer. Features in
- * `hello` only narrow what a known agent computer is asked: a linked Mac that
- * advertised `tools.call` is still a Mac, decoded with
- * `RelayComputerFrameSchema`, and a `call` from it closes its connection.
+ * The hub decodes with {@link AgentComputerFrameSchema}, and sends a `features`
+ * frame, only when its own proven record says the computer is an agent
+ * computer. A linked Mac that advertised `tools.call` is still a Mac, decoded
+ * with `RelayComputerFrameSchema`, and a `call` from it closes its connection.
  *
- * **Sizes are measured, never trusted.** No field here carries a length the
- * receiver believes: names and ids are capped in characters, identity files
- * and every opaque JSON value are measured in UTF-8 bytes of their own
- * serialization (opaque JSON before it is parsed, and no deeper than
- * {@link AGENT_COMPUTER_MAX_JSON_DEPTH}), and every list has a most. A value
- * past its cap is refused with its whole frame, never truncated, because a
- * tool input cut short is a different tool call and a tool output cut short
- * is a different answer; a tool that wants to say less shortens its own text.
+ * **Sizes are measured, never trusted.** Names and ids are capped in
+ * characters; identity files and opaque JSON in UTF-8 bytes of their own
+ * serialization (before parsing, no deeper than {@link AGENT_COMPUTER_MAX_JSON_DEPTH});
+ * every list has a most. A value past its cap is refused with its whole frame,
+ * never cut: a tool input or output cut short is a different call or answer.
  *
- * **Every legal frame can be sent.** On top of the field caps, each large body
- * (`agents.sync`, `turn.start`, `tools.call` both ways, `tools.list`) is held
- * to {@link AGENT_COMPUTER_MAX_BODY_BYTES}, which leaves room for its frame
- * inside `SESSION_RELAY_MAX_INNER_FRAME_BYTES`, the most one sealed frame
- * carries. So a value these schemas accept always encodes and seals. A sender
- * still checks before it sends ({@link encodeRelayCallFrame},
- * {@link encodeRelayCallResultFrame}, {@link encodeAgentComputerRequestFrame}),
- * because a frame the receiver cannot decode closes the whole connection, and
- * with it every agent's turns on that computer. A hub that reads a `call` it
- * cannot decode answers it through {@link readRelayCallId} instead of closing.
+ * **Every legal frame can be sent.** Each large body (`agents.sync`,
+ * `turn.start`, `tools.call` both ways, `tools.list`) is also held to
+ * {@link AGENT_COMPUTER_MAX_BODY_BYTES}, room for its frame in one sealed
+ * frame. A sender still checks before it sends ({@link encodeRelayCallFrame},
+ * {@link encodeRelayCallResultFrame}, {@link encodeAgentComputerRequestFrame}):
+ * a frame the receiver cannot decode closes the connection and every turn on
+ * it. A hub answers a `call` it cannot decode through {@link readRelayCallId}.
  *
- * **What the hub must still do (parts 5 and 6).** The shapes say only what is
- * well formed. The hub checks that each call's agent works on this
- * connection's proven computer and that its session is one the hub started for
- * that agent; it takes the tier from its own record of the turn, never from
- * the computer; it runs every tool through its own permission gate as that
- * agent; and it never reads `computer.status` as anything but a report.
+ * **The shapes say only what is well formed.** The hub checks each call's
+ * agent and run against the proven computer, takes the tier from its own
+ * record, gates every tool as that agent, and reads every report as one.
  *
  * @module shared/session-relay-agent-computer
  */
@@ -100,6 +79,13 @@ import {
   encodeRelayFrame,
   type RelayError,
 } from './session-relay.js';
+import {
+  AsksRaiseCallSchema,
+  RecordsPutCallSchema,
+  RunFactCallSchema,
+  WireReportAnswerSchema,
+} from './wire/records.js';
+import { AskAnswerSchema } from './computer-asks.js';
 import { ComputerStatusAnswerSchema, ComputerStatusCallSchema } from './wire/status.js';
 import { RelayCancelFrameSchema } from './wire/tools.js';
 
@@ -165,7 +151,14 @@ export const AGENT_COMPUTER_RELAY_FEATURES = [
 export type AgentComputerRelayFeature = (typeof AGENT_COMPUTER_RELAY_FEATURES)[number];
 
 /** The features a computer asks its hub for; the hub serves them. */
-export const RELAY_CALL_FEATURES = ['tools.list', 'tools.call', 'computer.status'] as const;
+export const RELAY_CALL_FEATURES = [
+  'tools.list',
+  'tools.call',
+  'computer.status',
+  'records.put',
+  'run.fact',
+  'asks.raise',
+] as const;
 
 /** One computer-to-hub feature. See {@link RELAY_CALL_FEATURES}. */
 export type RelayCallFeature = (typeof RELAY_CALL_FEATURES)[number];
@@ -354,6 +347,9 @@ export const RelayCallSchema = z.discriminatedUnion('op', [
     })
     .refine(fitsOneFrame, { message: TOO_LARGE }),
   ComputerStatusCallSchema,
+  RecordsPutCallSchema,
+  RunFactCallSchema,
+  AsksRaiseCallSchema,
 ]);
 
 /** One call from a computer to its hub. See {@link RelayCallSchema}. */
@@ -412,6 +408,9 @@ export const RelayCallResultBodySchemas = {
     .refine(fitsOneFrame, { message: TOO_LARGE }),
   'tools.call': RelayToolCallOutcomeSchema.refine(fitsOneFrame, { message: TOO_LARGE }),
   'computer.status': ComputerStatusAnswerSchema,
+  'records.put': WireReportAnswerSchema,
+  'run.fact': WireReportAnswerSchema,
+  'asks.raise': AskAnswerSchema,
 } as const;
 
 /** The parsed `call.result` body for a call `op`. */

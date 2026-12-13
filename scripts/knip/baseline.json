@@ -2,8 +2,8 @@
   "$comment": "Production knip debt (DOR-4186). Keys identify issue type, file and symbol; values count occurrences. Run node scripts/check-knip.ts --update after reducing findings. Never add or raise allowances.",
   "version": 1,
   "knipVersion": "6.45.1",
-  "sourceCommit": "2b6d1f6d88dddbb56917204f1d6a13d3c57e6676",
-  "measuredAt": "2026-12-12T19:59:51.891Z",
+  "sourceCommit": "b15390f4a3ad8d1af0375dd2bb01ad0a519a9e55",
+  "measuredAt": "2026-12-12T21:27:01.325Z",
   "issues": {
     "[\"binaries\",\"package.json\",[\"dotenv\",\"\",\"\",\"\"]]": 1,
     "[\"dependencies\",\"apps/server/package.json\",[\"@dorkos/browser\",\"\",\"\",\"\"]]": 1,
@@ -4519,7 +4519,6 @@
     "[\"types\",\"apps/server/src/services/runtimes/claude-code/migrate-room-transcripts.ts\",[\"RoomTranscriptMigrationMarker\",\"\",\"\",\"\"]]": 1,
     "[\"types\",\"apps/server/src/services/runtimes/claude-code/migrate-room-transcripts.ts\",[\"TranscriptConflict\",\"\",\"\",\"\"]]": 1,
     "[\"types\",\"apps/server/src/services/runtimes/claude-code/migrate-room-transcripts.ts\",[\"UnmovableTranscript\",\"\",\"\",\"\"]]": 1,
-    "[\"types\",\"apps/server/src/services/runtimes/claude-code/repo-settings/repo-config-activity.ts\",[\"RepoConfigActivityEntry\",\"\",\"\",\"\"]]": 1,
     "[\"types\",\"apps/server/src/services/runtimes/claude-code/repo-settings/repo-config-parts.ts\",[\"RepoDrift\",\"\",\"\",\"\"]]": 1,
     "[\"types\",\"apps/server/src/services/runtimes/claude-code/sdk/turn-usage.ts\",[\"ModelUsageTotals\",\"\",\"\",\"\"]]": 1,
     "[\"types\",\"apps/server/src/services/runtimes/claude-code/sessions/launch-fingerprint.ts\",[\"LiveChange\",\"\",\"\",\"\"]]": 1,

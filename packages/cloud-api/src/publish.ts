@@ -349,6 +349,7 @@ export const PublishLimitKindSchema = z
  * | `not_publishable` | 422 | `reason`, `path` |
  * | `publish_limit` | 422 | `limit`, `max` |
  * | `rate_limited` | 429 | `retryAfterMs`, with `Retry-After` |
+ * | `sharing_off` | 501 | (sharing is switched off; only calls that widen a page or change what a shared one shows, {@link PUBLISH_SHARING_OFF_CALLS}) |
  */
 export const PublishProblemFieldsSchema = z
   .object({
@@ -387,6 +388,59 @@ export const PublishProblemFieldsSchema = z
       .describe('On publish_limit: the stated value of that limit.'),
   })
   .describe('The fields a Publish refusal adds to the shared error envelope.');
+
+/**
+ * The refusal a share call answers while sharing pages is switched off: `501`
+ * `sharing_off`, titled "Sharing pages is off." It adds no field. Nothing
+ * changed, and the same call works again once sharing is back on.
+ */
+export const PUBLISH_SHARING_OFF = {
+  code: 'sharing_off',
+  status: 501,
+  title: 'Sharing pages is off.',
+} as const;
+
+/**
+ * Which calls may answer {@link PUBLISH_SHARING_OFF}, and which never do. The
+ * rule: **while sharing is switched off, every call that lets someone new
+ * open a page, or shows the people who can open it something new, answers
+ * it; every call that narrows never does.** A switch for stopping abuse must
+ * also stop a harmless page being shared and then swapped for another.
+ *
+ * Refused while sharing is off (`true`):
+ * - `setPassword`: `POST .../ways` with `password: true`.
+ * - `setLink`: `POST .../ways` with `link: true`.
+ * - `newPassword`: `POST .../password`.
+ * - `listAdd`: `POST .../list`.
+ * - `updateShared`: a commit (`POST .../uploads/{uploadId}/commit` to an
+ *   existing page), `POST .../pin` or `POST .../unpin` that changes what is
+ *   shown while the page has a way in: exactly when {@link publishNeedsShare}
+ *   is true.
+ * - `wideningRequest`: `POST .../widening-requests` whose call is one of the
+ *   above (a way on, `list_add`, `new_password`, or a `pin` or `unpin` that
+ *   changes what a shared page shows). Approving a request still pending
+ *   answers `sharing_off` too and changes nothing while sharing stays off.
+ *
+ * Always works (`false`):
+ * - `updateUnshared`: the same changes to a page with no way in.
+ * - `unshare`: `POST .../ways` with a way turned off, and `POST .../list/remove`.
+ * - `takeDown`: `DELETE .../pages/{pageId}`.
+ *
+ * Through the Publish MCP server, the commit tool (`publish_commit_upload`)
+ * returns the tool error `sharing_off` while sharing is switched off, on a
+ * page with a way in on; the other MCP tools never do.
+ */
+export const PUBLISH_SHARING_OFF_CALLS = {
+  setPassword: true,
+  setLink: true,
+  newPassword: true,
+  listAdd: true,
+  updateShared: true,
+  wideningRequest: true,
+  updateUnshared: false,
+  unshare: false,
+  takeDown: false,
+} as const satisfies Record<string, boolean>;
 
 // ---------------------------------------------------------------------------
 // The key
@@ -599,8 +653,10 @@ export const PUBLISH_BLOB_CONTENT_TYPE = 'application/octet-stream' as const;
 /**
  * `POST /v1/publish/uploads/{uploadId}/commit`, step three. Needs `pages:publish`,
  * and also `pages:share` when the commit would change what is shown while a
- * way beyond the owner is in force (see {@link publishNeedsShare}).
- * `expectDigest` is {@link publishListDigest} of step one's list; when the
+ * way beyond the owner is in force (see {@link publishNeedsShare}). In that
+ * same case, while sharing is switched off, it answers `501` `sharing_off`
+ * ({@link PUBLISH_SHARING_OFF}); an update to a page with no way in still
+ * works. `expectDigest` is {@link publishListDigest} of step one's list; when the
  * upload's files no longer match it, the commit answers `source_changed`. An
  * update carries `expect`.
  */
@@ -647,6 +703,10 @@ export const PublishCommitResponseSchema = z
  *   the page, so a password would let in nobody new; the answer carries
  *   `passwordCleared: true` when there was one. The list is kept and ignored.
  * - **`link: false`** leaves the list as it was and no password.
+ *
+ * While sharing is switched off, turning a way on (`password: true` or
+ * `link: true`) answers `501` `sharing_off` ({@link PUBLISH_SHARING_OFF}).
+ * Turning a way off never does.
  */
 export const PublishSetWaysRequestSchema = z
   .object({
@@ -681,6 +741,8 @@ export const PublishSetWaysResponseSchema = z
  * passed on, so a key that may only narrow must not make one. Turning the
  * password off (set-ways `password: false`) needs only `pages:narrow`. Ends
  * only the sessions the old password opened; list and owner sessions stay.
+ * While sharing is switched off it answers `501` `sharing_off`
+ * ({@link PUBLISH_SHARING_OFF}).
  */
 export const PublishNewPasswordRequestSchema = z
   .object({ expect: PublishPageExpectSchema })
@@ -696,7 +758,8 @@ export const PublishNewPasswordResponseSchema = z
  * `pages:share`. A full list answers `publish_limit` with `list_entries` or
  * `list_domains`. A public suffix, a public mail provider and a domain the
  * service keeps for itself are refused (`malformed_request` with
- * `public_suffix`, `public_mail_provider` or `domain_refused`).
+ * `public_suffix`, `public_mail_provider` or `domain_refused`). While sharing
+ * is switched off it answers `501` `sharing_off` ({@link PUBLISH_SHARING_OFF}).
  */
 export const PublishListAddRequestSchema = z
   .object({ add: PublishListEntrySchema, expect: PublishPageExpectSchema })
@@ -719,7 +782,8 @@ export const PublishListAddResponseSchema = z
 
 /**
  * `POST /v1/publish/pages/{pageId}/list/remove`: remove one entry. Every
- * remove needs `pages:narrow`, and ends the sessions that entry opened.
+ * remove needs `pages:narrow`, and ends the sessions that entry opened. Never
+ * answered `sharing_off`: narrowing always works.
  */
 export const PublishListRemoveRequestSchema = z
   .object({ remove: PublishListEntrySchema, expect: PublishPageExpectSchema })
@@ -738,7 +802,9 @@ export const PublishListRemoveResponseSchema = z
 /**
  * `POST /v1/publish/pages/{pageId}/pin`: show one version. Needs
  * `pages:publish`, and `pages:share` too when it changes what is shown while a
- * way beyond the owner is in force ({@link publishNeedsShare}).
+ * way beyond the owner is in force ({@link publishNeedsShare}). In that same
+ * case, while sharing is switched off, it answers `501` `sharing_off`
+ * ({@link PUBLISH_SHARING_OFF}).
  */
 export const PublishPinRequestSchema = z
   .object({ version: z.number().int().min(1), expect: PublishPageExpectSchema })
@@ -746,7 +812,7 @@ export const PublishPinRequestSchema = z
 
 /**
  * `POST /v1/publish/pages/{pageId}/unpin`: show the newest version again. The
- * same rule as a pin; never a narrowing.
+ * same rule as a pin, `sharing_off` included; never a narrowing.
  */
 export const PublishUnpinRequestSchema = z
   .object({ expect: PublishPageExpectSchema })
@@ -760,7 +826,8 @@ export const PublishPageResponseSchema = z
 /**
  * `DELETE /v1/publish/pages/{pageId}` with this body: take the page down.
  * Needs `pages:narrow`. Answered `204`; after it the page's link answers
- * `410` and this API answers `not_found`.
+ * `410` and this API answers `not_found`. Never answered `sharing_off`:
+ * taking a page down always works.
  */
 export const PublishTakeDownRequestSchema = z
   .object({ expect: PublishPageExpectSchema })
@@ -839,6 +906,11 @@ export const PublishWideningCallSchema = z
  * - Single use; it ends within an hour.
  * - A service with no sign-in answers `409` `approval_unavailable`, the same
  *   for every page id, before it looks the page up.
+ * - While sharing is switched off, a request whose call would answer
+ *   `sharing_off` itself (`ways` turning a way on, `list_add`,
+ *   `new_password`, or a `pin` or `unpin` that changes what a shared page
+ *   shows) answers `501` `sharing_off` ({@link PUBLISH_SHARING_OFF}).
+ *   Approving one still pending answers `sharing_off` too and changes nothing.
  */
 export const PublishWideningRequestSchema = z
   .object({ call: PublishWideningCallSchema })
