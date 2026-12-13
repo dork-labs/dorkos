@@ -52,7 +52,7 @@ const TOOL_CALL_RECEIPT_KEEP_MS = 10 * 60 * 1_000;
  * When an ask's receipt still `running` was left by a restart: no card waits
  * longer than the hold cap and its grace, so past this one never will.
  */
-export const WIRE_ASK_ABANDONED_MS = 11 * 60 * 1_000;
+const WIRE_ASK_ABANDONED_MS = 11 * 60 * 1_000;
 
 /** How far ahead of the home's clock a report's id may be; one further ahead is dropped. */
 const WIRE_REPORT_SKEW_MS = 5 * 60 * 1_000;
