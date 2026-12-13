@@ -97,20 +97,20 @@ done.
 
 ## Processing the queue
 
-Intake fills the FB team's Triage; **`/feedback:triage` is the processing
+Intake fills the FB team's Triage; **`/feedback-triage` is the processing
 loop** — run it in any session. It triages new reports (dedupe → accept with a
 linked DOR issue / decline with a reason / duplicates share the original's DOR
 link so both reporters ship together), refreshes the status mirror, and ends
 with an anomaly report (unlinked items, early promises, stale Triage,
 dropped-work cases needing a human). Its first step reads the open GitHub
 issues and mirrors the new ones in, so both front doors land in the same queue
-(see "GitHub issues" below). Full rules live in the command itself.
+(see "GitHub issues" below). Full rules live in the skill itself.
 
 Three invariants worth restating here because breaking them lies to a reporter:
 
 - **On the FB team, Done means "the reporter has been told it shipped."**
   Moving an FB issue to Done fires their email. Decline is Canceled.
-- **The shipped-email pass (`/feedback:triage --sweep`) runs only from the
+- **The shipped-email pass (`/feedback-triage --sweep`) runs only from the
   release flow.** A DOR issue is Done at merge; the fix is only in the
   reporter's hands at release. `/system:release` owns the trigger.
 - **Relations are read via GraphQL only** — `LINEAR_GET_LINEAR_ISSUE` returns
@@ -127,7 +127,7 @@ instead.
 The in-app dialog is not the only front door. People also open issues on
 `dork-labs/dorkos`, and the app points them there: the help menu's "Report on
 GitHub…", `dorkos feedback`, and the README's "File an issue" link all lead to a
-new GitHub issue. Until 2026-09-14 nothing read that door. `/feedback:triage`
+new GitHub issue. Until 2026-09-14 nothing read that door. `/feedback-triage`
 now does, so both doors get the treatment `meta/user-care.md` promises.
 
 ### Two keys
@@ -206,7 +206,7 @@ which is what keeps the email decline path scoped to in-app reports.
 
 ### The three beats and where each reply lands
 
-`/feedback:triage` defines a business day as Monday to Friday in the operator's
+`/feedback-triage` defines a business day as Monday to Friday in the operator's
 local time.
 
 | Beat        | Fires when                                            | In-app report                                   | GitHub report                                                                              |
@@ -249,16 +249,16 @@ Do this after any change to the intake step:
    ```bash
    gh issue create -R dork-labs/dorkos --label bug \
      --title "Intake verification (will be closed)" \
-     --body "Ignore. Verifying the /feedback:triage intake step."
+     --body "Ignore. Verifying the /feedback-triage intake step."
    ```
 
-2. Run `/feedback:triage`. It should list the issue as having no mirror, file an
+2. Run `/feedback-triage`. It should list the issue as having no mirror, file an
    FB issue for it, and present a drafted "heard" reply for approval.
 3. Check Linear: the new FB issue is in Triage with the `reported/defect` label, the title
    verbatim, and a `Source:` line carrying your issue number. Confirm the stored
    description shows Linear's autolink form, which is the case the matcher has
    to survive.
-4. Approve the reply, then run `/feedback:triage` again. The issue must be
+4. Approve the reply, then run `/feedback-triage` again. The issue must be
    skipped on both counts: already mirrored, and already greeted.
    Then open a second throwaway issue whose body pastes the first issue's full
    URL, and run again. The second issue must still come up as unmirrored: that

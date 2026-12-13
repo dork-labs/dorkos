@@ -2,7 +2,7 @@
 
 > **A person who tells us about a problem gets a real answer within one business day, hears what we decided, and hears when it ships. Nobody gets silence.**
 
-This page is the standard. It applies to every person who contacts us about DorkOS in any channel: a GitHub issue, the in-app "Send feedback" dialog, `dorkos feedback`, a GitHub discussion, email, or a reply on social media (there is no DorkOS Discord). It binds people and agents alike. How to _write_ each reply is the `writing-to-users` skill. How the queue is worked is `/feedback:triage`.
+This page is the standard. It applies to every person who contacts us about DorkOS in any channel: a GitHub issue, the in-app "Send feedback" dialog, `dorkos feedback`, a GitHub discussion, email, or a reply on social media (there is no DorkOS Discord). It binds people and agents alike. How to _write_ each reply is the `writing-to-users` skill. How the queue is worked is `/feedback-triage`.
 
 ## 1. Why this is a standard and not a nice-to-have
 
@@ -37,13 +37,13 @@ Clocks start when the report lands, not when we notice it. If a beat is going to
 
 ## 4. What an agent may and may not do
 
-An agent working the queue (`/feedback:triage`) may: read every channel, mirror a report into Linear, search for duplicates, draft any of the three replies, and print the queue's health.
+An agent working the queue (`/feedback-triage`) may: read every channel, mirror a report into Linear, search for duplicates, draft any of the three replies, and print the queue's health.
 
 An agent may not, without a person approving that exact text: post in public, email a reporter, close an issue, or say that anything is fixed or planned.
 
 ## 5. How we know we are keeping the promise
 
-`/feedback:triage` ends every run with these rows. A non-zero row is a defect to fix that day, not a statistic.
+`/feedback-triage` ends every run with these rows. A non-zero row is a defect to fix that day, not a statistic.
 
 - Reports with **no reply after one business day**.
 - Reports **heard but not decided** after five business days.

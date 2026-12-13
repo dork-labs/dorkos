@@ -1,8 +1,8 @@
 ---
+name: feedback-triage
 description: Process the user-feedback queue — triage new reports, keep the status mirror honest, and (at release time only) send the shipped emails
 argument-hint: '[--sweep]'
 allowed-tools: Read, mcp__dorkos__connectors_list_granted_connections, mcp__dorkos__connectors_list_granted_operations, mcp__dorkos__connectors_execute_read, mcp__dorkos__connectors_execute_write, Bash(gh:*), Bash(curl:*), Bash(python3:*), Bash(node:*), AskUserQuestion
-category: operations
 ---
 
 # Process the User-Feedback Queue

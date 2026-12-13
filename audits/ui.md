@@ -61,7 +61,7 @@ Each lens is one auditor. A finding belongs to exactly one lens; the synthesizer
 cross-lens overlap.
 
 The `key` after each title is the lens's **canonical identifier**, and this list is its only
-authority. Commands take it (`/ui-audit:run lens:tokens`), stamps and raw findings files are
+authority. Commands take it (`/ui-audit-run lens:tokens`), stamps and raw findings files are
 named by it (`raw/tokens.md`), and the rotation cycles through it. Renaming a lens here renames
 it everywhere; do not invent a second spelling elsewhere.
 
@@ -197,4 +197,4 @@ from that run's file counts, which would rot.
 
 To record a new operator directive, add it to **Standing directives** with its date, and sharpen
 the affected lens in the same edit. Never rewrite this file wholesale: it accretes, and
-`/ui-audit:init` will not overwrite it.
+`/ui-audit-init` will not overwrite it.

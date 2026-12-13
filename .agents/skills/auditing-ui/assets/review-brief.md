@@ -1,6 +1,6 @@
 # Adversarial review brief template
 
-For the reviewer of one `/ui-audit:execute` batch, dispatched on the branch **before** the PR
+For the reviewer of one `/ui-audit-execute` batch, dispatched on the branch **before** the PR
 opens. The reviewer did not write the code and may not edit a file.
 
 Fill the `{{...}}` placeholders.

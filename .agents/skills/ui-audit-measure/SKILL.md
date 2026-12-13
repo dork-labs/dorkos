@@ -1,8 +1,8 @@
 ---
+name: ui-audit-measure
 description: Measure the rendered page against the design review floors — a PR's change, a surface, or a playground page
 argument-hint: '<url> [routes, comma-separated] | pr:<number>'
 allowed-tools: Read, Write, Bash, Grep, Glob
-category: workflow
 ---
 
 # Measure the rendered page

@@ -12,9 +12,9 @@ The rules live in the charter, not here: `audits/ui.md` (domain) inherits `audit
 (cross-domain). What **passes** lives in `contributing/design-review.md`: the numbered rules a
 finding cites and the floors the browser leg measures. **The charter is the authority on the lens set, the lens keys, and which lens is
 surface-local versus whole-tree.** This file is the **procedure**, and it is the single home for
-the procedure: the commands under `/ui-audit:*` point here rather than restating any of it.
+the procedure: the `/ui-audit-*` skills point here rather than restating any of it.
 
-Read the charter before every run. If `audits/ui.md` is missing, run `/ui-audit:init` first.
+Read the charter before every run. If `audits/ui.md` is missing, run `/ui-audit-init` first.
 
 ## 1. Durable state
 
@@ -22,7 +22,7 @@ Three things outlive any single run and live at the domain root, `audits/runs/ui
 
 | Path          | What                                                                 | Written by        |
 | ------------- | -------------------------------------------------------------------- | ----------------- |
-| `profile.md`  | how work lands in **this** repo                                      | `/ui-audit:init`  |
+| `profile.md`  | how work lands in **this** repo                                      | `/ui-audit-init`  |
 | `stamps.json` | per-lens last-audited commit + rotation cursor                       | `run` and `pulse` |
 | `<date>/`     | one run's `report.md`, `raw/<key>.md`, and its ledger when untracked | `run` and `pulse` |
 
@@ -43,10 +43,10 @@ questions this procedure deliberately does not hard-code, and each answer change
 - **Browser leg** — the dev command and a free port, or the fact that there is none, which is
   what §3's degrade rule keys off.
 
-A missing profile is not a reason to guess. Say it is missing, name `/ui-audit:init`, and fall
+A missing profile is not a reason to guess. Say it is missing, name `/ui-audit-init`, and fall
 back to the most conservative reading (no queue, no fragment, no browser leg) — **but only for a
 run that never intended real tracker emission** (dry or validation). A run that does intend real
-emission captures the profile then, per `/ui-audit:init` contract 3, rather than silently
+emission captures the profile then, per `/ui-audit-init` contract 3, rather than silently
 downgrading to the markdown ledger: the conservative fallback is for runs that were never going to
 emit, not a quiet substitute for one that was.
 
@@ -72,7 +72,7 @@ after its findings are recorded; a lens that did not run keeps its old entry unt
 order (`cva`), since nothing has run yet and the first one is therefore the one due.
 
 **Bootstrap rule: a lens with no stamp has no diff base, and the audit refuses to invent one.**
-`diff` scoping and `/ui-audit:pulse` require an existing `stamps.json`. With no stamps file, both
+`diff` scoping and `/ui-audit-pulse` require an existing `stamps.json`. With no stamps file, both
 **stop and say so**, naming the fix: run `full` (or a scoped run covering those lenses) to
 establish the baseline. A lens missing from the file stops a `diff` run the same way; the pulse
 instead **skips that lens and names it in its report**, with the same fix, and runs the lenses
@@ -137,7 +137,7 @@ app, driven at desktop and phone widths.
 
 **Which lenses get one, and when.** Five lenses have findings a browser can confirm or upgrade:
 `responsive`, `states`, `motion`, `clutter`, and `tokens` (for theme drift and anything the
-cascade decides at render time). The command fills the auditor prompt's `{{#BROWSER_LEG}}` block
+cascade decides at render time). The `ui-audit-run` skill fills the auditor prompt's `{{#BROWSER_LEG}}` block
 for exactly those, on every scope, **whenever the profile supplies a dev command and a free
 port** — and for no other lens, since the rest read structure a browser cannot adjudicate. The leg
 may be skipped even then when nothing in scope is browser-adjudicable, provided the report says
@@ -256,9 +256,9 @@ the report — which is cheaper and identical in output.
 
 Audit findings enter the tracker **fenced**, so the repo's workflow engine cannot pick them up
 before a human decides where they belong. This contract is normative and lives only here; the
-commands point at it rather than restating it.
+skills point at it rather than restating it.
 
-- Every `/ui-audit:run` and `/ui-audit:pulse` emission creates one per-run **`type/meta` item,
+- Every `/ui-audit-run` and `/ui-audit-pulse` emission creates one per-run **`type/meta` item,
   "promotion decision for audit run `<date>`"**, and every emitted finding-batch item carries a
   **`blockedBy` edge to it**. A `source/audit` label rides along as **provenance only**, and is
   explicitly not a fence. A run that emits no new batches — everything found was a dedup refresh
@@ -276,7 +276,7 @@ commands point at it rather than restating it.
   or by the configured default:
   - **workflow path** — remove the edge; the item enters the normal lifecycle; the audit never
     touches it again.
-  - **audit path** — `/ui-audit:execute` works items **still blocked** (the fence stays up
+  - **audit path** — `/ui-audit-execute` works items **still blocked** (the fence stays up
     against the workflow engine the whole time) and closes them on merge.
 - **No tracker configured?** The ledger is markdown: `audits/runs/ui/<date>/backlog.md`. No
   contention exists, so no fence is needed; the ledger is the tracker of record.
@@ -310,7 +310,7 @@ do not hand-roll a tracker call from here. Four things it settles, and three tra
 
 ## 6. Keeping the charter current
 
-The charter accretes; nothing rewrites it wholesale, and `/ui-audit:init` will not overwrite an
+The charter accretes; nothing rewrites it wholesale, and `/ui-audit-init` will not overwrite an
 existing one. When the operator states a new durable directive, record it the same turn:
 
 1. Add it to the charter's **Standing directives** with its date and the operator's own framing.
@@ -338,7 +338,7 @@ duplicated here:
 ## 8. Design review of one change
 
 A PR review is the smallest scope: one change, judged against `contributing/design-review.md`,
-with no tracker emission. `/ui-audit:measure` is its entry point.
+with no tracker emission. `/ui-audit-measure` is its entry point.
 
 1. **Capture the change**, not the app: the routes or playground pages it touches, at the full
    capture matrix, plus every state the change touches (design-review §0). When the PR only
@@ -363,8 +363,8 @@ with no tracker emission. `/ui-audit:measure` is its entry point.
   prose above is what is normative; the scripts are color. See that directory's README.
 
 > **Harness note.** This skill is shared (`.agents/skills/`), and its procedure is written in
-> capability language so any harness can follow it. Three references are unavoidably specific to
-> this repo's Claude Code setup: the `/ui-audit:*` commands, the `orchestrating-parallel-work`
-> skill (Claude-only by manifest), and the `/flow` plugin's adapter. A harness without them still
+> capability language so any harness can follow it. Two references are unavoidably specific to
+> this repo's Claude Code setup: the `orchestrating-parallel-work` skill (Claude-only by
+> manifest) and the `/flow` plugin's adapter. The `/ui-audit-*` entry points are shared skills too. A harness without them still
 > runs §§1-6 and §8 unchanged; for §7 it substitutes its own landing method, and for §5 its own tracker
 > path or the markdown ledger.

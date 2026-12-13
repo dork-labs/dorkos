@@ -1,8 +1,8 @@
 ---
+name: ui-audit-run
 description: Run a UI audit (full, one lens, one surface, or a diff) and emit fenced work items
 argument-hint: 'full | lens:<key> | surface:<route> | diff'
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent, AskUserQuestion, TodoWrite
-category: workflow
 ---
 
 # Run a UI audit
@@ -19,10 +19,10 @@ skill owns the procedure; this command adds only what is specific to running one
 
 2. **Read `audits/runs/ui/profile.md` first** (skill §1). If the **profile** is missing and this
    run does not intend real tracker emission (a dry or validation run), say so, name
-   `/ui-audit:init`, and proceed on skill §1's conservative fallback. If this run **does** intend
-   real tracker emission, capture the profile now, per `/ui-audit:init` contract 3, rather than
+   `/ui-audit-init`, and proceed on skill §1's conservative fallback. If this run **does** intend
+   real tracker emission, capture the profile now, per `/ui-audit-init` contract 3, rather than
    degrading to the markdown ledger — the fallback exists for runs that never meant to emit, not
-   as a substitute for asking. If the **charter** is missing, run `/ui-audit:init` instead of
+   as a substitute for asking. If the **charter** is missing, run `/ui-audit-init` instead of
    guessing: there is no audit without it.
 
 3. **The cost gate is this command's own responsibility.** Print the lens count and a token
