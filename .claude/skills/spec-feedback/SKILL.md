@@ -1,6 +1,6 @@
 ---
+name: spec-feedback
 description: Process post-implementation feedback with interactive decisions
-category: workflow
 allowed-tools: Read, Grep, Glob, Write, Edit, Agent, AskUserQuestion
 argument-hint: '<path-to-spec-file>'
 ---

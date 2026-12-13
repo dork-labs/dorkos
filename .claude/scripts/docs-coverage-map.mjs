@@ -6,9 +6,9 @@
  * `contributing/INDEX.md` (the "Guide Coverage Map", "External Docs Coverage",
  * and "Keyword Triggers" tables). That mapping used to be hand-duplicated in
  * three places (INDEX.md, .claude/hooks/check-docs-changed.sh, and
- * .claude/commands/docs/reconcile.md), which silently drifted. It now lives in
+ * .agents/skills/docs-reconcile/SKILL.md), which silently drifted. It now lives in
  * one machine-readable file, `.claude/scripts/docs-coverage-map.json`, generated
- * from INDEX.md, and both the Stop hook and /docs:reconcile read it from here.
+ * from INDEX.md, and both the Stop hook and /docs-reconcile read it from here.
  *
  * Modes:
  *

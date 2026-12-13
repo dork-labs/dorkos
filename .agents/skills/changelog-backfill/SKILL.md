@@ -1,4 +1,5 @@
 ---
+name: changelog-backfill
 description: Find missing changelog entries from git commits since last tag
 argument-hint: '[tag] [--dry-run]'
 allowed-tools: Bash, Read, Write, Edit, Glob, AskUserQuestion

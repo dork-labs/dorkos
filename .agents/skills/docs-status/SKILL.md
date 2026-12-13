@@ -1,8 +1,8 @@
 ---
+name: docs-status
 description: Show documentation health dashboard — guide freshness, TODO stubs, overall score
 argument-hint: ''
 allowed-tools: Read, Grep, Glob, Bash
-category: documentation
 ---
 
 # Documentation Status Dashboard
@@ -43,7 +43,7 @@ For each guide/doc, calculate days since last review:
 
 ### Step 4: Display Dashboard
 
-Compute the totals — never hardcode them: guide count = `ls contributing/*.md | grep -v INDEX | wc -l`; external docs count = `find docs/ -name '*.mdx' -not -path 'docs/api/*' | wc -l` (docs/api is auto-generated). If the computed counts disagree with the INDEX.md tables, flag the drift and suggest `/docs:coverage`.
+Compute the totals — never hardcode them: guide count = `ls contributing/*.md | grep -v INDEX | wc -l`; external docs count = `find docs/ -name '*.mdx' -not -path 'docs/api/*' | wc -l` (docs/api is auto-generated). If the computed counts disagree with the INDEX.md tables, flag the drift and suggest `/docs-coverage`.
 
 ```
 ═══════════════════════════════════════════════════
@@ -97,6 +97,6 @@ Score out of 100:
 
 ### Step 6: Recommendations
 
-If score < 80, suggest running `/docs:reconcile --all` to identify specific drift.
+If score < 80, suggest running `/docs-reconcile --all` to identify specific drift.
 If TODO stubs exist, list the files that need content.
 If INDEX.md is missing, flag as critical and suggest recreating it.
