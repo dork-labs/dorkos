@@ -21,10 +21,7 @@ import {
  * @param wakes - The run record's wake store.
  * @param runs - The run record's store, used only to read a chat's live run.
  */
-export function wakesPortOver(
-  wakes: WakeStore,
-  runs: Pick<RunStore, 'liveRunOf'>
-): ExtensionWakesPort {
+function wakesPortOver(wakes: WakeStore, runs: Pick<RunStore, 'liveRunOf'>): ExtensionWakesPort {
   return {
     // The chat by the key its runs and queue rows use (§7.1).
     register: (input) => wakes.create({ ...input, sessionId: chatKeyOf(input.sessionId) }),

@@ -9,12 +9,12 @@
  * a chain a mini app started). The rule is split by who owns each fact, so the
  * places that see only some facts check exactly their part:
  *
- * - {@link computerReachRefusal}: whether the chat is bound and its launch
+ * - `computerReachRefusal`: whether the chat is bound and its launch
  *   origin. The computer's facts; the computer face's refusal of a watcher's
  *   wake (`watcherWakeRefusal`) answers the same, pinned by a test.
- * - {@link roomReachRefusal}: whether a room answers for it. Space data; the
+ * - `roomReachRefusal`: whether a room answers for it. Space data; the
  *   wake delivery's room check answers the same, pinned by a test.
- * - {@link ownerReachRefusal}: whose chat it is. Set when the chat is born and
+ * - `ownerReachRefusal`: whose chat it is. Set when the chat is born and
  *   never changed, so only the whole check, at send and at register, reads it.
  *
  * Pure: callers gather the facts.
@@ -50,7 +50,7 @@ export type ChatReachRefusal = 'not_found' | 'not_reachable' | 'other_app';
  *
  * @param facts - Whether it is bound, and its launch origin.
  */
-export function computerReachRefusal(
+function computerReachRefusal(
   facts: Pick<ChatReachFacts, 'bound' | 'launchOrigin'>
 ): 'not_found' | 'not_reachable' | null {
   if (!facts.bound) return 'not_found';
@@ -64,7 +64,7 @@ export function computerReachRefusal(
  *
  * @param roomBound - Whether a room answers for it.
  */
-export function roomReachRefusal(roomBound: boolean): 'not_reachable' | null {
+function roomReachRefusal(roomBound: boolean): 'not_reachable' | null {
   return roomBound ? 'not_reachable' : null;
 }
 
@@ -76,7 +76,7 @@ export function roomReachRefusal(roomBound: boolean): 'not_reachable' | null {
  * @param extensionId - The mini app asking.
  * @param facts - The chat's launch origin and owner.
  */
-export function ownerReachRefusal(
+function ownerReachRefusal(
   extensionId: string,
   facts: Pick<ChatReachFacts, 'launchOrigin' | 'owner'>
 ): 'other_app' | null {

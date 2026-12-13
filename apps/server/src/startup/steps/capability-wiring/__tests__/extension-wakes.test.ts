@@ -15,7 +15,7 @@ import {
   resetSessionKeys,
 } from '../../../../services/session/resolution/session-key-registry.js';
 import { createWakesPortSlot } from '../../../../services/extensions/wakes/wake-port.js';
-import { wakesPortOver, wireExtensionWakes } from '../extension-wakes.js';
+import { wireExtensionWakes } from '../extension-wakes.js';
 
 const APP = 'pr-watcher-demo';
 const OTHER = 'other-watcher-demo';
@@ -30,10 +30,18 @@ beforeEach(() => {
   live = new Map();
 });
 
-const port = () =>
-  wakesPortOver(wakes, {
-    liveRunOf: (id) => (live.has(id) ? ({ id: live.get(id) } as never) : undefined),
-  });
+/** The port as startup wires it, over this test's store and live runs. */
+const port = () => {
+  const slot = createWakesPortSlot();
+  wireExtensionWakes(
+    {
+      wakes,
+      store: { liveRunOf: (id) => (live.has(id) ? ({ id: live.get(id) } as never) : undefined) },
+    },
+    slot
+  );
+  return slot.get()!;
+};
 const register = (extensionId: string, sessionId = 'chat-demo-1') =>
   port().register({ sessionId, extensionId, label: 'PR #123 in acme/site' });
 const endedNotices = () =>

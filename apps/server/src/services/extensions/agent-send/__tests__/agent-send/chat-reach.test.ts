@@ -9,7 +9,7 @@ import { h, EXT, chat, quickTurn, settle } from './harness.js';
 import { describe, expect, it } from 'vitest';
 import { MESSAGEABLE_ORIGINS } from '@dorkos/shared/turn-port';
 import { watcherWakeRefusal } from '../../../../session/turn-port/launch-reads.js';
-import { computerReachRefusal, mayAppReachChat } from '../../chat-reach.js';
+import { mayAppReachChat } from '../../chat-reach.js';
 
 /** Every launch origin a chat can carry, and none (a chat DorkOS can't place). */
 const ORIGINS: (string | null)[] = [
@@ -108,7 +108,8 @@ describe('one reach rule for a mini app', () => {
           { origin: { kind: 'watcher-wake' }, sessionId: 'chat' },
           registry
         );
-        const rule = computerReachRefusal({ bound, launchOrigin });
+        // The rule's computer part alone: no room, and the chat is this app's own.
+        const rule = mayAppReachChat(EXT, { bound, launchOrigin, roomBound: false, owner: EXT });
         const expected =
           rule === 'not_found'
             ? 'chat_not_found'
