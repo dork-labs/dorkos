@@ -73,8 +73,19 @@ describe('sharing_off', () => {
     expect(api.PUBLISH_SHARING_OFF_CALLS.setPassword).toBe(true);
   });
 
-  it('is never a Publish MCP tool error: no tool there widens who may open a page', () => {
-    expect(api.PublishMcpToolErrorCodeSchema.options).not.toContain('sharing_off');
+  it('is a known Publish MCP tool error, and one parses as itself', () => {
+    // The commit tool returns it on a page with a way in. If it failed to
+    // parse, the service's tool-error reader would turn it into internal_error.
+    expect(api.PublishMcpToolErrorCodeSchema.options).toContain('sharing_off');
+    const parsed = api.PublishMcpToolErrorSchema.safeParse({
+      code: 'sharing_off',
+      message: 'Sharing pages is off.',
+    });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.code).toBe('sharing_off');
+  });
+
+  it('the MCP tool list is closed, with no tool that lets someone new in', () => {
     // A widening tool joining this closed list must also join the calls above.
     expect([...api.PublishMcpToolNameSchema.options].sort()).toEqual([
       'publish_commit_upload',
