@@ -7,14 +7,19 @@ import {
   PublishCommitResponseSchema,
   PublishKeySchema,
   PublishLimitsSchema,
+  PublishListAddRequestSchema,
+  PublishListAddResponseSchema,
   PublishListRemoveRequestSchema,
   PublishListRemoveResponseSchema,
+  PublishNewPasswordRequestSchema,
+  PublishNewPasswordResponseSchema,
   PublishPageDetailSchema,
   PublishPageExpectSchema,
   PublishPageIdSchema,
   PublishPageListSchema,
   PublishPageResponseSchema,
   PublishProblemFieldsSchema,
+  PublishSetWaysResponseSchema,
   PublishTakeDownRequestSchema,
   PublishUploadIdSchema,
   PublishUploadRequestSchema,
@@ -24,7 +29,7 @@ import { V1_ROUTES } from './routes.js';
 
 /**
  * DorkOS Publish's remote MCP server: the tools an agent uses to publish,
- * update, narrow and take down pages, without a DorkOS of its own.
+ * update, share, narrow and take down pages, without a DorkOS of its own.
  *
  * **One endpoint.** {@link PUBLISH_MCP_PATH} speaks MCP over Streamable HTTP,
  * `POST` only and stateless: there is no `Mcp-Session-Id` and no server-sent
@@ -35,18 +40,22 @@ import { V1_ROUTES } from './routes.js';
  * `WWW-Authenticate: Bearer`. This version names no `resource_metadata`.
  *
  * **A thin layer over the Publish API.** Each tool is one call of it
- * (`publish.ts`), with the same `expect` and the same refusals, and no rule
- * of its own but one: **widening is refused for every MCP caller**, whatever
- * the key's abilities. The service enforces it inside each call, never by a
- * check of its own beforehand: an MCP call runs with `pages:share` taken out
- * of the key's abilities, so every call that would let someone new open a
- * page, or show them new content, meets the call's own `pages:share` check,
- * inside the same transaction, and its `scope_required` reaches the caller as
- * `widening_needs_approval`, with nothing changed
- * ({@link PublishMcpToolErrorCodeSchema}). The tool list is closed
- * ({@link PublishMcpToolNameSchema}) and holds no widening tool: an agent may
- * publish, update, narrow and take down; widening who can open a page needs a
- * person's yes on a Publish page, which a later version returns as a link.
+ * (`publish.ts`), with the same `expect`, the same ability and the same
+ * refusals. **The key's abilities are the whole rule**: a key that holds
+ * `pages:share` may share through this server exactly as through the API
+ * (turn the password or the link on, make a new password, add an address or
+ * a domain to the list, and update a page that is shared), and a key that
+ * lacks it may not. The server adds no rule of its own and strips no ability.
+ *
+ * **A key without share is told so in plain words.** A call that needs
+ * `pages:share` from a key that lacks it meets the call's own `pages:share`
+ * check, inside the same transaction, and its `scope_required` reaches the
+ * caller as `widening_needs_approval`, with the message
+ * {@link PUBLISH_NEEDS_SHARE_MESSAGE} (the API's own words for it) and
+ * nothing changed ({@link PublishMcpToolErrorCodeSchema}). Such a key can
+ * still turn a password off (`publish_turn_off_way`), but not make a new one
+ * (`publish_new_password`). The tool list is closed
+ * ({@link PublishMcpToolNameSchema}).
  *
  * **Files never ride in a tool call.** `publish_start_upload` answers an
  * upload address for each blob the service lacks
@@ -63,8 +72,12 @@ import { V1_ROUTES } from './routes.js';
  *
  * **A page's link is in its results**, as in every Publish answer to the
  * owner's key, so an agent can tell its person where the page is. The link
- * alone opens nothing: a way in beyond the owner is needed, and only a person
- * turns one on.
+ * alone opens nothing: a way in beyond the owner is needed, turned on by a
+ * person or by a key that holds `pages:share`.
+ *
+ * **A password is in one result only**: the one that made it
+ * (`publish_turn_on_way` with `way: 'password'`, or `publish_new_password`),
+ * as in the API. It is never in another result or in a tool error.
  *
  * **The service records each call with the key as actor.** The limits are the
  * ones {@link PublishLimitsSchema} states in each answer; this server adds
@@ -130,8 +143,8 @@ export type PublishUploadAddress = z.infer<typeof PublishUploadAddressSchema>;
 
 /**
  * The tools the server offers. A closed list: a later tool is a new member.
- * It holds no tool that widens who can open a page; that needs a person's
- * yes on a Publish page.
+ * The three share tools (`publish_turn_on_way`, `publish_new_password`,
+ * `publish_add_to_list`) need `pages:share`, as their API calls do.
  */
 export const PublishMcpToolNameSchema = z
   .enum([
@@ -140,12 +153,15 @@ export const PublishMcpToolNameSchema = z
     'publish_get_page',
     'publish_start_upload',
     'publish_commit_upload',
+    'publish_turn_on_way',
+    'publish_new_password',
+    'publish_add_to_list',
     'publish_turn_off_way',
     'publish_remove_from_list',
     'publish_take_down',
   ])
   .describe(
-    'The tools the Publish MCP server offers. A closed list, with no tool that widens who can open a page.'
+    'The tools the Publish MCP server offers. A closed list; the share tools need a key that may share.'
   );
 
 /** The name of a Publish MCP tool. */
@@ -201,11 +217,12 @@ export const PublishMcpStartUploadResultSchema = z
   .describe('An upload begun: where to send each missing blob, and until when.');
 
 /**
- * `publish_commit_upload`'s input: the upload, and step three's body. Refused
- * with `widening_needs_approval` when the commit would change what is shown
- * while a way beyond the owner is in force (`publishNeedsShare`), whatever
- * the key's abilities. While sharing is switched off, that same commit is
- * refused with `sharing_off` instead.
+ * `publish_commit_upload`'s input: the upload, and step three's body. When
+ * the commit would change what is shown while a way beyond the owner is in
+ * force (`publishNeedsShare`) it needs `pages:share` too, as the API's commit
+ * does; a key without it is refused with `widening_needs_approval`. While
+ * sharing is switched off, that same commit is refused with `sharing_off`
+ * instead, whatever the key's abilities.
  */
 export const PublishMcpCommitUploadInputSchema = z
   .object({ uploadId: PublishUploadIdSchema })
@@ -225,6 +242,50 @@ export const PublishMcpTurnOffWayInputSchema = z
   })
   .strict()
   .describe('Turn the password or the link off for a page.');
+
+/**
+ * `publish_turn_on_way`'s input: the set-ways call with one way turned on.
+ * `way: 'password'` answers the new password, once; it is refused while the
+ * password is on (`password_on`; `publish_new_password` makes a new one) and
+ * while the link is on (`link_on`). `way: 'link'` clears the password and
+ * says so with `passwordCleared`. It is in the contract, but while the hosted
+ * service has not switched link sharing on, it answers `malformed_request`
+ * with `link_not_available` and changes nothing.
+ */
+export const PublishMcpTurnOnWayInputSchema = z
+  .object({
+    pageId: PublishPageIdSchema,
+    way: z.enum(['password', 'link']).describe('The way in to turn on.'),
+    expect: PublishPageExpectSchema,
+  })
+  .strict()
+  .describe('Turn the password or the link on for a page. Needs share.');
+
+/**
+ * `publish_new_password`'s input: the new-password call. Ends only the
+ * sessions the old password opened. Refused with `password_off` while the
+ * password is off: turn it on with `publish_turn_on_way`. A key without share
+ * is refused (`widening_needs_approval`) even though a new password also ends
+ * the old one: it hands over a secret that can be passed on. Such a key can
+ * still turn the password off with `publish_turn_off_way`.
+ */
+export const PublishMcpNewPasswordInputSchema = z
+  .object({ pageId: PublishPageIdSchema })
+  .extend(PublishNewPasswordRequestSchema.shape)
+  .strict()
+  .describe('Make a new password for a page. Needs share.');
+
+/**
+ * `publish_add_to_list`'s input: the list-add call, one address or domain.
+ * Those on the list can open the page while the link is off; while it is on,
+ * the list is kept and ignored. A domain's answer carries
+ * `notice: 'anyone_at_domain'`.
+ */
+export const PublishMcpAddToListInputSchema = z
+  .object({ pageId: PublishPageIdSchema })
+  .extend(PublishListAddRequestSchema.shape)
+  .strict()
+  .describe('Add one address or domain to a page`s list. Needs share.');
 
 /** `publish_remove_from_list`'s input. */
 export const PublishMcpRemoveFromListInputSchema = z
@@ -266,7 +327,8 @@ export interface PublishMcpTool {
 /**
  * Every tool, keyed by name: the ability it needs, its input and output, and
  * the line a client shows. Each is one call of the Publish API, with that
- * call's ability; none needs `pages:share`, because widening is refused.
+ * call's ability. `publish_commit_upload` needs `pages:share` as well when it
+ * changes what a shared page shows, as the API's commit does.
  */
 export const PUBLISH_MCP_TOOLS = {
   publish_whoami: {
@@ -300,7 +362,27 @@ export const PUBLISH_MCP_TOOLS = {
     input: PublishMcpCommitUploadInputSchema,
     output: PublishCommitResponseSchema,
     description:
-      'Finish an upload once every file is sent. Refused when it would show new content to anyone but the owner.',
+      'Finish an upload once every file is sent. Showing new content on a shared page needs a key that may share.',
+  },
+  publish_turn_on_way: {
+    ability: 'pages:share',
+    input: PublishMcpTurnOnWayInputSchema,
+    output: PublishSetWaysResponseSchema,
+    description:
+      'Turn the password or the link on for a page. A new password is shown once; the link clears the password.',
+  },
+  publish_new_password: {
+    ability: 'pages:share',
+    input: PublishMcpNewPasswordInputSchema,
+    output: PublishNewPasswordResponseSchema,
+    description:
+      'Make a new password for a page, shown once. Only people who opened it with the old one are signed out.',
+  },
+  publish_add_to_list: {
+    ability: 'pages:share',
+    input: PublishMcpAddToListInputSchema,
+    output: PublishListAddResponseSchema,
+    description: 'Add one email address or domain to the list of people who may open a page.',
   },
   publish_turn_off_way: {
     ability: 'pages:narrow',
@@ -335,24 +417,25 @@ export const PUBLISH_MCP_TOOLS = {
  * | --- | --- | --- |
  * | `malformed_request` | the arguments could not be read | `reason` |
  * | `malformed_identifier` | an identifier is not one | |
- * | `scope_required` | the key lacks the ability the tool needs | `missingAbility` |
+ * | `scope_required` | the key lacks the ability the tool needs, other than share | `missingAbility` |
  * | `not_found` | one body for missing and not yours | |
  * | `page_changed` | the page moved since `expect`; nothing changed | |
  * | `source_changed` | the upload's files moved from what commit expected | |
  * | `not_publishable` | a file may not be published | `reason`, `path` |
  * | `publish_limit` | a stated limit was met | `limit`, `max` |
  * | `rate_limited` | too many calls; wait and try again | `retryAfterMs` |
- * | `widening_needs_approval` | the call would let someone new open the page, or show them new content; through MCP that always needs a person, whatever the key's abilities; nothing changed | |
- * | `sharing_off` | sharing is switched off; only `publish_commit_upload`, on a page with a way in on; nothing changed | |
+ * | `widening_needs_approval` | the call needs `pages:share` and the key lacks it: it would let someone new open the page, or show them new content; nothing changed | `message` ({@link PUBLISH_NEEDS_SHARE_MESSAGE}) |
+ * | `sharing_off` | sharing is switched off; only a share tool, or `publish_commit_upload` on a page with a way in on; nothing changed | |
  *
  * `unauthenticated` and `invalid_token` are never tool errors: they are the
  * `401` Problem before any tool runs.
  *
- * The commit tool (`publish_commit_upload`) returns the tool error
- * `sharing_off` while sharing is switched off, on a page with a way in on: the
- * case that is otherwise `widening_needs_approval`. The other tools never do;
- * narrowing (`publish_turn_off_way`, `publish_remove_from_list`,
- * `publish_take_down`) always works.
+ * While sharing is switched off, the share tools (`publish_turn_on_way`,
+ * `publish_new_password`, `publish_add_to_list`) and the commit tool on a page
+ * with a way in on return `sharing_off`, whatever the key's abilities: it
+ * comes before `widening_needs_approval`. The other tools never do; narrowing
+ * (`publish_turn_off_way`, `publish_remove_from_list`, `publish_take_down`)
+ * always works.
  */
 export const PublishMcpToolErrorCodeSchema = z
   .enum([

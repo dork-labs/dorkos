@@ -40,8 +40,16 @@ export * from './publish-files.js';
  * - `pages:narrow`: turning a way in off, removing a list entry, taking a page
  *   down.
  *
+ * A key's abilities are the whole rule, however it is reached: the same key
+ * may do the same things through the API and through the MCP server
+ * (`publish-mcp.ts`). Keys of the kinds allowed to share may hold all four
+ * abilities, including a key a person makes for an agent; a key the service
+ * makes for its own operators never holds `pages:share`.
+ *
  * A call outside a key's abilities answers `403` `scope_required`, whose
  * `missingAbility` names the one ability it lacked and nothing about the page.
+ * When that ability is `pages:share`, its title is
+ * {@link PUBLISH_NEEDS_SHARE_MESSAGE}.
  *
  * **Publishing is by content address, in three steps.** The caller sends the
  * file list ({@link PublishUploadRequestSchema}) and is told which blobs the
@@ -340,7 +348,7 @@ export const PublishLimitKindSchema = z
  * | `malformed_identifier` | 400 | |
  * | `unauthenticated` | 401 | (no key was sent) |
  * | `invalid_token` | 401 | (a key that does not work, whatever the cause) |
- * | `scope_required` | 403 | `missingAbility` |
+ * | `scope_required` | 403 | `missingAbility` (titled {@link PUBLISH_NEEDS_SHARE_MESSAGE} when it is `pages:share`) |
  * | `plan_required` | 403 | (a write, once the account's plan has lapsed) |
  * | `not_found` | 404 | (one body for missing and not yours) |
  * | `page_changed` | 412 | |
@@ -390,6 +398,20 @@ export const PublishProblemFieldsSchema = z
   .describe('The fields a Publish refusal adds to the shared error envelope.');
 
 /**
+ * The words a key without `pages:share` is told when it asks for a share
+ * call: the `title` of the API's `403` `scope_required` whose
+ * `missingAbility` is `pages:share`, and the `message` of the Publish MCP
+ * server's `widening_needs_approval`. The service sends exactly these words,
+ * the same for every page.
+ *
+ * Such a key can still turn a page's password off (that needs only
+ * `pages:narrow`), but cannot make a new one: a new password is a secret that
+ * can be passed on, so it needs share.
+ */
+export const PUBLISH_NEEDS_SHARE_MESSAGE =
+  "This agent can't share pages. Give it a new agent key from your DorkOS account, or share the page there yourself." as const;
+
+/**
  * The refusal a share call answers while sharing pages is switched off: `501`
  * `sharing_off`, titled "Sharing pages is off." It adds no field. Nothing
  * changed, and the same call works again once sharing is back on.
@@ -428,9 +450,10 @@ export const PUBLISH_SHARING_OFF = {
  * - `unshare`: `POST .../ways` with a way turned off, and `POST .../list/remove`.
  * - `takeDown`: `DELETE .../pages/{pageId}`.
  *
- * Through the Publish MCP server, the commit tool (`publish_commit_upload`)
- * returns the tool error `sharing_off` while sharing is switched off, on a
- * page with a way in on; the other MCP tools never do.
+ * Through the Publish MCP server, each tool is one of these calls and
+ * returns the tool error `sharing_off` exactly when its call answers it: the
+ * share tools always, and the commit tool (`publish_commit_upload`) on a page
+ * with a way in on. The narrowing tools never do.
  */
 export const PUBLISH_SHARING_OFF_CALLS = {
   setPassword: true,

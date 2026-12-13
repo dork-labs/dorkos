@@ -20,25 +20,32 @@ const TOOLS = api.PUBLISH_MCP_TOOLS;
 const names = Object.keys(TOOLS) as api.PublishMcpToolName[];
 
 describe('the tool list', () => {
-  it('names exactly the tools the table holds, and those eight', () => {
+  it('names exactly the tools the table holds, and those eleven', () => {
     expect([...api.PublishMcpToolNameSchema.options].sort()).toEqual([...names].sort());
-    expect(names.sort()).toEqual([
+    expect([...names].sort()).toEqual([
+      'publish_add_to_list',
       'publish_commit_upload',
       'publish_get_page',
       'publish_list_pages',
+      'publish_new_password',
       'publish_remove_from_list',
       'publish_start_upload',
       'publish_take_down',
       'publish_turn_off_way',
+      'publish_turn_on_way',
       'publish_whoami',
     ]);
   });
 
-  it('holds no tool that needs share, so no tool can widen', () => {
+  it('needs share for exactly the three share tools', () => {
     // Read as any ability, so the check runs on the table's values, not its type.
     const abilityOf = (name: api.PublishMcpToolName): api.PublishAbility | null =>
       TOOLS[name].ability;
-    expect(names.filter((name) => abilityOf(name) === 'pages:share')).toEqual([]);
+    expect(names.filter((name) => abilityOf(name) === 'pages:share').sort()).toEqual([
+      'publish_add_to_list',
+      'publish_new_password',
+      'publish_turn_on_way',
+    ]);
   });
 
   it('asks only for abilities Publish defines, and only whoami asks for none', () => {
@@ -57,6 +64,9 @@ describe('the tool list', () => {
       publish_get_page: 'pages:read',
       publish_start_upload: 'pages:publish',
       publish_commit_upload: 'pages:publish',
+      publish_turn_on_way: 'pages:share',
+      publish_new_password: 'pages:share',
+      publish_add_to_list: 'pages:share',
       publish_turn_off_way: 'pages:narrow',
       publish_remove_from_list: 'pages:narrow',
       publish_take_down: 'pages:narrow',
@@ -88,6 +98,9 @@ describe('tool inputs and outputs', () => {
       publish_get_page: { pageId: 'pg_1' },
       publish_start_upload: fixture('upload-request.json'),
       publish_commit_upload: fixture('mcp-commit-upload-input.json'),
+      publish_turn_on_way: fixture('mcp-turn-on-way-input.json'),
+      publish_new_password: fixture('mcp-new-password-input.json'),
+      publish_add_to_list: fixture('mcp-add-to-list-input.json'),
       publish_turn_off_way: turnOff,
       publish_remove_from_list: {
         pageId: 'pg_1',
@@ -141,6 +154,67 @@ describe('tool inputs and outputs', () => {
     expect(TOOLS.publish_take_down.input.safeParse({ pageId: 'pg_1' }).success).toBe(false);
   });
 
+  it('takes the share tools` published examples, as their Publish calls take them', () => {
+    for (const [name, file] of [
+      ['publish_turn_on_way', 'mcp-turn-on-way-input.json'],
+      ['publish_new_password', 'mcp-new-password-input.json'],
+      ['publish_add_to_list', 'mcp-add-to-list-input.json'],
+    ] as const) {
+      const input = fixture(file);
+      expect(TOOLS[name].input.parse(input), name).toEqual(input);
+    }
+    // Each tool's body, without the page, is its API route's body.
+    const { pageId: _o, way, ...onRest } = fixture('mcp-turn-on-way-input.json');
+    expect(api.PublishSetWaysRequestSchema.parse({ ...onRest, [way as string]: true })).toEqual({
+      ...onRest,
+      [way as string]: true,
+    });
+    const { pageId: _p, ...passwordBody } = fixture('mcp-new-password-input.json');
+    expect(api.PublishNewPasswordRequestSchema.parse(passwordBody)).toEqual(passwordBody);
+    const { pageId: _l, ...listBody } = fixture('mcp-add-to-list-input.json');
+    expect(api.PublishListAddRequestSchema.parse(listBody)).toEqual(listBody);
+  });
+
+  it('turns on only the password or the link, and every share tool needs expect', () => {
+    const turnOn = fixture('mcp-turn-on-way-input.json');
+    for (const way of ['list', 'owner', '']) {
+      expect(TOOLS.publish_turn_on_way.input.safeParse({ ...turnOn, way }).success, way).toBe(
+        false
+      );
+    }
+    for (const name of [
+      'publish_turn_on_way',
+      'publish_new_password',
+      'publish_add_to_list',
+    ] as const) {
+      const file = {
+        publish_turn_on_way: 'mcp-turn-on-way-input.json',
+        publish_new_password: 'mcp-new-password-input.json',
+        publish_add_to_list: 'mcp-add-to-list-input.json',
+      }[name];
+      const { expect: _seen, ...noExpect } = fixture(file);
+      expect(TOOLS[name].input.safeParse(noExpect).success, name).toBe(false);
+      const { pageId: _id, ...noPage } = fixture(file);
+      expect(TOOLS[name].input.safeParse(noPage).success, name).toBe(false);
+    }
+    const add = fixture('mcp-add-to-list-input.json');
+    expect(
+      TOOLS.publish_add_to_list.input.safeParse({ ...add, add: { kind: 'group', value: 'x' } })
+        .success
+    ).toBe(false);
+  });
+
+  it('answers the share tools with their Publish calls` shapes, the password once', () => {
+    const ways = fixture('set-ways-response.json');
+    expect(TOOLS.publish_turn_on_way.output.parse(ways)).toEqual(ways);
+    const added = fixture('list-add-response.json');
+    expect(TOOLS.publish_add_to_list.output.parse(added)).toEqual(added);
+    const { page } = ways;
+    const fresh = { page, password: 'correct-horse-battery' };
+    expect(TOOLS.publish_new_password.output.parse(fresh)).toEqual(fresh);
+    expect(TOOLS.publish_new_password.output.safeParse({ page }).success).toBe(false);
+  });
+
   it('answers each tool with its Publish call`s shape', () => {
     expect(TOOLS.publish_whoami.output.parse(fixture('key.json'))).toEqual(fixture('key.json'));
     const detail = fixture('page-detail.json');
@@ -184,6 +258,32 @@ describe('tool errors', () => {
     expect(parsed).toEqual({ code: 'scope_required', reason: 'digest_mismatch' });
     const widening = fixture('mcp-tool-error-widening.json');
     expect(api.PublishMcpToolErrorSchema.parse(widening)).toEqual(widening);
+  });
+
+  it('tells a key without share the designer`s words, exactly, over MCP and the API alike', () => {
+    expect(api.PUBLISH_NEEDS_SHARE_MESSAGE).toBe(
+      "This agent can't share pages. Give it a new agent key from your DorkOS account, or share the page there yourself."
+    );
+    expect(fixture('mcp-tool-error-widening.json')).toEqual({
+      code: 'widening_needs_approval',
+      message: api.PUBLISH_NEEDS_SHARE_MESSAGE,
+    });
+    const problem = JSON.parse(
+      readFileSync(path.join(fixturesRoot, '..', 'problem', 'publish-scope-required.json'), 'utf8')
+    ) as Record<string, unknown>;
+    expect(problem).toMatchObject({
+      code: 'scope_required',
+      missingAbility: 'pages:share',
+      title: api.PUBLISH_NEEDS_SHARE_MESSAGE,
+    });
+  });
+
+  it('keeps the refusal words plain: one sentence pair, no link, no host, no password note', () => {
+    const message = api.PUBLISH_NEEDS_SHARE_MESSAGE;
+    expect(message).not.toMatch(/https?:|\n|\.(ai|com|app|page)\b|password/);
+    expect(
+      api.PublishMcpToolErrorSchema.parse({ code: 'widening_needs_approval', message })
+    ).toEqual({ code: 'widening_needs_approval', message });
   });
 
   it('knows the Publish refusals and widening, but never the sign-in answers', () => {
