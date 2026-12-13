@@ -1,8 +1,8 @@
 ---
+name: docs-reconcile
 description: Check developer guides for documentation drift against recent code changes
 argument-hint: '[guide-name | --commit <sha> | --since <timeframe> | --all]'
 allowed-tools: Read, Grep, Glob, Bash, Agent, AskUserQuestion, TodoWrite
-category: documentation
 ---
 
 # Documentation Reconciliation
@@ -24,12 +24,12 @@ Parse `$ARGUMENTS` to determine the mode:
 **Examples:**
 
 ```bash
-/docs:reconcile data-fetching.md               # Check specific guide
-/docs:reconcile --commit abc123                # Analyze one commit
-/docs:reconcile --since "1 week"               # Last week's commits
-/docs:reconcile --since "2024-12-15"           # Since specific date
-/docs:reconcile --all                          # Full reconciliation
-/docs:reconcile                                # Smart mode (recommended)
+/docs-reconcile data-fetching.md               # Check specific guide
+/docs-reconcile --commit abc123                # Analyze one commit
+/docs-reconcile --since "1 week"               # Last week's commits
+/docs-reconcile --since "2024-12-15"           # Since specific date
+/docs-reconcile --all                          # Full reconciliation
+/docs-reconcile                                # Smart mode (recommended)
 ```
 
 ## Order of Operations
@@ -232,7 +232,7 @@ AskUserQuestion:
   2. label: "Update INDEX.md dates"
      description: "Mark reviewed guides as up-to-date (update last_reviewed dates)"
 
-  3. label: "Run /spec:doc-update"
+  3. label: "Run /spec-doc-update"
      description: "Launch full documentation review workflow for a specific spec"
 
   4. label: "Done for now"
@@ -293,7 +293,7 @@ Update the Maintenance Tracking table in INDEX.md:
 
 ```bash
 # For each guide marked as reviewed
-sed -i '' "s/| $GUIDE |.*|/| $GUIDE | $(date +%Y-%m-%d) | Claude | Reconciled via /docs:reconcile |/" contributing/INDEX.md
+sed -i '' "s/| $GUIDE |.*|/| $GUIDE | $(date +%Y-%m-%d) | Claude | Reconciled via /docs-reconcile |/" contributing/INDEX.md
 ````
 
 After refreshing the table, stamp the docs review marker so the SessionStart
@@ -305,9 +305,9 @@ date -u +"%Y-%m-%dT%H:%M:%SZ" > docs/.last-reviewed
 
 This marker is local to each checkout and mirrors how `/adr-review` stamps
 `decisions/.last-reviewed`. Stamp it here, not in
-`/docs:status`: reconcile is the action that actually reviews guides against the
+`/docs-status`: reconcile is the action that actually reviews guides against the
 code and updates the freshness table, so it is the true "I just reviewed the
-docs" moment. `/docs:status` is a read-only dashboard and intentionally does not
+docs" moment. `/docs-status` is a read-only dashboard and intentionally does not
 stamp.
 
 ## Smart Mode Algorithm
@@ -359,8 +359,8 @@ For significant commits, extract:
 
 ## Integration with Other Commands
 
-- **/flow:execute** — Calls this command's logic at completion (requires the flow plugin, `dork-labs/marketplace`, loaded via `--plugin-dir`)
-- **/spec:doc-update** — More comprehensive, spec-focused review
+- **/flow:execute** — Calls this skill's logic at completion (requires the flow plugin, `dork-labs/marketplace`, loaded via `--plugin-dir`)
+- **/spec-doc-update** — More comprehensive, spec-focused review
 - **/system:review** — Includes guides in overall harness review
 
 ## Edge Cases

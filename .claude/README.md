@@ -8,10 +8,10 @@ This directory contains the **Claude Code Harness** — the customization framew
 
 | Component     | Count | Location                                                                     |
 | ------------- | ----- | ---------------------------------------------------------------------------- |
-| Commands      | 27    | `.claude/commands/` (legacy, moving to skills: DOR-2146)                     |
+| Commands      | 19    | `.claude/commands/` (legacy, moving to skills: DOR-2146)                     |
 | Agents        | 7     | `.claude/agents/`                                                            |
-| Skills        | 69    | `.claude/skills/` (24 Claude-only dirs + 45 symlinks into `.agents/skills/`) |
-| Shared Skills | 45    | `.agents/skills/` (canonical, projected to other harnesses)                  |
+| Skills        | 77    | `.claude/skills/` (26 Claude-only dirs + 51 symlinks into `.agents/skills/`) |
+| Shared Skills | 51    | `.agents/skills/` (canonical, projected to other harnesses)                  |
 | Rules         | 15    | `.claude/rules/`                                                             |
 | Claude Hooks  | 14    | `.claude/hooks/`, wired in `.claude/settings.json`                           |
 | Git Hooks     | —     | `lefthook.yml` (pre-commit/pre-push) + `.claude/git-hooks/` (post-commit)    |
@@ -26,18 +26,14 @@ The `/flow` workflow engine (commands + stage skills) is **not** in this repo �
 
 `.claude/commands/` is the older format: Claude Code merged commands into skills, and a command reaches Claude Code only. These are moving to hyphen-named skills one namespace at a time (`/adr:create` → `/adr-create`; DOR-2146, ADR-261213-003832). **Never add a command**: write a skill ([Adding an Entry Point](#adding-an-entry-point)). A namespace leaves this table when its batch merges.
 
-| Namespace    | Commands                                   | Purpose                                                |
-| ------------ | ------------------------------------------ | ------------------------------------------------------ |
-| `app/`       | cleanup, runtime-upgrade, upgrade          | Dependency and dead-code management                    |
-| `changelog/` | backfill                                   | Backfill missing changelog fragments from git commits  |
-| `chat/`      | rooms-test, self-test, session-switch-test | Chat and rooms UI self-testing in a live browser       |
-| `docs/`      | coverage, reconcile, status                | Documentation coverage, drift, health                  |
-| `feedback/`  | triage                                     | User-feedback queue triage                             |
-| `research/`  | curate                                     | Research library curation (non-interactive by default) |
-| `spec/`      | audit, doc-update, feedback                | Spec-file utilities                                    |
-| `system/`    | ask, learn, release, review, update        | Harness maintenance                                    |
-| `ui-audit/`  | execute, init, measure, pulse, run         | Lens-based UI audits (see the `auditing-ui` skill)     |
-| root         | browsertest, browsertest:maintain          | Browser tests                                          |
+| Namespace   | Commands                                   | Purpose                                            |
+| ----------- | ------------------------------------------ | -------------------------------------------------- |
+| `app/`      | cleanup, runtime-upgrade, upgrade          | Dependency and dead-code management                |
+| `chat/`     | rooms-test, self-test, session-switch-test | Chat and rooms UI self-testing in a live browser   |
+| `feedback/` | triage                                     | User-feedback queue triage                         |
+| `system/`   | ask, learn, release, review, update        | Harness maintenance                                |
+| `ui-audit/` | execute, init, measure, pulse, run         | Lens-based UI audits (see the `auditing-ui` skill) |
+| root        | browsertest, browsertest:maintain          | Browser tests                                      |
 
 ## Agents (Tool-Invoked)
 
@@ -72,6 +68,7 @@ Skills load their description into every session (the retrieval index) and their
 | `auditing-ui`                    | Lens-based UI/UX audits and how findings become tracked work                                                         |
 | `browser-testing`                | Playwright browser-test methodology (apps/e2e); parallel/signed-in browsers → `contributing/browser-verification.md` |
 | `capturing-product-media`        | Regenerate the marketing site's product stills + loops (apps/e2e/capture)                                            |
+| `changelog-backfill`             | Write changelog fragments for commits since the last tag that lack one                                               |
 | `clarifying-requirements`        | AskUserQuestion discipline for vague/ambiguous requests                                                              |
 | `creating-pull-requests`         | PR flow + automated-review labels                                                                                    |
 | `debug-api`                      | Trace an API or data-flow bug: component → query → route → service → store (Claude-only)                             |
@@ -86,6 +83,9 @@ Skills load their description into every session (the retrieval index) and their
 | `debugging-typescript-errors`    | Type-error tracing (portable twin of `/debug-types`)                                                                 |
 | `deps-weekly`                    | Monday dependency upkeep from @dorkos-qa's heartbeat: `/app:upgrade` in a throwaway worktree, one PR per lane        |
 | `designing-frontend`             | Calm Tech design language, UI decisions                                                                              |
+| `docs-coverage`                  | Map developer guides to the code they cover and find gaps                                                            |
+| `docs-reconcile`                 | Find developer-guide and docs drift against recent code                                                              |
+| `docs-status`                    | Documentation health dashboard                                                                                       |
 | `git-commit`                     | Stage, validate (lint + typecheck) and commit                                                                        |
 | `git-push`                       | Validate (lint, typecheck, build) and push                                                                           |
 | `maintaining-dependencies`       | Unattended dependency patching, advisories, red Dependabot PRs                                                       |
@@ -100,7 +100,11 @@ Skills load their description into every session (the retrieval index) and their
 | `reading-session-transcripts`    | DorkOS session URL → JSONL resolution (claude-code runtime)                                                          |
 | `receiving-code-review`          | Technical evaluation of inbound review feedback                                                                      |
 | `requesting-code-review`         | Dispatching code-reviewer for batch-level verification                                                               |
+| `research-curate`                | Inventory `research/` and update each file's status frontmatter                                                      |
 | `runtime-watch`                  | Runtime release check from @dorkos-qa's heartbeat: pins vs npm, what changed, hands drift to DorkOS Code             |
+| `spec-audit`                     | Reconcile `specs/manifest.json` against the spec folders (Claude-only: `` !`cmd` ``)                                 |
+| `spec-doc-update`                | Review docs against a spec's changes                                                                                 |
+| `spec-feedback`                  | Take feedback on a spec and investigate it (Claude-only: Explore subagent)                                           |
 | `stewarding-ci-pipeline`         | CI change protocol: hypothesis + ledger, census, SLOs, ratchets, fence                                               |
 | `styling-with-tailwind-shadcn`   | Tailwind v4 + shadcn/Radix implementation patterns                                                                   |
 | `syncing-agent-skills`           | Cross-harness skill sync (`dorkos harness sync` first)                                                               |

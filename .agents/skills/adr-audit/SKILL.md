@@ -109,7 +109,7 @@ pnpm vitest run scripts/__tests__/adr-corpus-checks.test.ts
 Report counts per verdict, every status flip with its one-line reason, UNVERIFIABLE items needing
 a human call, and the current stale-citation list (as follow-up work). If any flipped ADR is
 cited in `AGENTS.md`, `.claude/rules/`, or `contributing/`, flag those files for a doc pass —
-`/docs:reconcile` territory.
+`/docs-reconcile` territory.
 
 ## Notes
 

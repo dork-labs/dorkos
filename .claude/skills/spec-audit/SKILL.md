@@ -1,4 +1,5 @@
 ---
+name: spec-audit
 allowed-tools: Bash(node:*), AskUserQuestion
 description: Audit spec manifest against filesystem and fix issues
 ---

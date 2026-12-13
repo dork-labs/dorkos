@@ -58,13 +58,13 @@ Point-in-time records of design and investigation.
 
 The doc trees are kept honest by harness mechanisms, not by hope:
 
-- **Developer guides**: `/docs:status` (health dashboard), `/docs:reconcile`
-  (drift against recent code), and `/docs:coverage` (the doc-to-code coverage
+- **Developer guides**: `/docs-status` (health dashboard), `/docs-reconcile`
+  (drift against recent code), and `/docs-coverage` (the doc-to-code coverage
   map). The `writing-developer-guides` skill structures new guides.
-- **Research**: `/research:curate` inventories and updates frontmatter status.
+- **Research**: `/research-curate` inventories and updates frontmatter status.
 - **Decisions**: `/adr-from-spec` applies the significance rubric at extraction
   (no draft state); `/adr-review` accepts, deprecates, or archives proposed ADRs.
-- **Specs**: `/spec:audit` reconciles `specs/manifest.json` against the
+- **Specs**: `/spec-audit` reconciles `specs/manifest.json` against the
   filesystem.
 - **SessionStart digest**: `.claude/hooks/session-maintenance.sh` surfaces ADR
   drift, review backlog, and docs/research staleness in at most five lines at

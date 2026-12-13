@@ -4,7 +4,7 @@ This file is the single source of truth for documentation coverage mapping and m
 
 - `.claude/scripts/docs-coverage-map.mjs` - shared matcher; generates the JSON from this file and maps changed files to affected guides/docs
 - `.claude/hooks/check-docs-changed.sh` - Stop hook that reminds about affected guides (delegates matching to the helper)
-- `.claude/commands/docs/reconcile.md` - `/docs:reconcile` drift detection command (delegates matching to the helper)
+- `.agents/skills/docs-reconcile/SKILL.md` - `/docs-reconcile` drift detection skill (delegates matching to the helper)
 - `.claude/skills/writing-developer-guides/SKILL.md` - Guide authoring skill
 
 ## Retirement maintenance
@@ -301,7 +301,7 @@ The **GitHub repo description** (the one-line tagline on github.com/dork-labs/do
 
 ### Keyword Triggers
 
-Cross-cutting renames that affect many docs at once. The Stop hook and `/docs:reconcile` should grep for these terms in `docs/` whenever source code removes them.
+Cross-cutting renames that affect many docs at once. The Stop hook and `/docs-reconcile` should grep for these terms in `docs/` whenever source code removes them.
 
 | Old Term   | New Term  | Affected Docs                                                                                                                                        |
 | ---------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
