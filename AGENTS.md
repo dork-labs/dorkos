@@ -169,7 +169,7 @@ Build it, never by hand: `pnpm exec tsx scripts/provenance/provenance-line.ts --
 
 - **Research:** `research/YYYYMMDD_topic-slug.md`. Check `research/` before doing new research ([research/README.md](research/README.md)).
 - **Ids:** new ADRs and specs use timestamp ids from `.claude/scripts/id.ts` (ADR-0312).
-- **ADRs:** `decisions/<id>-<slug>.md` plus `manifest.json`; `/adr:*` commands.
+- **ADRs:** `decisions/<id>-<slug>.md` plus `manifest.json`; the `/adr-*` skills.
 - **Specs:** `specs/<slug>/` with `manifest.json` ([specs/README.md](specs/README.md)). **Plans:** `plans/`.
 - **Audits:** one charter per domain in `audits/<domain>.md` (`audits/README.md`).
 - **Changelog:** fragments in `changelog/unreleased/`, compiled at release. Don't edit `CHANGELOG.md` by hand (`changelog/README.md`).

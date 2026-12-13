@@ -314,7 +314,7 @@ If `--dry-run`, **STOP** here — `--dry-run` is the way to preview this plan wi
 
 A release is the natural checkpoint for the decision/docs/research records. Run these before cutting the tag so the release ships with a curated record:
 
-1. **ADR lifecycle** — run `/adr:review` scoped to specs implemented since the last tag (or `--all` if the proposed backlog is small). Accept implemented proposed ADRs, deprecate stale ones.
+1. **ADR lifecycle** — run `/adr-review` scoped to specs implemented since the last tag (or `--all` if the proposed backlog is small). Accept implemented proposed ADRs, deprecate stale ones.
 2. **Docs reconciliation** — run `/docs:reconcile --since "<last tag date>"` to catch developer-guide and external-doc drift from the changes going into this release. Apply high-priority updates now; note deferred items in the final report.
 3. **Stamp maintenance markers** with the current date so the SessionStart nags reset:
 

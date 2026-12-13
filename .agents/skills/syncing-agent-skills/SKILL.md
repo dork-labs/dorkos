@@ -11,7 +11,7 @@ This skill maintains the repo's dual-harness skill strategy:
 
 - **Shared skills** live canonically in `.agents/skills/`
 - **The projection engine** (`@dorkos/harness`, driven by `dorkos harness sync`) projects the canonical layer to every enabled harness — Claude Code, Codex, Cursor, Gemini, Copilot, OpenCode
-- **`.agents/harness.manifest.json`** declares the exceptions: Claude-only skills, tool-specific wrappers, command mappings, and instruction/hook projections
+- **`.agents/harness.manifest.json`** declares the exceptions: Claude-only skills, tool-specific wrappers, and instruction/hook projections
 - **Claude Code** consumes shared skills through per-skill symlinks in `.claude/skills/`; **Codex** discovers them directly from `.agents/skills/`
 
 The goal is to keep shared expertise in one place and let the engine, not by-hand symlinking, keep every harness's view aligned.
@@ -81,6 +81,7 @@ If a skill is still tightly coupled to Claude-only tools or workflows:
 | Same behavior, different per-harness name/description  | Real wrapper + shared source           | Shared logic in `.agents/skills/`; tool-specific wording in the wrapper |
 | A harness needs meaningfully different behavior        | Separate real directories              | In the system-specific skill being changed                              |
 | Skill depends on Claude-only tools or command concepts | Claude-only for now                    | `.claude/skills/<skill-name>/` + `claudeOnlySkills` manifest entry      |
+| Entry point a person or agent types (`/name`)          | A skill, never a `.claude/commands/` file | Shared or Claude-only by the rows above; named `area-verb` (ADR-261213-003832) |
 
 ## Portability Rules
 

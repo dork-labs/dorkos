@@ -4,7 +4,7 @@
  *
  * Compares on-disk decision files against `decisions/manifest.json` and reports
  * integrity drift that the manifest-only checks (session-maintenance.sh,
- * /adr:review) cannot see. Recognizes both id forms (spec merge-conflict-prevention):
+ * /adr-review) cannot see. Recognizes both id forms (spec merge-conflict-prevention):
  *   - legacy `NNNN-<slug>.md` (frozen 4-digit numbers)
  *   - timestamp `YYMMDD-HHMMSS-<slug>.md` (new coordination-free ids)
  *
@@ -27,7 +27,7 @@
  *                           with the manifest entry
  *
  * Deeper, slower corpus checks (dead paths, stale citations, verification age)
- * live in adr-staleness-scan.mjs — run on demand by /adr:audit, never from a hook.
+ * live in adr-staleness-scan.mjs — run on demand by /adr-audit, never from a hook.
  *
  * Output: prints a concise report ONLY when drift exists (stays silent when clean,
  * so it is safe to call from a SessionStart hook). Always exits 0.
@@ -250,7 +250,7 @@ export function formatReport(findings) {
   if (total === 0) return [];
 
   const lines = [
-    `[ADR Drift] ${total} manifest integrity issue(s) in decisions/ — run /adr:review or reconcile manually:`,
+    `[ADR Drift] ${total} manifest integrity issue(s) in decisions/ — run /adr-review or reconcile manually:`,
   ];
   const cap = (arr) => arr.slice(0, 8);
   for (const d of cap(duplicates))

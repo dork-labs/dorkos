@@ -1,8 +1,8 @@
 ---
-description: Re-audit accepted ADRs against the codebase — verify each still holds, then amend, supersede, or deprecate the ones that don't
+name: adr-audit
+description: "Re-audit accepted ADRs against the codebase — verify each still holds, then amend, supersede, or deprecate the ones that don't. Use when the session-start nag reports unverified ADRs, or for the quarterly audit."
 argument-hint: '[N | ADR-id | --all]'
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash(node:*), Bash(date:*), Task, AskUserQuestion
-category: documentation
 ---
 
 # Audit Accepted ADRs Against Reality
@@ -13,7 +13,7 @@ category: documentation
 
 ## Purpose
 
-`/adr:review` moves _proposed_ ADRs to a terminal state; nothing else ever re-examines an
+`/adr-review` moves _proposed_ ADRs to a terminal state; nothing else ever re-examines an
 _accepted_ one, so `accepted` silently rots as the codebase moves on (the 2026-08 corpus audit
 measured ~39% of accepted ADRs as drifted or obsolete — `research/20260806_adr-corpus-health-and-lifecycle.md`).
 This command closes that loop: it verifies accepted ADRs against the current code and makes their
@@ -87,7 +87,7 @@ CURRENT costs one more audit cycle; a wrong OBSOLETE mislabels a live decision).
 | DRIFTED                                 | Stamp `lastVerified`. Append a dated one-line note to the ADR's Status section naming what moved (file renames, scope changes). Body otherwise untouched.                                               |
 | OBSOLETE, fully replaced by a successor | Old ADR → `status: superseded` + `supersededBy` (manifest + frontmatter + Status section link). Successor's manifest entry gets `supersedes: <old>`.                                                    |
 | OBSOLETE, partially replaced            | Old ADR **stays accepted**; the newer ADR gets `amends: <old>` (manifest + frontmatter) and the old Status section names the retired clause. See `writing-adrs` → Partial supersession.                 |
-| OBSOLETE, no successor exists           | → `status: deprecated`, with a one-line "what actually happened" in the Status section. If the abandoned decision still deserves a record of _why_, create the successor ADR via `/adr:create` instead. |
+| OBSOLETE, no successor exists           | → `status: deprecated`, with a one-line "what actually happened" in the Status section. If the abandoned decision still deserves a record of _why_, create the successor ADR via `/adr-create` instead. |
 | UNVERIFIABLE                            | No stamp, no status change; list it in the summary for a human call.                                                                                                                                    |
 
 Record `affects` globs returned by verifiers into the manifest entries (they scope future audits

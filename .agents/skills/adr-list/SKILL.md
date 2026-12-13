@@ -1,7 +1,7 @@
 ---
-description: Display all Architecture Decision Records in a formatted table
+name: adr-list
+description: "Display all Architecture Decision Records in a formatted table. Use when asked which ADRs exist or what state they are in."
 allowed-tools: Read, Glob
-category: documentation
 ---
 
 # List Architecture Decision Records
@@ -31,7 +31,7 @@ Format and display all ADRs as a markdown table, sorted by id:
 Total: N decisions (A accepted, P proposed, X deprecated, S superseded)
 ```
 
-If the proposed count is large, suggest `/adr:review` to progress the backlog.
+If the proposed count is large, suggest `/adr-review` to progress the backlog.
 
 ## Notes
 

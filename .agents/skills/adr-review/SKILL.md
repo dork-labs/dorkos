@@ -1,8 +1,8 @@
 ---
-description: Review proposed ADRs for lifecycle progression — accept implemented decisions, deprecate stale ones, archive trivial ones
+name: adr-review
+description: "Review proposed ADRs for lifecycle progression — accept implemented decisions, deprecate stale ones, archive trivial ones. Use when a spec ships with proposed ADRs, the proposed backlog grows, or during release maintenance."
 argument-hint: '[spec-slug | ADR-number | --all]'
 allowed-tools: Read, Write, Edit, Grep, Glob, AskUserQuestion, Bash(mv:*), Bash(date:*), Bash(node:*)
-category: documentation
 ---
 
 # Review ADRs for Lifecycle Progression
@@ -13,9 +13,9 @@ category: documentation
 
 ## Purpose
 
-Move ADRs past the "proposed" stage. ADRs are born `proposed` (or `accepted`, via `/adr:create` and `/adr:from-spec`); this command handles the rest of the lifecycle: proposed → accepted | deprecated | superseded | archived.
+Move ADRs past the "proposed" stage. ADRs are born `proposed` (or `accepted`, via `/adr-create` and `/adr-from-spec`); this command handles the rest of the lifecycle: proposed → accepted | deprecated | superseded | archived.
 
-This command never re-examines an **accepted** ADR — that is `/adr:audit`'s job (accepted ADRs
+This command never re-examines an **accepted** ADR — that is `/adr-audit`'s job (accepted ADRs
 rot silently as the codebase moves on; the audit re-verifies them against code and stamps
 `lastVerified`).
 
@@ -204,7 +204,7 @@ anything, and its stale-citation report shows which files must be updated afterw
 
 ## Notes
 
-- Run `/adr:list` first to see the current state before reviewing
+- Run `/adr-list` first to see the current state before reviewing
 - For on-disk integrity problems (orphan files, slug collisions, manifest entries without files), run `node .claude/scripts/adr-drift-check.mjs` and reconcile before reviewing
 - Aim for the proposed count to stay under 50 after each review
 - When reviewing `--all`, process oldest ADRs first (they're most likely to need progression)

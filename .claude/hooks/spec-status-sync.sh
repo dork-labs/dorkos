@@ -69,7 +69,7 @@ if [[ "$FILE_PATH" =~ specs/[^/]+/02-specification\.md$ ]] && [[ -f "$ADR_MANIFE
     console.log((m.decisions || []).filter(d => d.specSlug === '$SLUG').length);
   " 2>/dev/null || echo "")
   if [[ "$LINKED_COUNT" == "0" ]]; then
-    append_context "[ADR Extraction] Spec '$SLUG' is specified but has no extracted ADRs — run /adr:from-spec $SLUG."
+    append_context "[ADR Extraction] Spec '$SLUG' is specified but has no extracted ADRs — run /adr-from-spec $SLUG."
   fi
 fi
 
@@ -80,7 +80,7 @@ if [[ "$FILE_PATH" =~ specs/[^/]+/04-implementation\.md$ ]] && [[ -f "$ADR_MANIF
     console.log((m.decisions || []).filter(d => d.status === 'proposed' && d.specSlug === '$SLUG').length);
   " 2>/dev/null || echo "0")
   if [[ "$PROPOSED_COUNT" =~ ^[0-9]+$ ]] && [[ "$PROPOSED_COUNT" -gt 0 ]]; then
-    append_context "[ADR Review] Spec '$SLUG' is now implemented with $PROPOSED_COUNT proposed ADR(s) — run /adr:review $SLUG to accept them."
+    append_context "[ADR Review] Spec '$SLUG' is now implemented with $PROPOSED_COUNT proposed ADR(s) — run /adr-review $SLUG to accept them."
   fi
 fi
 
