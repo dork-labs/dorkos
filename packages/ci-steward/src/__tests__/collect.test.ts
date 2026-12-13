@@ -692,15 +692,15 @@ describe('localExportHealth', () => {
     expect(r.exports['clone-live']!.state).toBe('fresh');
   });
 
-  it('fails every stale clone when no clone exports fresh', () => {
+  it('warns, never fails, for every stale clone when no clone exports fresh (Dec 8: it gates nothing)', () => {
     const { files, data } = setup();
     beat(data, 'clone-a', '2026-09-14');
     beat(data, 'clone-b', '2026-09-12');
     const r = localExportHealth(data, files, TODAY);
-    expect(r.warnings).toEqual([]);
-    expect(r.failures).toHaveLength(2);
-    expect(r.failures[0]).toContain('clone-a is 5 days old');
-    expect(r.failures[1]).toContain('clone-b is 7 days old');
+    expect(r.failures).toEqual([]);
+    expect(r.warnings).toHaveLength(2);
+    expect(r.warnings[0]).toContain('clone-a is 5 days old');
+    expect(r.warnings[1]).toContain('clone-b is 7 days old');
   });
 
   it('keeps a stopped export loud after every clone has retired, and keeps the retired state', () => {
@@ -709,7 +709,7 @@ describe('localExportHealth', () => {
     beat(data, 'clone-older', '2026-07-01');
     const r = localExportHealth(data, files, TODAY);
     expect(r.exports['clone-old']!.state).toBe('retired');
-    expect(r.failures).toEqual([
+    expect(r.warnings).toEqual([
       expect.stringContaining(
         'No clone has exported in 49 days (newest clone-old, last 2026-08-01)'
       ),
@@ -742,12 +742,12 @@ describe('localExportHealth', () => {
     expect(snap.health.local_exports['clone-dead']!.state).toBe('stale');
   });
 
-  it('an all-stale export still turns the collected day red', () => {
+  it('an all-stale export leaves the collected day healthy, with the stopped warning on it', () => {
     const data = temp('ci-steward-data-');
     beat(data, 'clone-a', '2026-09-14');
-    const { r } = runCollect(dayRecording(), 700, data);
-    expect(r.healthy).toBe(false);
-    expect(r.failures.some((f) => f.includes('clone-a is 5 days old'))).toBe(true);
+    const { r, snap } = runCollect(dayRecording(), 700, data);
+    expect(r.healthy).toBe(true);
+    expect(snap.health.warnings.some((w) => w.includes('clone-a is 5 days old'))).toBe(true);
   });
 });
 
