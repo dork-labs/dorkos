@@ -89,6 +89,7 @@ export function setDorkosToolTest(test: IsDorkosTool | undefined): void {
  *
  * @param runId - The run.
  * @param harvest - What the turn used.
+ * @internal Exported for testing.
  */
 export function usageFactOf(runId: string, harvest: RunUsageHarvest): UsageRunFact | undefined {
   if (!KNOWN_RUNTIMES.has(harvest.runtime)) return undefined;

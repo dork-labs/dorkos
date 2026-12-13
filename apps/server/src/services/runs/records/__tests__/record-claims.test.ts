@@ -26,12 +26,12 @@ import { RunStore } from '../../run-store.js';
 import { mintLocalRecordFrom } from '../from.js';
 import {
   createRecordWriters,
-  RecordWriterNotReadyError,
   resetRecordPorts,
   setRecordPorts,
   type RecordFrom,
   type RecordWriters,
 } from '../index.js';
+import { RecordWriterNotReadyError } from '../ports.js';
 
 const EPOCH = '01BOOTEPOCH000000000000000';
 const OTHER_EPOCH = '01OTHERBOOT000000000000000';

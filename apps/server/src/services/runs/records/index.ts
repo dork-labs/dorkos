@@ -63,13 +63,16 @@ import {
 } from './ports.js';
 
 // `mintLocalRecordFrom` is not re-exported: only the in-process sink mints it.
-export type { RecordFrom } from './from.js';
+export type {
+  /** @public Staged for W14 (DOR-5292, specs/space-computer-contract); see `from.ts`. */
+  RecordFrom,
+} from './from.js';
 export {
-  RecordWriterNotReadyError,
+  /** @internal Exported for testing. */
   resetRecordPorts,
+  RecordWriterNotReadyError,
   setRecordPorts,
   type RecordAgent,
-  type RecordContext,
   type RecordPorts,
 } from './ports.js';
 
