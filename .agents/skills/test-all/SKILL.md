@@ -175,16 +175,16 @@ Present these, with what each costs:
 | Option                      | Command                                                                                           | Cost                                                 |
 | --------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | Live evals                  | `pnpm evals:local` (`--suite core --tier claude-code-cheap --isolation child-process --budget 2`) | Real model spend, budget-capped at $2                |
-| `/chat:self-test`           | `mode:live` (or `mode:sandbox` for free)                                                          | Model spend + a running dev stack                    |
-| `/chat:session-switch-test` | `mode:live` (or `mode:sandbox` for free)                                                          | Model spend ×2 concurrent sessions + a running stack |
-| `/chat:rooms-test`          | `mode:live` (or `mode:sandbox` for free)                                                          | Model spend ×2 agents + a running stack              |
+| `/chat-self-test`           | `mode:live` (or `mode:sandbox` for free)                                                          | Model spend + a running dev stack                    |
+| `/chat-session-switch-test` | `mode:live` (or `mode:sandbox` for free)                                                          | Model spend ×2 concurrent sessions + a running stack |
+| `/chat-rooms-test`          | `mode:live` (or `mode:sandbox` for free)                                                          | Model spend ×2 agents + a running stack              |
 | `/multiwindow`              | wraps `pnpm --filter @dorkos/e2e multi-window`                                                    | Model spend per window + a **running** DorkOS        |
 | Docker smokes               | `pnpm smoke:docker`, `pnpm smoke:integration`                                                     | No model spend; needs Docker, costs minutes          |
 
 Notes to carry into the question:
 
 - The three self-tests each accept `mode:sandbox`, which runs the test-mode leg and spends nothing. If the operator wants coverage but not spend, that is the answer — offer it explicitly.
-- The `/chat:*` self-tests are Claude Code commands until their DOR-2146 batch moves them; skip them in other harnesses.
+- The `/chat-*` self-tests are Claude-only skills: skip them in other harnesses.
 - `/multiwindow` and the `mode:live` self-tests need a stack the operator is already running; this skill must not start one for them.
 - The Docker smokes are free of model spend but are the slowest item here.
 

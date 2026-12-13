@@ -1,12 +1,12 @@
 ---
+name: chat-session-switch-test
 description: 'Self-test switching between two concurrently-working DorkOS chat sessions in a live browser — drives real interactions, watches both JSONL transcripts, and asserts that streaming, subagents, queued messages, todos, and permission prompts survive session switches. Logs an evidence-based findings report.'
 argument-hint: '[url] [topics:lakes,fruit] [perm:default|acceptEdits|bypassPermissions] [model:claude-haiku-4-5] [mode:sandbox|live]'
-category: testing
 ---
 
 Self-test the DorkOS chat UI under the **hardest** real-world condition: two sessions of the **same agent** doing long, tool-heavy work **at the same time**, while the operator toggles between them in the sidebar. This is the flow where session-scoped live state (streaming, pending permission prompts, queued messages, running subagents, todos) tends to leak or get lost. The command drives the browser, cross-checks the on-disk JSONL transcripts and the server API, and writes an evidence-based report.
 
-This complements `/chat:self-test` (which exercises a single session in depth). Use this one whenever you touch session switching, the SSE stream lifecycle, `useSessionId`, the session-chat store, tool-approval rendering, or message queueing.
+This complements `/chat-self-test` (which exercises a single session in depth). Use this one whenever you touch session switching, the SSE stream lifecycle, `useSessionId`, the session-chat store, tool-approval rendering, or message queueing.
 
 ---
 
