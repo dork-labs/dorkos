@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 
 import * as api from '../index.js';
+import { publishClient } from './support/publish-client.js';
 
 /** The calls whose names say they answer it, and the ones that never do. */
 function split() {
@@ -35,12 +36,29 @@ describe('sharing_off', () => {
       'setLink',
       'setPassword',
       'updateShared',
+    ]);
+  });
+
+  it('is never listed on unshare, take down, an unshared update, or asking for an approval', () => {
+    expect(split().narrowing.sort()).toEqual([
+      'takeDown',
+      'unshare',
+      'updateUnshared',
       'wideningRequest',
     ]);
   });
 
-  it('is never listed on unshare, take down, or an update to a page no one else can open', () => {
-    expect(split().narrowing.sort()).toEqual(['takeDown', 'unshare', 'updateUnshared']);
+  it('asking for an approval answers approval_unavailable, not sharing_off', async () => {
+    // With no approval path the route has one constant answer, whatever the switch says.
+    const client = publishClient();
+    const page = await client.newPage();
+    const res = await client.call(
+      'key-agent',
+      'POST',
+      api.v1Path.publishPageWideningRequests(page.id),
+      { call: { kind: 'ways', body: { link: true, expect: api.publishExpectOf(page) } } }
+    );
+    expect([res.status, res.data.code]).toEqual([409, 'approval_unavailable']);
   });
 
   describe('an update (commit, pin, unpin) answers it exactly when a way in is on', () => {

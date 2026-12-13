@@ -619,7 +619,8 @@ export const v1Path = {
   publishPageOpens: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/opens`,
   /**
    * DorkOS Publish: ask a person to approve a widening (`PublishWideningRequestSchema`).
-   * May answer `sharing_off` when the call it stands for would.
+   * Never answers `sharing_off`: with no approval path it answers
+   * `approval_unavailable`, whatever the switch says.
    *
    * @param pageId - The page's identifier.
    */
