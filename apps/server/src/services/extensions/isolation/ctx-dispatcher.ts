@@ -38,6 +38,7 @@ import { toolHandleProblem } from '../agent-tools/tool-handle-rules.js';
 import { lookup, splitPath, type Kind } from './ctx-protocol.js';
 import { REVERSE_BINDERS } from './reverse-binders.js';
 import { wireDataProblem } from './ctx-wire.js';
+import { optionalMembersOf, wakeGateRefusal } from '../wakes/wake-gate.js';
 import type {
   CallMessage,
   CtxChildMessage,
@@ -446,13 +447,22 @@ export class CtxDispatcher {
   }
 
   /** Whether a gated member may be used; refuses when not. */
-  private gateOpen(id: number, path: string, gate: 'agents' | 'connections' | undefined): boolean {
+  private gateOpen(
+    id: number,
+    path: string,
+    gate: 'agents' | 'connections' | 'wakes' | undefined
+  ): boolean {
     if (gate === 'agents' && !this.options.allowAgents) {
       this.refuse(id, toWireError(gateRefusal(path)));
       return false;
     }
     // The real ctx has `connections` only when the host built it for a copy
     // that declares connections and may hold them (DOR-3547).
+    const wakes = wakeGateRefusal(gate, this.options.ctx);
+    if (wakes) {
+      this.refuse(id, wakes);
+      return false;
+    }
     if (gate === 'connections' && !this.options.ctx.connections) {
       this.refuse(id, refusal(CONNECTIONS_REFUSAL, 'EXTENSION_CONNECTION_NOT_DECLARED'));
       return false;
@@ -685,3 +695,6 @@ export class CtxDispatcher {
     }
   }
 }
+
+// What the host tells the child it built, read where the child is started.
+export { optionalMembersOf };

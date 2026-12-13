@@ -952,6 +952,7 @@ This spec changes what these records say. The architect makes each edit; each ta
 7. **§6.1, "Expiry"** (O7): add "A watcher's fire whose effect expires before its run is made tells the person once, by `notify_person`; the asking chat is not woken to say so (spec `one-wake-and-watchers` §5.4)."
 8. **§5, item 1** (O7): add "A watcher's `fire` (spec `one-wake-and-watchers` §5.2) writes its `wake_chat` effect inside the chat's lock, like the space face's writes."
 9. **§9, the T17 row** (O7): its "What" cell gains "the dispatcher's outside mark from an `extension:` client id (`services/session/message-dispatcher/launch.ts:326-331`), once every run's marks come from `originCarriesOutsideWords` (spec `one-wake-and-watchers` §6.6)".
+10. **§5, item 1, the exception** (accepted by the architect in O7c, recorded in O8): three of a watch's outbox writes are made outside the chat's lock: `end()` writing an ended notice, `create`'s deadline effect, and `onExpired`'s `notify_person`. They are safe because none of them starts a turn: `fire()`, and the `wake_chat` handler for every one of them, re-read the registration and the chat under the lock before anything is delivered (spec `one-wake-and-watchers` §5.2, §5.3).
 
 ### 14.2 Step 8, `specs/space-computer-contract/02-specification.md`
 

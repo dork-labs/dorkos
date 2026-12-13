@@ -29,7 +29,7 @@ Before you add a feature to the DorkOS server, ask three questions (ADR `261124-
 
 If one answer is yes, it may go in the core. If all three are no, build it as a mini app (this guide), or as a schedule with a skill. Some repeated code between mini apps is an accepted price.
 
-**A watcher is a mini app.** Something that watches a pull request, a pipeline or an outside app and tells an agent when it changes belongs here, built on the same author API as everyone else's. Today a watcher can poll with `ctx.schedule()` and message an agent with [`ctx.agent`](#ctxagent), but it cannot yet wake the chat that asked it to watch. The core will own one way to wake a chat or an agent when something happens, stored and safe across a restart. It is not built yet, so do not build your own version of it in the server.
+**A watcher is a mini app.** Something that watches a pull request, a pipeline or an outside app and tells an agent when it changes belongs here, built on the same author API as everyone else's. A watcher can poll with `ctx.schedule()`, message an agent with [`ctx.agent`](#ctxagent), and wake the chat that asked it to watch with [`ctx.wakes`](#ctxwakes). Do not build your own wake in the server.
 
 ## Quick Start
 
@@ -1219,12 +1219,57 @@ export default register;
 - **Binding.** `ctx.tools.handle` throws for a name the manifest does not declare, a tool DorkOS refused, a second handler for one tool, or a call after `register()` finished. A declared tool you never handle is not offered, and its status says why. A `register()` that throws or times out offers no tools.
 - **Maps.** A tool can't take an object with keys you don't know in advance. For key and value pairs, take an array of `{ "key": …, "value": … }` objects. For a value whose shape you can't fix, take a `string` of JSON text and parse it in the handler, checking it there.
 - **Who may write.** When a write must come only from agents, put it behind a tool and check `call.agentId` in the handler against the agents you allow. That id is the calling chat's folder, so a chat in an agent's folder acts as that agent: never use it for approvals, grants or anything that widens what agents can do. When a write must come only from a person, put it behind a route with `ctx.requirePerson` (or `requirePerson()`), and give agents no tool for it. That gate has limits too: with login off, a local program that doesn't name itself an agent passes it, and so does any extension's page code running in the person's window. Never take the writer's name from the input or from a request header: a caller can put anything there.
-- **Calls.** `input` is already parsed against your schema. `call` carries only `signal`, `agentId` (the calling agent's Mesh id, or `null`) and `callId`: no session id, folder or token. `callId` is a fresh id for this one call, good only while the call runs. It does not name a chat, and you can't turn it into one; DorkOS alone knows which chat made the call. Nothing reads it yet. Return plain JSON; a string passes through as text. A result over 256 KB serialized, or one that is not JSON, becomes an error. A throw becomes a tool error the agent reads as `<your extension name>: <message>`, capped at 500 characters, with absolute file paths replaced by `<path>` and never a stack.
+- **Calls.** `input` is already parsed against your schema. `call` carries only `signal`, `agentId` (the calling agent's Mesh id, or `null`) and `callId`: no session id, folder or token. `callId` is a fresh id for this one call, good only while the call runs. It does not name a chat, and you can't turn it into one; DorkOS alone knows which chat made the call. Pass it to [`ctx.wakes.register`](#ctxwakes) inside the call to watch something for that chat. Return plain JSON; a string passes through as text. A result over 256 KB serialized, or one that is not JSON, becomes an error. A throw becomes a tool error the agent reads as `<your extension name>: <message>`, capped at 500 characters, with absolute file paths replaced by `<path>` and never a stack.
 - **Time and stops.** A call runs at most `timeoutSeconds` (1 to 300, default 60), counted after any approval. Past that, or when the agent's turn is cancelled, or when your extension stops, `call.signal` aborts and any later result is thrown away. On stop, reload, turn-off, revoke or uninstall, your tools leave the registry first, before your cleanup runs. An uninstall also clears every per-tool permission setting kept for your tools, so nothing carries over to whatever is installed under the same id next.
 - **A handler that never yields.** In-process, the deadline can only abort `call.signal`; a handler stuck in a synchronous loop blocks DorkOS itself. An extension that runs separately (`runtime: "subprocess"`, see [Running separately](#running-separately)) gives agents the same tools with the same checks, and a stuck handler freezes only its own process, which the watchdog stops, removing its tools.
 - **When agents see them.** Tools join once `register()` finishes and leave when the extension stops. Codex and OpenCode chats see a change the next time they ask DorkOS for its tool list: their tool server is built from the live registry for every request, so even a client that stays connected gets the new list on its next `tools/list`. A Claude Code chat sees it with its next message: a process kept warm between messages compares its tool list (every tool's name, description and input schema) with what a fresh launch would list, and relaunches before that message when they differ. A reply already in progress finishes with the tools it started with, and a chat whose helper agent or Monitor is still working keeps its process, and the old list, until that work ends. The relaunch costs that chat its prompt cache once, so it happens only when the list really changed.
 - **Where people see them.** Settings → Extensions sums up each extension's tools and skills on its card ("Gives agents 3 tools and 1 skill" while it runs, "Would give agents …" while it is off, waiting for approval or broken; only tools and skills that reach agents are counted) and opens to each tool's title with its tier as "Reads", "Acts" or "Asks you first", and each skill. A refused tool or a skill left out is listed by name with its reason. The Activity inbox row that asks a person to turn the extension on carries the same summary and list (`agentTools` and `agentSkills` on `GET /api/extensions/pending-approvals`), so a person sees every tool and tier before the first run. Each tool is a row in Settings → Permissions under **Extension tools**, labelled "From <extension name>", and its approval card says the same under the tool's title. A person blocks every extension tool at once by setting that area to Blocked, or one tool from its own row.
 - **The dev loop.** Editing `server.ts` restarts the extension. Editing only the `tools` or `skills` in `extension.json` restarts it too (the restart key includes a digest of those declarations), so a dev-linked extension picks up a new tool on save. A `server.ts`-only save re-registers the same tools, which leaves the tool list unchanged, so normally no Claude Code chat is relaunched for it.
+
+#### `ctx.wakes`
+
+Wake the chat that called your tool when something happens (spec `one-wake-and-watchers` §7). A watcher's tool registers a watch for the chat that called it; later, when the thing it watches changes, it fires the watch, and DorkOS starts one turn in that chat with your words, marked as words from outside and fenced as app data. DorkOS keeps every watch and every fired wake, so a restart of DorkOS or of your mini app loses nothing and starts nothing twice. You never hold a chat id: you hold watch ids.
+
+**What it needs.** Your server half runs on its own (`serverCapabilities.runtime: "subprocess"`) and declares `"allow": { "wakes": true }`. Only a call to a tool you mark `"registersWatches": true` may register, and such a tool must be `act` or `destructive` with `approvalDisplayFields`. A person approves both on the card ("Can wake chats that ask it to watch."); a copy they already approved that adds either waits for them again. For any other mini app `ctx.wakes` is `undefined`.
+
+```json
+"serverCapabilities": { "runtime": "subprocess", "allow": { "wakes": true } },
+"tools": [{
+  "name": "watch_thing", "title": "Watch a thing", "tier": "act",
+  "description": "Wakes this chat when the thing changes.",
+  "inputSchema": { "type": "object", "properties": { "thing": { "type": "string" } }, "required": ["thing"], "additionalProperties": false },
+  "approvalDisplayFields": ["thing"], "registersWatches": true
+}]
+```
+
+```typescript
+ctx.tools.handle('watch_thing', async ({ thing }, call) => {
+  const watch = await ctx.wakes!.register({ callId: call.callId, label: `Thing ${thing}` });
+  // Keep the watch id, never a chat id.
+  await ctx.storage.saveData({ ...(await ctx.storage.loadData()), [watch.id]: { thing } });
+  return `Watching ${thing}. This chat wakes when it changes.`;
+});
+```
+
+| Member                                                    | What it does                                                                                                                                                                                                                                                                                                             |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `register({ callId, label, watches?, notAfter?, once? })` | Inside a call to a watch tool, once per call. `label` is 1 to 80 characters on one line, what a person reads. `watches` is an entity reference (`acme/site#123`), kept when it parses. `notAfter` (epoch ms) defaults to seven days; at least a minute, at most thirty days. `once` ends the watch after its first fire. |
+| `fire({ registrationId, eventId, text, final? })`         | Saved before it answers `{ status: 'saved' \| 'repeat', fireId }`. `text` is 1 to 20,000 characters. `final` ends the watch with this wake.                                                                                                                                                                              |
+| `cancel({ registrationId })`                              | Stops a watch you hold; its chat is told once. One already ended answers as it is.                                                                                                                                                                                                                                       |
+| `list({ state?, registrationIds? })`                      | Your watches, newest first, at most 500. None of them names its chat.                                                                                                                                                                                                                                                    |
+
+**Which chats.** Exactly the chats [`ctx.agent.send`](#ctxagent) may reach: a person's own chats and chats started from them, never a room's, a bridged chat, a scheduled run, another mini app's, or one DorkOS can't place. From any other chat `register` refuses with `chat_not_wakeable`; tell the agent plainly, e.g. "This chat can't be woken by a watcher. Ask from a chat you started."
+
+**Refusals.** Every refusal is a `WakeError` (match `err.code`, not `instanceof`) and saves nothing: `not_allowed`, `call_ended` (no such call, another app's, one that ended, or one whose turn ended), `call_used`, `not_a_watch_tool`, `no_chat`, `chat_not_wakeable`, `limit_reached` (20 active watches in a chat, 500 for your app), `not_found` (an id you don't hold reads the same as one that doesn't exist), `ended`, `rate_limited` (30 fires a watch an hour; fire again later with the same `eventId`) and `invalid_input`.
+
+**Your part of the bargain:**
+
+- Mint one `eventId` for each change of the thing you watch, the same id every time you see that change (`merged`, `checks-failed:<sha>:<run id>`). The same id twice is one wake, across any restart.
+- Record that a change was fired only after `fire` answers (`saved` or `repeat`).
+- Stop watching a watch that `fire` or `list` reports ended.
+- Keep the watch id in `ctx.storage`, never a chat id.
+
+Removing your mini app ends its active watches and tells each chat once; wakes it already fired are still delivered.
 
 #### Shipping skills
 
@@ -1253,7 +1298,7 @@ description: Sort the person's inbox. Use ext_mail_app__send_message to reply.
 
 #### Feature detection
 
-Probe for a seam instead of checking the host version, so one build runs on hosts from before and after it: `ctx.inbox !== undefined`, `typeof ctx.requirePerson === 'function'`, `ctx.projectSettings !== undefined`, `ctx.sessions !== undefined`, `ctx.agent !== undefined`, `ctx.tools !== undefined`, `typeof api.answerDecision === 'function'`, `typeof api.startWork === 'function'`, `'requireLogin' in api.getState()`.
+Probe for a seam instead of checking the host version, so one build runs on hosts from before and after it: `ctx.inbox !== undefined`, `typeof ctx.requirePerson === 'function'`, `ctx.projectSettings !== undefined`, `ctx.sessions !== undefined`, `ctx.agent !== undefined`, `ctx.tools !== undefined`, `ctx.wakes !== undefined`, `typeof api.answerDecision === 'function'`, `typeof api.startWork === 'function'`, `'requireLogin' in api.getState()`.
 
 ### Route Conventions
 
