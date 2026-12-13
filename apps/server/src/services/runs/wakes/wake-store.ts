@@ -91,7 +91,11 @@ export interface WakeStoreOptions {
   audit?: (line: WakeAuditLine) => void;
 }
 
-/** One audit line the store writes, in the shape the audit trail takes. */
+/**
+ * One audit line the store writes, in the shape the audit trail takes.
+ *
+ * @internal Exported for testing.
+ */
 export interface WakeAuditLine {
   source: { surface: 'system' };
   action: 'wake.watch_ended';

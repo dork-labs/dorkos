@@ -34,17 +34,22 @@ import {
 import type { WakeEndCause, WakeRegistration } from './wake-types.js';
 import { renderWatcherWake } from './wake-words.js';
 
-/** The ended notice's event id: the core's own (§6.5). */
+/**
+ * The ended notice's event id: the core's own (§6.5).
+ *
+ * @internal Exported for testing.
+ */
 export const ENDED_EVENT_ID = 'dorkos.ended';
 
 /** The deadline effect's place in the key space. It never becomes a fire. */
-export const DEADLINE_EVENT_ID = 'dorkos.deadline';
+const DEADLINE_EVENT_ID = 'dorkos.deadline';
 
 /**
  * Whether a `wake_chat` key is a watch's deadline: an outbox row that is no
  * wake. Whatever counts a chat's waiting wakes skips it.
  *
  * @param key - The effect's key.
+ * @internal Exported for testing; O9's waiting-wake count uses it next.
  */
 export function isWatchDeadlineKey(key: string): boolean {
   return key.startsWith(WATCHER_WAKE_KEY_PREFIX) && key.endsWith(`/${DEADLINE_EVENT_ID}`);
