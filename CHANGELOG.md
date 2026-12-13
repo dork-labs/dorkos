@@ -13,6 +13,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Only /system:release compiles fragments into a version section below.
 -->
 
+## [0.153.2] - 2026-12-13
+
+### Changed
+
+- Published pages is now on by default. You can turn it off in the Control Center.
+- The Marketplace install dialog and the `dorkos install` preview now say, for each npm library a package downloads, whether the package pins its exact version or npm picks one in the range at install, in the same words as the approval card. When DorkOS can't tell, they say nothing either way (DOR-2394)
+
+### Security
+
+- In a chat that read words from someone other than you, an agent on the DorkOS runtime can no longer change a folder you linked for development, or your mini apps folder, with its file editing tools or its shell. Each block shows in Activity.
+
 ## [0.153.1] - 2026-12-13
 
 ### Added
@@ -568,15 +579,10 @@ There is no 0.145.0. This release comes straight after 0.144.1. It is numbered 0
 - OpenCode now declines folder searches that include private environment files. You can still search a nearby file or subfolder. (DOR-3782)
 - Agents no longer see your computer's name. It often holds a person's name, and it went to the model with every message. Agents still know which kind of computer they run on. This applies to new chats; earlier chats keep what they were already sent (DOR-5654).
 
-## [0.144.1] - 2026-11-30
+Older releases (v0.1.0 – v0.144.1) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.144.1.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.144.1.md).
 
-### Fixed
-
-- When you press Stop in a room, the agent now stops. Before, if you pressed Stop just as the agent was getting ready to answer, it could still start its answer a moment later in its own chat and do that work. The room stayed quiet, so you might not have noticed. (DOR-5555)
-
-Older releases (v0.1.0 – v0.144.0) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.144.0.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.144.0.md).
-
-[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.153.1...HEAD
+[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.153.2...HEAD
+[0.153.2]: https://github.com/dork-labs/dorkos/compare/v0.153.1...v0.153.2
 [0.153.1]: https://github.com/dork-labs/dorkos/compare/v0.153.0...v0.153.1
 [0.153.0]: https://github.com/dork-labs/dorkos/compare/v0.152.0...v0.153.0
 [0.152.0]: https://github.com/dork-labs/dorkos/compare/v0.151.0...v0.152.0
@@ -585,5 +591,4 @@ Older releases (v0.1.0 – v0.144.0) are archived in [changelog/archive/CHANGELO
 [0.148.0]: https://github.com/dork-labs/dorkos/compare/v0.147.0...v0.148.0
 [0.147.0]: https://github.com/dork-labs/dorkos/compare/v0.146.0...v0.147.0
 [0.146.0]: https://github.com/dork-labs/dorkos/compare/v0.144.1...v0.146.0
-[0.144.1]: https://github.com/dork-labs/dorkos/compare/v0.144.0...v0.144.1
 [0.140.0]: https://github.com/dork-labs/dorkos/compare/v0.139.0...v0.140.0

@@ -1,7 +1,13 @@
-# Changelog archive: v0.1.0 – v0.144.0
+# Changelog archive: v0.1.0 – v0.144.1
 
 Released versions aged out of the top-level [CHANGELOG.md](../../CHANGELOG.md).
 See [changelog/README.md](../README.md) for the fragment workflow.
+
+## [0.144.1] - 2026-11-30
+
+### Fixed
+
+- When you press Stop in a room, the agent now stops. Before, if you pressed Stop just as the agent was getting ready to answer, it could still start its answer a moment later in its own chat and do that work. The room stayed quiet, so you might not have noticed. (DOR-5555)
 
 ## [0.144.0] - 2026-11-30
 
@@ -9632,6 +9638,7 @@ save also made DorkOS reload that file. Now it writes only when something actual
 - Keyboard shortcuts for navigation
 - Directory picker for working directory selection
 
+[0.144.1]: https://github.com/dork-labs/dorkos/compare/v0.144.0...v0.144.1
 [0.144.0]: https://github.com/dork-labs/dorkos/compare/v0.143.0...v0.144.0
 [0.143.0]: https://github.com/dork-labs/dorkos/compare/v0.141.0...v0.143.0
 [0.141.0]: https://github.com/dork-labs/dorkos/compare/v0.140.1...v0.141.0
