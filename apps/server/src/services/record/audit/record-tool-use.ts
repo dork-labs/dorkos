@@ -369,6 +369,34 @@ export function recordRuntimeToolCall(
 }
 
 /**
+ * Record something DorkOS did to a runtime's turn as a whole rather than to one tool call: a held
+ * Codex turn's folders made read-only at launch, or its turn ended when a hold landed (DOR-5023).
+ *
+ * @param event - The runtime, session and actor, and what happened.
+ */
+export function recordRuntimeTurnEvent(event: {
+  runtime: string;
+  sessionId: string;
+  actor: AuditActor;
+  action: string;
+  operation: AuditOperation;
+  outcome: 'ok' | 'refused';
+  summary: string;
+  reason: string;
+}): void {
+  recordAudit({
+    actor: event.actor,
+    source: { surface: 'runtime-tool', runtime: event.runtime, sessionId: event.sessionId },
+    action: event.action,
+    operation: event.operation,
+    target: null,
+    outcome: event.outcome,
+    ...(event.outcome === 'refused' ? { error: event.reason } : { reason: event.reason }),
+    summary: event.summary,
+  });
+}
+
+/**
  * Record a call the turn ended without a result for, and remember it so a
  * later result settles it once.
  *
