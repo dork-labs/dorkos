@@ -63,6 +63,31 @@ describe('renderPreview', () => {
     expect(out).toContain('cronstrue@~2.0.0');
   });
 
+  it("says whether the package's lockfile pins each library, and nothing when unknown", () => {
+    // DOR-2394: the same words the approval card uses. A library nobody could
+    // tell about (`locked` absent) gets no pin claim at all.
+    const out = stripAnsi(
+      renderPreview(
+        'flow',
+        '0.5.0',
+        makePreview({
+          npmDependencies: [
+            { name: 'zod', range: '^4.3.6', locked: '4.3.7' },
+            { name: 'fsevents', range: '^2.3.3', optional: true, locked: null },
+            { name: 'cronstrue', range: '~2.0.0' },
+          ],
+        })
+      )
+    );
+
+    const lines = out.split('\n');
+    expect(lines).toContain('  zod@^4.3.6 (pinned to 4.3.7 by the package)');
+    expect(lines).toContain(
+      '  fsevents@^2.3.3 (optional, not pinned: npm picks one in that range at install)'
+    );
+    expect(lines).toContain('  cronstrue@~2.0.0');
+  });
+
   it('omits the npm section entirely for a package that needs no libraries', () => {
     const out = stripAnsi(renderPreview('plain', '1.0.0', makePreview()));
 

@@ -9,6 +9,7 @@
  */
 import {
   describeHookEvent,
+  describeNpmLibraryInline,
   describeProgramLine,
   PLUGIN_PROGRAMS_SCOPE_NOTE,
   revealHiddenCharacters,
@@ -62,6 +63,14 @@ export interface FormattedPermission {
   label: string;
   /** Optional supplemental description shown below the label. */
   description?: string;
+  /**
+   * Lines shown below the label, one per line and always visible: for a row
+   * whose items carry their own commas, where one joined line would blur
+   * where one ends and the next begins.
+   */
+  lines?: string[];
+  /** Accessible name for {@link lines}. */
+  linesLabel?: string;
   /** Severity level used to style the row. Defaults to `'info'` when absent. */
   severity?: PermissionSeverity;
   /**
@@ -346,10 +355,11 @@ function formatEffects(
       label: `Download ${count} npm ${count === 1 ? 'library' : 'libraries'} and their dependencies`,
       // Every declared library is named, not just the first few: this is the
       // row that tells a person what code is about to be fetched onto their
-      // machine, and a truncated list would hide the one that matters.
-      description: preview.npmDependencies
-        .map((dep) => `${dep.name}@${dep.range}${dep.optional ? ' (optional)' : ''}`)
-        .join(', '),
+      // machine, and a truncated list would hide the one that matters. Each
+      // says whether the package's lockfile pins it (DOR-2394), on its own
+      // line, since the pin text carries commas of its own.
+      lines: preview.npmDependencies.map(describeNpmLibraryInline),
+      linesLabel: 'npm libraries this install downloads',
     });
   }
 

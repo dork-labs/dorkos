@@ -165,6 +165,16 @@ export function PermissionItem({ item }: { item: FormattedPermission }) {
         {item.description && (
           <p className="text-muted-foreground mt-0.5 text-xs break-words">{item.description}</p>
         )}
+        {item.lines && item.lines.length > 0 && (
+          <ul
+            aria-label={item.linesLabel}
+            className="text-muted-foreground mt-0.5 space-y-0.5 text-xs break-words"
+          >
+            {item.lines.map((line, index) => (
+              <li key={index}>{line}</li>
+            ))}
+          </ul>
+        )}
         {item.details && item.details.length > 0 && (
           <PermissionDetails items={item.details} label={item.detailsLabel ?? 'Show details'} />
         )}
