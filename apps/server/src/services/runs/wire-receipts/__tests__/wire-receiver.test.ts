@@ -211,6 +211,19 @@ describe('a report that does not hold is dropped, answered the same, and counted
       },
     ],
     [
+      'a fact on a run this Mac owns',
+      () => fact({ kind: 'ended', runId: runOf(chat(), 'running', EPOCH).id, ending: 'completed' }),
+    ],
+    [
+      'a fact on a run another computer owns',
+      () =>
+        fact({
+          kind: 'ended',
+          runId: runOf(chat(), 'running', remoteRunOwner(OTHER_HOST, BOOT)).id,
+          ending: 'completed',
+        }),
+    ],
+    [
       'a chat-level record for a chat whose newest run is this Mac’s',
       () => {
         const chatId = chat();
@@ -230,6 +243,23 @@ describe('a report that does not hold is dropped, answered the same, and counted
     expect(toolCall).not.toHaveBeenCalled();
     expect(receiver.dropsOf(HOST)).toBe(1);
     expect(receipts().every((row) => row.outcome === 'dropped')).toBe(true);
+  });
+
+  it.each([
+    ['this Mac', () => EPOCH],
+    ['another computer', () => remoteRunOwner(OTHER_HOST, BOOT)],
+  ])('a fact never moves a run %s owns', (_case, owner) => {
+    const run = runOf(chat(), 'running', owner());
+    receiver.receive(fact({ kind: 'ended', runId: run.id, ending: 'completed' }), {
+      hostId: HOST,
+    });
+    expect(store.get(run.id)!.status).toBe('running');
+  });
+
+  it('keeps a receipt until its own id is too old to take again', () => {
+    const run = runOf(chat(), 'running');
+    receiver.receive(put(toolUse(run), { id: ulid(NOW + 4 * 60 * 1_000) }), { hostId: HOST });
+    expect(receipts()[0]!.createdAt).toBe(NOW + 4 * 60 * 1_000);
   });
 
   it.each([

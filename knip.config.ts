@@ -249,6 +249,9 @@ const config: KnipConfig = {
         // C13's record-producer leaf port (from #5567), staged for
         // specs/computer-side-starts-alone/02-specification.md (DOR-5152).
         'src/services/core/record-producer/**',
+        // W14-2 (DOR-5292): the turn port's facts and records into an agent computer's outbox.
+        // The computer entry (W20) composes it in place of the in-process sink. Remove then.
+        'src/services/core/session-relay/wire-clients/outbox/outbox-sink.ts',
         // Named by specs/computer-side-starts-alone/02-specification.md (§6, C18; DOR-5152); kept until
         // startup builds the browser registry store (`createBrowserRegistryStore`), which takes
         // this person check.
