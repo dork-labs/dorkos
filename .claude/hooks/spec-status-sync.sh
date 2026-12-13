@@ -23,6 +23,10 @@ SLUG=$(echo "$FILE_PATH" | sed -n 's|.*specs/\([^/]*\)/0[1-5]-.*\.md|\1|p')
 if [[ -z "$SLUG" ]]; then
   exit 0
 fi
+# Only plain folder names are handled.
+if [[ ! "$SLUG" =~ ^[A-Za-z0-9._-]+$ ]]; then
+  exit 0
+fi
 
 # Get the project root
 PROJECT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
@@ -64,10 +68,12 @@ fi
 
 # --- 2. ADR extraction reminder (spec finalized, no ADRs extracted) --------
 if [[ "$FILE_PATH" =~ specs/[^/]+/02-specification\.md$ ]] && [[ -f "$ADR_MANIFEST" ]]; then
-  LINKED_COUNT=$(node -e "
-    const m = require('$ADR_MANIFEST');
-    console.log((m.decisions || []).filter(d => d.specSlug === '$SLUG').length);
-  " 2>/dev/null || echo "")
+  # The manifest path and slug are passed as arguments.
+  LINKED_COUNT=$(node -e '
+    const [manifest, slug] = process.argv.slice(1);
+    const m = require(manifest);
+    console.log((m.decisions || []).filter(d => d.specSlug === slug).length);
+  ' -- "$ADR_MANIFEST" "$SLUG" 2>/dev/null || echo "")
   if [[ "$LINKED_COUNT" == "0" ]]; then
     append_context "[ADR Extraction] Spec '$SLUG' is specified but has no extracted ADRs — run /adr:from-spec $SLUG."
   fi
@@ -75,10 +81,11 @@ fi
 
 # --- 3. ADR review reminder (spec implemented, proposed ADRs pending) ------
 if [[ "$FILE_PATH" =~ specs/[^/]+/04-implementation\.md$ ]] && [[ -f "$ADR_MANIFEST" ]]; then
-  PROPOSED_COUNT=$(node -e "
-    const m = require('$ADR_MANIFEST');
-    console.log((m.decisions || []).filter(d => d.status === 'proposed' && d.specSlug === '$SLUG').length);
-  " 2>/dev/null || echo "0")
+  PROPOSED_COUNT=$(node -e '
+    const [manifest, slug] = process.argv.slice(1);
+    const m = require(manifest);
+    console.log((m.decisions || []).filter(d => d.status === "proposed" && d.specSlug === slug).length);
+  ' -- "$ADR_MANIFEST" "$SLUG" 2>/dev/null || echo "0")
   if [[ "$PROPOSED_COUNT" =~ ^[0-9]+$ ]] && [[ "$PROPOSED_COUNT" -gt 0 ]]; then
     append_context "[ADR Review] Spec '$SLUG' is now implemented with $PROPOSED_COUNT proposed ADR(s) — run /adr:review $SLUG to accept them."
   fi
