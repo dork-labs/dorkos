@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261213-004223",
+ "file": "ci/ledger/261213-004223-adr-commands-to-skills-hook-text.md",
+ "pr": 5628,
+ "merged_at": "2026-12-13T01:39:01Z",
+ "sha": "cde7d0ccf275bd874924b676a4671f80d72352d0",
+ "resolved_at": "2026-12-13T19:50:14.606Z"
+}

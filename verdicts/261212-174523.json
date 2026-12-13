@@ -1,0 +1,39 @@
+{
+ "schema": 1,
+ "id": "261212-174523",
+ "verdict": "pending",
+ "reason": "The after-window runs to 2026-12-27T06:51:31Z; the verdict is computed on 2026-12-28.",
+ "computed_at": "2026-12-13T19:50:14.606Z",
+ "hypothesis_hash": "dc223cc4cc359aa3",
+ "metric": "gate.wf.typecheck.typecheck.ejections_caused@merge_group",
+ "anchor": "2026-12-13T06:51:31Z",
+ "prs": [
+  5621
+ ],
+ "baseline": {
+  "value": 0,
+  "source": "ledger"
+ },
+ "target": 1,
+ "min_n": 10,
+ "before": {
+  "from": "2026-12-06T06:51:31Z",
+  "to": "2026-12-13T06:51:31Z",
+  "n": 6,
+  "value": 6
+ },
+ "after": {
+  "from": "2026-12-13T06:51:31Z",
+  "to": "2026-12-27T06:51:31Z",
+  "n": 0,
+  "value": 0
+ },
+ "confounders": [],
+ "slo": {
+  "id": "queue-green",
+  "stat": "share",
+  "before": 0.8199,
+  "after": null,
+  "movement": "unknown"
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261208-190000",
+ "file": "ci/ledger/261208-190000-local-export-stale-is-amber.md",
+ "pr": 5630,
+ "merged_at": "2026-12-13T02:23:36Z",
+ "sha": "fb1d16f352c4ecdd362be3d1c5dcccfc296982d6",
+ "resolved_at": "2026-12-13T19:50:14.606Z"
+}

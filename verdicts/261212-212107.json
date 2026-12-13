@@ -1,0 +1,33 @@
+{
+ "schema": 1,
+ "id": "261212-212107",
+ "verdict": "pending",
+ "reason": "The after-window runs to 2026-12-26T22:16:37Z; the verdict is computed on 2026-12-27.",
+ "computed_at": "2026-12-13T19:50:14.606Z",
+ "hypothesis_hash": "2fc4b5641b2fb0f7",
+ "metric": "tracked.db-test-load-timeouts",
+ "anchor": "2026-12-12T22:16:37Z",
+ "prs": [
+  5615
+ ],
+ "baseline": {
+  "value": 3,
+  "source": "ledger"
+ },
+ "target": 0,
+ "min_n": 10,
+ "before": {
+  "from": "2026-12-05T22:16:37Z",
+  "to": "2026-12-12T22:16:37Z",
+  "n": 0,
+  "value": null
+ },
+ "after": {
+  "from": "2026-12-12T22:16:37Z",
+  "to": "2026-12-26T22:16:37Z",
+  "n": 0,
+  "value": null
+ },
+ "confounders": [],
+ "slo": null
+}
