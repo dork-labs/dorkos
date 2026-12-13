@@ -1,11 +1,21 @@
 /**
- * `sharing_off`: the refusal a share call answers while sharing pages is
- * switched off. The code, status and title are wire facts the service and the
- * app both read, and narrowing (unshare, take down) must never be refused.
+ * `sharing_off`: the refusal a call that widens who may open a page answers
+ * while sharing is switched off. The code, status and title are wire facts the
+ * service and the app both read, and narrowing (unshare, take down) must never
+ * be refused.
  */
 import { describe, expect, it } from 'vitest';
 
 import * as api from '../index.js';
+
+/** The calls whose names say they answer it, and the ones that never do. */
+function split() {
+  const entries = Object.entries(api.PUBLISH_SHARING_OFF_CALLS);
+  return {
+    widening: entries.filter(([, answers]) => answers).map(([call]) => call),
+    narrowing: entries.filter(([, answers]) => !answers).map(([call]) => call),
+  };
+}
 
 describe('sharing_off', () => {
   it('is a 501 titled "Sharing pages is off."', () => {
@@ -18,15 +28,63 @@ describe('sharing_off', () => {
     expect(api.isProblem({ ...api.PUBLISH_SHARING_OFF })).toBe(true);
   });
 
-  it('is listed on setting a password, a new password and adding to the list', () => {
-    const listed = Object.entries(api.PUBLISH_SHARING_OFF_CALLS)
-      .filter(([, answers]) => answers)
-      .map(([call]) => call);
-    expect(listed.sort()).toEqual(['listAdd', 'newPassword', 'setPassword']);
+  it('is listed on every call that widens a page or changes what a shared one shows', () => {
+    expect(split().widening.sort()).toEqual([
+      'listAdd',
+      'newPassword',
+      'setLink',
+      'setPassword',
+      'updateShared',
+      'wideningRequest',
+    ]);
   });
 
-  it('is never listed on unshare or take down', () => {
-    expect(api.PUBLISH_SHARING_OFF_CALLS.unshare).toBe(false);
-    expect(api.PUBLISH_SHARING_OFF_CALLS.takeDown).toBe(false);
+  it('is never listed on unshare, take down, or an update to a page no one else can open', () => {
+    expect(split().narrowing.sort()).toEqual(['takeDown', 'unshare', 'updateUnshared']);
+  });
+
+  describe('an update (commit, pin, unpin) answers it exactly when a way in is on', () => {
+    const shown = 'a'.repeat(64);
+    const next = 'b'.repeat(64);
+    const none = { list: false, password: false, link: false };
+
+    it.each([
+      ['the link', { ...none, link: true }],
+      ['the password', { ...none, password: true }],
+      ['the list', { ...none, list: true }],
+    ])('refused when %s is on and what is shown changes', (_way, waysIn) => {
+      expect(api.publishNeedsShare(waysIn, shown, next)).toBe(true);
+    });
+
+    it('works when no way in is on', () => {
+      expect(api.publishNeedsShare(none, shown, next)).toBe(false);
+    });
+
+    it('works when what is shown stays the same', () => {
+      expect(api.publishNeedsShare({ ...none, link: true }, shown, shown)).toBe(false);
+    });
+  });
+
+  it('covers every way in a page has: turning any one on is listed', () => {
+    // A new way in added to the contract must be listed here before it ships.
+    const ways = Object.keys(api.PublishSetWaysRequestSchema.shape).filter((k) => k !== 'expect');
+    expect(ways.sort()).toEqual(['link', 'password']);
+    expect(api.PUBLISH_SHARING_OFF_CALLS.setLink).toBe(true);
+    expect(api.PUBLISH_SHARING_OFF_CALLS.setPassword).toBe(true);
+  });
+
+  it('is never a Publish MCP tool error: no tool there widens who may open a page', () => {
+    expect(api.PublishMcpToolErrorCodeSchema.options).not.toContain('sharing_off');
+    // A widening tool joining this closed list must also join the calls above.
+    expect([...api.PublishMcpToolNameSchema.options].sort()).toEqual([
+      'publish_commit_upload',
+      'publish_get_page',
+      'publish_list_pages',
+      'publish_remove_from_list',
+      'publish_start_upload',
+      'publish_take_down',
+      'publish_turn_off_way',
+      'publish_whoami',
+    ]);
   });
 });

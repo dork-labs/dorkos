@@ -344,7 +344,11 @@ export const PUBLISH_MCP_TOOLS = {
  * | `widening_needs_approval` | the call would let someone new open the page, or show them new content; through MCP that always needs a person, whatever the key's abilities; nothing changed | |
  *
  * `unauthenticated` and `invalid_token` are never tool errors: they are the
- * `401` Problem before any tool runs.
+ * `401` Problem before any tool runs. `sharing_off` is never one either: no
+ * tool here lets someone new in, a commit that changes what a shared page
+ * shows is already `widening_needs_approval`, and narrowing
+ * (`publish_turn_off_way`, `publish_remove_from_list`, `publish_take_down`)
+ * always works.
  */
 export const PublishMcpToolErrorCodeSchema = z
   .enum([
