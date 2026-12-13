@@ -18,6 +18,7 @@ import type { AgentIdentity } from '../core/agent-identity/index.js';
 import type { CapabilityInvocationContext } from '../core/capabilities/index.js';
 import type { InSessionSurface } from '../core/capabilities/mcp-projection.js';
 import type { ServerPrincipalProof } from '../core/connections-lease/index.js';
+import type { WireComputerProof } from '../core/capabilities/wire/wire-proof.js';
 import type { RunRuleView } from '../runs/run-types.js';
 import type { FrozenTurnLevel } from '../runs/turn-levels/run-turn-levels.js';
 
@@ -100,8 +101,36 @@ export interface InProcessCaller {
   readonly connectorTools: boolean;
 }
 
+/**
+ * Who is calling from an agent computer over its proven channel (W12, spec
+ * `space-computer-contract` §5.3). The home's call server builds it per call
+ * from the connection and the computer's record (the proof), and the identity
+ * of the agent the call names, which the run rule then checks against the run.
+ * Nothing in it comes from the frame (security K1).
+ */
+export interface WireCaller {
+  /** How the call reached the port. */
+  readonly transport: 'wire';
+  /** The computer, its boot and whether the owner linked it, as the home proved them. */
+  readonly proof: WireComputerProof;
+  /** The agent the call names, as the home knows it; the run rule checks the run is this agent's. */
+  readonly identity: AgentIdentity;
+  /** The agent's mesh id, as the call named it. */
+  readonly agentId: string;
+  /** The chat, as the call named it; the run rule checks the run is this chat's. */
+  readonly sessionId: string;
+  /**
+   * Tools this caller is not shown: blocked by permission, not shown to its
+   * runtime, refused by the wire table for this computer, or run on the
+   * computer itself. A call to one by name reads exactly like a missing tool.
+   */
+  readonly hiddenToolNames: ReadonlySet<string>;
+  /** The part of {@link hiddenToolNames} the caller's runtime is not shown yet. */
+  readonly runtimeHiddenToolNames: ReadonlySet<string>;
+}
+
 /** Every caller the port answers. */
-export type ToolsPortCaller = LoopbackCaller | InProcessCaller;
+export type ToolsPortCaller = LoopbackCaller | InProcessCaller | WireCaller;
 
 /** One tool as the registry advertises it on the in-session server. */
 export interface SourceTool {
@@ -169,6 +198,34 @@ export interface RunReads {
    * background work (C11-3). Absent, every such call is refused.
    */
   readonly background?: BackgroundCalls;
+  /** What the rule reads for a call from an agent computer (W12). Absent, every such call is refused. */
+  readonly wire?: WireRunReads;
+}
+
+/** The space side's reads for a call from an agent computer, each made at the call (W12). */
+interface WireRunReads {
+  /**
+   * A run by its id, whatever its status, or `undefined` when there is none.
+   *
+   * @param runId - The run.
+   */
+  runById(runId: string): RunRuleView | undefined;
+  /**
+   * The computer record the agent is placed on, or `undefined` when it runs on
+   * the home or has no placement.
+   *
+   * @param agentId - The agent's mesh id.
+   */
+  placementHostOf(agentId: string): string | undefined;
+  /**
+   * Whether the run is owned by exactly this computer's boot (`remoteRunOwner`'s
+   * one comparison).
+   *
+   * @param ownerEpoch - The run's owner.
+   * @param hostId - The computer record's id.
+   * @param bootId - The boot.
+   */
+  isOwnedBy(ownerEpoch: string | null, hostId: string, bootId: string): boolean;
 }
 
 /** One finished helper call, of a live run or from an ended run's background work, for its record. */

@@ -76,6 +76,8 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "A contract, so it stays in shared for good: the records.put frames a computer sends its home, and the home's one answer (spec space-computer-contract §5.7, W14, DOR-5292). The home and the computer both live in the server today; the contract is what lets them run on two machines.",
   'wire/turns':
     'A contract, so it stays in shared for good: the run.fact frames a computer sends its home (spec space-computer-contract §6.6, W14, DOR-5292). The home and the computer both live in the server today; the contract is what lets them run on two machines.',
+  'wire/tools':
+    'A contract, so it stays in shared for good: the fields tools.list and tools.call carry beyond their base shapes, and which agreed feature each needs (spec space-computer-contract §5.3, W12, DOR-5291). The home and the computer both live in the server today; the contract is what lets them run on two machines.',
   'wire/read-answers':
     "A contract, so it stays in shared for good: what a home takes from a computer's answer to each read, the allow list Security's R1 to R5 rule (spec space-computer-contract §6.2, DOR-5289). The home and the computer both live in the server today; the contract is what lets them run on two machines.",
   'entity-ref':

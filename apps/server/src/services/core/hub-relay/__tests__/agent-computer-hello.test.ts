@@ -175,6 +175,18 @@ describe('the hello both ways', () => {
     expect(computer.hub.connected).toBe(true);
   });
 
+  it('refuses a call carrying a field whose feature was not agreed, as one outside the set (W12)', async () => {
+    const calls = { ...serving(), features: ['tools.call', 'computer.status'] as const };
+    const computer = rawComputer([...CHAT_ONLY, 'tools.call'], { ...AGENT_HOME, calls });
+    const run = '01KJXYKJYW4N8QGQ5W4GB6YR01';
+    computer.send({ type: 'call', id: 'c1', call: { ...CALL, runId: run } });
+    await flush(computer.wire);
+    const [refusal] = computer.results();
+    expect(refusal).toMatchObject({ id: 'c1', ok: false, error: { code: 'needs_update' } });
+    expect(JSON.stringify(refusal)).toContain('tools.call.run');
+    expect(calls.served).toEqual([]);
+  });
+
   it(`closes a connection past ${HOME_MAX_REFUSALS} refusals in a minute, and only then`, async () => {
     const computer = rawComputer([...CHAT_ONLY, 'tools.call'], AGENT_HOME);
     for (let id = 1; id <= HOME_MAX_REFUSALS; id += 1) {

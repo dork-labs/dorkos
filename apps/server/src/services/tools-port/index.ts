@@ -37,6 +37,7 @@ import { logger } from '../../lib/logger.js';
 import { createToolLister, type LeftOutTools, type ToolLister } from './list.js';
 import { boundMessage, outcomeOf } from './outcome.js';
 import { runOfCall, type RunOfCall } from './run-of-call.js';
+import { runOfWireCall } from './run-of-wire-call.js';
 import {
   ToolCallNotYours,
   type BackgroundCallDone,
@@ -52,8 +53,11 @@ export type {
   LoopbackCaller,
   SourceTool,
   ToolSource,
+  RunReads,
+  WireCaller,
 } from './types.js';
 export { ToolCallNotYours } from './types.js';
+export { runOfWireCall } from './run-of-wire-call.js';
 
 /** What startup hands the port. */
 export interface ToolsPortDeps {
@@ -111,6 +115,7 @@ function logRefusal(caller: ToolsPortCaller, tool: string, why: string): void {
       ...(caller.runId !== undefined ? { runId: caller.runId } : {}),
       ...(caller.backgroundWorkId !== undefined ? { helper: caller.backgroundWorkId } : {}),
     };
+  else if (caller.transport === 'wire') who = { transport: 'wire', hostId: caller.proof.hostId };
   else if (caller.principal.claims.kind === 'runtime')
     who = { bindingId: caller.principal.claims.bindingId };
   logger.warn('[tools-port] a call was refused', { ...who, tool, why });
@@ -155,7 +160,9 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
       if (!visible(caller, tool)) return { refused: 'tool_not_found' };
       const parsed = ToolsPortContextSchema.safeParse(ctx);
       decided = parsed.success
-        ? await runOfCall(deps.runs, parsed.data, caller, now())
+        ? caller.transport === 'wire'
+          ? await runOfWireCall(deps.runs, parsed.data, caller, now())
+          : await runOfCall(deps.runs, parsed.data, caller, now())
         : { refused: 'a malformed context' };
     } catch (error) {
       // A read that failed before anything was decided runs nothing.
