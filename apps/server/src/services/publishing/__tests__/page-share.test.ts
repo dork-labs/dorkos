@@ -14,7 +14,7 @@ import { logger } from '../../../lib/logger.js';
 import { toolRefusalProblem } from '../../../routes/capability-refusals.js';
 import { CapabilityToolError } from '../../core/capabilities/capability-definition.js';
 import { PublishServiceRefusal, createPublishClient } from '../publish-client.js';
-import { serviceRefusal, sharingOff, sharingOffInPublish } from '../publishing-refusals.js';
+import { serviceRefusal, sharingOff } from '../publishing-refusals.js';
 import type { TestPublishKey } from '../../../../../../packages/cloud-api/src/__tests__/support/publish-test-store.js';
 import type { PublishingKeyEntry } from '../publishing-key.js';
 import {
@@ -364,7 +364,8 @@ describe('DorkOS Cloud switches sharing off server-side, with no app release', (
   it('keeps the two details apart: this install off and DorkOS Publish off', () => {
     // Purpose: fails if one sharing-off detail is shown for the other case.
     const local = toolRefusalProblem(sharingOff().payload);
-    const publish = toolRefusalProblem(sharingOffInPublish().payload);
+    const fromPublish = serviceRefusal(new PublishServiceRefusal(501, 'sharing_off', {}));
+    const publish = toolRefusalProblem((fromPublish as CapabilityToolError).payload);
     expect(local).toMatchObject({ code: 'sharing_off', title: 'Sharing pages is off.' });
     expect(publish).toMatchObject(SHARING_OFF_IN_PUBLISH);
     expect(local.detail).not.toBe(publish.detail);

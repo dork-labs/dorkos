@@ -230,7 +230,7 @@ export function sharingOff(): CapabilityToolError {
  * release. The same `sharing_off` problem and title as {@link sharingOff}, with
  * its own detail, because the person has nothing to turn on here.
  */
-export function sharingOffInPublish(): CapabilityToolError {
+function sharingOffInPublish(): CapabilityToolError {
   return refuse('PAGE_SHARING_OFF_IN_PUBLISH', PUBLISHING_SENTENCES.sharingOffInPublish);
 }
 
