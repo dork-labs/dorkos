@@ -8,9 +8,9 @@ This directory contains the **Claude Code Harness** — the customization framew
 
 | Component     | Count | Location                                                                     |
 | ------------- | ----- | ---------------------------------------------------------------------------- |
-| Commands      | 19    | `.claude/commands/` (legacy, moving to skills: DOR-2146)                     |
+| Commands      | 14    | `.claude/commands/` (legacy, moving to skills: DOR-2146)                     |
 | Agents        | 7     | `.claude/agents/`                                                            |
-| Skills        | 77    | `.claude/skills/` (26 Claude-only dirs + 51 symlinks into `.agents/skills/`) |
+| Skills        | 82    | `.claude/skills/` (31 Claude-only dirs + 51 symlinks into `.agents/skills/`) |
 | Shared Skills | 51    | `.agents/skills/` (canonical, projected to other harnesses)                  |
 | Rules         | 15    | `.claude/rules/`                                                             |
 | Claude Hooks  | 14    | `.claude/hooks/`, wired in `.claude/settings.json`                           |
@@ -26,14 +26,12 @@ The `/flow` workflow engine (commands + stage skills) is **not** in this repo �
 
 `.claude/commands/` is the older format: Claude Code merged commands into skills, and a command reaches Claude Code only. These are moving to hyphen-named skills one namespace at a time (`/adr:create` → `/adr-create`; DOR-2146, ADR-261213-003832). **Never add a command**: write a skill ([Adding an Entry Point](#adding-an-entry-point)). A namespace leaves this table when its batch merges.
 
-| Namespace   | Commands                                   | Purpose                                            |
-| ----------- | ------------------------------------------ | -------------------------------------------------- |
-| `app/`      | cleanup, runtime-upgrade, upgrade          | Dependency and dead-code management                |
-| `chat/`     | rooms-test, self-test, session-switch-test | Chat and rooms UI self-testing in a live browser   |
-| `feedback/` | triage                                     | User-feedback queue triage                         |
-| `system/`   | ask, learn, release, review, update        | Harness maintenance                                |
-| `ui-audit/` | execute, init, measure, pulse, run         | Lens-based UI audits (see the `auditing-ui` skill) |
-| root        | browsertest, browsertest:maintain          | Browser tests                                      |
+| Namespace   | Commands                            | Purpose                                            |
+| ----------- | ----------------------------------- | -------------------------------------------------- |
+| `app/`      | cleanup, runtime-upgrade, upgrade   | Dependency and dead-code management                |
+| `feedback/` | triage                              | User-feedback queue triage                         |
+| `system/`   | ask, learn, release, review, update | Harness maintenance                                |
+| `ui-audit/` | execute, init, measure, pulse, run  | Lens-based UI audits (see the `auditing-ui` skill) |
 
 ## Agents (Tool-Invoked)
 
@@ -67,8 +65,13 @@ Skills load their description into every session (the retrieval index) and their
 | `adr-review`                     | Move proposed ADRs on: accept the implemented ones, deprecate stale ones, archive trivial ones                       |
 | `auditing-ui`                    | Lens-based UI/UX audits and how findings become tracked work                                                         |
 | `browser-testing`                | Playwright browser-test methodology (apps/e2e); parallel/signed-in browsers → `contributing/browser-verification.md` |
+| `browsertest`                    | Write, run, debug and maintain the Playwright browser suite (Claude-only: Playwright MCP)                            |
+| `browsertest-maintain`           | Audit the browser suite for stale tests (Claude-only)                                                                |
 | `capturing-product-media`        | Regenerate the marketing site's product stills + loops (apps/e2e/capture)                                            |
 | `changelog-backfill`             | Write changelog fragments for commits since the last tag that lack one                                               |
+| `chat-rooms-test`                | Self-test two agents in one room in a live browser (Claude-only)                                                     |
+| `chat-self-test`                 | Self-test one chat session in a live browser (Claude-only)                                                           |
+| `chat-session-switch-test`       | Self-test switching between two working sessions in a live browser (Claude-only)                                     |
 | `clarifying-requirements`        | AskUserQuestion discipline for vague/ambiguous requests                                                              |
 | `creating-pull-requests`         | PR flow + automated-review labels                                                                                    |
 | `debug-api`                      | Trace an API or data-flow bug: component → query → route → service → store (Claude-only)                             |

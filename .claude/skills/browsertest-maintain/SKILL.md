@@ -1,8 +1,8 @@
 ---
+name: browsertest-maintain
 description: Audit browser test suite health and fix stale tests
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, AskUserQuestion, mcp__plugin_playwright_playwright__browser_navigate, mcp__plugin_playwright_playwright__browser_snapshot
 argument-hint: ''
-category: testing
 ---
 
 # Browser Test Maintenance
