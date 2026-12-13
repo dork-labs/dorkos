@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(marketplace): the install dialog and CLI preview say whether the lockfile pins each npm library (DOR-2394)'
+  - 'fix(marketplace): one npm library per line in the install dialog, per design (DOR-2394)'
 ---
 
 ### Changed

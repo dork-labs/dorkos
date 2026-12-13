@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, it, expect, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PermissionPreview } from '@dorkos/shared/marketplace-schemas';
 
@@ -42,6 +42,14 @@ async function openEffects(): Promise<void> {
   await userEvent.click(trigger);
 }
 
+/** The npm row's libraries, one line each, in order. */
+function libraryLines(): string[] {
+  const list = screen.getByRole('list', { name: 'npm libraries this install downloads' });
+  return within(list)
+    .getAllByRole('listitem')
+    .map((item) => item.textContent ?? '');
+}
+
 describe('PermissionPreviewSection, the npm libraries an install downloads', () => {
   afterEach(cleanup);
 
@@ -62,7 +70,7 @@ describe('PermissionPreviewSection, the npm libraries an install downloads', () 
     expect(
       screen.getByText(/download 2 npm libraries and their dependencies/i)
     ).toBeInTheDocument();
-    expect(screen.getByText(/zod@\^4\.3\.6, cronstrue@~2\.0\.0/)).toBeInTheDocument();
+    expect(libraryLines()).toEqual(['zod@^4.3.6', 'cronstrue@~2.0.0']);
   });
 
   it('says "library", singular, when there is exactly one', async () => {
@@ -107,12 +115,12 @@ describe('PermissionPreviewSection, the npm libraries an install downloads', () 
     );
     await openEffects();
 
-    expect(
-      screen.getByText(
-        'zod@^4.3.6 (pinned to 4.3.7 by the package), ' +
-          'fsevents@^2.3.3 (optional, not pinned: npm picks one in that range at install), ' +
-          'cronstrue@~2.0.0'
-      )
-    ).toBeInTheDocument();
+    // One library per line, so the commas inside the brackets never blur
+    // where one library ends and the next begins (design review).
+    expect(libraryLines()).toEqual([
+      'zod@^4.3.6 (pinned to 4.3.7 by the package)',
+      'fsevents@^2.3.3 (optional, not pinned: npm picks one in that range at install)',
+      'cronstrue@~2.0.0',
+    ]);
   });
 });
