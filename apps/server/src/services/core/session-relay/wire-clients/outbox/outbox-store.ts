@@ -22,11 +22,15 @@ import { asc, computerOutbox, eq, sql, type Db } from '@dorkos/db';
 import { COMPUTER_STATUS_MAX_OWED } from '@dorkos/shared/wire/status';
 import { monotonicFactory } from 'ulidx';
 
-/** Most entries before the outbox is full. */
+/**
+ * Most entries before the outbox is full.
+ *
+ * @internal Exported for testing.
+ */
 export const OUTBOX_MAX_ENTRIES = 10_000;
 
 /** Most bytes of entries' bodies before the outbox is full. */
-export const OUTBOX_MAX_BYTES = 64 * 1024 * 1024;
+const OUTBOX_MAX_BYTES = 64 * 1024 * 1024;
 
 /** One fact or record waiting for its home's answer. */
 export interface OutboxEntry {

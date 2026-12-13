@@ -27,10 +27,10 @@ import { logger } from '../../../../../lib/logger.js';
 import type { ComputerOutbox, OutboxEntry } from './outbox-store.js';
 
 /** How long to wait before trying an entry the home did not answer, while still connected. */
-export const OUTBOX_RETRY_MS = 5_000;
+const OUTBOX_RETRY_MS = 5_000;
 
 /** Most lanes with an entry on its way at once: the computer's own call cap. */
-export const OUTBOX_MAX_LANES_IN_FLIGHT = 16;
+const OUTBOX_MAX_LANES_IN_FLIGHT = 16;
 
 /** One report call to the home, and how it came out. Never rejects. */
 export type OutboxCall = (
