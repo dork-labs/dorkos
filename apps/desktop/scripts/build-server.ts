@@ -14,6 +14,10 @@ import { isBuiltin } from 'module';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { parse as parseYaml } from 'yaml';
+import {
+  assertNoGetHashesUnder,
+  undiciSriNoGetHashesPlugin,
+} from '../../../packages/cli/scripts/bundle-guards/undici-sri-plugin';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../../..');
@@ -888,6 +892,8 @@ function assertPlatformBinariesWired(): void {
 const serverPlugins = (): Plugin[] => [
   dorkosSourcePlugin(),
   requireExternalNativesPlugin(NATIVE_REQUIRE_EXTERNALS),
+  // Keeps crypto.getHashes() off the server's import path (startup freeze, item 66).
+  undiciSriNoGetHashesPlugin(),
 ];
 
 async function bundleServerEntry(ownerReceipt?: string) {
@@ -906,6 +912,8 @@ async function bundleServerEntry(ownerReceipt?: string) {
     plugins: serverPlugins(),
   });
   await gateServerBundle(worker.outfile, worker.result);
+  // Here too, for the Windows owner-receipt build that returns after this.
+  await assertNoGetHashesUnder([path.join(OUT, 'server')]);
 }
 
 /**
@@ -1011,6 +1019,10 @@ async function buildServer() {
     );
   }
   console.log(`  ✓ Copied ${stagedExtensions.length} core extensions to ${coreExtensionsDest}`);
+
+  // No server bundle may call crypto.getHashes(): at import it can hang startup
+  // forever (startup freeze, item 66; see packages/cli/scripts/bundle-guards/undici-sri-plugin.ts).
+  await assertNoGetHashesUnder([path.join(OUT, 'server')]);
 
   console.log('[2/2] Server bundle complete.');
 }
