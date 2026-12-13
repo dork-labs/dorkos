@@ -9,6 +9,7 @@
  */
 import {
   describeHookEvent,
+  describeNpmLibraryInline,
   describeProgramLine,
   PLUGIN_PROGRAMS_SCOPE_NOTE,
   revealHiddenCharacters,
@@ -347,9 +348,8 @@ function formatEffects(
       // Every declared library is named, not just the first few: this is the
       // row that tells a person what code is about to be fetched onto their
       // machine, and a truncated list would hide the one that matters.
-      description: preview.npmDependencies
-        .map((dep) => `${dep.name}@${dep.range}${dep.optional ? ' (optional)' : ''}`)
-        .join(', '),
+      // Each says whether the package's lockfile pins it (DOR-2394).
+      description: preview.npmDependencies.map(describeNpmLibraryInline).join(', '),
     });
   }
 
