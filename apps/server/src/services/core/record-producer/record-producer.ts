@@ -33,7 +33,11 @@ let slot: RecordSinkSlot | undefined;
 /** The turn code that reports records, by name, with the kinds each reports, declared as each module loads. */
 const recordProducers = new Map<string, Set<ComputerRecordKind>>();
 
-/** A record was reported with no sink that takes records: never dropped silently. */
+/**
+ * A record was reported with no sink that takes records: never dropped silently.
+ *
+ * @internal Exported for testing.
+ */
 export class RecordSinkMissingError extends Error {
   /**
    * Name the producer and the kind.
@@ -92,6 +96,9 @@ export function recordProducer(
  * The actor of a record this computer's own DorkOS code reports, where no
  * runtime and no agent acted (a relay pin's upkeep, a profile's Forget). With
  * no run and no chat it is attributed to the computer, never to an agent.
+ *
+ * @public Staged for W14 (DOR-5292, specs/space-computer-contract): kept for the record
+ *   receiver over the wire. Remove the tag when W14 uses it.
  */
 export const THIS_COMPUTER: ComputerRecordActor = Object.freeze({
   kind: 'runtime',

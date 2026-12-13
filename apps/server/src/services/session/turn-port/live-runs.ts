@@ -101,6 +101,7 @@ export function holdLiveRun(sessionId: string, runId: string): () => void {
  * The run a chat's turn is running now in this process, or none.
  *
  * @param sessionId - The chat, by any id it answers to.
+ * @internal Exported for testing.
  */
 export function liveRunOf(sessionId: string): string | undefined {
   const entry = live.get(queueKeyOf(sessionId));
