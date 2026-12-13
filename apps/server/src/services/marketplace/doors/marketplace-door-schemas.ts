@@ -177,7 +177,7 @@ export const AggregatedPackageSchema = z.object({
 });
 
 /** A package's manifest, the fields the API shows. Mirrors `MarketplacePackageManifest`. */
-export const MarketplacePackageManifestSchema = z.object({
+const MarketplacePackageManifestSchema = z.object({
   schemaVersion: z.number(),
   name: z.string(),
   version: z.string(),
@@ -186,7 +186,7 @@ export const MarketplacePackageManifestSchema = z.object({
 });
 
 /** What an install did. Mirrors `InstallResult`. */
-export const InstallResultSchema = z.object({
+const InstallResultSchema = z.object({
   ok: z.boolean(),
   packageName: z.string(),
   version: z.string(),
@@ -198,7 +198,7 @@ export const InstallResultSchema = z.object({
 });
 
 /** One package's advisory update check. Mirrors `UpdateCheckResult`. */
-export const UpdateCheckResultSchema = z.object({
+const UpdateCheckResultSchema = z.object({
   packageName: z.string(),
   installedVersion: z.string(),
   latestVersion: z.string(),
