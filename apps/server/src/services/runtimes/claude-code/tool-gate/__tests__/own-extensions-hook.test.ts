@@ -11,6 +11,7 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtime-constants.js';
 import { recordTurnLevels } from '../../../../core/turn-power/turn-levels.js';
 import { resetLiveOutsiderTurns } from '../../../../core/turn-power/live-outsider-turns.js';
+import { noteRoomTurnWords } from '../../../../core/turn-power/outside-words.js';
 import { createOwnExtensionsHook, ownExtensionsMatcher } from '../own-extensions-hook.js';
 
 const signal = { signal: new AbortController().signal };
@@ -68,6 +69,36 @@ describe('own mini apps folder refusal', () => {
     resetLiveOutsiderTurns();
     vi.unstubAllEnvs();
     await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it('refuses a turn that only carries the outside-words note, as the dev-link rule does (DOR-5023)', async () => {
+    noteRoomTurnWords('own-ext-note', true);
+    const recorded: Array<[string, string | undefined]> = [];
+    const hook = createOwnExtensionsHook(
+      {},
+      { sessionId: 'own-ext-note', cwd: home, agentHome: home },
+      (call) => recorded.push([call.toolName, call.heldBy])
+    );
+    expect(reasonOf(await answer(hook, 'Write', path.join(app, 'server.ts')))).toContain(
+      'read-only in this turn'
+    );
+    // The refusal is in the audit record, so Activity shows what was stopped.
+    expect(recorded).toEqual([['Write', 'note']]);
+  });
+
+  it('reads a path written from `~` or `$HOME` the way the CLI opens it (DOR-5023)', async () => {
+    vi.stubEnv('HOME', root);
+    const hook = createOwnExtensionsHook(CEILING as never, {
+      sessionId: 'own-ext-tilde',
+      cwd: path.join(root, 'elsewhere'),
+      agentHome: home,
+    });
+    for (const written of ['~', '$HOME', '${HOME}']) {
+      expect(
+        reasonOf(await answer(hook, 'Edit', `${written}/ana/.dork/extensions/desk/server.ts`)),
+        written
+      ).toContain('read-only in this turn');
+    }
   });
 
   it('refuses a ceilinged turn’s write there, naming the rule and the personal-marketplace route', async () => {

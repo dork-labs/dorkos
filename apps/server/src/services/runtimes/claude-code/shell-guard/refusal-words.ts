@@ -12,7 +12,7 @@ import type { ShellWriteVerdict } from './verdict.js';
 import type { UnclearWhy } from './word-exactness.js';
 
 /** What a refused write is about, when its words should say more than the reason does. */
-type RefusalAbout = 'database';
+type RefusalAbout = NonNullable<ShellCheckAnswer['about']>;
 
 /** A refused write's reason in full: the verdict, why it is unclear, and what it is about. */
 export interface RefusalDetail {
@@ -111,6 +111,9 @@ export async function checkShellCall(
   reads: boolean
 ): Promise<ShellCheckAnswer> {
   const answer = await checkShellCommand(command, roots, reads);
-  const { write, why, about } = refusalDetail(command, roots, answer.write);
+  const detail = refusalDetail(command, roots, answer.write);
+  const { write, why } = detail;
+  // A held-only folder (DOR-5023) says more than the database does: it is why the write was refused.
+  const about = answer.about ?? detail.about;
   return { ...answer, write, ...(why ? { why } : {}), ...(about ? { about } : {}) };
 }
