@@ -240,9 +240,23 @@ describe('the mini app builder tools beside one another (D4)', () => {
       expect((await create(inSession('ses-marked'))).approveIfTrusted).toBe(false);
     });
 
-    it('parks a turn whose only sign is the outside-words note, at Full', async () => {
+    it('keeps a turn whose only sign is the outside-words note out of its own folder (DOR-5023)', async () => {
+      // Held the way the folder's file and shell rules hold it: nothing is made there to park.
       noteRoomTurnWords('ses-words', true);
-      expect((await create(inSession('ses-words'))).approveIfTrusted).toBe(false);
+      manager.createExtension.mockClear();
+      const result = await invokeCapabilityAsMcpResult(
+        registry,
+        'extensions.create_extension',
+        { name: 'card' },
+        inSession('ses-words') as Record<string, unknown>
+      );
+      expect(manager.createExtension).not.toHaveBeenCalled();
+      expect(
+        JSON.parse((result as { content: Array<{ text: string }> }).content[0]!.text)
+      ).toMatchObject({
+        status: 'not_created',
+        reason: 'own_folder_read_only',
+      });
     });
 
     it('reads a verified agent with no session wide, and approves a clean one', async () => {

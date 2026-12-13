@@ -17,7 +17,9 @@
  * as registered, through its home's real path, and its own real path), with
  * the `//` absolute anchoring `directory-grants.ts` documents, so a symlinked
  * home cannot slip past the rule. A deny rule holds at every permission
- * level, Bypass included. Bash is not covered, as for every file rule.
+ * level, Bypass included. A deny rule binds no shell: a held turn's shell writes here that the
+ * shell guard can read from the command are refused there instead (`dev-link-deny.ts`,
+ * `heldShellFolders`, DOR-5023), within the guard's stated limits (`shell-path-guard.ts`).
  *
  * A folder whose path no rule can name exactly is skipped with a warning,
  * never fails the launch: it is another agent's folder, and one odd name must
@@ -35,16 +37,19 @@ import { logger } from '../../../../lib/logger.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { configManager } from '../../../core/config-manager.js';
 import { heldToACeiling } from '../turn-permission.js';
-import { marksOf } from '../../../core/turn-power/turn-levels.js';
-import { marksHold } from '../../../core/turn-power/turn-marks.js';
+import { turnReadOutsideWords } from '../../../core/turn-power/outsider-turn.js';
 import {
   addLaunchDenyRules,
   realpathOrUndefined,
   writeDenyRules,
 } from '../messaging/directory-grants.js';
 
-/** Every spelling of one home's `.dork/extensions` folder, the canonical one first. */
-function extensionFolderNames(home: string): string[] {
+/**
+ * Every spelling of one home's `.dork/extensions` folder, the canonical one first.
+ *
+ * @param home - An agent's home.
+ */
+export function extensionFolderNames(home: string): string[] {
   const resolved = path.resolve(home);
   const folder = path.join(resolved, '.dork', 'extensions');
   const names = new Set<string>();
@@ -179,8 +184,8 @@ export function otherAgentsExtensionsDenyRules(
 
 /**
  * The home whose own extensions this launch may write: the turn's agent's,
- * unless the turn runs under a ceiling or carries a mark that holds (a network
- * sign-in's, `marksHold`). Then its own mini apps are denied like every other
+ * unless the turn runs under a ceiling or read words from outside the team (its
+ * outsider mark or the outside-words note, `turnReadOutsideWords`). Then its own mini apps are denied like every other
  * agent's: path trust runs those files without a click, so an edit there is a
  * raise, which a mark still holds back (Security S1 on #3280). It lowers
  * nothing else.
@@ -200,14 +205,16 @@ export function ownExtensionsWritable(
 }
 
 /**
- * Whether a mark that holds keeps this agent out of its own mini apps this turn: the mark half
- * of {@link ownExtensionsWritable}, for callers that know the ceiling some other way.
+ * Whether words from outside the team keep this agent out of its own mini apps this turn: the
+ * half of {@link ownExtensionsWritable} past the ceiling, for callers that know the ceiling some other way.
  *
  * @param sessionId - The calling session.
  * @param ownHome - The agent's home.
  */
 export function ownExtensionsHeldByMark(sessionId: string | undefined, ownHome: string): boolean {
-  return marksHold(marksOf(sessionId, ownHome));
+  // The outsider mark or the outside-words note, as every held-folder rule reads it (DOR-5023,
+  // `turnHoldsFolders` in `dev-link-deny.ts`): the mark alone let a turn with only the note write here.
+  return turnReadOutsideWords(sessionId, ownHome);
 }
 
 /**
@@ -234,6 +241,15 @@ export function otherAgentHomesOf(
     source.authorHome ? [source.authorHome] : []
   );
   return [...new Set([...registered, ...authors])];
+}
+
+/**
+ * {@link otherAgentHomesOf}, with the author folders the stored approvals record, read now.
+ *
+ * @param registry - The agent registry the launch was given, if any.
+ */
+export function storedAgentHomesOf(registry: Parameters<typeof otherAgentHomesOf>[0]): string[] {
+  return otherAgentHomesOf(registry, configManager.get('extensions'));
 }
 
 /**
@@ -277,7 +293,7 @@ export function applyLaunchExtensionsDeny(
     sdkOptions,
     ownExtensionsWritable(turn.session, turn.sessionId, turn.agentHome),
     // Author folders an approval records count even when no longer registered.
-    otherAgentHomesOf(turn.registry, configManager.get('extensions')),
+    storedAgentHomesOf(turn.registry),
     resolveDorkHome()
   );
 }

@@ -18,6 +18,8 @@
  */
 import path from 'node:path';
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
+import type { FileRefusalRecorder } from '../audit-tool-hooks.js';
+import { folderHold, openHomePath } from '../folder-settings/dev-link-deny.js';
 import { editToolFilePath, isEditFamilyTool } from '@dorkos/shared/diff-tools';
 import {
   isInOwnExtensions,
@@ -35,11 +37,13 @@ type HookSession = Parameters<typeof ownExtensionsWritable>[0] & { sdkSessionId?
  *
  * @param session - The session's ceilings and its runtime id once known.
  * @param turn - The launching session's id, the folder it stands in and its agent's home.
+ * @param recordRefusal - Writes a refused call to the audit log.
  * @internal Exported for testing.
  */
 export function createOwnExtensionsHook(
   session: HookSession,
-  turn: { sessionId: string; cwd: string; agentHome: string | null | undefined }
+  turn: { sessionId: string; cwd: string; agentHome: string | null | undefined },
+  recordRefusal?: FileRefusalRecorder
 ): HookCallback {
   // A home whose folder is the global one (a home of `~`) is never denied, so never refused here.
   const home = turn.agentHome && ownExtensionsDeniable(turn.agentHome) ? turn.agentHome : undefined;
@@ -55,14 +59,31 @@ export function createOwnExtensionsHook(
     }
   };
   const heldAtLaunch = heldNow();
+  /** What holds the turn now, or held it at launch, for the audit line (DOR-5023). */
+  const holdNow = () => {
+    try {
+      return folderHold(session, session.sdkSessionId || turn.sessionId, home);
+    } catch {
+      return undefined;
+    }
+  };
+  const launchHold = holdNow();
   return async (hookInput) => {
     if (hookInput.hook_event_name !== 'PreToolUse' || !home) return {};
     if (!isEditFamilyTool(hookInput.tool_name)) return {};
     const target = editToolFilePath((hookInput.tool_input ?? {}) as Record<string, unknown>);
     if (!target) return {};
-    const file = path.resolve(turn.cwd, target);
+    // The CLI opens `~` (and `$HOME`) itself, so the hook reads the path the same way (DOR-5023).
+    const file = path.resolve(turn.cwd, openHomePath(target));
     if (!isInOwnExtensions(file, home)) return {};
     if (!heldAtLaunch && !heldNow()) return {};
+    recordRefusal?.({
+      toolName: hookInput.tool_name,
+      toolUseId: hookInput.tool_use_id,
+      input: hookInput.tool_input,
+      ...(hookInput.agent_id ? { agentId: hookInput.agent_id } : {}),
+      heldBy: holdNow() ?? launchHold,
+    });
     return {
       hookSpecificOutput: {
         hookEventName: 'PreToolUse' as const,
@@ -81,13 +102,15 @@ export function createOwnExtensionsHook(
  *
  * @param session - The session's ceilings and its runtime id once known.
  * @param turn - The launching session's id, the folder it stands in and its agent's home.
+ * @param recordRefusal - Writes a refused call to the audit log.
  */
 export function ownExtensionsMatcher(
   session: HookSession,
-  turn: { sessionId: string; cwd: string; agentHome: string | null | undefined }
+  turn: { sessionId: string; cwd: string; agentHome: string | null | undefined },
+  recordRefusal?: FileRefusalRecorder
 ): HookCallbackMatcher {
   return {
     matcher: '^(?:Edit|Write|MultiEdit|NotebookEdit)$',
-    hooks: [createOwnExtensionsHook(session, turn)],
+    hooks: [createOwnExtensionsHook(session, turn, recordRefusal)],
   };
 }

@@ -157,7 +157,7 @@
       "tables": 0
     },
     "src/services/runtimes/claude-code/folder-settings/agent-extensions-deny.ts": {
-      "space": 3,
+      "space": 2,
       "frontDoor": 0,
       "tables": 0
     },
@@ -242,7 +242,7 @@
       "tables": 0
     },
     "src/services/runtimes/claude-code/tool-gate/extension-write-note.ts": {
-      "space": 3,
+      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },
