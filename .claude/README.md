@@ -8,9 +8,8 @@ This directory contains the **Claude Code Harness** — the customization framew
 
 | Component     | Count | Location                                                                     |
 | ------------- | ----- | ---------------------------------------------------------------------------- |
-| Commands      | 5     | `.claude/commands/` (legacy, moving to skills: DOR-2146)                     |
 | Agents        | 7     | `.claude/agents/`                                                            |
-| Skills        | 91    | `.claude/skills/` (33 Claude-only dirs + 58 symlinks into `.agents/skills/`) |
+| Skills        | 96    | `.claude/skills/` (38 Claude-only dirs + 58 symlinks into `.agents/skills/`) |
 | Shared Skills | 58    | `.agents/skills/` (canonical, projected to other harnesses)                  |
 | Rules         | 15    | `.claude/rules/`                                                             |
 | Claude Hooks  | 14    | `.claude/hooks/`, wired in `.claude/settings.json`                           |
@@ -22,13 +21,9 @@ Both Skills rows are derived, not independent: the table in [Skills (Model-Invok
 
 The `/flow` workflow engine (commands + stage skills) is **not** in this repo — it lives in the external marketplace plugin (`dork-labs/marketplace`, `plugins/flow/`; ADR-0297) and its commands exist only when loaded via `--plugin-dir`.
 
-## Commands (User-Invoked, Legacy)
+## Entry Points (User-Invoked)
 
-`.claude/commands/` is the older format: Claude Code merged commands into skills, and a command reaches Claude Code only. These are moving to hyphen-named skills one namespace at a time (`/adr:create` → `/adr-create`; DOR-2146, ADR-261213-003832). **Never add a command**: write a skill ([Adding an Entry Point](#adding-an-entry-point)). A namespace leaves this table when its batch merges.
-
-| Namespace | Commands                            | Purpose             |
-| --------- | ----------------------------------- | ------------------- |
-| `system/` | ask, learn, release, review, update | Harness maintenance |
+Everything you type as `/name` is a skill, listed in [Skills](#skills-model-invoked) below. `.claude/commands/` is retired here: Claude Code merged commands into skills, and a command reaches Claude Code only. The last 53 hand-written commands moved to hyphen-named skills in DOR-2146 (`/adr:create` → `/adr-create`; ADR-261213-003832). Only installed plugins still project commands into `.claude/commands/` (`/flow:*`), and Harness Sync writes those. **Never add a command**: write a skill ([Adding an Entry Point](#adding-an-entry-point)).
 
 ## Agents (Tool-Invoked)
 
@@ -112,6 +107,11 @@ Skills load their description into every session (the retrieval index) and their
 | `stewarding-ci-pipeline`         | CI change protocol: hypothesis + ledger, census, SLOs, ratchets, fence                                               |
 | `styling-with-tailwind-shadcn`   | Tailwind v4 + shadcn/Radix implementation patterns                                                                   |
 | `syncing-agent-skills`           | Cross-harness skill sync (`dorkos harness sync` first)                                                               |
+| `system-ask`                     | How do I… — answers from the harness docs, or the `claude-code-guide` agent (Claude-only)                            |
+| `system-learn`                   | Experiment, then codify what worked into the harness (Claude-only)                                                   |
+| `system-release`                 | Cut a release: pre-flight checks, changelog, tag, publish, harness upkeep (Claude-only)                              |
+| `system-review`                  | Audit the harness for bloat, staleness, consistency and current-model fit (Claude-only)                              |
+| `system-update`                  | Add or change a harness process (Claude-only)                                                                        |
 | `test-all`                       | The whole verification ladder in one report; asks before anything that spends money                                  |
 | `test-driven-development`        | TDD iron law + repo test commands                                                                                    |
 | `ui-audit-execute`               | Work the UI-audit items that are ready, one batch per PR                                                             |
@@ -129,7 +129,7 @@ Skills load their description into every session (the retrieval index) and their
 | `worktree-remove`                | Remove one worktree safely                                                                                           |
 | `writing-adrs`                   | ADR quality, significance rubric, lifecycle                                                                          |
 | `writing-app-copy`               | In-app copy standard: voice, the 15-word cap per block, buttons, errors, approvals (apps/client)                     |
-| `writing-blog-posts`             | Non-release blog posts (release posts belong to `/system:release` 6.7)                                               |
+| `writing-blog-posts`             | Non-release blog posts (release posts belong to `/system-release` 6.7)                                               |
 | `writing-changelogs`             | Human-friendly changelog entries                                                                                     |
 | `writing-developer-guides`       | Guide structure for AI consumption (contributing/)                                                                   |
 | `writing-for-humans`             | Plain-language standard for all user-facing prose (9th-grade readability)                                            |
@@ -199,7 +199,7 @@ Git hooks: lefthook (`lefthook.yml`) runs prettier and affected-only lint at pre
 
 ## ADR Pipeline
 
-There is no `draft` status. `/adr-from-spec` scores each candidate against the 4-criteria significance rubric at extraction: score ≥2 → written as `proposed` (or `accepted` if the spec already shipped); score ≤1 → never written (listed in the summary for auditability). `/adr-review` moves proposed ADRs to accepted/deprecated/superseded/archived once implemented; `/system:release` runs it as part of release maintenance; the session-start digest surfaces backlog ≥10. `node .claude/scripts/adr-drift-check.mjs` validates manifest ↔ files.
+There is no `draft` status. `/adr-from-spec` scores each candidate against the 4-criteria significance rubric at extraction: score ≥2 → written as `proposed` (or `accepted` if the spec already shipped); score ≤1 → never written (listed in the summary for auditability). `/adr-review` moves proposed ADRs to accepted/deprecated/superseded/archived once implemented; `/system-release` runs it as part of release maintenance; the session-start digest surfaces backlog ≥10. `node .claude/scripts/adr-drift-check.mjs` validates manifest ↔ files.
 
 ## Component Selection
 
@@ -222,7 +222,7 @@ Naming: entry-point skills `area-verb` (`adr-create`, `ci-status`; ADR-261213-00
 
 **Browsing third-party sites signed in** (as the operator, never with a password): the agent browser, `dorkos browser login|status|forget` + Playwright MCP `--isolated --storage-state`. How-to and the parallel-session trap: `contributing/browser-verification.md` § The agent browser. DorkOS agents get the same guidance from the seeded `using-the-agent-browser` operating skill.
 
-**Harness maintenance**: `/system:ask` (how do I…), `/system:learn` (experiment, then codify), `/system:update` (add/change a process), `/system:review` (audit for bloat, staleness, consistency and current-model fit), `/system:release` (release + harness-maintenance phase).
+**Harness maintenance**: `/system-ask` (how do I…), `/system-learn` (experiment, then codify), `/system-update` (add/change a process), `/system-review` (audit for bloat, staleness, consistency and current-model fit), `/system-release` (release + harness-maintenance phase).
 
 **Parallel execution**: fan out independent work as multiple Agent calls in one message; `run_in_background: true` for long tasks (completion notifies automatically). Patterns, decision framework and the landing playbook: the `orchestrating-parallel-work` skill.
 
@@ -234,7 +234,7 @@ Anything a person or agent invokes by name (`/name`) is a skill, never a file in
 
 1. Name it `area-verb` (`adr-create`, `ci-status`), never with a colon: a colon is reserved for plugin skills such as `/flow:*`.
 2. Frontmatter: `name`, `description`, and where they apply `argument-hint`, `allowed-tools` and `arguments`. `$ARGUMENTS`, `$ARGUMENTS[N]` and `$N` work in the body exactly as they did in a command.
-3. Add `disable-model-invocation: true` only when a person alone should start it. Leave it off when a hook, schedule, script, brief or another skill tells an agent to run it — `adr-review` is run by agents, and so is `/system:release` (moving last).
+3. Add `disable-model-invocation: true` only when a person alone should start it. Leave it off when a hook, schedule, script, brief or another skill tells an agent to run it — `adr-review` is run by agents, and so is `/system-release`.
 4. Shared unless it depends on Claude Code itself (`` !`cmd` `` injection, Claude-only tools or settings); then a Claude-only directory plus a `claudeOnlySkills` entry in `.agents/harness.manifest.json`.
 5. When it replaces a command, delete the command and rewrite every caller in the same commit: `git grep` the old `/ns:name` and `.claude/commands/ns/` path, and search agent homes, scheduled task prompts and lane briefs too, which live outside git.
 
@@ -291,7 +291,7 @@ Anything a person or agent invokes by name (`/name`) is a skill, never a file in
 
 ### Review Cycle
 
-Run `/system:review` periodically (and after multi-component changes): it checks size budgets (including the 32 KiB Codex cap on `AGENTS.md`), what an agent could discover itself, rules that belong in hooks, inventory counts, broken or phantom references, skill-spec conformance, ADR drift, and staleness against the code. Evidence: `research/20261123_harness-instruction-files-best-practices.md`.
+Run `/system-review` periodically (and after multi-component changes): it checks size budgets (including the 32 KiB Codex cap on `AGENTS.md`), what an agent could discover itself, rules that belong in hooks, inventory counts, broken or phantom references, skill-spec conformance, ADR drift, and staleness against the code. Evidence: `research/20261123_harness-instruction-files-best-practices.md`.
 
 ## Troubleshooting
 

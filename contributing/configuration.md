@@ -733,15 +733,15 @@ A new top-level section with a default, a new member that is optional with no de
 
 **On every daily release: the version reaches the newest key.** conf runs a key only once the app's version is at or above it, so `scripts/release/release-commit.ts` plans the release as the higher of the fragments' bump and the newest key above the last release, and names the key in the plan and the release PR when it raised the version. It refuses a newest key that is neither the next patch nor the next minor (almost surely a typo), and a `--version` below the newest key; a `--version` at or above it may name any version. It reads the table as text and runs nothing from the release point.
 
-### Interaction with `/system:release`
+### Interaction with `/system-release`
 
-The `/system:release` command includes a **config schema migration drift** check in Phase 2. When it detects that `packages/shared/src/config-schema.ts`, `apps/server/src/services/core/config-manager.ts` or `apps/server/src/services/core/config-migrations/` changed since the last tag without a matching migration entry at the target version, it offers three paths:
+The `/system-release` command includes a **config schema migration drift** check in Phase 2. When it detects that `packages/shared/src/config-schema.ts`, `apps/server/src/services/core/config-manager.ts` or `apps/server/src/services/core/config-migrations/` changed since the last tag without a matching migration entry at the target version, it offers three paths:
 
 - **Scaffold the migration inline** — the command drafts a migration, presents it for your review, then edits `config-migrations/index.ts` to append the entry (and `config-migrations/v0-90-onward.ts` for any helper it calls) and bump `projectVersion`. The modified file is staged into the release commit automatically.
-- **Pause so you can write it manually** — exits the release cleanly; you edit `config-migrations/`, commit, then re-run `/system:release`.
+- **Pause so you can write it manually** — exits the release cleanly; you edit `config-migrations/`, commit, then re-run `/system-release`.
 - **Mark as "no migration needed"** — for type-only changes, TSDoc updates, or added-field-with-default cases where conf's defaults-merge handles it automatically. You take responsibility; the release continues.
 
-See `.claude/commands/system/release.md` Phase 2 for the full flow.
+See `.claude/skills/system-release/SKILL.md` Phase 2 for the full flow.
 
 ### Anti-patterns
 
@@ -763,7 +763,7 @@ The one subscriber today is `applyAndWatchConfiguredDefaultRuntime` (`services/c
 
 ### Future work
 
-`~/.dork/marketplaces.json` is currently owned by a hand-rolled `MarketplaceSourceManager` (in `apps/server/src/services/marketplace/sources/marketplace-source-manager.ts`) rather than `conf`. A pending refactor will unify it onto the same pattern. When it lands, the `adding-config-fields` skill and the `/system:release` drift check both extend to cover it — no parallel system.
+`~/.dork/marketplaces.json` is currently owned by a hand-rolled `MarketplaceSourceManager` (in `apps/server/src/services/marketplace/sources/marketplace-source-manager.ts`) rather than `conf`. A pending refactor will unify it onto the same pattern. When it lands, the `adding-config-fields` skill and the `/system-release` drift check both extend to cover it — no parallel system.
 
 ### server.port
 
@@ -2034,7 +2034,7 @@ Publish the CLI to npm:
 pnpm publish:cli
 ```
 
-It refuses unless the ship gate (`scripts/release-gate.sh`) answers `SHIP` for the release tag's exact commit: on main, its full runs green, and its required checks green in the merge queue. Then it builds the CLI bundle and publishes it. The full procedure, tag first, is `/system:release` 6.9 and 6.10.
+It refuses unless the ship gate (`scripts/release-gate.sh`) answers `SHIP` for the release tag's exact commit: on main, its full runs green, and its required checks green in the merge queue. Then it builds the CLI bundle and publishes it. The full procedure, tag first, is `/system-release` 6.9 and 6.10.
 
 ### Shared browser experiment
 

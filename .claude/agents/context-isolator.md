@@ -110,7 +110,7 @@ breaking changes, so MINOR is the correct bump.
 
 ## Example Invocations
 
-### Example 1: Release analyzer (used by `/system:release` Phase 3)
+### Example 1: Release analyzer (used by `/system-release` Phase 3)
 
 ```
 Task tool:
@@ -146,7 +146,7 @@ Task tool:
     [1-2 sentence explanation]
 ```
 
-### Example 2: Schema-diff classifier (used by `/system:release` Phase 2 Check 6)
+### Example 2: Schema-diff classifier (used by `/system-release` Phase 2 Check 6)
 
 ```
 Task tool:
@@ -177,7 +177,7 @@ Task tool:
     NOTES:
     [any concerns or ambiguities]
 
-    Note: for DorkOS, Check 6 in /system:release currently runs this
+    Note: for DorkOS, Check 6 in /system-release currently runs this
     analysis INLINE in main context rather than via this agent, to
     preserve project-specific judgment. This example is for future
     reference if the pattern is ever refactored to use the subagent.
@@ -214,9 +214,9 @@ Task tool:
     - [any duplicate names found]
 ```
 
-## Using the Agent with `/system:release`
+## Using the Agent with `/system-release`
 
-This agent is referenced by `.claude/commands/system/release.md` Phase 3 (Release Analyzer) for auto-detect bump mode. Without this agent definition, `/system:release` without an explicit bump type would fall through or error on the unknown `subagent_type`. With this definition in place, Phase 3's Release Analyzer works as designed.
+This agent is referenced by `.claude/skills/system-release/SKILL.md` Phase 3 (Release Analyzer) for auto-detect bump mode. Without this agent definition, `/system-release` without an explicit bump type would fall through or error on the unknown `subagent_type`. With this definition in place, Phase 3's Release Analyzer works as designed.
 
 The command's Phase 2 Check 6 (config schema migration drift) intentionally does NOT use this agent — config drift analysis benefits from main-context project knowledge and the diff is small enough that isolation isn't worth it. See the comments at the top of Check 6 in `release.md` for the rationale.
 

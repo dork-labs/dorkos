@@ -361,7 +361,7 @@ For significant commits, extract:
 
 - **/flow:execute** — Calls this skill's logic at completion (requires the flow plugin, `dork-labs/marketplace`, loaded via `--plugin-dir`)
 - **/spec-doc-update** — More comprehensive, spec-focused review
-- **/system:review** — Includes guides in overall harness review
+- **/system-review** — Includes guides in overall harness review
 
 ## Edge Cases
 

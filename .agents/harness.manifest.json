@@ -166,6 +166,31 @@
       "name": "app-runtime-upgrade",
       "path": ".claude/skills/app-runtime-upgrade",
       "reason": "Was /app:runtime-upgrade (DOR-2146). Its steps call context7 by its Claude Code MCP names."
+    },
+    {
+      "name": "system-ask",
+      "path": ".claude/skills/system-ask",
+      "reason": "Was /system:ask (DOR-2146). It answers by dispatching Claude Code's claude-code-guide agent and other skills through the Skill tool."
+    },
+    {
+      "name": "system-learn",
+      "path": ".claude/skills/system-learn",
+      "reason": "Was /system:learn (DOR-2146). It experiments and codifies into the Claude Code harness, calling other skills through the Skill tool."
+    },
+    {
+      "name": "system-release",
+      "path": ".claude/skills/system-release",
+      "reason": "Was /system:release (DOR-2146). It reads release state through Claude Code's !`cmd` injection and dispatches subagents for the release analysis."
+    },
+    {
+      "name": "system-review",
+      "path": ".claude/skills/system-review",
+      "reason": "Was /system:review (DOR-2146). It audits the Claude Code harness itself (.claude/), with the claude-code-guide agent and the Agent tool."
+    },
+    {
+      "name": "system-update",
+      "path": ".claude/skills/system-update",
+      "reason": "Was /system:update (DOR-2146). It changes the Claude Code harness itself (.claude/), with the claude-code-guide agent and the Skill tool."
     }
   ],
   "hookPolicies": [

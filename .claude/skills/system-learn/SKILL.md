@@ -1,10 +1,11 @@
 ---
+name: system-learn
 description: Learn new capabilities through experimentation, then codify into the system
-argument-hint: [topic to learn or behavior to codify]
-allowed-tools: Read, Write, Edit, Grep, Glob, Bash, WebSearch, WebFetch, AskUserQuestion, TodoWrite, SlashCommand, Agent
+argument-hint: '[topic to learn or behavior to codify]'
+allowed-tools: Read, Write, Edit, Grep, Glob, Bash, WebSearch, WebFetch, AskUserQuestion, TodoWrite, Skill, Agent
 ---
 
-# System Learn Command
+# System Learn
 
 Learn new capabilities through trial and error experimentation, then codify successful behaviors into the system. This command acts as a collaborative learning partner.
 
@@ -55,8 +56,8 @@ Execute these phases sequentially. This is an **interactive, collaborative** pro
   # Check existing skills
   Search .claude/skills/ for related patterns
 
-  # Check legacy commands (being moved to skills)
-  Search .claude/commands/ and .agents/skills/ for related functionality
+  # Check shared skills
+  Search .agents/skills/ for related functionality
 
   # Check hooks (configured in settings.json)
   Read .claude/settings.json for hook configurations
@@ -147,7 +148,7 @@ Skip this phase for retrospective mode.
   | Needs context isolation for complex tasks              | **Agent**                                                          |
   | Is core system knowledge                               | **AGENTS.md update**                                               |
 
-  **Default to Skill** unless there's a clear reason for another type. Never create a command in `.claude/commands/` (legacy; ADR-261213-003832).
+  **Default to Skill** unless there's a clear reason for another type. Never create a command in `.claude/commands/` (retired; ADR-261213-003832).
   Only ask the user if it's genuinely unclear which type is best.
 
 - [ ] **4.2** Check for conflicts with existing behaviors:
@@ -173,7 +174,7 @@ Skip this phase for retrospective mode.
 
 ### Phase 5: Execute Codification
 
-- [ ] **5.1** Generate detailed instructions for `/system:update`:
+- [ ] **5.1** Generate detailed instructions for `/system-update`:
 
   Include in the instructions:
   - What was learned (the successful approach)
@@ -182,13 +183,13 @@ Skip this phase for retrospective mode.
   - Any enhancements to existing behaviors
   - Success criteria for testing
 
-- [ ] **5.2** Invoke `/system:update` with the instructions:
+- [ ] **5.2** Invoke `/system-update` with the instructions:
 
   ```
-  /system:update [detailed instructions based on learnings]
+  /system-update [detailed instructions based on learnings]
   ```
 
-- [ ] **5.3** Let `/system:update` handle:
+- [ ] **5.3** Let `/system-update` handle:
   - File creation/modification
   - Documentation updates
   - Validation and review
@@ -242,7 +243,7 @@ Skip this phase for retrospective mode.
 ### Proactive Learning
 
 ```
-User: /system:learn learn how to interact with contacts using applescript
+User: /system-learn learn how to interact with contacts using applescript
 
 Claude: I'll help you learn how to interact with macOS Contacts using AppleScript.
 
@@ -267,13 +268,13 @@ Ready to start experimenting?
 [Iterates until success]
 
 **Codification**: This worked well. I'll codify this as a skill...
-[Invokes /system:update]
+[Invokes /system-update]
 ```
 
 ### Retrospective Codification
 
 ```
-User: /system:learn we just successfully created calendar events with travel time - codify this
+User: /system-learn we just successfully created calendar events with travel time - codify this
 
 Claude: I see we successfully created calendar events with automatic travel time. Let me codify this behavior.
 
@@ -295,7 +296,7 @@ Checking for related behaviors...
 
 This is a minor enhancement to existing behavior. I'll update the calendar-management skill.
 
-[Invokes /system:update with enhancement instructions]
+[Invokes /system-update with enhancement instructions]
 ```
 
 ## Edge Cases

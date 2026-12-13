@@ -1,7 +1,8 @@
 ---
+name: system-update
 description: Add, update, or improve processes based on user input
-argument-hint: [description of what to add/change]
-allowed-tools: Read, Write, Edit, Grep, Glob, Bash, AskUserQuestion, TodoWrite, SlashCommand, Agent
+argument-hint: '[description of what to add/change]'
+allowed-tools: Read, Write, Edit, Grep, Glob, Bash, AskUserQuestion, TodoWrite, Skill, Agent
 ---
 
 # System Update
@@ -20,16 +21,16 @@ The component types, their locations, when to use each (skill vs agent vs rule v
 | Hook            | `.claude/settings.json`          | Lifecycle-event-triggered                        |
 | Developer guide | `contributing/[name].md`         | Reference docs (use `writing-developer-guides`)  |
 
-Never create a command in `.claude/commands/`: that format is legacy and being moved to skills (ADR-261213-003832). Something a person types is a skill named `area-verb`, with `disable-model-invocation: true` only when no agent should run it (README → "Adding an Entry Point"). Skills that must work in Claude Code, Codex and OpenCode live canonically in `.agents/skills/` — see the `syncing-agent-skills` skill before creating or renaming one.
+Never create a command in `.claude/commands/`: that format is retired here (ADR-261213-003832); only installed plugins project commands into it. Something a person types is a skill named `area-verb`, with `disable-model-invocation: true` only when no agent should run it (README → "Adding an Entry Point"). Skills that must work in Claude Code, Codex and OpenCode live canonically in `.agents/skills/` — see the `syncing-agent-skills` skill before creating or renaming one.
 
 ## Workflow
 
 ### 1. Research
 
-- Read `.claude/README.md` (inventory, conventions) and the components related to the request — grep `.claude/skills`, `.agents/skills`, `.claude/commands` (legacy), `.claude/agents`, `.claude/rules` for overlapping functionality.
+- Read `.claude/README.md` (inventory, conventions) and the components related to the request — grep `.claude/skills`, `.agents/skills`, `.claude/agents`, `.claude/rules` for overlapping functionality.
 - Identify what the change interacts with: existing processes that reference it, hooks that validate it, README tables that list it.
 - If the request involves Claude Code architecture decisions (new hook events, skill mechanics, recent features), dispatch the `claude-code-guide` agent to check current official guidance first.
-- If the request is ambiguous, ask before planning. If the user actually wants to _discover_ an approach through experimentation, redirect to `/system:learn` — it runs the experimentation loop and calls back into this command to codify.
+- If the request is ambiguous, ask before planning. If the user actually wants to _discover_ an approach through experimentation, redirect to `/system-learn` — it runs the experimentation loop and calls back into this skill to codify.
 
 ### 2. Plan and batch-confirm
 
@@ -46,7 +47,7 @@ Then update the documentation surfaces:
 
 ### 4. Verify and report
 
-Read back what was written, confirm no broken cross-references, and report what was created/modified with a usage example. If the change touched 3+ components, suggest running `/system:review` to validate consistency.
+Read back what was written, confirm no broken cross-references, and report what was created/modified with a usage example. If the change touched 3+ components, suggest running `/system-review` to validate consistency.
 
 ## Quality bar
 

@@ -129,7 +129,7 @@ before opening the PR. Rewriting the prose is always safe: the PR check reads th
 `covers:` frontmatter, not its wording. Write one by hand if the hook skipped it or phrased it
 poorly, and give it a `covers:` line naming the commit. If you merge two fragments into one,
 move the losing fragment's `covers:` items across. **Do NOT edit `CHANGELOG.md`'s
-`[Unreleased]` section** — it no longer holds entries; only `/system:release` writes
+`[Unreleased]` section** — it no longer holds entries; only `/system-release` writes
 `CHANGELOG.md`.
 
 **Two habits stop the gate from turning red days later** (it hit five PRs in one week:

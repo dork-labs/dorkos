@@ -70,7 +70,7 @@
  *
  * See `contributing/configuration.md` → **Schema Migrations** for the full
  * process, and `.claude/skills/adding-config-fields/SKILL.md` for the
- * guided flow. The `/system:release` command's Phase 2 Check 6 detects
+ * guided flow. The `/system-release` command's Phase 2 Check 6 detects
  * schema drift and offers to scaffold missing migrations inline before the
  * release tag is cut.
  *

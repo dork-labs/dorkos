@@ -7,7 +7,7 @@ allowed-tools: Bash, Read, Write, Edit, Glob, AskUserQuestion
 
 # Changelog Backfill
 
-Find commits since the last tag (or a specified tag) that have no fragment yet in `changelog/unreleased/`, and propose one fragment per missing change. Never edits `CHANGELOG.md` — only `/system:release` compiles fragments into it (see `changelog/README.md`).
+Find commits since the last tag (or a specified tag) that have no fragment yet in `changelog/unreleased/`, and propose one fragment per missing change. Never edits `CHANGELOG.md` — only `/system-release` compiles fragments into it (see `changelog/README.md`).
 
 Backed by `.claude/scripts/changelog_backfill.py` (`--dry-run` / `--json` / `--apply`); `--apply` writes the fragment files.
 

@@ -7,7 +7,7 @@
  * nothing keeps it current by itself, and a person may type a password into it. Security's terms
  * for DOR-3876 (#dorkos, Nov 4): the sign-in window may hide Chromium's "only for automated
  * testing" bar only while this check holds the pinned build within 30 days of stable. It runs in
- * the `/system:release` pre-flight and in the daily release's `plan` job (main's copy of this file,
+ * the `/system-release` pre-flight and in the daily release's `plan` job (main's copy of this file,
  * on the release point's pin, through `--pin-file`), so a stale pin stops the release, not a
  * person's sign-in.
  *

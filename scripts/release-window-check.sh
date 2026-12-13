@@ -13,7 +13,7 @@
 # To fix:  a freeze: nothing on your PR; wait for it to lift, and it re-runs by
 #          itself. A change to VERSION: only the merge-tail app's back-merge,
 #          or a hand release RELEASE_HAND_PR names at its head, changes it on
-#          main (.claude/commands/system/release.md). The WAIT line says which.
+#          main (.claude/skills/system-release/SKILL.md). The WAIT line says which.
 # Usage:   scripts/release-window-check.sh pr <pr> | group <pr> <base> <head> | open
 #          scripts/release-window-check.sh rerun-list <runs.json> <open-heads.txt>
 # --help end

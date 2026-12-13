@@ -6,7 +6,7 @@
  * file instead. A missing or malformed `VERSION` is an error, never a quiet
  * fall back to `0.0.0`: the document would then claim a version nobody
  * shipped. A release bumps `VERSION` and regenerates the document in the same
- * PR (`.claude/commands/system/release.md`, Phase 6).
+ * PR (`.claude/skills/system-release/SKILL.md`, Phase 6).
  *
  * @module scripts/lib/openapi-version
  */
