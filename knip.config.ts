@@ -117,9 +117,6 @@ const config: KnipConfig = {
     // update it by hand). Any edit under packages/operating-skills/src/skills needs a skill-pack
     // version bump, so the operating-skills owner decides with the next pack (DOR-4629 follow-ups issue).
     'packages/operating-skills/src/skills/building-dorkos-apps.ts': ['exports'],
-    // Held by open PR #5553 (the marketplace lockfile-pin card, which edits this file): its
-    // three unused schema exports. Remove when it merges (DOR-4191).
-    'apps/server/src/services/marketplace/doors/marketplace-door-schemas.ts': ['exports'],
     // Held by open PR #5251 (saving heartbeat and mini-app chats before dispatch, which edits
     // this file): `ChatPlaceSessionResolution`. Remove when it merges (DOR-4191).
     'apps/server/src/services/session/launch/resolve-chat-place.ts': ['types'],
