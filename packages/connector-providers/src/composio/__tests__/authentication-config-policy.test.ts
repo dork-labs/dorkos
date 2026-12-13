@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { projectComposioAuthenticationConfigPolicy } from '../authentication-config-policy.js';
 import {
   matchesComposioAutomaticAuthenticationPolicy,
@@ -296,4 +296,87 @@ describe('config read with shared connection fields', () => {
   ])('refuses shared connection fields %j', (fields) => {
     expect(projectComposioAuthenticationConfigPolicy(read('vercel', fields))).toBeUndefined();
   });
+});
+
+// Composio added `managed_app_id` and `keyring_routed` to config reads in
+// December 2026. Refusing them as unknown keys stopped every sign-in start,
+// PostHog first.
+describe('config read with managed app id and keyring routing', () => {
+  const apiKey = (credentials: Record<string, unknown> = { scopes: [] }) => ({
+    id: 'ac_synthetic',
+    name: 'dorkos-default-v1-posthog-synthetic',
+    toolkit: { slug: 'posthog' },
+    auth_scheme: 'API_KEY',
+    is_composio_managed: false,
+    type: 'default',
+    is_enabled_for_tool_router: false,
+    credentials,
+    tool_access_config: {},
+    managed_app_id: null,
+    keyring_routed: false,
+  });
+  const managed = () => ({ ...canonical(), managed_app_id: 'ma_test', keyring_routed: false });
+
+  function refusal(raw: unknown) {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(projectComposioAuthenticationConfigPolicy(raw)).toBeUndefined();
+      return warn.mock.calls[0]?.[1];
+    } finally {
+      warn.mockRestore();
+    }
+  }
+
+  it('accepts the PostHog API-key config read as holding no credential', () => {
+    expect(projectComposioAuthenticationConfigPolicy(apiKey())).toEqual({
+      type: 'default',
+      scopes: [],
+      userScopes: [],
+      credentialsEmpty: true,
+      routerEnabled: false,
+    });
+  });
+
+  it("accepts a managed OAuth config read naming Composio's managed app", () => {
+    const projected = projectComposioAuthenticationConfigPolicy(managed());
+    expect(projected).toBeDefined();
+    expect(JSON.stringify(projected)).not.toMatch(/ma_test/);
+  });
+
+  it.each([
+    { kind: 'API-key', change: { keyring_routed: true } },
+    { kind: 'API-key', change: { keyring_routed: null } },
+    { kind: 'managed', change: { keyring_routed: true } },
+    { kind: 'API-key', change: { managed_app_id: 'ma_test' } },
+    { kind: 'managed', change: { managed_app_id: 42 } },
+    { kind: 'managed', change: { managed_app_id: '' } },
+    { kind: 'managed', change: { managed_app_id: 'x'.repeat(201) } },
+    // Each managed condition alone must still keep a string id out.
+    { kind: 'managed', change: { type: 'custom' }, keys: ['managed_app_id'] },
+    { kind: 'managed', change: { is_composio_managed: false }, keys: ['managed_app_id'] },
+  ])('refuses on a $kind config the shape $change', ({ kind, change, keys }) => {
+    const base = kind === 'managed' ? managed() : apiKey();
+    expect(refusal({ ...base, ...change })).toMatchObject({
+      reason: 'unsupported_policy_shape',
+      // The managed fixture's client credentials are refused alongside it.
+      keys: keys ? expect.arrayContaining(keys) : Object.keys(change),
+    });
+  });
+
+  it('still refuses any other new top-level key', () => {
+    expect(refusal({ ...apiKey(), region: 'us' })).toMatchObject({
+      reason: 'unsupported_policy_keys',
+      keys: ['region'],
+    });
+  });
+
+  it.each([{ scopes: ['read'] }, { scopes: [], api_key: 'PRIVATE_SENTINEL' }])(
+    'reads credentials %j the same with or without the new keys',
+    (credentials) => {
+      const { managed_app_id: _id, keyring_routed: _routed, ...without } = apiKey(credentials);
+      const before = projectComposioAuthenticationConfigPolicy(without);
+      expect(before?.credentialsEmpty).not.toBe(true);
+      expect(projectComposioAuthenticationConfigPolicy(apiKey(credentials))).toEqual(before);
+    }
+  );
 });
