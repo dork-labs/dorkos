@@ -150,9 +150,9 @@ Policy:
 
 Slash commands are not portable across the three tools.
 
-Claude Code has merged custom commands into skills: `.claude/commands/` is the older format, a skill of the same name wins, and a skill is invoked as `/name` too. This repo moves its own commands into hyphen-named skills (`/adr:create` → `/adr-create`; DOR-2146, ADR-261213-003832), canonical in `.agents/skills/` wherever they don't depend on Claude Code.
+Claude Code has merged custom commands into skills: `.claude/commands/` is the older format, a skill of the same name wins, and a skill is invoked as `/name` too. This repo moved its own commands into hyphen-named skills (`/adr:create` → `/adr-create`; DOR-2146, ADR-261213-003832), canonical in `.agents/skills/` wherever they don't depend on Claude Code.
 
-- **Claude Code:** `.claude/commands/` is legacy here; write entry points as skills. Commands projected from installed plugins (`/flow:*`) stay commands
+- **Claude Code:** `.claude/commands/` is retired here; write entry points as skills. Commands projected from installed plugins (`/flow:*`) stay commands
 - **Cursor:** Cursor reads `.cursor/commands/*.md`; nothing is projected there yet, and the drop line says so
 - **Codex:** Codex genuinely has no repo-local command format — its custom prompts were deprecated in favour of skills — so convert important commands into skills or `AGENTS.md` workflows
 

@@ -1,10 +1,11 @@
 ---
+name: system-release
 description: Create a new release with version bump, changelog update, git tag, npm publish, and optional GitHub Release
-argument-hint: [patch|minor|major|X.Y.Z] [--dry-run]
+argument-hint: '[patch|minor|major|X.Y.Z] [--dry-run]'
 allowed-tools: Bash, Read, Write, Edit, Glob, AskUserQuestion, Agent
 ---
 
-# System Release Command
+# System Release
 
 Create a new release: bump the version, update the changelog, run harness maintenance, create a git tag, publish to npm, and optionally create a GitHub Release. Quick pre-flight checks and all user interaction happen in the main context; the context-heavy changelog/commit analysis for auto-detect is delegated to a `context-isolator` subagent.
 
@@ -142,7 +143,7 @@ Draft a scaffolded migration based on the detected changes. Keep it idempotent (
 ```typescript
 // Proposed migration (append to CONFIG_MIGRATIONS in apps/server/src/services/core/config-migrations/index.ts)
 '[next_version]': (store) => {
-  // Auto-scaffolded during /system:release for v[next_version]
+  // Auto-scaffolded during /system-release for v[next_version]
   // Review carefully before accepting.
   if (store.has('mesh.legacyMode')) {
     store.delete('mesh.legacyMode');
@@ -175,7 +176,7 @@ options:
 3. Land `apps/server/src/services/core/config-migrations/` and `apps/server/src/services/core/__tests__/merged-migration-hashes.ts` in a **prep PR** (`chore(release): config migration for vX.Y.Z`, through `scripts/open-pr.sh` like any PR) and wait for it to merge before 6.8 cuts the release commit. The release PR may change only release files (`release-window` rule 2), so the migration cannot ride in it. A key ahead of main's `VERSION` stays dormant until the release bumps `VERSION`.
 4. Log the scaffold action for the final report: `✓ Auto-scaffolded config migration for v[next_version]`.
 
-**On "Let me write it myself":** exit cleanly, telling the user to add a migration entry keyed to `'[next_version]'` in `CONFIG_MIGRATIONS` and its pin in `__tests__/merged-migration-hashes.ts` (no need to touch `projectVersion`; see `.claude/skills/adding-config-fields/SKILL.md`), then re-run `/system:release`.
+**On "Let me write it myself":** exit cleanly, telling the user to add a migration entry keyed to `'[next_version]'` in `CONFIG_MIGRATIONS` and its pin in `__tests__/merged-migration-hashes.ts` (no need to touch `projectVersion`; see `.claude/skills/adding-config-fields/SKILL.md`), then re-run `/system-release`.
 
 **On "No migration needed":** log the acknowledgment and continue. Include in the final report: `⚠ Config schema changed but user declined migration (acknowledged)`.
 
@@ -293,7 +294,7 @@ If `--dry-run`, **STOP** here — `--dry-run` is the way to preview this plan wi
 
 **Otherwise, branch on the resolved bump type:**
 
-- **PATCH or MINOR** — proceed automatically; do **not** prompt. Starting `/system:release` is the go-ahead for a routine release, so the plan above is shown for visibility, not approval, and the run continues through release PR → queue merge → tag the merged SHA → npm publish → draft GitHub Release without stopping. (To override a bump you disagree with, cancel and re-run with an explicit `patch` / `minor` / `major` argument, or use `--dry-run` first to preview.)
+- **PATCH or MINOR** — proceed automatically; do **not** prompt. Starting `/system-release` is the go-ahead for a routine release, so the plan above is shown for visibility, not approval, and the run continues through release PR → queue merge → tag the merged SHA → npm publish → draft GitHub Release without stopping. (To override a bump you disagree with, cancel and re-run with an explicit `patch` / `minor` / `major` argument, or use `--dry-run` first to preview.)
 - **MAJOR** — a major release is breaking, so confirm before proceeding. Use AskUserQuestion:
 
   ```
@@ -873,7 +874,7 @@ emailed / GitHub issues answered and closed / held / skipped) in the report.
 
 ---
 
-## Related Commands
+## Related Skills
 
 - `/changelog-backfill` — Emit fragments in `changelog/unreleased/` for commits since the last tag that lack one
 

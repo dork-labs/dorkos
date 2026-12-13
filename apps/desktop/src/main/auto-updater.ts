@@ -94,7 +94,7 @@ let failedDownloadVersion: string | null = null;
 /**
  * True when electron-updater failed only because the *newest* GitHub release
  * exists but its update-metadata file (`latest-mac.yml` on macOS, `latest.yml`
- * on Windows) has not been attached yet — the window between `/system:release`
+ * on Windows) has not been attached yet — the window between `/system-release`
  * publishing the release and `desktop-release.yml` uploading the installers.
  * The GitHub provider throws `Cannot find latest-mac.yml in the latest release
  * artifacts (…): HttpError: 404` for exactly this case.

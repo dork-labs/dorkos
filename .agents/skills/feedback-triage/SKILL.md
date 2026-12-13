@@ -21,7 +21,7 @@ profiles:
 - **Default (no argument): triage + anomaly report.** Safe to run any time.
   Every write it makes is silent to reporters and reversible.
 - **`--sweep`: the shipped-email pass.** Its ONLY sanctioned trigger is the
-  release flow (`/system:release` invokes it). A DOR issue goes Done at
+  release flow (`/system-release` invokes it). A DOR issue goes Done at
   **merge**; the reporter's fix is only real at **release**. Running the sweep
   at any other moment tells a named human "this shipped" about work they cannot
   get yet. Do not run `--sweep` ad hoc.

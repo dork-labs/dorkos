@@ -1,4 +1,5 @@
 ---
+name: system-review
 description: Review the agent harness for correctness, bloat, consistency and fit with current models
 argument-hint: '[area to review (optional)]'
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, AskUserQuestion, Agent, WebSearch
@@ -6,12 +7,12 @@ allowed-tools: Read, Write, Edit, Grep, Glob, Bash, AskUserQuestion, Agent, WebS
 
 # System Review
 
-Review the agent harness and keep it small, true and current. `$ARGUMENTS` optionally scopes the review. It can be an area (`agents-md`, `commands`, `agents`, `skills`, `rules`, `hooks`, `memory`) or a pattern (`git commands`, `debug/*`). Empty means everything.
+Review the agent harness and keep it small, true and current. `$ARGUMENTS` optionally scopes the review. It can be an area (`agents-md`, `agents`, `skills`, `rules`, `hooks`, `memory`) or a pattern (`git skills`, `debug-*`). Empty means everything.
 
 **In scope:**
 
 - `AGENTS.md`, plus `.claude/CLAUDE.md`, which imports it
-- `.claude/README.md`, `.claude/commands/`, `.claude/agents/`, `.claude/rules/`, `.claude/hooks/`, and the hook wiring in `.claude/settings.json`
+- `.claude/README.md`, `.claude/agents/`, `.claude/rules/`, `.claude/hooks/`, and the hook wiring in `.claude/settings.json`
 - Skills in `.claude/skills/` and in `.agents/skills/`, the canonical home of shared skills, which Codex and other harnesses also read
 
 **Report but don't edit**, because these live outside this repo:
@@ -19,7 +20,7 @@ Review the agent harness and keep it small, true and current. `$ARGUMENTS` optio
 - the workspace `../CLAUDE.md`, owned by the private `.workspace` repo
 - the auto-memory index `MEMORY.md`, which loads every session
 
-`.claude/README.md` describes each component type and where it lives. Projected plugin files (`.claude/commands/flow/`, `.claude/skills/flow__*`) belong to the marketplace repo, so report problems there rather than editing them.
+`.claude/README.md` describes each component type and where it lives. A tracked file in `.claude/commands/` is a finding: entry points are skills (ADR-261213-003832). Projected plugin files (`.claude/commands/flow/`, `.claude/skills/flow__*`) belong to the marketplace repo, so report problems there rather than editing them.
 
 The evidence behind this checklist, with sources, is `research/20261123_harness-instruction-files-best-practices.md`. Re-check those sources when they are more than a few months old, or when a new model family ships. Use the `claude-code-guide` agent for Anthropic docs.
 

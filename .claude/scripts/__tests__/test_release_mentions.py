@@ -101,7 +101,7 @@ class TestLineNumbers(unittest.TestCase):
 
 
 class TestCommandLine(unittest.TestCase):
-    """The form `/system:release` actually runs."""
+    """The form `/system-release` actually runs."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
