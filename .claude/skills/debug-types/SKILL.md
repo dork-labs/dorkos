@@ -1,4 +1,5 @@
 ---
+name: debug-types
 description: Debug and fix TypeScript type errors with systematic analysis and expert guidance
 argument-hint: '[error-message or file-path]'
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent, TodoWrite, AskUserQuestion, mcp__plugin_context7_context7__resolve-library-id, mcp__plugin_context7_context7__query-docs
@@ -6,7 +7,7 @@ allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent, TodoWrite, AskUserQue
 
 # TypeScript Type Error Debugging
 
-Debug and fix the TypeScript error(s) described by `$ARGUMENTS` (an error message, a file path, or empty for a full typecheck). Load the `debugging-typescript-errors` skill — it carries the methodology (trace the real mismatch, minimal verified fix, explain the underlying concept). This command adds the project-specific ground truth below.
+Debug and fix the TypeScript error(s) described by `$ARGUMENTS` (an error message, a file path, or empty for a full typecheck). Load the `debugging-typescript-errors` skill — it carries the methodology (trace the real mismatch, minimal verified fix, explain the underlying concept). This skill adds the project-specific ground truth below.
 
 ## Running typecheck in this repo
 

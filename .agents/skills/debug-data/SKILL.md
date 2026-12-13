@@ -1,4 +1,5 @@
 ---
+name: debug-data
 description: Inspect database and state files to debug data issues
 argument-hint: '[table-or-query] [--relay] [--tasks] [--mesh]'
 allowed-tools: Read, Grep, Glob, Bash, TodoWrite, AskUserQuestion
@@ -6,7 +7,7 @@ allowed-tools: Read, Grep, Glob, Bash, TodoWrite, AskUserQuestion
 
 # Data Debugging
 
-Inspect and verify database state and subsystem data files directly. Use this command to:
+Inspect and verify database state and subsystem data files directly. Use this skill to:
 
 - View SQLite database tables and data
 - Inspect relay state files (adapters, bindings, sessions, mailboxes)

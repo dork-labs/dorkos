@@ -96,6 +96,31 @@
       "name": "worktree-create",
       "path": ".claude/skills/worktree-create",
       "reason": "Was /worktree:create (DOR-2146). It ends by moving the session into the new worktree with Claude Code's EnterWorktree tool."
+    },
+    {
+      "name": "debug-api",
+      "path": ".claude/skills/debug-api",
+      "reason": "Was /debug:api (DOR-2146). Its steps dispatch Claude Code's Agent tool and drive MCP browser tools by name."
+    },
+    {
+      "name": "debug-browser",
+      "path": ".claude/skills/debug-browser",
+      "reason": "Was /debug:browser (DOR-2146). Its steps drive MCP browser tools and Claude Code's Agent tool by name."
+    },
+    {
+      "name": "debug-performance",
+      "path": ".claude/skills/debug-performance",
+      "reason": "Was /debug:performance (DOR-2146). Its steps dispatch Claude Code's Agent tool and drive MCP browser tools by name."
+    },
+    {
+      "name": "debug-test",
+      "path": ".claude/skills/debug-test",
+      "reason": "Was /debug:test (DOR-2146). It escalates to the Claude Code typescript-expert agent and allows context7 MCP tools; the portable method is debugging-test-failures."
+    },
+    {
+      "name": "debug-types",
+      "path": ".claude/skills/debug-types",
+      "reason": "Was /debug:types (DOR-2146). It escalates to the Claude Code typescript-expert agent and allows context7 MCP tools; the portable method is debugging-typescript-errors."
     }
   ],
   "hookPolicies": [

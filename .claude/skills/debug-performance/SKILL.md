@@ -1,4 +1,5 @@
 ---
+name: debug-performance
 description: Diagnose performance issues including slow renders, bundle size, N+1 queries, and memory leaks
 argument-hint: '[area-or-symptom] [--url <url>]'
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent, TodoWrite, AskUserQuestion, mcp__plugin_playwright_playwright__browser_snapshot, mcp__plugin_playwright_playwright__browser_navigate, mcp__plugin_playwright_playwright__browser_console_messages, mcp__plugin_playwright_playwright__browser_network_requests, mcp__plugin_playwright_playwright__browser_take_screenshot, mcp__plugin_playwright_playwright__browser_evaluate
