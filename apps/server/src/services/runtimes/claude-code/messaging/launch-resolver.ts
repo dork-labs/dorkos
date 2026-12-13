@@ -687,9 +687,9 @@ export async function resolveLaunch(args: {
   applyCreditsSettingsEnv(sdkOptions, creditsSettings);
   // Outside its home, its own skills load from it (DOR-5250); a marked turn's reach stays put.
   applyHomeSkillsFolder(sdkOptions, marked ? undefined : homeOutside(effectiveCwd, forAgent));
-  // The agent's own folder allow list (DOR-3039), as a person approved it; below Full the rest
-  // of the folder's settings allow only what a person approved (`folderAllows` below, DOR-5237).
+  // The agent's own folder allow list, as a person approved it (DOR-3039; below Full, DOR-5237).
   await applyFolderAllowsToLaunch({
+    chatId: sessionId,
     agent: meshAgent
       ? { id: meshAgent.id, name: agentDisplayName ?? meshAgent.name ?? meshAgent.id }
       : undefined,

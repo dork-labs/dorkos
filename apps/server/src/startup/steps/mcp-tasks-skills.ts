@@ -33,6 +33,7 @@ import {
   warnRiskyAgentBrowsers,
 } from '../../services/browser/agent-browser-lint.js';
 import { createMcpRevocationWatch } from '../../services/mesh/mcp-revocation.js';
+import { coolDownMcpEvidence } from '../records/mcp-evidence-cooldown.js';
 import { warmMcpOAuthTokens } from '../../services/mesh/warm-mcp-oauth-tokens.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { configManager } from '../../services/core/config-manager.js';
@@ -231,22 +232,22 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
     // it in (DOR-981). Wired only for claude-code, because its per-turn MCP status
     // snapshot is the only place a runtime tells DorkOS a server did not come up;
     // the other runtimes report no such thing yet, so nothing is claimed for them.
-    if (refs.claudeRuntime) {
-      const oauthForRevocation = refs.agentMcpOAuthService;
-      const serversForRevocation = refs.agentMcpServerService;
-      refs.claudeRuntime.setMcpAuthEvidence(
-        createMcpRevocationWatch({
-          oauth: oauthForRevocation,
-          servers: serversForRevocation,
-          // The SAME probe the sign-in engine and the settings panel's Test button
-          // use: it dials the server through the connection a turn would use,
-          // bearer included. It is the arbiter here — the runtime's report only
-          // decides whether to run it (DOR-981).
-          probe: (target) => serversForRevocation.test(target.agentId, target.serverName),
-          logger,
-        })
-      );
-    }
+    const oauthForRevocation = refs.agentMcpOAuthService;
+    const serversForRevocation = refs.agentMcpServerService;
+    const revocationWatch = createMcpRevocationWatch({
+      oauth: oauthForRevocation,
+      servers: serversForRevocation,
+      // The SAME probe the sign-in engine and the settings panel's Test button
+      // use: it dials the server through the connection a turn would use,
+      // bearer included. It is the arbiter here — the runtime's report only
+      // decides whether to run it (DOR-981).
+      probe: (target) => serversForRevocation.test(target.agentId, target.serverName),
+      logger,
+    });
+    refs.claudeRuntime?.setMcpAuthEvidence(revocationWatch);
+    // Another computer's evidence starts the same probe, on its run's own agent, at most
+    // once a minute per agent and server (W14), whether or not this home runs Claude Code.
+    setRecordPorts({ mcpEvidence: coolDownMcpEvidence(revocationWatch) });
     // Deleting an agent takes its MCP sign-ins with it (DOR-986): stored tokens,
     // dynamic client registrations, cached bearers and their refresh timers. The
     // manifest is already gone when this fires, so the sweep is by agent id.

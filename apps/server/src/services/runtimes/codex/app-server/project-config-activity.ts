@@ -18,6 +18,8 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ActivityService } from '../../../record/activity/activity-service.js';
+import type { NoticeWarn } from '../../../core/record-producer/record-producer.js';
+import { computerProjectConfigLines } from '../../project-config-report.js';
 
 /** The project file Codex reads in a trusted folder. */
 const PROJECT_CONFIG = path.join('.codex', 'config.toml');
@@ -36,9 +38,12 @@ export interface ProjectConfigActivityEntry {
   summary: string;
   /** Each file that loads, by real path, outermost first. */
   files: string[];
+  /** The chat whose thread loads it, when known: another computer's line names its run (W14). */
+  chatId?: string;
 }
 
-type ProjectConfigActivityPort = (entry: ProjectConfigActivityEntry) => void;
+/** Writes one line; `false` when it could not (another computer's, with no live run). */
+type ProjectConfigActivityPort = (entry: ProjectConfigActivityEntry) => boolean | void;
 
 let port: ProjectConfigActivityPort | undefined;
 /** The content last said per folder. */
@@ -60,7 +65,7 @@ export function setProjectConfigActivity(next: ProjectConfigActivityPort | undef
  */
 export function createProjectConfigActivityWriter(
   activityService: ActivityService
-): ProjectConfigActivityPort {
+): (entry: ProjectConfigActivityEntry) => void {
   return (entry) => {
     void activityService.emit({
       actorType: 'system',
@@ -73,6 +78,19 @@ export function createProjectConfigActivityWriter(
       metadata: { file: PROJECT_CONFIG, files: entry.files },
     });
   };
+}
+
+/**
+ * The computer's half of this slot (spec `space-computer-contract` §5.7): each line as a
+ * record on its chat's live run, for its home to write (`project-config-report.ts`).
+ *
+ * @param warn - Where a line that cannot be sent is said.
+ * @public Staged for W20 (DOR-5292): the computer's entry installs it in this slot.
+ */
+export function createProjectConfigHomeWriter(warn: NoticeWarn): ProjectConfigActivityPort {
+  const send = computerProjectConfigLines('codex_project_config.loaded', warn);
+  return ({ chatId, cwd, files }) =>
+    send({ folder: cwd, files, ...(chatId !== undefined ? { chatId } : {}) });
 }
 
 /**
@@ -89,8 +107,9 @@ export function forgetProjectConfigActivity(): void {
  * when the folder has them.
  *
  * @param realCwd - The folder, by real path.
+ * @param chatId - The chat whose thread loads it, when known.
  */
-export function noteProjectConfigTrusted(realCwd: string): void {
+export function noteProjectConfigTrusted(realCwd: string, chatId?: string): void {
   const found = projectChain(realCwd).flatMap((dir) => {
     const file = path.join(dir, PROJECT_CONFIG);
     const digest = digestOf(file);
@@ -99,12 +118,14 @@ export function noteProjectConfigTrusted(realCwd: string): void {
   if (found.length === 0) return;
   const digest = found.map((f) => `${f.file}:${f.digest}`).join('\n');
   if (said.get(realCwd) === digest) return;
-  said.set(realCwd, digest);
-  port?.({
+  const written = port?.({
     cwd: realCwd,
     summary: `Codex loaded ${PROJECT_CONFIG} in ${path.basename(realCwd)} at Full.`,
     files: found.map((f) => f.file),
+    ...(chatId !== undefined ? { chatId } : {}),
   });
+  // A line that could not be written is said again on the next load.
+  if (written !== false) said.set(realCwd, digest);
 }
 
 /**
