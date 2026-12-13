@@ -67,6 +67,7 @@ export const notifications = sqliteTable(
         'extension.stopped',
         'extension.work_not_started',
         'turn.restarted',
+        'wake.expired',
         'community.owner-replacement',
         'community.teammate-limit',
         'community.teammate-limits-reset',

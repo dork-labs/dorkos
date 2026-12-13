@@ -15,8 +15,9 @@
  * the same transaction as the fact that moved it.
  *
  * It fires a wake (`fire`, §5.2) under the chat's lock, and answers and
- * records what delivery needs of a fire (§5.3). The deadline sweep and the
- * ended notice (§6.5) are a later step's; they write through this store too.
+ * records what delivery needs of a fire (§5.3). An end the asking chat must
+ * hear of writes the ended notice in its own transaction, and a registration
+ * is saved with the effect that ends it at its deadline (`wake-ended.ts`).
  *
  * @module services/runs/wakes/wake-store
  */
@@ -35,9 +36,9 @@ import {
   type Db,
   type SQL,
 } from '@dorkos/db';
-import { formatEntityRef, parseEntityRef } from '@dorkos/shared/entity-ref';
-import { CONTROL_CHARACTER, INVISIBLE_CHARACTER } from '@dorkos/shared/untrusted-text';
 import { logger } from '../../../lib/logger.js';
+import { checkedDeadline, checkedLabel, watchesRefOf } from './wake-checks.js';
+import { deadlineEffect, endedLineFor, writeEndedNotice } from './wake-ended.js';
 import {
   checkedEventId,
   fireInTransaction,
@@ -84,7 +85,29 @@ export interface WakeStoreOptions {
   effects?: WakeOutbox;
   /** The chat's lock, taken around a fire's transaction (§5.2). */
   chatLock?: ChatLock;
+  /** A mini app's manifest name, for an ended notice's fence; its id when absent. */
+  appNameOf?: (extensionId: string) => string | undefined;
+  /** Where a `chat_gone` end is recorded, since nobody is told (§4.5): the audit trail. */
+  audit?: (line: WakeAuditLine) => void;
 }
+
+/**
+ * One audit line the store writes, in the shape the audit trail takes.
+ *
+ * @internal Exported for testing.
+ */
+export interface WakeAuditLine {
+  source: { surface: 'system' };
+  action: 'wake.watch_ended';
+  operation: 'modify';
+  outcome: 'ok';
+  target: { type: 'wake_registration'; id: string; name: string };
+  change: { field: 'state'; before: 'active'; after: 'ended' }[];
+  summary: string;
+}
+
+/** What {@link WakeStore.expireAtDeadline} found. */
+export type DeadlineAnswer = 'expired' | 'ended' | { notYet: number };
 
 /** The lock when none is handed in: the transaction alone. */
 const NO_LOCK: ChatLock = (_chatKey, fn) => Promise.resolve(fn());
@@ -94,6 +117,8 @@ export class WakeStore {
   private readonly now: () => number;
   private readonly effects: WakeStoreOptions['effects'];
   private readonly chatLock: ChatLock;
+  private readonly appNameOf: NonNullable<WakeStoreOptions['appNameOf']>;
+  private readonly audit: WakeStoreOptions['audit'];
   // One factory for every instance, so ids made in the same millisecond still sort in save order.
   private readonly nextId = nextWakeId;
 
@@ -110,6 +135,8 @@ export class WakeStore {
     this.now = opts.now ?? Date.now;
     this.effects = opts.effects;
     this.chatLock = opts.chatLock ?? NO_LOCK;
+    this.appNameOf = opts.appNameOf ?? (() => undefined);
+    this.audit = opts.audit;
   }
 
   /**
@@ -122,7 +149,8 @@ export class WakeStore {
   }
 
   /**
-   * Make a registration (move 1 of §4.2), `active`, within the limits of §4.4.
+   * Make a registration (move 1 of §4.2), `active`, within the limits of §4.4,
+   * with the outbox's effect that ends it at its deadline (`wake-ended.ts`).
    * Nothing is saved when it is refused.
    *
    * @param input - The registration. Its chat comes from the tool call, never a mini app.
@@ -175,7 +203,9 @@ export class WakeStore {
           createdAt: new Date(now).toISOString(),
         })
         .run();
-      return this.get(id)!;
+      const saved = this.get(id)!;
+      this.effects?.insert(deadlineEffect(saved));
+      return saved;
     });
   }
 
@@ -227,7 +257,8 @@ export class WakeStore {
 
   /**
    * End a registration (moves 2 to 5 of §4.2): only out of `active`, and only
-   * with a cause its end state allows. An end state never moves.
+   * with a cause its end state allows. An end state never moves. An end the
+   * asking chat must hear of (§4.5) writes its ended notice in the same transaction.
    *
    * @param id - The registration.
    * @param to - The end state.
@@ -250,14 +281,64 @@ export class WakeStore {
       if (!canMoveWake(current.state, to, by)) {
         throw new WakeStoreError('invalid_input', `A registration cannot become ${to} by ${by}.`);
       }
-      const endedAt = new Date(this.now()).toISOString();
-      this.db
-        .update(wakeRegistrations)
-        .set({ state: to, endedBy: by, endedAt })
-        .where(and(eq(wakeRegistrations.id, id), eq(wakeRegistrations.state, 'active')))
-        .run();
-      return { ...current, state: to, endedBy: by, endedAt };
+      return this.endActive(current, to, by);
     });
+  }
+
+  /**
+   * The deadline's move (move 3): a registration still `active` whose
+   * `not_after` has passed becomes `expired`, with its ended notice, in one
+   * transaction. Safe to repeat: an ended one is left alone.
+   *
+   * @param id - The registration.
+   * @returns `expired` when it moved now; `ended` when it was gone or had
+   *   already ended; `notYet` with its deadline when that is still ahead.
+   */
+  expireAtDeadline(id: string): DeadlineAnswer {
+    return this.transaction(() => {
+      const current = this.get(id);
+      if (current?.state !== 'active') return 'ended';
+      if (current.notAfter > this.now()) return { notYet: current.notAfter };
+      this.endActive(current, 'expired', 'deadline');
+      return 'expired';
+    });
+  }
+
+  /** A mini app's name for a notice; its id when the lookup has none or fails. */
+  private appNameFor(extensionId: string): string {
+    try {
+      return this.appNameOf(extensionId) ?? extensionId;
+    } catch {
+      return extensionId;
+    }
+  }
+
+  /** Move an `active` registration to its end, with the notice its chat is owed. In a transaction. */
+  private endActive(
+    current: WakeRegistration,
+    to: WakeEndState,
+    by: WakeEndCause
+  ): WakeRegistration {
+    const line = endedLineFor(by);
+    if (line !== undefined && !this.effects) {
+      throw new Error('This wake store was opened without the outbox, so it cannot tell a chat.');
+    }
+    const now = this.now();
+    const endedAt = new Date(now).toISOString();
+    this.db
+      .update(wakeRegistrations)
+      .set({ state: to, endedBy: by, endedAt })
+      .where(and(eq(wakeRegistrations.id, current.id), eq(wakeRegistrations.state, 'active')))
+      .run();
+    if (line !== undefined && this.effects) {
+      const appName = this.appNameFor(current.extensionId);
+      writeEndedNotice(
+        { db: this.db, effects: this.effects, now, nextId: this.nextId, appName },
+        current,
+        line
+      );
+    }
+    return { ...current, state: to, endedBy: by, endedAt };
   }
 
   /**
@@ -308,30 +389,46 @@ export class WakeStore {
     const held = this.get(input.registrationId, input.extensionId);
     if (!held) throw new WakeStoreError('not_found', 'No such registration.');
     const answer = await this.fireLocked(held.sessionId, input, eventId, effects);
-    if (answer !== 'moved') return answer;
+    if (answer !== 'moved') return answered(answer);
     // Re-keyed or carried while it waited for the lock: once more, under the chat it moved to.
     const moved = this.get(input.registrationId, input.extensionId);
     if (!moved) throw new WakeStoreError('not_found', 'No such registration.');
     const again = await this.fireLocked(moved.sessionId, input, eventId, effects);
-    if (again === 'moved')
-      throw new Error('This registration moved twice while firing. Fire again.');
-    return again;
+    // Two tries, never a loop. A move is no new code for a mini app: nothing saved, fire again.
+    if (again === 'moved') {
+      throw new WakeStoreError(
+        'rate_limited',
+        'This watch moved while firing. Nothing was saved. Fire again.'
+      );
+    }
+    return answered(again);
   }
 
   /**
    * One fire's transaction under `chatKey`'s lock, or `moved` when the
    * registration no longer names that chat: nothing is written outside its chat's lock.
+   * A new fire for a watch still `active` past its deadline ends it there (`late`): the
+   * deadline holds even when its own effect has not run yet.
    */
   private fireLocked(
     chatKey: string,
     input: WakeFireInput,
     eventId: string,
     effects: WakeOutbox
-  ): Promise<WakeFireAnswer | 'moved'> {
+  ): Promise<WakeFireAnswer | 'moved' | 'late'> {
     return this.chatLock(chatKey, () =>
       this.transaction(() => {
         const registration = this.get(input.registrationId, input.extensionId);
         if (registration && registration.sessionId !== chatKey) return 'moved' as const;
+        const repeatOf = this.fireOf(input.registrationId, eventId)?.id;
+        if (
+          repeatOf === undefined &&
+          registration?.state === 'active' &&
+          registration.notAfter <= this.now()
+        ) {
+          this.endActive(registration, 'expired', 'deadline');
+          return 'late' as const;
+        }
         return fireInTransaction(
           {
             db: this.db,
@@ -339,7 +436,7 @@ export class WakeStore {
             now: this.now(),
             nextId: this.nextId,
             registration,
-            repeatOf: this.fireOf(input.registrationId, eventId)?.id,
+            repeatOf,
             rateReached: () => this.fireRateReached(input.registrationId),
           },
           { ...input, eventId }
@@ -448,8 +545,10 @@ export class WakeStore {
             .where(and(eq(wakeRegistrations.id, id), eq(wakeRegistrations.state, 'active')))
             .run().changes
       ) > 0;
-    if (ended)
+    if (ended) {
       logger.info('[wakes] a watch ended: its chat cannot be woken', { registrationId: id });
+      this.auditChatGone([id], 'its chat can’t be woken');
+    }
     return ended;
   }
 
@@ -526,22 +625,47 @@ export class WakeStore {
    * @returns How many ended.
    */
   endForGoneChat(chatKey: string): number {
-    const ended = this.transaction(
-      () =>
-        this.db
-          .update(wakeRegistrations)
-          .set({
-            state: 'ended',
-            endedBy: 'chat_gone',
-            endedAt: new Date(this.now()).toISOString(),
-          })
-          .where(
-            and(eq(wakeRegistrations.sessionId, chatKey), eq(wakeRegistrations.state, 'active'))
-          )
-          .run().changes
+    const active = and(
+      eq(wakeRegistrations.sessionId, chatKey),
+      eq(wakeRegistrations.state, 'active')
     );
-    if (ended > 0) logger.info('[wakes] a gone chat’s watches ended', { chatKey, ended });
-    return ended;
+    const ids = this.transaction(() => {
+      const found = this.db
+        .select({ id: wakeRegistrations.id })
+        .from(wakeRegistrations)
+        .where(active)
+        .all()
+        .map((row) => row.id);
+      this.db
+        .update(wakeRegistrations)
+        .set({ state: 'ended', endedBy: 'chat_gone', endedAt: new Date(this.now()).toISOString() })
+        .where(active)
+        .run();
+      return found;
+    });
+    if (ids.length > 0) {
+      logger.info('[wakes] a gone chat’s watches ended', { chatKey, ended: ids.length });
+      this.auditChatGone(ids, 'its chat is gone');
+    }
+    return ids.length;
+  }
+
+  /**
+   * The audit line for watches that ended `chat_gone`: nobody is told, so the
+   * trail is where a person finds it (§4.5).
+   */
+  private auditChatGone(ids: readonly string[], why: string): void {
+    for (const id of ids) {
+      this.audit?.({
+        source: { surface: 'system' },
+        action: 'wake.watch_ended',
+        operation: 'modify',
+        outcome: 'ok',
+        target: { type: 'wake_registration', id, name: id },
+        change: [{ field: 'state', before: 'active', after: 'ended' }],
+        summary: `A watch ended: ${why}. Nobody was told.`,
+      });
+    }
   }
 
   /** How many `active` registrations match `scope`. */
@@ -556,72 +680,10 @@ export class WakeStore {
   }
 }
 
-/**
- * The whole tag block. `\p{Cf}` misses its unassigned code points (U+E0000,
- * U+E0002 to U+E001F), which still render as nothing.
- */
-const TAG_CHARACTER = /[\u{E0000}-\u{E007F}]/u;
-
-/**
- * A label as §4.4 allows it: 1 to 80 characters on one line, with no control
- * or invisible characters, since a person reads it as plain text.
- *
- * @param label - The label asked for.
- * @throws {WakeStoreError} `invalid_input` otherwise.
- */
-function checkedLabel(label: string): string {
-  const chars = [...label].length;
-  if (label.trim().length === 0 || chars > WAKE_LIMITS.labelMaxChars) {
-    throw new WakeStoreError(
-      'invalid_input',
-      `A label is 1 to ${WAKE_LIMITS.labelMaxChars} characters.`
-    );
+/** A fire's answer, or the refusal of a late one, whose watch its transaction just ended. */
+function answered(answer: WakeFireAnswer | 'late'): WakeFireAnswer {
+  if (answer === 'late') {
+    throw new WakeStoreError('ended', 'This registration already ended: it is past its deadline.');
   }
-  if (CONTROL_CHARACTER.test(label) || /[\u2028\u2029]/.test(label)) {
-    throw new WakeStoreError('invalid_input', 'A label is one line of plain text.');
-  }
-  if (INVISIBLE_CHARACTER.test(label) || TAG_CHARACTER.test(label)) {
-    throw new WakeStoreError('invalid_input', 'This label has a hidden character.');
-  }
-  return label;
-}
-
-/**
- * A deadline as §4.4 allows it: seven days after now when none is asked for;
- * otherwise at least a minute away and at most thirty days.
- *
- * @param notAfter - The deadline asked for, epoch ms.
- * @param now - Now, epoch ms.
- * @throws {WakeStoreError} `invalid_input` otherwise, naming the limit.
- */
-function checkedDeadline(notAfter: number | undefined, now: number): number {
-  if (notAfter === undefined) return now + WAKE_LIMITS.defaultDeadlineMs;
-  if (!Number.isSafeInteger(notAfter)) {
-    throw new WakeStoreError('invalid_input', 'A deadline is a time in epoch milliseconds.');
-  }
-  if (notAfter - now < WAKE_LIMITS.minDeadlineMs) {
-    throw new WakeStoreError('invalid_input', 'A deadline must be at least a minute away.');
-  }
-  if (notAfter - now > WAKE_LIMITS.maxDeadlineMs) {
-    throw new WakeStoreError('invalid_input', 'A deadline can be at most thirty days away.');
-  }
-  return notAfter;
-}
-
-/**
- * What a registration watches, as its canonical entity reference, or `null`
- * when it is absent, too long or not a reference (§4.1).
- *
- * @param watches - What the mini app said it watches.
- */
-function watchesRefOf(watches: string | null | undefined): string | null {
-  if (!watches || watches.length > WAKE_LIMITS.watchesMaxChars) return null;
-  const parsed = parseEntityRef(watches);
-  if (!parsed.ok) return null;
-  try {
-    const canonical = formatEntityRef(parsed.value);
-    return canonical.length <= WAKE_LIMITS.watchesMaxChars ? canonical : null;
-  } catch {
-    return null;
-  }
+  return answer;
 }

@@ -56,7 +56,7 @@ describe('a re-keyed chat (P13, store half)', () => {
     // Fails if the re-key fact does not reach the wake store.
     const active = register(OLD);
     const ended = register(OLD);
-    wakes.end(ended.id, 'cancelled', 'person');
+    wakes.end(ended.id, 'cancelled', 'agent');
     const other = register('chat-demo-other');
     const run = runs.create({ chatKey: OLD, status: 'queued', openedBy: 'caller', origin: null });
 
