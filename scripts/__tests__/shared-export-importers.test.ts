@@ -70,6 +70,10 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "A shared home between the space side and the computer side of the computer wall (C13, DOR-5152): the started-by and touch row types the space-side stores write and the computer side's overlays read. Both sides live in the server today.",
   'tools-port':
     "A contract, so it stays in shared for good: the tools port's context, list entries, answers and refusals, between a runtime's turn and the space side's tools (spec computer-side-starts-alone §5.1, DOR-5484). An agent computer's tools.list and tools.call carry the same shapes (W12); both ends live in the server today.",
+  'wire/records':
+    "A contract, so it stays in shared for good: the records.put frames a computer sends its home, and the home's one answer (spec space-computer-contract §5.7, W14, DOR-5292). The home and the computer both live in the server today; the contract is what lets them run on two machines.",
+  'wire/turns':
+    'A contract, so it stays in shared for good: the run.fact frames a computer sends its home (spec space-computer-contract §6.6, W14, DOR-5292). The home and the computer both live in the server today; the contract is what lets them run on two machines.',
   'wire/read-answers':
     "A contract, so it stays in shared for good: what a home takes from a computer's answer to each read, the allow list Security's R1 to R5 rule (spec space-computer-contract §6.2, DOR-5289). The home and the computer both live in the server today; the contract is what lets them run on two machines.",
   'entity-ref':

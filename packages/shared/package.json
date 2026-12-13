@@ -585,6 +585,14 @@
       "types": "./src/wire/agents.ts",
       "default": "./dist/wire/agents.js"
     },
+    "./wire/records": {
+      "types": "./src/wire/records.ts",
+      "default": "./dist/wire/records.js"
+    },
+    "./wire/turns": {
+      "types": "./src/wire/turns.ts",
+      "default": "./dist/wire/turns.js"
+    },
     "./session-relay-link": {
       "types": "./src/session-relay-link.ts",
       "default": "./dist/session-relay-link.js"

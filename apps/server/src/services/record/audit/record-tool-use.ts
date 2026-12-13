@@ -3,8 +3,7 @@
  * `audit-trail` PR3).
  *
  * Most of what an agent does happens inside Claude Code, Codex or OpenCode:
- * shell commands, file edits, web fetches. Until now that lived only in each
- * runtime's own transcript. {@link recordToolUse} wraps a runtime at the one
+ * shell commands, file edits, web fetches. {@link recordToolUse} wraps a runtime at the one
  * seam every turn passes through (`core/runtime-seam/decorate-runtime.ts`),
  * watches the turn's tool events, and records one `runtime.tool_used` row per
  * tool call when it finishes. An interactive chat, a room reply, a scheduled
@@ -30,10 +29,8 @@
  *
  * ## What it skips
  *
- * DorkOS's own tools, as this runtime spells them (`mcp__dorkos__*` for Claude
- * Code and Codex, `dorkos_*` for OpenCode, the bare registered name for Doe):
- * the server records those itself, with more to say, when they reach the tool
- * gate.
+ * DorkOS's own tools as the runtime spells them (`mcp__dorkos__*`, `dorkos_*`,
+ * a bare name for Doe): the tool gate records those itself, with more to say.
  *
  * ## A turn that ends with a tool still running
  *
@@ -287,6 +284,8 @@ export interface RuntimeToolCall {
   helperId?: string;
   /** What it acted on, already read off its input; when set, `input` is not read. */
   target?: AuditTarget | null;
+  /** The computer that reported it, when another computer did: its row's source says so. */
+  reportedBy?: { via: 'computer'; hostId: string };
 }
 
 /**
@@ -354,6 +353,7 @@ export function recordRuntimeToolCall(
       runtime: call.runtime,
       sessionId: call.sessionId,
       toolCallId: call.toolCallId,
+      ...call.reportedBy,
     },
     action: 'runtime.tool_used',
     operation: operationOf(call.name),

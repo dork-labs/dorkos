@@ -126,7 +126,7 @@ import { isAgentLaunchCapFull } from '../../services/session/launch/launch-cap.j
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import type { ServerRefs } from '../server-refs.js';
-import { wireChatRekey } from '../space-views.js';
+import { wireSpaceRecords } from '../space-views.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { startSpaceComputers } from '../space-computers.js';
 import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
@@ -379,8 +379,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // and write the `session_metadata` table. Must happen before any route or
   // service uses these methods. See ADR 0255.
   runtimeRegistry.setDb(db);
-  // A rekey's space rows move by its chat_rekeyed record: lineage, touches, task runs, beats.
-  wireChatRekey(db);
+  // Re-keys move space rows by record; another computer's reports are written once (W14).
+  wireSpaceRecords(db);
   // Whether each chat's latest turn was held, for the turns that pick it up on their own (DOR-3037).
   setContinuationHoldDb(db);
   // Whether each chat's latest turn read outside words, so a restart cannot clear it (DOR-4148).
