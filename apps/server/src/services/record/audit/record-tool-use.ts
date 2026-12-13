@@ -240,7 +240,7 @@ export function toolTarget(name: string, input: string): AuditTarget | null {
 }
 
 /** Whether a tool only reads. */
-function operationOf(name: string): AuditOperation {
+export function operationOf(name: string): AuditOperation {
   return READ_ONLY_TOOLS.has(name.toLowerCase()) ? 'access' : 'execute';
 }
 
@@ -313,7 +313,7 @@ function bucket<V>(map: Map<string, V>, sessionId: string, make: () => V): V {
 }
 
 /** Whether a call was already recorded as finished. */
-function isFinished(sessionId: string, toolCallId: string): boolean {
+export function isFinished(sessionId: string, toolCallId: string): boolean {
   return finished.get(sessionId)?.has(toolCallId) === true;
 }
 

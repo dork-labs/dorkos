@@ -30,6 +30,17 @@ export interface RecordAgent {
 /** What a chat's own session record says about its agent. */
 export type ChatAgentState = 'agent' | 'none' | 'unknown';
 
+/** Which moment of a runtime's tool call a row records; absent, the call finished. */
+export type ToolCallPhase = NonNullable<
+  Extract<ComputerRecordOf<'tool_use'>['entry'], { via: 'tool_call' }>['phase']
+>;
+
+/** One relay row another computer reports, every word from the home's own table. */
+export type ComputerRelayRow = Pick<
+  RecordAuditInput,
+  'action' | 'operation' | 'outcome' | 'summary' | 'target' | 'error'
+>;
+
 /**
  * What a writer knows beyond the record: the run it was checked against, if it names one.
  */
@@ -65,11 +76,22 @@ export interface RecordPorts {
    */
   audit?: (input: Omit<RecordAuditInput, 'actor' | 'source'>) => boolean;
   /**
+   * Another computer's relay event as an audit row (W14): acted by the home's
+   * system account, its source naming the computer, readable by the owner only.
+   *
+   * @returns Whether a row was written.
+   */
+  computerRelay?: (row: ComputerRelayRow, hostId: string) => boolean;
+  /**
    * `recordRuntimeToolCall`, its actor the agent at `agentPath`, or an agent
    * DorkOS cannot name when there is none.
    */
   toolCall?: (
-    call: Omit<RuntimeToolCall, 'actor' | 'target'> & { agentPath?: string },
+    call: Omit<RuntimeToolCall, 'actor' | 'target'> & {
+      agentPath?: string;
+      /** A call still running, or a helper started (W14): written under the same action, its summary from a fixed table. */
+      phase?: ToolCallPhase;
+    },
     outcome: 'ok' | 'failed' | 'refused',
     error?: string
   ) => void;

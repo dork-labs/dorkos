@@ -32,6 +32,7 @@
  */
 import { and, eq, sql, wireReceipts, type Db, type WireReceiptOp } from '@dorkos/db';
 import type { ComputerRecord } from '@dorkos/shared/computer-records';
+import { AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES } from '@dorkos/shared/session-relay-agent-computer';
 import type { RunFact, TurnUsageStore } from '@dorkos/shared/turn-port';
 import type { RecordsPutCall, RunFactCall } from '@dorkos/shared/wire/records';
 import { WireRunFactSchema } from '@dorkos/shared/wire/turns';
@@ -54,8 +55,31 @@ const TOOL_CALL_RECEIPT_KEEP_MS = 10 * 60 * 1_000;
  */
 const WIRE_ASK_ABANDONED_MS = 11 * 60 * 1_000;
 
+/** The answer an ask a restart left waiting keeps: its card is gone and is never answered. */
+const ASK_EXPIRED = { outcome: 'expired' } as const;
+
 /** How far ahead of the home's clock a report's id may be; one further ahead is dropped. */
 const WIRE_REPORT_SKEW_MS = 5 * 60 * 1_000;
+
+/**
+ * Most UTF-8 bytes of an answer a receipt keeps: the largest answer one call may return.
+ *
+ * @internal Exported for testing.
+ */
+export const WIRE_OUTCOME_MAX_BYTES = AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES;
+
+/**
+ * A receipt's kept answer (`outcome_json`), or `null` when it is past
+ * {@link WIRE_OUTCOME_MAX_BYTES}: an answer too large is not kept, so a repeat
+ * of that call reads as unknown, never as a different answer. Every writer of
+ * `outcome_json` goes through this.
+ *
+ * @param answer - The answer, plain JSON.
+ */
+export function outcomeJsonOf(answer: unknown): string | null {
+  const json = JSON.stringify(answer ?? null);
+  return Buffer.byteLength(json, 'utf8') > WIRE_OUTCOME_MAX_BYTES ? null : json;
+}
 
 /** A report refused inside its savepoint: the reason, rolling back what it began. */
 class Refused extends Error {
@@ -104,7 +128,12 @@ export interface WireReceiver {
    */
   receive(report: WireReport, caller: WireCaller): void;
   /**
-   * Delete the receipts whose time is up. A `running` row is never deleted, but an ask's left by a restart goes past the hold cap.
+   * Delete the receipts whose time is up. Any row older than
+   * {@link WIRE_RECEIPT_KEEP_MS} and {@link WIRE_REPORT_SKEW_MS} goes, whatever
+   * its state or run: every writer keeps `created_at` no earlier than its id's
+   * own time, so that id is then outside the window a call is taken in, and a
+   * repeat is refused, never read as fresh. Before that a `running` row stays;
+   * an ask's left by a restart is kept as expired once past the hold cap.
    *
    * @returns How many went.
    */
@@ -257,6 +286,15 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
       // A report's row also waits out its own 7 days, so one made after its run settled is never
       // read as fresh once its receipt is gone. A tool call's goes 10 minutes after (W12's rule).
       const ownWeekOver = sql`${wireReceipts.createdAt} < ${at - WIRE_RECEIPT_KEEP_MS}`;
+      // An ask a restart left waiting past the hold cap is kept as expired, never deleted, so a
+      // repeat of its id is answered expired until the ceiling, never raised again.
+      db.update(wireReceipts)
+        .set({ state: 'done', outcome: 'answered', outcomeJson: outcomeJsonOf(ASK_EXPIRED) })
+        .where(
+          sql`${wireReceipts.op} = 'asks.raise' AND ${wireReceipts.state} = 'running'
+              AND ${wireReceipts.createdAt} < ${at - WIRE_ASK_ABANDONED_MS}`
+        )
+        .run();
       const result = db
         .delete(wireReceipts)
         .where(
@@ -268,8 +306,7 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
             OR (${wireReceipts.runId} NOT IN (SELECT id FROM turn_runs)
                 AND ${wireReceipts.createdAt} < ${at - WIRE_RECEIPT_KEEP_MS})
           ))
-          OR (${wireReceipts.op} = 'asks.raise' AND ${wireReceipts.state} = 'running'
-              AND ${wireReceipts.createdAt} < ${at - WIRE_ASK_ABANDONED_MS})`
+          OR ${wireReceipts.createdAt} < ${at - WIRE_RECEIPT_KEEP_MS - WIRE_REPORT_SKEW_MS}`
         )
         .run();
       return result.changes;

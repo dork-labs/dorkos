@@ -26,7 +26,11 @@
  *
  * @module services/runs/records/audit
  */
-import type { ComputerRecord, ComputerRecordOf } from '@dorkos/shared/computer-records';
+import {
+  REMOTE_TOOL_INPUT_MAX,
+  type ComputerRecord,
+  type ComputerRecordOf,
+} from '@dorkos/shared/computer-records';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import {
   cleanFacts,
@@ -36,6 +40,9 @@ import {
   stripUnshown,
 } from './clean.js';
 import { portOf, type RecordAgent, type RecordContext, type RecordPorts } from './ports.js';
+
+/** A tool name another computer's row may show: a tool id, never a sentence (MCP names fit). */
+const PLAIN_TOOL_NAME = /^[A-Za-z0-9_.:-]{1,128}$/u;
 
 /** What today's Activity lines by DorkOS and by an advisor call their actor. */
 const DORKOS_LABEL = 'DorkOS';
@@ -121,6 +128,11 @@ export function writeToolUse(
   }
   const toolCall = portOf(ports, 'toolCall', record.kind);
   if (record.chatId === undefined) return false;
+  // Another computer cuts a long input itself and names the whole by its digest (W14).
+  if (ctx.local !== true) {
+    if (entry.input.length > REMOTE_TOOL_INPUT_MAX) return false;
+    if (entry.inputTruncated && entry.inputDigest === undefined) return false;
+  }
   const agent = agentOfRecord(record, ports);
   if (record.actor.kind === 'agent' && !agent) return false;
   // Another computer's words reach the row, and a model reading it, with nothing unshown (S8).
@@ -128,6 +140,16 @@ export function writeToolUse(
   const toolCallId = shownText(entry.toolCallId, ctx);
   const name = shownText(entry.name, ctx);
   if (runtime === undefined || toolCallId === undefined || name === undefined) return false;
+  if (ctx.local === true) {
+    // This Mac's own rows keep today's shape: the W14 fields are another computer's only.
+    if (entry.phase || entry.inputTruncated || entry.inputDigest || entry.errorTruncated) {
+      return false;
+    }
+  } else if (!PLAIN_TOOL_NAME.test(name) || ctx.run?.runtime !== runtime) {
+    // Another computer's tool and runtime read as names, never a sentence, and the runtime is
+    // its run's. A cut input's digest is checked, not kept: the row stores no input today.
+    return false;
+  }
   const helperId = shownOptional(entry.helperId, ctx);
   toolCall(
     {
@@ -139,6 +161,7 @@ export function writeToolUse(
       ...(helperId ? { helperId } : {}),
       ...(agent ? { agentPath: agent.path } : {}),
       ...(ctx.reportedBy ? { reportedBy: ctx.reportedBy } : {}),
+      ...(entry.phase ? { phase: entry.phase } : {}),
     },
     entry.outcome,
     shownOptional(entry.error, ctx)

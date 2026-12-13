@@ -146,6 +146,28 @@ const samples: { [K in ComputerRecordKind]: [Extract<ComputerRecord, { kind: K }
     },
     ['toChatId'],
   ],
+  relay_event: [
+    {
+      kind: 'relay_event',
+      actor: { kind: 'runtime', runtime: 'dorkos' },
+      at: AT,
+      action: 'computer_relay.device.new',
+      deviceRef: 'device-7',
+    },
+    ['deviceRef'],
+  ],
+  project_config_seen: [
+    {
+      kind: 'project_config_seen',
+      ...by,
+      runId: RUN,
+      activityKind: 'codex_project_config.loaded',
+      folder: '/work/cedar',
+      fileCount: 2,
+      filesDigest: 'a'.repeat(64),
+    },
+    ['folder'],
+  ],
 };
 
 /** The sample with `path` set to `value`. */
