@@ -426,9 +426,9 @@ export const PUBLISH_SHARING_OFF = {
  * - `unshare`: `POST .../ways` with a way turned off, and `POST .../list/remove`.
  * - `takeDown`: `DELETE .../pages/{pageId}`.
  *
- * Through the Publish MCP server, `publish_commit_upload` to a page with a way
- * in is already `widening_needs_approval` and no tool lets someone new in, so
- * no tool answers it.
+ * Through the Publish MCP server, the commit tool (`publish_commit_upload`)
+ * returns the tool error `sharing_off` while sharing is switched off, on a
+ * page with a way in on; the other MCP tools never do.
  */
 export const PUBLISH_SHARING_OFF_CALLS = {
   setPassword: true,
