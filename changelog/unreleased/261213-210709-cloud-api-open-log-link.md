@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(cloud-api): the Publish open log names an open by link'
+  - "fix(cloud-api): the commit tool's line matches the docs; the docs page stays with its own PR"
 ---
 
 ### Added

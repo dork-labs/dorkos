@@ -107,10 +107,10 @@ describe('the tool list', () => {
         / Refused while sharing is switched off \(`sharing_off`\)\.$/
       );
     }
-    // A commit is refused only when the page is shared and what it shows would change.
+    // A commit is refused only on a page others can already open (updateShared), never otherwise.
     expect(refused('publish_commit_upload')).toEqual([true, false]);
     expect(TOOLS.publish_commit_upload.description).toMatch(
-      / Also refused while sharing is switched off, if it would change what a shared page shows\.$/
+      / If others can already open the page \(its password, link or list is on\), it needs a key that may share, and is refused while sharing is switched off\.$/
     );
     for (const name of [
       'publish_turn_off_way',

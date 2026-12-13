@@ -19,8 +19,6 @@ What an agent can do is what its key can do. With a key that can share, an agent
 
 A key that can't share gets `widening_needs_approval` for anything that would let someone new open a page, or show new content to people who can already open it, and nothing changes. Its message says what to do: give the agent a new key, or share the page yourself. Such a key can still turn a page's password off, but can't make a new one.
 
-Sharing can be switched off for the whole service. While it is, the share tools (`publish_turn_on_way`, `publish_new_password`, `publish_add_to_list`) will be refused with `sharing_off`, and so will an update that would change what a shared page shows. Turning a way off, removing someone from the list and taking a page down will always work, even while sharing is switched off.
-
 ## Connecting
 
 - **One address:** `POST {apiOrigin}/v1/publish/mcp`, where `{apiOrigin}` is the DorkOS Publish address you're given with your key.

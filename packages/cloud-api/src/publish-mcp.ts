@@ -362,7 +362,7 @@ export const PUBLISH_MCP_TOOLS = {
     input: PublishMcpCommitUploadInputSchema,
     output: PublishCommitResponseSchema,
     description:
-      'Finish an upload once every file is sent. Showing new content on a shared page needs a key that may share. Also refused while sharing is switched off, if it would change what a shared page shows.',
+      'Finish an upload once every file is sent. If others can already open the page (its password, link or list is on), it needs a key that may share, and is refused while sharing is switched off.',
   },
   publish_turn_on_way: {
     ability: 'pages:share',
