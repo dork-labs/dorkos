@@ -1,4 +1,5 @@
 ---
+name: debug-test
 description: Debug and fix failing tests using test-driven analysis and self-debugging methodology
 argument-hint: '[test-file-path or test-name]'
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent, TodoWrite, AskUserQuestion, mcp__plugin_context7_context7__resolve-library-id, mcp__plugin_context7_context7__query-docs
@@ -6,7 +7,7 @@ allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent, TodoWrite, AskUserQue
 
 # Test Failure Debugging
 
-Debug and fix the failing test(s) described by `$ARGUMENTS` (a test file path, a test name pattern, or empty for the whole suite). Load the `debugging-test-failures` skill — it carries the methodology (read the failing test first, distinguish test bugs from implementation bugs, verify the fix would fail on wrong code). This command adds the project-specific ground truth below.
+Debug and fix the failing test(s) described by `$ARGUMENTS` (a test file path, a test name pattern, or empty for the whole suite). Load the `debugging-test-failures` skill — it carries the methodology (read the failing test first, distinguish test bugs from implementation bugs, verify the fix would fail on wrong code). This skill adds the project-specific ground truth below.
 
 ## Running tests in this repo
 

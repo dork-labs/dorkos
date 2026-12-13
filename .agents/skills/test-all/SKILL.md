@@ -1,8 +1,8 @@
 ---
+name: test-all
 description: 'Run the whole verification ladder — typecheck/lint/affected tests, the full unit suite, the Playwright mock leg, and the free structural evals — then ask before spending anything. Writes one summary report with pass/fail per tier.'
 argument-hint: '[skip:e2e,evals] [only:1,2] [--yes-paid]'
 allowed-tools: Read, Write, Edit, Bash, Grep, Glob, AskUserQuestion
-category: testing
 ---
 
 Run every **free, deterministic** verification tier in this repo, in one pass, and produce a single report with a pass/fail verdict per tier. Then **stop** and ask before running anything that spends money or needs a live stack.
@@ -184,7 +184,8 @@ Present these, with what each costs:
 Notes to carry into the question:
 
 - The three self-tests each accept `mode:sandbox`, which runs the test-mode leg and spends nothing. If the operator wants coverage but not spend, that is the answer — offer it explicitly.
-- `/multiwindow` and the `mode:live` self-tests need a stack the operator is already running; this command must not start one for them.
+- The `/chat:*` self-tests are Claude Code commands until their DOR-2146 batch moves them; skip them in other harnesses.
+- `/multiwindow` and the `mode:live` self-tests need a stack the operator is already running; this skill must not start one for them.
 - The Docker smokes are free of model spend but are the slowest item here.
 
 Whatever the operator picks, run it, then append a `## Summary — gated tiers` table in the same shape. Anything not chosen is recorded as `NOT RUN (declined)`.

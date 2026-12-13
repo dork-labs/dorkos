@@ -1,4 +1,5 @@
 ---
+name: debug-api
 description: Debug API and data flow issues by tracing through Component -> TanStack Query -> Hono Route -> Service -> SQLite/JSONL
 argument-hint: '[endpoint-or-feature] [--url <url>]'
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent, TodoWrite, AskUserQuestion, mcp__plugin_playwright_playwright__browser_snapshot, mcp__plugin_playwright_playwright__browser_navigate, mcp__plugin_playwright_playwright__browser_console_messages, mcp__plugin_playwright_playwright__browser_network_requests, mcp__plugin_context7_context7__resolve-library-id, mcp__plugin_context7_context7__query-docs
@@ -6,7 +7,7 @@ allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent, TodoWrite, AskUserQue
 
 # API & Data Flow Debugging
 
-Debug data-related issues by systematically tracing through the project's data flow layers. This command helps with API failures, data mismatches, stale cache, and service errors.
+Debug data-related issues by systematically tracing through the project's data flow layers. This skill helps with API failures, data mismatches, stale cache, and service errors.
 
 > **For anything on the messaging path** — a room, a session turn, a task run, a chat integration — read [`contributing/observability.md`](../../../contributing/observability.md) and start from **`dispatchId`**. One `dsp_<ULID>` joins every hop of one message's life, so `jq -c 'select(.dispatchId=="dsp_…")'` gives you the whole chain in order rather than a layer at a time. If the server is still up, `dorkos debug session <id>` answers what is only in memory: the lifecycle, the write lock, and what the turn is parked on.
 

@@ -279,7 +279,7 @@ Everything in the repo that verifies behavior, not just the two chat self-tests:
 
 - `/browsertest` — run/create/debug/report for `apps/e2e` (explore-first authoring loop).
 - `/browsertest:maintain` — staleness audit: checks each manifest entry's `relatedCode` against git history, re-runs, auto-fixes test bugs.
-- `/debug:test`, `/debug:browser` — fixers for failing tests / broken UI.
+- `/debug-test`, `/debug-browser` — fixers for failing tests / broken UI.
 - Capture pipeline — `apps/e2e/capture` (product screenshots/video); implicitly asserts key UI states render, but is media tooling, not verification.
 
 ## 11. Run modes and the single entry point
@@ -291,7 +291,7 @@ Everything in the repo that verifies behavior, not just the two chat self-tests:
 - If the invocation doesn't state a mode, the command **asks the user** before spending anything.
 - **Path is not a mode; it is the stack's.** A live run inherits whichever path the stack under test is on (`runtimes.claudeCode.persistentSession` in that stack's config); the report header should say which (the 2026-08-17 reports do; the commands do not require it yet). Testing the other path — now the RESUME path, since the pump is what a default install runs — means the operator flips `runtimes.claudeCode.persistentSession` (or a scratch server is booted with it set before the first session — `research/20260817_persistent-session-flag-measurement.md` Appendix D), never the test writing config.
 
-**Run-everything entry point**: `/test:all` (DOR-1218) runs the whole ladder and produces a single report at `test-results/test-all/<timestamp>.md` —
+**Run-everything entry point**: `/test-all` (DOR-1218) runs the whole ladder and produces a single report at `test-results/test-all/<timestamp>.md` —
 
 1. `pnpm verify` (typecheck + lint + affected unit tests)
 2. `pnpm test -- --run` (full unit suite)
@@ -299,7 +299,7 @@ Everything in the repo that verifies behavior, not just the two chat self-tests:
 4. `pnpm evals -- --suite core --tier test-mode` (free structural evals)
 5. **Gated, ask-first**: live evals (`pnpm evals:local`), the agentic self-tests, `/multiwindow`, Docker smokes
 
-Steps 1–4 are free and deterministic; step 5 spends money or needs a live stack, so it is opt-in per run — `/test:all` runs 1–4, then **stops and asks** about 5, and writes one summary with pass/fail per tier. Its one hard rule: a tier that did not execute is never green, because turbo's cache replay prints a full-run summary in a few hundred milliseconds (which is why `scripts/assert-tests-executed.sh` exists in CI). Step 4's `--suite rooms` half becomes real once DOR-1217 registers rooms eval cases; until then that selector matches nothing and the command reports it as unavailable rather than passing.
+Steps 1–4 are free and deterministic; step 5 spends money or needs a live stack, so it is opt-in per run — `/test-all` runs 1–4, then **stops and asks** about 5, and writes one summary with pass/fail per tier. Its one hard rule: a tier that did not execute is never green, because turbo's cache replay prints a full-run summary in a few hundred milliseconds (which is why `scripts/assert-tests-executed.sh` exists in CI). Step 4's `--suite rooms` half becomes real once DOR-1217 registers rooms eval cases; until then that selector matches nothing and the command reports it as unavailable rather than passing.
 
 ## 12. How this list is used
 
