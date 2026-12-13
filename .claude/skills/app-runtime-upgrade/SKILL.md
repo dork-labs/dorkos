@@ -1,23 +1,23 @@
 ---
+name: app-runtime-upgrade
 description: Analyze runtime dependency changelogs, assess codebase impact, and generate upgrade + feature adoption specs
 argument-hint: '<package-name> [--to=version] [analyze|plan|interactive]'
 allowed-tools: Bash, Read, Write, Edit, Grep, Glob, WebSearch, WebFetch, AskUserQuestion, Agent, mcp__plugin_context7_context7__resolve-library-id, mcp__plugin_context7_context7__query-docs
-category: application
 ---
 
 # Runtime Dependency Upgrade
 
-Strategic upgrade workflow for agent runtime dependencies. Unlike `/app:upgrade` (which treats all deps uniformly — "can we safely bump?"), this command performs deep changelog analysis, impact assessment, and feature discovery — "what should we build on top of the new version?"
+Strategic upgrade workflow for agent runtime dependencies. Unlike `/app-upgrade` (which treats all deps uniformly — "can we safely bump?"), this command performs deep changelog analysis, impact assessment, and feature discovery — "what should we build on top of the new version?"
 
-## When to Use This vs `/app:upgrade`
+## When to Use This vs `/app-upgrade`
 
 | Scenario                                                | Use                    |
 | ------------------------------------------------------- | ---------------------- |
-| Routine patch/minor bumps across all deps               | `/app:upgrade`         |
-| Security-driven update to a runtime SDK                 | `/app:upgrade`         |
-| New major version of a runtime SDK with new features    | `/app:runtime-upgrade` |
-| Want to discover what new SDK capabilities to adopt     | `/app:runtime-upgrade` |
-| Upgrading a dep that wraps our `AgentRuntime` interface | `/app:runtime-upgrade` |
+| Routine patch/minor bumps across all deps               | `/app-upgrade`         |
+| Security-driven update to a runtime SDK                 | `/app-upgrade`         |
+| New major version of a runtime SDK with new features    | `/app-runtime-upgrade` |
+| Want to discover what new SDK capabilities to adopt     | `/app-runtime-upgrade` |
+| Upgrading a dep that wraps our `AgentRuntime` interface | `/app-runtime-upgrade` |
 
 ## Arguments
 
@@ -45,11 +45,11 @@ Parse `$ARGUMENTS` for:
 ### Examples
 
 ```bash
-/app:runtime-upgrade @anthropic-ai/claude-agent-sdk
-/app:runtime-upgrade @anthropic-ai/claude-agent-sdk --to=0.3.0
-/app:runtime-upgrade @openai/codex-sdk analyze
-/app:runtime-upgrade @openai/codex-sdk plan --to=0.143.0
-/app:runtime-upgrade @opencode-ai/sdk
+/app-runtime-upgrade @anthropic-ai/claude-agent-sdk
+/app-runtime-upgrade @anthropic-ai/claude-agent-sdk --to=0.3.0
+/app-runtime-upgrade @openai/codex-sdk analyze
+/app-runtime-upgrade @openai/codex-sdk plan --to=0.143.0
+/app-runtime-upgrade @opencode-ai/sdk
 ```
 
 ## Task
@@ -407,7 +407,7 @@ Use AskUserQuestion:
 Impact assessment complete. Would you like to:
 - Proceed to spec generation → continue to Phase 4
 - Review the documents first → I'll show the paths
-- Stop here → run `/app:runtime-upgrade <package> plan` later to generate specs
+- Stop here → run `/app-runtime-upgrade <package> plan` later to generate specs
 ```
 
 ---
@@ -586,7 +586,7 @@ If multiple specs were created, note the dependency chain in each spec's ideatio
 
 ---
 
-## Phase 6: Bridge to /app:upgrade (Optional)
+## Phase 6: Bridge to /app-upgrade (Optional)
 
 In `interactive` mode, after specs are created:
 
@@ -595,7 +595,7 @@ Use AskUserQuestion:
 ```
 Specs have been created. Would you like to:
 - Execute the upgrade now → I'll run the version bump and breaking change fixes
-- Run `/app:upgrade <package-name>` separately → gives you the full validation pipeline
+- Run `/app-upgrade <package-name>` separately → gives you the full validation pipeline
 - Stop here → specs are ready for `/flow:execute` whenever you're ready
 ```
 
@@ -621,7 +621,7 @@ If the user wants to execute now:
 
 Each mode ends with a concise report:
 
-- **`analyze`** — package, version range, release count, impact counts by category (breaking / deprecations / relevant features / relevant fixes), paths to the changelog and impact-assessment documents, and the next command (`/app:runtime-upgrade <package> plan`).
+- **`analyze`** — package, version range, release count, impact counts by category (breaking / deprecations / relevant features / relevant fixes), paths to the changelog and impact-assessment documents, and the next command (`/app-runtime-upgrade <package> plan`).
 - **`plan`** — specs created (upgrade spec + any feature-adoption specs), research document paths, and the next command (`/flow:specify` on the upgrade spec's ideation doc).
 - **`interactive`** — research and spec paths plus the end status (ready for `/flow:execute` / version bumped / fully complete).
 
@@ -633,6 +633,6 @@ Each mode ends with a concise report:
 - **No changelog found from any source**: Ask user for a URL or to paste changelog content, then proceed
 - **Current version already at target**: Report "Already at latest" and stop
 - **Package not installed**: Report error and stop
-- **No breaking changes, no relevant features**: Report "Safe to bump with `/app:upgrade`" — this command adds no value for routine patches
+- **No breaking changes, no relevant features**: Report "Safe to bump with `/app-upgrade`" — this command adds no value for routine patches
 - **GitHub API rate limited**: Fall back to other sources, suggest user provides a token
 - **Versions between current and target exceed 50**: Summarize at the major/minor level rather than per-patch

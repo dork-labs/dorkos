@@ -1,8 +1,8 @@
 ---
+name: app-cleanup
 description: Comprehensive code cleanup using Knip and best practices for codebase maintenance
 argument-hint: '[check|fix|deep] [--deps] [--exports] [--files] [--no-commit]'
 allowed-tools: Bash, Read, Grep, Glob, Edit, AskUserQuestion, TodoWrite
-category: application
 ---
 
 # Application Cleanup
@@ -33,11 +33,11 @@ Parse `$ARGUMENTS` for these options:
 ### Examples
 
 ```bash
-/app:cleanup                    # Check mode - report all issues
-/app:cleanup fix                # Auto-fix safe issues
-/app:cleanup deep               # Full cleanup with prompts
-/app:cleanup check --deps       # Only check unused dependencies
-/app:cleanup fix --exports      # Auto-fix unused exports only
+/app-cleanup                    # Check mode - report all issues
+/app-cleanup fix                # Auto-fix safe issues
+/app-cleanup deep               # Full cleanup with prompts
+/app-cleanup check --deps       # Only check unused dependencies
+/app-cleanup fix --exports      # Auto-fix unused exports only
 ```
 
 ## Task
@@ -452,7 +452,7 @@ every other worktree.
 
 | Command        | Relationship                              |
 | -------------- | ----------------------------------------- |
-| `/app:upgrade` | Run cleanup BEFORE upgrading dependencies |
+| `/app-upgrade` | Run cleanup BEFORE upgrading dependencies |
 | `/git-commit`  | Cleanup commits follow same validation    |
 | `/git-push`    | Full validation before push               |
 
