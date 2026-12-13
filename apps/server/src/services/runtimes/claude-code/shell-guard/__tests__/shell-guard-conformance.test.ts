@@ -119,7 +119,7 @@ const PATHS: { runtime: string; caller: string; guard: GuardPath }[] = [
   },
   {
     runtime: 'opencode',
-    caller: 'opencode/messaging/approvals.ts',
+    caller: 'opencode/messaging/ask-guards.ts',
     guard: listCheck('opencode'),
   },
   { runtime: 'doe', caller: 'doe/approvals.ts', guard: listCheck('doe') },

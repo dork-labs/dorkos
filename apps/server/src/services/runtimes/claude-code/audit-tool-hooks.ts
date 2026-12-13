@@ -196,6 +196,45 @@ export function createFileRefusalRecorder(options: AuditToolHookOptions): FileRe
 }
 
 /**
+ * Records one tool call a runtime's own guard refused, as `refused` with a fixed reason, for a
+ * runtime with no hooks of its own (OpenCode, DOR-5023): the refusal is the record.
+ *
+ * @param runtime - The runtime that refused it.
+ * @param turn - The turn's session, folder and agent, which name who the call was for.
+ * @param call - The refused call.
+ * @param call.toolCallId - Its id.
+ * @param call.toolName - Its tool.
+ * @param call.input - Its input, as the runtime gave it.
+ * @param reason - The fixed line the record carries.
+ */
+export function recordRuntimeRefusal(
+  runtime: string,
+  turn: { sessionId: string } & Pick<MessageOpts, 'cwd' | 'forAgent' | 'roomTurn'>,
+  call: { toolCallId: string; toolName: string; input: unknown },
+  reason: string
+): void {
+  try {
+    const actor = toolActorOf(runtime, turn);
+    if (!actor) return;
+    recordRuntimeToolCall(
+      {
+        runtime,
+        sessionId: turn.sessionId,
+        toolCallId: call.toolCallId,
+        name: call.toolName,
+        input: inputText(call.input),
+        actor,
+      },
+      'refused',
+      reason
+    );
+  } catch (err) {
+    // The refusal stands whether or not it could be written down.
+    logger.warn('[audit] could not record a refused tool call', { err, runtime });
+  }
+}
+
+/**
  * The `PostToolUse` and `PostToolUseFailure` registrations, matching every
  * tool: a helper may run any of them.
  *

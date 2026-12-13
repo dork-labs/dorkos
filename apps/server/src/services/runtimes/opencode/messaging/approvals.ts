@@ -40,8 +40,6 @@
  *
  * @module services/runtimes/opencode/approvals
  */
-import { realpathSync } from 'node:fs';
-import path from 'node:path';
 import type { DirectoryGrant, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { ApprovalEvent, PermissionModeId, StreamEvent } from '@dorkos/shared/types';
 import { logger, logError } from '../../../../lib/logger.js';
@@ -59,8 +57,12 @@ import { installedPackageReadGrants } from './package-grants.js';
 import { protectedFileVerdict } from './protected-files.js';
 import { turnProtectedRoots } from '../../shared/policy/turn-protected-roots.js';
 import type { ProtectedPathRoots } from '../../../core/protected-paths/protected-path-check.js';
-import { checkShellCommand } from '../../shared/policy/package-hooks.js';
-import { checkShellProtectedWrites } from '../../shared/policy/shell-protected-writes.js';
+import {
+  heldEditRefusal,
+  recordHeldRefusal,
+  shellGuardVerdict,
+  turnHeldFolders,
+} from './ask-guards.js';
 import type { ShellChecker } from '../../claude-code/shell-guard/guard-host.js';
 import type { RuntimeWaitDeps } from '../../../core/load-gate/runtime-wait.js';
 import { HeavyShellSlots, holdHeavyShell } from './load-gate-hold.js';
@@ -418,99 +420,6 @@ export async function rejectPermissionWithReason(
 }
 
 /**
- * Check one `bash` ask: the protected-files list first, at every level
- * (`shell-protected-writes.ts`, DOR-4522), then the installed packages' own
- * shell guards (DOR-4379).
- *
- * The command rides the ask's `metadata.command`. One that names none is
- * refused at Full, and when a package's shell check applies (see
- * `checkShellCommand`); a check that throws is refused too.
- *
- * @param deps - The runtime state, for the live permission mode
- * @param turn - The turn's routing: session and working directory
- * @param approval - The mapped `bash` ask
- * @param check - The turn's protected roots, whether the ask runs at Full, and whether it gets a card
- */
-async function shellGuardVerdict(
-  deps: ApprovalGateDeps,
-  turn: ApprovalRouting,
-  approval: ApprovalEvent,
-  check: { roots: ProtectedPathRoots; full: boolean; raisesCard: boolean }
-): Promise<{ allowed: true } | { allowed: false; reason: string; reasonType: string }> {
-  let command: string | undefined;
-  let start: string | null = null;
-  try {
-    const parsed = JSON.parse(approval.input) as { command?: unknown; dorkosWorkdir?: unknown };
-    command = typeof parsed.command === 'string' ? parsed.command : undefined;
-    start = shellStartFolder(parsed, turn);
-  } catch {
-    command = undefined;
-  }
-  const listed = await checkShellProtectedWrites({
-    command,
-    start,
-    raisesCard: check.raisesCard,
-    roots: check.roots,
-    full: check.full,
-    runtime: 'opencode',
-    ...(deps.shellCheck ? { check: deps.shellCheck } : {}),
-  });
-  if (!listed.allowed) return { ...listed, reasonType: 'protected_path' };
-  const permissionMode = deps.registry.get(turn.sessionId)?.permissionMode;
-  try {
-    const verdict = await checkShellCommand({
-      runtime: 'opencode',
-      cwd: turn.cwd,
-      command,
-      sessionId: turn.sessionId,
-      ...(permissionMode !== undefined ? { permissionMode } : {}),
-    });
-    return verdict.allowed ? verdict : { ...verdict, reasonType: 'package_hook' };
-  } catch (err) {
-    logger.warn('[PackageHooks] OpenCode shell check failed', logError(err));
-    return {
-      allowed: false,
-      reasonType: 'package_hook',
-      reason: "DorkOS could not run this project's safety checks, so this command was blocked.",
-    };
-  }
-}
-
-/**
- * The folder an OpenCode `bash` call starts in: its `workdir` against the session's folder, as
- * OpenCode resolves it, or the session's folder when it names none. `null` when the call's own
- * input wasn't seen, so nothing says where it runs.
- *
- * @param input - The ask's input, as the event mapper wrote it.
- * @param input.dorkosWorkdir - The call's `workdir`; `null` for none; absent when unseen.
- * @param turn - The turn, for the session's folder.
- * @internal Exported for testing.
- */
-export function shellStartFolder(
-  input: { dorkosWorkdir?: unknown },
-  turn: Pick<ApprovalRouting, 'cwd' | 'directory'>
-): string | null {
-  if (!('dorkosWorkdir' in input)) return null;
-  const base = turn.directory || turn.cwd;
-  const workdir = input.dorkosWorkdir;
-  // OpenCode takes an empty `workdir` as none.
-  if (workdir === null || workdir === '') return realFolder(base);
-  return typeof workdir === 'string' ? realFolder(path.resolve(base, workdir)) : null;
-}
-
-/**
- * Where a folder really is, its links followed, since the shell runs there and `..` climbs from
- * there; as named when it isn't there yet (Security S1).
- */
-function realFolder(folder: string): string {
-  try {
-    return realpathSync(folder);
-  } catch {
-    return folder;
-  }
-}
-
-/**
  * Permission-mode enforcement on the mapped turn stream (NOTES.md §2):
  * auto-approvable requests are answered `once` and SUPPRESSED (the user
  * never sees a card); forwarded requests are tracked with an auto-deny
@@ -662,6 +571,29 @@ async function* decideApproval(
       );
       return;
     }
+    // A held turn may not change a folder whose code runs with no click (DOR-5023), in any mode.
+    const heldFolders = await turnHeldFolders(turn, roots);
+    const heldEdit = heldFolders && heldEditRefusal(turn, approval, heldFolders);
+    if (heldFolders && heldEdit) {
+      recordHeldRefusal(turn, approval, heldFolders.heldBy);
+      await rejectPermissionWithReason(
+        deps.provider,
+        { ocSessionId: askedIn, cwd, directory: turn.directory },
+        approval.toolCallId,
+        heldEdit
+      );
+      yield {
+        type: 'permission_denied',
+        data: {
+          toolCallId: approval.toolCallId,
+          toolName: approval.toolName,
+          reasonType: 'held_folder',
+          reason: heldEdit,
+          message: heldEdit,
+        },
+      };
+      return;
+    }
     // The shell's own checks answer next, before folder grants and before the
     // mode's auto-approve, so Full cannot skip them: the protected-files list
     // (DOR-4522), then an installed package's own guards. OpenCode has no
@@ -672,7 +604,12 @@ async function* decideApproval(
       const full = mode === 'bypassPermissions';
       // A `bash` call is put to a person unless this mode approves it (grants never answer one).
       const raisesCard = resolveApprovalDecision(mode, 'bash') !== 'auto-approve';
-      const verdict = await shellGuardVerdict(deps, turn, approval, { roots, full, raisesCard });
+      const verdict = await shellGuardVerdict(deps, turn, approval, {
+        roots,
+        full,
+        raisesCard,
+        ...(heldFolders ? { heldFolders } : {}),
+      });
       if (!verdict.allowed) {
         // The model reads the guard's words as the tool's error (DOR-4447);
         // the person sees them on the event below.

@@ -231,7 +231,8 @@ export function toolTarget(name: string, input: string): AuditTarget | null {
     const address = clip(addressOf(url));
     return { type: 'url', id: address, name: address };
   }
-  const file = firstString(parsed, ['file_path', 'filePath', 'path', 'notebook_path']);
+  // `filepath` is OpenCode's edit ask (DOR-5023).
+  const file = firstString(parsed, ['file_path', 'filePath', 'filepath', 'path', 'notebook_path']);
   if (file) return { type: 'file', id: clip(file), name: clip(path.basename(file)) };
   const query = firstString(parsed, ['query', 'pattern']);
   if (query) return { type: 'search', id: clip(query), name: clip(query) };
