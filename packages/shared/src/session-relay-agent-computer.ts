@@ -87,7 +87,15 @@ import {
 } from './wire/records.js';
 import { AskAnswerSchema } from './computer-asks.js';
 import { ComputerStatusAnswerSchema, ComputerStatusCallSchema } from './wire/status.js';
-import { RelayCancelFrameSchema } from './wire/tools.js';
+import {
+  RelayCancelFrameSchema,
+  ToolExposureSchema,
+  ToolImageSchema,
+  ToolsVersionSchema,
+  WIRE_TOOL_MAX_IMAGES,
+  wireToolsCallFields,
+  wireToolsRunFields,
+} from './wire/tools.js';
 
 // === Limits ===
 
@@ -336,6 +344,7 @@ export const RelayCallSchema = z.discriminatedUnion('op', [
     op: z.literal('tools.list'),
     agentId: RelayAgentIdSchema,
     sessionId: RelaySessionIdSchema,
+    ...wireToolsRunFields,
   }),
   z
     .strictObject({
@@ -344,6 +353,8 @@ export const RelayCallSchema = z.discriminatedUnion('op', [
       sessionId: RelaySessionIdSchema,
       tool: ToolNameSchema,
       input: boundedJsonValue(AGENT_COMPUTER_MAX_TOOL_INPUT_BYTES),
+      ...wireToolsRunFields,
+      ...wireToolsCallFields,
     })
     .refine(fitsOneFrame, { message: TOO_LARGE }),
   ComputerStatusCallSchema,
@@ -368,6 +379,11 @@ export const RelayToolSummarySchema = z.strictObject({
 
 /** See {@link RelayToolSummarySchema}. */
 export type RelayToolSummary = z.infer<typeof RelayToolSummarySchema>;
+
+/** One tool as `tools.list` answers it: the summary, plus its `exposure` (`tools.list.exposure`). */
+export const RelayListedToolSchema = RelayToolSummarySchema.extend({
+  exposure: ToolExposureSchema.optional(),
+});
 
 /**
  * A tool's answer: its output, or why it failed. A failed tool is still an
@@ -394,6 +410,27 @@ export const RelayToolCallOutcomeSchema = z.discriminatedUnion('ok', [
 /** See {@link RelayToolCallOutcomeSchema}. */
 export type RelayToolCallOutcome = z.infer<typeof RelayToolCallOutcomeSchema>;
 
+/**
+ * A `tools.call` answer: the outcome, where an `ok` one may carry pictures
+ * (`tools.call.images`). Output and pictures together stay inside the one
+ * output bound, on the wire and at the tools port alike.
+ */
+export const RelayToolCallAnswerSchema = z
+  .discriminatedUnion('ok', [
+    RelayToolCallOutcomeSchema.options[0].extend({
+      images: z.array(ToolImageSchema).min(1).max(WIRE_TOOL_MAX_IMAGES).optional(),
+    }),
+    RelayToolCallOutcomeSchema.options[1],
+  ])
+  .refine(
+    (answer) =>
+      !answer.ok ||
+      answer.images === undefined ||
+      jsonByteLength({ output: answer.output, images: answer.images }) <=
+        AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES,
+    { message: 'Too large to answer in one call' }
+  );
+
 /** The answer body for each call `op`. */
 export const RelayCallResultBodySchemas = {
   /**
@@ -403,10 +440,11 @@ export const RelayCallResultBodySchemas = {
    */
   'tools.list': z
     .strictObject({
-      tools: z.array(RelayToolSummarySchema).max(AGENT_COMPUTER_MAX_TOOLS),
+      tools: z.array(RelayListedToolSchema).max(AGENT_COMPUTER_MAX_TOOLS),
+      toolsVersion: ToolsVersionSchema.optional(),
     })
     .refine(fitsOneFrame, { message: TOO_LARGE }),
-  'tools.call': RelayToolCallOutcomeSchema.refine(fitsOneFrame, { message: TOO_LARGE }),
+  'tools.call': RelayToolCallAnswerSchema.refine(fitsOneFrame, { message: TOO_LARGE }),
   'computer.status': ComputerStatusAnswerSchema,
   'records.put': WireReportAnswerSchema,
   'run.fact': WireReportAnswerSchema,

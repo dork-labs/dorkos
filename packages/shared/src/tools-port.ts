@@ -18,10 +18,10 @@
  * @module shared/tools-port
  */
 import { z } from 'zod';
-import { jsonByteLength } from './bounded-json.js';
 import { RelayAgentIdSchema } from './session-relay.js';
 import {
-  AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES,
+  RelayListedToolSchema,
+  RelayToolCallAnswerSchema,
   RelayToolCallOutcomeSchema,
   RelayToolSummarySchema,
   type RelayToolCallOutcome,
@@ -29,24 +29,25 @@ import {
 } from './session-relay-agent-computer.js';
 import { RunIdSchema } from './turn-port.js';
 import type { WireFeature } from './wire/features.js';
+import {
+  BackgroundWorkIdSchema,
+  ToolExposureSchema,
+  ToolImageSchema,
+  type ToolExposure,
+  type ToolImage,
+} from './wire/tools.js';
 
 export {
+  BackgroundWorkIdSchema,
   RelayToolCallOutcomeSchema,
   RelayToolSummarySchema,
+  ToolExposureSchema,
+  ToolImageSchema,
   type RelayToolCallOutcome,
   type RelayToolSummary,
+  type ToolExposure,
+  type ToolImage,
 };
-
-/**
- * One piece of background work, by the id its runtime gave it when it started
- * (`BackgroundTaskStartedEventSchema.taskId`). Registered with its run before
- * any call may name it (§5.1, condition 1).
- */
-export const BackgroundWorkIdSchema = z
-  .string()
-  .min(1)
-  .max(200)
-  .regex(/^[\w.:-]+$/);
 
 /** See {@link BackgroundWorkIdSchema}. */
 export type BackgroundWorkId = z.infer<typeof BackgroundWorkIdSchema>;
@@ -73,50 +74,11 @@ export const ToolsPortContextSchema = z
 /** See {@link ToolsPortContextSchema}. */
 export type ToolsPortContext = z.infer<typeof ToolsPortContextSchema>;
 
-/**
- * The MCP hints a tool is listed with. Advisory to the model's client; the
- * gate never reads them.
- */
-const ToolAnnotationsSchema = z.strictObject({
-  title: z.string().min(1).max(200).optional(),
-  readOnlyHint: z.boolean().optional(),
-  destructiveHint: z.boolean().optional(),
-  idempotentHint: z.boolean().optional(),
-  openWorldHint: z.boolean().optional(),
-});
-
-/**
- * How a tool is listed beyond its name, words and input (feature
- * `tools.list.exposure`): whether a client loads it eagerly, the hint a
- * deferred client searches by, and its MCP annotations.
- */
-export const ToolExposureSchema = z.strictObject({
-  alwaysLoad: z.boolean().optional(),
-  searchHint: z.string().min(1).max(1_000).optional(),
-  annotations: ToolAnnotationsSchema.optional(),
-});
-
-/** See {@link ToolExposureSchema}. */
-export type ToolExposure = z.infer<typeof ToolExposureSchema>;
-
 /** One tool as the port lists it: the wire summary, plus how it is exposed. */
-export const ToolsPortToolSchema = RelayToolSummarySchema.extend({
-  exposure: ToolExposureSchema.optional(),
-});
+export const ToolsPortToolSchema = RelayListedToolSchema;
 
 /** See {@link ToolsPortToolSchema}. */
 export type ToolsPortTool = z.infer<typeof ToolsPortToolSchema>;
-
-/** One picture a tool answered with (feature `tools.call.images`), as base64 bytes. */
-export const ToolImageSchema = z.strictObject({
-  mimeType: z.enum(['image/png', 'image/jpeg', 'image/gif', 'image/webp']),
-  data: z.string().min(1).base64(),
-});
-
-/** See {@link ToolImageSchema}. */
-export type ToolImage = z.infer<typeof ToolImageSchema>;
-
-const [OkOutcomeSchema, FailedOutcomeSchema] = RelayToolCallOutcomeSchema.options;
 
 /**
  * A tool's answer as the port returns it: the wire outcome, where an `ok`
@@ -129,19 +91,7 @@ const [OkOutcomeSchema, FailedOutcomeSchema] = RelayToolCallOutcomeSchema.option
  * never parsed back into an object: `code` is the only field code may branch
  * on. Gate refusals and asks are `ok` answers, as they are on every MCP door.
  */
-export const ToolsPortOutcomeSchema = z
-  .discriminatedUnion('ok', [
-    OkOutcomeSchema.extend({ images: z.array(ToolImageSchema).min(1).max(8).optional() }),
-    FailedOutcomeSchema,
-  ])
-  .refine(
-    (outcome) =>
-      !outcome.ok ||
-      outcome.images === undefined ||
-      jsonByteLength({ output: outcome.output, images: outcome.images }) <=
-        AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES,
-    { message: 'Too large to answer in one call' }
-  );
+export const ToolsPortOutcomeSchema = RelayToolCallAnswerSchema;
 
 /** See {@link ToolsPortOutcomeSchema}. */
 export type ToolsPortOutcome = z.infer<typeof ToolsPortOutcomeSchema>;

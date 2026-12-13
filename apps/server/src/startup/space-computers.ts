@@ -67,8 +67,10 @@ import {
   repairLinkedComputers,
   spaceComputerStore,
   type SpaceComputerRecord,
+  writesComputerRecord,
   type SpaceComputerStore,
 } from '../services/space-computers/index.js';
+import { handComputerRecordRule } from '../services/core/capabilities/wire/wire-table.js';
 import { hostRefOf } from '@dorkos/shared/space-computers';
 import { auditTrail, recordAudit } from '../services/record/audit/audit-trail.js';
 import { notify } from '../services/notifications/notification-service.js';
@@ -245,6 +247,8 @@ export async function startSpaceComputers(input: {
   dorkHome: string;
   role: ServerRole;
 }): Promise<void> {
+  // The record's own rule for what writes it, for the home's table of calls from agent computers.
+  handComputerRecordRule(writesComputerRecord);
   if (input.role === 'agent-computer') {
     keepNoComputerRecords();
     return;

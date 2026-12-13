@@ -553,6 +553,10 @@
       "types": "./src/session-relay-agent-computer.ts",
       "default": "./dist/session-relay-agent-computer.js"
     },
+    "./hub-owned-actions": {
+      "types": "./src/hub-owned-actions.ts",
+      "default": "./dist/hub-owned-actions.js"
+    },
     "./wire/features": {
       "types": "./src/wire/features.ts",
       "default": "./dist/wire/features.js"
