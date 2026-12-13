@@ -53,9 +53,9 @@ import { PublishProblemFieldsSchema } from './publish.js';
  * `sharing_off`. `sharing_off` (`501`, "Sharing pages is off.") answers only
  * a call that widens who may open a page (turning the password or the link
  * on, a new password, adding to the list), a commit, pin or unpin that
- * changes what a page with a way in shows, or asking a person to approve one
- * of those (approving one still pending answers it too). Unsharing and
- * taking a page down never answer it.
+ * changes what a page with a way in shows, or, once approvals exist, a
+ * person approving one of those. Asking for an approval never answers it.
+ * Unsharing and taking a page down never answer it.
  *
  * One more is DorkOS Cloud's answer to a machine asking for its Publish key
  * (`publish-credential.ts`): `publish_not_enabled` (`403`), DorkOS Publish is

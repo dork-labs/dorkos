@@ -416,12 +416,14 @@ export const PUBLISH_SHARING_OFF = {
  *   existing page), `POST .../pin` or `POST .../unpin` that changes what is
  *   shown while the page has a way in: exactly when {@link publishNeedsShare}
  *   is true.
- * - `wideningRequest`: `POST .../widening-requests` whose call is one of the
- *   above (a way on, `list_add`, `new_password`, or a `pin` or `unpin` that
- *   changes what a shared page shows). Approving a request still pending
- *   answers `sharing_off` too and changes nothing while sharing stays off.
  *
- * Always works (`false`):
+ * Never `sharing_off` (`false`):
+ * - `wideningRequest`: `POST .../widening-requests`. While widening requests
+ *   have no approval path, the route answers `409` `approval_unavailable`
+ *   whatever the switch says: one constant answer, before any lookup, that
+ *   reads and stores nothing. Once approvals exist, `sharing_off` applies at
+ *   approval time: approving a request whose call is one of the above, while
+ *   sharing is off, answers `sharing_off` and changes nothing.
  * - `updateUnshared`: the same changes to a page with no way in.
  * - `unshare`: `POST .../ways` with a way turned off, and `POST .../list/remove`.
  * - `takeDown`: `DELETE .../pages/{pageId}`.
@@ -436,7 +438,7 @@ export const PUBLISH_SHARING_OFF_CALLS = {
   newPassword: true,
   listAdd: true,
   updateShared: true,
-  wideningRequest: true,
+  wideningRequest: false,
   updateUnshared: false,
   unshare: false,
   takeDown: false,
@@ -906,11 +908,13 @@ export const PublishWideningCallSchema = z
  * - Single use; it ends within an hour.
  * - A service with no sign-in answers `409` `approval_unavailable`, the same
  *   for every page id, before it looks the page up.
- * - While sharing is switched off, a request whose call would answer
- *   `sharing_off` itself (`ways` turning a way on, `list_add`,
- *   `new_password`, or a `pin` or `unpin` that changes what a shared page
- *   shows) answers `501` `sharing_off` ({@link PUBLISH_SHARING_OFF}).
- *   Approving one still pending answers `sharing_off` too and changes nothing.
+ * - Making a request never answers `sharing_off`. While widening requests
+ *   have no approval path, this route answers `approval_unavailable` above,
+ *   whatever the switch says. Once approvals exist, `sharing_off`
+ *   ({@link PUBLISH_SHARING_OFF}) applies at approval time: approving a
+ *   request whose call would answer it itself (`ways` turning a way on,
+ *   `list_add`, `new_password`, or a `pin` or `unpin` that changes what a
+ *   shared page shows), while sharing is off, answers it and changes nothing.
  */
 export const PublishWideningRequestSchema = z
   .object({ call: PublishWideningCallSchema })

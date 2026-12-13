@@ -3,6 +3,7 @@ covers:
   - 'feat(cloud-api): add the sharing_off Publish refusal to the contract'
   - 'feat(cloud-api): sharing_off covers every call that widens or changes a shared page'
   - 'fix(cloud-api): the Publish MCP commit tool can return sharing_off'
+  - 'fix(cloud-api): asking for a widening approval answers approval_unavailable, not sharing_off'
 ---
 
 ### Added
