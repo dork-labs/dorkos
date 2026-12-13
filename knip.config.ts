@@ -252,6 +252,8 @@ const config: KnipConfig = {
         // W14-2 (DOR-5292): the turn port's facts and records into an agent computer's outbox.
         // The computer entry (W20) composes it in place of the in-process sink. Remove then.
         'src/services/core/session-relay/wire-clients/outbox/outbox-sink.ts',
+        // W14-3 (DOR-5292): the asks port over the wire, composed by the computer entry (W20).
+        'src/services/core/session-relay/wire-clients/asks-client.ts',
         // Named by specs/computer-side-starts-alone/02-specification.md (§6, C18; DOR-5152); kept until
         // startup builds the browser registry store (`createBrowserRegistryStore`), which takes
         // this person check.

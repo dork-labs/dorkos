@@ -24,6 +24,7 @@ export {
   type WireReceiverDeps,
   type WireReport,
 } from './wire-receiver.js';
+export { createWireAsks, refuseRemoteAsks } from './wire-asks.js';
 
 /** The parts of the installed run record the receiver writes through. */
 export interface RunRecordParts {

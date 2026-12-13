@@ -61,7 +61,7 @@ import { SERVED_READ_FEATURES } from '@dorkos/shared/wire/reads';
 import { AGENTS_SYNC_FEATURES, AGENTS_SYNC_LAUNCH_FEATURE } from '@dorkos/shared/wire/agents';
 import { forwardingRuntimes } from './forwarding-runtime/index.js';
 import type { HomeCallServer } from './agent-computer-hello.js';
-import { serveReport } from './records-receiver/index.js';
+import { serveAsk, serveReport } from './records-receiver/index.js';
 
 /** A relay secret as computers present it: 32 random bytes, base64url. */
 const SECRET_PATTERN = /^Bearer ([A-Za-z0-9_-]{43})$/;
@@ -169,7 +169,7 @@ export function recordedConnection(
  * facts (W11), which it sends only for a placed agent, so nothing goes before
  * W18 writes a placement, with the runtime each computer says would run one
  * (`agents.sync.launch`, W11 PR2), kept as a label. It serves the records and
- * run facts a computer reports (W14, `records-receiver/`), each written once
+ * run facts a computer reports and the asks it raises (W14, `records-receiver/`), each once
  * as that computer's. Each later step adds its own here.
  *
  * @internal Exported for testing.
@@ -185,9 +185,11 @@ export const HOME_CALLS: HomeCallServer = {
     AGENTS_SYNC_LAUNCH_FEATURE,
     'records.put',
     'run.fact',
+    'asks.raise',
   ],
   serve: async (call, _signal, caller) => {
     if (call.op === 'records.put' || call.op === 'run.fact') return serveReport(call, caller);
+    if (call.op === 'asks.raise') return serveAsk(call, caller);
     throw new Error('No such call is served yet');
   },
 };

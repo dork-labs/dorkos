@@ -4,7 +4,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import { RelayCallSchema } from '../../session-relay-agent-computer.js';
-import { RecordsPutCallSchema, RunFactCallSchema, WIRE_REPORT_MAX_BYTES } from '../records.js';
+import {
+  AsksRaiseCallSchema,
+  RecordsPutCallSchema,
+  RunFactCallSchema,
+  WIRE_REPORT_MAX_BYTES,
+} from '../records.js';
 import { WireRunFactSchema } from '../turns.js';
 
 const ID = '01HZY8X3K7Q4M2N6P9R5T1V0WK';
@@ -34,6 +39,26 @@ describe('report frames', () => {
     ['a record past its size', { ...put, record: { text: 'x'.repeat(WIRE_REPORT_MAX_BYTES) } }],
   ])('refuses %s', (_case, body) => {
     expect(RecordsPutCallSchema.safeParse(body).success).toBe(false);
+  });
+
+  it('an ask round-trips, rides a call, and refuses a field it does not name', () => {
+    const ask = {
+      op: 'asks.raise',
+      id: ID,
+      ask: {
+        kind: 'repo_config',
+        request: {
+          kind: 'hooks',
+          digest: 'd1',
+          names: ['pre-commit'],
+          detail: 'echo hi',
+          cwd: '/w',
+        },
+      },
+    };
+    expect(AsksRaiseCallSchema.parse(JSON.parse(JSON.stringify(ask)))).toEqual(ask);
+    expect(RelayCallSchema.parse(ask)).toEqual(ask);
+    expect(AsksRaiseCallSchema.safeParse({ ...ask, bootId: BOOT }).success).toBe(false);
   });
 
   it('a bound fact is never another computer’s', () => {
