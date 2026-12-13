@@ -517,7 +517,7 @@ The rest of the spec's §10.1 lands with its own steps: the ways in, the list, a
 
 **Shapes** are in `packages/shared/src/publishing-schemas.ts`: the source union (`web_files` with `path`, `doc` with a `.md` `path` or a `canvasDocumentId`, `mini_app` with `extensionId`, and `agentId` beside a path only when a person names whose folder), each input and output, and the problem extensions. The source union is strict: an unknown field is refused.
 
-**Errors** are problem documents, and a refusal saves nothing. Five codes are new, in `packages/shared/src/problem-codes/publishing.ts`:
+**Errors** are problem documents, and a refusal saves nothing. Six codes are new, in `packages/shared/src/problem-codes/publishing.ts`:
 
 | Code                     | Status | When                                                                                                                                                         |
 | ------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -526,6 +526,7 @@ The rest of the spec's §10.1 lands with its own steps: the ways in, the list, a
 | `page_changed`           | 412    | The page's live state is not the call's `expect`; carries the page as it is now                                                                              |
 | `not_publishable`        | 422    | The source cannot be a page yet, with `reason` and, for one file, `path`                                                                                     |
 | `publish_limit`          | 422    | Over a fixed limit, with `limit` and `max`                                                                                                                   |
+| `sharing_off`            | 501    | `page.share_password` or `page.new_password` while the Published pages experiment is off; nothing reaches DorkOS Publish. `page.unshare` always works        |
 
 The rest are the existing codes: `400 invalid_request`, `403 forbidden` (the caller's `pages` area is Blocked), `404 not_found` (no such page, a page taken down, or one this caller may not read, with one body for all three), `429 rate_limited` and `503 temporarily_unavailable` (DorkOS Publish did not answer), each with `Retry-After`. A refusal from DorkOS Publish is passed on in the app's own shape; its `scope_required` answers `publishing_unavailable` with reason `key_lacks_ability`. Its `plan_required` answers `publishing_unavailable` with reason `plan_required`.
 

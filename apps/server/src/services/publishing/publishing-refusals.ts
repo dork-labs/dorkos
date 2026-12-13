@@ -49,7 +49,8 @@ export const PUBLISHING_SENTENCES = {
   personOnly: 'Only a person can set the DorkOS Publish key, in Settings.',
   programCannotPublish: 'A program can’t publish or update a page. A person or an agent can.',
   serviceError: 'DorkOS Publish couldn’t read that call. Nothing was saved.',
-  sharingOff: 'Sharing pages is off. A person turns it on in Settings → Advanced → Experiments.',
+  sharingOff:
+    'Published pages is under Settings → Advanced → Experiments. Unsharing and take-down still work.',
   passwordOn: 'This page’s password is already on. Ask for a new one instead.',
   passwordOff: 'This page’s password is off. Turn it on first.',
   linkOn: 'Anyone with the link can already open this page.',
@@ -132,7 +133,7 @@ export const PUBLISHING_TOOL_REFUSALS: Readonly<Record<string, PublishingToolRef
     detail: PUBLISHING_SENTENCES.programCannotPublish,
   },
   PUBLISHING_SERVICE_ERROR: { code: 'internal_error', detail: PUBLISHING_SENTENCES.serviceError },
-  PAGE_SHARING_OFF: { code: 'not_supported', detail: PUBLISHING_SENTENCES.sharingOff },
+  PAGE_SHARING_OFF: { code: 'sharing_off', detail: PUBLISHING_SENTENCES.sharingOff },
   PAGE_PASSWORD_STATE: {
     code: 'conflict',
     detail: PUBLISHING_SENTENCES.passwordOn,

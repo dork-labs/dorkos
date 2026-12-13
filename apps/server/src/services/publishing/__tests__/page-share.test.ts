@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { publishExpectOf } from '@dork-labs/cloud-api';
 
 import { logger } from '../../../lib/logger.js';
+import { toolRefusalProblem } from '../../../routes/capability-refusals.js';
 import { createPublishClient } from '../publish-client.js';
 import type { TestPublishKey } from '../../../../../../packages/cloud-api/src/__tests__/support/publish-test-store.js';
 import type { PublishingKeyEntry } from '../publishing-key.js';
@@ -225,12 +226,56 @@ describe('sharing a page by password', () => {
     expect(row?.summary).toBe('Partly stopped sharing “Q3 deck”: list still on');
   });
 
+  it('stops sharing while the experiment is off: taking a share back always works', async () => {
+    const pageId = await aPage();
+    ran(await h.call('page.share_password', { pageId }, AS_MAYA));
+    sharing = false;
+    const answer = await h.call('page.unshare', { pageId }, AS_JUNIPER);
+    expect(answer).not.toMatchObject({ payload: { code: 'PAGE_SHARING_OFF' } });
+    expect(ran(answer).page.waysIn).toEqual({ list: false, password: false, link: false });
+    // DorkOS Publish itself has the password off, not only the answer.
+    const { page } = await createPublishClient({
+      baseUrl: PUBLISH_ORIGIN,
+      key: MAYA_KEY,
+      fetch: (input, init) => h.service.fetch(new Request(input, init)),
+    }).getPage(pageId);
+    expect(page.waysIn.password).toBe(false);
+    expect(h.audits.map((a) => a.input.action)).toEqual([
+      'page.published',
+      'page.shared',
+      'page.unshared',
+    ]);
+    // A program still stops nothing.
+    expect(refused(await h.call('page.unshare', { pageId }, AS_PROGRAM))).toMatchObject({
+      code: 'PAGE_PROGRAM_CANNOT_PUBLISH',
+    });
+  });
+
+  it('takes a page down while the experiment is off, as the refusal promises', async () => {
+    const pageId = await aPage();
+    sharing = false;
+    const answer = await h.call('page.take_down', { pageId }, AS_MAYA);
+    expect(answer).not.toMatchObject({ payload: { code: 'PAGE_SHARING_OFF' } });
+    ran(answer);
+    expect(refused(await h.call('page.get', { pageId }, AS_MAYA))).toMatchObject({
+      code: 'PAGE_NOT_FOUND',
+    });
+    expect(h.audits.map((a) => a.input.action)).toEqual(['page.published', 'page.taken_down']);
+  });
+
   it('shares nothing while the experiment is off, nor for a program', async () => {
     const pageId = await aPage();
     sharing = false;
-    for (const id of ['page.share_password', 'page.new_password', 'page.unshare']) {
-      expect(refused(await h.call(id, { pageId }, AS_MAYA))).toMatchObject({
-        code: 'PAGE_SHARING_OFF',
+    for (const id of ['page.share_password', 'page.new_password']) {
+      const payload = refused(await h.call(id, { pageId }, AS_MAYA));
+      expect(payload).toMatchObject({ code: 'PAGE_SHARING_OFF' });
+      // Over HTTP the title names what is off, not the chat's program (QA, Dec 12).
+      expect(toolRefusalProblem(payload)).toMatchObject({
+        status: 501,
+        code: 'sharing_off',
+        title: 'Sharing pages is off.',
+        detail:
+          'Published pages is under Settings → Advanced → Experiments. Unsharing and take-down still work.',
       });
     }
     sharing = true;
