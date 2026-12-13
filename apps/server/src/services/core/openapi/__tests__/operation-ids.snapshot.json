@@ -587,7 +587,7 @@
   "POST /api/mesh/agents/{id}/heartbeat": "mesh.createAgentsHeartbeat",
   "POST /api/mesh/denied": "mesh.deny_folder",
   "POST /api/onboarding/first-run": "onboarding.createFirstRun",
-  "POST /api/onboarding/welcome": "onboarding.createWelcome",
+  "POST /api/onboarding/welcome": "onboarding.post_welcome",
   "POST /api/owner-factors/authenticator-setups": "ownerFactors.start_authenticator_setup",
   "POST /api/owner-factors/authenticators": "ownerFactors.add_authenticator",
   "POST /api/owner-factors/passkeys": "ownerFactors.add_passkey",

@@ -21,7 +21,7 @@ export function createOnboardingMethods(baseUrl: string) {
     },
 
     async postOnboardingWelcome(): Promise<OnboardingWelcomeResult> {
-      return (await api.call('onboarding.createWelcome', {})) as OnboardingWelcomeResult;
+      return (await api.call('onboarding.post_welcome', {})) as OnboardingWelcomeResult;
     },
   };
 }

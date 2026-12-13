@@ -228,6 +228,7 @@
   "notifications.list tier=observe area=- audience=- mcp=-",
   "notifications.mark_all_read tier=act area=- audience=- mcp=-",
   "notifications.mark_read tier=act area=- audience=- mcp=-",
+  "onboarding.post_welcome tier=act area=- audience=person mcp=-",
   "operator.activity_list tier=observe area=- audience=- mcp=in-session,external",
   "operator.agents_recent_activity tier=observe area=- audience=- mcp=in-session,external",
   "operator.check_update tier=observe area=- audience=- mcp=in-session,external",

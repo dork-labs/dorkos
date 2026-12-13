@@ -279,7 +279,6 @@
     "POST /api/marketplace/sources/refreshes",
     "POST /api/marketplace/updates",
     "POST /api/onboarding/first-run",
-    "POST /api/onboarding/welcome",
     "POST /api/owner-factors/authenticator-setups",
     "POST /api/owner-factors/authenticators",
     "POST /api/owner-factors/passkeys",
