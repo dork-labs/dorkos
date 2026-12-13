@@ -32,6 +32,7 @@ import {
 } from '../extension-removal.js';
 import { mayRunExtensionCode, type ExtensionApprovals } from '../../extension-load-policy.js';
 import { isEnabled, type ExtensionsConfig } from '../../extension-enable-resolution.js';
+import { extensionWakes, type ExtensionWakesPort } from '../../wakes/wake-port.js';
 
 let home: string;
 
@@ -252,5 +253,37 @@ describe('stale approvals', () => {
       reason: 'installed',
     });
     expect((stored.extensions as { approvedToRun: string[] }).approvedToRun).toEqual(['here']);
+  });
+});
+
+describe('removeExtension and its watches (one-wake §7.6)', () => {
+  const calls: string[] = [];
+  const port = {
+    endForRemovedApp: (id: string) => {
+      calls.push(`end:${id}`);
+      return 1;
+    },
+    liveRunOf: () => undefined,
+  } as unknown as ExtensionWakesPort;
+  extensionWakes.set(port);
+
+  // Purpose: a removed app's watches end, each chat told, before its approval is forgotten.
+  it('ends its watches before forgetting its approval', async () => {
+    calls.length = 0;
+    approve('ledger');
+    const manager = managerOf([await copyAt(path.join(home, 'extensions'), 'ledger')]);
+    manager.forgetRunApproval = vi.fn(async () => void calls.push('forget')) as never;
+    await expect(removeExtension(manager, 'ledger')).resolves.toMatchObject({ ok: true });
+    expect(calls).toEqual(['end:ledger', 'forget']);
+  });
+
+  // Purpose: another copy of the same id still runs and still holds those watches.
+  it('leaves the watches when another copy of the same id stays', async () => {
+    calls.length = 0;
+    approve('ledger');
+    const manager = managerOf([await copyAt(path.join(home, 'extensions'), 'ledger')]);
+    manager.listShadowedPublic = (() => [{ id: 'ledger' }]) as never;
+    await removeExtension(manager, 'ledger');
+    expect(calls).not.toContain('end:ledger');
   });
 });

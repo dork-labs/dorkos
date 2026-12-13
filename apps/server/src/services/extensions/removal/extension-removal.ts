@@ -36,7 +36,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { configManager } from '../../core/config-manager.js';
 import { logConfigWrite } from '../../core/operator/config-write.js';
-import { logger } from '../../../lib/logger.js';
+import { logError, logger } from '../../../lib/logger.js';
+import { extensionWakes } from '../wakes/wake-port.js';
 import type { ExtensionManager } from '../extension-manager.js';
 
 /** The part of the extension manager removal reads and drives. */
@@ -142,6 +143,25 @@ function forgetPersonChoices(id: string, subsystem: string): void {
 }
 
 /**
+ * End every active watch a removed mini app holds (`app_removed`). Before
+ * startup set the wake port there are none to end; a failure is logged and
+ * the removal goes on, since each watch still ends at its deadline.
+ *
+ * @param id - The extension being removed.
+ */
+function endWatchesOf(id: string): void {
+  try {
+    const ended = extensionWakes.get()?.endForRemovedApp(id) ?? 0;
+    if (ended > 0) logger.info(`[Extensions] Ended ${ended} watch(es) of ${id}`);
+  } catch (err) {
+    logger.warn('[Extensions] could not end a removed extension’s watches', {
+      extensionId: id,
+      ...logError(err),
+    });
+  }
+}
+
+/**
  * Remove an installed extension: forget every approval and choice recorded
  * for this copy, then delete its folder, then rescan.
  *
@@ -157,6 +177,11 @@ export async function removeExtension(manager: RemovalManager, id: string): Prom
   if (!(await isRemovableFolder(record.path, id, manager.dorkHome))) {
     return { ok: false, reason: 'unexpected_folder' };
   }
+
+  // Its watches end before its approval is forgotten, each asking chat told once
+  // (one-wake §7.6); fires it already saved are still delivered. Another copy of
+  // the same id (shadowed here) holds the same watches, so they stay with it.
+  if (!manager.listShadowedPublic().some((other) => other.id === id)) endWatchesOf(id);
 
   // Approvals first: if the delete then fails, what is left asks again.
   // Scoped to this copy's folder, so an approval for another copy of the
