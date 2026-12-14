@@ -291,8 +291,10 @@ describe('CloudLinkPanel', () => {
       vi.mocked(transport.getConfig).mockResolvedValue({
         ...base,
         telemetry: {
-          ...base.telemetry,
           userHasDecided: true,
+          install: true,
+          heartbeat: true,
+          errorReporting: false,
           usage: true,
           channelDefault: 'inform',
           ...overrides,

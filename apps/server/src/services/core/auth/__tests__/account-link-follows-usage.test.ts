@@ -31,8 +31,9 @@ const SHARING = { userHasDecided: true, install: true, heartbeat: true, usage: t
 
 /** The parsed `scope` of the device-code request a fetch double saw. */
 function scopeOf(fetchImpl: ReturnType<typeof routerFetch>): Record<string, unknown> {
-  const call = fetchImpl.mock.calls.find((c) => (c[0] as string).endsWith('/device/code'));
-  const body = JSON.parse((call?.[1] as RequestInit).body as string) as { scope: string };
+  const calls = fetchImpl.mock.calls as unknown as [string, RequestInit][];
+  const call = calls.find(([url]) => url.endsWith('/device/code'));
+  const body = JSON.parse(call?.[1].body as string) as { scope: string };
   return JSON.parse(body.scope) as Record<string, unknown>;
 }
 
