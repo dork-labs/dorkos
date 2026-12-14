@@ -8399,6 +8399,24 @@
         ".agents/harness.manifest.json",
         ".claude/README.md"
       ]
+    },
+    {
+      "id": "261214-165920",
+      "slug": "an-agents-work-queue-is-its-ranked-to-dos",
+      "title": "An agent's work queue is its ranked to-dos, and \"commitment\" retires",
+      "status": "proposed",
+      "created": "2026-12-14",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "amends": null,
+      "affects": [
+        "apps/server/src/services/todos/**",
+        "apps/server/src/services/work-queue/**",
+        "apps/server/src/services/heartbeats/**",
+        "packages/db/src/schema/todos/**",
+        "packages/db/src/schema/work-queue/**"
+      ]
     }
   ]
 }
