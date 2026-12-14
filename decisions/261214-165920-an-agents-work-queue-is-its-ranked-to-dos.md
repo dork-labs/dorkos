@@ -12,7 +12,7 @@ amends: null
 
 ## Status
 
-Proposed (2026-12-14) by DorkOS Code, at Dorian's request, after a research pass and an adversarial review. Dorian accepts it. Tickets: DOR-5700 (the merge) and DOR-5699 (the rename). Relates to ADR `261122-161025` (one work order), ADR `261124-131941` (the work link store) and ADR `261123-170832` (an HTTP endpoint changes in one step). Security reads this before the runner change starts, because it touches the to-do turn caps Security set.
+Proposed (2026-12-14) by DorkOS Code, at Dorian's request, after a research pass and an adversarial review. Dorian accepts it. Tickets: DOR-5700 (the merge) and DOR-5699 (the rename). Relates to ADR `261122-161025` (one work order), ADR `261124-131941` (the work link store) and ADR `261123-170832` (an HTTP endpoint changes in one step). Security reads this before the runner change starts, because it touches the to-do turn caps Security set. Amended the same day, still proposed: Dorian turned down a daily cap on an agent's to-dos, so the per-agent daily start cap retires instead of carrying over.
 
 ## Context
 
@@ -30,7 +30,7 @@ We will run every to-do turn through one runner, governed by the agent's queue s
 
 - An agent's queue is its open to-dos that someone else assigned it, in the same order the To-dos list shows (`todos.rank` first), so what a person sees on top is what starts next. Its own promises stay with its heartbeat and never start a turn.
 - Assigning a to-do to an agent is how work is queued. It starts at once when a slot is free, and otherwise waits its turn.
-- The per-agent settings (on or off, how many at once, the daily start cap) and the install-wide stop govern every to-do turn. Security's per-assigner cap and chain depth still apply; the stricter limit wins. One count serves both, read from the turn ledger.
+- The per-agent settings (on or off, and how many at once, one by default) and the install-wide stop govern every to-do turn. A to-do waits its turn and is never dropped. There is no per-agent daily start cap: the queue's daily cap setting and its raise rule retire with the queue. The only limits left are Security's guard against agent loops on to-dos one agent gives another: ten a day per assigner, and a chain depth of two, as today. The owner's to-dos never count toward it.
 - Turns start one way: through the turn port as a saved wake, as to-do turns do today (ADR `261124-150517`). A turn is live until its run ends, so a person's to-do in their Direct chat counts by its run, not by the chat.
 - The runner skips a to-do whose last run is still live, and never reruns a to-do whose run has ended unless a person asks to run it again. The ledger (`todo_turns`) is the link between a to-do and its chat. The work graph records only the chat a to-do was made in (DOR-5266); a "ran in" link is later work.
 - To-do turns keep the permission ceiling model Security set. The queue's own permission hold retires.
@@ -59,7 +59,7 @@ Separately, "commitment" retires from code. New audit rows say `todo.*` with tar
 
 ### Negative
 
-- Work can wait where it ran at once before. By default an agent runs one to-do at a time, so a second one waits for the first run to end, and the owner's assignments now count toward the agent's daily start cap (20 by default). A person can raise both.
+- Work can wait where it ran at once before. By default an agent runs one to-do at a time, so a second one waits for the first run to end. A person can raise how many run at once.
 - Security's to-do turn rules change: the install stop and a retry on resume now apply to held turns, and the queue's permission hold goes. Security reads this before the runner change.
 - A migration and an API removal. A waiting item's account choice is dropped, and the usual account choice decides instead.
 - An agent whose old queue was off with work waiting keeps its setting, so those to-dos wait until a person turns it on.
