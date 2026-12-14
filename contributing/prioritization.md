@@ -8,12 +8,12 @@ This guide is the one rubric. The `/flow` plugin's `flow create`, triage and gro
 
 MoSCoW maps onto **Linear's own priority field**. Never use a label for it.
 
-| Bucket     | Linear priority                    | Means                                                          | Where it goes                                            |
-| ---------- | ---------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------- |
-| **Must**   | High (Urgent only if broken now)   | Needed for the roadmap item being built now. Worked this week. | Its project, **Todo**, once the coordinator confirms it  |
-| **Should** | Medium                             | Important, but there is a workaround or it can wait a week.    | Its project, **Backlog**, re-checked every Monday        |
-| **Could**  | Low                                | Nice to have.                                                  | Its project, **Backlog**, closed after 60 days untouched |
-| **Won't**  | not filed, or Canceled with reason | Not worth doing. Never kept "just in case".                    | Closed now, with a one-line reason                       |
+| Bucket     | Linear priority                    | Means                                                          | Where it goes                                             |
+| ---------- | ---------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------- |
+| **Must**   | High (Urgent only if broken now)   | Needed for the roadmap item being built now. Worked this week. | Its project, **Todo**, once the coordinator confirms it   |
+| **Should** | Medium                             | Important, but there is a workaround or it can wait a week.    | Its project, **Backlog**, stale ones decided every Monday |
+| **Could**  | Low                                | Nice to have.                                                  | Its project, **Backlog**, closed after 60 days untouched  |
+| **Won't**  | not filed, or Canceled with reason | Not worth doing. Never kept "just in case".                    | Closed now, with a one-line reason                        |
 
 **Most items are Should.** Must has to stay rare enough to mean something: if more than about one item in five you file is a Must, your bar is too low. When in doubt between two buckets, pick the lower one.
 
@@ -63,18 +63,28 @@ Missing any of these means **don't file it yet**: ask the one person who knows, 
 6. **Done when:** one to three checkable lines saying what is true when it is finished.
 7. **Duplicate check:** search open DOR issues for the key words first. If a near match exists, **comment on it** with your new detail instead of filing. Say in the description what you searched for.
 
-**One parent, not ten children.** Small follow-ups from one review or one PR go in **one** issue with a checklist, not one issue each.
+**One parent, not ten children.** Small follow-ups from one review or one PR go in **one** issue with a checklist, not one issue each. Once an open issue from a PR exists, the next finding from that PR is a checklist line on it, not a new issue. Only a Must gets its own issue; if the coordinator lowers it, it moves onto the PR's issue as a checklist line and is closed as Duplicate. This is the biggest lever on the backlog: from Sep 21 to Dec 13 2026, review findings were a third of all new issues, and one PR spawned up to 21 issues in a day ([research/20261214_linear-intake-vs-throughput.md](../research/20261214_linear-intake-vs-throughput.md)).
 
 **A step ticket links its spec; it does not copy it.** A ticket for one step of a spec holds: the title, a link to the spec section, "needs first", "done when", size and owner. Everything else is read from the spec, so the spec stays the one place it is written. Don't paste spec paragraphs or audit notes into a ticket or a comment; link the spec section or the one note that holds them.
 
 ## After triage
 
 - **Must:** its project, Todo, worked this week, once the coordinator confirms it.
-- **Should:** its project, Backlog. Every Monday, the coordinator re-checks the Should list: promote to Must, keep, or drop to Could.
+- **Should:** its project, Backlog. Every Monday, the coordinator decides every Should with no update in 30 days, one issue at a time: promote to Must, keep it with a one-line reason as a comment on the issue, or drop it to Could, which starts its 60-day clock. See _The Monday review_ below.
 - **Could:** its project, Backlog. The groom closes it as Canceled after **60 days with no update** (flow's `couldExpiryDays` setting, default 60), with a comment saying it closed as a stale Could and can be reopened if it matters. Reopening is cheap; carrying it forever is not. A Could labelled `security` or `needs-security-design` never expires (flow's `neverExpireLabels`): keep that label on every security Could, so a known risk never drops off the list unseen.
 - **Won't:** Canceled now, with a one-line reason.
 
 The expiry applies only to an issue a person or agent deliberately marked Could. Never bulk re-bucket, demote or close old issues with a script.
+
+## The Monday review
+
+Every Monday the coordinator does three things, issue by issue, never with a script:
+
+1. **Decides every stale Should.** Each Should with no update in 30 days is promoted to Must, kept with a one-line reason as a comment on the issue (which restarts its 30 days), dropped to Could, or closed with a written reason as in _Cleaning the existing Backlog_.
+2. **Finishes the half-filed issues.** Each issue still in Triage, and each open issue with no size, gets what _What every issue has at filing_ asks for, or is closed as Won't.
+3. **Posts one number: the net change.** Issues filed last week minus issues closed last week (Done, Canceled and Duplicate), for the week Monday to Sunday, US Central. The goal is **below zero**: the open pile shrinks. Post it with the two counts it came from, for example "Net +12: 60 filed, 48 closed."
+
+If steps 1 and 2 are longer than one sitting, take the oldest issues first, finish the rest the next Monday, and post how many are left beside the net change. The Monday review sets buckets; the weekly cleaning below closes shipped and duplicate work.
 
 ## Cleaning the existing Backlog: a scalpel, not a hatchet
 
@@ -82,7 +92,6 @@ Each weekly cycle, the coordinator reviews **one** project's Backlog. It closes 
 
 ## Where this is enforced
 
-- **`flow create`** (the `/flow` plugin) refuses an item missing a field and names what is missing, runs the duplicate search, and sets the project.
-- **`/flow:triage` and the daily `flow-triage` schedule** apply the buckets to anything still in Triage.
+- **`flow create`** (the `/flow` plugin) refuses an item missing a field and names what is missing, runs the duplicate search, and sets the project.- **`/flow:triage` and the daily `flow-triage` schedule** apply the buckets to anything still in Triage.
 - **`/flow:groom`** closes stale Could items and flags project-less ones.
 - **Agents** that file issues read this file through the shared filing rules in their own instructions.
