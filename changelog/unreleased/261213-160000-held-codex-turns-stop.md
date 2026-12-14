@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(runtimes): stop a Codex turn when a hold lands, and decline its sandbox escapes (DOR-5023)'
+  - 'fix(runtimes): import recordAudit again after main moved tool rows to writeToolCallRow (DOR-5023)'
 ---
 
 ### Security

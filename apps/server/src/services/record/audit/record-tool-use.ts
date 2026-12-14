@@ -60,7 +60,7 @@ import {
   OPENCODE_DORKOS_TOOL_PREFIX,
 } from '../../core/tool-names/tool-names.js';
 import { homeOf, resolveAgentHome, turnAgentOf } from '../../core/agent-identity/agent-home.js';
-import { auditTrail } from './audit-trail.js';
+import { auditTrail, recordAudit } from './audit-trail.js';
 import { writeToolCallRow } from './tool-call-report.js';
 import { redactAuditText } from './audit-redaction.js';
 import { outsideTextMarker } from './outside-text-stream.js';
