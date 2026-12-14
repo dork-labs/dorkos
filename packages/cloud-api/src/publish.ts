@@ -884,14 +884,18 @@ export function publishNeedsShare(
 /**
  * `GET /v1/publish/pages/{pageId}/opens`: who opened the page, newest first.
  * Needs `pages:read`. `email` is present only for the owner and a list entry;
- * a password opener is never named.
+ * a password opener and a link opener are never named. `link` is an open by
+ * anyone with the link, while that way in is on: anonymous, like `password`.
+ * A `way` a later release adds reads as `unrecognised`.
  */
 export const PublishOpenLogSchema = z
   .object({
     items: z.array(
       z.object({
         at: TimestampSchema,
-        way: tolerantEnum(z.enum(['owner', 'list', 'password'])).describe('How they got in.'),
+        way: tolerantEnum(z.enum(['owner', 'list', 'password', 'link'])).describe(
+          'How they got in. Only owner and list name who.'
+        ),
         email: z.string().min(1).optional().describe('Only for the owner and a list entry.'),
       })
     ),

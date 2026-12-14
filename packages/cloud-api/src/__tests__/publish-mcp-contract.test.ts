@@ -81,6 +81,52 @@ describe('the tool list', () => {
       expect(description, name).not.toMatch(/https?:|\n/);
     }
   });
+
+  it('tells an agent, in each changing tool`s line, what sharing being off does to it', () => {
+    // Each tool's Publish calls, as PUBLISH_SHARING_OFF_CALLS names them.
+    const callsOf: Partial<
+      Record<api.PublishMcpToolName, (keyof typeof api.PUBLISH_SHARING_OFF_CALLS)[]>
+    > = {
+      publish_turn_on_way: ['setPassword', 'setLink'],
+      publish_new_password: ['newPassword'],
+      publish_add_to_list: ['listAdd'],
+      publish_commit_upload: ['updateShared', 'updateUnshared'],
+      publish_turn_off_way: ['unshare'],
+      publish_remove_from_list: ['unshare'],
+      publish_take_down: ['takeDown'],
+    };
+    const refused = (name: api.PublishMcpToolName) =>
+      callsOf[name]!.map((call) => api.PUBLISH_SHARING_OFF_CALLS[call]);
+    for (const name of [
+      'publish_turn_on_way',
+      'publish_new_password',
+      'publish_add_to_list',
+    ] as const) {
+      expect(refused(name), name).toEqual(refused(name).map(() => true));
+      expect(TOOLS[name].description, name).toMatch(
+        / Refused while sharing is switched off \(`sharing_off`\)\.$/
+      );
+    }
+    // A commit is refused only on a page others can already open (updateShared), never otherwise.
+    expect(refused('publish_commit_upload')).toEqual([true, false]);
+    expect(TOOLS.publish_commit_upload.description).toMatch(
+      / If others can already open the page \(its password, link or list is on\), it needs a key that may share, and is refused while sharing is switched off\.$/
+    );
+    for (const name of [
+      'publish_turn_off_way',
+      'publish_remove_from_list',
+      'publish_take_down',
+    ] as const) {
+      expect(refused(name), name).toEqual([false]);
+      expect(TOOLS[name].description, name).toMatch(
+        / Always works, even while sharing is switched off\.$/
+      );
+    }
+    const told = Object.keys(callsOf);
+    for (const name of names.filter((n) => !told.includes(n))) {
+      expect(TOOLS[name].description, name).not.toMatch(/sharing is switched off/);
+    }
+  });
 });
 
 describe('tool inputs and outputs', () => {
