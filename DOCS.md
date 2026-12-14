@@ -15,7 +15,7 @@ Rendered by `apps/site` (Next.js 16, Fumadocs) and served at `dorkos.ai`.
   `docs/meta.json`.
 - **`blog/`**: release notes and announcements. Read by users following the
   project. Served at `/blog`. Release-note posts are scaffolded by
-  `/system:release`. Entry point: the dated `*.mdx` files in `blog/`.
+  `/system-release`. Entry point: the dated `*.mdx` files in `blog/`.
 
 ## Internal dev
 

@@ -401,6 +401,12 @@ router.get('/', async (c) => {
         offersEnabled: welcomeBack.offersEnabled,
       };
     })(),
+    // Whether published pages are on (DOR-5302). Graduated out of Experiments
+    // in 0.153.2, so the Control Center switch and the screen read it here.
+    publishedPages: {
+      enabled:
+        configManager.get('publishedPages')?.enabled ?? USER_CONFIG_DEFAULTS.publishedPages.enabled,
+    },
     workbench: configManager.get('workbench') ?? { defaultViewers: {} },
     // Surface the sidebar organization + Shape + status-bar prefs so the client
     // can read them via useConfig() (DOR-329, DOR-355, DOR-431). Schema defaults

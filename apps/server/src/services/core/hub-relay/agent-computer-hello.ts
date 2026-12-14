@@ -62,6 +62,7 @@ import {
   wireFeatureRefusal,
   type AgentComputerFeature,
 } from '@dorkos/shared/wire/features';
+import { wireToolsFieldOutsideAgreed } from '@dorkos/shared/wire/tools';
 import { COMPUTER_STATUS_REFUSED } from '@dorkos/shared/wire/status';
 import type { ComputerRole } from '@dorkos/shared/wire/link';
 import { logger } from '../../../lib/logger.js';
@@ -122,8 +123,10 @@ export interface HomeCallServer {
 interface CallCaller {
   /** Its computer record's id, `dork:host:` and a ULID; `undefined` when it has none. */
   hostId: string | undefined;
-  /** The boot the connection's first status named; `null` before one. */
+  /** The boot the connection's first status named; `null` before one (W12). */
   bootId: string | null;
+  /** The features both sides named on this connection (W12: which answer fields may go back). */
+  agreed: readonly AgentComputerFeature[];
 }
 
 /** What a connection is told about the agent-computer path. */
@@ -238,7 +241,10 @@ export class AgentComputerLink {
       return { kind: 'answered' };
     }
     if (frame.type !== 'call') return { kind: 'frame', frame };
-    const missing = missingRelayCallFeature(this.agreed, frame.call);
+    // A call outside the agreed set, or one carrying a field whose feature was not agreed (W12).
+    const missing =
+      missingRelayCallFeature(this.agreed, frame.call) ??
+      wireToolsFieldOutsideAgreed(frame.call, this.agreed);
     if (missing !== null) return this.refuse(frame.id, wireFeatureRefusal(missing));
     if (frame.call.op === 'computer.status') return this.status(frame.id, frame.call);
     this.serve(frame.id, frame.call);
@@ -286,7 +292,11 @@ export class AgentComputerLink {
       // A server that throws at once fails the one call, like one that rejects.
       void Promise.resolve()
         .then(() =>
-          server.serve(call, signal, { hostId: this.options.computer?.hostId, bootId: this.bootId })
+          server.serve(call, signal, {
+            hostId: this.options.computer?.hostId,
+            bootId: this.bootId,
+            agreed: this.agreed,
+          })
         )
         .then((body) => this.answer(id, call, body), failed)
         .finally(() => this.home.calls.finish(computerId, id));

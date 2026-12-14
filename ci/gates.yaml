@@ -554,6 +554,14 @@ gates:
     source: .github/workflows/windows-custody-witness.yml
     purpose: Installs the same CLI package on both native Windows architectures and observes the managed child after its parent exits.
 
+  # --- windows-package-dry-run.yml ---
+  - id: wf.windows-package-dry-run.package
+    source: .github/workflows/windows-package-dry-run.yml
+    purpose: Never gates a merge. Owned by ci-steward. Daily, and on a push to main that changes a packaging input, packages the Windows installer unsigned on build-windows's windows-2022 runner with Desktop Release's own steps and installs it silently, so a runner-image or dependency break is found before the daily release.
+  - id: wf.windows-package-dry-run.alert
+    source: .github/workflows/windows-package-dry-run.yml
+    purpose: Never gates a merge. Owned by ci-steward. After a package run on main, opens one "Windows packaging dry run is red" issue per red stretch (or comments on the open one), and closes it on the next green run.
+
   # --- windows-ordinary-smoke-witness.yml ---
   - id: wf.windows-ordinary-smoke-witness.producer
     source: .github/workflows/windows-ordinary-smoke-witness.yml

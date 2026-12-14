@@ -1,13 +1,13 @@
-import { FlaskConical } from 'lucide-react';
-import { useExperimentEnabledState } from '@/layers/entities/config';
+import { Globe } from 'lucide-react';
+import { usePublishedPagesState } from '@/layers/entities/config';
 import { PublishedPagesList } from '@/layers/features/published-pages';
-import { PUBLISHED_PAGES_EXPERIMENT, useSettingsDeepLink } from '@/layers/shared/model';
+import { useAppStore } from '@/layers/shared/model';
 import { EmptyState, PageContainer, PageHeading, Skeleton } from '@/layers/shared/ui';
 
 /**
  * Published pages, at `/published-pages` (DOR-5302, spec `publish-and-share`
- * §12.2): the person's pages on DorkOS Publish. An experiment: while it is off
- * the page says where to turn it on.
+ * §12.2): the person's pages on DorkOS Publish. On by default since 0.153.2;
+ * while a person has it off, the page says where to turn it back on.
  */
 export function PublishedPagesPage() {
   return (
@@ -20,8 +20,8 @@ export function PublishedPagesPage() {
 
 /** Every state of the `/published-pages` page below its heading. */
 function PublishedPagesBody() {
-  const flag = useExperimentEnabledState(PUBLISHED_PAGES_EXPERIMENT);
-  const { open: openSettings } = useSettingsDeepLink();
+  const flag = usePublishedPagesState();
+  const openControlCenter = useAppStore((s) => s.setControlCenterOpen);
 
   if (flag.isLoading) {
     return (
@@ -34,10 +34,10 @@ function PublishedPagesBody() {
   if (!flag.enabled) {
     return (
       <EmptyState
-        icon={FlaskConical}
+        icon={Globe}
         headline="Published pages is off"
-        description="Turn it on in Settings → Advanced → Experiments."
-        action={{ label: 'Open Experiments', onClick: () => openSettings('experiments') }}
+        description="Turn it on in the Control Center."
+        action={{ label: 'Open Control Center', onClick: () => openControlCenter(true) }}
         className="py-12"
       />
     );

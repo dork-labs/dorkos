@@ -243,8 +243,6 @@ const config: KnipConfig = {
         'src/services/core/session-relay/wire-clients/outbox/outbox-sink.ts',
         // W14-3 (DOR-5292): the asks port over the wire, composed by the computer entry (W20).
         'src/services/core/session-relay/wire-clients/asks-client.ts',
-        // W12 (DOR-5291): the wire table, whose first caller is W12 PR 2's gate. Remove then.
-        'src/services/core/capabilities/wire/wire-table.ts',
         // Named by specs/computer-side-starts-alone/02-specification.md (§6, C18; DOR-5152); kept until
         // startup builds the browser registry store (`createBrowserRegistryStore`), which takes
         // this person check.

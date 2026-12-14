@@ -50,8 +50,7 @@ export const PUBLISHING_SENTENCES = {
   personOnly: 'Only a person can set the DorkOS Publish key, in Settings.',
   programCannotPublish: 'A program can’t publish or update a page. A person or an agent can.',
   serviceError: 'DorkOS Publish couldn’t read that call. Nothing was saved.',
-  sharingOff:
-    'Published pages is under Settings → Advanced → Experiments. Unsharing and take-down still work.',
+  sharingOff: 'Turn on Published pages in the Control Center. Unsharing and take-down still work.',
   passwordOn: 'This page’s password is already on. Ask for a new one instead.',
   passwordOff: 'This page’s password is off. Turn it on first.',
   sharingOffInPublish:
@@ -220,7 +219,7 @@ export function programCannotPublish(): CapabilityToolError {
   return refuse('PAGE_PROGRAM_CANNOT_PUBLISH', PUBLISHING_SENTENCES.programCannotPublish);
 }
 
-/** Sharing is off: the Published pages experiment is off on this install. */
+/** Sharing is off: Published pages is off on this install. */
 export function sharingOff(): CapabilityToolError {
   return refuse('PAGE_SHARING_OFF', PUBLISHING_SENTENCES.sharingOff);
 }

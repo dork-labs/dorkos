@@ -1,3 +1,4 @@
+// computer-side code parked in record; moves with the stream proxy (PM item 68)
 /**
  * Every tool an agent runs inside its own runtime, in the audit log (spec
  * `audit-trail` PR3).
@@ -15,17 +16,15 @@
  * A helper agent's own tool calls do not travel on the parent turn's stream.
  * Claude Code reports them through its SDK hooks, which record them through
  * {@link recordRuntimeToolCall} (`runtimes/claude-code/audit-tool-hooks.ts`).
- * Codex runs a helper in a thread of its own that DorkOS does not read, so
- * only the helper's start is recorded (`runtime.helper_started`), not the
- * tools it uses; the guide says so.
+ * Codex runs a helper in a thread of its own that DorkOS does not read, so only the helper's
+ * start is recorded (`runtime.helper_started`), not the tools it uses; the guide says so.
  *
  * ## What a row holds, and what it does not
  *
- * The tool's name, a short target (the command, the file, the host and first
- * path segment of an address), the outcome, and the session and tool-call ids
- * that find it in the transcript. Never the tool's full input or output: those
- * stay in the transcript, where they already are. The audit writer sweeps the
- * target (its id as well as its name) for anything that looks like a secret.
+ * The tool's name, a short target (the command, the file, an address's host and first path
+ * segment), the outcome, and the session and tool-call ids that find it in the transcript; never
+ * the full input or output. The audit writer sweeps the target, id and name, for secrets. Each
+ * row is written through `tool-call-report.ts`, which on another computer sends it to its home.
  *
  * ## What it skips
  *
@@ -61,7 +60,8 @@ import {
   OPENCODE_DORKOS_TOOL_PREFIX,
 } from '../../core/tool-names/tool-names.js';
 import { homeOf, resolveAgentHome, turnAgentOf } from '../../core/agent-identity/agent-home.js';
-import { auditTrail, recordAudit } from './audit-trail.js';
+import { auditTrail } from './audit-trail.js';
+import { writeToolCallRow } from './tool-call-report.js';
 import { redactAuditText } from './audit-redaction.js';
 import { outsideTextMarker } from './outside-text-stream.js';
 
@@ -347,7 +347,7 @@ export function recordRuntimeToolCall(
   if (isDorkosTool(call.runtime, call.name)) return;
   markFinished(call.sessionId, call.toolCallId);
   const target = call.target !== undefined ? call.target : toolTarget(call.name, call.input);
-  recordAudit({
+  writeToolCallRow(call, {
     actor: call.actor,
     source: {
       surface: 'runtime-tool',
@@ -413,7 +413,7 @@ function recordStillRunning(call: RuntimeToolCall): void {
   const target = toolTarget(call.name, call.input);
   // Remember the target, not the input: an input can be 8 KB, a target 200 bytes.
   waiting.set(call.toolCallId, { ...call, input: '', target });
-  recordAudit({
+  writeToolCallRow(call, {
     actor: call.actor,
     source: {
       surface: 'runtime-tool',
@@ -495,7 +495,8 @@ async function* recordDuring(
       const who = actorOf();
       if (!who) return;
       const description = typeof data.description === 'string' ? data.description : '';
-      recordAudit({
+      const call = { runtime: runtime.type, sessionId, toolCallId: taskId, name: 'helper' };
+      writeToolCallRow(call, {
         actor: who,
         source: { surface: 'runtime-tool', runtime: runtime.type, sessionId, toolCallId: taskId },
         action: 'runtime.helper_started',
@@ -600,8 +601,7 @@ export function recordToolUse(runtime: AgentRuntime): AgentRuntime {
         ): AsyncGenerator<StreamEvent> =>
           recordDuring(target, sessionId, opts, target.sendMessage(sessionId, content, opts));
       }
-      // Receiver is the real target (not the proxy) so getters/methods that
-      // touch private fields resolve against the instance that owns them.
+      // The real target, not the proxy, so methods touching private fields resolve on their owner.
       const value = Reflect.get(target, prop, target);
       return typeof value === 'function' ? value.bind(target) : value;
     },

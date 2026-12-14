@@ -343,6 +343,12 @@ export interface FrozenRunQueries {
   freeze(runId: string, values: { level: string; marks: string; at: string }): boolean;
   /** Count one helper call after the run ended, and its elapsed time when known. */
   countBackgroundCall(runId: string, elapsedMs: number | undefined): boolean;
+  /**
+   * Add the outsider mark to the run's starting marks (`marks`), keeping every other key; a mark
+   * is never taken away (W12). Kept on the store's query facet because `run-store.ts` is at its
+   * line cap.
+   */
+  addOutsiderMark(runId: string): boolean;
 }
 
 /**
@@ -388,6 +394,14 @@ export function frozenRunQueries(db: Db): FrozenRunQueries {
           ...(elapsedMs !== undefined
             ? { backgroundElapsedMs: sql`max(${turnRuns.backgroundElapsedMs}, ${elapsedMs})` }
             : {}),
+        })
+        .where(byId(runId))
+        .run().changes > 0,
+    addOutsiderMark: (runId) =>
+      db
+        .update(turnRuns)
+        .set({
+          marks: sql`json_set(coalesce(${turnRuns.marks}, '{}'), '$.outsider', json('true'))`,
         })
         .where(byId(runId))
         .run().changes > 0,

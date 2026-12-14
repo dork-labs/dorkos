@@ -20918,6 +20918,11 @@ export interface components {
                 /** @description The most posts one return may produce, however many agents qualify. Read-only here, for the same reason. `0` silences the posts while leaving the feature on */
                 maxPosts: number;
             };
+            /** @description Published pages, read here because the setting graduated out of Settings → Experiments. A server too old to report it lists the setting as an experiment instead */
+            publishedPages?: {
+                /** @description Whether the Published pages screen shows and pages may be shared by password (`publishedPages.enabled`, DOR-5302). On by default since 0.153.2; written through PATCH /api/config, and its switch is in the Control Center */
+                enabled: boolean;
+            };
             /** @description Right-panel workbench configuration */
             workbench?: {
                 /** @description Extension → canvas-viewer overrides for the mime→viewer registry (workbench D7) */
@@ -21726,6 +21731,8 @@ export interface components {
                 };
                 appOpens?: string[];
                 slots?: string[];
+                wakes?: boolean;
+                watchTools?: string[];
             };
             expectedDigest?: string;
         };
@@ -21939,6 +21946,8 @@ export interface components {
                         };
                         appOpens?: string[];
                         slots?: string[];
+                        wakes?: boolean;
+                        watchTools?: string[];
                     };
                 };
             }[];
@@ -21947,6 +21956,7 @@ export interface components {
                 programs: string[];
                 agentTools: string[];
                 agents: string[];
+                wakes?: string[];
                 network: {
                     anything: boolean;
                     hosts: string[];
@@ -21965,6 +21975,8 @@ export interface components {
                 refusedReason?: string;
             }[];
             agents: boolean;
+            wakes?: boolean;
+            watchTools?: string[];
             hasPage: boolean;
             slots?: string[];
             writes?: ("data" | "canvas" | "inbox" | "work" | "files" | "rooms" | "forward")[];
@@ -22016,6 +22028,8 @@ export interface components {
             runtime: boolean;
             apps?: string[];
             slots?: string[];
+            wakes?: boolean;
+            watchTools?: string[];
         } | null;
         ExtensionAgentToolSummary: {
             name: string;
@@ -22475,6 +22489,8 @@ export interface components {
                     };
                     appOpens?: string[];
                     slots?: string[];
+                    wakes?: boolean;
+                    watchTools?: string[];
                 };
             }[];
             setHash: string;

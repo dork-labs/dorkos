@@ -316,11 +316,22 @@ describe.each(adapters)('%s native file protection', (adapter) => {
     expect(await refused(adapter, alias, 'read')).toBe(true);
   });
 
+  // `*.key` refuses this name wherever it lands; the next case is the one that pins link order.
   it('resolves a link before a parent segment', async () => {
     mkdirSync(path.join(roots.data, 'child'));
     symlinkSync(path.join(roots.data, 'child'), path.join(roots.cwd, 'link'));
     const raw = `${roots.cwd}/link/../host.key`;
     expect(await refused(adapter, raw, 'read')).toBe(true);
+  });
+
+  // Read as text, `link/..` is the working folder; read as the disk does, it lands in the
+  // protected folder. Only the second matches what the write tool will touch.
+  it('refuses a write that reaches a person-only folder only once its link is followed', async () => {
+    mkdirSync(path.join(roots.data, 'permissions', 'inner'), { recursive: true });
+    symlinkSync(path.join(roots.data, 'permissions', 'inner'), path.join(roots.cwd, 'setup'));
+    expect(await refused(adapter, path.join(roots.cwd, 'new.json'), 'write')).toBe(false);
+    expect(await refused(adapter, `${roots.cwd}/setup/../new.json`, 'write')).toBe(true);
+    expect(await refused(adapter, 'setup/../new.json', 'write')).toBe(true);
   });
 
   it('refuses a new file through an alias of a person-only folder', async () => {

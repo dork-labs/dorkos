@@ -51,6 +51,7 @@ let gatePathEntries = #"""
 ^packages/shared/src/computer-records/
 ^apps/server/src/services/runs/records/
 ^apps/server/src/services/runs/wire-receipts/
+^apps/server/src/startup/wire-tools/
 ^apps/server/src/services/conversations/chat-origin/chat-rekey\.ts$
 ^apps/server/src/services/session/recovery/rekey-metadata\.ts$
 ^apps/server/src/services/notifications/emitters/run-lifecycle\.ts$

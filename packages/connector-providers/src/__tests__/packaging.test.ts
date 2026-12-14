@@ -232,7 +232,7 @@ describe('packaging', () => {
 describe('version lockstep', () => {
   it('matches the CLI, the repo VERSION file and @dork-labs/cloud-api exactly', () => {
     // Published atomically with the app and the cloud contract, or not at all.
-    // `/system:release` bumps all of them together; a hosted service pins both
+    // `/system-release` bumps all of them together; a hosted service pins both
     // packages to one release, so the two must never drift apart.
     const version = readFileSync(path.join(repoRoot, 'VERSION'), 'utf8').trim();
     const cli = JSON.parse(

@@ -138,7 +138,7 @@ Every operation carries `x-stability`: `stable`, `preview` or `internal` (ADR `2
 - `docs/api/openapi.json` is the published document: every operation that is not `internal`, and every component except those only `internal` operations use. The site's API pages, `/api/openapi.json` and `/api/docs` all show it.
 - `docs/api/openapi-internal.json` holds the `internal` operations and the components only they use. It has no `info`, so a release never touches it. The generated client (`packages/api-client`) and the API lint gate read it merged into the published one (`packages/api-client/scripts/api-document.ts`): the app calls internal operations, and every operation is held to the same lint rules. `openapi-fresh` compares both.
 
-The document's `info.version` is the product version: the running server's version at `/api/openapi.json`, and the repo `VERSION` in the committed `docs/api/openapi.json`. A release bumps `VERSION`, so the release PR regenerates the docs too (`.claude/commands/system/release.md`, Phase 6).
+The document's `info.version` is the product version: the running server's version at `/api/openapi.json`, and the repo `VERSION` in the committed `docs/api/openapi.json`. A release bumps `VERSION`, so the release PR regenerates the docs too (`.claude/skills/system-release/SKILL.md`, Phase 6).
 
 **The census.** `services/core/openapi/__tests__/stability-census.test.ts` fails when an operation has no `x-stability` or an unknown one, when the committed published document holds an `internal` operation or the internal part a published one, and when the published document's `info.version` differs from `VERSION`.
 
@@ -526,7 +526,7 @@ The rest of the spec's §10.1 lands with its own steps: the ways in, the list, a
 | `page_changed`           | 412    | The page's live state is not the call's `expect`; carries the page as it is now                                                                              |
 | `not_publishable`        | 422    | The source cannot be a page yet, with `reason` and, for one file, `path`                                                                                     |
 | `publish_limit`          | 422    | Over a fixed limit, with `limit` and `max`                                                                                                                   |
-| `sharing_off`            | 501    | `page.share_password` or `page.new_password` while the Published pages experiment is off; nothing reaches DorkOS Publish. `page.unshare` always works        |
+| `sharing_off`            | 501    | `page.share_password` or `page.new_password` while Published pages is off; nothing reaches DorkOS Publish. `page.unshare` always works                       |
 
 The rest are the existing codes: `400 invalid_request`, `403 forbidden` (the caller's `pages` area is Blocked), `404 not_found` (no such page, a page taken down, or one this caller may not read, with one body for all three), `429 rate_limited` and `503 temporarily_unavailable` (DorkOS Publish did not answer), each with `Retry-After`. A refusal from DorkOS Publish is passed on in the app's own shape; its `scope_required` answers `publishing_unavailable` with reason `key_lacks_ability`. Its `plan_required` answers `publishing_unavailable` with reason `plan_required`.
 

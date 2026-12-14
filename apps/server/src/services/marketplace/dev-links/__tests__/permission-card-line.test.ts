@@ -56,3 +56,27 @@ describe('parsePermissionSet', () => {
     ).toBeNull();
   });
 });
+
+describe('the wake grants on a dev-link card', () => {
+  // Purpose: a yes records wakes and watch tools, so the card a person reads names them
+  // (one-wake §7.3), and the line reads back to the very set it was written from.
+  it('names allow.wakes and the watch tools, and reads them back', () => {
+    const set: ApprovedPermissionSet = {
+      runtime: 'subprocess',
+      net: [],
+      run: [],
+      agents: false,
+      slots: [],
+      wakes: true,
+      watchTools: ['watch_alpha', 'watch_zeta'],
+    };
+    const line = describePermissionSet(set, true);
+    expect(line).toBe(
+      'runs separately; no internet; wakes chats that ask it to watch; watch tools watch_alpha, watch_zeta'
+    );
+    expect(parsePermissionSet(line)).toEqual(set);
+    expect(line).not.toBe(
+      describePermissionSet({ ...set, wakes: undefined, watchTools: undefined }, true)
+    );
+  });
+});

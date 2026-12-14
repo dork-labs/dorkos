@@ -22,6 +22,7 @@ import { callerContext } from './caller.js';
 import { roomAuthorContext } from './room-author.js';
 import { callerBindingContext } from './caller-binding.js';
 import { sessionAccountFacts } from '../../member-checks/member-directory.js';
+import { wireComputerOf } from '../wire/wire-gate.js';
 
 /**
  * The surface's half of the handler context.
@@ -72,5 +73,11 @@ export function agentScope(
   const surface =
     supplied.auditSurface ??
     (capability.surfaces.http?.callerBar === 'agent-shell' ? ('flow-cli' as const) : undefined);
-  return { inSession: supplied.mcpServer === 'in-session', ...(surface ? { surface } : {}) };
+  // A call from an agent computer names it on every row it writes (W12).
+  const computer = wireComputerOf(supplied);
+  return {
+    inSession: supplied.mcpServer === 'in-session',
+    ...(surface ? { surface } : {}),
+    ...(computer ? { viaComputer: { via: 'computer' as const, hostId: computer.hostId } } : {}),
+  };
 }

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DorkOS API",
-    "version": "0.153.0",
+    "version": "0.153.2",
     "description": "The DorkOS server's HTTP and SSE API: sessions, agents, rooms, connections and the rest of the app, served on this computer. From this computer, an operation that takes the sign-in cookie or a personal API key needs neither while \"Ask for a password on this computer too\" is off, which is how DorkOS installs (`dorkos auth enable` turns it on). A request from another device always needs one. A call that another computer relays here is refused, and on a hub the owner signs in with their DorkOS account."
   },
   "servers": [
@@ -26285,6 +26285,19 @@
               "maxPosts"
             ],
             "description": "What agents may say when you come back after an absence (spec `team-room-home` D5.2). A server that does not report this block has no such setting, and a client must not offer the switch"
+          },
+          "publishedPages": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "description": "Whether the Published pages screen shows and pages may be shared by password (`publishedPages.enabled`, DOR-5302). On by default since 0.153.2; written through PATCH /api/config, and its switch is in the Control Center"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "description": "Published pages, read here because the setting graduated out of Settings → Experiments. A server too old to report it lists the setting as an experiment instead"
           },
           "workbench": {
             "type": "object",

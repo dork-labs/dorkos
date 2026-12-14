@@ -57,12 +57,8 @@ import { installedPackageReadGrants } from './package-grants.js';
 import { protectedFileVerdict } from './protected-files.js';
 import { turnProtectedRoots } from '../../shared/policy/turn-protected-roots.js';
 import type { ProtectedPathRoots } from '../../../core/protected-paths/protected-path-check.js';
-import {
-  heldEditRefusal,
-  recordHeldRefusal,
-  shellGuardVerdict,
-  turnHeldFolders,
-} from './ask-guards.js';
+import { heldEditRefusal, recordHeldRefusal, shellGuardVerdict } from './ask-guards.js';
+import { turnHeldFolders } from '../../shared/policy/held-folders.js';
 import type { ShellChecker } from '../../claude-code/shell-guard/guard-host.js';
 import type { RuntimeWaitDeps } from '../../../core/load-gate/runtime-wait.js';
 import { HeavyShellSlots, holdHeavyShell } from './load-gate-hold.js';

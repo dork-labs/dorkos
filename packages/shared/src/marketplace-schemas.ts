@@ -736,12 +736,48 @@ export function describeNpmLibrary(library: PreviewNpmDependency, change?: NpmLi
   if (library.optional && !flipped) parts.push('optional');
   if (change) parts.push(`was ${quotedLibraryText(change.was, NPM_LIBRARY_RANGE_SHOWN_MAX)}`);
   if (flipped) parts.push(library.optional ? 'now optional' : 'now required');
-  if (typeof library.locked === 'string') {
-    const pin = quotedLibraryText(library.locked, NPM_LIBRARY_RANGE_SHOWN_MAX);
-    parts.push(`pinned to ${pin} by the package`);
-  } else if (library.locked === null)
-    parts.push('not pinned: npm picks one in that range at install');
+  const pin = describeNpmLibraryPin(library.locked, (version) =>
+    quotedLibraryText(version, NPM_LIBRARY_RANGE_SHOWN_MAX)
+  );
+  if (pin) parts.push(pin);
   return `${quotedLibraryText(library.name, NPM_LIBRARY_NAME_SHOWN_MAX)} (${parts.join(', ')})`;
+}
+
+/**
+ * What the package's own npm lockfile does to one library (DOR-2394), in the
+ * one wording every surface uses: `pinned to X by the package`, or `not
+ * pinned: npm picks one in that range at install`. `undefined` when nobody
+ * could tell, so the surface says nothing about pinning.
+ *
+ * @param locked - {@link PreviewNpmDependency.locked}.
+ * @param showVersion - How the surface writes the pinned version (quoted on
+ *   the text cards, capped plain text elsewhere).
+ */
+export function describeNpmLibraryPin(
+  locked: string | null | undefined,
+  showVersion: (version: string) => string
+): string | undefined {
+  if (typeof locked === 'string') return `pinned to ${showVersion(locked)} by the package`;
+  if (locked === null) return 'not pinned: npm picks one in that range at install';
+  return undefined;
+}
+
+/**
+ * `zod@^4.3.6 (optional, pinned to 4.3.7 by the package)`: one library as the
+ * install dialog's npm row and the CLI install preview write it. The
+ * parentheses appear only when there is something to put in them.
+ *
+ * @param library - The library, as its package declares it.
+ */
+export function describeNpmLibraryInline(library: PreviewNpmDependency): string {
+  const parts: string[] = [];
+  if (library.optional) parts.push('optional');
+  const pin = describeNpmLibraryPin(library.locked, (version) =>
+    capLibraryText(version, NPM_LIBRARY_RANGE_SHOWN_MAX)
+  );
+  if (pin) parts.push(pin);
+  const notes = parts.length > 0 ? ` (${parts.join(', ')})` : '';
+  return `${library.name}@${library.range}${notes}`;
 }
 
 /**

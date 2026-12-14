@@ -57,7 +57,7 @@ import type { MemberCaller, MemberDirectory } from '../member-checks/member-dire
 import { viewOfCatalog, type MemberListFilter } from './context/member-list-filter.js';
 import { preGateRefusal } from './pre-gate-refusals.js';
 import { assertSubjectDeclared, subjectOfCall } from '../approvals/approval-subject.js';
-import { escalateCall } from './declarations/escalation.js';
+import { escalateCall, wireRefusal } from './declarations/escalation.js';
 import { gateViewOf } from './declarations/gate-action.js';
 import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
 import { isCapabilityAuthorityBinding } from '../../connectors/principal/capability-authority-binding.js';
@@ -556,8 +556,9 @@ export function composeRegistry(
       }
       // What only the hub may do on an agent computer, and every action nobody
       // there could approve, is refused first, trusted callers included
-      // (`agent-computer/hub-owned.ts`).
-      const sealed = agentComputerActionRefusal(capability);
+      // (`agent-computer/hub-owned.ts`); so is what the wire table refuses a
+      // call from an agent computer (`wire/wire-gate.ts`, W12).
+      const sealed = agentComputerActionRefusal(capability) ?? wireRefusal(capability, context);
       if (sealed) throw new CapabilityGateRefusal({ outcome: 'denied', payload: sealed });
       // A service it needs is not running here: one named refusal, after the
       // hub's own, before anything else is decided (C9b, `declarations/requires.ts`).

@@ -96,7 +96,12 @@ vi.mock('@/layers/entities/config', async (importOriginal) => {
   };
   // The Published pages door's experiment: off, like a fresh install.
   const OFF = { enabled: false, isLoading: false };
-  return { ...actual, useSidebarPrefs: () => PREFS, useExperimentEnabledState: () => OFF };
+  return {
+    ...actual,
+    useSidebarPrefs: () => PREFS,
+    useExperimentEnabledState: () => OFF,
+    usePublishedPagesState: () => OFF,
+  };
 });
 
 // The To-dos door's two reads, switchable per test: off by default, like a server without them.

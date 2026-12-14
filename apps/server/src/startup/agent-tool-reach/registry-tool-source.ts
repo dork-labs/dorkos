@@ -38,6 +38,7 @@ import {
 } from '../../services/tools-port/index.js';
 import { factsAtFrozenLevel, invokeInSessionCapability } from './in-session-call.js';
 import type { LoopbackHoldOf } from './loopback-hold.js';
+import { invokeWireToolCall } from './wire-tool-call.js';
 
 /** A connection tool an in-process caller's launch lists, by its capability id. */
 function connectionToolOf(registry: CapabilityRegistry, name: string, caller: InProcessCaller) {
@@ -111,6 +112,10 @@ export function registryToolSource(
         return invokeInSessionCapability(registry, principalBound, input, how, signal);
       }
       if (!capability) throw new Error(`No in-session tool named ${name}.`);
+      // A call from an agent computer (W12, `wire-tool-call.ts`).
+      if (caller.transport === 'wire') {
+        return invokeWireToolCall(registry, capability, input, caller, signal, frozen);
+      }
       if (!signal) throw new Error('A loopback call carries its signal.');
       const claims = caller.principal.claims;
       if (claims.kind !== 'runtime') throw new Error('A runtime principal is required.');

@@ -12,7 +12,7 @@ Write changelog entries and release notes that humans actually want to read. Thi
 ## When to Use
 
 - Writing a changelog fragment for a change
-- Preparing GitHub release notes via `/system:release`
+- Preparing GitHub release notes via `/system-release`
 - Reviewing changelog entries before release
 - Transforming commit messages into user-friendly descriptions
 
@@ -33,7 +33,7 @@ colliding on a shared `[Unreleased]` block (ADR `260707-231641`; full guide in
 - **Creation** — the `post-commit` hook writes a fragment from each conventional commit; curate
   it (or hand-author one) before opening a PR. **Never edit `CHANGELOG.md`'s `[Unreleased]`
   section** — it no longer holds entries.
-- **Release** — `/system:release` compiles all fragments into the new `## [X.Y.Z]` section and
+- **Release** — `/system-release` compiles all fragments into the new `## [X.Y.Z]` section and
   deletes them. Only the release process writes `CHANGELOG.md`.
 
 The entry-quality guidance below applies identically to fragment bullets.
@@ -112,7 +112,7 @@ How to satisfy the PR gate for builder-only work: the `fragment-present` check r
 If a bug was introduced after the last release, no user ever saw it — from the reader's side the feature simply ships working. A separate "Fix …" bullet only tells them about a bug they could never have hit ([Common Changelog](https://github.com/vweevers/common-changelog) makes this an explicit rule).
 
 - **Writing the fragment**: write it as usual. At commit time you rarely know whether the feature will release before the fix, and the PR check wants the commit covered. If the fix lands on the same branch as the feature it fixes, fold it into the feature's fragment instead (move the `covers:` items across).
-- **At release**: `/system:release` classifies every Fixed bullet (Phase 4 curation) and drops the ones that fix behavior introduced since the last tag. If the fix changed what a user should _know_ about the feature — a limitation lifted, behavior that settled differently from the feature's entry — that substance folds into the feature's Added/Changed entry rather than surviving as a Fixed line.
+- **At release**: `/system-release` classifies every Fixed bullet (Phase 4 curation) and drops the ones that fix behavior introduced since the last tag. If the fix changed what a user should _know_ about the feature — a limitation lifted, behavior that settled differently from the feature's entry — that substance folds into the feature's Added/Changed entry rather than surviving as a Fixed line.
 - **When unsure** whether the buggy behavior existed at the last tag: keep the fix. Over-including is harmless; wrongly dropping a real fix is not.
 
 ## Theme Blockquote (Optional)
@@ -176,7 +176,7 @@ _[One line caption. See it move → [docs page or /features section]]_
 **Full Changelog**: https://github.com/[owner]/[repo]/compare/v[prev]...v[new]
 ```
 
-**Rule: every release with user-visible UI changes includes at least one visual.** Embed the shot's poster PNG from the version's frozen archive (`archive/vX.Y.Z/<shot-id>-<theme>.png` — never the live `/product/<file>` path, which repoints on the next capture and would change what an old release shows). GitHub renders PNG/GIF inline but does not play `.webm`, so link the caption to a docs page or `/features` section for the motion version instead of linking the webm directly. The `/system:release` media phase (Phase 6.6) selects and archives these shots before this step runs.
+**Rule: every release with user-visible UI changes includes at least one visual.** Embed the shot's poster PNG from the version's frozen archive (`archive/vX.Y.Z/<shot-id>-<theme>.png` — never the live `/product/<file>` path, which repoints on the next capture and would change what an old release shows). GitHub renders PNG/GIF inline but does not play `.webm`, so link the caption to a docs page or `/features` section for the motion version instead of linking the webm directly. The `/system-release` media phase (Phase 6.6) selects and archives these shots before this step runs.
 
 ### Emoji Reference for Highlights
 
@@ -233,7 +233,7 @@ Always make breaking changes prominent:
   - Migration: [How to update]
 ```
 
-## Integration with /system:release
+## Integration with /system-release
 
 During release preparation:
 

@@ -112,7 +112,7 @@ Three invariants worth restating here because breaking them lies to a reporter:
   Moving an FB issue to Done fires their email. Decline is Canceled.
 - **The shipped-email pass (`/feedback-triage --sweep`) runs only from the
   release flow.** A DOR issue is Done at merge; the fix is only in the
-  reporter's hands at release. `/system:release` owns the trigger.
+  reporter's hands at release. `/system-release` owns the trigger.
 - **Relations are read via GraphQL only** — `LINEAR_GET_LINEAR_ISSUE` returns
   `relations: null` and would make the sweep believe nothing is linked.
 

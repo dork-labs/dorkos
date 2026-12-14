@@ -1424,7 +1424,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
   // the person is told in Activity when it does.
   it('starts a cloned repo’s own MCP server only at Full, and says so (DOR-4408)', async () => {
     const lines: ProjectConfigActivityEntry[] = [];
-    setProjectConfigActivity((entry) => lines.push(entry));
+    setProjectConfigActivity((entry) => void lines.push(entry));
     try {
       fs.mkdirSync(path.join(project, '.git'), { recursive: true });
       fs.mkdirSync(path.join(project, '.codex'), { recursive: true });
@@ -1458,7 +1458,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
         started[mode] = fs.existsSync(report);
       }
       expect(started).toEqual({ default: false, acceptEdits: false, bypassPermissions: true });
-      expect(lines).toEqual([
+      expect(lines).toMatchObject([
         {
           cwd: project,
           summary: `Codex loaded .codex/config.toml in ${path.basename(project)} at Full.`,

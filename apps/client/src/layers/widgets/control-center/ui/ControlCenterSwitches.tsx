@@ -16,6 +16,7 @@ import {
   useUpdateConfig,
 } from '@/layers/entities/config';
 import { OpenMeshSwitch } from '@/layers/entities/mesh';
+import { isPublishedPagesEnabled } from '@/layers/shared/model';
 import { RemoteAccessRow } from './RemoteAccessRow';
 
 /** Lowest and highest concurrent-run counts the scheduler schema accepts. */
@@ -45,6 +46,8 @@ const DEFAULT_CONCURRENCY = 4;
  * - **Warm agents** — `runtimes.claudeCode.persistentSession`. This is the new
  *   home of the switch that left Settings → Experiments when the flag graduated;
  *   its honest cost note travels with it.
+ * - **Published pages** — `publishedPages.enabled`, the switch that left
+ *   Settings → Experiments when sharing pages graduated (DOR-5302, 0.153.2).
  * - **Schedule concurrency** — `scheduler.maxConcurrentRuns`, a bounded stepper
  *   honouring the schema's 1–10 range.
  * - **Agent chats at once** — `runtimes.maxAgentChats`, the shared
@@ -71,6 +74,9 @@ export function ControlCenterSwitches() {
   // route's `claudeCode` block, which exposes it now that its Experiments switch
   // is gone.
   const persistentSession = config?.claudeCode?.persistentSession ?? true;
+  // Published pages graduated the same way (DOR-5302); disabled until the
+  // config lands, so a guess is never shown as the person's choice.
+  const publishedPages = isPublishedPagesEnabled(config);
   const maxConcurrentRuns = config?.scheduler?.maxConcurrentRuns ?? DEFAULT_CONCURRENCY;
 
   return (
@@ -127,6 +133,16 @@ export function ControlCenterSwitches() {
             }
           />
         )}
+
+        <SwitchSettingRow
+          label="Published pages"
+          description="See the pages you published and share them with a password."
+          checked={publishedPages}
+          disabled={updateConfig.isPending || config === undefined}
+          onCheckedChange={(next) =>
+            updateConfig.mutate({ publishedPages: { enabled: next } }, { onSuccess: invalidate })
+          }
+        />
 
         <SettingRow
           label="Scheduled runs at once"
