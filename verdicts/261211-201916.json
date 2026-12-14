@@ -3,7 +3,7 @@
  "id": "261211-201916",
  "verdict": "pending",
  "reason": "The after-window runs to 2027-01-12T15:58:01Z; the verdict is computed on 2027-01-13.",
- "computed_at": "2026-12-13T19:50:14.606Z",
+ "computed_at": "2026-12-14T22:14:14.231Z",
  "hypothesis_hash": "f08f1a368a1d61cb",
  "metric": "tracked.windows-packaging-release-day-breaks",
  "anchor": "2026-12-13T15:58:01Z",
