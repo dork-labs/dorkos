@@ -144,7 +144,8 @@ export function projectComposioAuthenticationConfigPolicy(
     managed
       ? policy.extend({
           credentials: managedCredentialSchema.optional(),
-          managed_app_id: z.string().min(1).max(200).optional(),
+          // Composio documents null as "not linked to a managed app"; it carries nothing.
+          managed_app_id: z.string().min(1).max(200).nullable().optional(),
         })
       : policy
   ).safeParse(raw);

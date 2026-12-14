@@ -1,6 +1,7 @@
 ---
 covers:
   - "fix(connectors): accept Composio's new auth-config fields so managed sign-in works again"
+  - 'fix(connectors): accept a null managed app id on managed OAuth configs'
 ---
 
 ### Fixed

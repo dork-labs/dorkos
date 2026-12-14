@@ -343,6 +343,18 @@ describe('config read with managed app id and keyring routing', () => {
     expect(JSON.stringify(projected)).not.toMatch(/ma_test/);
   });
 
+  it('accepts a managed OAuth config read not linked to a managed app', () => {
+    expect(
+      projectComposioAuthenticationConfigPolicy({ ...managed(), managed_app_id: null })
+    ).toEqual({
+      type: 'default',
+      scopes: ['read'],
+      userScopes: [],
+      credentialsEmpty: false,
+      routerEnabled: false,
+    });
+  });
+
   it.each([
     { kind: 'API-key', change: { keyring_routed: true } },
     { kind: 'API-key', change: { keyring_routed: null } },
