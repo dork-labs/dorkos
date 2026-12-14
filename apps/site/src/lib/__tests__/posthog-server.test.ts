@@ -13,6 +13,7 @@ vi.mock('@/env', () => ({
 
 import { env } from '@/env';
 
+import { parseInstanceDescriptor } from '../instance-descriptor';
 import { aliasInstanceToAccount, deletePostHogPerson } from '../posthog-server';
 
 let fetchSpy: ReturnType<typeof vi.spyOn>;
@@ -72,6 +73,40 @@ describe('aliasInstanceToAccount', () => {
     await expect(
       aliasInstanceToAccount({ telemetryInstanceId: 'inst-abc', accountId: 'acct-1' })
     ).resolves.toBeUndefined();
+  });
+});
+
+/**
+ * The site's half of the account link (DOR-5008): the device-code `scope` the
+ * app sends, parsed and aliased. The app's half, which decides whether the
+ * scope carries the id, is `account-link-follows-usage.test.ts` in the server.
+ */
+describe('the account link from a device-code scope (DOR-5008)', () => {
+  /** The `scope` string the app's `requestDeviceCode` sends. */
+  const appScope = (telemetryInstanceId?: string) =>
+    JSON.stringify({
+      name: 'Mac 4F2',
+      platform: 'darwin',
+      dorkosVersion: '9.9.9',
+      ...(telemetryInstanceId ? { telemetryInstanceId } : {}),
+    });
+
+  it.each([
+    ['aliases the install when the app sent its id', 'inst-made-up-1', 1],
+    ['sends nothing when the app left it out (a stored no, or usage off)', undefined, 0],
+  ] as const)('%s', async (_label, id, calls) => {
+    env.POSTHOG_PROJECT_KEY = 'phc_project';
+    const { telemetryInstanceId } = parseInstanceDescriptor(appScope(id));
+    await aliasInstanceToAccount({ telemetryInstanceId, accountId: 'acct-made-up-1' });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(calls);
+    if (calls === 0) return;
+    const body = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
+    expect(body.batch[0]).toMatchObject({
+      event: '$create_alias',
+      distinct_id: 'acct-made-up-1',
+      properties: { alias: id },
+    });
   });
 });
 

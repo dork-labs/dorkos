@@ -278,77 +278,46 @@ describe('CloudLinkPanel', () => {
     openSpy.mockRestore();
   });
 
-  it('opt-in checkbox writes telemetry.linkAnalyticsToAccount BEFORE the link handshake fires', async () => {
-    const user = userEvent.setup();
-    const transport = createMockTransport();
-    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue(IDLE);
-    vi.mocked(transport.startCloudLink).mockResolvedValue({
-      userCode: 'WXYZ7890',
-      verificationUri: 'https://dorkos.ai/activate',
-      expiresAt: new Date(Date.now() + 900_000).toISOString(),
-    });
-    renderPanel(transport);
+  it.each([
+    ['usage sharing is on', {}, true],
+    ['a stored no', { linkAnalyticsToAccount: false }, false],
+    ['usage sharing is off', { usage: false }, false],
+  ] as const)(
+    'has no account-link box and stores no choice; with %s the link line shows: %s (DOR-5008)',
+    async (_label, overrides, linkLine) => {
+      const user = userEvent.setup();
+      const transport = createMockTransport();
+      const base = await transport.getConfig();
+      vi.mocked(transport.getConfig).mockResolvedValue({
+        ...base,
+        telemetry: {
+          ...base.telemetry,
+          userHasDecided: true,
+          usage: true,
+          channelDefault: 'inform',
+          ...overrides,
+        },
+      });
+      vi.mocked(transport.getCloudLinkStatus).mockResolvedValue(IDLE);
+      vi.mocked(transport.startCloudLink).mockResolvedValue({
+        userCode: 'WXYZ7890',
+        verificationUri: 'https://dorkos.ai/activate',
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
+      });
+      renderPanel(transport);
 
-    // The consent checkbox is off by default.
-    const checkbox = await screen.findByRole('checkbox', {
-      name: /link usage counts to your account/i,
-    });
-    expect(checkbox).not.toBeChecked();
+      const linkBtn = await screen.findByRole('button', { name: /link this computer/i });
+      await waitFor(() => expect(transport.getConfig).toHaveBeenCalled());
+      expect(screen.queryByRole('checkbox')).toBeNull();
+      const line = /usage counts will link to your account/i;
+      if (linkLine) expect(await screen.findByText(line)).toBeInTheDocument();
+      else expect(screen.queryByText(line)).toBeNull();
 
-    await user.click(checkbox);
-    await user.click(screen.getByRole('button', { name: /link this computer/i }));
-
-    // The flag was persisted with the opt-in value.
-    await waitFor(() =>
-      expect(transport.updateConfig).toHaveBeenCalledWith({
-        telemetry: { linkAnalyticsToAccount: true },
-      })
-    );
-    // And the config write landed BEFORE the link handshake (order matters: the
-    // descriptor is built server-side at link time).
-    const writeOrder = vi.mocked(transport.updateConfig).mock.invocationCallOrder[0];
-    const linkOrder = vi.mocked(transport.startCloudLink).mock.invocationCallOrder[0];
-    expect(writeOrder).toBeLessThan(linkOrder);
-  });
-
-  it('leaves an untouched box unstored, so "not stored" keeps following the build default', async () => {
-    const user = userEvent.setup();
-    const transport = createMockTransport();
-    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue(IDLE);
-    vi.mocked(transport.startCloudLink).mockResolvedValue({
-      userCode: 'WXYZ7890',
-      verificationUri: 'https://dorkos.ai/activate',
-      expiresAt: new Date(Date.now() + 900_000).toISOString(),
-    });
-    renderPanel(transport);
-
-    await user.click(await screen.findByRole('button', { name: /link this computer/i }));
-
-    await waitFor(() => expect(transport.startCloudLink).toHaveBeenCalled());
-    // No explicit "no" is written for a box nobody touched (Security C3, DOR-4999).
-    expect(transport.updateConfig).not.toHaveBeenCalled();
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it('fails closed when the consent write fails: no link starts and an error shows', async () => {
-    const user = userEvent.setup();
-    const transport = createMockTransport();
-    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue(IDLE);
-    // The consent write fails (e.g. transient network error to the local server).
-    vi.mocked(transport.updateConfig).mockRejectedValue(new Error('write failed'));
-    renderPanel(transport);
-
-    await user.click(await screen.findByRole('checkbox', { name: /link usage counts/i }));
-    await user.click(screen.getByRole('button', { name: /link this computer/i }));
-
-    // The failure surfaces honestly and the handshake NEVER fires — proceeding
-    // would act on the stale persisted flag (worst case: a withdrawal that
-    // failed to persist would still send the id).
-    expect(await screen.findByRole('alert')).toHaveTextContent(/couldn’t save your choice/i);
-    expect(transport.startCloudLink).not.toHaveBeenCalled();
-    // The user stays on the idle entry point, free to retry.
-    expect(screen.getByRole('button', { name: /link this computer/i })).toBeInTheDocument();
-  });
+      await user.click(linkBtn);
+      await waitFor(() => expect(transport.startCloudLink).toHaveBeenCalled());
+      expect(transport.updateConfig).not.toHaveBeenCalled();
+    }
+  );
 
   it('shows a friendly error when starting the link fails', async () => {
     const user = userEvent.setup();

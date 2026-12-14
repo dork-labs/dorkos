@@ -26,8 +26,8 @@ import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
  * Resolve the telemetry instance id to include in the link descriptor, or
  * `undefined` when the operator has not opted in (or an env kill switch is set).
  *
- * @param args.linkAnalyticsToAccount - The `telemetry.linkAnalyticsToAccount`
- *   config flag (the explicit opt-in captured in the account-link flow).
+ * @param args.linkAnalyticsToAccount - The account link in force, from
+ *   `resolveAccountLinkConsent` (it follows usage sharing, DOR-5008).
  * @param args.dorkHome - The resolved dorkHome path (where the per-install id lives).
  * @param args.env - The env record to read the kill switches from (`process.env`
  *   in the CLI; the server's parsed `env` on the server).
