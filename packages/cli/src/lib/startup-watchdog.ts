@@ -25,7 +25,7 @@ import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 
 /** How long loading the server may take before the watchdog looks closer. */
-export const STARTUP_IMPORT_LIMIT_MS = 60_000;
+const STARTUP_IMPORT_LIMIT_MS = 60_000;
 
 /**
  * Past the limit, the load counts as stuck only once the whole process used
@@ -38,7 +38,7 @@ const IDLE_WINDOW_MS = 10_000;
 const STARTUP_IMPORT_CAP_MS = 10 * 60_000;
 
 /** Set on the retry, to the stuck process's id, so the retry never retries. */
-export const STARTUP_RETRY_ENV = 'DORKOS_STARTUP_RETRY_OF';
+const STARTUP_RETRY_ENV = 'DORKOS_STARTUP_RETRY_OF';
 
 /** What the watchdog's worker needs. Plain data: it crosses to the thread. */
 interface WatchdogData {

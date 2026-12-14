@@ -6,14 +6,14 @@ import type { Plugin } from 'esbuild';
  * The one call this plugin removes, exactly as undici writes it at the top of
  * `lib/web/subresource-integrity/subresource-integrity.js`.
  */
-export const UNDICI_SRI_GET_HASHES = 'const cryptoHashes = crypto.getHashes()';
+const UNDICI_SRI_GET_HASHES = 'const cryptoHashes = crypto.getHashes()';
 
 /**
  * What it becomes: the three algorithms undici then filters that list down to.
  * Every Node build that has `crypto` at all ships SHA-256, SHA-384 and SHA-512,
  * so the filter it feeds keeps all three either way.
  */
-export const UNDICI_SRI_STATIC_HASHES = "const cryptoHashes = ['sha256', 'sha384', 'sha512']";
+const UNDICI_SRI_STATIC_HASHES = "const cryptoHashes = ['sha256', 'sha384', 'sha512']";
 
 /** The module, by its path inside any undici install (either separator). */
 const UNDICI_SRI_MODULE =
@@ -68,7 +68,7 @@ export function undiciSriNoGetHashesPlugin(): Plugin {
  * @param code - The bundle's text.
  * @throws If the bundle contains a `getHashes(` call.
  */
-export function assertNoGetHashes(label: string, code: string): void {
+function assertNoGetHashes(label: string, code: string): void {
   if (/\bgetHashes\s*\(/.test(code)) {
     throw new Error(
       `The ${label} bundle calls crypto.getHashes(). At import it can hang startup forever ` +
