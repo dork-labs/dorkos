@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Connecting PostHog and other services works again. Sign-in had stopped before it reached the browser.
+- DorkOS now accepts the new sign-in settings that connected services like PostHog send. Connecting them works again once DorkOS Cloud picks up this update.
 
 ## [0.153.2] - 2026-12-13
 
