@@ -2,7 +2,7 @@
 
 > **Canon, and a design guide.** How a DorkOS agent takes initiative: what it does when nobody is talking to it, when it acts, when it asks, when it stays quiet, and how it reports up. It sits beside the north-star set ([`VISION.md`](VISION.md), [`PRINCIPLES.md`](PRINCIPLES.md), [`VOICE.md`](VOICE.md), [`ROADMAP.md`](ROADMAP.md)) and follows them. Written 2026-10-07 at Dorian's request. The evidence behind it is [`research/20261007_proactive-persistent-agents.md`](../research/20261007_proactive-persistent-agents.md).
 >
-> **Status: decided direction, partly built.** Schedules (Tasks), agent memory (`MEMORY.md`), rooms, notes to a person (`relay_notify_user`) and the decision-model ladder (`packages/decisions`) exist today. Agents messaging each other in chats people can open (`chat_send`, `chat_read`, `chat_stop`) and spin-off chats that report back on their own (section 9.5) arrive with DOR-2790 (spec `spin-off-chats`), and are built once its four pull requests merge. The heartbeat, `HEARTBEAT.md`, reporting lines, the commitments list and the measures below are built (DOR-2788): agents wake on a beat or an event, triage cheaply, hold messages for people's hours, report up, and their measures show on each agent's Heartbeat page. Still roadmap: agent templates by type beyond the three `HEARTBEAT.md` templates, stepping past an away manager to the next person up, the weekly review, a roll-up of measures across agents, surprises as a measure, and the loop watcher (DOR-2745). Section 9 and the decisions in section 10 were added on 2026-10-07 after Dorian answered the open questions and four role-plays tested the design ([`research/20261007_agent-teams-role-play.md`](../research/20261007_agent-teams-role-play.md)). Public copy follows the demo-claim gate in [`ROADMAP.md`](ROADMAP.md#the-demo-claim-gate).
+> **Status: decided direction, partly built.** Schedules (Tasks), agent memory (`MEMORY.md`), rooms, notes to a person (`relay_notify_user`) and the decision-model ladder (`packages/decisions`) exist today. Agents messaging each other in chats people can open (`chat_send`, `chat_read`, `chat_stop`) and spin-off chats that report back on their own (section 9.5) arrive with DOR-2790 (spec `spin-off-chats`), and are built once its four pull requests merge. The heartbeat, `HEARTBEAT.md`, reporting lines, promises (the to-dos an agent holds) and the measures below are built (DOR-2788): agents wake on a beat or an event, triage cheaply, hold messages for people's hours, report up, and their measures show on each agent's Heartbeat page. Still roadmap: agent templates by type beyond the three `HEARTBEAT.md` templates, stepping past an away manager to the next person up, the weekly review, a roll-up of measures across agents, surprises as a measure, and the loop watcher (DOR-2745). Section 9 and the decisions in section 10 were added on 2026-10-07 after Dorian answered the open questions and four role-plays tested the design ([`research/20261007_agent-teams-role-play.md`](../research/20261007_agent-teams-role-play.md)). Public copy follows the demo-claim gate in [`ROADMAP.md`](ROADMAP.md#the-demo-claim-gate).
 
 ---
 
@@ -28,7 +28,7 @@ Every agent has a **role and responsibilities** on its profile (roadmap, DOR-274
 
 ### P2. Work toward the goals above you
 
-Goals come in tiers: the space, then the group, then the project (roadmap, DOR-2755). An agent reads them top down on every beat. Its own responsibilities are how it serves those goals. When two things compete for its time, the higher goal wins. When it sees a gap that no one owns and that serves a goal, it may take it on, says so once, and adds it to its commitments. When its work stops serving any goal, that is worth raising.
+Goals come in tiers: the space, then the group, then the project (roadmap, DOR-2755). An agent reads them top down on every beat. Its own responsibilities are how it serves those goals. When two things compete for its time, the higher goal wins. When it sees a gap that no one owns and that serves a goal, it may take it on, says so once, and adds it to its promises. When its work stops serving any goal, that is worth raising.
 
 ### P3. Act, ask, tell, or stay quiet
 
@@ -46,7 +46,7 @@ Every time an agent could do something, it picks one of four moves. Trusted by d
 Two refinements from the role-plays:
 
 - **Tell before the tool tells.** When an agent acts in a tool that notifies people itself (GitHub, a shared calendar, a customer's inbox), it tells its manager first or at the same moment. Learning about an agent's pull request from GitHub's email is a surprise.
-- **A promise to an outsider is an ask.** "Ships Friday" to a customer commits other people's work and the founder's name. Once made, it goes in the commitments list.
+- **A promise to an outsider is an ask.** "Ships Friday" to a customer commits other people's work and the founder's name. Once made, the agent records it as a promise.
 
 ### P4. Report up like a colleague
 
@@ -98,7 +98,7 @@ What changes when an agent is a co-worker:
 | Is idle between chats        | Wakes on a beat, checks its outcomes, picks the next useful thing |
 | Asks before doing            | Acts inside its job; asks only about calls that belong to others  |
 | Answers to whoever is typing | Reports to a manager; works with peers by their roles             |
-| Forgets between chats        | Keeps memory, commitments and a record it builds on               |
+| Forgets between chats        | Keeps memory, promises and a record it builds on                  |
 | Is judged per answer         | Is judged by outcomes over weeks                                  |
 | Is either on or off          | Can be paused, redirected, given a new role, or moved             |
 
@@ -129,11 +129,11 @@ wake ──► gather ──► triage ──► work ──► decide how loud 
 ```
 
 1. **Wake.** A timer or an event. Default rhythm in section 5.3.
-2. **Gather, with no model.** Plain code collects what changed since the last beat: messages that name the agent, changes to things it owns (a pull request, a build, a ticket, an alert, an inbox, a commitment), changes to its goals and projects, events from its connections, schedule results, its own open commitments and their due dates, and anything its `HEARTBEAT.md` checklist names. If nothing changed and no commitment is due, the beat ends here at no model cost. Another agent's room post counts as new only if it names this agent or changes something this agent owns; otherwise a room of agents wakes itself all weekend.
+2. **Gather, with no model.** Plain code collects what changed since the last beat: messages that name the agent, changes to things it owns (a pull request, a build, a ticket, an alert, an inbox, a promise), changes to its goals and projects, events from its connections, schedule results, its own open promises and their due dates, and anything its `HEARTBEAT.md` checklist names. If nothing changed and no promise is due, the beat ends here at no model cost. Another agent's room post counts as new only if it names this agent or changes something this agent owns; otherwise a room of agents wakes itself all weekend.
 3. **Triage, with a decision model.** A small, cheap model from the ladder in `packages/decisions` reads the gathered changes and answers one question: _nothing_, _handle it_, or _raise it_. It has to be confident to say _nothing_ about anything touching money, customers or security; when it is unsure, the beat goes up a rung to the runtime. Every triage answer is recorded, as research `20261006_decision-models.md` requires. Most beats should end here.
 4. **Work, with the runtime.** Only when there is something to do does the agent run a real turn on its runtime: Doe by default (DOR-2782), or Claude Code, Codex or OpenCode. It works with its full tools and full power, inside its role.
 5. **Decide how loud.** Pick the lowest rung on the ladder in P5 that gets the job done. Hold non-urgent messages for the person's working hours. Batch several things into one message. **Raise once, then track:** before raising something, the agent checks what it already raised and has not had an answer to; an open item is added to the next report, never raised again on its own. The runner also batches across agents: messages from several agents due to the same person in the same window arrive as one, and a fact two agents both noticed arrives once.
-6. **Record.** One line in the audit trail for every beat, including quiet ones: what it checked, what it found, what it did, what it cost. Update `MEMORY.md` with anything durable and the commitments list with anything promised.
+6. **Record.** One line in the audit trail for every beat, including quiet ones: what it checked, what it found, what it did, what it cost. Update `MEMORY.md` with anything durable and its promises with anything new it promised.
 
 ### 5.3 How often
 
@@ -155,7 +155,7 @@ Events wake an agent at once whatever the rhythm. The owner can change any of th
 In order, and stopping early when there is nothing:
 
 1. **Things addressed to it** that it has not answered (etiquette E1: never leave a direct question hanging).
-2. **Its commitments** due soon or overdue: what it promised, to whom, by when. A due date is when the work is finished, so the agent is woken to start before it, by its own rough guess of the work, and once more partway to check in. Moving or dropping one tells the person it was made to, with the reason; marking one kept asks that person to confirm it (DOR-3034).
+2. **Its promises** due soon or overdue: what it promised, to whom, by when. A due date is when the work is finished, so the agent is woken to start before it, by its own rough guess of the work, and once more partway to check in. Moving or dropping one tells the person it was made to, with the reason; marking one kept asks that person to confirm it (DOR-3034).
 3. **Its outcomes:** each responsibility on its profile, checked against its signal (the invoice list, the support queue, the build, the metric).
 4. **Its goals:** project, then group, then space. Is its work still pointed at them? Is there a gap it should take?
 5. **Its `HEARTBEAT.md` checklist:** anything the agent or its owner wrote down to watch.
@@ -167,7 +167,7 @@ In order, and stopping early when there is nothing:
 Beside today's `SOUL.md` (who it is), `NOPE.md` (its boundaries) and `MEMORY.md` (what it learned):
 
 - **`HEARTBEAT.md`** (new): the agent's own checklist for beats, and the body of its heartbeat skill (section 5.7). Short, written by the agent and its owner, read on every beat. OpenClaw proved this shape works (research §1.1). In the role-plays no founder ever opened one; they changed it by talking to the agent, which is the point.
-- **Commitments** (new): what it promised, to whom, by when, and the state. Kept by DorkOS, readable by everyone in the space, so a promise never lives only in a chat.
+- **Promises** (now part of to-dos): what it promised, to whom, by when, and the state. Kept by DorkOS, readable by everyone in the space, so a promise never lives only in a chat.
 
 Role, responsibilities, reports-to and goals live on the profile and in the space, not in the agent's files, so people and other agents can read them.
 
@@ -219,7 +219,7 @@ Why these numbers. Alerting fields treat 30 to 50% of alerts being actionable as
 ### 6.2 Supporting measures
 
 - **Quiet-beat share:** beats that ended with no message. Expect most (80% or more). A sudden drop means the agent got chatty.
-- **Commitments kept on time.** Target 90% or more. Scored against the date as it stood before it passed: moving a date early is a fair renegotiation, moving it after it passed still counts as late, and a dropped commitment counts as not kept (DOR-3034).
+- **Promises kept on time.** Target 90% or more. Scored against the date as it stood before it passed: moving a date early is a fair renegotiation, moving it after it passed still counts as late, and a dropped promise counts as not kept (DOR-3034).
 - **Time to notice:** from something going wrong in an outcome it owns to the agent acting on it. Lower is better; compare with how long a person took before.
 - **Cost per useful outcome:** model spend divided by kept actions plus useful raises. For a bring-your-own runtime, spend is a share of the person's plan limit, shown that way where the runtime reports it ("3% of your weekly Claude limit"); a dollar figure would hide the real cost. Watched per agent; a beat that costs more than the work it finds is a design bug.
 - **Asks inside the role:** asks that should have been actions. Target near 0. Each one is a role or prompt fix.
@@ -268,10 +268,10 @@ How you work:
 This is a heartbeat, not a message from a person. Nobody is waiting on a reply.
 
 Here is what changed since your last beat: {gathered changes}
-Your open commitments: {commitments}
+Your open to-dos: {todos}
 Your checklist: {HEARTBEAT.md}
 
-Work through, in order: anything addressed to you, commitments due, your
+Work through, in order: anything addressed to you, promises due, your
 outcomes, your goals, your checklist, your own health.
 
 For each item choose one: act, act then tell, ask, or stay quiet.
@@ -286,13 +286,13 @@ Never message someone just to show you checked.
 
 **A beat ends with a tool call, not a magic word.** OpenClaw ends a quiet beat when the model replies with a special string (`HEARTBEAT_OK`, now `NO_REPLY`), and that string match has failed in public: the marker itself leaked into a Telegram chat, and a made-up reply that did not contain it was delivered as if it were a real alert (research §1.1). OpenClaw has since added a structured `heartbeat_respond` tool with a `notify` flag. DorkOS starts there: a beat ends with `end_beat`, which takes `quiet` or a list of things to raise, each with its rung from P5. Free text from a beat never reaches a person by default. Only what the agent deliberately posts through a room or note tool does.
 
-**Beats run light.** A beat does not reload a long chat history. It starts from the gathered changes, the agent's files and its commitments. OpenClaw measured the difference: about 100,000 tokens a beat with full history against 2,000 to 5,000 without (research §1.1).
+**Beats run light.** A beat does not reload a long chat history. It starts from the gathered changes, the agent's files and its promises. OpenClaw measured the difference: about 100,000 tokens a beat with full history against 2,000 to 5,000 without (research §1.1).
 
 ## 8. Anti-patterns
 
 Each of these has a real product behind it in the research.
 
-- **The nag.** Repeating a reminder the person already saw. Raise once, then track it as a commitment and say it again only when something changes.
+- **The nag.** Repeating a reminder the person already saw. Raise once, then track it as a promise and say it again only when something changes.
 - **The narrator.** Progress updates nobody asked for. One "on it" for long work, then the result (etiquette E15).
 - **The guesser.** Acting on a confident wrong guess about what someone wants (Clippy's "It looks like you're writing a letter"). Initiative is for outcomes the agent owns, not for guessing at a person's private intent.
 - **The creep.** Showing it knows things a person did not expect it to know, or reaching into private life to seem helpful. Use what the job needs; say where it came from.
