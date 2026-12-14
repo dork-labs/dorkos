@@ -257,9 +257,10 @@ function IdleState({
         </p>
       </div>
       {linksUsage && (
-        <p className="text-muted-foreground text-xs">
-          Your usage counts will link to your account. Turning off usage sharing stops this.
-        </p>
+        <div className="text-muted-foreground space-y-0.5 text-xs">
+          <p>Your usage counts will link to your account.</p>
+          <p>To stop it, turn off feature-usage events in Settings › Privacy & data.</p>
+        </div>
       )}
 
       <Button onClick={() => void handleLink()} disabled={starting || chosenName === null}>

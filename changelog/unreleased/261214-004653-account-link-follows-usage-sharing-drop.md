@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(telemetry): account link follows usage sharing; drop the checkbox (DOR-5008)'
+  - 'fix(cloud-link): say where to turn usage sharing off (DOR-5008)'
 ---
 
 ### Changed
