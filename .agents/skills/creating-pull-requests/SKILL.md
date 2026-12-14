@@ -96,7 +96,7 @@ skills. End commit messages with the `Co-Authored-By` trailer.
 
 ### Stack on a PR you depend on, otherwise branch from `origin/main`
 
-**One topic, one PR.** Fold related fixes from one lane into one PR. Keep
+**One topic, one PR.** Fold related fixes from one chat into one PR. Keep
 security-sensitive changes, migrations and risky work in a PR of their own.
 
 Before you start, check whether an open PR touches the same files or has to land
