@@ -83,8 +83,8 @@ export const TODO_ADD_TOOL = 'todo_add';
 export const TODO_UPDATE_TOOL = 'todo_update';
 /** See {@link TODO_ADD_TOOL}. */
 export const TODOS_LIST_TOOL = 'todos_list';
-/** See {@link TODO_ADD_TOOL}. */
-export const TODO_RUN_AGAIN_TOOL = 'todo_run_again';
+/** See {@link TODO_ADD_TOOL}. Only this file names it, so it isn't exported. */
+const TODO_RUN_AGAIN_TOOL = 'todo_run_again';
 
 declare module '../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {

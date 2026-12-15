@@ -19409,6 +19409,8 @@ export interface components {
             strangerBound: boolean;
             createdAt: string;
             closedAt: string | null;
+            /** @description Its latest run ended and nothing new is waiting or running. */
+            awaitingRunAnswer?: boolean;
         };
         TodoAssignee: {
             /** @enum {string} */

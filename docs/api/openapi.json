@@ -21113,6 +21113,10 @@
               "string",
               "null"
             ]
+          },
+          "awaitingRunAnswer": {
+            "type": "boolean",
+            "description": "Its latest run ended and nothing new is waiting or running."
           }
         },
         "required": [
