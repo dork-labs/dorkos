@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(cli): dorkos no longer freezes at startup on a crypto lock, and a hung start retries'
+  - "fix(cli): the startup retry takes its environment from childEnvironment('self-restart')"
 ---
 
 ### Fixed
