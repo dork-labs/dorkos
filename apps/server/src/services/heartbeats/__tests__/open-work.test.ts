@@ -186,7 +186,7 @@ describe('an open promise with no chat running', () => {
       expect.objectContaining({
         signal: 'work-stalled',
         summary: `To-do c1 open, no chat running since ${iso(idleSince)}`,
-        ref: { kind: 'commitment', id: 'c1' },
+        ref: { kind: 'todo', id: 'c1' },
       }),
     ]);
   });

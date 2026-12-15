@@ -27,8 +27,8 @@ export type TriageVerdict = 'quiet' | 'work' | 'undecided';
 /** Signals that mean "work on it now". */
 const WORK_SIGNALS: ReadonlySet<Change['signal']> = new Set([
   'unanswered',
-  'commitment-start',
-  'commitment-overdue',
+  'todo-start',
+  'todo-overdue',
   'run-failed',
   'connection-lost',
   'check-failed',
@@ -48,9 +48,9 @@ const QUIET_SIGNALS: ReadonlySet<Change['signal']> = new Set(['info', 'usage-hig
 export const STANDING_SIGNALS: ReadonlySet<Change['signal']> = new Set([
   'connection-lost',
   'check-failed',
-  'commitment-due',
-  'commitment-start',
-  'commitment-overdue',
+  'todo-due',
+  'todo-start',
+  'todo-overdue',
   'work-stalled',
 ]);
 
