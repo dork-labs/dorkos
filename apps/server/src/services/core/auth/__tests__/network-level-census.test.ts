@@ -201,6 +201,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'POST /api/sessions/:sessionId/background-stops',
       'POST /api/todos',
       'PATCH /api/todos/:id',
+      'POST /api/todos/:id/runs',
       'PATCH /api/todo-promises/:id',
       'PUT /api/todo-promises/:id/confirmation',
       'POST /api/agents/:agentId/resume',

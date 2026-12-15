@@ -108,7 +108,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
   ],
   [
     'an agent makes and changes to-dos with its own tools, which carry its turn’s power; the mount refuses an agent’s write (DOR-3088)',
-    ['POST /api/todos', 'PATCH /api/todos/:id'],
+    ['POST /api/todos', 'PATCH /api/todos/:id', 'POST /api/todos/:id/runs'],
   ],
   ['no person signs in or up here', ['ALL /api/auth/*']],
   ['middleware in front of the routes it guards', ['ALL /api/canvas/docs/*']],
