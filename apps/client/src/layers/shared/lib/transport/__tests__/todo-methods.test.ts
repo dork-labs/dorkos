@@ -64,4 +64,10 @@ describe('createTodoMethods', () => {
       body: '{"state":"kept","notes":null}',
     });
   });
+
+  it('runs an agent’s to-do again on its runs path (DOR-5703)', async () => {
+    const fetchMock = answer({ todo: {}, run: 'queued' });
+    expect(await methods.runTodoAgain('t/1')).toEqual({ todo: {}, run: 'queued' });
+    expect(firstRequest(fetchMock)).toMatchObject({ url: '/api/todos/t%2F1/runs', method: 'POST' });
+  });
 });

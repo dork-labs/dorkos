@@ -60,6 +60,7 @@ describe('permission-area census', () => {
     'todos.add_promise_for_agent',
     'todos.add_as_person',
     'todos.change_as_person',
+    'todos.run_again_as_person',
     'todos.change_promise',
     'todos.confirm_promise',
   ]);

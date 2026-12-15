@@ -7,7 +7,12 @@
  */
 export { todoKeys } from './model/todo-keys';
 export { useTodo, useTodos, useTodoBadge } from './model/use-todos';
-export { useCreateTodo, useUpdateTodo, type UpdateTodoInput } from './model/use-todo-mutations';
+export {
+  useCreateTodo,
+  useRunTodoAgain,
+  useUpdateTodo,
+  type UpdateTodoInput,
+} from './model/use-todo-mutations';
 export { useMoveTodos, type MoveTodosInput, type TodoRankChange } from './model/use-move-todos';
 export { todoPromiseKeys } from './model/todo-promise-keys';
 export { useTodoPromises } from './model/use-todo-promises';

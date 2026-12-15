@@ -6,6 +6,8 @@
  *   its turn only from the owner's own sign-in (`mayNameFolder`).
  * - `todos.change_as_person`: `PATCH /api/todos/{id}`: mark it done or declined, reopen, edit,
  *   move or reassign it.
+ * - `todos.run_again_as_person`: `POST /api/todos/{id}/runs`: run an agent's to-do again after its
+ *   run ended with it still open (DOR-5703).
  * - `todos.change_promise`: `PATCH /api/todo-promises/{id}`: close an agent's promise or move its
  *   date.
  * - `todos.confirm_promise`: `PUT /api/todo-promises/{id}/confirmation`: answer "was it kept?".
@@ -38,6 +40,7 @@ import {
 } from '@dorkos/shared/todo-promise-schemas';
 import {
   CreateTodoRequestSchema,
+  TodoRunAgainResponseSchema,
   TodoSchema,
   UpdateTodoRequestSchema,
 } from '@dorkos/shared/todo-schemas';
@@ -61,6 +64,7 @@ import { PERSON_ASSIGNER, type TodoPromiseService } from './todo-promise-service
 import { throwTodoRefusal } from './todo-refusals.js';
 import type { TodoAssignee, TodoService, TodoSource } from './todo-service.js';
 import { titleIsFromSource, type TodoSourceFacts } from './todo-source.js';
+import type { TodoRunEnded } from './turns/todo-run-ended.js';
 
 declare module '../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {
@@ -79,6 +83,8 @@ declare module '../core/capabilities/capability-definition.js' {
       carriesOutsideWords?(id: string): boolean;
       /** Why an agent can't work in a folder, as its start would say, or undefined (DOR-5704). */
       checkFolder?(agentId: string, folder: string): Promise<string | undefined>;
+      /** Run a to-do again after its run ended with it still open (DOR-5703). */
+      runAgain?: TodoRunEnded['runAgain'];
     };
     /** A person's changes to agents' promises, and their "was it kept?" answer. */
     todoPromiseWriteDeps?: TodoPromiseOwnerChecks & {
@@ -246,6 +252,39 @@ export const todoWriteDomain: CapabilityDomain = {
           });
           markIfInTurn(context, [changed.id], write.carriesOutsideWords);
           return changed;
+        } catch (err) {
+          return throwTodoRefusal(err);
+        }
+      },
+    }),
+    defineCapability({
+      id: 'todos.run_again_as_person',
+      title: 'Run a to-do again',
+      description:
+        "Run an agent's to-do again after its run ended with it still open (DOR-5703). It waits " +
+        'its turn like any run; asked again while that run waits or works, nothing more ' +
+        "happens. Only the owner's own sign-in. Agents use `todo_run_again`.",
+      tier: 'act',
+      area: null,
+      areaNote: AREA_NOTE,
+      network: 'person-held',
+      input: z.object(ID),
+      output: TodoRunAgainResponseSchema,
+      surfaces: {
+        http: {
+          method: 'post',
+          path: '/api/todos/{id}/runs',
+          audience: 'person',
+          agentsUse: 'Agents run a to-do they gave again with todo_run_again.',
+        },
+      },
+      invoke: async (deps, { id }, context) => {
+        const write = writeDepsOf(deps);
+        if (!write.runAgain) throw new Error('To-dos are unavailable.');
+        try {
+          const ran = write.runAgain(personActorOf(context, write), id);
+          markIfInTurn(context, [ran.todo.id], write.carriesOutsideWords);
+          return ran;
         } catch (err) {
           return throwTodoRefusal(err);
         }

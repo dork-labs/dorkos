@@ -409,6 +409,8 @@
   "todos.change_promise tier=act area=- audience=person mcp=-",
   "todos.confirm_promise tier=act area=- audience=person mcp=-",
   "todos.list tier=observe area=todos audience=- mcp=in-session,external",
+  "todos.run_again tier=act area=todos audience=- mcp=in-session",
+  "todos.run_again_as_person tier=act area=- audience=person mcp=-",
   "todos.update tier=act area=todos audience=- mcp=in-session",
   "todos.view_card tier=observe area=todos audience=- mcp=-",
   "todos.view_list tier=observe area=todos audience=- mcp=-",

@@ -252,6 +252,7 @@ export function conformanceSampleInputs(
     // A person's writes, valid input for each; the person-only door refuses the anonymous call.
     'todos.add_as_person': { what: 'Conformance', assignee: { kind: 'person', account: 'owner' } },
     'todos.change_as_person': { id: 'conformance-no-such-todo', state: 'kept' },
+    'todos.run_again_as_person': { id: 'conformance-no-such-todo' },
     'todos.change_promise': { id: 'conformance-no-such-promise', state: 'kept' },
     'todos.confirm_promise': { id: 'conformance-no-such-promise', answer: 'yes' },
     // A folder that is not there, so the handler answers its own `FOLDER_MISSING`.

@@ -226,6 +226,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'todos.add': 'self',
   'todos.update': 'self',
   'todos.list': 'self',
+  // "Run it again", the answer when a to-do's run ended with it open (DOR-5703).
+  'todos.run_again': 'self',
   'todo_promises.add': 'self',
   'todo_promises.update': 'self',
   'todo_promises.list': 'self',
@@ -236,6 +238,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'todos.add_promise_for_agent': 'self',
   'todos.add_as_person': 'self',
   'todos.change_as_person': 'self',
+  'todos.run_again_as_person': 'self',
   'todos.change_promise': 'self',
   'todos.confirm_promise': 'self',
   'connectors.execute_read': 'self',

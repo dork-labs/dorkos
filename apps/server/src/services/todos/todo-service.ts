@@ -13,7 +13,7 @@
  *   title or notes lowers the stored authority to the lower of the row's and the actor's, and adds
  *   the actor's marks.
  * - **Agents change only their own** (Must 6, a build gate): an agent changes the state only of
- *   to-dos assigned to it, and reassigns only to-dos it made (`todo-policy.ts`).
+ *   to-dos assigned to it or closes one it gave, and reassigns only ones it made (`todo-policy.ts`).
  * - **No loops** (Must 5, in part): an agent-made to-do is one deeper than the to-do whose turn
  *   made it, and can never go to an agent already in its chain (A → B → A).
  * - **States:** done is `kept`, declined is `dropped` with a required note, and `missed` is only
@@ -408,8 +408,8 @@ export class TodoService {
 
     if (change.state !== undefined && change.state !== row.state) {
       this.require(
-        mayChangeState(row, actor),
-        'Only the person, or the agent it is assigned to, can change whether it is done.'
+        mayChangeState(row, actor, change.state),
+        'Only the person or its assignee can change whether it is done; its giver can close it.'
       );
       if (change.state === 'dropped' && !change.note?.trim()) {
         throw new TodoPromiseError(
@@ -432,8 +432,8 @@ export class TodoService {
     }
     if (change.note !== undefined) {
       this.require(
-        mayChangeState(row, actor),
-        'Only the person, or the agent it is assigned to, can write how it ended.'
+        mayChangeState(row, actor, change.state),
+        'Only the person or its assignee can write how it ended; its giver can when closing it.'
       );
       patch.note = change.note.trim() || null;
       touchesWords = true;
@@ -633,7 +633,7 @@ export class TodoService {
   }
 
   /** Write the audit row for one change: the actor, the chain depth and the authority applied. */
-  private audit(
+  audit(
     row: TodoRow,
     actor: TodoActor,
     action: string,

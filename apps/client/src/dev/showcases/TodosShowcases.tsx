@@ -173,6 +173,9 @@ export function TodosShowcases() {
                 {...(row.agent ? { agent: row.agent } : {})}
                 {...(row.room ? { roomTitle: row.room } : {})}
                 {...(row.todo.state === 'open' ? { onComplete: () => {} } : {})}
+                {...(row.todo.state === 'open' && row.todo.assignee.kind === 'agent'
+                  ? { onRunAgain: () => {} }
+                  : {})}
               />
             </ul>
           </ShowcaseDemo>

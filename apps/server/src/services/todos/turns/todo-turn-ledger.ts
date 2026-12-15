@@ -4,7 +4,8 @@
  *
  * A to-do waits as one row (`retry`, `queued` or `held`) and starts as a new `started` row in the
  * same write that drops its waiting ones. A started row is live until its run ends, read from the
- * run record ({@link TodoTurnLedgerDeps.turnLive}), never from whether a chat is streaming.
+ * run record ({@link TodoTurnLedgerDeps.turnLive}), never from whether a chat is streaming. Once
+ * its end is handled, its `reason` says so ({@link RUN_ENDED}, {@link RUN_ENDED_ASKED}).
  *
  * @module services/todos/turns/todo-turn-ledger
  */
@@ -13,6 +14,7 @@ import {
   and,
   eq,
   inArray,
+  isNull,
   ne,
   todoTurns,
   type Db,
@@ -34,6 +36,15 @@ export const ROOMS_BUDGET = 'rooms budget';
 
 /** How long a to-do a launch failure or the rooms' budget turned back waits before a new try. */
 const RETRY_AFTER_MS = 10 * 60 * 1000;
+
+/**
+ * A started row's `reason` once its run ended and nobody was asked: the to-do was closed, gone,
+ * given to someone else, or a newer run took its place (DOR-5703).
+ */
+export const RUN_ENDED = 'run ended';
+
+/** A started row's `reason` once its run ended and whoever gave the to-do was asked (DOR-5703). */
+export const RUN_ENDED_ASKED = 'run ended: asked';
 
 /**
  * How many ended turns are remembered before the memory starts over. Forgetting costs only a
@@ -248,6 +259,64 @@ export class TodoTurnLedger {
       .filter((turn) => turn.sessionId !== null)
       .sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''));
     return started[0]?.sessionId ?? null;
+  }
+
+  /**
+   * Whether a to-do has a row waiting to start: a turn already asked for, held or queued.
+   *
+   * @param todoId - The to-do.
+   */
+  hasWaiting(todoId: string): boolean {
+    return this.waitingOf(todoId).length > 0;
+  }
+
+  /**
+   * Started rows whose run has ended and whose end nothing has handled yet, oldest first: what
+   * the run-end ask reads (DOR-5703).
+   */
+  endedUnhandled(): TodoTurnRow[] {
+    return this.deps.db
+      .select()
+      .from(todoTurns)
+      .where(and(eq(todoTurns.status, 'started'), isNull(todoTurns.reason)))
+      .all()
+      .filter((turn) => !this.deps.turnLive(turn.id))
+      .sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  /**
+   * Mark a started row's run end handled, once: the claim that makes its ask go out once, across
+   * two run-end events and a restart alike.
+   *
+   * @param turnId - The started row.
+   * @param reason - {@link RUN_ENDED} or {@link RUN_ENDED_ASKED}.
+   * @returns Whether this caller marked it; false when something already had.
+   */
+  markEnded(turnId: string, reason: typeof RUN_ENDED | typeof RUN_ENDED_ASKED): boolean {
+    return (
+      this.deps.db
+        .update(todoTurns)
+        .set({ reason })
+        .where(
+          and(eq(todoTurns.id, turnId), eq(todoTurns.status, 'started'), isNull(todoTurns.reason))
+        )
+        .run().changes === 1
+    );
+  }
+
+  /**
+   * The to-do's latest started row, or undefined before one.
+   *
+   * @param todoId - The to-do.
+   */
+  lastStartedOf(todoId: string): TodoTurnRow | undefined {
+    // Ids are ULIDs, minted as each row is written: the largest is the latest.
+    return this.deps.db
+      .select()
+      .from(todoTurns)
+      .where(and(eq(todoTurns.todoId, todoId), eq(todoTurns.status, 'started')))
+      .all()
+      .sort((a, b) => b.id.localeCompare(a.id))[0];
   }
 
   private waitingOf(todoId: string): TodoTurnRow[] {

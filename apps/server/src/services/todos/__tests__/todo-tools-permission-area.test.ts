@@ -42,6 +42,7 @@ const CALLS = [
   ['todo_promises.list', {}, 'read'],
   ['todos.add', { what: 'Draft the made-up brief', assignee: 'agent-bo' }, 'write'],
   ['todos.update', { id: 'todo-1', state: 'kept' }, 'write'],
+  ['todos.run_again', { id: 'todo-1' }, 'write'],
   ['todos.list', {}, 'read'],
 ] as const;
 
@@ -87,6 +88,9 @@ describe('every to-do tool and the To-dos area (DOR-3953)', () => {
         parentOf: () => undefined,
         readSource: () => undefined,
         agentInRoom: () => false,
+        runAgain: vi.fn(
+          (...args: unknown[]) => (reached(...args), { todo: { id: 'todo-1' }, run: 'queued' })
+        ) as never,
       },
     };
     registry = composeDorkOsCapabilityRegistry(deps);
@@ -114,7 +118,7 @@ describe('every to-do tool and the To-dos area (DOR-3953)', () => {
     }
   }
 
-  it('carries all six to-do tools', () => {
+  it('carries all seven to-do tools', () => {
     const ids = registry.capabilities.map((c) => c.id).filter((id) => /^todo/.test(id));
     expect(ids.sort()).toEqual(CALLS.map(([id]) => id).sort());
   });

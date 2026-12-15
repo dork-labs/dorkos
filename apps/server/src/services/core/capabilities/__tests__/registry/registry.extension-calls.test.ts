@@ -391,6 +391,7 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
         '/api/todo-promises/{id}/confirmation',
         'person',
       ],
+      ['todos.run_again_as_person', 'person-held', 'post', '/api/todos/{id}/runs', 'person'],
       ['workbench.check_port', 'handler-rules', 'post', '/api/workbench/port-checks', undefined],
       ['workspaces.read_ports', 'handler-rules', 'post', '/api/workspaces/ports', undefined],
     ]);

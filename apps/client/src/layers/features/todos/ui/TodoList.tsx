@@ -22,11 +22,12 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { SquareCheck } from 'lucide-react';
-import type { Todo } from '@dorkos/shared/todo-schemas';
+import { toast } from 'sonner';
+import type { Todo, TodoRunAgainStatus } from '@dorkos/shared/todo-schemas';
 import type { AgentPathEntry } from '@dorkos/shared/mesh-schemas';
 import { useMeshAgentPaths } from '@/layers/entities/mesh';
 import { roomDisplayTitle, useRooms } from '@/layers/entities/room';
-import { useTodos, useUpdateTodo } from '@/layers/entities/todo';
+import { useRunTodoAgain, useTodos, useUpdateTodo } from '@/layers/entities/todo';
 import { cn, getAgentDisplayName } from '@/layers/shared/lib';
 import { Button, EmptyState, QueryErrorState, Skeleton } from '@/layers/shared/ui';
 import { assignedByLabel } from '../lib/todo-labels';
@@ -43,6 +44,13 @@ export interface TodoListProps {
   /** Open the New to-do dialog, offered from the empty "Assigned to me" view. */
   onNewTodo: () => void;
 }
+
+/** What "Run again" says once the server answers (DOR-5703). */
+const RUN_AGAIN_TOAST: Record<TodoRunAgainStatus, string> = {
+  queued: 'It runs again when the agent has room.',
+  waiting: 'It’s already waiting to run.',
+  running: 'It’s already running.',
+};
 
 /** The roster and room names a row reads, by id. */
 function useNameLookups() {
@@ -69,6 +77,7 @@ export function TodoList({ onNewTodo }: TodoListProps) {
   const { filters, query, set } = useTodoFilters();
   const list = useTodos(query);
   const update = useUpdateTodo();
+  const runAgain = useRunTodoAgain();
   const lingering = useLingeringDone(JSON.stringify(query));
   const names = useNameLookups();
 
@@ -181,6 +190,14 @@ export function TodoList({ onNewTodo }: TodoListProps) {
       .finally(() => lingering.release(todo.id));
   }
 
+  // A failure is toasted by the mutation's own error label.
+  function runTodoAgain(todo: Todo) {
+    runAgain
+      .mutateAsync(todo.id)
+      .then(({ run }) => toast(RUN_AGAIN_TOAST[run]))
+      .catch(() => undefined);
+  }
+
   return (
     <div data-slot="todo-list" className="flex flex-col gap-3">
       <p role="status" className="sr-only">
@@ -256,6 +273,13 @@ export function TodoList({ onNewTodo }: TodoListProps) {
                       : {})}
                     {...(entry && !entry.saving && todo.state === 'kept'
                       ? { onUndo: () => undo(todo) }
+                      : {})}
+                    // Only an agent runs a to-do; Reorder mode keeps the row to its arrows.
+                    {...(todo.state === 'open' &&
+                    todo.assignee.kind === 'agent' &&
+                    !held &&
+                    !reordering
+                      ? { onRunAgain: () => runTodoAgain(todo) }
                       : {})}
                   />
                 );

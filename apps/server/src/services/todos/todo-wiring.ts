@@ -5,7 +5,7 @@
  *
  * @module services/todos/todo-wiring
  */
-import type { Db } from '@dorkos/db';
+import type { Db, TodoRow } from '@dorkos/db';
 import type { MeshCore } from '@dorkos/mesh';
 import type { CapabilityDeps, CapabilityRequestFacts } from '../core/capabilities/index.js';
 import { ownerAccountExists } from '../core/auth/gate-policy.js';
@@ -22,6 +22,8 @@ import { getNotificationService, notify } from '../notifications/notification-se
 import { getChatMessageService } from '../conversations/chat-messages/chat-message-current.js';
 import { createTodoRecipientNotice } from './notice/todo-recipient-notice.js';
 import { TodoConfirm } from './notice/todo-confirm.js';
+import { createTodoRunEndedAsk } from './notice/todo-run-ended-ask.js';
+import { TodoRunEnded } from './turns/todo-run-ended.js';
 import { readOperatorTimeZone } from '../core/config/operator-time-zone.js';
 
 /**
@@ -118,6 +120,14 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
     limits: deps.limits,
     ...todoTurnSeams(deps),
   });
+  const requestTurn = (row: TodoRow, chargedTo: string | null) => {
+    void todoTurns.request(row, chargedTo).catch((err: unknown) =>
+      logger.warn('[todos] a to-do turn request failed', {
+        todoId: row.id,
+        error: err instanceof Error ? err.message : String(err),
+      })
+    );
+  };
   const todos = new TodoService({
     store: todoStore,
     agentExists,
@@ -125,14 +135,7 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
     // computer's team, read from Mesh, never from the caller.
     mayAssign: (from, to) => agentExists(from) && agentExists(to),
     rearm: (id) => service.track(id),
-    onTurnable: (row, chargedTo) => {
-      void todoTurns.request(row, chargedTo).catch((err: unknown) =>
-        logger.warn('[todos] a to-do turn request failed', {
-          todoId: row.id,
-          error: err instanceof Error ? err.message : String(err),
-        })
-      );
-    },
+    onTurnable: requestTurn,
   });
   // Tell whoever a promise was made to when its agent moves, drops or keeps it (DOR-3034); both
   // agent tools share it.
@@ -156,7 +159,31 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
       await chat.send(from, { to: toAgentId, message: text, summary: 'A promise changed' });
     },
   });
-  const runner = wireTodoTurnPasses(todoTurns, [deps.onRunEnded, deps.onAgentResumed]);
+  // When a to-do's run ends with it still open, whoever gave it is asked once (DOR-5703).
+  const runEnded = new TodoRunEnded({
+    db: deps.db,
+    store: todoStore,
+    turnLive: deps.turnLive,
+    request: requestTurn,
+    audit: (row, actor, action, change) => todos.audit(row, actor, action, 'modify', change),
+    ask: createTodoRunEndedAsk({
+      isAgent: agentExists,
+      agentName: (id) => deps.meshCore()?.get(id)?.name,
+      agentPath: (id) => deps.meshCore()?.getProjectPath(id),
+      notifyPerson: async (payload) => {
+        await notify('todo.changed', payload);
+      },
+      sendToAgent: async (from, toAgentId, text) => {
+        const chat = getChatMessageService();
+        if (!chat) throw new Error('chat messages are not running');
+        await chat.send(from, { to: toAgentId, message: text, summary: 'A to-do’s run ended' });
+      },
+    }),
+  });
+  const runner = wireTodoTurnPasses(() => {
+    void todoTurns.pump();
+    void runEnded.askAll();
+  }, [deps.onRunEnded, deps.onAgentResumed]);
   const carriesOutsideWords = (id: string) => rowCarriesOutsideWords(todoStore.get(id));
   // The start's own folder check, asked when a to-do is made with a folder (DOR-5704).
   const checkFolder = async (agentId: string, folder: string) => {
@@ -190,6 +217,7 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
         readSource: (entryId: string) => readTodoSourceFacts(deps.db, entryId),
         carriesOutsideWords,
         checkFolder,
+        runAgain: (actor, id) => runEnded.runAgain(actor, id),
       },
     },
     todoCapabilityDeps: {
@@ -202,6 +230,7 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
       tellRecipient,
       carriesOutsideWords,
       checkFolder,
+      runAgain: (actor, id) => runEnded.runAgain(actor, id),
     },
     capabilityDeps: {
       service,
@@ -221,16 +250,16 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
  * When the to-do turn runner passes: soon after a run ends or an agent resumes (its held to-dos
  * are tried again, every rule read anew), and on a timer. Never at boot: Mesh and the rooms are
  * not up yet then, and a launch there would only fail. The run record and the pause service start
- * later in boot, so each tick listens to any hook not yet heard.
+ * later in boot, so each tick listens to any hook not yet heard. Each pass also asks about runs
+ * that ended with their to-do open (DOR-5703).
  *
- * @param todoTurns - The runner.
+ * @param pump - One pass, and the run-end asks with it.
  * @param hooks - What starts a pass soon.
  */
 function wireTodoTurnPasses(
-  todoTurns: TodoTurns,
+  pump: () => void,
   hooks: readonly TodoPassHook[]
 ): { pump: () => void; stop: () => void } {
-  const pump = () => void todoTurns.pump();
   let settle: ReturnType<typeof setTimeout> | null = null;
   const soon = () => {
     settle ??= setTimeout(() => {
