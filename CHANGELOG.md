@@ -13,19 +13,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Only /system:release compiles fragments into a version section below.
 -->
 
-## [0.153.3] - 2026-12-13
+## [0.154.0] - 2026-12-15
+
+> **This release removes or changes something you may rely on.** Read the notes below before you update.
+
+### Note for people upgrading
+
+- An agent you had switched off keeps that setting only if work was waiting for it. "Stop every agent's to-dos" starts cleared; any agent it was holding work for is switched off instead, so nothing starts until you say so. (DOR-5704)
 
 ### Added
 
+- Give an agent's to-do a folder to work in and a longer brief: under More when you make one, or from an agent's to-do tool. Only you, or an agent whose chat read nothing from outside your team, can pick the folder. (DOR-5704)
+- When an agent finishes working on a to-do and leaves it open, whoever gave it is asked once what happens next: mark it done, run it again, or drop it. Your own to-dos, ones from people outside your team, and ones that carry words from outside your team come to your Inbox. An agent that gave the to-do hears it in a message. Nothing runs again until someone answers. (DOR-5703)
+- A Run again button on a to-do in your list, once its agent has finished and it is still open. (DOR-5703)
+- An agent can mark a to-do it gave another agent done or dropped. (DOR-5703)
 - The Publish MCP contract gains three share tools, for a key that can share: turn a page's password or link on, make a new password, and add an address or domain to its list.
 - The Publish contract's open log can say a page was opened by its link, without naming who opened it, the same as an open by password.
 
 ### Changed
 
+- A to-do you give an agent now waits its turn: the agent works one at a time by default, in your To-dos order, and starts the next when the last one's chat ends. Raise "To-dos at once" on the agent's Work queue page to run more. (DOR-5701, DOR-5702)
+- The Work queue's on/off switch and "stop every agent" now hold to-dos too. A paused agent's to-dos start when you resume it. (DOR-5701)
+- Work waiting in an agent's Work queue becomes to-dos when you update, in the same order, with its full instructions and folder kept. Each starts when the agent has room, except work an agent queued for itself: that becomes its own to-do and waits for it. (DOR-5704)
+- An agent's Work queue page is now part of its To-dos page: one list, in the order its to-dos start. Each open to-do says why it is or isn't starting: running, waiting its turn, held, already ran, or the agent's own. Drag them into the order you want. The switches sit on top: turn its to-dos on or off and set how many run at once. Stopping every agent's to-dos sits apart, below them. An old link to the Work queue opens To-dos. (DOR-5705)
 - Through the Publish MCP server, a key that can share may share, as it can through the API. A key that can't is told in plain words to get a new key or share the page itself.
+
+### Removed
+
+- The Work queue's "Starts per day" limit. There is no daily cap on an agent's to-dos. (DOR-5701)
+- The Work queue's own list of items, and the agent tools that added, removed, reordered or re-queued them. Give an agent work as a to-do instead. (DOR-5704)
+- The switch that turned to-dos off. To-dos are always on, and `DORKOS_TODOS_ENABLED` does nothing now. (DOR-5704)
 
 ### Fixed
 
+- When an agent's run on your to-do ends and the to-do is still open, your Inbox now shows one item, the question about what happens next, instead of two.
+- Without the owner's sign-in, the To-dos page no longer offers Run again or the check on an agent's to-do, since both would be refused. It says only the owner can run it again.
+- On a phone, the Mark kept and Drop buttons on an agent's to-dos now line up under the to-do's title.
+- An old link to an agent's Work queue page now changes the address to its To-dos page.
 - DorkOS now accepts the new sign-in settings that connected services like PostHog send. Connecting them works again once DorkOS Cloud picks up this update.
 
 ## [0.153.2] - 2026-12-13
@@ -244,39 +268,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - When you tell DorkOS never to use a Claude folder, it stops reading and watching that folder right away and closes idle Claude processes on it; a reply already running finishes first (DOR-3418).
 
-## [0.147.0] - 2026-12-07
+Older releases (v0.1.0 – v0.147.0) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.147.0.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.147.0.md).
 
-### Added
-
-- The owner can now add up to five places of their own that receive usage data once a channel is on: a PostHog project, an OpenTelemetry logs endpoint, or another DorkOS-format ingest. They can also stop sending to dorkos.ai. The server's HTTP API (`/api/telemetry-destinations`) has the same controls (DOR-5000)
-- Once you have an owner account, adding a place, giving one a new address or key, and sending to dorkos.ai again each ask you to confirm it's you. Keys are kept in DorkOS's encrypted store and never shown again. Agents can't see or change where usage data goes. With no owner account and login off, any program on your computer that isn't an agent can change it, as with other owner-only settings (DOR-5000)
-- **Send test event** sends one test event to a place you added, even one that's turned off, and says whether it arrived, never what the place answered. The event has no usage data, only your install's anonymous id (DOR-5000)
-- Settings → Privacy & Data has an **Advanced sharing** section. There the owner sees where shared usage data goes, adds a PostHog project, an OpenTelemetry logs endpoint or another DorkOS-format ingest, sends each a test event, and turns sending to dorkos.ai off or on. Keys are typed once and never shown again. A setting your server's environment decides shows locked and names the variable (DOR-5000)
-- `@dork-labs/cloud-api` can now carry a request from DorkOS Cloud asking your DorkOS in the cloud to sign everyone out. Its reply can list the kinds of keys you saved after the problem may have started, by kind and service only and never the key itself, so you know what to change. Nothing in the app acts on it yet, so nothing you see changes.
-
-### Changed
-
-- When an agent asks to move an agent to another account, the card names the agent being moved and its folder, and the account the default uses now. A yes applies only to that agent, and the record names who approved it in its own field. (DOR-5626)
-
-### Fixed
-
-- Keep the model you choose while the DorkOS engine prepares your first message. If you change models, DorkOS asks you to resend.
-- When a connection starts a fresh chat for a message, DorkOS saves the chat before handing the message to the agent.
-- Update a Codex helper’s original card when it finishes after the main reply.
-- The first-run usage data card gives "Don't share" and "Share anonymously" the same look, so neither answer is pushed. If saving your choice fails, the "Try again" line reads as a calm notice, not a red error (DOR-4999)
-- Settings → Privacy & Data shows a "See what's sent" sample under each of its five switches, crash reports and AI run data included. Each sample opens to its full height, with no scrolling inside it (DOR-4999)
-- The app, the `dorkos telemetry` command, the first-run terminal notice and the telemetry pages call the once-a-day message the "daily ping" instead of the "heartbeat" (DOR-4999)
-- The Mac and Windows apps stop checking GitHub for updates on their own when `DORKOS_UPDATE_CHECK_DISABLED=1`, `DO_NOT_TRACK=1` or `DORKOS_TELEMETRY_DISABLED=1` is set, including in your shell profile on the Mac. Check for Updates in the app menu still works (DOR-5052)
-- When telemetry is turned off, a DorkOS terminal now also gets `DISABLE_TELEMETRY=1` and `DISABLE_ERROR_REPORTING=1`, so `claude` run there by hand sends nothing, the same as the agents DorkOS starts (DOR-5052)
-- The Mac app reads your shell profile's settings one variable at a time, so a setting whose value spans several lines can no longer be mistaken for another one (DOR-5052)
-- An install that fails before DorkOS finds the package now reports its type as unknown instead of plugin (DOR-5052)
-- The "See what's sent" and "Full contract" links on the first-run usage data card are easier to tap (DOR-5052)
-- The install counts on dorkos.ai's marketplace pages now include only packages the DorkOS marketplace lists, so the name of a private package never shows up there (DOR-5052)
-
-Older releases (v0.1.0 – v0.146.0) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.146.0.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.146.0.md).
-
-[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.153.3...HEAD
-[0.153.3]: https://github.com/dork-labs/dorkos/compare/v0.153.2...v0.153.3
+[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.154.0...HEAD
+[0.154.0]: https://github.com/dork-labs/dorkos/compare/v0.153.2...v0.154.0
 [0.153.2]: https://github.com/dork-labs/dorkos/compare/v0.153.1...v0.153.2
 [0.153.1]: https://github.com/dork-labs/dorkos/compare/v0.153.0...v0.153.1
 [0.153.0]: https://github.com/dork-labs/dorkos/compare/v0.152.0...v0.153.0
@@ -284,5 +279,4 @@ Older releases (v0.1.0 – v0.146.0) are archived in [changelog/archive/CHANGELO
 [0.151.0]: https://github.com/dork-labs/dorkos/compare/v0.150.0...v0.151.0
 [0.149.0]: https://github.com/dork-labs/dorkos/compare/v0.148.0...v0.149.0
 [0.148.0]: https://github.com/dork-labs/dorkos/compare/v0.147.0...v0.148.0
-[0.147.0]: https://github.com/dork-labs/dorkos/compare/v0.146.0...v0.147.0
 [0.140.0]: https://github.com/dork-labs/dorkos/compare/v0.139.0...v0.140.0
