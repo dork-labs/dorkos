@@ -82,6 +82,14 @@ export const TodoSchema = z
     strangerBound: z.boolean(),
     createdAt: z.string(),
     closedAt: z.string().nullable(),
+    /**
+     * True when its latest run ended and no new one is waiting or running, so it waits for someone
+     * to say what next: done, run it again, or drop it (DOR-5703). Only the app's list sets it.
+     */
+    awaitingRunAnswer: z
+      .boolean()
+      .optional()
+      .describe('Its latest run ended and nothing new is waiting or running.'),
   })
   .openapi('Todo');
 

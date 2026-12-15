@@ -6,9 +6,12 @@
  * This is not the "was it kept?" ask (`todo-confirm.ts`): that one asks the person a promise was
  * made to, after its agent marked it kept. This one comes when a run ends and nobody closed it.
  *
- * - An agent that gave it, still on the team, hears it as a message from the run's own chat.
+ * - An agent that gave it, still on the team, hears it as a message from the run's own chat, told
+ *   to answer with the tools and not by replying: nothing sends an agent a message a reply can't
+ *   answer, and a reply would start a turn in the run's chat outside the to-do queue.
  * - The person hears it in the Inbox (`todo.changed`, `run-ended`), for their own to-do, for an
- *   outsider's (the person answers for those), and for one whose agent is gone or cannot be reached.
+ *   outsider's (the person answers for those), for one whose agent is gone or cannot be reached,
+ *   and for one whose words or run carry outside text, which that agent could not answer.
  *
  * The words are DorkOS's own. The to-do is named by its id, never its title: a title can be an
  * outsider's words, and `todos_list` reads it.
@@ -17,6 +20,7 @@
  */
 import type { TodoRow, TodoTurnRow } from '@dorkos/db';
 import { logger } from '../../../lib/logger.js';
+import { rowCarriesOutsideWords } from '../todo-authority.js';
 import type { TodoChangePayloads } from './todo-change-notifications.js';
 
 /** Who answers an ended run's ask. */
@@ -30,6 +34,12 @@ export interface TodoRunEndedAskDeps {
   agentName: (id: string) => string | undefined;
   /** An agent's home folder, or undefined when the team does not know it. */
   agentPath: (id: string) => string | undefined;
+  /**
+   * Whether a message sent from this chat carries a hold on: the chat read outside words, its last
+   * turn was held, or nothing vouches for it. Its message would wake the agent in a marked turn,
+   * which can neither run the to-do again nor close it.
+   */
+  chatHolds: (sessionId: string) => boolean;
   /** Raise the Inbox event for the person. */
   notifyPerson: (payload: TodoChangePayloads['todo.changed']) => Promise<void> | void;
   /** Send one message from the run's chat to the agent that gave the to-do. */
@@ -43,21 +53,28 @@ export interface TodoRunEndedAskDeps {
 }
 
 /**
- * Who answers: the agent that gave the to-do while it is on the team, and the person for
- * everything else: their own, an outsider's, and one whose agent is gone.
+ * Who answers: the agent that gave the to-do while it is on the team and can answer, and the
+ * person for everything else: their own, an outsider's, one whose agent is gone, and one whose
+ * words or run carry outside text. That agent would read the ask in a marked turn, where
+ * `todo_run_again` refuses and closing needs a turn DorkOS can vouch for, so nobody would answer.
  *
  * @param todo - The stored to-do.
- * @param isAgent - Whether an id is an agent on this team.
+ * @param turn - The run that ended, by its chat.
+ * @param deps - Whether an id is an agent on this team, and whether a chat's message holds.
  * @internal Exported for testing.
  */
 export function runEndedAsked(
-  todo: Pick<TodoRow, 'assignedByKind' | 'assignedBy' | 'agentId'>,
-  isAgent: (id: string) => boolean
+  todo: Pick<TodoRow, 'assignedByKind' | 'assignedBy' | 'agentId' | 'authorityMarks'>,
+  turn: Pick<TodoTurnRow, 'sessionId'>,
+  deps: Pick<TodoRunEndedAskDeps, 'isAgent' | 'chatHolds'>
 ): RunEndedAsked {
   if (
     todo.assignedByKind === 'agent' &&
     todo.assignedBy !== todo.agentId &&
-    isAgent(todo.assignedBy)
+    deps.isAgent(todo.assignedBy) &&
+    !rowCarriesOutsideWords(todo) &&
+    turn.sessionId !== null &&
+    !deps.chatHolds(turn.sessionId)
   ) {
     return { kind: 'agent', agentId: todo.assignedBy };
   }
@@ -76,7 +93,8 @@ export function runEndedAgentText(agentName: string, todoId: string): string {
     `${agentName} finished a run on the to-do you gave it (${todoId}), and it is still open. ` +
     'It will not run again until you answer. If it is done, mark it kept with todo_update. ' +
     'To have it run again, call todo_run_again. If it is no longer needed, mark it dropped ' +
-    'with todo_update and a note saying why.'
+    'with todo_update and a note saying why. Answer only with those tools, not by replying ' +
+    'to this message.'
   );
 }
 
@@ -104,7 +122,7 @@ export function createTodoRunEndedAsk(
   return async (todo, turn) => {
     const agentName = (todo.agentId && deps.agentName(todo.agentId)) || todo.agentId || 'An agent';
     try {
-      const asked = runEndedAsked(todo, deps.isAgent);
+      const asked = runEndedAsked(todo, turn, deps);
       const from = turn.sessionId && todo.agentId ? deps.agentPath(todo.agentId) : undefined;
       if (asked.kind === 'agent' && turn.sessionId && from) {
         try {

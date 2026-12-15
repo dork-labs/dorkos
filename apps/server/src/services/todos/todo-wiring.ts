@@ -22,7 +22,7 @@ import { getNotificationService, notify } from '../notifications/notification-se
 import { getChatMessageService } from '../conversations/chat-messages/chat-message-current.js';
 import { createTodoRecipientNotice } from './notice/todo-recipient-notice.js';
 import { TodoConfirm } from './notice/todo-confirm.js';
-import { createTodoRunEndedAsk } from './notice/todo-run-ended-ask.js';
+import { createTodoRunEndedAsk, type TodoRunEndedAskDeps } from './notice/todo-run-ended-ask.js';
 import { TodoRunEnded } from './turns/todo-run-ended.js';
 import { readOperatorTimeZone } from '../core/config/operator-time-zone.js';
 
@@ -51,6 +51,11 @@ export interface TodoWiringDeps extends Pick<TodoTurnSeamDeps, 'reserveChat' | '
   onRunEnded: TodoPassHook;
   /** Hear every agent that resumes; undefined until the pause service is up. */
   onAgentResumed: TodoPassHook;
+  /**
+   * Whether a message from a run's chat would carry a hold on, so its run-end ask goes to the
+   * person instead (DOR-5703). Read by boot, outside the to-dos domain.
+   */
+  chatHolds: TodoRunEndedAskDeps['chatHolds'];
 }
 
 /** Listen for something that should start a pass; undefined while its service is not up yet. */
@@ -170,6 +175,7 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
       isAgent: agentExists,
       agentName: (id) => deps.meshCore()?.get(id)?.name,
       agentPath: (id) => deps.meshCore()?.getProjectPath(id),
+      chatHolds: deps.chatHolds,
       notifyPerson: async (payload) => {
         await notify('todo.changed', payload);
       },
@@ -209,6 +215,7 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
         todos,
         workSessionOf: (todoId: string) => todoTurns.lastSessionOf(todoId),
         carriesOutsideWords,
+        awaitingRunAnswer: (todoIds: readonly string[]) => runEnded.awaitingAnswer(todoIds),
       },
       todoWriteDeps: {
         todos,

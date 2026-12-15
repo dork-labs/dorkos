@@ -305,6 +305,38 @@ export class TodoTurnLedger {
   }
 
   /**
+   * Which of these to-dos wait for an answer about their last run (DOR-5703): their latest started
+   * row's end is handled, and nothing new waits. One read, whatever the list's length.
+   *
+   * @param todoIds - The to-dos a list shows.
+   */
+  awaitingAnswer(todoIds: readonly string[]): Set<string> {
+    if (todoIds.length === 0) return new Set();
+    const rows = this.deps.db
+      .select({
+        id: todoTurns.id,
+        todoId: todoTurns.todoId,
+        status: todoTurns.status,
+        reason: todoTurns.reason,
+      })
+      .from(todoTurns)
+      .where(inArray(todoTurns.todoId, [...todoIds]))
+      .all();
+    const latest = new Map<string, { id: string; reason: string | null }>();
+    const waiting = new Set<string>();
+    for (const row of rows) {
+      if (row.status !== 'started') waiting.add(row.todoId);
+      else if ((latest.get(row.todoId)?.id ?? '') < row.id) latest.set(row.todoId, row);
+    }
+    const awaiting = new Set<string>();
+    // A handled `reason` is written only once its run ended; a run still going keeps it NULL.
+    for (const [todoId, row] of latest) {
+      if (row.reason !== null && !waiting.has(todoId)) awaiting.add(todoId);
+    }
+    return awaiting;
+  }
+
+  /**
    * The to-do's latest started row, or undefined before one.
    *
    * @param todoId - The to-do.

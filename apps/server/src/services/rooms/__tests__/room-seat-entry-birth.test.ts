@@ -80,6 +80,7 @@ function todoRunnerSeams() {
     limits: new WorkQueueStore(world.db),
     onRunEnded: () => undefined,
     onAgentResumed: () => undefined,
+    chatHolds: () => false,
   };
 }
 

@@ -138,6 +138,16 @@ export class TodoRunEnded {
     return { todo: toTodo(updated, at), run: 'queued' };
   }
 
+  /**
+   * Which of these to-dos wait for an answer about their last run, for the app's list and its "Run
+   * again" (DOR-5703). One read.
+   *
+   * @param todoIds - The to-dos a list shows.
+   */
+  awaitingAnswer(todoIds: readonly string[]): Set<string> {
+    return this.ledger.awaitingAnswer(todoIds);
+  }
+
   /** One sweep: claim each ended run's end, then ask about the ones that still ask. */
   private async sweep(): Promise<void> {
     let ended: TodoTurnRow[];

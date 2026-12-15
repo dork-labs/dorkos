@@ -385,24 +385,33 @@ describe('TodoList', () => {
     });
   });
 
-  it('offers Run again only on an open agent’s to-do, and asks the server for it (DOR-5703)', async () => {
+  it('offers Run again only on an open agent’s to-do waiting on an answer, and asks the server for it (DOR-5703)', async () => {
     const user = userEvent.setup();
     const agent = { kind: 'agent', agentId: 'agent-pip' } as const;
     const open = createMockTodo({
       id: 'todo-open',
       what: 'Draft the made-up memo',
       assignee: agent,
+      awaitingRunAnswer: true,
+    });
+    // Still running, or waiting its turn: nothing to answer yet.
+    const busy = createMockTodo({
+      id: 'todo-busy',
+      what: 'Sort the made-up files',
+      assignee: agent,
+      awaitingRunAnswer: false,
     });
     const closed = createMockTodo({
       id: 'todo-done',
       what: 'File the made-up form',
       assignee: agent,
       state: 'kept',
+      awaitingRunAnswer: true,
     });
     const own = createMockTodo({ id: 'todo-own', what: 'Call the made-up bank' });
     const transport = createMockTransport();
     vi.mocked(transport.listTodos).mockResolvedValue({
-      todos: [open, own, closed],
+      todos: [open, busy, own, closed],
       doneCount: 0,
       badge: 0,
     });

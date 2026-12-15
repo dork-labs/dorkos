@@ -17,7 +17,7 @@ import { TodoService } from '../todo-service.js';
 import { TodoStore } from '../todo-store.js';
 import { TodoTurns, type TodoTurnLaunch } from '../todo-turns.js';
 import { TodoRunEnded } from '../turns/todo-run-ended.js';
-import { RUN_ENDED, RUN_ENDED_ASKED } from '../turns/todo-turn-ledger.js';
+import { RUN_ENDED, RUN_ENDED_ASKED, TodoTurnLedger } from '../turns/todo-turn-ledger.js';
 import { launchSeams, runnerSeams, type RunnerWorld } from './todo-turn-fixture.js';
 
 const START = new Date('2026-12-14T09:00:00.000Z');
@@ -53,6 +53,8 @@ describe('a to-do whose run ended with it still open', () => {
   let people: TodoChangePayloads['todo.changed'][];
   let agentAsks: { from: { sessionId: string; agentPath: string }; to: string; text: string }[];
   let sendFails: boolean;
+  /** Run chats whose message would carry a hold on. */
+  let holding: Set<string>;
   let todos: TodoService;
   let turns: TodoTurns;
   let runEnded: TodoRunEnded;
@@ -65,10 +67,12 @@ describe('a to-do whose run ended with it still open', () => {
       turnLive: (turnId) => world.live.has(turnId),
       now: () => START,
       request: (row, chargedTo) => void pending.push(turns.request(row, chargedTo)),
+      audit: (row, actor, action, change) => todos.audit(row, actor, action, 'modify', change),
       ask: createTodoRunEndedAsk({
         isAgent: (id) => team.has(id),
         agentName: (id) => (id === 'agent-a' ? 'Ada' : undefined),
         agentPath: (id) => `/agents/${id}`,
+        chatHolds: (sessionId) => holding.has(sessionId),
         notifyPerson: (payload) => void people.push(payload),
         sendToAgent: async (from, to, text) => {
           if (sendFails) throw new Error('chat messages are not running');
@@ -110,6 +114,7 @@ describe('a to-do whose run ended with it still open', () => {
     people = [];
     agentAsks = [];
     sendFails = false;
+    holding = new Set();
     const seams = runnerSeams(db);
     world = seams.world;
     turns = new TodoTurns({ db, ...seams, ...launchSeams(world, launches), now: () => START });
@@ -143,6 +148,8 @@ describe('a to-do whose run ended with it still open', () => {
     });
     expect(agentAsks[0]!.text).toContain(made.id);
     expect(agentAsks[0]!.text).not.toContain('made-up report');
+    // A reply would start a turn in the run's chat outside the queue, so the ask says not to.
+    expect(agentAsks[0]!.text).toContain('not by replying');
     expect(people).toEqual([]);
     expect(startedRows().map((t) => t.reason)).toEqual([RUN_ENDED_ASKED]);
     // A second run is its own ask.
@@ -216,6 +223,26 @@ describe('a to-do whose run ended with it still open', () => {
     expect(people).toEqual([expect.objectContaining({ change: 'run-ended' })]);
   });
 
+  it('asks the person when the agent that gave it could only read the ask in a marked turn', async () => {
+    todos.create(agent('agent-b'), { what: 'Check the made-up stock', assignee: toA });
+    await settled();
+    // The run's chat read outside words, so its message would hold the turn it starts.
+    holding.add('chat-1');
+    await endRuns();
+    expect(people).toHaveLength(1);
+    const touched = todos.create(agent('agent-b'), {
+      what: 'Count the made-up chairs',
+      assignee: toA,
+    });
+    await settled();
+    // A stranger's words reached the to-do itself.
+    const marked: TodoActor = { ...agent('agent-a'), marks: { outsider: true } };
+    todos.update(marked, touched.id, { notes: 'From a made-up stranger' });
+    await endRuns();
+    expect(people).toHaveLength(2);
+    expect(agentAsks).toEqual([]);
+  });
+
   it('asks nothing about a to-do closed before its run ended', async () => {
     const made = todos.create(PERSON, { what: 'Book the made-up room', assignee: toA });
     await settled();
@@ -263,5 +290,59 @@ describe('a to-do whose run ended with it still open', () => {
       'NOT_YOURS'
     );
     await settled();
+  });
+
+  it('tells the list which to-dos wait for an answer: an ended run, nothing new waiting or running', async () => {
+    const made = todos.create(PERSON, { what: 'Pack the made-up boxes', assignee: toA });
+    await settled();
+    expect(runEnded.awaitingAnswer([made.id])).toEqual(new Set());
+    await endRuns();
+    expect(runEnded.awaitingAnswer([made.id])).toEqual(new Set([made.id]));
+    world.stopped = true;
+    runEnded.runAgain(PERSON, made.id);
+    await settled();
+    expect(runEnded.awaitingAnswer([made.id])).toEqual(new Set());
+  });
+
+  describe('the races the once-per-run claim rests on', () => {
+    it('asks nothing about an ended run once a new one was asked for before the sweep', async () => {
+      const made = todos.create(PERSON, { what: 'Tidy the made-up shelf', assignee: toA });
+      await settled();
+      // The run ends; before any sweep, the person says run it again, and it waits on the stop.
+      world.live.clear();
+      world.stopped = true;
+      runEnded.runAgain(PERSON, made.id);
+      await settled();
+      await runEnded.askAll();
+      expect(people).toEqual([]);
+      expect(startedRows().map((t) => t.reason)).toEqual([RUN_ENDED]);
+    });
+
+    it('asks only about the latest of two ended runs handled in one sweep', async () => {
+      const made = todos.create(PERSON, { what: 'Water the made-up plants', assignee: toA });
+      await settled();
+      world.live.clear();
+      runEnded.runAgain(PERSON, made.id);
+      await settled();
+      // The second run ends too, and only now does a sweep look.
+      world.live.clear();
+      await runEnded.askAll();
+      expect(people).toHaveLength(1);
+      expect(startedRows().map((t) => t.reason)).toEqual([RUN_ENDED, RUN_ENDED_ASKED]);
+    });
+
+    it('lets one of two claims on the same ended run win', async () => {
+      todos.create(PERSON, { what: 'Fold the made-up maps', assignee: toA });
+      await settled();
+      world.live.clear();
+      // Two sweepers read the same row before either claims it.
+      const one = new TodoTurnLedger({ db, now: () => START, turnLive: () => false });
+      const two = new TodoTurnLedger({ db, now: () => START, turnLive: () => false });
+      const [row] = one.endedUnhandled();
+      expect(two.endedUnhandled().map((t) => t.id)).toEqual([row!.id]);
+      expect(one.markEnded(row!.id, RUN_ENDED_ASKED)).toBe(true);
+      expect(two.markEnded(row!.id, RUN_ENDED)).toBe(false);
+      expect(startedRows().map((t) => t.reason)).toEqual([RUN_ENDED_ASKED]);
+    });
   });
 });

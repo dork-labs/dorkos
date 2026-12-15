@@ -274,9 +274,11 @@ export function TodoList({ onNewTodo }: TodoListProps) {
                     {...(entry && !entry.saving && todo.state === 'kept'
                       ? { onUndo: () => undo(todo) }
                       : {})}
-                    // Only an agent runs a to-do; Reorder mode keeps the row to its arrows.
+                    // Only once its last run ended and nothing new waits or runs (DOR-5703);
+                    // Reorder mode keeps the row to its arrows.
                     {...(todo.state === 'open' &&
                     todo.assignee.kind === 'agent' &&
+                    todo.awaitingRunAnswer === true &&
                     !held &&
                     !reordering
                       ? { onRunAgain: () => runTodoAgain(todo) }
