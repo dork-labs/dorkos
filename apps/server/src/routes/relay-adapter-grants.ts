@@ -17,7 +17,7 @@ import { normalizeFormConfig } from '../services/relay/adapter-config.js';
 import type { AdapterManager } from '../services/relay/adapter-manager.js';
 
 /** The connection settings whose ids act as the owner on that chat app. */
-export const OWNER_LIST_KEYS = ['approverAllowlist', 'dmAllowlist'] as const;
+const OWNER_LIST_KEYS = ['approverAllowlist', 'dmAllowlist'] as const;
 
 /** One id a save would add to one of those lists. */
 export interface AddedListId {
@@ -53,7 +53,7 @@ export function addedListIds(
  * @param added - What the save adds.
  * @param connection - The connection's name, already quoted.
  */
-export function addedListReason(added: readonly AddedListId[], connection: string): string {
+function addedListReason(added: readonly AddedListId[], connection: string): string {
   const ids = [...new Set(added.map((entry) => entry.id))].join(', ');
   const approves = added.some((entry) => entry.list === 'approverAllowlist');
   const messages = added.some((entry) => entry.list === 'dmAllowlist');
@@ -114,7 +114,7 @@ export const OWNER_ADDS_LIST_ID_REFUSAL =
  *
  * @param config - The connection's settings as stored.
  */
-export function ownerListState(config: Record<string, unknown> | undefined): string {
+function ownerListState(config: Record<string, unknown> | undefined): string {
   return JSON.stringify({
     approverAllowlist: toIdList(config?.approverAllowlist),
     dmAllowlist: toIdList(config?.dmAllowlist),
@@ -183,6 +183,8 @@ export function ownerGrantEffect(
  * turns, so it is held as opening DMs is (DOR-5616). There is no "off" mode: a
  * channel is switched off by its own `enabled`, and turning one on is held the
  * same way ({@link channelSwitchRaises}).
+ *
+ * @internal Exported for testing.
  */
 export const GROUP_REPLY_ORDER = [
   'mention-only',
@@ -253,7 +255,7 @@ function channelModes(config: Record<string, unknown> | undefined): Record<strin
 }
 
 /** One group reply mode change, from and to, for a card or a sheet. */
-export interface GroupReplyRaise {
+interface GroupReplyRaise {
   /** The channel it applies to, or `undefined` for the whole connection. */
   readonly channel?: string;
   readonly from: unknown;
@@ -268,6 +270,7 @@ export interface GroupReplyRaise {
  *
  * @param incoming - The connection settings as the request sends them.
  * @param existing - The settings as stored, or none for a new connection.
+ * @internal Exported for testing.
  */
 export function groupReplyRaises(
   incoming: Record<string, unknown>,
@@ -295,7 +298,7 @@ function channelSwitches(config: Record<string, unknown> | undefined): Record<st
 }
 
 /** One channel a save turns on: off before, or not listed before. */
-export interface ChannelSwitchRaise {
+interface ChannelSwitchRaise {
   readonly channel: string;
   readonly from: 'off' | 'not listed';
 }
@@ -310,7 +313,7 @@ export interface ChannelSwitchRaise {
  * @param incoming - The connection settings as the request sends them.
  * @param existing - The settings as stored, or none for a new connection.
  */
-export function channelSwitchRaises(
+function channelSwitchRaises(
   incoming: Record<string, unknown>,
   existing: Record<string, unknown> | undefined
 ): ChannelSwitchRaise[] {

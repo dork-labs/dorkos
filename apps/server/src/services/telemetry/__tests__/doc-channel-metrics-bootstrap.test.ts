@@ -57,9 +57,20 @@ describe('production document metrics bootstrap', () => {
     expect(construction.arguments?.map((node) => node.getText(source))).toEqual(['db']);
     expect(ts.isVariableDeclaration(construction.parent)).toBe(true);
     const name = (construction.parent as ts.VariableDeclaration).name.getText(source);
-    const migrations = calls.filter((node) => node.expression.getText(source) === 'runMigrations');
+    // The boot's data update (`startup/boot-watch/migration-phase.ts`) migrates `db`,
+    // and is awaited before anything after it runs.
+    const migrations = calls.filter(
+      (node) => node.expression.getText(source) === 'updateDataOnBoot'
+    );
     expect(migrations).toHaveLength(1);
-    expect(migrations[0]!.arguments.map((node) => node.getText(source))).toEqual(['db']);
+    expect(ts.isAwaitExpression(migrations[0]!.parent)).toBe(true);
+    const [input] = migrations[0]!.arguments;
+    expect(input && ts.isObjectLiteralExpression(input)).toBe(true);
+    expect(
+      (input as ts.ObjectLiteralExpression).properties
+        .filter(ts.isShorthandPropertyAssignment)
+        .map((node) => node.name.getText(source))
+    ).toContain('db');
     expect(migrations[0]!.pos).toBeLessThan(construction.pos);
     const http = handedOver('docChannel');
     const metrics = http.properties
@@ -67,9 +78,20 @@ describe('production document metrics bootstrap', () => {
       .filter((node) => node.name.getText(source) === 'metrics');
     expect(metrics).toHaveLength(1);
     expect(metrics[0]!.initializer.getText(source)).toBe(name);
-    const debug = handedOver('debug');
+    // The diagnostic reads take their live parts from `debugDeps`, handed to the capability
+    // mount's reader (`setDebugReader`, DOR-4978).
+    const debugDeps = collect(ts.isVariableDeclaration).filter(
+      (node) => node.name.getText(source) === 'debugDeps'
+    );
+    expect(debugDeps).toHaveLength(1);
+    const initializer = debugDeps[0]!.initializer!;
+    const debug = ts.isSatisfiesExpression(initializer) ? initializer.expression : initializer;
+    expect(ts.isObjectLiteralExpression(debug)).toBe(true);
     expect(
-      debug.properties
+      calls.filter((node) => node.expression.getText(source) === 'setDebugReader')
+    ).toHaveLength(1);
+    expect(
+      (debug as ts.ObjectLiteralExpression).properties
         .filter(ts.isShorthandPropertyAssignment)
         .map((node) => node.name.getText(source))
     ).toContain(name);

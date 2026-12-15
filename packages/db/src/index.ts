@@ -9,9 +9,9 @@
  */
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
-import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import * as schema from './schema/index.js';
 import { migrationsFolder } from './migrations-folder.js';
+import { applyPendingMigrations } from './migration-runner.js';
 
 /**
  * Thrown when the database at a path exists but will not open.
@@ -100,9 +100,23 @@ export function createDbFromImage(image: Buffer) {
   return configureAndWrap(new Database(image));
 }
 
+/**
+ * The size the WAL file is trimmed back to after a checkpoint.
+ *
+ * SQLite checkpoints on its own every 1,000 pages (about 4 MB at the default page size), so
+ * ordinary use rarely comes near 64 MB and rarely pays to regrow the file; a long read that holds
+ * off checkpoints is the usual exception. A large write, such as a migration, goes past it, and
+ * that is the case this limit exists to clean up after.
+ */
+const WAL_SIZE_LIMIT_BYTES = 64 * 1024 * 1024;
+
 /** Apply the house pragmas to an open connection and wrap it in Drizzle. */
 function configureAndWrap(sqlite: Database.Database) {
   sqlite.pragma('journal_mode = WAL');
+  // Without a limit, the WAL file never shrinks: SQLite reuses it from the start after a
+  // checkpoint but keeps it at its largest size ever. One migration on a 4.7 GB database left
+  // `dork.db-wal` at 1.9 GB for good. With a limit, the next write after a checkpoint trims it.
+  sqlite.pragma(`journal_size_limit = ${WAL_SIZE_LIMIT_BYTES}`);
   sqlite.pragma('synchronous = NORMAL');
   sqlite.pragma('busy_timeout = 5000');
   sqlite.pragma('foreign_keys = ON');
@@ -159,17 +173,25 @@ function configureAndWrap(sqlite: Database.Database) {
 }
 
 /**
- * Applies all pending Drizzle migrations synchronously.
+ * Applies all pending Drizzle migrations synchronously, on this connection.
  * Safe to call before server.listen() — no async required.
+ *
+ * Runs through DorkOS's own runner (`./migration-runner.ts`), which keeps
+ * Drizzle's bookkeeping exactly. The server's boot uses `runDataUpdate`
+ * instead, which migrates off the main thread after the snapshot.
  *
  * Take a snapshot first: `snapshotBeforeMigrations` (in `./backup.ts`) is the
  * only thing standing between a migration that succeeds wrongly and the loss of
  * every conversation the database holds.
  *
  * @param db - Drizzle database instance from createDb()
+ * @param folder - The migrations; the ones shipped with this build by default
  */
-export function runMigrations(db: ReturnType<typeof createDb>): void {
-  migrate(db, { migrationsFolder: migrationsFolder() });
+export function runMigrations(
+  db: ReturnType<typeof createDb>,
+  folder: string = migrationsFolder()
+): void {
+  applyPendingMigrations(db.$client, { migrationsFolder: folder });
 }
 
 /** The Drizzle DB instance type. Use as the parameter type for all stores. */
@@ -231,6 +253,21 @@ export {
   SNAPSHOT_RETENTION,
 } from './backup.js';
 export type { MigrationState, SnapshotOptions } from './backup.js';
+
+// The data update at boot: after the caller's `snapshotBeforeMigrations`, every
+// pending migration in one transaction, in a worker thread, step by step.
+export { runDataUpdate, DATA_UPDATE_WORKER_FILE } from './data-update/run.js';
+export { pendingMigrationTags } from './migration-runner.js';
+export {
+  BACKUP_STEP,
+  DataUpdateFailedError,
+  type DataUpdateEvent,
+  type DataUpdateRequest,
+  type DataUpdateResult,
+  type MigrationPosition,
+} from './data-update/perform.js';
+export { NotEnoughDiskSpaceError } from './data-update/disk-space.js';
+export { migrationsFolder } from './migrations-folder.js';
 
 // The person's view of the backup folder: list, and remove or move older copies (DOR-4253).
 export {

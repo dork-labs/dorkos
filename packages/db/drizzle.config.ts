@@ -83,7 +83,10 @@ export default defineConfig({
     './src/schema/runs/extension-start-intents.ts',
     './src/schema/runs/run-background-work.ts',
     './src/schema/runs/turn-usage.ts',
+    './src/schema/runs/wake-registrations.ts',
     './src/schema/space-computers/space-computers.ts',
+    './src/schema/space-computers/wire-receipts.ts',
+    './src/schema/space-computers/computer-outbox.ts',
   ],
   out: './drizzle',
   // Snapshot baselines are sorted by filename; keep future names after the timestamp migration.

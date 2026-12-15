@@ -251,7 +251,7 @@ export function workRefusal(error: unknown): DocRefusal {
 }
 
 /** The file-save evidence routes' own sentences (`/file-saves`). */
-export const FILE_SAVE_SENTENCES = {
+const FILE_SAVE_SENTENCES = {
   invalid: 'That save recovery request isn’t valid.',
   missing: 'The document save evidence is not available.',
   unavailable: 'Save evidence isn’t available right now. Try again soon.',

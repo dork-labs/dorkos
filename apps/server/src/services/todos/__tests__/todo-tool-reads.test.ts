@@ -480,6 +480,7 @@ describe('to-do tools mark a turn only when a row carries outside words (DOR-466
       'todos.add': { input: { what: 'Made-up two', assignee: 'person' }, who: WREN },
       'todos.update': { input: { id: given.todo.id, state: 'kept', note: 'Done.' }, who: WREN },
       'todos.list': { input: {}, who: WREN },
+      'todos.run_again': { input: { id: given.todo.id }, who: BO },
       'todo_promises.add': { input: { what: 'Made-up three' }, who: WREN },
       'todo_promises.update': { input: { id: own.todoPromise.id, state: 'kept' }, who: BO },
       'todo_promises.list': { input: {}, who: WREN },
@@ -498,6 +499,8 @@ describe('to-do tools mark a turn only when a row carries outside words (DOR-466
         readSource: () => undefined,
         agentInRoom: () => true,
         carriesOutsideWords: () => true,
+        // Hands back the to-do as it stands; the check on it is what this test is about.
+        runAgain: (_actor: unknown, id: string) => ({ todo: todos.get(id)!, run: 'queued' }),
       },
     } as unknown as CapabilityDeps);
     const ids = forced.capabilities.map((c) => c.id).filter((id) => /^todo/.test(id));

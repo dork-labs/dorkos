@@ -19,10 +19,11 @@
  *   (which validates input and returns plain data) and re-wraps the plain
  *   result — or a {@link CapabilityToolError} — into the MCP text envelope.
  *
- * The two thin SDK-specific adapters (`external-mcp/capability-mcp-tools.ts` and
- * `runtimes/claude-code/mcp-tools/capability-mcp-tools.ts`) do nothing but map
- * these helpers onto their respective SDK call — replacing the former
- * hand-written descriptor walks.
+ * The thin adapters (`external-mcp/capability-mcp-tools.ts`, the loopback's
+ * `startup/agent-tool-reach/registry-tool-source.ts` and Claude Code's
+ * `startup/agent-tool-reach/in-session-tools.ts`) do nothing but map these
+ * helpers onto their respective server — replacing the former hand-written
+ * descriptor walks.
  *
  * @module services/core/capabilities/mcp-projection
  */
@@ -147,7 +148,7 @@ export function capabilityMcpInputObject(capability: CapabilityDefinition): z.Zo
  *
  * @returns A one-key field map declaring the `approvalToken` argument.
  */
-export function approvalTokenArgument(): z.ZodRawShape {
+function approvalTokenArgument(): z.ZodRawShape {
   return {
     [APPROVAL_TOKEN_ARGUMENT]: z
       .string()
@@ -417,6 +418,8 @@ function invokeThroughRegistry(
       : {}),
     ...(context?.serverPrincipal ? { serverPrincipal: context.serverPrincipal } : {}),
     ...(context?.mcpServer ? { mcpServer: context.mcpServer } : {}),
+    // The home's proof of an agent computer (W12): dropped here, the wire table never ran.
+    ...(context?.wireComputer ? { wireComputer: context.wireComputer } : {}),
     ...((signal ?? context?.signal) ? { signal: signal ?? context?.signal } : {}),
     ...(approvalToken ? { approvalToken } : {}),
     retryChannel: 'mcp-argument',

@@ -61,25 +61,37 @@ import {
 import { childEnvironment } from '@dorkos/shared/child-environment';
 
 /** How long one audit may run before it is killed. */
-export const NPM_AUDIT_TIMEOUT_MS = 60_000;
+const NPM_AUDIT_TIMEOUT_MS = 60_000;
 
 /**
  * The most of npm's audit output the runner reads. Audit JSON has to be read
  * whole to parse, so past this the check reports it could not answer rather
  * than parse a cut document.
+ *
+ * @internal Exported for testing.
  */
 export const NPM_AUDIT_OUTPUT_MAX_BYTES = 4 * 1024 * 1024;
 
-/** How many critical or high findings the warning names. */
+/**
+ * How many critical or high findings the warning names.
+ *
+ * @internal Exported for testing.
+ */
 export const AUDIT_NAMED_MAX = 3;
 
-/** The longest advisory title the warning quotes, in characters. */
+/**
+ * The longest advisory title the warning quotes, in characters.
+ *
+ * @internal Exported for testing.
+ */
 export const AUDIT_TITLE_MAX_CHARS = 80;
 
 /**
  * Said when the audit could not answer. Carries no outside text, and is said on
  * the result only: the installer leaves it off the installed record
  * ({@link recordableDependencyWarnings}).
+ *
+ * @internal Exported for testing.
  */
 export const AUDIT_UNAVAILABLE_WARNING = NPM_AUDIT_UNAVAILABLE_WARNING;
 
@@ -105,7 +117,7 @@ const COUNTED: readonly Severity[] = ['critical', 'high', 'moderate', 'low'];
 const NAMED: ReadonlySet<Severity> = new Set(['critical', 'high']);
 
 /** A fully-resolved npm audit invocation. */
-export interface NpmAuditCommand {
+interface NpmAuditCommand {
   /** Executable name — `npm.cmd` on Windows, `npm` everywhere else. */
   command: string;
   /** Arguments. The containment guarantees live here. */
@@ -119,13 +131,13 @@ export interface NpmAuditCommand {
  * something; npm exits non-zero when it finds problems, so the exit code is
  * not a failure by itself.
  */
-export type NpmAuditOutcome = { ok: true; stdout: string } | { ok: false; detail: string };
+type NpmAuditOutcome = { ok: true; stdout: string } | { ok: false; detail: string };
 
 /** Runs one {@link NpmAuditCommand}. Injected so tests need no registry. */
 export type NpmAuditRunner = (command: NpmAuditCommand) => Promise<NpmAuditOutcome>;
 
 /** One named finding: a library and its most severe advisory's title. */
-export interface NamedFinding {
+interface NamedFinding {
   /** The library's npm name. */
   name: string;
   /** `critical` or `high`. */
@@ -135,7 +147,7 @@ export interface NamedFinding {
 }
 
 /** What an audit found, ready to say. */
-export interface AuditFindings {
+interface AuditFindings {
   /** How many vulnerable libraries at each counted severity. */
   counts: Record<'critical' | 'high' | 'moderate' | 'low', number>;
   /** Critical and high findings, most severe first, then by name. */
@@ -146,6 +158,7 @@ export interface AuditFindings {
  * Build the audit invocation for a staged package directory.
  *
  * @param dir - Absolute path to the staged package root (npm's cwd).
+ * @internal Exported for testing.
  */
 export function npmAuditCommand(dir: string): NpmAuditCommand {
   return {
@@ -178,6 +191,7 @@ const NPM_NAME = /^(?:@[a-zA-Z0-9-~][a-zA-Z0-9-._~]*\/)?[a-zA-Z0-9-~][a-zA-Z0-9-
  *
  * @param text - Text from an advisory, written by whoever filed it.
  * @returns Plain text, or an empty string when nothing is left.
+ * @internal Exported for testing.
  */
 export function plainAdvisoryText(text: string): string {
   const plain = text
@@ -228,6 +242,7 @@ const AdvisorySchema = z.object({ title: z.string(), severity: z.enum(SEVERITIES
  * @param stdout - What `npm audit --json` printed.
  * @returns What it found, or `null` when it did not answer. Named findings are
  *   most severe first, titled before untitled, then by name.
+ * @internal Exported for testing.
  */
 export function parseNpmAudit(stdout: string): AuditFindings | null {
   let raw: unknown;
@@ -287,6 +302,7 @@ export function parseNpmAudit(stdout: string): AuditFindings | null {
  *
  * @param findings - What the audit found.
  * @param installPath - Where the package is installed, for the remedy.
+ * @internal Exported for testing.
  */
 export function formatAuditWarning(findings: AuditFindings, installPath: string): string | null {
   const total = COUNTED.reduce((sum, severity) => sum + findings.counts[severity as 'low'], 0);

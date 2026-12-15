@@ -1,7 +1,7 @@
 /**
  * The report a smoke run leaves behind.
  *
- * Written in the shape `/chat:self-test` reports use (`test-results/chat-self-test/*.md`):
+ * Written in the shape `/chat-self-test` reports use (`test-results/chat-self-test/*.md`):
  * a dated title, a run block, then one section per phase, then a verdict. The
  * shape is copied on purpose — `contributing/capabilities/chat.md`'s `S` cells cite those
  * reports the way `contributing/capabilities/harness-sync.md`'s `H` cells will cite these,

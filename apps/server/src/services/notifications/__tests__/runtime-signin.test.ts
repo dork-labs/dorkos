@@ -51,8 +51,8 @@ import {
   resetSigninEpisodes,
   setRuntimeSigninSink,
   setSigninRecheck,
-  SIGNIN_RECHECK_WINDOW_MS,
 } from '../../telemetry/index.js';
+import { SIGNIN_RECHECK_WINDOW_MS } from '../../telemetry/runtime-signin-watch.js';
 import { logger } from '../../../lib/logger.js';
 import { watchRuntimeSigninFailures } from '../emitters/runtime-signin.js';
 

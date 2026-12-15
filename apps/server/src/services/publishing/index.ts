@@ -18,13 +18,17 @@ import {
   pageUpdateCapability,
 } from './page-write-capabilities.js';
 import {
+  pageNewPasswordCapability,
+  pageSharePasswordCapability,
+  pageUnshareCapability,
+} from './page-share-capabilities.js';
+import {
   publishingClearKeyCapability,
   publishingKeyStatusCapability,
   publishingSetKeyCapability,
 } from './publishing-key-capabilities.js';
 import { publishingDepsOf } from './publishing-deps.js';
 
-export type { PublishingDeps } from './publishing-deps.js';
 export { createPageRecordStore } from './page-records.js';
 export { createPublishingKeyStore } from './publishing-key.js';
 
@@ -39,6 +43,9 @@ export const pageDomain: CapabilityDomain = {
     pageListCapability,
     pageGetCapability,
     pageTakeDownCapability,
+    pageSharePasswordCapability,
+    pageNewPasswordCapability,
+    pageUnshareCapability,
   ],
 };
 

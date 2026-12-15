@@ -12,7 +12,7 @@
 // The normative procedure is the prose in ../../SKILL.md plus the charter at
 // audits/ui.md. If this script and that prose disagree, the prose wins.
 //
-// Shape: per batch, a worktree implementer, then an adversarial reviewer on the branch before any PR, then a finalizer that rebases, formats, opens the PR and arms-then-verifies auto-merge. Maps to SKILL.md section 7 and the orchestrating-parallel-work skill.
+// Shape: per batch, a worktree implementer, then an adversarial reviewer on the branch before any PR, then a finalizer that rebases, formats, opens the PR and arms-then-verifies auto-merge. Maps to SKILL.md section 7 and the creating-pull-requests skill.
 //
 // Two lines were adjusted from the original: the reminder about retired vocabulary
 // now points at scripts/check-banned-words.sh rather than naming the words, and

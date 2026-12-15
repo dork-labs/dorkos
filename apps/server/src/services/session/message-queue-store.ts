@@ -173,7 +173,7 @@ function reportToRuns(
  * @param exit - Why it leaves; a person's removal unless said otherwise
  * @returns The row as it was, or `undefined` when there was none
  */
-export function deleteQueueRow(
+function deleteQueueRow(
   tx: DbTransaction,
   messageId: string,
   exit: QueueRowExit = 'removed'
@@ -198,6 +198,7 @@ export function deleteQueueRow(
  * @param tx - The transaction to join
  * @param messageId - The row
  * @param toSessionId - The chat it now waits on
+ * @internal Exported for testing.
  */
 export function moveQueueRowToSession(
   tx: DbTransaction,
@@ -783,6 +784,9 @@ export class MessageQueueStore {
           .map((row) => row.id);
         if (ids.length > 0)
           reportToRuns('sweep', (feed) => feed.queueRowsLeaving(ids, 'session_gone'));
+        // These chats are gone: what each waited on ends with it (spec `one-wake-and-watchers` §6.7).
+        for (const chatKey of chunk)
+          reportToRuns('gone', (feed) => feed.chatGone(chatKey), { chatKey });
         return tx
           .delete(sessionMessageQueue)
           .where(inArray(sessionMessageQueue.sessionId, chunk))

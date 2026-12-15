@@ -35,8 +35,8 @@ const fixtureTarget = swappableServer();
 
 function mountWith(manager: Partial<WorkspaceManager>): RequestListener {
   setWorkspaceManager(manager as WorkspaceManager);
-  // Listing, the scan, resolving a path and the pin are capabilities the
-  // mount serves ahead of the hand routes, as the real app registers them.
+  // Every read and the pin are capabilities the mount serves ahead of the
+  // hand routes, as the real app registers them; making and removing stay hand routes.
   return honoGroupListener([
     capabilityGroup(workspacesDomain),
     { path: '/api/workspaces', routes: workspaceRoutes },
@@ -112,6 +112,14 @@ describe('workspaces routes', () => {
       .query({ path: '/root/core/DOR-84/x' });
     expect(res.status).toBe(200);
     expect(res.body.workspace.id).toBe('w1');
+  });
+
+  it('GET /:id answers the workspace to an agent too', async () => {
+    const get = vi.fn(async (id: string) => (id === 'w1' ? sampleWorkspace : null));
+    const server = fixtureTarget.mount(mountWith({ get }));
+    const agent = await request(server).get('/api/workspaces/w1').set('X-DorkOS-Agent', 'x');
+    expect(agent.status).toBe(200);
+    expect(agent.body).toEqual(sampleWorkspace);
   });
 
   it('POST / answers 400 for a source git would misread (DOR-2326)', async () => {

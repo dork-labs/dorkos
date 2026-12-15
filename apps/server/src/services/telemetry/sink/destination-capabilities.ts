@@ -13,10 +13,11 @@
  * **Person-only, every door** (`audience: 'person'`, the person bar), with no
  * MCP surface and no permission area: no agent reads or changes where usage
  * data goes, and no answer enters an agent's context. A program holding a key
- * is refused too. Every change and every test also takes the front-door bar
- * (the owner, at this computer or over their own encrypted connection), read
- * from `context.request`, because a destination decides which credentials
- * DorkOS holds and where consented data leaves the machine.
+ * is refused too. Every door, the list included, also takes the front-door
+ * bar (the owner, at this computer or over their own encrypted connection),
+ * read from `context.request`, because a destination decides which credentials
+ * DorkOS holds and where consented data leaves the machine, and a listed
+ * address can carry a path only the owner should see.
  *
  * **What waits for "Confirm it's you"** (the front-door confirm-first hold,
  * when an owner exists): adding a destination, a change that sends more or
@@ -73,7 +74,7 @@ declare module '../../core/capabilities/capability-definition.js' {
 }
 
 /** What the destination doors read and write. */
-export interface TelemetryDestinationDeps {
+interface TelemetryDestinationDeps {
   /** The owner's destinations. */
   readonly store: TelemetryDestinationStore;
   /** The kill switches, the sink variables and `OTEL_SDK_DISABLED`, as set now. */
@@ -139,7 +140,7 @@ function requirePerson(context: CapabilityHandlerContext): void {
   }
 }
 
-/** The owner, at this computer: every change and every test. */
+/** The owner, at this computer: every door, the list included. */
 function requireFrontDoor(context: CapabilityHandlerContext): void {
   requirePerson(context);
   if (context.request?.frontDoorOwner) return;
@@ -186,13 +187,13 @@ async function storeChange<T>(run: () => Promise<T> | T): Promise<T> {
 }
 
 /** `telemetry.list_destinations`: where usage data goes, and what decides it. */
-export const listDestinationsCapability = defineCapability({
+const listDestinationsCapability = defineCapability({
   id: 'telemetry.list_destinations',
   title: 'See where usage data goes',
   description:
     'Where consented usage data goes on this server: the built-in destination and what sets it, ' +
     'the kill switch, the default override and the owner’s own destinations. Never a key or a ' +
-    'header value. Only a person.',
+    'header value. Only the owner, at this computer.',
   tier: 'observe',
   area: null,
   areaNote: PERSON_ONLY_NOTE,
@@ -200,14 +201,14 @@ export const listDestinationsCapability = defineCapability({
   output: TelemetrySinkViewSchema,
   surfaces: { http: door('get', '/api/telemetry-destinations') },
   invoke: async (deps, _input, context) => {
-    requirePerson(context);
+    requireFrontDoor(context);
     const { store, readEnv, defaultOverride } = depsOf(deps);
     return telemetrySinkView(readEnv(), store, defaultOverride());
   },
 });
 
 /** `telemetry.add_destination`: add a destination, once the owner confirms. */
-export const addDestinationCapability = defineCapability({
+const addDestinationCapability = defineCapability({
   id: 'telemetry.add_destination',
   title: 'Add a place usage data goes',
   description:
@@ -257,7 +258,7 @@ export const addDestinationCapability = defineCapability({
 });
 
 /** `telemetry.update_destination`: rename, turn on or off, or change where it sends. */
-export const updateDestinationCapability = defineCapability({
+const updateDestinationCapability = defineCapability({
   id: 'telemetry.update_destination',
   title: 'Change a place usage data goes',
   description:
@@ -320,7 +321,7 @@ export const updateDestinationCapability = defineCapability({
 });
 
 /** `telemetry.remove_destination`: remove a destination and every key it holds. */
-export const removeDestinationCapability = defineCapability({
+const removeDestinationCapability = defineCapability({
   id: 'telemetry.remove_destination',
   title: 'Remove a place usage data goes',
   description:
@@ -348,7 +349,7 @@ export const removeDestinationCapability = defineCapability({
 });
 
 /** `telemetry.test_destination`: send one test event to one saved destination. */
-export const testDestinationCapability = defineCapability({
+const testDestinationCapability = defineCapability({
   id: 'telemetry.test_destination',
   title: 'Test a place usage data goes',
   description:
@@ -383,7 +384,7 @@ export const testDestinationCapability = defineCapability({
 });
 
 /** `telemetry.set_built_in_destination`: whether dorkos.ai stays a destination. */
-export const setBuiltInDestinationCapability = defineCapability({
+const setBuiltInDestinationCapability = defineCapability({
   id: 'telemetry.set_built_in_destination',
   title: 'Choose whether usage data also goes to dorkos.ai',
   description:

@@ -1,5 +1,6 @@
 /**
- * "New to-do": a title, who it is for (you or one of your agents), and an optional date. A
+ * "New to-do": a title, who it is for (you or one of your agents), and an optional date. For an
+ * agent, "More" adds the folder its turn works in and a longer brief (DOR-5704). A
  * dialog on a desktop, a bottom sheet on a phone. Enter adds it. Made from a message, it starts
  * from the message's first line and names the message, so the server reads who wrote it.
  *
@@ -10,7 +11,12 @@
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { TODO_WHAT_MAX } from '@dorkos/shared/todo-promise-schemas';
-import type { CreateTodoRequest, TodoAssignee } from '@dorkos/shared/todo-schemas';
+import {
+  TODO_BRIEF_MAX,
+  TODO_FOLDER_MAX,
+  type CreateTodoRequest,
+  type TodoAssignee,
+} from '@dorkos/shared/todo-schemas';
 import { useMeshAgentPaths } from '@/layers/entities/mesh';
 import { useCreateTodo } from '@/layers/entities/todo';
 import { getAgentDisplayName } from '@/layers/shared/lib';
@@ -77,18 +83,30 @@ function assigneeOf(value: string): TodoAssignee {
     : { kind: 'agent', agentId: value };
 }
 
+/** What "More" holds: an agent's folder and brief, sent only for an agent's to-do. */
+interface MoreFields {
+  folder: string;
+  brief: string;
+}
+
 /** The body a filled form sends. */
 function createTodoBody(
   what: string,
   assignee: string,
   due: string,
-  source: TodoMessageSource | undefined
+  source: TodoMessageSource | undefined,
+  more: MoreFields
 ): CreateTodoRequest {
   const dueAt = due ? endOfLocalDayIso(due) : null;
+  const forAgent = assignee !== YOU;
+  const folder = forAgent ? more.folder.trim() : '';
+  const brief = forAgent ? more.brief.trim() : '';
   return {
     what: what.trim(),
     assignee: assigneeOf(assignee),
     ...(dueAt ? { dueAt } : {}),
+    ...(folder ? { folder } : {}),
+    ...(brief ? { brief } : {}),
     ...(source ? { sourceEntryId: source.entryId } : {}),
   };
 }
@@ -158,6 +176,8 @@ function NewTodoForm({ onDone, source }: { onDone: () => void; source?: TodoMess
   const [what, setWhat] = useState(() => (source ? titleFromMessage(source.text) : ''));
   const [assignee, setAssignee] = useState(YOU);
   const [due, setDue] = useState('');
+  const [showMore, setShowMore] = useState(false);
+  const [more, setMore] = useState<MoreFields>({ folder: '', brief: '' });
   const create = useCreateTodo();
   const { data: agentsData } = useMeshAgentPaths();
   const agents = agentsData?.agents ?? [];
@@ -166,7 +186,7 @@ function NewTodoForm({ onDone, source }: { onDone: () => void; source?: TodoMess
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!canAdd) return;
-    create.mutate(createTodoBody(what, assignee, due, source), { onSuccess: onDone });
+    create.mutate(createTodoBody(what, assignee, due, source, more), { onSuccess: onDone });
   }
 
   return (
@@ -201,6 +221,37 @@ function NewTodoForm({ onDone, source }: { onDone: () => void; source?: TodoMess
             onChange={(event) => setDue(event.target.value)}
           />
         </div>
+        {assignee !== YOU && !showMore && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => setShowMore(true)}>
+            More
+          </Button>
+        )}
+        {assignee !== YOU && showMore && (
+          <>
+            <div className="space-y-1.5">
+              <Label htmlFor={`${ids}-folder`}>Folder (optional)</Label>
+              <Input
+                id={`${ids}-folder`}
+                value={more.folder}
+                maxLength={TODO_FOLDER_MAX}
+                placeholder="/path/to/project"
+                spellCheck={false}
+                onChange={(event) => setMore({ ...more, folder: event.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`${ids}-brief`}>Brief (optional)</Label>
+              <Textarea
+                id={`${ids}-brief`}
+                rows={4}
+                value={more.brief}
+                maxLength={TODO_BRIEF_MAX}
+                placeholder="Context, steps, links"
+                onChange={(event) => setMore({ ...more, brief: event.target.value })}
+              />
+            </div>
+          </>
+        )}
       </ResponsiveDialogBody>
       <ResponsiveDialogFooter>
         <Button type="button" variant="ghost" onClick={onDone}>
@@ -218,8 +269,8 @@ function NewTodoForm({ onDone, source }: { onDone: () => void; source?: TodoMess
 export function NewTodoDialog({ open, onOpenChange, source }: NewTodoDialogProps) {
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      {/* Sized to its three fields: the dialog's default half-screen height left a gap above
-          the buttons (DOR-3715). */}
+      {/* Sized to its fields: the dialog's default half-screen height left a gap above the
+          buttons (DOR-3715). */}
       <ResponsiveDialogContent className="min-h-0 max-w-md">
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>{source ? 'Make a to-do' : 'New to-do'}</ResponsiveDialogTitle>

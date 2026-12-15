@@ -100,3 +100,19 @@ describe('the publish_not_enabled refusal', () => {
     expect(older.safeParse(fixture('problem/publish-not-enabled.json')).success).toBe(false);
   });
 });
+
+describe('the plan_required refusal', () => {
+  it('is a code, and the fixture reads as a Problem with no field of its own', () => {
+    expect(ProblemCodeSchema.options).toContain('plan_required');
+    const problem = ProblemSchema.parse(fixture('problem/plan-required.json'));
+    expect(problem).toMatchObject({ code: 'plan_required', status: 403 });
+    expect(Object.keys(problem).sort()).toEqual(['code', 'detail', 'status', 'title']);
+  });
+
+  it('is not a Problem to a reader from before it, so that reader keeps the raw body', () => {
+    const older = ProblemSchema.extend({
+      code: z.enum(ProblemCodeSchema.options.filter((code) => code !== 'plan_required')),
+    });
+    expect(older.safeParse(fixture('problem/plan-required.json')).success).toBe(false);
+  });
+});

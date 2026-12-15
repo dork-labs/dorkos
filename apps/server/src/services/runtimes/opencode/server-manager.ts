@@ -89,10 +89,10 @@ export const OPENCODE_SIDECAR_CONFIG = {
  * and could loosen DorkOS's asks. DorkOS's own config (`OPENCODE_CONFIG_CONTENT`)
  * still applies, and DorkOS passes the project's `AGENTS.md` text itself
  * (`messaging/project-instructions.ts`).
+ *
+ * @internal Exported for testing.
  */
 export const NO_PROJECT_CODE = { OPENCODE_DISABLE_PROJECT_CONFIG: '1' } as const;
-
-export { SIDECAR_TIMING };
 
 type SidecarPhase = 'idle' | 'starting' | 'ready' | 'stopped';
 

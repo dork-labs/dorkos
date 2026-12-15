@@ -186,6 +186,7 @@ export function permissionSeedForOrigin(origin: TurnOrigin): OriginPermissionSee
     case 'account-handoff':
     case 'account-resume':
     case 'resume':
+    case 'watcher-wake': // never raises a chat's level (spec `one-wake-and-watchers` §6.1)
     case 'test-harness':
       return 'none';
     default: {
@@ -246,6 +247,7 @@ export function sessionVisibilityForOrigin(kind: TurnOrigin['kind']): 'space' | 
     case 'account-handoff':
     case 'account-resume':
     case 'resume':
+    case 'watcher-wake':
     case 'test-harness':
       return 'participants';
     default: {

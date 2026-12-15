@@ -14,9 +14,9 @@ import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared
 import {
   BINDING_TOOL_NAMES,
   HOME_SKILL_TOOL_NAME,
+  MESH_AGENT_TOOL_NAMES,
   RELAY_SETTINGS_TOOL_NAMES,
 } from '../../../services/core/tool-names/tool-names.js';
-import { MESH_AGENT_TOOL_NAMES } from '../../../services/mesh/agent-tools/mesh-agent-capabilities.js';
 import {
   ACCOUNT_TOOL_NAMES,
   CREATE_AGENT_TOOL_NAMES,

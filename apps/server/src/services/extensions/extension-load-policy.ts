@@ -267,7 +267,9 @@ export type ExtensionApprovals = Pick<ExtensionsConfig, 'approvedToRun' | 'appro
 
 // FAIL-OPEN BY DESIGN for what it reaches, so every writer must spread: an
 // absent `approvedPermissions` map (or entry) reads as the full in-process
-// set, which is what every approval before DOR-2686 was for. It covers only
+// set, which is what every approval before DOR-2686 was for, apart from waking
+// chats (`wakes`, `watchTools`), which no approval without them covers
+// (spec `one-wake-and-watchers` §7.3). It covers only
 // `LEGACY_APPROVED_SLOTS` (right-panel and settings.tabs) of the places an app
 // shows in (DOR-4282): any other declared place stays off until a person
 // allows it (`isolation/place-grace.ts`). A write to
@@ -281,7 +283,7 @@ export type ExtensionDeclaringCopy = ExtensionCopy & Pick<ExtensionRecord, 'mani
 /**
  * Whether the permission set this copy declares now is covered by the set
  * stored with its approval (DOR-2686), apart from new places. A missing entry
- * is the full in-process set, so it covers any reach.
+ * is the full in-process set, so it covers any reach but waking chats.
  *
  * Places are left out on purpose (DOR-4282): when new places are all a copy
  * adds, it keeps running with what its approval covered, and DorkOS keeps

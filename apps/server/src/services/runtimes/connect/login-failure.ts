@@ -18,7 +18,7 @@ export type LoginFailureReason =
   'timeout' | 'spawn_failed' | 'network' | 'credential_store' | 'refused' | 'exited';
 
 /** How far the login got, from a fixed list. */
-export type LoginFailureStep =
+type LoginFailureStep =
   'start' | 'waiting_for_browser' | 'oauth_flow' | 'refresh_token' | 'saving_key' | 'unknown';
 
 /** What the child process did, as the login saw it. */

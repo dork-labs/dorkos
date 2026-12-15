@@ -43,7 +43,11 @@ import { logger, logError } from '../../../../lib/logger.js';
 
 /** The most actions held at once; new callers wait when the pool is full. */
 export const MAX_HELD_STEP_UPS = 16;
-/** New actions are refused once one browser reaches this cap. */
+/**
+ * New actions are refused once one browser reaches this cap.
+ *
+ * @internal Exported for testing.
+ */
 export const MAX_HELD_STEP_UPS_PER_SESSION = 4;
 /** A browser or the shared pool has reached its hold cap. */
 export class HeldStepUpCapacityError extends Error {

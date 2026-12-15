@@ -16,10 +16,10 @@ import {
 } from '@dorkos/shared/marketplace-schemas';
 
 /** What the toast says after a finding's counts sentence. */
-export const AUDIT_TOAST_POINTER = 'Details are on its row in Installed.';
+const AUDIT_TOAST_POINTER = 'Details are on its row in Installed.';
 
 /** The tone a finished install's or update's toast takes. */
-export type LandedTone = 'success' | 'info' | 'warning';
+type LandedTone = 'success' | 'info' | 'warning';
 
 /** A finished install's or update's toast, from its warnings. */
 export interface WarningsToast {
@@ -36,7 +36,7 @@ export interface WarningsToast {
  *
  * @param warnings - An install result's warnings.
  */
-export function hasAuditFinding(warnings: readonly string[] | undefined): boolean {
+function hasAuditFinding(warnings: readonly string[] | undefined): boolean {
   return (warnings ?? []).some((warning) => warning.startsWith(NPM_AUDIT_FINDINGS_PREFIX));
 }
 
@@ -55,7 +55,7 @@ export function auditFindingParts(warning: string): { headline: string; rest: st
 }
 
 /** Text for a plain-text surface: the server marks commands with backticks. */
-export function plainText(text: string): string {
+function plainText(text: string): string {
   return text.replace(/`/g, '');
 }
 

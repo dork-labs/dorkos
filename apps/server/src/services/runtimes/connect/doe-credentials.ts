@@ -1,5 +1,13 @@
-/** Encrypted DorkOS key setup with endpoint-scoped references and no vendor process. */
+/**
+ * Encrypted DorkOS key setup with endpoint-scoped references and no vendor process.
+ *
+ * Each config section it writes is reported as a `config_write` record on the
+ * turn port's facts sink, by the Doe runtime with no run or chat, so the
+ * computer's own write is attributed to the computer. The space side writes
+ * today's audit row (`runs/records/`), so this computer code imports no audit writer.
+ */
 import { isDoeProfileId } from '@dorkos/shared/runtime-connect';
+import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   DoeInferenceConfigSchema,
@@ -8,9 +16,50 @@ import {
 } from '@dorkos/shared/config-schema';
 import { credentialStore, type CredentialStore } from '../../core/credential-provider.js';
 import { configManager } from '../../core/config-manager.js';
-import { logConfigWrite } from '../../core/operator/config-write.js';
+import { recordProducer } from '../../core/record-producer/record-producer.js';
+import { logger } from '../../../lib/logger.js';
 import type { ConfigReadWrite } from './persist-provider-credential.js';
 import { ConnectError } from './connect-error.js';
+
+const report = recordProducer('doe-credentials', ['config_write']);
+
+/** A config section in a record. */
+type JsonValue = ComputerRecordOf<'config_write'>['before'];
+
+/** A config section as plain JSON, the way the config file keeps it: unset keys are left out. */
+function asJson(section: unknown): JsonValue {
+  return section === undefined ? null : (JSON.parse(JSON.stringify(section)) as JsonValue);
+}
+
+/**
+ * Report one config section's write. Recording never fails the setup: a
+ * report that throws is logged, never raised.
+ */
+function reportConfigWrite(
+  subsystem: string,
+  section: keyof UserConfig,
+  before: unknown,
+  after: unknown
+): void {
+  try {
+    report({
+      kind: 'config_write',
+      actor: { kind: 'runtime', runtime: 'doe' },
+      at: Date.now(),
+      subsystem,
+      section,
+      before: asJson(before),
+      after: asJson(after),
+    });
+  } catch (error) {
+    logger.warn('[doe] a config write could not be recorded', {
+      producer: 'doe-credentials',
+      kind: 'config_write',
+      section,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
 
 /** Credential registry key for exactly one endpoint, including its path. */
 export function doeCredentialId(endpoint: string, profileId?: string): string {
@@ -86,7 +135,7 @@ export async function storeDoeCredential(
       await store.delete(ref.slice('file:'.length)).catch(() => {});
       throw new ConnectError('Could not save the account.', 500);
     }
-    logConfigWrite('the DorkOS account setup', 'runtimes', previousRuntimes, updated);
+    reportConfigWrite('the DorkOS account setup', 'runtimes', previousRuntimes, updated);
     return next;
   }
   const nextProviders = { ...previousProviders, [id]: ref };
@@ -107,7 +156,7 @@ export async function storeDoeCredential(
     await store.delete(ref.slice('file:'.length)).catch(() => {});
     throw new ConnectError('Could not save the API key.', 500);
   }
-  logConfigWrite('the DorkOS API key setup', 'providers', previousProviders, nextProviders);
-  logConfigWrite('the DorkOS API key setup', 'runtimes', previousRuntimes, nextRuntimes);
+  reportConfigWrite('the DorkOS API key setup', 'providers', previousProviders, nextProviders);
+  reportConfigWrite('the DorkOS API key setup', 'runtimes', previousRuntimes, nextRuntimes);
   return next;
 }

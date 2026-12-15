@@ -542,7 +542,7 @@ needs_hand() {
 
 Run: $(run_url)
 
-The next daily cut waits until this release is finished (main's VERSION moves only when its back-merge lands). Fix the cause and dispatch \`daily-release.yml\` with \`action=advance\`, or finish the step by hand (\`/system:release\`)."
+The next daily cut waits until this release is finished (main's VERSION moves only when its back-merge lands). Fix the cause and dispatch \`daily-release.yml\` with \`action=advance\`, or finish the step by hand (\`/system-release\`)."
   if [ -n "$detail" ] && [ -s "$detail" ]; then
     # Tool output, as data: indented in the log (no line can start a workflow
     # command), and fenced in the issue with every backtick in it replaced.

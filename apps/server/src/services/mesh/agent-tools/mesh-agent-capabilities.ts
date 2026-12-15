@@ -52,8 +52,6 @@ import {
 } from './mesh-tools.js';
 import * as W from './mesh-tool-words.js';
 
-export { MESH_AGENT_TOOL_NAMES };
-
 type MeshToolName = (typeof MESH_AGENT_TOOL_NAMES)[number];
 
 /** What a call answers when the registry was composed without the tool deps. */

@@ -97,7 +97,7 @@ function isAgent(context: CapabilityHandlerContext): boolean {
 }
 
 /** `notifications.list`: the Inbox's history, a page at a time. */
-export const listNotificationsCapability = defineCapability({
+const listNotificationsCapability = defineCapability({
   id: 'notifications.list',
   title: 'Read the Inbox',
   description:

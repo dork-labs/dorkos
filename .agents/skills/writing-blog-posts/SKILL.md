@@ -23,7 +23,7 @@ The same rule applies to your own numbers. Every threshold in the rooms design i
 
 ## What this skill does not cover
 
-**Release posts.** `/system:release` Phase 6.7 (`.claude/commands/system/release.md:395-428`) scaffolds `blog/dorkos-X-Y-Z.mdx`, and the release commit stages it. Entry quality inside it comes from `writing-changelogs`. If a release post needs to be better, edit that phase's template. Do not build a second authority over a file another command writes, because the two will drift the way the hand-written `## Install / Update` section already has.
+**Release posts.** `/system-release` Phase 6.7 (`.claude/skills/system-release/SKILL.md:395-428`) scaffolds `blog/dorkos-X-Y-Z.mdx`, and the release commit stages it. Entry quality inside it comes from `writing-changelogs`. If a release post needs to be better, edit that phase's template. Do not build a second authority over a file another command writes, because the two will drift the way the hand-written `## Install / Update` section already has.
 
 ## Readability
 
@@ -109,7 +109,7 @@ Keep it short and low-ceremony. This is the type to publish often.
 
 ### Release recap
 
-Several releases as one narrative. Distinct from a release post, which belongs to `/system:release`.
+Several releases as one narrative. Distinct from a release post, which belongs to `/system-release`.
 
 Research method:
 

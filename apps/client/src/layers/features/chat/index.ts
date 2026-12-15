@@ -23,7 +23,6 @@ export { useSigninResumeClaim } from './model/signin-resume/use-signin-resume-cl
 export type { SigninResumeClaim } from './model/signin-resume/use-signin-resume-claim';
 
 export { ChatEmptyState } from './ui/ChatEmptyState';
-export { BirthCertificate } from './ui/BirthCertificate';
 export { ChatLinkLines, SessionOriginLines } from './ui/ChatLinkLines';
 export { StartedByLine, StartedPrompt } from './ui/StartedByLine';
 // Chats messaging chats (spec `spin-off-chats` §6): the received message's

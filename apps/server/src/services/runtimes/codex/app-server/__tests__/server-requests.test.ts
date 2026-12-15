@@ -132,7 +132,7 @@ describe('mapServerRequest (spec §10)', () => {
   it('offers exact-file session approval on the initial file change and one edit on a retry', () => {
     const fileRoots = approvalFileRoots();
     const mapper = new AppServerTurnMapper(createCodexEventContext('s1'));
-    const turn = requestTurnView(mapper, fileRoots);
+    const turn = requestTurnView(mapper, { roots: fileRoots, writable: [] });
     const changes = [{ path: 'a.ts', kind: { type: 'add' }, diff: '' }];
     const item = { type: 'fileChange', id: 'p1', changes };
     mapper.map({ method: 'item/started', params: { item } });

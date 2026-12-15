@@ -18,7 +18,9 @@ const WITHHELD_SENTENCE = {
   // No yes could make these run, so the sentence never offers one (DOR-3448).
   unpinnable: (pkg: string) =>
     `${pkg}'s commands can't be approved, because DorkOS can't check what they run. ` +
-    `To run them, install ${pkg} through DorkOS, or link its folder as a dev link.`,
+    `To run them, install ${pkg} through DorkOS. ` +
+    // A dev link pins nothing, so it is offered only for a package of your own.
+    `If it's a package you're developing, link its folder as a dev link instead.`,
   refused: (pkg: string) =>
     `You turned down ${pkg}'s commands. dorkos harness hooks --revoke ${pkg} undoes that.`,
   'unreadable-config': () =>

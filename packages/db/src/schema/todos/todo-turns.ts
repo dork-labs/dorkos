@@ -28,7 +28,10 @@ export const todoTurns = sqliteTable(
     chargedTo: text('charged_to'),
     /** Where it stands. */
     status: text('status', { enum: ['started', 'queued', 'retry', 'held'] }).notNull(),
-    /** Why it is held, queued or waiting to retry, or NULL once started. */
+    /**
+     * Why it is held, queued or waiting to retry. NULL once started, until its run's end is
+     * handled: then `run ended`, or `run ended: asked` once whoever gave it was asked (DOR-5703).
+     */
     reason: text('reason'),
     /** The UTC day it counts toward (`YYYY-MM-DD`). */
     day: text('day').notNull(),

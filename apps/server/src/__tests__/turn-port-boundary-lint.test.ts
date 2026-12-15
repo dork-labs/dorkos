@@ -111,7 +111,7 @@ describe('the turn port ratchet', { timeout: LINT_TIMEOUT_MS }, () => {
 
   it('holds a baselined file to its entry: one more import fails, one fewer must be locked in', async () => {
     // Purpose: fails if the baseline could be grown past, or a drop left unlocked.
-    const path = 'src/services/extensions/start-work.ts';
+    const path = 'src/services/extensions/start-work-eligibility.ts';
     const allowed = BASELINE[path]!;
     const source = readFileSync(`${SERVER}${path}`, 'utf8');
     expect(await boundary(path, source)).toEqual([]);

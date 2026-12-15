@@ -28,7 +28,7 @@ import { refuseUpgradeFromNetwork } from '../services/core/auth/sessions/network
 import { setPersonGate, type PersonGate } from '../services/core/person-gate/person-gate.js';
 
 /** Where the gate reads Better Auth and its database; read per call. */
-export interface PersonGateSources {
+interface PersonGateSources {
   /** The Better Auth instance, or `undefined` before it is made. */
   readonly auth: () => Auth | undefined;
   /** The database auth keeps its rows in, or `undefined` before it is open. */
@@ -48,6 +48,7 @@ const processAuth: PersonGateSources = { auth: () => getAuth(), db: () => readAu
  * so a test can point them at its own Better Auth instance.
  *
  * @param sources - Where those three read; this process's own by default.
+ * @internal Exported for testing.
  */
 export function createPersonGate(sources: PersonGateSources = processAuth): PersonGate {
   return {

@@ -64,7 +64,7 @@ import type { LaunchReports } from './launch-facts.js';
 import { SyncedAgents, type KeptRunAgents, type RunAgentClaim } from './synced-agents.js';
 
 /** One placed agent, as the home's record has its sync. */
-export interface PlacedAgent {
+interface PlacedAgent {
   readonly agentId: string;
   readonly hostId: string;
   readonly factsVersion: number;
@@ -73,7 +73,7 @@ export interface PlacedAgent {
 }
 
 /** The home's record of its placements' sync (`space-computers/placement-sync.ts`). */
-export interface AgentSyncPlacements {
+interface AgentSyncPlacements {
   placement(agentId: string): PlacedAgent | null;
   placedOn(hostId: string): readonly PlacedAgent[];
   beginSync(hostId: string, agentId: string, version: number): boolean;
@@ -100,7 +100,7 @@ export interface AgentSyncChannel {
 }
 
 /** An agent's facts, as the home reads them: what a put is built from. */
-export interface AgentSyncFacts {
+interface AgentSyncFacts {
   /** The agent's `agent.json`, whole; only the allow list is taken from it. */
   readonly manifest: Readonly<Record<string, unknown>>;
   /** Its identity files. */
@@ -193,7 +193,7 @@ const MANIFEST_FIELDS = [
  * @param agentId - The agent's minted id.
  * @param manifest - Its `agent.json`, whole.
  */
-export function allowedManifest(
+function allowedManifest(
   agentId: string,
   manifest: Readonly<Record<string, unknown>>
 ): Record<string, unknown> {
@@ -218,6 +218,7 @@ export function allowedManifest(
  * @param agentId - The agent's minted id.
  * @param version - The facts version it carries.
  * @param facts - The agent's facts, as the home reads them.
+ * @internal Exported for testing.
  */
 export function putOf(agentId: string, version: number, facts: AgentSyncFacts): AgentsSyncFactsPut {
   return {

@@ -42,6 +42,12 @@ import { reportLostChatMessage } from '../../services/conversations/chat-message
 import { knownChatCwd } from '../../services/core/runtime-seam/live-runtime-cwd.js';
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
 import { ulid } from 'ulidx';
+import { countBackgroundCallsInto, turnLevelAtEnd } from '../agent-tool-reach/background-calls.js';
+import { chatTurnRunOf } from '../../services/session/turn-port/live-runs.js';
+import {
+  createBackgroundCalls,
+  setBackgroundCalls,
+} from '../agent-tool-reach/background-call-reads.js';
 import {
   outboxLeases,
   setOutboxLeases,
@@ -85,7 +91,7 @@ import { carryMovedChatMarks } from '../../services/core/turn-power/seat-marks.j
 import { writeContinuationSettings } from '../../services/core/runtime-seam/save-session-settings.js';
 import { readableSessionIds } from '../../services/record/audit/session-visibility.js';
 import { readerFor } from '../../services/record/audit/audit-capabilities.js';
-import { auditTrail } from '../../services/record/audit/audit-trail.js';
+import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
 import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { onSessionAccountLaunched } from '../../services/runtimes/claude-code/accounts/account-usage-feed.js';
 import {
@@ -120,15 +126,14 @@ import { isAgentLaunchCapFull } from '../../services/session/launch/launch-cap.j
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import type { ServerRefs } from '../server-refs.js';
-import { wireScheduledChatMoves } from '../space-views.js';
+import { wireSpaceRecords } from '../space-views.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { startSpaceComputers } from '../space-computers.js';
 import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
 import { localExtensionSource } from '../computers/extension-starts.js';
 import { currentServerRole } from '../../lib/server-role.js';
-import { requireRecordSink } from '../../services/session/turn-port/index.js';
-import { setDorkosToolTest } from '../../services/session/turn-port/usage/run-usage.js';
-import { isDorkosTool } from '../../services/record/audit/record-tool-use.js';
+import { wireRecordPorts } from '../records/record-ports.js';
+import { wireTurnUsage } from './capability-wiring/turn-usage-wiring.js';
 import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
 import { setStoredUsageLimitReader } from '../../services/rooms/notices/usage-limit.js';
 import { exposeDesktopCardKeyMint } from '../../services/telemetry/desktop-card-key.js';
@@ -218,10 +223,17 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     move: continueOnRuntime,
     links: (chatId) => chatLinkLines(chatId, accountMoveInto),
   });
-  // The turn usage meter counts DorkOS's own tools as the audit trail tells them (DOR-5015).
-  setDorkosToolTest(isDorkosTool);
+  // The turn usage ledger's pieces get what they read from other domains (DOR-5015).
+  wireTurnUsage();
   const runs = installRunRecord(db, {
     epoch: ulid(),
+    // The level and marks a run's turn ended at, frozen for its background work (C11-3).
+    turnLevelAtEnd,
+    // The run a chat's ended-run marker names: where a stop after the turn lands (C11-3).
+    endedRunOf: (chatKey) => {
+      const marker = chatTurnRunOf(chatKey);
+      return marker?.ended ? marker.runId : undefined;
+    },
     extensionStarts: localExtensionSource(db),
     takeSeed: (sessionId, runId) => chatLinks.takeSeed(sessionId, runId),
     returnSeed: (sessionId, runId, seed) => chatLinks.returnSeed(sessionId, runId, seed),
@@ -267,10 +279,14 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
         const runtime = await runtimeRegistry.resolveForSession(sessionId);
         return runtime.hasSession(sessionId) || (await runtime.getSession(cwd, sessionId)) != null;
       },
+      // A watcher's wake into a room's chat is dropped by the space side (one-wake §5.3). Read at
+      // call time: the room binding port is wired later in boot.
+      roomForSession: (sessionId) => refs.roomSessionPlacePort?.roomFor(sessionId)?.roomId,
+      // A watcher's notices name its app (one-wake §5.4, §6.5). Read at call time: apps load later.
+      appNameOf: (extensionId) => refs.extensionManager?.get(extensionId)?.manifest.name,
+      audit: (line) => void recordAudit(line),
     },
   });
-  // Turn code that reports records needs a sink that takes them, before any turn starts (R4).
-  requireRecordSink();
   // Which boot carries out a room hand-off or a report is the outbox worker's lease on the
   // row's effect (spec §6.5, DOR-5217): registered before any room or report is written.
   setOutboxLeases(createRoomOutboxLeases(getRunRecord()!.effects, runs.epoch));
@@ -363,8 +379,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // and write the `session_metadata` table. Must happen before any route or
   // service uses these methods. See ADR 0255.
   runtimeRegistry.setDb(db);
-  // A scheduled chat's task run and beat rows move with its rekey (DOR-3703, §5.12).
-  wireScheduledChatMoves();
+  // Re-keys move space rows by record; another computer's reports are written once (W14).
+  wireSpaceRecords(db);
   // Whether each chat's latest turn was held, for the turns that pick it up on their own (DOR-3037).
   setContinuationHoldDb(db);
   // Whether each chat's latest turn read outside words, so a restart cannot clear it (DOR-4148).
@@ -483,6 +499,14 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     installId: connectorInstallationId,
     readOwnerAccount,
   });
+  // A run's background calls are counted from their audit records as they land (C11-3).
+  auditLog.observe(countBackgroundCallsInto());
+  // What the run rule reads for a call from a run's background work, at the call (C11-3).
+  setBackgroundCalls(
+    createBackgroundCalls({ db, homeOf: (agentId) => refs.meshCore?.getProjectPath(agentId) })
+  );
+  // The record writers' ports, then a sink for each kind a producer reports, before turns (R4).
+  wireRecordPorts(db, () => refs.meshCore);
 
   // Pausing an agent everywhere (spec `audit-trail` PR5). Read before any
   // runtime registers, so the hold at the runtime seam sees a pause that

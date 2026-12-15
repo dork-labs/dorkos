@@ -142,8 +142,8 @@ export interface TodoPromiseChange {
 
 /** What observers hear when a to-do comes due. */
 export interface TodoPromiseDueEvent {
-  /** Always `commitment.due`. */
-  type: 'commitment.due';
+  /** Always `todo.due`. */
+  type: 'todo.due';
   /** The start wake, or the check-in partway to the due time (DOR-3034). */
   phase: 'start' | 'checkin';
   /** The to-do, as read at that moment. */
@@ -165,7 +165,7 @@ export interface LastTodoWake {
 
 /** The audit action for a to-do arriving in each closed state. */
 export const CLOSE_ACTION: Record<Exclude<TodoState, 'open'>, string> = {
-  kept: 'commitment.kept',
-  missed: 'commitment.missed',
-  dropped: 'commitment.dropped',
+  kept: 'todo.kept',
+  missed: 'todo.missed',
+  dropped: 'todo.dropped',
 };

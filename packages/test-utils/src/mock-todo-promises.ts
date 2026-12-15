@@ -33,6 +33,7 @@ export function todoPromiseTransportMocks(): TodoPromiseMethods {
         moveCount: 0,
         confirmState: null,
         delivered: null,
+        rank: null,
         state: 'open',
         overdue: false,
         sourceSessionId: null,

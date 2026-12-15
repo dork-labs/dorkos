@@ -29,10 +29,16 @@ import { useUpdateConfig } from '../model/use-update-config';
 /**
  * The range `runtimes.maxAgentChats` accepts (`RuntimesConfigSchema`), and its
  * shipped default. A test holds these to the schema.
+ *
+ * @internal Exported for testing.
  */
 export const AGENT_CHATS_LIMIT = { min: 1, max: 64, default: 8 } as const;
 
-/** The row's label and accessible name, the same in every place it appears. */
+/**
+ * The row's label and accessible name, the same in every place it appears.
+ *
+ * @internal Exported for testing.
+ */
 export const AGENT_CHATS_LABEL = 'Agent chats at once';
 
 /**

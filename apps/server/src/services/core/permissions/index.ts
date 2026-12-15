@@ -62,12 +62,17 @@ export { PersonSetPermissions } from './person-set-permissions.js';
 export { narrowArrivedPermissions, type NarrowingContext } from './arrival-narrowing.js';
 export { readAgentPermissionsFromManifest } from '../capabilities/permission-enforcement.js';
 export {
-  listPermissionHistory,
   personWriter,
   agentRequestWriter,
   recordPermissionChange,
   type PermissionWriter,
 } from './permission-history.js';
+/**
+ * The permission history read, for the permissions tests.
+ *
+ * @internal Exported for testing.
+ */
+export { listPermissionHistory } from './permission-history.js';
 
 /**
  * Every action an agent can reach, with its area: the registry's capabilities

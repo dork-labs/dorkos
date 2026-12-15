@@ -1,0 +1,103 @@
+/**
+ * What only the hub may do to an agent computer, as two lists both sides of
+ * the computer wall read (DOR-2940, spec `space-computer-contract` §5.3).
+ *
+ * An agent computer refuses each of these for an agent working there
+ * (`apps/server/src/services/core/agent-computer/hub-owned.ts`), and the home
+ * refuses or cards them when an agent computer calls them over the wire
+ * (`apps/server/src/services/core/capabilities/wire/wire-table.ts`). One list,
+ * so the two can never disagree about what the hub owns.
+ *
+ * @module shared/hub-owned-actions
+ */
+import type { CapabilityTier } from './capabilities.js';
+
+/**
+ * Actions only the hub may take on an agent computer, by capability id or
+ * MCP tool name, each with what it changes.
+ */
+export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
+  ['create_agent', 'agents'],
+  ['operator.update_agent', 'agents'],
+  ['operator.update_agent_boundaries', 'agents'],
+  ['operator.update_agent_execution', 'agents'],
+  ['operator.update_agent_config', 'agents'],
+  ['mesh_register', 'agents'],
+  ['mesh_unregister', 'agents'],
+  ['mesh_deny', 'agents'],
+  // A person's registry doors on `/api/mesh/*` (DOR-4978): the invoke route is open on an
+  // agent computer, so the same changes the hand routes refused there are named here.
+  ['mesh.register_agent', 'agents'],
+  ['mesh.remove_agent', 'agents'],
+  ['mesh.delete_agent_data', 'agents'],
+  ['mesh.deny_folder', 'agents'],
+  ['mesh.clear_denial', 'agents'],
+  ['mesh.set_access_rule', 'agents'],
+  ['tasks_create', 'schedules'],
+  ['tasks_update', 'schedules'],
+  ['tasks_delete', 'schedules'],
+  ['create_extension', 'extensions'],
+  ['reload_extensions', 'extensions'],
+  // The mini app rescan and folder follow (DOR-4978): the invoke door is open on an agent
+  // computer, so an agent there may not reload the hub's mini apps through it.
+  ['extensions.rescan', 'extensions'],
+  ['extensions.follow_folder', 'extensions'],
+  ['test_extension', 'extensions'],
+  ['marketplace.install', 'packages'],
+  ['marketplace.update', 'packages'],
+  ['marketplace.uninstall', 'packages'],
+  ['marketplace.link', 'packages'],
+  ['permissions.change', 'permissions'],
+  ['permissions.request_access', 'permissions'],
+  ['operator.config_patch', 'settings'],
+  ['mcp.add', 'MCP servers'],
+  ['mcp.import', 'MCP servers'],
+  ['mcp.update', 'MCP servers'],
+  ['mcp.enable', 'MCP servers'],
+  ['mcp.disable', 'MCP servers'],
+  ['mcp.remove', 'MCP servers'],
+  ['mcp.test', 'MCP servers'],
+  ['mcp.browser_preset', 'MCP servers'],
+  ['mcp.signin', 'sign-ins'],
+  ['mcp.set_client', 'sign-ins'],
+  ['connectors.request_connection', 'connections'],
+  ['relay_enable_adapter', 'connections'],
+  ['relay_disable_adapter', 'connections'],
+  ['relay_reload_adapters', 'connections'],
+  ['binding_create', 'connections'],
+  ['binding_delete', 'connections'],
+  // Changing and widening a chat route (A1 ruling R6): the REST paths are refused to agents
+  // on an agent computer (`AGENT_COMPUTER_WRITES`), and these keep `/invoke` the same.
+  ['relay.update_binding', 'connections'],
+  ['relay.widen_binding', 'connections'],
+  // The waiting-chats feed's answers (DOR-4978): Ignore, Block and Leave change what the
+  // hub's connections do with a chat, so an agent may not send them through invoke.
+  ['relay.ignore_unclaimed_chat', 'connections'],
+  ['relay.block_unclaimed_chat', 'connections'],
+  ['relay.leave_unclaimed_chat', 'connections'],
+]);
+
+/**
+ * The DorkOS account's reads (DOR-4978), refused on an agent computer whatever
+ * door they come through. The account is the hub's: the agent gate refuses
+ * `/api/cloud/*`, and these are the same reads reached through
+ * `POST /api/capabilities/{id}/invoke` or `dorkos call`.
+ */
+export const HUB_ACCOUNT_READS: ReadonlySet<string> = new Set([
+  'cloud.link_summary',
+  'cloud.plan',
+  'cloud.usage',
+  'cloud.nudge',
+  'cloud.offers',
+  'cloud.check_community_name',
+]);
+
+/** The facts about an action both lists are read against. */
+export interface SealableAction {
+  /** Capability id or MCP tool name. */
+  readonly id: string;
+  /** Human-facing title. */
+  readonly title: string;
+  /** Permission tier. */
+  readonly tier: CapabilityTier;
+}

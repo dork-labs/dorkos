@@ -168,6 +168,7 @@ function openingRunAhead(
  *
  * @param origin - What started the run.
  * @param unattended - Whether nobody is watching it (its start's `unattended`).
+ * @internal Exported for testing.
  */
 export function countsTowardCap(origin: TurnOrigin, unattended?: boolean): boolean {
   // A room's turn never counted: no room path ever set `countsTowardLaunchCap` (T10).
@@ -254,10 +255,10 @@ const ACCOUNT_WAIT_ORIGINS: ReadonlySet<TurnOrigin['kind']> = new Set([
  * long enough for the reset to be read, so a run that still meets no room
  * afterwards ends instead of waiting for the next one.
  */
-export const ACCOUNT_RESET_GRACE_MS = 5 * 60_000;
+const ACCOUNT_RESET_GRACE_MS = 5 * 60_000;
 
 /** The longest a run waits for an account when no reset is known. */
-export const SCHEDULED_ACCOUNT_WAIT_MS = 24 * 60 * 60_000;
+const SCHEDULED_ACCOUNT_WAIT_MS = 24 * 60 * 60_000;
 
 /**
  * When a run's account wait ends (DOR-5190): just after the reset it waits

@@ -111,6 +111,14 @@ export const AuditSourceSchema = z
     ip: z.string().optional(),
     /** The browser or client, on `admins` rows only (sign-ins). */
     userAgent: z.string().optional(),
+    /**
+     * Set, with `hostId`, on a row another computer reported (spec
+     * `space-computer-contract` §5.7): its report, kept apart from this home's
+     * own decisions. Its name is read from the computer record when shown.
+     */
+    via: z.literal('computer').optional(),
+    /** The computer record that reported the row (`dork:host:` and a ULID), with `via`. */
+    hostId: z.string().max(64).optional(),
   })
   .openapi('AuditSource');
 

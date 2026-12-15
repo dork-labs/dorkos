@@ -48,7 +48,7 @@ async function sealKey(): Promise<Buffer | null> {
  * @param plain - The base32 secret.
  * @throws When auth is not initialized.
  */
-export async function sealSecret(plain: string): Promise<string> {
+async function sealSecret(plain: string): Promise<string> {
   const key = await sealKey();
   if (!key) throw new Error('Sign-in is not set up.');
   const iv = randomBytes(12);

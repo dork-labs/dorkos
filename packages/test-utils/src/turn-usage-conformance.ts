@@ -31,9 +31,10 @@ export interface TurnUsageLedgerUnderTest {
    * Add a run owned by `owner`, as the store's run record would hold it.
    *
    * @param owner - The owning computer, as `record`'s `reporter` names it.
+   * @param chat - The run's chat; a fresh one when not given.
    * @returns The run's id.
    */
-  addRun(owner: string): string | Promise<string>;
+  addRun(owner: string, chat?: string): string | Promise<string>;
   /**
    * Set the clock the store stamps new rows with.
    *
@@ -170,6 +171,33 @@ export function turnUsageConformance(
       for (const runId of old) expect(ledger.store.get(runId)).toBeUndefined();
       expect(ledger.store.get(fresh)).toBeDefined();
       expect(ledger.store.prune('2025-11-01T00:00:00.000Z')).toBe(0);
+    });
+
+    it('totals a window by runtime, biggest cost first, and names the chats in it', async () => {
+      const ledger = await makeLedger();
+      ledger.setNow('2026-11-20T10:00:00.000Z');
+      const a = await ledger.addRun(MAC, 'chat-demo-a');
+      ledger.store.record({ ...factFor(a), costUsd: 1 }, MAC);
+      const b = await ledger.addRun(MAC, 'chat-demo-b');
+      ledger.store.record({ ...factFor(b), runtime: 'codex', costUsd: 2, inputTokens: 5 }, MAC);
+      ledger.setNow('2026-12-05T10:00:00.000Z');
+      const late = await ledger.addRun(MAC, 'chat-demo-c');
+      ledger.store.record(factFor(late), MAC);
+
+      const window = { from: '2026-11-01T00:00:00.000Z', to: '2026-12-01T00:00:00.000Z' };
+      const groups = ledger.store.summarize({ groupBy: 'runtime', ...window });
+      expect(groups.map((group) => [group.key, group.turns, group.costUsd])).toEqual([
+        ['codex', 1, 2],
+        ['claude-code', 1, 1],
+      ]);
+      expect(groups[0]).toMatchObject({ inputTokens: 5, name: null, removed: false });
+      expect(ledger.store.chatsIn(window.from, window.to).sort()).toEqual([
+        'chat-demo-a',
+        'chat-demo-b',
+      ]);
+      expect(
+        ledger.store.summarize({ groupBy: 'chat', ...window, onlyChats: new Set(['chat-demo-b']) })
+      ).toEqual([expect.objectContaining({ key: 'chat-demo-b', turns: 1 })]);
     });
 
     it('clears every row', async () => {

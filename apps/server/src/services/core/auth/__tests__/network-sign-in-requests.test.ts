@@ -62,6 +62,15 @@ describe('a request', () => {
     expect(redeemNetworkSignIn(requestId, code, NOW)).toEqual({ refusal: 'refused' });
   });
 
+  it('a second start from the same address ends the first, even once approved', () => {
+    const first = approved();
+    const second = startNetworkSignIn(PHONE, NOW)!;
+    expect(redeemNetworkSignIn(first.requestId, first.code, NOW)).toEqual({ refusal: 'refused' });
+    expect(listNetworkSignInRequests(NOW).map((request) => request.matchCode)).toEqual([
+      second.matchCode,
+    ]);
+  });
+
   it('limits how many are open and how many one address starts', () => {
     for (let i = 0; i < MAX_OPEN_REQUESTS; i += 1) {
       expect(startNetworkSignIn({ ...PHONE, address: `10.0.0.${i}` }, NOW)).not.toBeNull();

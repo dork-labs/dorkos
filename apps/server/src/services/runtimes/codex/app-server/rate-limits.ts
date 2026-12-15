@@ -18,6 +18,7 @@ import { recordCodexAccountUsage } from '../account-usage.js';
  * shape, which `codexObservations` already reads.
  *
  * @param snapshot - From `account/rateLimits/read` or `…/updated`.
+ * @internal Exported for testing.
  */
 export function rateLimitsToRolloutShape(snapshot: unknown): Record<string, unknown> | null {
   if (typeof snapshot !== 'object' || snapshot === null) return null;

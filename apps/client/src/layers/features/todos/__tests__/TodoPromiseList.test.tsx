@@ -40,6 +40,7 @@ function todoPromise(overrides: Partial<TodoPromise>): TodoPromise {
     moveCount: 0,
     confirmState: null,
     delivered: null,
+    rank: null,
     state: 'open',
     overdue: false,
     sourceSessionId: null,

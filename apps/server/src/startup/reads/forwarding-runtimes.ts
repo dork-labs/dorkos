@@ -15,7 +15,25 @@ import {
   readLinkedComputersChecked,
 } from '../../services/core/hub-relay/index.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { isDorkosTool } from '../../services/record/audit/record-tool-use.js';
 import { SessionLockManager } from '../../services/session/session-lock.js';
+
+/** Every runtime DorkOS runs a turn on, each with its own spelling of DorkOS's tools. */
+const DORKOS_RUNTIMES = ['claude-code', 'codex', 'opencode', 'doe'] as const;
+
+/**
+ * Whether a tool's name is DorkOS's in any runtime's spelling, in any case. A
+ * computer names its own runtimes, so the check never trusts the one it names.
+ *
+ * @param name - The tool's name, as a computer reported it.
+ * @internal Exported for testing.
+ */
+export function isDorkosToolAnywhere(name: string): boolean {
+  const lower = name.toLowerCase();
+  return DORKOS_RUNTIMES.some(
+    (runtime) => isDorkosTool(runtime, name) || isDorkosTool(runtime, lower)
+  );
+}
 
 /**
  * Start the forwarding runtimes.
@@ -30,6 +48,8 @@ export function startForwardingRuntimes(input: { dorkHome: string; role: ServerR
     locks: () => new SessionLockManager(),
     boundTo: (sessionId) =>
       runtimeRegistry.getSessionBindings([sessionId]).get(sessionId)?.runtime ?? null,
+    // A DorkOS tool on another computer crosses as `tools.call`, never as a native card (W14).
+    isDorkosTool: isDorkosToolAnywhere,
   });
   runtimeRegistry.setForwardingResolver((type) => forwardingRuntimes.resolve(type));
   const read = readLinkedComputersChecked(input.dorkHome);

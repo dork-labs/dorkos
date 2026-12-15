@@ -36,7 +36,7 @@
  */
 
 /** The most entries kept; past it the least recently used goes first. */
-export const TOKEN_CHAT_LIMIT = 4096;
+const TOKEN_CHAT_LIMIT = 4096;
 
 /** What one entry says. */
 interface TokenChat {

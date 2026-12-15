@@ -188,11 +188,6 @@ export const serverEnvSchema = z.object({
   DORKOS_APPROVAL_TTL_MS: z.coerce.number().int().min(1000).optional(),
   // Feature flags (boolean after transform)
   DORKOS_A2A_ENABLED: boolFlag,
-  // To-dos v1 (DOR-3088): the to-do tools and routes. On by default since DOR-5071; 'false' turns
-  // them off. The record, its caps and its turns are built either way; nothing reaches them while
-  // this is off. The tools follow the To-dos permission area (DOR-3953), and a turn that reads a
-  // to-do holding a stranger's words is marked (DOR-4666).
-  DORKOS_TODOS_ENABLED: boolFlagDefaultOn,
   // DOR-3858: turns from someone other than the owner on Telegram, Slack or in a room carry the
   // outsider mark, so raises, grants, connector sends and destructive actions ask a person or are
   // refused. The turn keeps its level. On by default since DOR-4453; 'false' turns it off. The
@@ -382,6 +377,11 @@ export const serverEnvSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === 'true'),
+  // Test mode only — the boot's data update stops the whole process (SIGKILL, no
+  // rollback call) right after this step starts its work, so a test can prove a
+  // quit mid-update loses nothing. Ignored, with a warning, unless
+  // DORKOS_TEST_RUNTIME is also true (`boot-watch/migration-phase.ts`).
+  DORKOS_TEST_MIGRATION_STOP_AFTER_STEP: z.coerce.number().int().min(1).optional(),
   // Recorded-demo JSON, relative to the marked DORK_HOME. Never enables test mode itself.
   DORKOS_REPLAY_RECORDING: z.string().min(1).optional(),
   // Test mode only — registers a SECOND TestModeRuntime instance under the

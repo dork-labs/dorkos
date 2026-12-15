@@ -187,6 +187,7 @@ export function rowsCarryWords(rows: readonly { ceilingJson: string }[]): boolea
  *
  * @param fromSessionId - The sending chat.
  * @param toSessionId - The chat whose turn is running.
+ * @internal Exported for testing.
  */
 export function holdBlocksSteer(fromSessionId: string, toSessionId: string): boolean {
   if (marksHold(marksOf(fromSessionId, undefined)) && !marksHold(marksOf(toSessionId, undefined))) {

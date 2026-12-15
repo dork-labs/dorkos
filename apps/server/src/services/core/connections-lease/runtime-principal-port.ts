@@ -90,7 +90,7 @@ export interface RenewConnectorTurnInput {
 }
 
 /** Terminal reason why a binding cannot be renewed. */
-export type ConnectorTurnRenewalRefusalReason =
+type ConnectorTurnRenewalRefusalReason =
   'invalid' | 'expired' | 'revoked' | 'stale_boot' | 'authority_changed' | 'inactive_owner';
 
 /** Result of one internal lease renewal attempt. */
@@ -108,7 +108,11 @@ export interface ResolveConnectorTurnInput {
   readonly expectedCanonicalCwd?: string;
 }
 
-/** Refusal reason kept internal and mapped to one external unauthorized response. */
+/**
+ * Refusal reason kept internal and mapped to one external unauthorized response.
+ *
+ * @internal Exported for testing.
+ */
 export type ConnectorTurnRefusalReason =
   | 'invalid'
   | 'expired'
@@ -173,7 +177,7 @@ export interface ConnectorThreadKeyScope {
 }
 
 /** How a runtime loaded a thread: a fresh start, a cold resume, or a fork. */
-export type ThreadLoadKind = 'start' | 'resume' | 'fork';
+type ThreadLoadKind = 'start' | 'resume' | 'fork';
 
 /** Whether the thread behind a live key has fetched its DorkOS tool list (DOR-4384). */
 export interface ThreadKeyToolListing {

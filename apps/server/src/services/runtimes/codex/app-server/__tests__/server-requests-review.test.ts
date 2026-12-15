@@ -173,7 +173,7 @@ describe('the broker', () => {
     });
     const mapped = mapServerRequest(
       { id: 1, method: 'item/fileChange/requestApproval', params: { itemId: 'p1' } },
-      requestTurnView(mapper, approvalFileRoots())
+      requestTurnView(mapper, { roots: approvalFileRoots(), writable: [] })
     );
     if (!('kind' in mapped)) throw new Error('Expected a file change approval');
     const broker = new CodexServerRequestBroker();

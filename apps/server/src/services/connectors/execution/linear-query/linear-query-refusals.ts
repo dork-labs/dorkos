@@ -10,15 +10,15 @@ import type { ProblemCode } from '@dorkos/shared/problem';
 import { refusal } from '../live-checks/execution-row.js';
 
 /** The query broke one of the read-only rules; nothing was sent to Linear. */
-export const LINEAR_QUERY_REFUSED_SENTENCE =
+const LINEAR_QUERY_REFUSED_SENTENCE =
   'A Linear query must be one read-only query within DorkOS’s limits. This one wasn’t, so nothing was sent.';
 
 /** Linear's answer was over the size cap; nothing of it reaches the turn. */
-export const LINEAR_QUERY_TOO_LARGE_SENTENCE =
+const LINEAR_QUERY_TOO_LARGE_SENTENCE =
   'Linear’s answer was too large, so none of it was kept. Ask for fewer items per page.';
 
 /** The account can't take a checked query. */
-export const LINEAR_QUERY_UNAVAILABLE_SENTENCE =
+const LINEAR_QUERY_UNAVAILABLE_SENTENCE =
   'This account can’t run a Linear query through DorkOS. Only a Linear account the person connected can.';
 
 /** Linear did not answer in time. */

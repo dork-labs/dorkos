@@ -21,7 +21,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 import { MeshCore } from '../mesh-core.js';
-import { InsideRoomFilesError } from '../mesh-discovery.js';
+import { InsideRoomFilesError } from '../folder-guards.js';
 import { writeManifest } from '../manifest.js';
 
 let db: Db;

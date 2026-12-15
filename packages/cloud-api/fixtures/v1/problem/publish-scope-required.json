@@ -1,6 +1,6 @@
 {
   "code": "scope_required",
   "status": 403,
-  "title": "This key may not do that.",
+  "title": "This agent can't share pages. Give it a new agent key from your DorkOS account, or share the page there yourself.",
   "missingAbility": "pages:share"
 }

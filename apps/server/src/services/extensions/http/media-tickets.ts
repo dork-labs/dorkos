@@ -22,13 +22,25 @@ import { randomBytes } from 'node:crypto';
 /** Where a ticket is served, the ticket after it. */
 export const MEDIA_URL_PREFIX = '/api/extensions/media/';
 
-/** How long a ticket lasts without being used. */
+/**
+ * How long a ticket lasts without being used.
+ *
+ * @internal Exported for testing.
+ */
 export const MEDIA_TICKET_IDLE_MS = 10 * 60 * 1000;
 
-/** How long a ticket lasts at most, used or not. */
+/**
+ * How long a ticket lasts at most, used or not.
+ *
+ * @internal Exported for testing.
+ */
 export const MEDIA_TICKET_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 
-/** The most live tickets one extension keeps; a new one past it drops the oldest. */
+/**
+ * The most live tickets one extension keeps; a new one past it drops the oldest.
+ *
+ * @internal Exported for testing.
+ */
 export const MAX_MEDIA_TICKETS_PER_APP = 16;
 
 /** What one ticket is bound to. */
@@ -132,7 +144,11 @@ export function revokeMediaTickets(extensionId: string): void {
   }
 }
 
-/** Forget every ticket. For tests. */
+/**
+ * Forget every ticket. For tests.
+ *
+ * @internal Exported for testing.
+ */
 export function resetMediaTickets(): void {
   tickets.clear();
 }

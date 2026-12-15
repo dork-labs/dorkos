@@ -18,21 +18,29 @@
 import type { SessionRelayStatus } from '@dorkos/shared/session-relay-link';
 
 /** The first wait after a failed dial or a drop. */
-export const RELAY_BACKOFF_FIRST_MS = 1_000;
+const RELAY_BACKOFF_FIRST_MS = 1_000;
 
 /** The longest wait while the home is being reached. */
-export const RELAY_BACKOFF_MAX_MS = 60_000;
+const RELAY_BACKOFF_MAX_MS = 60_000;
 
 /** The largest share each wait is shortened by, at random. */
-export const RELAY_BACKOFF_JITTER = 0.2;
+const RELAY_BACKOFF_JITTER = 0.2;
 
 /** How long a proved connection must stay up before the count starts again. */
-export const RELAY_BACKOFF_RESET_AFTER_MS = 5 * 60_000;
+const RELAY_BACKOFF_RESET_AFTER_MS = 5 * 60_000;
 
-/** How long refusals must go on, unbroken, before the wait grows. */
+/**
+ * How long refusals must go on, unbroken, before the wait grows.
+ *
+ * @internal Exported for testing.
+ */
 export const RELAY_REFUSED_STRETCH_AFTER_MS = 24 * 60 * 60_000;
 
-/** The wait once refusals have gone on that long. */
+/**
+ * The wait once refusals have gone on that long.
+ *
+ * @internal Exported for testing.
+ */
 export const RELAY_REFUSED_WAIT_MS = 60 * 60_000;
 
 /**

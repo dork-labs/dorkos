@@ -22,7 +22,7 @@ import {
 } from '@/layers/shared/lib';
 
 /** The tinted tone a chip state wears, or `null` for the neutral chip. */
-export type AccountChipTone = 'warning' | 'error' | null;
+type AccountChipTone = 'warning' | 'error' | null;
 
 const CHIP_TONES: Record<ChipState, AccountChipTone> = {
   ok: null,

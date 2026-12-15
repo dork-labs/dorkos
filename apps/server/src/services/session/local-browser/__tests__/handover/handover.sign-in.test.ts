@@ -10,7 +10,7 @@ import { prepareProfileFolder } from '../../profile-folders.js';
 import { createLocalBrowserProfileStore } from '../../profile-store.js';
 import { dataDirectory, connected, setup } from './handover.fixtures.js';
 import { LocalBrowserAskPersonSchema } from '@dorkos/shared/local-browser';
-import { SIGNING_IN_REFUSAL } from '../../handover.js';
+import { SIGNING_IN_REFUSAL } from '../../handoff-guards/done-signing-in.js';
 
 describe('signing in from the detached embedded browser', () => {
   it('keeps the same view and opens no plain process', async () => {

@@ -108,3 +108,15 @@ describe('once a turn is armed, its folders are checked without waiting on an ev
     expect(order).toEqual(['arm', 'summarize']);
   });
 });
+
+describe('the restart’s Activity line (W14)', () => {
+  it('names the turn’s chat, so another computer’s line finds its run', async () => {
+    const lines: { chatId?: string }[] = [];
+    setPluginRestartActivity((entry) => lines.push(entry));
+    const dir = repo('northwind-widgets');
+    const pass = await new ProjectPluginRecheck(vi.fn(async () => {})).admit(dir, 'chat-cedar');
+    dropPlugin(dir);
+    pass.afterTurn(dir);
+    expect(lines.map((line) => line.chatId)).toEqual(['chat-cedar']);
+  });
+});

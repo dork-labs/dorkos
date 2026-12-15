@@ -7,7 +7,7 @@ import type { CodexHomeKind, ThreadLoadInput } from './thread-loader.js';
 import { noteProjectConfigTrusted, projectConfigFiles } from './project-config-activity.js';
 
 /** Map the recorded mode to the sandbox used for the thread's trust decision. */
-export function sandboxFor(settings: SessionSettings): SandboxMode {
+function sandboxFor(settings: SessionSettings): SandboxMode {
   return (MODE_TO_SANDBOX[settings.permissionMode ?? 'default'] ?? 'read-only') as SandboxMode;
 }
 
@@ -25,6 +25,7 @@ export function sandboxFor(settings: SessionSettings): SandboxMode {
  * @param home - Which home.
  * @param sandbox - The thread's sandbox.
  * @param recorded - The person's own verdict for this path, if any.
+ * @internal Exported for testing.
  */
 export function trustLevelFor(
   home: CodexHomeKind,
@@ -46,15 +47,18 @@ export function trustLevelFor(
  * @param sandbox - The thread's sandbox.
  * @param recorded - The person's own verdict for this path, if any.
  * @param realCwd - The folder, by real path.
+ * @param chatId - The chat whose thread loads, when known.
+ * @internal Exported for testing.
  */
 export function loadTrust(
   home: CodexHomeKind,
   sandbox: SandboxMode,
   recorded: string | undefined,
-  realCwd: string
+  realCwd: string,
+  chatId?: string
 ): 'trusted' | 'untrusted' | undefined {
   const trust = trustLevelFor(home, sandbox, recorded);
-  if (trust === 'trusted' && recorded === undefined) noteProjectConfigTrusted(realCwd);
+  if (trust === 'trusted' && recorded === undefined) noteProjectConfigTrusted(realCwd, chatId);
   return trust;
 }
 
@@ -75,6 +79,7 @@ const SKIPPED =
  * @param trust - The trust the load sent.
  * @param realCwd - The folder, by real path.
  * @returns The line, or `undefined` when there is nothing to say.
+ * @internal Exported for testing.
  */
 export function skippedProjectConfigNote(
   home: CodexHomeKind,
@@ -95,15 +100,21 @@ export function skippedProjectConfigNote(
  * from Codex, never from the file), the trust the load sends, and the line
  * the model reads when that leaves the project's own settings out.
  *
- * @param input - The load's inputs: its home, settings and process.
+ * @param input - The load's inputs: its home, settings, process and chat.
  * @param realCwd - The folder, by real path.
  */
 export async function trustForLoad(
-  input: Pick<ThreadLoadInput, 'home' | 'settings' | 'process' | 'cwd'>,
+  input: Pick<ThreadLoadInput, 'home' | 'settings' | 'process' | 'cwd' | 'sessionId'>,
   realCwd: string
 ): Promise<{ trust: 'trusted' | 'untrusted' | undefined; modelNote: string | undefined }> {
   const recorded = input.home === 'person' ? await recordedTrust(input, realCwd) : undefined;
-  const trust = loadTrust(input.home, sandboxFor(input.settings), recorded, realCwd);
+  const trust = loadTrust(
+    input.home,
+    sandboxFor(input.settings),
+    recorded,
+    realCwd,
+    input.sessionId
+  );
   return { trust, modelNote: skippedProjectConfigNote(input.home, recorded, trust, realCwd) };
 }
 

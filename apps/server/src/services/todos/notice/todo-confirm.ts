@@ -104,9 +104,9 @@ export class TodoConfirm {
     const updated = this.deps.store.update(id, { confirmState: 'confirmed' })!;
     this.deps.clearNotice?.(id);
     recordAudit({
-      action: 'commitment.confirmed',
+      action: 'todo.confirmed',
       operation: 'modify',
-      target: { type: 'commitment', id, containerId: row.agentId },
+      target: { type: 'todo', id, containerId: row.agentId },
       outcome: 'ok',
       change: [{ field: 'confirmState', before: 'asked', after: 'confirmed' }],
       summary: row.what,

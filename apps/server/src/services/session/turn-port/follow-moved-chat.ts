@@ -49,7 +49,7 @@ export type ChatSendable = (facts: AddressFacts) => boolean;
  * @param landing - The chat the moves lead to.
  * @param isChatSendable - `chat_send`'s own check, handed in by startup.
  */
-export function mayAddressLanding(
+function mayAddressLanding(
   originKind: string,
   sent: AddressFacts,
   landing: AddressFacts,

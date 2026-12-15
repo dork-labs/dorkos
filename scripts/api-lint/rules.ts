@@ -107,6 +107,7 @@ export const RULES: Record<RuleId, RuleSpec> = {
  * with one in any static segment is an RPC call dressed as REST; the resource it acts on
  * should be the path, and the method the action. Any segment ending in `-all`
  * counts too ({@link isCommandWord}).
+ * @internal Exported for testing.
  */
 export const COMMAND_WORDS: readonly string[] = (
   'get set create update delete remove list start stop run send add mark reset enable disable ' +
@@ -121,7 +122,7 @@ export const COMMAND_WORDS: readonly string[] = (
  * Verbs the REST API review allows as sub-resources (`POST /agents/{id}/pause`):
  * each names a state change with no natural noun. Never counted.
  */
-export const ALLOWED_VERBS: readonly string[] = [
+const ALLOWED_VERBS: readonly string[] = [
   'pause',
   'resume',
   'halt',
@@ -138,7 +139,7 @@ export const ALLOWED_VERBS: readonly string[] = [
  * "confirm first" answers, `StepUpRequired` on every held write and
  * `PasskeyCheckRequired` on the passkey-checked device writes.
  */
-export const SHARED_ERROR_SCHEMAS: readonly string[] = [
+const SHARED_ERROR_SCHEMAS: readonly string[] = [
   'Problem',
   'AuthRequired',
   'StepUpRequired',
@@ -166,7 +167,7 @@ const COMMENT_LINE = /^\s*(\/\/|\/\*|\*)/;
  *
  * @param segment - One static path segment.
  */
-export function isCommandWord(segment: string): boolean {
+function isCommandWord(segment: string): boolean {
   const word = segment.toLowerCase();
   if (ALLOWED_VERBS.includes(word)) return false;
   return COMMAND_WORDS.includes(word) || word.endsWith('-all');
@@ -420,7 +421,7 @@ function under(path: string, prefix: string): boolean {
  *
  * @param path - A path with `{name}` parameters.
  */
-export function isJudgedPath(path: string): boolean {
+function isJudgedPath(path: string): boolean {
   const erased = erasedPath(path);
   return erased.startsWith('/api/') && !under(erased, '/api/test') && !under(erased, '/api/ext/{}');
 }
@@ -528,6 +529,7 @@ function paramShape(path: string): string {
  * @param kept - The routes the hand registry may keep.
  * @param method - The operation's method, any case.
  * @param path - The operation's OpenAPI path.
+ * @internal Exported for testing.
  */
 export function isKeptRoute(kept: readonly KeptRoute[], method: string, path: string): boolean {
   const shape = paramShape(path);

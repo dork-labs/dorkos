@@ -27,7 +27,11 @@ import { CHAT_MESSAGE_SOURCE, chatMessageWords, type ChatTurnPort } from './chat
 /** Why the run record cancels a message that joined a chat which never opened (`start-turns.ts`). */
 const CHAT_NOT_OPENED = 'chat_not_opened';
 
-/** What a sender is told when the new chat its message joined never opened. */
+/**
+ * What a sender is told when the new chat its message joined never opened.
+ *
+ * @internal Exported for testing.
+ */
 export const CHAT_NOT_OPENED_REASON =
   'The new chat it was joining never opened, so it was not delivered. Send it again.';
 

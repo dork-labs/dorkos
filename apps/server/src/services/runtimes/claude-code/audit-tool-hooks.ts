@@ -24,6 +24,7 @@ import { logger } from '../../../lib/logger.js';
 import type { ShellRefusalRecorder } from './shell-guard/shell-path-guard.js';
 import { UNCLEAR_AUDIT_WORDS } from './shell-guard/refusal-words.js';
 import type { ShellRefusalVerdict } from './shell-guard/verdict.js';
+import type { FolderHold } from './folder-settings/dev-link-deny.js';
 
 /** What the hooks need to know about the turn that launched the process. */
 export interface AuditToolHookOptions {
@@ -96,6 +97,36 @@ const SHELL_REFUSAL_REASONS: Record<ShellRefusalVerdict, string> = {
   'no-check': 'Refused: The check couldn’t start.',
 };
 
+/** Why a held turn was held, as a refusal's audit line names it (DOR-5023). */
+const HELD_BY_WORDS: Record<FolderHold, string> = {
+  mark: 'this turn read words from someone other than you',
+  note: 'this turn read words someone passed on from outside your team',
+  stranger: 'this turn was started by someone this chat doesn’t know',
+  background: 'this turn continues work from an earlier turn that had less permission',
+  limit: 'this turn runs with less permission than this chat allows',
+};
+
+/**
+ * The audit line for a write a held turn was refused, into a folder whose code runs without a
+ * click: one fixed line per hold, so the record shows what was stopped and why (DOR-5023).
+ *
+ * @param heldBy - What held the turn.
+ * @internal Exported for testing.
+ */
+export function heldRefusalReason(heldBy: FolderHold): string {
+  return `Refused: It changes a folder whose code runs without asking, and ${HELD_BY_WORDS[heldBy]}.`;
+}
+
+/**
+ * What the person is told in the chat when DorkOS declines a held turn's edit there, with the
+ * same reason as its audit line ({@link heldRefusalReason}).
+ *
+ * @param heldBy - What held the turn.
+ */
+export function heldEditNotice(heldBy: FolderHold): string {
+  return `DorkOS declined this edit: it changes a folder whose code runs without asking, and ${HELD_BY_WORDS[heldBy]}.`;
+}
+
 /**
  * Records a shell command the guard refused (DOR-3300), main thread and helper alike: the refusal
  * is the record, whichever route reports the call next finds it settled.
@@ -103,7 +134,7 @@ const SHELL_REFUSAL_REASONS: Record<ShellRefusalVerdict, string> = {
  * @param options - The session and the launching turn.
  */
 export function createShellRefusalRecorder(options: AuditToolHookOptions): ShellRefusalRecorder {
-  return ({ toolName, toolUseId, command, agentId, verdict, why }) => {
+  return ({ toolName, toolUseId, command, agentId, verdict, why, heldBy }) => {
     try {
       const actor = toolActorOf('claude-code', options.turn);
       if (!actor) return;
@@ -119,15 +150,98 @@ export function createShellRefusalRecorder(options: AuditToolHookOptions): Shell
         },
         'refused',
         // A fixed line per reason, so refusals can be counted by why; never the command.
-        verdict === 'unclear' && why
-          ? `${SHELL_REFUSAL_REASONS.unclear.slice(0, -1)}: ${UNCLEAR_AUDIT_WORDS[why]}.`
-          : SHELL_REFUSAL_REASONS[verdict]
+        heldBy
+          ? heldRefusalReason(heldBy)
+          : verdict === 'unclear' && why
+            ? `${SHELL_REFUSAL_REASONS.unclear.slice(0, -1)}: ${UNCLEAR_AUDIT_WORDS[why]}.`
+            : SHELL_REFUSAL_REASONS[verdict]
       );
     } catch (err) {
       // The refusal stands whether or not it could be written down.
       logger.warn('[audit] could not record a refused shell command', { err, verdict });
     }
   };
+}
+
+/** Writes one refused file-tool call to the audit log. */
+export type FileRefusalRecorder = (call: {
+  toolName: string;
+  toolUseId: string;
+  input: unknown;
+  agentId?: string;
+  /** What held the turn, when it could be read. */
+  heldBy?: FolderHold;
+}) => void;
+
+/**
+ * Records a file-tool write a held turn was refused (DOR-5023, Security): a write into a folder
+ * whose code runs with no click. Recorded as `refused`, as a refused shell command is, so the record
+ * shows what was stopped; the stream would otherwise record it as a failed call with no reason.
+ *
+ * @param options - The session and the launching turn.
+ */
+export function createFileRefusalRecorder(options: AuditToolHookOptions): FileRefusalRecorder {
+  return ({ toolName, toolUseId, input, agentId, heldBy }) => {
+    try {
+      const actor = toolActorOf('claude-code', options.turn);
+      if (!actor) return;
+      recordRuntimeToolCall(
+        {
+          runtime: 'claude-code',
+          sessionId: options.sessionId,
+          toolCallId: toolUseId,
+          name: toolName,
+          input: inputText(input),
+          actor,
+          ...(agentId ? { helperId: agentId } : {}),
+        },
+        'refused',
+        heldBy ? heldRefusalReason(heldBy) : SHELL_REFUSAL_REASONS.writes
+      );
+    } catch (err) {
+      // The refusal stands whether or not it could be written down.
+      logger.warn('[audit] could not record a refused file write', { err });
+    }
+  };
+}
+
+/**
+ * Records one tool call a runtime's own guard refused, as `refused` with a fixed reason, for a
+ * runtime with no hooks of its own (OpenCode, DOR-5023): the refusal is the record.
+ *
+ * @param runtime - The runtime that refused it.
+ * @param turn - The turn's session, folder and agent, which name who the call was for.
+ * @param call - The refused call.
+ * @param call.toolCallId - Its id.
+ * @param call.toolName - Its tool.
+ * @param call.input - Its input, as the runtime gave it.
+ * @param reason - The fixed line the record carries.
+ */
+export function recordRuntimeRefusal(
+  runtime: string,
+  turn: { sessionId: string } & Pick<MessageOpts, 'cwd' | 'forAgent' | 'roomTurn'>,
+  call: { toolCallId: string; toolName: string; input: unknown },
+  reason: string
+): void {
+  try {
+    const actor = toolActorOf(runtime, turn);
+    if (!actor) return;
+    recordRuntimeToolCall(
+      {
+        runtime,
+        sessionId: turn.sessionId,
+        toolCallId: call.toolCallId,
+        name: call.toolName,
+        input: inputText(call.input),
+        actor,
+      },
+      'refused',
+      reason
+    );
+  } catch (err) {
+    // The refusal stands whether or not it could be written down.
+    logger.warn('[audit] could not record a refused tool call', { err, runtime });
+  }
 }
 
 /**

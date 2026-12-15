@@ -341,10 +341,10 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // What agents promised (spec `heartbeats` §12): an agent records its
       // own, and anyone reads every agent's list.
       todoPromiseDeps: todoPromises.capabilityDeps,
-      // To-dos (DOR-3088), behind their flag until v1 is complete.
-      ...(env.DORKOS_TODOS_ENABLED ? { todoDeps: todoPromises.todoCapabilityDeps } : {}),
+      // To-dos (DOR-3088): the agents' to-do tools.
+      todoDeps: todoPromises.todoCapabilityDeps,
       // The app's to-do and promise doors, reads and a person's writes (DOR-4978).
-      ...todoPromises.httpCapabilityDeps(env.DORKOS_TODOS_ENABLED),
+      ...todoPromises.httpCapabilityDeps,
       workQueueDeps: workQueue.capabilityDeps,
       // A person's queue doors, served on the REST paths (DOR-4978).
       workQueuePersonDeps: workQueue.personDeps,

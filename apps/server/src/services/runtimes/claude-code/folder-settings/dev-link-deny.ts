@@ -12,29 +12,54 @@
  * Two layers, as for the own mini apps folder: deny rules added at launch, which hold at every
  * permission level, and a `PreToolUse` hook (`tool-gate/dev-link-hook.ts`) that re-reads the
  * turn and the links at each call, so a mark that lands after launch, or a link made after
- * launch, is covered too, and the agent is told why. Bash is not covered, as for every file
- * rule.
+ * launch, is covered too, and the agent is told why. The shell is the guard's: a held turn's
+ * shell write there that the guard can read from the command is refused too
+ * ({@link heldShellFolders}, DOR-5023). The guard reads command text, so a program that writes a
+ * path the command never names is past it (`shell-path-guard.ts` names those limits).
  *
  * Each link is named by its working folder and its slot (the link in the package's normal
  * place), each as written and through its real path, so a write through either reaches the
  * rule. A registry DorkOS cannot read names no folder: then no slot counts as dev-linked and
  * nothing in one runs (`dev-links/registry.ts`).
  *
+ * The shell guard names these folders from the registry at each call; the file-tool deny rules
+ * name them at launch (a scope Security agreed for DOR-5023).
+ *
  * @module services/runtimes/claude-code/folder-settings/dev-link-deny
  */
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
+import { expandTilde } from '../../../../lib/boundary.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger } from '../../../../lib/logger.js';
 import { readDevLinks } from '../../../marketplace/dev-links/registry.js';
-import { turnReadOutsideWords } from '../../../core/turn-power/outsider-turn.js';
-import { heldToACeiling } from '../turn-permission.js';
+import { outsideWordsHold } from '../../../core/turn-power/outsider-turn.js';
+import {
+  ceilingCarriesOutsider,
+  ceilingHoldsForOutsider,
+} from '@dorkos/shared/permission-semantics';
+import type { heldToACeiling } from '../turn-permission.js';
 import { addLaunchDenyRules, writeDenyRules } from '../messaging/directory-grants.js';
-import { applyLaunchExtensionsDeny } from './agent-extensions-deny.js';
+import {
+  applyLaunchExtensionsDeny,
+  extensionFolderNames,
+  ownExtensionsDeniable,
+  storedAgentHomesOf,
+} from './agent-extensions-deny.js';
 
 /** The session's ceilings, as `heldToACeiling` reads them. */
 type CeilingedSession = Parameters<typeof heldToACeiling>[0];
+
+/**
+ * A file tool's path with a leading `~`, `$HOME` or `${HOME}` opened to the person's home, the
+ * way the held-folder hooks read it before matching (DOR-5023).
+ *
+ * @param target - The path a file tool was aimed at.
+ */
+export function openHomePath(target: string): string {
+  return expandTilde(target.replace(/^\$(?:HOME|\{HOME\})(?=\/|$)/, '~'));
+}
 
 /** The real path of `target`, or `undefined` when it does not exist. */
 async function realpathOrUndefined(target: string): Promise<string | undefined> {
@@ -66,20 +91,64 @@ export async function devLinkFolderNames(dorkHome: string): Promise<string[]> {
 }
 
 /**
- * Whether this turn may not write a dev-linked folder: it runs under a ceiling, or read words
- * from someone other than the owner (its outsider mark, which is every mark that holds, or the
- * outside-words note).
+ * What holds a turn out of these folders, as its audit line names it: its outsider mark, the
+ * outside-words note, a stranger's hold, background work an earlier limited turn left running,
+ * or any other ceiling (the agent's own level and another agent's look the same here).
+ */
+export type FolderHold = 'mark' | 'note' | 'stranger' | 'background' | 'limit';
+
+/** The held-only folders as the shell guard takes them: every spelling, by what each one is. */
+export interface HeldFolders {
+  /** What holds the turn, for the refusal's audit line. */
+  heldBy: FolderHold;
+  /** Every spelling of every dev-linked folder ({@link devLinkFolderNames}). */
+  devLinks: readonly string[];
+  /** Every spelling of the turn's own agent's mini apps folder. */
+  ownMiniApps: readonly string[];
+  /** Every spelling of every other agent's mini apps folder. */
+  otherMiniApps: readonly string[];
+}
+
+/**
+ * Whether this turn may not write a dev-linked folder or a mini apps folder: it runs under a
+ * ceiling, or read words from someone other than the owner (its outsider mark, which is every
+ * mark that holds, or the outside-words note). The one test every held-folder rule reads, file
+ * tools and shell alike (DOR-5023): the mini apps rules once read the mark alone and missed the
+ * note.
  *
  * @param session - The session's ceilings.
  * @param sessionId - The calling session.
  * @param agentHome - The turn's agent's home, when it runs as one.
  */
-export function devLinksHeld(
+export function turnHoldsFolders(
   session: CeilingedSession,
   sessionId: string,
   agentHome: string | undefined
 ): boolean {
-  return heldToACeiling(session) || turnReadOutsideWords(sessionId, agentHome);
+  return folderHold(session, sessionId, agentHome) !== undefined;
+}
+
+/**
+ * What holds this turn out of these folders ({@link turnHoldsFolders}), or `undefined` when nothing
+ * does: this turn's ceiling first, then background work's, then the outsider mark, then the
+ * outside-words note.
+ *
+ * @param session - The session's ceilings.
+ * @param sessionId - The calling session.
+ * @param agentHome - The turn's agent's home, when it runs as one.
+ */
+export function folderHold(
+  session: CeilingedSession,
+  sessionId: string,
+  agentHome: string | undefined
+): FolderHold | undefined {
+  const ceiling = session.turnPermissionCeiling;
+  if (ceiling !== undefined) {
+    if (ceilingHoldsForOutsider(ceiling)) return 'stranger';
+    return ceilingCarriesOutsider(ceiling) ? 'mark' : 'limit';
+  }
+  if (session.backgroundPermissionCeiling !== undefined) return 'background';
+  return outsideWordsHold(sessionId, agentHome);
 }
 
 /**
@@ -104,6 +173,7 @@ export function devLinkReadOnlyMessage(folder?: string): string {
  *
  * @param sdkOptions - The launch options, mutated in place.
  * @param turn - The session's ceilings, its id, the turn's agent home and DorkOS's data directory.
+ * @internal Exported for testing.
  */
 export async function applyLaunchDevLinkDeny(
   sdkOptions: Options,
@@ -114,7 +184,7 @@ export async function applyLaunchDevLinkDeny(
     dorkHome: string;
   }
 ): Promise<void> {
-  if (!devLinksHeld(turn.session, turn.sessionId, turn.agentHome)) return;
+  if (!turnHoldsFolders(turn.session, turn.sessionId, turn.agentHome)) return;
   const rules = new Set<string>();
   for (const folder of await devLinkFolderNames(turn.dorkHome)) {
     const denied = writeDenyRules(folder, 'folder');
@@ -145,4 +215,51 @@ export async function applyLaunchHeldFolderDeny(
 ): Promise<void> {
   applyLaunchExtensionsDeny(sdkOptions, turn);
   await applyLaunchDevLinkDeny(sdkOptions, { ...turn, dorkHome: resolveDorkHome() });
+}
+
+/**
+ * The folders a held turn's shell may not write (DOR-5023), or `undefined` for a turn that is not
+ * held. Read at each shell call, so a mark that lands mid-turn, a link made since launch and an
+ * agent registered since launch are all covered. A home whose mini apps folder is DorkOS's global
+ * one is left out, as the file-tool rules leave it out (`ownExtensionsDeniable`).
+ *
+ * @param turn - The session's ceilings, its current id, the turn's agent home, the agent registry
+ *   and DorkOS's data directory.
+ */
+export async function heldShellFolders(turn: {
+  session: CeilingedSession;
+  sessionId: string;
+  agentHome: string | undefined;
+  registry: Parameters<typeof storedAgentHomesOf>[0];
+  dorkHome: string;
+  /** What held an earlier call in this launch, which holds this one too. */
+  held?: FolderHold;
+}): Promise<HeldFolders | undefined> {
+  const heldBy = folderHold(turn.session, turn.sessionId, turn.agentHome) ?? turn.held;
+  if (!heldBy) return undefined;
+  return { heldBy, ...(await heldFolderNames(turn)) };
+}
+
+/**
+ * The folders a held turn may not write, whether or not this turn is held: what
+ * {@link heldShellFolders} returns without the hold. A home whose mini apps folder is DorkOS's
+ * global one is left out (`ownExtensionsDeniable`).
+ *
+ * @param turn - The turn's agent home, the agent registry and DorkOS's data directory.
+ */
+export async function heldFolderNames(turn: {
+  agentHome: string | undefined;
+  registry: Parameters<typeof storedAgentHomesOf>[0];
+  dorkHome: string;
+}): Promise<Omit<HeldFolders, 'heldBy'>> {
+  const deniable = (home: string) => ownExtensionsDeniable(home, turn.dorkHome);
+  const own = turn.agentHome && deniable(turn.agentHome) ? turn.agentHome : undefined;
+  const others = storedAgentHomesOf(turn.registry).filter(
+    (home) => deniable(home) && (!own || path.resolve(home) !== path.resolve(own))
+  );
+  return {
+    devLinks: await devLinkFolderNames(turn.dorkHome),
+    ownMiniApps: own ? extensionFolderNames(own) : [],
+    otherMiniApps: [...new Set(others.flatMap(extensionFolderNames))],
+  };
 }

@@ -23,6 +23,7 @@ const PINNED_IMAGE = /^docker:\/\/[^@\s]+@sha256:[0-9a-f]{64}$/;
  * Whether an action reference is pinned to something that cannot move.
  *
  * @param uses - The step's `uses:` as written.
+ * @internal Exported for testing.
  */
 export function isPinned(uses: string): boolean {
   return PINNED.test(uses) || PINNED_IMAGE.test(uses);

@@ -55,6 +55,12 @@
  * (`place-grace.ts`, {@link isCoveredApartFromPlaces}). Anything else new
  * stops the whole app, as before.
  *
+ * Waking chats (`allow.wakes`) and the tools that may register watches
+ * (`registersWatches`, spec `one-wake-and-watchers` §7.3) sit beside those,
+ * whatever the runtime: an approved set that lacks either does not cover it,
+ * an `in-process` one and a missing entry included, so a copy that adds
+ * either waits for a person.
+ *
  * `limits.memoryMb` is not part of the set: it bounds the extension rather
  * than granting it anything.
  *
@@ -71,7 +77,7 @@ import {
 } from '@dorkos/extension-api';
 
 /** What a target shares with a caller: `reads`, `changes`, `both`, or nothing. */
-export type CalledAppAccess = 'reads' | 'changes' | 'both';
+type CalledAppAccess = 'reads' | 'changes' | 'both';
 
 /** How a caller's targets are looked up: what one target shares with it now, or `null`. */
 export type CalledAppAccessLookup = (callerId: string, targetId: string) => CalledAppAccess | null;
@@ -113,6 +119,10 @@ export interface PermissionSetAdditions {
   apps?: string[];
   /** Places it now declares that its approval did not cover. Absent when none are new. */
   slots?: string[];
+  /** Whether waking chats (`allow.wakes`) is newly asked for. Absent when not. */
+  wakes?: boolean;
+  /** Tools newly marked `registersWatches`. Absent when none are new. */
+  watchTools?: string[];
 }
 
 /**
@@ -125,7 +135,7 @@ export interface PermissionSetAdditions {
  * (read by `whyLine` there), which named only `right-panel` ("<name> tab")
  * and `settings.tabs` ("<name> settings page") and nothing else.
  */
-export const LEGACY_APPROVED_SLOTS: readonly string[] = ['right-panel', 'settings.tabs'];
+const LEGACY_APPROVED_SLOTS: readonly string[] = ['right-panel', 'settings.tabs'];
 
 /** Words that turn a sentence around, so it is never read as a yes to a page. */
 const NEGATING_WORDS = /\b(?:no|not|never|none|nor|without|neither|cannot)\b|n['’]t\b/i;
@@ -142,6 +152,7 @@ const ADDS_A_PAGE = /^(?:this|it) adds a page(?:$| and\b| that\b|,)/i;
  * as no.
  *
  * @param text - Card text stored with the approval, never the manifest now.
+ * @internal Exported for testing.
  */
 export function cardTextAddsAPage(text: string | undefined): boolean {
   if (!text || NEGATING_WORDS.test(text)) return false;
@@ -204,6 +215,7 @@ export function declaredSet(manifest: ExtensionManifest): ApprovedPermissionSet 
     // Always recorded, even empty: a set without it is an approval from
     // before places were, which covers only the two its card named.
     slots,
+    ...wakeGrantsOf(manifest),
   };
   if (caps?.runtime !== 'subprocess') {
     return { runtime: 'in-process', net: [], run: [], agents: false, ...withApps };
@@ -263,11 +275,13 @@ export function addedSince(
   // An approval that records its places never reads text (DOR-4282).
   const approvedSlots = approved?.slots ?? legacyApprovedSlots(storedCardText);
   const newSlots = (declared.slots ?? []).filter((key) => !approvedSlots.includes(key));
+  const wakes = newWakeGrants(declared, approved);
   const apps = {
     ...(newApps.length > 0 ? { apps: newApps } : {}),
     ...(newSlots.length > 0 ? { slots: newSlots } : {}),
+    ...wakes,
   };
-  const anyNew = newApps.length > 0 || newSlots.length > 0;
+  const anyNew = newApps.length > 0 || newSlots.length > 0 || Object.keys(wakes).length > 0;
   if (!approved || approved.runtime === 'in-process') {
     return anyNew ? { net: [], run: [], agents: false, runtime: false, ...apps } : null;
   }
@@ -289,6 +303,7 @@ export function addedSince(
  * otherwise.
  *
  * @param added - What {@link addedSince} found.
+ * @internal Exported for testing.
  */
 export function addsOnlyPlaces(added: PermissionSetAdditions): boolean {
   const { slots, ...rest } = added;
@@ -342,7 +357,49 @@ export function isSamePermissionSet(
     // A stored set with no `slots` is recorded again, so it gains them.
     (a.slots !== undefined) === (b.slots !== undefined) &&
     sameList(a.slots ?? [], b.slots ?? []) &&
+    (a.wakes ?? false) === (b.wakes ?? false) &&
+    sameList(a.watchTools ?? [], b.watchTools ?? []) &&
     JSON.stringify(Object.entries(a.appAccess ?? {}).sort()) ===
       JSON.stringify(Object.entries(b.appAccess ?? {}).sort())
   );
+}
+
+/**
+ * The wake grants a manifest declares (spec `one-wake-and-watchers` §7.3):
+ * `wakes` only when `allow.wakes` is true, and `watchTools` (the sorted names
+ * of tools marked `registersWatches`) only when there is one, so a set that
+ * declares neither is the set it was before.
+ *
+ * @param manifest - The parsed `extension.json`.
+ */
+export function wakeGrantsOf(
+  manifest: ExtensionManifest
+): Pick<ApprovedPermissionSet, 'wakes' | 'watchTools'> {
+  const caps = manifest.serverCapabilities;
+  const wakes = caps?.runtime === 'subprocess' && caps.allow?.wakes === true;
+  const watchTools = (manifest.tools ?? [])
+    .filter((tool) => tool.registersWatches === true)
+    .map((tool) => tool.name)
+    .sort();
+  return {
+    ...(wakes ? { wakes: true } : {}),
+    ...(watchTools.length > 0 ? { watchTools } : {}),
+  };
+}
+
+/**
+ * The wake grants `declared` asks for that `approved` lacks. Nothing else
+ * covers them: not an `in-process` set, and not a missing one.
+ */
+function newWakeGrants(
+  declared: ApprovedPermissionSet,
+  approved: ApprovedPermissionSet | undefined
+): Pick<PermissionSetAdditions, 'wakes' | 'watchTools'> {
+  const newTools = (declared.watchTools ?? []).filter(
+    (name) => !(approved?.watchTools ?? []).includes(name)
+  );
+  return {
+    ...(declared.wakes === true && approved?.wakes !== true ? { wakes: true } : {}),
+    ...(newTools.length > 0 ? { watchTools: newTools } : {}),
+  };
 }

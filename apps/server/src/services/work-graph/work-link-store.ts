@@ -47,12 +47,7 @@ import { monotonicFactory } from 'ulidx';
 import type { TurnMarks } from '../core/turn-power/turn-marks.js';
 import { decodeWorkLinkRef, encodeWorkLinkRef } from './work-link-ref.js';
 
-export {
-  WORK_LINK_RELATIONS,
-  WORK_LINK_SPAN_RELATIONS,
-  type WorkLinkRelation,
-  type WorkLinkSpanRelation,
-} from '@dorkos/db';
+export { WORK_LINK_RELATIONS, type WorkLinkRelation } from '@dorkos/db';
 
 /**
  * What may write a `claims` or `released` row (DOR-4972), a closed list: the
@@ -63,7 +58,7 @@ export {
  * deleted (DOR-5463). A program's claim and release are written by the claim
  * and release tools too. The span query maps it to how a span ended.
  */
-export const CLAIM_LINK_SOURCES = [
+const CLAIM_LINK_SOURCES = [
   'claim-tool',
   'session-start',
   'release-tool',
@@ -109,7 +104,11 @@ const RELATION_KINDS: Partial<
   released: { from: ['chat', 'program'], to: ['ticket', 'pr'] },
 };
 
-/** Whether a relation records a span of time, unique by its time as well. */
+/**
+ * Whether a relation records a span of time, unique by its time as well.
+ *
+ * @internal Exported for testing.
+ */
 export function isSpanRelation(relation: WorkLinkRelation): relation is WorkLinkSpanRelation {
   return (WORK_LINK_SPAN_RELATIONS as readonly string[]).includes(relation);
 }
@@ -163,7 +162,7 @@ export interface WorkLink {
 }
 
 /** Why an edge was not recorded. Stable codes, for tests and logs. */
-export type WorkLinkRefusal =
+type WorkLinkRefusal =
   | 'bad-from'
   | 'bad-to'
   | 'bad-relation'
@@ -175,7 +174,7 @@ export type WorkLinkRefusal =
   | 'already-rekeyed';
 
 /** What {@link WorkLinkStore.record} came to. */
-export type WorkLinkRecordResult =
+type WorkLinkRecordResult =
   | {
       ok: true;
       /** The stored edge: the new one, or the earlier one an exact repeat matched. */
@@ -186,7 +185,7 @@ export type WorkLinkRecordResult =
   | { ok: false; reason: WorkLinkRefusal };
 
 /** What the store needs. */
-export interface WorkLinkStoreDeps {
+interface WorkLinkStoreDeps {
   /** The DorkOS database. */
   db: Db;
   /** The clock, in epoch milliseconds. Tests pin it. */

@@ -195,7 +195,11 @@ export async function relayChatReach(
   return { identity, agentAddress, holds };
 }
 
-/** Why a verified agent's message is refused when no store can say whose the chat is. */
+/**
+ * Why a verified agent's message is refused when no store can say whose the chat is.
+ *
+ * @internal Exported for testing.
+ */
 export const CHAT_UNCHECKED_MESSAGE =
   "DorkOS can't check whose chat that is right now. Try again in a moment.";
 

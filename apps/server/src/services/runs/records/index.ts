@@ -1,0 +1,364 @@
+/**
+ * The space side's record writers (spec `computer-side-starts-alone` §5.5,
+ * step C13): one writer per record kind, in a closed map, so a kind without a
+ * writer does not compile and the boot check (R4) can ask whether every kind a
+ * producer reports is taken.
+ *
+ * Every field of a record is a claim (security K3), and where it came from is
+ * not one of them: `from` is built by server code only ({@link RecordFrom}).
+ * A record is written only when, in this order:
+ *
+ * - it came from a source built here, and it parses;
+ * - when it names a run: the run is this computer's, live (or `starting`, for
+ *   the one notice a launch raises), and its actor is the run row's agent or
+ *   runtime (and the run is the named chat's, if it names one);
+ * - when it names a chat and no run: the chat is placed on this computer, and
+ *   its actor is that chat's agent, or, for an account notice, its runtime
+ *   when the chat's own session record names no agent, or cannot say and the
+ *   record is this Mac's own (`agentless.ts`);
+ * - when it names neither: its actor is a runtime, never an agent, so it is
+ *   attributed to the computer;
+ * - when it carries a chat to a new id: the new id is unknown or this
+ *   computer's; and a payload that names an agent names the actor.
+ *
+ * An unknown run or chat, or a lookup that fails, refuses: nothing falls back
+ * to a chat's live run, a folder's agent or a default. Recording never fails
+ * a turn: a refusal or a writer that throws is logged, never raised. The one
+ * exception is a required re-key, whose refusal must roll the re-key back.
+ *
+ * @module services/runs/records
+ */
+import {
+  ComputerRecordSchema,
+  type ComputerRecord,
+  type ComputerRecordKind,
+  type ComputerRecordOf,
+} from '@dorkos/shared/computer-records';
+import { logger } from '../../../lib/logger.js';
+import type { RunBackgroundWork } from '../run-background-work.js';
+import type { RunStore } from '../run-store.js';
+import type { TurnRun } from '../run-types.js';
+import {
+  writeActivity,
+  writeConfigWrite,
+  writeFullAction,
+  writeMcpEvidence,
+  writeToolUse,
+} from './audit.js';
+import {
+  writeBeatNoted,
+  writeChatRekeyed,
+  writeMark,
+  writeNotice,
+  writeSeatFailed,
+} from './chat.js';
+import { writeProjectConfigSeen, writeRelayEvent } from './reports.js';
+import { isOwnedBy, isOwnedByHost } from '../wire-receipts/remote-owner.js';
+import { agentlessRefusal } from './agentless.js';
+import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
+import {
+  recordPorts,
+  RecordWriterNotReadyError,
+  type RecordContext,
+  type RecordPorts,
+} from './ports.js';
+export type { ToolCallPhase } from './ports.js';
+
+// `mintLocalRecordFrom` is not re-exported: only the in-process sink mints it.
+export type {
+  /** @public Staged for W14 (DOR-5292, specs/space-computer-contract); see `from.ts`. */
+  RecordFrom,
+} from './from.js';
+export {
+  /** @internal Exported for testing. */
+  resetRecordPorts,
+  RecordWriterNotReadyError,
+  setRecordPorts,
+  type RecordAgent,
+  type RecordPorts,
+} from './ports.js';
+
+/** Writes each record a computer reports. */
+export interface RecordWriters {
+  /**
+   * Write one record, when it holds.
+   *
+   * @param record - What the computer reported.
+   * @param from - The computer it came from, as server code built it.
+   * @returns Whether it was written.
+   * @throws When `from` was not built here, a writer's port is not registered
+   *   ({@link RecordWriterNotReadyError}), or a required re-key is refused.
+   */
+  write(record: ComputerRecord, from: RecordFrom): boolean;
+  /**
+   * Whether a kind has a writer.
+   *
+   * @param kind - A record kind.
+   */
+  takes(kind: ComputerRecordKind): boolean;
+}
+
+/** What the writers need. */
+export interface RecordWriterDeps {
+  /** The background work register, which parses and checks its own kind. */
+  work: RunBackgroundWork;
+  /** The run record, for the run or chat a record names. */
+  store: RunStore;
+}
+
+type Writer<K extends ComputerRecordKind> = (
+  record: ComputerRecordOf<K>,
+  ports: RecordPorts,
+  ctx: RecordContext
+) => boolean;
+
+/** Every kind but background work, which its register parses and checks itself. */
+type CheckedKind = Exclude<ComputerRecordKind, 'background_work_registered'>;
+
+/** The closed map: a new kind without a writer is a type error here. */
+const WRITERS: { [K in CheckedKind]: Writer<K> } = {
+  tool_use: writeToolUse,
+  activity: writeActivity,
+  full_action: writeFullAction,
+  config_write: writeConfigWrite,
+  mcp_sign_in_evidence: writeMcpEvidence,
+  notice: writeNotice,
+  mark_raised: writeMark,
+  seat_failed: writeSeatFailed,
+  beat_noted: writeBeatNoted,
+  chat_rekeyed: writeChatRekeyed,
+  relay_event: writeRelayEvent,
+  project_config_seen: writeProjectConfigSeen,
+};
+
+/**
+ * Kinds only this Mac's own sink may report: a seat failure names a folder on
+ * the computer that saw it (S-E), and a config write keeps values for this
+ * install's settings (S5). Their producers run on another computer only from
+ * step W20, which brings what the space can read as that computer's; until
+ * then each is refused, and the seat and config writers refuse it too.
+ */
+const LOCAL_ONLY: ReadonlySet<CheckedKind> = new Set(['seat_failed', 'config_write']);
+
+/**
+ * Why another computer's record may not be written, or `undefined` when its
+ * kind may be (step W14). A tool use names its run and its chat and is a
+ * runtime's tool call: an audit row takes its actor from the ambient audit
+ * scope, which for another computer's would be whoever's request is open
+ * here (M2), so it stays this Mac's own. Background work waits for the step
+ * that keeps another computer's (W16).
+ */
+function remoteRefusal(record: ComputerRecordOf<CheckedKind>): string | undefined {
+  if (LOCAL_ONLY.has(record.kind)) return 'a record only this Mac may report';
+  // A project config line is about a run of that computer's, checked like any run's (W14).
+  if (record.kind === 'project_config_seen' && record.runId === undefined) {
+    return 'a project config line with no run';
+  }
+  if (record.kind !== 'tool_use') return undefined;
+  if (record.runId === undefined || record.chatId === undefined) return 'a tool use with no run';
+  return record.entry.via === 'tool_call' ? undefined : 'an audit row only this Mac may report';
+}
+
+/** A carry's two ids, when the record is a re-key or a carried level. */
+function carryOf(record: ComputerRecordOf<CheckedKind>): { from: string; to: string } | undefined {
+  if (record.kind === 'chat_rekeyed') return { from: record.fromChatId, to: record.toChatId };
+  if (record.kind === 'mark_raised' && record.raised.mark === 'alias_level') {
+    return { from: record.raised.fromChatId, to: record.raised.toChatId };
+  }
+  return undefined;
+}
+
+/**
+ * Whether a record may be reported on a run that is still `starting`: a notice about the agent's
+ * own folder rules, which the launch raises before the turn starts, or another computer's project
+ * config line, raised at thread start. The run must still be the reporting boot's own, and its
+ * actor is still checked against the run row's own agent, or its runtime when the row has none.
+ */
+function reportsAtLaunch(record: ComputerRecordOf<CheckedKind>): boolean {
+  // Codex's project config line fires at thread start, often while its run is still
+  // `starting` (W14-6, Security's OK). The run must still be the reporting boot's own.
+  if (record.kind === 'project_config_seen') return true;
+  return (
+    record.kind === 'notice' && record.notice.notificationKind === 'agent.folder_rules_too_long'
+  );
+}
+
+/** Why the payload names something the actor is not, or `undefined` when it does not. */
+function payloadRefusal(record: ComputerRecordOf<CheckedKind>): string | undefined {
+  if (
+    record.kind !== 'notice' ||
+    record.notice.notificationKind !== 'agent.folder_rules_too_long'
+  ) {
+    return undefined;
+  }
+  const { actor } = record;
+  return actor.kind === 'agent' && actor.agentId === record.notice.agentId
+    ? undefined
+    : 'a notice about an agent that is not the actor';
+}
+
+/**
+ * Open the record writers.
+ *
+ * @param deps - The background work register and the run record.
+ */
+export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
+  const { store } = deps;
+
+  /** Whether the actor is the run's agent, or its runtime when the run records no agent. */
+  function actsFor(record: ComputerRecord, run: TurnRun): boolean {
+    const actor = record.actor;
+    if (actor.kind === 'agent') return actor.agentId === run.agentId;
+    return run.agentId === null && actor.runtime === run.runtime;
+  }
+
+  /**
+   * The runs of a chat placed on the record's computer. This Mac's own sink
+   * places every chat the run record knows here. Another computer's chat is
+   * placed there only while its newest run is owned by one of that computer's
+   * boots (`wire-receipts/remote-owner.ts`), and only that computer's runs
+   * count; W15 adds the chat's binding behind the same read.
+   */
+  function placedRunsOf(chatId: string, from: RecordFrom): TurnRun[] {
+    const runs = store.listForChat(chatId);
+    if (from.kind === 'local') return runs;
+    const owned = (run: TurnRun | undefined) => isOwnedByHost(run?.ownerEpoch ?? null, from.hostId);
+    return owned(runs.at(-1)) ? runs.filter(owned) : [];
+  }
+
+  /** Whether the run is the record's computer's: this boot's, or the reporting boot's. */
+  function ownsRun(run: TurnRun, from: RecordFrom): boolean {
+    if (from.kind === 'local') return run.ownerEpoch === store.epoch;
+    return isOwnedBy(run.ownerEpoch, from.hostId, from.bootId);
+  }
+
+  /** Why a chat may not take this record's actor, or `undefined` when it may. */
+  function chatRefusal(
+    record: ComputerRecord,
+    chatId: string,
+    from: RecordFrom
+  ): string | undefined {
+    const local = from.kind === 'local';
+    const own = placedRunsOf(chatId, from);
+    if (own.length === 0) return 'a chat not placed on this computer';
+    if (record.actor.kind !== 'agent') {
+      // Its runtime, only in an account notice for a chat with no agent (`agentless.ts`): no run
+      // of it names one, and every run that started ran on the actor's runtime.
+      const why = agentlessRefusal(record, recordPorts().chatAgent?.(chatId), local);
+      if (why !== undefined) return why;
+      const runtimes = new Set(own.map((run) => run.runtime).filter((r) => r !== null));
+      return own.every((run) => run.agentId === null) &&
+        runtimes.size === 1 &&
+        runtimes.has(record.actor.runtime)
+        ? undefined
+        : 'no agent is known for the chat';
+    }
+    const agents = new Set(own.map((run) => run.agentId).filter((id) => id !== null));
+    return agents.size === 1 && agents.has(record.actor.agentId)
+      ? undefined
+      : 'an actor that is not the chat’s agent';
+  }
+
+  /** Why a parsed record may not be written, or the run it was checked against. */
+  function check(record: ComputerRecordOf<CheckedKind>, from: RecordFrom): string | RecordContext {
+    const carry = carryOf(record);
+    if (carry && record.chatId !== undefined && record.chatId !== carry.from) {
+      return 'a carry from another chat';
+    }
+    // A re-key is the runtime's own rename, never an agent's act, whatever else it carries
+    // (S-1). Its ids, their placement and whether it is required are decided by its writer
+    // from the space's data (M3, `chat-rekey.ts`).
+    if (record.kind === 'chat_rekeyed') {
+      if (record.actor.kind !== 'runtime') return 'a re-key that names an agent';
+      if (record.runId === undefined) return {};
+    }
+    const chatId = carry?.from ?? record.chatId;
+    let run: TurnRun | undefined;
+    if (record.runId !== undefined) {
+      run = store.get(record.runId);
+      // A live run another process or another computer holds is not this source's to report on.
+      if (!run || !ownsRun(run, from)) return 'no such run on this computer';
+      const live = run.status === 'started' || run.status === 'running';
+      if (!live && !(run.status === 'starting' && reportsAtLaunch(record))) {
+        return 'a run that is not live';
+      }
+      if (!actsFor(record, run)) return 'an actor that is not the run’s';
+      const runId = run.id;
+      if (chatId !== undefined && !store.listForChat(chatId).some((r) => r.id === runId)) {
+        return 'a run of another chat';
+      }
+    } else if (chatId !== undefined) {
+      const why = chatRefusal(record, chatId, from);
+      if (why !== undefined) return why;
+    } else if (record.actor.kind === 'agent') {
+      return 'an agent named with no run or chat';
+    }
+    // A carried level's new id is unknown to the space or placed here: the `carryLevel` port
+    // decides that from the space's own data for another computer's carry (M3).
+    return payloadRefusal(record) ?? (run ? { run } : {});
+  }
+
+  function write(raw: ComputerRecord, from: RecordFrom): boolean {
+    if (!isMintedRecordFrom(from))
+      throw new Error('A record’s source must be built by the server.');
+    if (raw?.kind === 'background_work_registered') {
+      if (from.kind === 'local') return deps.work.register(raw);
+      logger.warn('[runs] a record was refused', {
+        kind: raw.kind,
+        why: 'background work another computer keeps',
+      });
+      return false;
+    }
+    const kind = typeof raw?.kind === 'string' ? raw.kind.slice(0, 64) : undefined;
+    // Read before the parse, so a required re-key that does not parse is refused loudly too.
+    const required = raw?.kind === 'chat_rekeyed' && raw.required === true;
+    const parsed = ComputerRecordSchema.safeParse(raw);
+    if (!parsed.success) {
+      logger.warn('[runs] a record was refused', { kind, why: 'a record that does not parse' });
+      if (required) throw new Error('A required re-key was refused: a record that does not parse.');
+      return false;
+    }
+    const record = parsed.data as ComputerRecordOf<CheckedKind>;
+    // This Mac's own sink, by identity (S11): what lets a local-only branch apply.
+    const local = isLocalRecordFrom(from);
+    let checked: string | RecordContext;
+    try {
+      checked = (!local && remoteRefusal(record)) || check(record, from);
+    } catch {
+      checked = 'a lookup that failed';
+    }
+    if (typeof checked === 'string') {
+      const why = checked;
+      logger.warn('[runs] a record was refused', { kind, runId: record.runId, why });
+      if (required) throw new Error(`A required re-key was refused: ${why}.`);
+      return false;
+    }
+    const writer = WRITERS[record.kind] as Writer<CheckedKind>;
+    const reportedBy =
+      from.kind === 'computer' ? { via: 'computer' as const, hostId: from.hostId } : undefined;
+    try {
+      const written = writer(record, recordPorts(), {
+        ...checked,
+        local,
+        ...(reportedBy ? { reportedBy } : {}),
+      });
+      if (!written) {
+        logger.warn('[runs] a record was refused', { kind, why: 'its agent or chat is not known' });
+      }
+      return written;
+    } catch (error) {
+      // A missing port fails loudly, to the producer's wrapper; so does a required re-key.
+      if (required || error instanceof RecordWriterNotReadyError) throw error;
+      logger.warn('[runs] a record could not be written', {
+        kind,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return false;
+    }
+  }
+
+  return {
+    write,
+    takes: (kind) => kind === 'background_work_registered' || Object.hasOwn(WRITERS, kind),
+  };
+}

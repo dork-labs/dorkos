@@ -57,6 +57,7 @@ export interface ToolShapes {
  *
  * @param outcome - What the port answered.
  * @param structured - Whether the tool lists its output.
+ * @internal Exported for testing.
  */
 export function mcpResultOf(outcome: ToolsPortOutcome, structured: boolean): CallToolResult {
   if (!outcome.ok) {

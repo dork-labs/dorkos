@@ -35,7 +35,7 @@ import type { StreamEvent, TerminalReason } from '@dorkos/shared/types';
 import { alwaysAllowFieldsOf } from './asks/always-allow-fields.js';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
 import type { RawSessionEvent, SessionStateProjector } from './session-state-projector.js';
-import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '../core/capabilities/capability-approval-hold.js';
+import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '@dorkos/shared/constants';
 import { sweepStrandedChildren } from './turn-stream/stranded-children.js';
 import { resolutionForCancelledReason, retireStrandedAsks } from './turn-stream/withdrawn-asks.js';
 import { NOTICE_EVENT_TYPES, toNoticeEvent } from './turn-stream/notice-events.js';

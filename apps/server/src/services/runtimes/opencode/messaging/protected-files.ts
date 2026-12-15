@@ -31,13 +31,30 @@ export function protectedFileVerdict(
     return searchTouchesProtectedPath(root, roots, nativeReadDenied) ? 'deny' : 'allow';
   }
 
+  const paths = askedPaths(details);
+  if (paths === null || paths.length === 0) return 'deny';
+  const denied = paths.some(
+    (file) =>
+      isProtectedPath(file, write ? 'write' : 'read', roots) ||
+      (write && isProtectedPath(file, 'read', roots))
+  );
+  return denied ? 'deny' : read ? 'allow' : undefined;
+}
+
+/**
+ * The concrete paths a read or edit ask names, from the ask's parsed input; `null` when a file
+ * entry is malformed, so the caller refuses it. Edit may name worktree-relative paths.
+ *
+ * @param details - The ask's parsed input.
+ */
+export function askedPaths(details: Record<string, unknown>): string[] | null {
   const paths: string[] = [];
   for (const key of ['filepath', 'filePath', 'path']) {
     if (typeof details[key] === 'string') paths.push(details[key]);
   }
   if (Array.isArray(details.files)) {
     for (const file of details.files) {
-      if (!file || typeof file !== 'object') return 'deny';
+      if (!file || typeof file !== 'object') return null;
       for (const key of ['filePath', 'movePath']) {
         if (typeof file[key] === 'string') paths.push(file[key]);
       }
@@ -49,11 +66,5 @@ export function protectedFileVerdict(
       if (typeof item === 'string' && !/[?*]/.test(item)) paths.push(item);
     }
   }
-  if (paths.length === 0) return 'deny';
-  const denied = paths.some(
-    (file) =>
-      isProtectedPath(file, write ? 'write' : 'read', roots) ||
-      (write && isProtectedPath(file, 'read', roots))
-  );
-  return denied ? 'deny' : read ? 'allow' : undefined;
+  return paths;
 }

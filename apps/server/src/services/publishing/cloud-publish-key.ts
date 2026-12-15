@@ -9,10 +9,14 @@
  * kept stops working. Two asks at once share one call, since each call ends
  * the key before it. A `publish_not_enabled` answer is remembered for a while,
  * per process and per link, so a page call does not reach Cloud every time.
+ * A `plan_required` answer is never remembered: getting or renewing a plan
+ * lifts it, so the next call after that asks again and works (DOR-5691).
  *
- * Every way of not getting a key answers `undefined`, and the caller says
- * `no_account`: not linked, not enabled, Cloud unreachable or an answer that
- * does not read. The key itself never reaches a log; only a refusal's code does.
+ * `plan_required` answers `{ refused: 'plan_required' }`, and the caller says
+ * so. Every other way of not getting a key answers `undefined`, and the caller
+ * says `no_account`: not linked, not enabled, Cloud unreachable or an answer
+ * that does not read. The key itself never reaches a log; only a refusal's
+ * code does.
  *
  * @module services/publishing/cloud-publish-key
  */
@@ -27,16 +31,29 @@ import {
   type PublishingKeyStore,
 } from './publishing-key.js';
 
-/** How long a `publish_not_enabled` answer stands before Cloud is asked again. */
+/**
+ * How long a `publish_not_enabled` answer stands before Cloud is asked again.
+ *
+ * @internal Exported for testing.
+ */
 export const NOT_ENABLED_MEMO_MS = 10 * 60_000;
+
+/** Cloud gave no key because the account has no active plan now. */
+interface CloudPublishKeyRefusal {
+  readonly refused: 'plan_required';
+}
+
+/** What one ask for a key answers. */
+type CloudPublishKeyAnswer = CloudPublishingKey | CloudPublishKeyRefusal | undefined;
 
 /** Asks DorkOS Cloud for this install's Publish key, and keeps it. */
 export interface CloudPublishKeySource {
   /**
-   * A fresh key from Cloud, kept in the key store; `undefined` when Cloud gave
-   * none. Concurrent calls share one ask.
+   * A fresh key from Cloud, kept in the key store; a refusal when the account
+   * needs an active plan; `undefined` when Cloud gave none for any other
+   * reason. Concurrent calls share one ask.
    */
-  fetch(): Promise<CloudPublishingKey | undefined>;
+  fetch(): Promise<CloudPublishKeyAnswer>;
 }
 
 /** What the source is built from. */
@@ -58,10 +75,10 @@ export function createCloudPublishKeySource(
   options: CloudPublishKeySourceOptions
 ): CloudPublishKeySource {
   const now = options.now ?? Date.now;
-  let inFlight: Promise<CloudPublishingKey | undefined> | undefined;
+  let inFlight: Promise<CloudPublishKeyAnswer> | undefined;
   let notEnabled: { until: number; link: CloudV1Context } | undefined;
 
-  async function ask(): Promise<CloudPublishingKey | undefined> {
+  async function ask(): Promise<CloudPublishKeyAnswer> {
     const setCloud = options.keys.setCloud;
     if (!setCloud) return undefined;
     const link = options.captureContext();
@@ -77,6 +94,7 @@ export function createCloudPublishKeySource(
       );
     } catch (error) {
       const code = isCloudApiProblemError(error) ? error.problem.code : undefined;
+      if (code === 'plan_required') return { refused: 'plan_required' };
       if (code === 'publish_not_enabled') {
         notEnabled = { until: now() + NOT_ENABLED_MEMO_MS, link };
       } else {

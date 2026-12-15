@@ -155,7 +155,7 @@ function extensionId(message = 'Use an extension id in lowercase, like my-extens
 }
 
 /** `extensions.dismiss_approval`: "Not now" for this copy at this version. */
-export const dismissApprovalCapability = defineCapability({
+const dismissApprovalCapability = defineCapability({
   id: 'extensions.dismiss_approval',
   title: 'Not now: stop asking about an extension',
   description:
@@ -188,7 +188,7 @@ export const dismissApprovalCapability = defineCapability({
 });
 
 /** `extensions.remove`: delete an installed extension and everything it was allowed. */
-export const removeExtensionCapability = defineCapability({
+const removeExtensionCapability = defineCapability({
   id: 'extensions.remove',
   title: 'Remove an extension',
   description:
@@ -230,7 +230,7 @@ export const removeExtensionCapability = defineCapability({
 });
 
 /** `extensions.forget_approval`: forget the yes for an extension that is gone. */
-export const forgetApprovalCapability = defineCapability({
+const forgetApprovalCapability = defineCapability({
   id: 'extensions.forget_approval',
   title: 'Forget a removed extension’s approval',
   description:
@@ -275,7 +275,7 @@ function approvedToRun(manager: ExtensionManager, id: string): boolean {
 }
 
 /** `extensions.restart`: rebuild and start an extension that stopped too often. */
-export const restartExtensionCapability = defineCapability({
+const restartExtensionCapability = defineCapability({
   id: 'extensions.restart',
   title: 'Restart an extension',
   description:

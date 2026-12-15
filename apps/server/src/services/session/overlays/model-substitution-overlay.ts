@@ -29,7 +29,7 @@ import { getSessionEventStore, peekProjector } from '../session-state-projector.
 import type { RecordedModelSubstitution, RecordedOpenCodeNotice } from '../session-event-store.js';
 
 /** A recorded notice laid back at the start of the turn it opened. */
-export type RecordedTurnNotice = RecordedModelSubstitution | RecordedOpenCodeNotice;
+type RecordedTurnNotice = RecordedModelSubstitution | RecordedOpenCodeNotice;
 
 /** The `seq` of every notice the open turn is still carrying live. */
 function openTurnSeqs(sessionId: string): Set<number> {

@@ -53,7 +53,7 @@ import { createExtensionsRoutes } from '../extensions.js';
 import {
   onSessionStartRecorded,
   SessionStartedByStore,
-} from '../../services/session/origin/session-started-by-store.js';
+} from '../../services/conversations/chat-origin/session-started-by-store.js';
 import { StartWorkService, setStartWorkService } from '../../services/extensions/start-work.js';
 
 const target = swappableServer();

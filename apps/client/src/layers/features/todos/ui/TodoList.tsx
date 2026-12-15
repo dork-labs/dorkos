@@ -22,11 +22,12 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { SquareCheck } from 'lucide-react';
-import type { Todo } from '@dorkos/shared/todo-schemas';
+import { toast } from 'sonner';
+import type { Todo, TodoRunAgainStatus } from '@dorkos/shared/todo-schemas';
 import type { AgentPathEntry } from '@dorkos/shared/mesh-schemas';
 import { useMeshAgentPaths } from '@/layers/entities/mesh';
 import { roomDisplayTitle, useRooms } from '@/layers/entities/room';
-import { useTodos, useUpdateTodo } from '@/layers/entities/todo';
+import { useRunTodoAgain, useTodos, useUpdateTodo } from '@/layers/entities/todo';
 import { cn, getAgentDisplayName } from '@/layers/shared/lib';
 import { Button, EmptyState, QueryErrorState, Skeleton } from '@/layers/shared/ui';
 import { assignedByLabel } from '../lib/todo-labels';
@@ -43,6 +44,13 @@ export interface TodoListProps {
   /** Open the New to-do dialog, offered from the empty "Assigned to me" view. */
   onNewTodo: () => void;
 }
+
+/** What "Run again" says once the server answers (DOR-5703). */
+const RUN_AGAIN_TOAST: Record<TodoRunAgainStatus, string> = {
+  queued: 'It runs again when the agent has room.',
+  waiting: 'It’s already waiting to run.',
+  running: 'It’s already running.',
+};
 
 /** The roster and room names a row reads, by id. */
 function useNameLookups() {
@@ -68,7 +76,10 @@ function useNameLookups() {
 export function TodoList({ onNewTodo }: TodoListProps) {
   const { filters, query, set } = useTodoFilters();
   const list = useTodos(query);
+  // With no owner sign-in (an install with no login), the server refuses both (Security, #3460).
+  const answersAgentTodos = list.data?.answersAgentTodos !== false;
   const update = useUpdateTodo();
+  const runAgain = useRunTodoAgain();
   const lingering = useLingeringDone(JSON.stringify(query));
   const names = useNameLookups();
 
@@ -181,6 +192,14 @@ export function TodoList({ onNewTodo }: TodoListProps) {
       .finally(() => lingering.release(todo.id));
   }
 
+  // A failure is toasted by the mutation's own error label.
+  function runTodoAgain(todo: Todo) {
+    runAgain
+      .mutateAsync(todo.id)
+      .then(({ run }) => toast(RUN_AGAIN_TOAST[run]))
+      .catch(() => undefined);
+  }
+
   return (
     <div data-slot="todo-list" className="flex flex-col gap-3">
       <p role="status" className="sr-only">
@@ -234,6 +253,14 @@ export function TodoList({ onNewTodo }: TodoListProps) {
                 const roomTitle = names.roomTitleOf(todo.roomId);
                 const entry = lingering.held[todo.id];
                 const held = entry !== undefined;
+                // An agent's to-do is finished or run again only with the owner's sign-in.
+                const answerable = todo.assignee.kind !== 'agent' || answersAgentTodos;
+                const awaitsAnswer =
+                  todo.state === 'open' &&
+                  todo.assignee.kind === 'agent' &&
+                  todo.awaitingRunAnswer === true &&
+                  !held &&
+                  !reordering;
                 return (
                   <SortableTodoRow
                     key={todo.id}
@@ -251,12 +278,18 @@ export function TodoList({ onNewTodo }: TodoListProps) {
                     from={assignedByLabel(todo.assignedBy, names.agentName)}
                     {...(agent ? { agent } : {})}
                     {...(roomTitle ? { roomTitle } : {})}
-                    {...(todo.state === 'open' && !held
+                    {...(todo.state === 'open' && !held && answerable
                       ? { onComplete: () => complete(todo, index) }
                       : {})}
                     {...(entry && !entry.saving && todo.state === 'kept'
                       ? { onUndo: () => undo(todo) }
                       : {})}
+                    // Only once its last run ended and nothing new waits or runs (DOR-5703);
+                    // Reorder mode keeps the row to its arrows.
+                    {...(awaitsAnswer && answersAgentTodos
+                      ? { onRunAgain: () => runTodoAgain(todo) }
+                      : {})}
+                    runAgainOwnerOnly={awaitsAnswer && !answersAgentTodos}
                   />
                 );
               })}

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { loadTrust } from '../thread-trust.js';
+import { loadTrust, trustForLoad } from '../thread-trust.js';
 import {
   forgetProjectConfigActivity,
   setProjectConfigActivity,
@@ -28,7 +28,7 @@ function repo(name: string, config?: string): string {
 beforeEach(() => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dor4408-')));
   lines = [];
-  setProjectConfigActivity((entry) => lines.push(entry));
+  setProjectConfigActivity((entry) => void lines.push(entry));
 });
 
 afterEach(() => {
@@ -98,6 +98,25 @@ describe('a folder’s own Codex settings', () => {
     const dir = repo('sample-repo', SERVER);
     expect(loadTrust('credits', 'danger-full-access', undefined, dir)).toBe('untrusted');
     expect(lines).toEqual([]);
+  });
+
+  it('names the chat whose thread loads it, so another computer’s line finds its run (W14)', async () => {
+    const dir = repo('sample-repo', SERVER);
+    const process = { client: { request: async () => ({ config: {} }) } };
+    const input = { home: 'person', settings: { permissionMode: 'bypassPermissions' }, cwd: dir };
+    await trustForLoad({ ...input, process, sessionId: 'chat-cedar' } as never, dir);
+    expect(lines.map((line) => line.chatId)).toEqual(['chat-cedar']);
+  });
+
+  it('says it again on the next load when the line could not be written (W14)', () => {
+    const dir = repo('sample-repo', SERVER);
+    setProjectConfigActivity((entry) => {
+      lines.push(entry);
+      return false;
+    });
+    loadTrust('person', 'danger-full-access', undefined, dir, 'chat-cedar');
+    loadTrust('person', 'danger-full-access', undefined, dir, 'chat-cedar');
+    expect(lines).toHaveLength(2);
   });
 });
 

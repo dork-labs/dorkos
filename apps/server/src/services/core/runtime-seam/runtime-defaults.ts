@@ -33,6 +33,7 @@ import type { RuntimeRegistry } from '../runtime-registry.js';
  *
  * @param registry - The registry with all production runtimes registered
  * @param configured - The `runtimes.default` config value
+ * @internal Exported for testing.
  */
 export function applyConfiguredDefaultRuntime(
   registry: RuntimeRegistry,

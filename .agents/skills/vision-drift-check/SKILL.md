@@ -44,7 +44,7 @@ End the run with one short report, in plain words:
 - **Roadmap out of date:** tickets whose state disagrees with `meta/ROADMAP.md`.
 - **Nothing found** is a fine report. Say so in one line.
 
-If there is real drift, send the owner one short note with the counts and the top three items through the DorkOS tool whose name ends in `relay_notify_user`. Do not post in rooms, comment on tickets, edit files, commit or open pull requests: a person or a builder session decides what to change.
+If there is real drift, send the owner one short note with the counts and the top three items through the DorkOS tool whose name ends in `relay_notify_user`. Do not post in rooms, comment on tickets, edit files, commit or open pull requests: a person or a worker chat decides what to change.
 
 ## Approving it
 

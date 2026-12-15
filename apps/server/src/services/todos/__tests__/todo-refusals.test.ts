@@ -22,6 +22,7 @@ const SOURCES = [
   '../todo-promise-service.ts',
   '../notice/todo-confirm.ts',
   '../todo-policy.ts',
+  '../turns/todo-run-ended.ts',
 ];
 
 /** Every plain sentence a source refuses with, and its code; templates are checked below. */

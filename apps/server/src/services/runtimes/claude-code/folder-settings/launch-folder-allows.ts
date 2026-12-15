@@ -21,9 +21,16 @@ import {
 } from './apply-folder-allows.js';
 import { runtimeAsks } from '../../computer-asks.js';
 import { askForFolderAllows, mayAskAboutFolderAllows } from './folder-allow-approval.js';
+import {
+  recordProducer,
+  runRecordProducer,
+  type NoticeWarn,
+} from '../../../core/record-producer/record-producer.js';
 
 /** What {@link applyFolderAllowsToLaunch} needs beyond the turn itself. */
 export interface FolderAllowsLaunch extends FolderAllowsTurn {
+  /** The chat the launch is for: another computer's too-long notice names its run (W14). */
+  chatId?: string;
   /** The launch options, mutated when a list applies. */
   sdkOptions: Options;
   /** Person-approved rules that exist only for this task launch. */
@@ -45,6 +52,60 @@ export interface FolderAllowsLaunch extends FolderAllowsTurn {
    * so a launch that leaves them out fails to build.
    */
   grants: readonly DirectoryGrant[] | undefined;
+}
+
+/** A too-long notice, as the computer's half sends it: the agent and the list, by hash. */
+type FolderRulesNotice = (notice: { agentId: string; hash: string }, chatId?: string) => boolean;
+
+let folderRulesToHome: FolderRulesNotice | undefined;
+
+/**
+ * Install the computer's half of the too-long notice (step W20), or take it back with
+ * `undefined`. Unset, as on a Mac, the notice is raised here as today.
+ *
+ * @param next - {@link computerFolderRulesNotices}'s reporter.
+ * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ */
+export function setFolderRulesNoticeReporter(next: FolderRulesNotice | undefined): void {
+  folderRulesToHome = next;
+}
+
+/** The notice's producer, declared as this module loads so boot's check sees it (R4). */
+const FOLDER_RULES = 'folder-rules-too-long';
+recordProducer(FOLDER_RULES, ['notice']);
+
+/**
+ * The computer's half (spec `space-computer-contract` §5.7): the notice as a record on the
+ * launch's run, still `starting`, for its home to raise. Its actor is the run's own agent, which
+ * the home checks is the notice's (C13-3). With no chat or live run, or a run of another agent
+ * (a room worktree handed to one), nothing is sent and the notice is raised here as today.
+ *
+ * @param warn - Where a notice that cannot be sent is said.
+ * @param now - The computer's clock.
+ * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ */
+export function computerFolderRulesNotices(
+  warn: NoticeWarn,
+  now?: () => number
+): FolderRulesNotice {
+  const report = runRecordProducer(FOLDER_RULES, ['notice'], warn, now);
+  return ({ agentId, hash }, chatId) => {
+    if (chatId === undefined) return false;
+    return report(chatId, ({ runId, actor, at }) => {
+      // Its home refuses a notice about another agent than the run's: keep it here instead.
+      if (actor.kind !== 'agent' || actor.agentId !== agentId) {
+        throw new Error('the run belongs to another agent');
+      }
+      return {
+        kind: 'notice',
+        actor,
+        at,
+        runId,
+        chatId,
+        notice: { notificationKind: 'agent.folder_rules_too_long', agentId, hash },
+      };
+    });
+  };
 }
 
 /**
@@ -133,6 +194,10 @@ export async function applyFolderAllowsToLaunch(
   if (decision.kind === 'unshowable' && agent) {
     // No card can show it whole, so none is raised and it never applies. Say
     // so where only the person reads, once per list (DOR-4455).
+    // On another computer it goes to its home; when it cannot, it is raised here.
+    if (folderRulesToHome?.({ agentId: agent.id, hash: decision.hash }, launch.chatId)) {
+      return undefined;
+    }
     void notify('agent.folder_rules_too_long', {
       agentId: agent.id,
       agentName: agent.name,

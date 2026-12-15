@@ -1,0 +1,76 @@
+---
+title: Publish a page
+description: Publish a folder of web files or a Markdown file as a private page with its own link on dork.page
+---
+
+import { Cards, Card } from 'fumadocs-ui/components/card';
+
+# Publish a page
+
+You or an agent can publish a page from DorkOS. A published page is a saved copy of some web files, with its own random address on `dork.page`. **DorkOS Publish** keeps it and serves it, so the page stays up while your computer sleeps.
+
+A new page is private to you. Nobody else can open it.
+
+## What you need
+
+- A [DorkOS account](/docs/account), linked to this computer. Linking gives DorkOS its publishing key, so there's nothing to set up by hand.
+- An active plan on that account.
+
+Without them, DorkOS tells you what's missing:
+
+- "Publishing needs a DorkOS Publish account. You can open this on the canvas."
+- "Publishing needs an active plan. Get or renew one in DorkOS Cloud. Pages stay up."
+
+If your plan lapses, your pages stay up. You can publish and update again once the plan is active.
+
+## Publish
+
+There's no Publish button in the app yet. Ask an agent instead, in a chat or a room:
+
+> Publish the `site` folder as a page.
+
+You can publish:
+
+- **A folder of web files** with an `index.html` at the top.
+- **A Markdown file**. DorkOS turns it into one web page, with the pictures it uses.
+
+The files must be in an agent's own folder. Mini apps and docs on a room's canvas can't be published yet. A version holds up to 100 files and 1,000,000 bytes (about 1 MB) by default. Anything bigger is refused, and nothing is published.
+
+The agent answers with the page's link.
+
+From the command line, `dorkos page publish <path> --agent <id>` does the same. You name the agent whose folder holds `<path>`; an agent running it uses its own folder. Run `dorkos page` to see every command.
+
+## Open your page
+
+Open the page's link. Because the page is private, you see "Get a link by email." Type the email address of your DorkOS account and choose **Send me a link**. The link in that email opens the page for you.
+
+## Update a page
+
+Change the files, then ask the agent to update the page. It copies the same folder or file again and saves it as a new version on the same link. DorkOS Publish keeps your newest versions and drops the oldest ones.
+
+## Take a page down
+
+Ask the agent to take the page down. DorkOS Publish deletes its files, and the link says the page is gone. This can't be undone yet. An agent can do it without asking, because taking a page down lets nobody new see it.
+
+## Sharing
+
+Sharing a page with other people is coming. Only a person will be able to say yes to it.
+
+## Report a page
+
+A page made from a Markdown file ends with a **Report this page** link. Anyone viewing it can use it to tell DorkOS about a page that breaks the rules.
+
+## Before you build a page that signs people in
+
+For now, pages whose address ends in `dork.page` can read and set each other's cookies. So don't build a page that signs people in with cookies yet.
+
+## Next steps
+
+<Cards>
+  <Card title="Your DorkOS Account" href="/docs/account">
+    Create an account and link this computer.
+  </Card>
+  <Card title="Publish from any agent with MCP" href="/docs/integrations/publish-mcp">
+    How an agent outside DorkOS will publish. Coming soon.
+  </Card>
+</Cards>

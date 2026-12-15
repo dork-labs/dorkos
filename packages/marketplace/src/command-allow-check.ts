@@ -54,7 +54,7 @@ export interface BroadCommandAllowFinding {
  *
  * @param finding - The skill or command and its broad entries.
  */
-export function describeBroadCommandAllow(finding: BroadCommandAllowFinding): string {
+function describeBroadCommandAllow(finding: BroadCommandAllowFinding): string {
   const what = finding.kind === 'skill' ? 'Skill' : 'Command';
   const allows = finding.allows.map((a) => JSON.stringify(a)).join(', ');
   const head = `${what} "${finding.name}" lets the agent run any shell command without asking (allowed-tools: ${allows}).`;
@@ -252,6 +252,7 @@ function nameOf(rel: string, data: Record<string, unknown>): string {
  * @param agentWorkspace - The package is an agent: also read the folders its
  *   own sessions load skills and commands from.
  * @returns The findings, sorted by path. Never throws.
+ * @internal Exported for testing.
  */
 export async function findBroadCommandAllows(
   packagePath: string,

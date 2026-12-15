@@ -59,7 +59,7 @@ function allowanceRefusal(deps: CapabilityDeps, error: unknown): never {
 }
 
 /** `connectors.list_agent_allowances`: the agents that change things in one app unasked. */
-export const listAgentAllowancesCapability = defineCapability({
+const listAgentAllowancesCapability = defineCapability({
   id: 'connectors.list_agent_allowances',
   title: 'See which agents change an app without asking',
   description:
@@ -101,7 +101,7 @@ export const listAgentAllowancesCapability = defineCapability({
 });
 
 /** `connectors.allow_agent_writes`: let one agent change issues in one app without asking. */
-export const allowAgentWritesCapability = defineCapability({
+const allowAgentWritesCapability = defineCapability({
   id: 'connectors.allow_agent_writes',
   title: 'Let an agent change an app without asking',
   description:
@@ -152,7 +152,7 @@ export const allowAgentWritesCapability = defineCapability({
 });
 
 /** `connectors.stop_agent_allowance`: one agent asks again before changing one app. */
-export const stopAgentAllowanceCapability = defineCapability({
+const stopAgentAllowanceCapability = defineCapability({
   id: 'connectors.stop_agent_allowance',
   title: 'Make an agent ask again before changing an app',
   description:
@@ -195,7 +195,7 @@ export const stopAgentAllowanceCapability = defineCapability({
 });
 
 /** `connectors.list_allowance_teams`: the teams an agent can see, for the person's picker. */
-export const listAllowanceTeamsCapability = defineCapability({
+const listAllowanceTeamsCapability = defineCapability({
   id: 'connectors.list_allowance_teams',
   title: 'See the teams an agent could change without asking',
   description:

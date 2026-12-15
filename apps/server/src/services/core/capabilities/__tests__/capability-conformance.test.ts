@@ -27,7 +27,7 @@
  * `config-patch` (config snapshot/merge), `update-checker` (npm fetch), and the
  * filesystem boundary — are mocked so the `invoke` assertions touch no real
  * `~/.dork` and hit no network. The MCP tool-name fixtures come from the REAL
- * adapters (`registerClaudeCapabilityTools` for in-session; `registerCapabilitiesAsMcpTools`
+ * adapters (`inSessionCapabilityTools` for in-session; `registerCapabilitiesAsMcpTools`
  * onto a real `McpServer` for external), so a bug in either adapter is caught.
  *
  * @vitest-environment node
@@ -134,6 +134,8 @@ const { registerCapabilitiesAsMcpTools } =
 const { readOnlyMcpToolNamesOf } = await import('../../external-mcp/tool-security.js');
 const { createDorkLinkLookups } = await import('../../links/link-lookups.js');
 const { callerViewer } = await import('../../../rooms/service/room-caller-author.js');
+// `instructions.read` renders Claude Code's prompt blocks, which read the agent facts boot wires.
+import '../../agent-identity/__tests__/wire-test-facts.js';
 import type { CapabilityDeps } from '../capability-definition.js';
 import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mcp-tools.js';
 import { AgentRegistry } from '@dorkos/mesh';
@@ -409,16 +411,15 @@ const registry = composeDorkOsCapabilityRegistry({
   },
   // The chat, audit and pause domains, for the REST paths they serve (docs/boot parity).
   ...conformanceRestDeps(),
-  // The person's work queue domain serves its doors (`/api/agents/{agentId}/work-queue/*`,
+  // The person's work queue domain serves its doors (`/api/agents/{agentId}/work-queue`,
   // `/api/work-queues/stopped`, DOR-4978); no agent is on this team.
   // The agents' own work queue tools (`work-queue.*`, DOR-3462), checked
   // beside the person's doors. The prober is the one agent on this team, with
-  // an empty queue and one ended item, so its destructive calls reach the gate
-  // (and an anonymous call meets the tool's own NO_AGENT first).
+  // its queue off, so its configure call reaches the gate (and an anonymous
+  // call meets the tool's own NO_AGENT first).
   workQueueDeps: {
     service: {
-      read: () => ({ enabled: false, target: 1, dailyStartCap: 1, items: [] }),
-      item: () => ({ agentId: 'prober', title: 'Probe', prompt: 'A probe.', state: 'done' }),
+      read: () => ({ enabled: false, target: 1 }),
     } as unknown as NonNullable<CapabilityDeps['workQueueDeps']>['service'],
     agentIdForPath: () => 'prober',
     agentName: (id: string) => (id === 'prober' ? 'Prober' : undefined),
@@ -672,12 +673,10 @@ capabilityConformance(registry, {
     'workspaces.list': (error) => error.message === 'WorkspaceManager not initialized',
     'workspaces.scan': (error) => error.message === 'Workspace root not initialized',
   },
-  // The agents' destructive queue tools refuse an unidentified caller before
-  // the gate (NO_AGENT, no card), so the gate probe calls them as an agent.
+  // The agents' destructive queue tool refuses an unidentified caller before
+  // the gate (NO_AGENT, no card), so the gate probe calls it as an agent.
   sampleContexts: {
-    'work-queue.add': { identity: PROBE_IDENTITY },
     'work-queue.configure': { identity: PROBE_IDENTITY },
-    'work-queue.requeue': { identity: PROBE_IDENTITY },
   },
   sampleInputs: conformanceSampleInputs({
     sandboxCwd: SANDBOX_CWD,

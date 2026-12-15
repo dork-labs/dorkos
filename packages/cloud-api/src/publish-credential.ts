@@ -38,7 +38,9 @@ import { PublishAbilityReadSchema } from './publish.js';
  *
  * **Refusals.** `403` `publish_not_enabled` when DorkOS Publish is not open to
  * this account. It is the same answer whatever the reason, and says nothing
- * about whether the account has published before. `401` `unauthenticated`
+ * about whether the account has published before. `403` `plan_required` when
+ * the account may publish but has no active plan now: getting or renewing one
+ * lifts it, and the next ask succeeds. `401` `unauthenticated`
  * without a usable instance key; `429` `rate_limited` with `retryAfterMs` when
  * the machine asks too often; `503` `temporarily_unavailable` when the service
  * cannot give keys right now.

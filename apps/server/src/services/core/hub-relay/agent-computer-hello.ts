@@ -62,6 +62,7 @@ import {
   wireFeatureRefusal,
   type AgentComputerFeature,
 } from '@dorkos/shared/wire/features';
+import { wireToolsFieldOutsideAgreed } from '@dorkos/shared/wire/tools';
 import { COMPUTER_STATUS_REFUSED } from '@dorkos/shared/wire/status';
 import type { ComputerRole } from '@dorkos/shared/wire/link';
 import { logger } from '../../../lib/logger.js';
@@ -73,6 +74,11 @@ import {
   type HomeComputers,
 } from './computer-status/home-computers.js';
 
+/**
+ * The refusal limits, for the agent computer tests that pass them.
+ *
+ * @internal Exported for testing.
+ */
 export { HOME_MAX_REFUSALS, HOME_REFUSAL_WINDOW_MS } from './computer-status/computer-calls.js';
 
 /** A call past `AGENT_COMPUTER_MAX_INFLIGHT_CALLS` for this computer, on any of its connections. */
@@ -106,8 +112,21 @@ export interface HomeCallServer {
    * protocol refusal.
    */
   admit?(call: RelayCall): RelayError | null | Promise<RelayError | null>;
-  /** Answer one call. The body is checked before it is sent. `signal` aborts on `cancel`. */
-  serve(call: RelayCall, signal: AbortSignal): Promise<unknown>;
+  /**
+   * Answer one call. The body is checked before it is sent. `signal` aborts on
+   * `cancel`. `caller` is the computer the home's own record says this is.
+   */
+  serve(call: RelayCall, signal: AbortSignal, caller: CallCaller): Promise<unknown>;
+}
+
+/** Who a call came from, from the home's own record of the computer: never from the call. */
+interface CallCaller {
+  /** Its computer record's id, `dork:host:` and a ULID; `undefined` when it has none. */
+  hostId: string | undefined;
+  /** The boot the connection's first status named; `null` before one (W12). */
+  bootId: string | null;
+  /** The features both sides named on this connection (W12: which answer fields may go back). */
+  agreed: readonly AgentComputerFeature[];
 }
 
 /** What a connection is told about the agent-computer path. */
@@ -122,6 +141,8 @@ export interface AgentComputerHomeOptions {
   agentComputers?: () => boolean;
   /** The calls this home serves. */
   calls?: HomeCallServer;
+  /** The home's record of the computer: where a served call's caller comes from. */
+  computer?: { hostId?: string };
   /** This home's view of its computers; the live one when not given. */
   home?: HomeComputers;
 }
@@ -220,7 +241,10 @@ export class AgentComputerLink {
       return { kind: 'answered' };
     }
     if (frame.type !== 'call') return { kind: 'frame', frame };
-    const missing = missingRelayCallFeature(this.agreed, frame.call);
+    // A call outside the agreed set, or one carrying a field whose feature was not agreed (W12).
+    const missing =
+      missingRelayCallFeature(this.agreed, frame.call) ??
+      wireToolsFieldOutsideAgreed(frame.call, this.agreed);
     if (missing !== null) return this.refuse(frame.id, wireFeatureRefusal(missing));
     if (frame.call.op === 'computer.status') return this.status(frame.id, frame.call);
     this.serve(frame.id, frame.call);
@@ -267,7 +291,13 @@ export class AgentComputerLink {
       if (!signal) return this.refuseLater(id, ALREADY_RUNNING);
       // A server that throws at once fails the one call, like one that rejects.
       void Promise.resolve()
-        .then(() => server.serve(call, signal))
+        .then(() =>
+          server.serve(call, signal, {
+            hostId: this.options.computer?.hostId,
+            bootId: this.bootId,
+            agreed: this.agreed,
+          })
+        )
         .then((body) => this.answer(id, call, body), failed)
         .finally(() => this.home.calls.finish(computerId, id));
     });

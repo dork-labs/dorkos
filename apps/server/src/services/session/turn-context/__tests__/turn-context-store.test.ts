@@ -106,14 +106,14 @@ describe('TurnContextStore', () => {
     expect(bodies(db)).toEqual([]);
   });
 
-  it('drops text past 30 days but keeps hashes, sizes and token counts', () => {
+  it('drops text past 30 days but keeps hashes, sizes and token counts', async () => {
     const db = createTestDb();
     let now = new Date('2026-11-01T00:00:00Z');
     const store = new TurnContextStore(db, { now: () => now });
     store.record(turn('s1', 'old words'));
 
     now = new Date('2026-12-05T00:00:00Z');
-    expect(store.sweepExpired()).toBe(2);
+    await expect(store.sweepExpired()).resolves.toBe(2);
 
     expect(bodies(db)).toEqual([]);
     const [record] = store.listTurnContextsForSession('s1');
@@ -122,7 +122,7 @@ describe('TurnContextStore', () => {
     expect(record!.parts[1]!.bodyHash).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('keeps text a recent turn still uses, but never shows it on the old turn', () => {
+  it('keeps text a recent turn still uses, but never shows it on the old turn', async () => {
     const db = createTestDb();
     let now = new Date('2026-11-01T00:00:00Z');
     const store = new TurnContextStore(db, { now: () => now });
@@ -130,7 +130,7 @@ describe('TurnContextStore', () => {
     now = new Date('2026-12-05T00:00:00Z');
     store.record(turn('s1', 'new words'));
 
-    store.sweepExpired();
+    await store.sweepExpired();
 
     expect(
       bodies(db)
@@ -140,6 +140,26 @@ describe('TurnContextStore', () => {
     const [oldTurn, newTurn] = store.listTurnContextsForSession('s1');
     expect(oldTurn!.parts[0]!.body).toBeNull();
     expect(newTurn!.parts[0]!.body).toBe(APPEND);
+  });
+
+  it('sweeps a big backlog in batches, letting the event loop run between them', async () => {
+    const db = createTestDb();
+    let now = new Date('2026-11-01T00:00:00Z');
+    const store = new TurnContextStore(db, { now: () => now });
+    for (let i = 0; i < 1000; i++) store.record(turn(`s${i}`, `old words ${i}`));
+    now = new Date('2026-12-05T00:00:00Z');
+
+    let ticks = 0;
+    const tick = (): void => {
+      ticks += 1;
+      if (ticks < 1000) setImmediate(tick);
+    };
+    setImmediate(tick);
+    await expect(store.sweepExpired()).resolves.toBe(1001);
+
+    expect(bodies(db)).toEqual([]);
+    // Six batches of 200, so the loop ran between each pair of them.
+    expect(ticks).toBeGreaterThanOrEqual(5);
   });
 
   it('moves a session’s records to its canonical id', () => {

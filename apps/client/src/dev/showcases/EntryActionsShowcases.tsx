@@ -291,7 +291,7 @@ function ActionCountSection() {
   return (
     <PlaygroundSection
       title="How many actions"
-      description="Reply and Copy text are always offered; Mention appears only when an @ would actually reach the author, View profile when the author can be named, and Make a to-do while to-dos are on — so a live capsule carries six to nine slots once its three quick reactions and the picker are counted. Copy link is in the right-click menu and the touch drawer only: the capsule has no room for it. The bar is also shown below at widths no live row produces today."
+      description="Reply, Copy text and Make a to-do are always offered; Mention appears only when an @ would actually reach the author, and View profile when the author can be named — so a live capsule carries seven to nine slots once its three quick reactions and the picker are counted. Copy link is in the right-click menu and the touch drawer only: the capsule has no room for it. The bar is also shown below at widths no live row produces today."
     >
       <div>
         <ShowcaseLabel>Two — your own message</ShowcaseLabel>
