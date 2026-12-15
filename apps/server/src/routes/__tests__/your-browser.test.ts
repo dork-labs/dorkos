@@ -104,17 +104,31 @@ describe('Your browser metadata route', () => {
     }
   );
 
-  it.each(['login-off', 'ownerless'] as const)(
-    'refuses a caller without a person session with %s',
-    async (posture) => {
+  it('reads for the person at this computer with no owner account (ADR 261215-195850)', async () => {
+    gate.login = false;
+    gate.owner = false;
+    user = undefined;
+    const response = await request(server)
+      .post('/api/your-browser/profile-scans')
+      .set('Host', 'localhost')
+      .send({});
+    expect(response.status).toBe(200);
+    expect(scan).toHaveBeenCalledOnce();
+  });
+
+  it.each(['agent', 'bearer', 'other-site', 'network'] as const)(
+    'still refuses %s with no owner account',
+    async (caller) => {
       gate.login = false;
-      gate.owner = posture !== 'ownerless';
+      gate.owner = false;
       user = undefined;
-      const response = await request(server)
-        .post('/api/your-browser/profile-scans')
-        .set('Host', 'localhost')
-        .send({});
-      expect(response.status).toBe(403);
+      if (caller === 'network') ingress = 'lan';
+      const call = request(server).post('/api/your-browser/profile-scans').set('Host', 'localhost');
+      if (caller === 'agent') call.set('X-DorkOS-Agent', '');
+      if (caller === 'bearer') call.set('Authorization', 'Bearer not-a-person');
+      if (caller === 'other-site') call.set('Origin', 'https://evil.example');
+      const result = await call.send({});
+      expect(result.status).toBe(403);
       expect(scan).not.toHaveBeenCalled();
     }
   );

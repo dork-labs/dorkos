@@ -76,7 +76,7 @@ function useNameLookups() {
 export function TodoList({ onNewTodo }: TodoListProps) {
   const { filters, query, set } = useTodoFilters();
   const list = useTodos(query);
-  // With no owner sign-in (an install with no login), the server refuses both (Security, #3460).
+  // A window without the owner's sign-in, once an owner exists, is refused both (Security, #3460).
   const answersAgentTodos = list.data?.answersAgentTodos !== false;
   const update = useUpdateTodo();
   const runAgain = useRunTodoAgain();
@@ -253,7 +253,7 @@ export function TodoList({ onNewTodo }: TodoListProps) {
                 const roomTitle = names.roomTitleOf(todo.roomId);
                 const entry = lingering.held[todo.id];
                 const held = entry !== undefined;
-                // An agent's to-do is finished or run again only with the owner's sign-in.
+                // An agent's to-do is finished or run again only by the proven person.
                 const answerable = todo.assignee.kind !== 'agent' || answersAgentTodos;
                 const awaitsAnswer =
                   todo.state === 'open' &&

@@ -60,14 +60,15 @@ export type TodoPromiseActor =
       kind: 'person';
       /**
        * True only for a request carrying the owner's own session cookie and not held by the network
-       * hold (`personProof`). A person who did not prove it writes the stranger bound, never
+       * hold, or, with no owner account, the person at this computer (`personProof`). A person who
+       * did not prove it writes the stranger bound, never
        * `person` authority, unless the install has no owner account (`ownerless`). The owner on a
        * held network device gets no allowance here: an agent's promise is its own ledger (DOR-5070).
        */
       proven?: boolean;
       /**
-       * True when the install has no owner account, so no request can ever be proven, and the
-       * request is at this computer (DOR-3832). Set by the server from its own account store and
+       * True when the install has no owner account, so nobody can sign in, and the request is at
+       * this computer (DOR-3832). Set by the server from its own account store and
        * request classifier, never from a request body.
        */
       ownerless?: boolean;

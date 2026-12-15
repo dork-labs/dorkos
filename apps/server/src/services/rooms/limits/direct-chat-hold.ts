@@ -3,7 +3,7 @@
  * (DOR-3088, Security's G2 for to-do turns in the Direct chat): on an install with an owner
  * account. A Direct chat is where the person's own to-dos run at the person's power, so a message
  * there that can't prove the person must not start a turn at it. With no owner account nobody can
- * be proven, so Direct chats work as they always have.
+ * sign in, so Direct chats work as they always have.
  *
  * Whether the caller DID prove the person is the door's own question: the REST routes ask
  * `personProof` (`routes/room-post-bound.ts`); the `rooms.post` capability never proves one, so it

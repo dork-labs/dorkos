@@ -8417,6 +8417,23 @@
         "packages/db/src/schema/todos/**",
         "packages/db/src/schema/work-queue/**"
       ]
+    },
+    {
+      "id": "261215-195850",
+      "slug": "with-sign-in-off-the-person-at-this-computer-is-the-owner",
+      "title": "With sign-in off, the person at this computer is the owner",
+      "status": "accepted",
+      "created": "2026-12-15",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "amends": null,
+      "affects": [
+        "apps/server/src/services/todos/caller.ts",
+        "apps/server/src/routes/extensions-forward.ts",
+        "apps/server/src/routes/your-browser.ts",
+        "apps/server/src/lib/caller-authority.ts"
+      ]
     }
   ]
 }

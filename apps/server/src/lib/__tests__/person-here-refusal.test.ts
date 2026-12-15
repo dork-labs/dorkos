@@ -102,7 +102,8 @@ describe('the census', () => {
       const pairs = count(code, /computerOwner\(\)\.is\(/g) + count(code, /isInstallOwner\(/g);
       return [{ path: path.split('/src/')[1], paired: pairs >= calls }];
     });
-    expect(callers.length).toBe(6); // the five routes and the front door's own bar
+    // The five routes, the front door's own bar, and the no-owner person proof (`todos/caller.ts`).
+    expect(callers.length).toBe(7);
     expect(callers.filter((caller) => !caller.paired)).toEqual([]);
   });
 });
