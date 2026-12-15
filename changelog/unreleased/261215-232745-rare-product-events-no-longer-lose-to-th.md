@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(telemetry): rare product events no longer lose to the daily cap'
+  - "fix(telemetry): name the reporter's cap state dailyCaps"
 ---
 
 ### Fixed

@@ -126,7 +126,7 @@ interface ReporterState {
   /** See {@link UsageReporterOptions.isAnalyticsLinkedToAccount}. */
   isAnalyticsLinkedToAccount: () => boolean;
   /** Today's allowance counts and drop tally (`./usage-allowances`). */
-  allowances: AllowanceState;
+  dailyCaps: AllowanceState;
 }
 
 let state: ReporterState | null = null;
@@ -146,7 +146,7 @@ export function registerUsageReporter(options: UsageReporterOptions): void {
   // A re-register (or a disable) tears down any prior timer first, and logs
   // the drops it tallied; the counts themselves live on in the funnel record.
   if (state?.timer) clearTimeout(state.timer);
-  if (state) logDroppedUsageEvents(state.allowances, { endOfRun: true });
+  if (state) logDroppedUsageEvents(state.dailyCaps, { endOfRun: true });
   if (!options.enabled) {
     state = null;
     return;
@@ -162,7 +162,7 @@ export function registerUsageReporter(options: UsageReporterOptions): void {
     flushing: false,
     isConsentLive: options.isConsentLive,
     isAnalyticsLinkedToAccount: options.isAnalyticsLinkedToAccount ?? (() => false),
-    allowances: createAllowanceState(options.dorkHome, options.now ?? (() => new Date())),
+    dailyCaps: createAllowanceState(options.dorkHome, options.now ?? (() => new Date())),
   };
 
   const intervalMs = options.flushIntervalMs ?? USAGE_FLUSH_INTERVAL_MS;
@@ -222,7 +222,7 @@ export function reportUsageEvent(input: TelemetryEventInput): void {
   // typed. A malformed event is dropped, never sent.
   const parsed = TelemetryEventInputSchema.safeParse(input);
   if (!parsed.success) return;
-  if (!admitUsageEvent(state.allowances, parsed.data.event)) return;
+  if (!admitUsageEvent(state.dailyCaps, parsed.data.event)) return;
 
   state.queue.push({ input: parsed.data, timestamp: new Date().toISOString() });
   // Bound the queue: drop the oldest overflow so a wedged endpoint can't grow
@@ -243,7 +243,7 @@ export function reportUsageEvent(input: TelemetryEventInput): void {
 export async function flushUsageEvents(): Promise<void> {
   const s = state;
   if (!s) return;
-  logDroppedUsageEvents(s.allowances, { endOfRun: false });
+  logDroppedUsageEvents(s.dailyCaps, { endOfRun: false });
   if (s.flushing || s.queue.length === 0) return;
   // Consent withdrawn since these were queued: drop them, send nothing.
   if (!liveConsent(s)) {
@@ -312,7 +312,7 @@ function sendTimeProperties(input: TelemetryEventInput, anonymous: boolean) {
 export async function shutdownUsageReporter(): Promise<void> {
   if (!state) return;
   recordRunEnded(funnelStatePath(state.dorkHome));
-  logDroppedUsageEvents(state.allowances, { endOfRun: true });
+  logDroppedUsageEvents(state.dailyCaps, { endOfRun: true });
   if (state.timer) {
     clearTimeout(state.timer);
     state.timer = null;
