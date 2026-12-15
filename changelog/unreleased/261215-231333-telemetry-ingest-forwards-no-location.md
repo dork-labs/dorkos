@@ -5,4 +5,4 @@ covers:
 
 ### Fixed
 
-- Usage data you choose to share now reaches our analytics with no address or location attached.
+- Usage data you choose to share now reaches our analytics with no IP address or location attached.
