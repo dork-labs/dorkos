@@ -19,7 +19,7 @@ MoSCoW maps onto **Linear's own priority field**. Never use a label for it.
 
 **Urgent** is only for something broken right now: `main` red, an open security hole, data loss, or broken UX that blocks a user with no workaround. Urgent work starts today, not this week.
 
-**A cycle is one week.** **The coordinator confirms every Must** (the Linear priority, not a Security Must on a PR review, which blocks that PR whatever the priority): a filer may suggest Must (or Urgent); the coordinator (DorkOS Code) confirms it or lowers it. Until then it counts as a Should.
+**A cycle is one week.** **The coordinator confirms every Must** (the Linear priority, not a Security Must on a PR review, which blocks that PR whatever the priority): a filer may suggest Must (or Urgent); the coordinator (DorkOS Code) confirms it or lowers it. Until then it counts as a Should. The one exception is a Must found in review (_Review findings_, rule 3): the lead that found it works it at once, with no confirmation first.
 
 ### Must (High)
 
@@ -71,19 +71,19 @@ This is the biggest lever on the backlog. From Sep 21 to Dec 13 2026, review fin
 
 1. **Fix it in this PR.** Any finding about code this PR adds or touches, Must or Should, is fixed on the branch, even if the PR grows. The limit is one topic per PR, not a size.
 2. **Note it.** A real finding you won't fix here, below a Must, is one line under a `## Left out` heading in the PR body. After merge, it is one line under that PR in the daily-sweep issue instead. It is searchable and nobody tracks it. If it matters, it comes back. A security finding never goes in public text: Security keeps its notes in its own private review file.
-3. **File it, only if it is a Must the PR can't fix** (a different area, or it needs a design call). It gets its own issue in the **same project** as the work, suggested as Must, owned by the same lead, and fixed in the next PR, before the lead reports the work done. If the coordinator lowers it, it becomes a `Left out` line and the issue is closed as Canceled with "noted in PR #N".
+3. **File it, only if it is a Must the PR can't fix** (a different area, or it needs a design call), and **work it at once**. The lead that found it owns it: its own issue in the **same project** as the work, a Must, assigned to that lead, and a stacked PR started now. It waits in no queue and needs no coordinator first. **The work is not done until that PR is open or merged.** The lead checks this; `/flow:done` will check it too once [dork-labs/marketplace#218](https://github.com/dork-labs/marketplace/pull/218) ships. If the coordinator later lowers it, it becomes a `Left out` line and the issue is closed as Canceled with "noted in PR #N" (a _Closing without a person_ case).
 4. **Drop it.** A finding that is wrong gets a one-line rebuttal in the review, and nothing else.
 
 A Should or Could from a review is never filed. "Reviewed, nothing to do" is a complete review. Planned next steps of a spec or a programme are not review findings; file them as usual.
 
 ## After triage
 
-- **Must:** its project, Todo, worked this week, once the coordinator confirms it.
+- **Must:** its project, Todo, worked this week, once the coordinator confirms it. A Must found in review is worked at once by the lead that found it.
 - **Should:** its project, Backlog. Every Monday, the coordinator decides every Should with no update in 30 days, one issue at a time: promote to Must, keep it with a one-line reason as a comment on the issue, or drop it to Could, which starts its 60-day clock. See _The Monday review_ below.
-- **Could:** its project, Backlog. The groom closes it as Canceled after **60 days with no update** (flow's `couldExpiryDays` setting, default 60), with a comment saying it closed as a stale Could and can be reopened if it matters. Reopening is cheap; carrying it forever is not. A Could labelled `security` or `needs-security-design` never expires (flow's `neverExpireLabels`): keep that label on every security Could, so a known risk never drops off the list unseen.
+- **Could:** its project, Backlog. The groom closes it as Canceled after **60 days with no update**, unless a person filed or commented on it (then it lists it for a person) (flow's `couldExpiryDays` setting, default 60), with a comment saying it closed as a stale Could and can be reopened if it matters. Reopening is cheap; carrying it forever is not. A Could labelled `security` or `needs-security-design` never expires (flow's `neverExpireLabels`): keep that label on every security Could, so a known risk never drops off the list unseen.
 - **Won't:** Canceled now, with a one-line reason.
 
-The expiry applies only to an issue a person or agent deliberately marked Could. Never bulk re-bucket, demote or close old issues with a script.
+The expiry applies only to an issue a person or agent deliberately marked Could. Never bulk re-bucket or demote issues with a script. Closing follows _Closing without a person_ below. Each close is decided on its own and gets its own reason; sending already-decided closes together is fine.
 
 ## The Monday review
 
@@ -97,11 +97,31 @@ If steps 1 and 2 are longer than one sitting, take the oldest issues first, fini
 
 ## Cleaning the existing Backlog: a scalpel, not a hatchet
 
-Each weekly cycle, the coordinator reviews **one** project's Backlog. It closes an issue only with a written reason on that issue: shipped (name the PR), duplicate (set the relation first), or Won't (say why). A ticket that shipped in part is rewritten to what remains, not closed.
+Each weekly cycle, the coordinator reviews **one** project's Backlog. Closing follows _Closing without a person_; a Won't on an issue only agents touched is closed with why.
+
+## Closing without a person
+
+Fix by default, and say no cheaply. An agent may close an issue **with no approval from a person** when it is one of these:
+
+- **A duplicate.** Set the duplicate relation first, then close it as Duplicate.
+- **Shipped.** Name the PR that shipped it. A ticket that shipped in part is rewritten to what remains, not closed.
+- **A Could untouched for 60 days**, as in _After triage_.
+- **A review finding that isn't a Must.** It becomes a `Left out` note, as in _Review findings_, rule 2. The closing comment names where the note is: the PR body, or the daily-sweep issue for a merged PR.
+
+Every close carries a one-line reason as a comment on the issue. Anyone can reopen it.
+
+**Closing as shipped never needs a person**, Must or not, as long as it names the PR.
+
+**Still needs a person:** closing any other way (Canceled, Duplicate, Won't) a Must or an Urgent, any issue a person filed or commented on, and any issue that carries an outside person's report, which follows [meta/user-care.md](../meta/user-care.md). An issue or comment is an agent's only if it ends with an agent provenance line (AGENTS.md, _Signing outward writes_; any version, the legacy name included). Everything else counts as a person's, including Linear automations, integrations and issues older than provenance lines. The author field can't tell the two apart, because agents post under a person's account. So much of the old backlog still needs a person to close; that is the safe way round.
+
+This follows the trust model in [meta/PRINCIPLES.md](../meta/PRINCIPLES.md): agents are trusted by default, and the audit trail is the safety net. The reason on each issue and Linear's own history are that trail.
+
+A Linear write from a turn DorkOS marked (one that read outside text) may still raise a DorkOS approval card. That is the connection's own gate, not this rule. Send the write, leave the card for the person, and keep working; never route around the card.
 
 ## Where this is enforced
 
 - **`flow create`** (the `/flow` plugin) refuses an item missing a field and names what is missing, runs the duplicate search, and sets the project.
 - **`/flow:triage` and the daily `flow-triage` schedule** apply the buckets to anything still in Triage.
 - **`/flow:groom`** closes stale Could items and flags project-less ones.
+- **`/flow:triage`, `flow-triage` and `/flow:done`** follow _Closing without a person_ and the review-Must rule once [dork-labs/marketplace#218](https://github.com/dork-labs/marketplace/pull/218) ships and flow is reinstalled.
 - **Agents** that file issues read this file through the shared filing rules in their own instructions.

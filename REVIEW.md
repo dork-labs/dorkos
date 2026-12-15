@@ -104,7 +104,7 @@ items" in the summary. If everything you found is a Nit, open the summary with
 
 Never tell the author to file a follow-up issue. A finding is fixed in this PR,
 or the author notes it as one `## Left out` line in the PR body. Only a Must
-the PR can't fix becomes an issue (`contributing/prioritization.md`, "Review
+the PR can't fix becomes an issue, worked at once by the lead that found it (`contributing/prioritization.md`, "Review
 findings").
 
 ## Do not report
