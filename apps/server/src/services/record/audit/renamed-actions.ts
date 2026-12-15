@@ -29,7 +29,7 @@ const RENAMED_ACTION_FAMILIES: Readonly<Record<string, string>> = {
  * @param prefix - The action prefix a reader asked for.
  * @returns The prefix itself, then any stored spellings of it.
  */
-export function storedActionPrefixes(prefix: string): string[] {
+function storedActionPrefixes(prefix: string): string[] {
   const prefixes = new Set([prefix]);
   for (const [current, old] of Object.entries(RENAMED_ACTION_FAMILIES)) {
     if (current.startsWith(prefix)) prefixes.add(old);
