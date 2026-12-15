@@ -75,13 +75,8 @@ import { localTodoStarts } from '../computers/todo-starts.js';
 import { continuedRoomRunIsCurrent } from '../../services/runs/effects/move-waiting-run.js';
 import { ChatMessageStore } from '../../services/conversations/chat-messages/chat-message-store.js';
 import { wireChatRowsPort, wireRunLifecycle } from '../space-views.js';
-import { wireTodos } from '../../services/todos/todo-wiring.js';
+import { wireTodoTurns } from './todos/todo-turn-boot.js';
 import { wakeAccountWaits } from '../../services/runs/account-wake.js';
-import {
-  chatlessCallerStop,
-  createSessionStartHandler,
-} from '../agent-tool-reach/session-start.js';
-import { wireWorkQueue } from '../../services/work-queue/work-queue-wiring.js';
 import { wireWorkClaims } from '../../services/conversations/claims/work-claim-wiring.js';
 import { wireProgramClaims } from '../../services/conversations/claims/program-claim-wiring.js';
 import { liveProgramIds } from '../../services/core/auth/programs/program-store.js';
@@ -307,16 +302,11 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   setSpinOffTurnPort({ handOver: handOverTurn, port: turnPort });
   // What agents promised (spec `heartbeats` §12). The due timers are rebuilt
   // from the table here, so a restart loses no wake and no missed mark.
+  // An agent's to-dos start on their own when it has a free slot, in list order (ADR 261214-165920).
   const meshCore = () => refs.meshCore;
-  const todoPromises = (refs.todoWiring = wireTodos({ db, meshCore, wake: wakeChat, reserveChat }));
-  // An agent's next queued item starts on its own when a slot frees (DOR-3462).
-  const workQueue = (refs.workQueueWiring = wireWorkQueue({
-    sessionStart: { chatlessCallerStop, createSessionStartHandler },
-    db,
-    dorkHome,
-    activityService,
-    meshCore: () => refs.meshCore,
-  }));
+  const { todos: todoPromises, workQueue } = wireTodoTurns({ db, meshCore, reserveChat });
+  refs.todoWiring = todoPromises;
+  refs.workQueueWiring = workQueue;
   // One agent's chats claiming work so two never take the same job (DOR-4019).
   const workClaims = (refs.workClaimWiring = wireWorkClaims({
     db,

@@ -24,8 +24,14 @@ import { createTodoRecipientNotice } from './notice/todo-recipient-notice.js';
 import { TodoConfirm } from './notice/todo-confirm.js';
 import { readOperatorTimeZone } from '../core/config/operator-time-zone.js';
 
-/** How often queued to-do turns are checked for a new day. */
-const TODO_QUEUE_DRAIN_MS = 60 * 60 * 1000;
+/**
+ * How often a pass runs with nothing else asking for one: a new UTC day, a passing refusal, a run
+ * that ended before anything listened, and the hooks below once their services are up.
+ */
+const TODO_PASS_MS = 60 * 1000;
+
+/** How long after a run ends a pass runs, so a burst of endings is one pass. */
+const RUN_END_SETTLE_MS = 1000;
 
 /** What the wiring needs from boot. */
 export interface TodoWiringDeps extends Pick<TodoTurnSeamDeps, 'reserveChat'> {
@@ -35,7 +41,18 @@ export interface TodoWiringDeps extends Pick<TodoTurnSeamDeps, 'reserveChat'> {
   meshCore: () => Pick<MeshCore, 'get' | 'getByPath' | 'getProjectPath'> | undefined;
   /** Saves a to-do turn's wake: the run record's `wakeChat` (spec `turns-survive-restarts` §6.3). */
   wake: TodoTurnsDeps['wake'];
+  /** Whether a to-do turn's run is still live, by its ledger row's id (the run record). */
+  turnLive: TodoTurnsDeps['turnLive'];
+  /** The agents' queue settings and the install stop (`agent_work_queues`, `work_queue_control`). */
+  limits: TodoTurnsDeps['limits'];
+  /** Hear every run that ends; undefined until the run record is up, so it is asked again. */
+  onRunEnded: TodoPassHook;
+  /** Hear every agent that resumes; undefined until the pause service is up. */
+  onAgentResumed: TodoPassHook;
 }
+
+/** Listen for something that should start a pass; undefined while its service is not up yet. */
+type TodoPassHook = (listener: () => void) => (() => void) | undefined;
 
 /** The running to-dos domain, as boot holds it. */
 export interface TodoWiring {
@@ -61,6 +78,11 @@ export interface TodoWiring {
   todoCapabilityDeps: NonNullable<CapabilityDeps['todoDeps']>;
   /** The `todos` capability domain's deps. */
   capabilityDeps: NonNullable<CapabilityDeps['todoPromiseDeps']>;
+  /**
+   * Ask for a to-do turn pass now: queue settings or the install stop changed, so a waiting or
+   * held to-do may start.
+   */
+  pump(): void;
   /** Disarm every due timer. */
   stop(): void;
 }
@@ -93,7 +115,13 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
     ownerExists: ownerAccountExists,
   };
   const todoStore = new TodoStore(deps.db);
-  const todoTurns = new TodoTurns({ db: deps.db, ...todoTurnSeams(deps) });
+  const todoTurns = new TodoTurns({
+    db: deps.db,
+    readTodo: (id) => todoStore.get(id),
+    turnLive: deps.turnLive,
+    limits: deps.limits,
+    ...todoTurnSeams(deps),
+  });
   const todos = new TodoService({
     store: todoStore,
     agentExists,
@@ -110,9 +138,6 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
       );
     },
   });
-  // Turns queued past a charge's daily cap start the next UTC day, and turns a passing refusal
-  // held retry; checked hourly. Never at boot: Mesh and the rooms are not up yet then, and a
-  // launch there would only fail.
   // Tell whoever a promise was made to when its agent moves, drops or keeps it (DOR-3034); both
   // agent tools share it.
   const tellRecipient = createTodoRecipientNotice({
@@ -135,16 +160,7 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
       await chat.send(from, { to: toAgentId, message: text, summary: 'A promise changed' });
     },
   });
-  const drain = () =>
-    void todoTurns
-      .drainQueued((id) => todoStore.get(id))
-      .catch((err: unknown) =>
-        logger.warn('[todos] queued to-do turns did not drain', {
-          error: err instanceof Error ? err.message : String(err),
-        })
-      );
-  const drainTimer = setInterval(drain, TODO_QUEUE_DRAIN_MS);
-  drainTimer.unref?.();
+  const runner = wireTodoTurnPasses(todoTurns, [deps.onRunEnded, deps.onAgentResumed]);
   return {
     service,
     todos,
@@ -194,9 +210,51 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
       tellRecipient,
       carriesOutsideWords: (id) => rowCarriesOutsideWords(todoStore.get(id)),
     },
+    pump: runner.pump,
     stop: () => {
-      clearInterval(drainTimer);
+      runner.stop();
       service.stop();
+    },
+  };
+}
+
+/**
+ * When the to-do turn runner passes: soon after a run ends or an agent resumes (its held to-dos
+ * are tried again, every rule read anew), and on a timer. Never at boot: Mesh and the rooms are
+ * not up yet then, and a launch there would only fail. The run record and the pause service start
+ * later in boot, so each tick listens to any hook not yet heard.
+ *
+ * @param todoTurns - The runner.
+ * @param hooks - What starts a pass soon.
+ */
+function wireTodoTurnPasses(
+  todoTurns: TodoTurns,
+  hooks: readonly TodoPassHook[]
+): { pump: () => void; stop: () => void } {
+  const pump = () => void todoTurns.pump();
+  let settle: ReturnType<typeof setTimeout> | null = null;
+  const soon = () => {
+    settle ??= setTimeout(() => {
+      settle = null;
+      pump();
+    }, RUN_END_SETTLE_MS);
+    settle.unref?.();
+  };
+  const offs: ((() => void) | undefined)[] = hooks.map(() => undefined);
+  const listen = () => hooks.forEach((hook, i) => (offs[i] ??= hook(soon)));
+  const tick = () => {
+    listen();
+    pump();
+  };
+  listen();
+  const timer = setInterval(tick, TODO_PASS_MS);
+  timer.unref?.();
+  return {
+    pump,
+    stop: () => {
+      clearInterval(timer);
+      if (settle) clearTimeout(settle);
+      for (const off of offs) off?.();
     },
   };
 }

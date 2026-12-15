@@ -34,10 +34,8 @@ function workQueueTransportMocks(): WorkQueueMethods {
     getWorkQueue: vi.fn().mockImplementation((agentId: string) =>
       Promise.resolve({
         agentId,
-        enabled: false,
+        enabled: true,
         target: 1,
-        dailyStartCap: 20,
-        startsToday: 0,
         allStopped: false,
         hold: null,
         items: [],

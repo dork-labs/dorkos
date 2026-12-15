@@ -37,7 +37,9 @@ export interface TodoTurnSeamDeps {
  *
  * @param deps - The database and the lazy agent registry.
  */
-export function todoTurnSeams(deps: TodoTurnSeamDeps): Omit<TodoTurnsDeps, 'db' | 'now'> {
+export function todoTurnSeams(
+  deps: TodoTurnSeamDeps
+): Omit<TodoTurnsDeps, 'db' | 'now' | 'readTodo' | 'turnLive' | 'limits'> {
   const chats = deps.directChats ?? todoDirectChatPort(deps.db);
   return {
     async prepare(request) {

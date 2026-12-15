@@ -41,7 +41,6 @@
     "src/services/tasks/agent-mode/agent-mode-run-origin.ts": 2,
     "src/services/tasks/lifecycle/schedule-credits-model.ts": 1,
     "src/services/tasks/session/active-run-sessions.ts": 1,
-    "src/services/tasks/session/run-account.ts": 1,
-    "src/services/work-queue/work-queue-wiring.ts": 1
+    "src/services/tasks/session/run-account.ts": 1
   }
 }

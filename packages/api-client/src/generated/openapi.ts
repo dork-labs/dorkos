@@ -6548,7 +6548,7 @@ export interface paths {
          * Open an agent’s work queue
          * @description **Preview.** This operation may change in any release.
          *
-         *     What waits in order, what is running, what recently ended, whether the queue is on, its target and daily cap, and what is stopping the next start.
+         *     What waits in order, what is running, what recently ended, whether the queue is on, how many of its to-do turns run at once, and what is stopping the next start.
          */
         get: operations["work-queue.view_queue"];
         put?: never;
@@ -6560,7 +6560,7 @@ export interface paths {
          * Change how an agent’s work queue runs
          * @description **Preview.** This operation may change in any release.
          *
-         *     Turn a queue on or off, or set its target or daily cap. A queue is off until a person turns it on.
+         *     Turn a queue on or off, or set how many of its to-do turns run at once. A queue is on, one at a time, until a person changes it.
          */
         patch: operations["work-queue.change_settings"];
         trace?: never;
@@ -19493,15 +19493,13 @@ export interface components {
             agentId: string;
             enabled: boolean;
             target: number;
-            dailyStartCap: number;
-            startsToday: number;
             allStopped: boolean;
             hold: components["schemas"]["WorkQueueHold"];
             items: components["schemas"]["WorkItem"][];
             recent: components["schemas"]["WorkItem"][];
         };
         /** @enum {string|null} */
-        WorkQueueHold: "stopped" | "daily-cap" | "disk" | "load" | "accounts" | "signed-out" | "chat-waiting" | "permission" | "agent-paused" | "agent-missing" | null;
+        WorkQueueHold: "stopped" | "agent-paused" | "agent-missing" | null;
         WorkItem: {
             id: string;
             agentId: string;
@@ -63420,7 +63418,6 @@ export interface operations {
                 "application/json": {
                     enabled?: boolean;
                     target?: number;
-                    dailyStartCap?: number;
                 };
             };
         };

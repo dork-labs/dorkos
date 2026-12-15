@@ -1,8 +1,8 @@
 /**
- * Work queue — the agent's ordered list of work (DOR-3462). Off until a person
- * turns it on; then, when one of its queued chats ends under the target, the next
- * item starts on its own. A person sees the list, orders it, adds to it, turns it
- * off, sets its limits, and can stop every queue at once. Only drawn on your own
+ * Work queue — the agent's settings for its to-dos (DOR-3462, ADR 261214-165920):
+ * on or off, how many run at once, and the stop for every agent. The items it
+ * still lists wait until they move into to-dos (DOR-5704); a person orders,
+ * removes or adds them here. Only drawn on your own
  * agents and DorkBot: the prompts are yours, and the routes refuse anyone else.
  *
  * @module features/profile/ui/pages/WorkQueuePage
@@ -12,7 +12,6 @@ import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import {
   WORK_ITEM_PROMPT_MAX,
   WORK_ITEM_TITLE_MAX,
-  WORK_QUEUE_DAILY_CAP_MAX,
   WORK_QUEUE_TARGET_MAX,
   type UpdateWorkQueueRequest,
   type WorkItem,
@@ -31,16 +30,9 @@ import {
 import { Button, Input, Switch, Textarea } from '@/layers/shared/ui';
 import type { ProfilePageContentProps } from './types';
 
-/** Why the next item is not starting. */
+/** What holds this agent's to-dos. */
 const HOLD_WORDS: Record<WorkQueueHold, string> = {
   stopped: 'Waiting: every queue is stopped.',
-  'daily-cap': 'Waiting: this queue reached its limit for today.',
-  disk: 'Waiting: under 20 GB of disk free.',
-  load: 'Waiting: this computer is too busy.',
-  accounts: 'Waiting: every account is near its limit.',
-  'signed-out': 'Waiting: every account with usage left is signed out.',
-  'chat-waiting': 'Waiting: the next chat starts when one running now finishes.',
-  permission: 'Waiting: this agent must ask before starting chats.',
   'agent-paused': 'Waiting: this agent is paused.',
   'agent-missing': 'Waiting: this agent is not registered.',
 };
@@ -217,8 +209,7 @@ function WorkQueueBody({ agentId }: { agentId: string }) {
   const requeue = useRequeueWorkItem(agentId);
 
   if (!queue.data) return null;
-  const { enabled, target, dailyStartCap, startsToday, allStopped, hold, items, recent } =
-    queue.data;
+  const { enabled, target, allStopped, hold, items, recent } = queue.data;
   const waiting = items.filter((item) => item.state === 'queued');
   const running = items.filter((item) => item.state !== 'queued');
   const change = (body: UpdateWorkQueueRequest) => update.mutate(body);
@@ -239,21 +230,15 @@ function WorkQueueBody({ agentId }: { agentId: string }) {
     >
       <div className="flex flex-col gap-3">
         <SwitchRow
-          label="Start the next item on its own"
+          label="Start to-dos on their own"
           checked={enabled}
           onChange={(on) => change({ enabled: on })}
         />
         <NumberRow
-          label="Chats at once"
+          label="To-dos at once"
           value={target}
           max={WORK_QUEUE_TARGET_MAX}
           onSave={(next) => change({ target: next })}
-        />
-        <NumberRow
-          label={`Starts per day (${startsToday} today)`}
-          value={dailyStartCap}
-          max={WORK_QUEUE_DAILY_CAP_MAX}
-          onSave={(next) => change({ dailyStartCap: next })}
         />
         <SwitchRow
           label="Stop every agent's queue"

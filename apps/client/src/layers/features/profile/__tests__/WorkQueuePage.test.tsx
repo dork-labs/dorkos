@@ -47,8 +47,6 @@ function renderPage(queue: Partial<WorkQueue>) {
     agentId: MEMBER.agent!.manifestId,
     enabled: true,
     target: 1,
-    dailyStartCap: 20,
-    startsToday: 0,
     allStopped: false,
     hold: null,
     items: [],
@@ -93,7 +91,7 @@ describe('WorkQueuePage', () => {
 
   it('turns the queue off', async () => {
     const transport = renderPage({ items: [item('next')] });
-    fireEvent.click(await screen.findByRole('switch', { name: 'Start the next item on its own' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Start to-dos on their own' }));
     await waitFor(() =>
       expect(transport.updateWorkQueue).toHaveBeenCalledWith(MEMBER.agent!.manifestId, {
         enabled: false,
@@ -109,27 +107,27 @@ describe('WorkQueuePage', () => {
     expect(vi.mocked(transport.setWorkQueuesStopped).mock.calls[0]?.[0]).toBe(true);
   });
 
-  it('sets the daily start limit when focus leaves it', async () => {
-    const transport = renderPage({ startsToday: 3 });
-    const input = await screen.findByLabelText('Starts per day (3 today)');
-    fireEvent.change(input, { target: { value: '5' } });
+  it('sets how many to-dos run at once when focus leaves it', async () => {
+    const transport = renderPage({});
+    const input = await screen.findByLabelText('To-dos at once');
+    fireEvent.change(input, { target: { value: '3' } });
     fireEvent.blur(input);
     await waitFor(() =>
       expect(transport.updateWorkQueue).toHaveBeenCalledWith(MEMBER.agent!.manifestId, {
-        dailyStartCap: 5,
+        target: 3,
       })
     );
   });
 
   it('says what is holding the next start', async () => {
-    renderPage({ hold: 'load', items: [item('next')] });
-    expect(await screen.findByText('Waiting: this computer is too busy.')).toBeInTheDocument();
+    renderPage({ hold: 'agent-paused', items: [item('next')] });
+    expect(await screen.findByText('Waiting: this agent is paused.')).toBeInTheDocument();
   });
 
   it('says nothing about a hold while off', async () => {
-    renderPage({ hold: 'load', enabled: false, items: [item('next')] });
+    renderPage({ hold: 'agent-paused', enabled: false, items: [item('next')] });
     await screen.findByText('next');
-    expect(screen.queryByText('Waiting: this computer is too busy.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Waiting: this agent is paused.')).not.toBeInTheDocument();
   });
 
   it('says how an item ended, and offers to queue it again', async () => {

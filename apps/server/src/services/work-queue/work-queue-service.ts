@@ -27,14 +27,7 @@ export type WorkQueueActor =
 
 /** A stable refusal code. */
 export type WorkQueueErrorCode =
-  | 'NOT_FOUND'
-  | 'NOT_YOURS'
-  | 'NOT_QUEUED'
-  | 'NOT_ENDED'
-  | 'FULL'
-  | 'BAD_CWD'
-  | 'CAP_CEILING'
-  | 'STALE_QUEUE';
+  'NOT_FOUND' | 'NOT_YOURS' | 'NOT_QUEUED' | 'NOT_ENDED' | 'FULL' | 'BAD_CWD' | 'STALE_QUEUE';
 
 /** A refusal, in a sentence the caller can show. */
 export class WorkQueueError extends Error {
@@ -59,7 +52,7 @@ export interface WorkQueueServiceDeps {
   store: WorkQueueStore;
   /** What is stopping one agent's next start, or null. */
   holdOf(agentId: string): WorkQueueHold | null;
-  /** Ask for a pass soon, because something changed. */
+  /** Ask the to-do runner for a pass, because something that governs it changed. */
   wake(): void;
   /** The time now. */
   now?: () => Date;
@@ -90,13 +83,11 @@ export class WorkQueueService {
    * @param agentId - The agent.
    */
   read(agentId: string): WorkQueue {
-    const { enabled, target, dailyStartCap } = this.deps.store.settings(agentId);
+    const { enabled, target } = this.deps.store.settings(agentId);
     return {
       agentId,
       enabled,
       target,
-      dailyStartCap,
-      startsToday: this.deps.store.startsOn(agentId, this.now().toISOString().slice(0, 10)),
       allStopped: this.deps.store.allStopped(),
       hold: this.deps.holdOf(agentId),
       items: this.deps.store.open(agentId).map(toWorkItem),
@@ -162,34 +153,19 @@ export class WorkQueueService {
   }
 
   /**
-   * Change queue settings after the surface authorizes the exact change. A person’s
-   * daily-cap choice also sets the ceiling; an agent’s change never moves it.
+   * Change queue settings after the surface authorizes the exact change. They govern the agent's
+   * to-do turns, so a change asks the to-do runner for a pass.
    *
    * @param agentId - The agent.
    * @param body - What changes.
-   * @param options - Whether this is an authorized agent change.
    */
-  update(agentId: string, body: UpdateWorkQueueRequest, options: { agent?: true } = {}): WorkQueue {
+  update(agentId: string, body: UpdateWorkQueueRequest): WorkQueue {
     const before = this.read(agentId);
-    if (
-      body.dailyStartCap !== undefined &&
-      options.agent &&
-      body.dailyStartCap > this.deps.store.settings(agentId).dailyCapCeiling
-    ) {
-      throw new WorkQueueError(
-        'CAP_CEILING',
-        'Daily cap exceeds the Settings limit. Lower it first.'
-      );
-    }
     this.deps.store.updateSettings(
       agentId,
       {
-        ...(!options.agent && body.dailyStartCap !== undefined
-          ? { dailyCapCeiling: body.dailyStartCap }
-          : {}),
         ...(body.enabled !== undefined ? { enabled: body.enabled } : {}),
         ...(body.target !== undefined ? { target: body.target } : {}),
-        ...(body.dailyStartCap !== undefined ? { dailyStartCap: body.dailyStartCap } : {}),
       },
       this.now().toISOString()
     );
@@ -200,7 +176,7 @@ export class WorkQueueService {
 
   /**
    * Stop every queue on this install, or lift the stop. A person's call. Chats
-   * already running keep going; nothing new starts.
+   * already running keep going; no to-do turn starts while it holds.
    *
    * @param stopped - Whether they are stopped.
    */
