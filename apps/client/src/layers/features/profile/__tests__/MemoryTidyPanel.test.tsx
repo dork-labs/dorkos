@@ -12,7 +12,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { MemoryTidyStatus } from '@dorkos/shared/memory-tidy';
+import type { MemoryTidyRunsPage, MemoryTidyStatus } from '@dorkos/shared/memory-tidy';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import { TransportProvider } from '@/layers/shared/model';
 import { MOCK_TEAM_ROSTER } from '@/dev/mock-samples';
@@ -23,14 +23,19 @@ vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), err
 const MEMBER = MOCK_TEAM_ROSTER.find((member) => member.id === 'agent-warden')!;
 const AGENT_ID = MEMBER.agent!.manifestId;
 
-/** A memory two-thirds full, two notes in the inbox, and three past tidies. */
+/** A memory two-thirds full, and two notes in the inbox. */
 const STATUS: MemoryTidyStatus = {
   mode: 'off',
   inherited: true,
   fullness: 68,
   inboxNotes: 2,
+  lastTidiedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
   queued: false,
   supported: true,
+};
+
+/** Three past tidies; only the newest can be put back. */
+const RUNS: MemoryTidyRunsPage = {
   runs: [
     {
       id: 'run-3',
@@ -57,11 +62,13 @@ const STATUS: MemoryTidyStatus = {
       undoable: false,
     },
   ],
+  nextCursor: null,
 };
 
 function renderPanel(status: MemoryTidyStatus = STATUS) {
   const transport = createMockTransport({
     getMemoryTidyStatus: vi.fn().mockResolvedValue(status),
+    listMemoryTidyRuns: vi.fn().mockResolvedValue(RUNS),
     setMemoryTidyMode: vi.fn().mockResolvedValue({ mode: 'dry-run', inherited: false }),
   });
   const queryClient = new QueryClient({
@@ -86,6 +93,8 @@ describe('MemoryTidyPanel', () => {
 
     expect(await screen.findByText('Memory is 68% full')).toBeInTheDocument();
     expect(transport.getMemoryTidyStatus).toHaveBeenCalledWith(AGENT_ID);
+    expect(transport.listMemoryTidyRuns).toHaveBeenCalledWith(AGENT_ID, { limit: 5 });
+    await screen.findByText('Would merge 4 notes');
     expect(screen.getByRole('radio', { name: 'Default (Off)' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Off' })).not.toBeChecked();
     expect(screen.getByText('2 notes wait for the next tidy.')).toBeInTheDocument();
@@ -97,15 +106,16 @@ describe('MemoryTidyPanel', () => {
     const transport = renderPanel({ ...STATUS, mode: 'on', inherited: false });
     await screen.findByText('Memory is 68% full');
 
-    const undoButtons = screen.getAllByRole('button', { name: 'Undo' });
+    const undoButtons = await screen.findAllByRole('button', { name: 'Undo' });
     expect(undoButtons).toHaveLength(1);
     const row = undoButtons[0]!.closest('li')!;
     expect(within(row).getByText(/6 merged, 2 dropped/)).toBeInTheDocument();
 
     await userEvent.click(undoButtons[0]!);
     await waitFor(() => expect(transport.undoMemoryTidy).toHaveBeenCalledWith(AGENT_ID, 'run-3'));
-    // Undo rewrote MEMORY.md: the status and the agent are both read again.
+    // Undo rewrote MEMORY.md: the status, the runs and the agent are all read again.
     await waitFor(() => expect(transport.getMemoryTidyStatus).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(transport.listMemoryTidyRuns).toHaveBeenCalledTimes(2));
   });
 
   it('Tidy now asks the server to tidy this agent', async () => {
@@ -114,6 +124,7 @@ describe('MemoryTidyPanel', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Tidy now' }));
     await waitFor(() => expect(transport.runMemoryTidy).toHaveBeenCalledWith(AGENT_ID));
+    await waitFor(() => expect(transport.listMemoryTidyRuns).toHaveBeenCalledTimes(2));
   });
 
   it('turns Tidy now off while tidying is off', async () => {

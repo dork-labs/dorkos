@@ -12,7 +12,6 @@ import type { MemoryTidyMode } from '@dorkos/shared/memory-tidy';
 import { listTidyRuns } from '../tidy-run.js';
 import {
   createMemoryTidyService,
-  nightlySlot,
   type MemoryTidyServiceDeps,
   type TidyServiceAgent,
 } from '../tidy-service.js';
@@ -217,11 +216,22 @@ describe('the gates', () => {
 });
 
 describe('the nightly slot', () => {
-  it('falls between 02:00 and 04:59, the same every time for one agent', () => {
+  it('falls between 02:00 and 04:59 for every agent', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     for (const id of ['agent-a', 'agent-b', 'agent-c', 'agent-wren', 'x'.repeat(40)]) {
-      expect(nightlySlot(id)).toBeGreaterThanOrEqual(120);
-      expect(nightlySlot(id)).toBeLessThanOrEqual(299);
-      expect(nightlySlot(id)).toBe(nightlySlot(id));
+      const before = calls;
+      clock = new Date('2026-12-15T01:59:00');
+      const svc = service({ id });
+      svc.start();
+      vi.advanceTimersByTime(15 * 60_000);
+      await svc.drain();
+      expect(calls).toBe(before);
+
+      clock = new Date('2026-12-15T05:00:00');
+      vi.advanceTimersByTime(15 * 60_000);
+      await svc.drain();
+      expect(calls).toBe(before + 1);
+      svc.stop();
     }
   });
 

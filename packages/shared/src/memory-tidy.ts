@@ -15,6 +15,7 @@ import { z } from 'zod';
 
 import { MEMORY_MAX_CHARS } from './convention-files.js';
 import { MemoryNoteDescriptionSchema } from './memory-provider.js';
+import { nextCursorOutput } from './paging.js';
 
 // ---------------------------------------------------------------------------
 // Fullness
@@ -237,11 +238,23 @@ export const MemoryTidyStatusSchema = z.object({
   inherited: z.boolean(),
   fullness: z.number().int().min(0).max(100),
   inboxNotes: z.number().int().min(0),
+  /** When the last tidy that changed memory ran, or `null` when none has. */
+  lastTidiedAt: z.string().nullable(),
   /** Whether a tidy is queued or running: true until its write is done. */
   queued: z.boolean(),
   /** Whether this agent can be tidied at all: only Claude Code agents, for now. */
   supported: z.boolean(),
-  runs: z.array(MemoryTidyRunSchema),
 });
 /** What the Memory page shows about an agent's tidy. See {@link MemoryTidyStatusSchema}. */
 export type MemoryTidyStatus = z.infer<typeof MemoryTidyStatusSchema>;
+
+/** The most past tidies one page of the list holds. */
+export const MEMORY_TIDY_RUNS_PAGE_MAX = 50;
+
+/** One page of an agent's past tidies, newest first. */
+export const MemoryTidyRunsPageSchema = z.object({
+  runs: z.array(MemoryTidyRunSchema),
+  nextCursor: nextCursorOutput,
+});
+/** One page of an agent's past tidies. See {@link MemoryTidyRunsPageSchema}. */
+export type MemoryTidyRunsPage = z.infer<typeof MemoryTidyRunsPageSchema>;

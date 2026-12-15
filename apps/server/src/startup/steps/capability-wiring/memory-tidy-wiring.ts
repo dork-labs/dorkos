@@ -38,7 +38,7 @@ function withMode(mode: MemoryTidyMode | undefined): { mode?: MemoryTidyMode } {
 }
 
 /** The default for an agent with no tidy setting of its own, until the pilot ends. */
-export const MEMORY_TIDY_DEFAULT_MODE: MemoryTidyMode = 'off';
+const MEMORY_TIDY_DEFAULT_MODE: MemoryTidyMode = 'off';
 
 /** An account this full is left alone (the team's usage rule). */
 const ACCOUNT_BUSY_PCT = 80;

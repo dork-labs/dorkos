@@ -126320,7 +126320,7 @@
           "Memory"
         ],
         "summary": "See an agent’s memory tidy",
-        "description": "**Preview.** This operation may change in any release.\n\nHow full an agent’s memory is, whether a tidy is queued, and its recent tidies.",
+        "description": "**Preview.** This operation may change in any release.\n\nHow full an agent’s memory is, its tidy setting, and whether a tidy is queued.",
         "parameters": [
           {
             "schema": {
@@ -126361,58 +126361,17 @@
                       "type": "integer",
                       "minimum": 0
                     },
+                    "lastTidiedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "queued": {
                       "type": "boolean"
                     },
                     "supported": {
                       "type": "boolean"
-                    },
-                    "runs": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "at": {
-                            "type": "string"
-                          },
-                          "trigger": {
-                            "type": "string",
-                            "enum": [
-                              "nightly",
-                              "high-water",
-                              "manual"
-                            ]
-                          },
-                          "outcome": {
-                            "type": "string",
-                            "enum": [
-                              "tidied",
-                              "proposed",
-                              "skipped",
-                              "failed",
-                              "undone"
-                            ]
-                          },
-                          "summary": {
-                            "type": "string"
-                          },
-                          "undoable": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "at",
-                          "trigger",
-                          "outcome",
-                          "summary",
-                          "undoable"
-                        ]
-                      }
                     }
                   },
                   "required": [
@@ -126420,9 +126379,9 @@
                     "inherited",
                     "fullness",
                     "inboxNotes",
+                    "lastTidiedAt",
                     "queued",
-                    "supported",
-                    "runs"
+                    "supported"
                   ]
                 }
               }
@@ -126532,7 +126491,225 @@
         "x-stability": "preview"
       }
     },
-    "/api/agents/{agentId}/memory-tidy/run": {
+    "/api/agents/{agentId}/memory-tidy/runs": {
+      "get": {
+        "operationId": "memory.tidy_runs",
+        "tags": [
+          "Memory"
+        ],
+        "summary": "List an agent’s memory tidies",
+        "description": "**Preview.** This operation may change in any release.\n\nAn agent’s past memory tidies, newest first, a page at a time. Only the newest tidy that changed the memory can be undone.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "agentId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "description": "How many this page holds, 1 to 50."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 50.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List an agent’s memory tidies result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "runs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "at": {
+                            "type": "string"
+                          },
+                          "trigger": {
+                            "type": "string",
+                            "enum": [
+                              "nightly",
+                              "high-water",
+                              "manual"
+                            ]
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": [
+                              "tidied",
+                              "proposed",
+                              "skipped",
+                              "failed",
+                              "undone"
+                            ]
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "undoable": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "at",
+                          "trigger",
+                          "outcome",
+                          "summary",
+                          "undoable"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    }
+                  },
+                  "required": [
+                    "runs",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
       "post": {
         "operationId": "memory.tidy_now",
         "tags": [
@@ -126675,7 +126852,7 @@
         "x-stability": "preview"
       }
     },
-    "/api/agents/{agentId}/memory-tidy/undo": {
+    "/api/agents/{agentId}/memory-tidy/restores": {
       "post": {
         "operationId": "memory.tidy_undo",
         "tags": [

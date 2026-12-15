@@ -8,17 +8,29 @@
  *
  * @module shared/transport-memory-tidy
  */
-import type { MemoryTidyMode, MemoryTidyStatus } from './memory-tidy.js';
+import type { MemoryTidyMode, MemoryTidyRunsPage, MemoryTidyStatus } from './memory-tidy.js';
 
 /** Read and act on an agent's memory tidy. Person-only routes. */
 export interface MemoryTidyTransport {
   /**
-   * How full the agent's memory is, its tidy setting, and its recent tidies
-   * (`GET /api/agents/{agentId}/memory-tidy`).
+   * How full the agent's memory is, its tidy setting, and whether a tidy is
+   * queued (`GET /api/agents/{agentId}/memory-tidy`).
    *
    * @param agentId - The agent's registry id.
    */
   getMemoryTidyStatus(agentId: string): Promise<MemoryTidyStatus>;
+  /**
+   * One page of the agent's past tidies, newest first
+   * (`GET /api/agents/{agentId}/memory-tidy/runs`). Only the newest tidy that
+   * changed the memory is `undoable`.
+   *
+   * @param agentId - The agent's registry id.
+   * @param page - How many (1 to 50, default 10), and the last page's `nextCursor`.
+   */
+  listMemoryTidyRuns(
+    agentId: string,
+    page?: { limit?: number; cursor?: string }
+  ): Promise<MemoryTidyRunsPage>;
   /**
    * Set how the agent's memory is tidied
    * (`POST /api/agents/{agentId}/memory-tidy/mode`). `'default'` clears the
@@ -33,7 +45,7 @@ export interface MemoryTidyTransport {
     mode: MemoryTidyMode | 'default'
   ): Promise<{ mode: MemoryTidyMode; inherited: boolean }>;
   /**
-   * Queue a tidy now (`POST /api/agents/{agentId}/memory-tidy/run`). It runs
+   * Queue a tidy now (`POST /api/agents/{agentId}/memory-tidy/runs`). It runs
    * once the agent has no turn going.
    *
    * @param agentId - The agent's registry id.
@@ -41,7 +53,7 @@ export interface MemoryTidyTransport {
   runMemoryTidy(agentId: string): Promise<{ queued: boolean }>;
   /**
    * Put the agent's memory back to before its newest tidy
-   * (`POST /api/agents/{agentId}/memory-tidy/undo`). Only that one run, once.
+   * (`POST /api/agents/{agentId}/memory-tidy/restores`). Only that one run, once.
    *
    * @param agentId - The agent's registry id.
    * @param runId - The run to undo: the one whose `undoable` is true.

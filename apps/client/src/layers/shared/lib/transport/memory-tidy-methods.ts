@@ -1,10 +1,14 @@
 /**
  * The Transport methods for an agent's memory tidy (DOR-4308, DOR-4312): its
- * status, its setting, tidy now, and Undo.
+ * status, its past tidies, its setting, tidy now, and Undo.
  *
  * @module shared/lib/transport/memory-tidy-methods
  */
-import type { MemoryTidyMode, MemoryTidyStatus } from '@dorkos/shared/memory-tidy';
+import type {
+  MemoryTidyMode,
+  MemoryTidyRunsPage,
+  MemoryTidyStatus,
+} from '@dorkos/shared/memory-tidy';
 import { createTransportApiClient } from './api-client';
 
 /**
@@ -17,6 +21,16 @@ export function createMemoryTidyMethods(baseUrl: string) {
   return {
     async getMemoryTidyStatus(agentId: string): Promise<MemoryTidyStatus> {
       return (await api.call('memory.tidy_status', { path: { agentId } })) as MemoryTidyStatus;
+    },
+
+    async listMemoryTidyRuns(
+      agentId: string,
+      page: { limit?: number; cursor?: string } = {}
+    ): Promise<MemoryTidyRunsPage> {
+      return (await api.call('memory.tidy_runs', {
+        path: { agentId },
+        query: page,
+      })) as MemoryTidyRunsPage;
     },
 
     async setMemoryTidyMode(

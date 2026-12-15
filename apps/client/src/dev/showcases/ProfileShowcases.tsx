@@ -3,7 +3,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { TeamMember } from '@dorkos/shared/team-schemas';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 import type { HeartbeatMeasures, HeartbeatStatus } from '@dorkos/shared/heartbeat-schemas';
-import type { MemoryTidyMode, MemoryTidyStatus } from '@dorkos/shared/memory-tidy';
+import type {
+  MemoryTidyMode,
+  MemoryTidyRunsPage,
+  MemoryTidyStatus,
+} from '@dorkos/shared/memory-tidy';
 import {
   PERMISSION_AREAS,
   type AgentPermissionsResponse,
@@ -263,18 +267,24 @@ function fixturePermissions(): AgentPermissionsResponse {
 
 /**
  * What the Memory page's tidy panel reads: no choice of its own (so the default
- * shows), a memory near full with notes in the inbox, and three past tidies, the
- * newest of which Undo can put back.
+ * shows), and a memory near full with notes in the inbox.
  */
 function fixtureMemoryTidy(): MemoryTidyStatus {
-  const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
   return {
     mode: 'off',
     inherited: true,
     fullness: 82,
     inboxNotes: 3,
+    lastTidiedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
     queued: false,
     supported: true,
+  };
+}
+
+/** Three past tidies, the newest of which Undo can put back. */
+function fixtureMemoryTidyRuns(): MemoryTidyRunsPage {
+  const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  return {
     runs: [
       {
         id: 'run-3',
@@ -301,6 +311,7 @@ function fixtureMemoryTidy(): MemoryTidyStatus {
         undoable: false,
       },
     ],
+    nextCursor: null,
   };
 }
 
@@ -322,6 +333,7 @@ function useFixtureTransport(): Transport {
         if (prop === 'getAgentPermissions') return async () => fixturePermissions();
         if (prop === 'getMemoryTidyStatus')
           return async () => ({ ...fixtureMemoryTidy(), ...tidyMode });
+        if (prop === 'listMemoryTidyRuns') return async () => fixtureMemoryTidyRuns();
         if (prop === 'setMemoryTidyMode')
           return async (_agentId: string, mode: MemoryTidyMode | 'default') => {
             tidyMode =

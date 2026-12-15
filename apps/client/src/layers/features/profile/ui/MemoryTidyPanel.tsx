@@ -40,9 +40,6 @@ const OUTCOME_WORDS: Record<MemoryTidyRun['outcome'], string> = {
   undone: 'Undone',
 };
 
-/** How many past tidies the page lists. */
-const RECENT_RUNS = 5;
-
 /** "3h ago", "just now", "yesterday, 11 pm": a relative time that reads mid-sentence. */
 function sinceWords(at: string): string {
   const words = formatRelativeTime(at);
@@ -100,13 +97,14 @@ export interface MemoryTidyPanelProps {
 /** The memory tidy's setting, status, Tidy now and recent tidies. */
 export function MemoryTidyPanel({ member }: MemoryTidyPanelProps) {
   const agentId = member.agent?.manifestId ?? null;
-  const { status, setMode, run, undo } = useMemoryTidy(agentId);
+  const { status, runs, setMode, run, undo } = useMemoryTidy(agentId);
 
   if (!agentId || !status.data) return null;
   const tidy = status.data;
+  const recent = runs.data?.runs ?? [];
   const { mode, inherited, supported } = tidy;
   const chosen: TidyChoice = inherited ? 'default' : mode;
-  const lastTidied = tidy.runs.find((r) => r.outcome === 'tidied');
+  const lastTidied = tidy.lastTidiedAt ? { at: tidy.lastTidiedAt } : undefined;
   // While inherited, the mode in force is the default's, so its label can name it.
   const defaultLabel = inherited
     ? `Default (${MODES.find((m) => m.value === mode)?.label ?? mode})`
@@ -186,11 +184,11 @@ export function MemoryTidyPanel({ member }: MemoryTidyPanelProps) {
         </span>
       </div>
 
-      {tidy.runs.length > 0 && (
+      {recent.length > 0 && (
         <div data-slot="memory-tidy-runs">
           <h3 className="text-sm font-semibold">Recent tidies</h3>
           <ul className="divide-y">
-            {tidy.runs.slice(0, RECENT_RUNS).map((r) => (
+            {recent.map((r) => (
               <RunRow
                 key={r.id}
                 run={r}

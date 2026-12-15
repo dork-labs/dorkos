@@ -202,7 +202,7 @@ export function createMemoryTidyService(deps: MemoryTidyServiceDeps): MemoryTidy
  *
  * @param agentId - The agent.
  */
-export function nightlySlot(agentId: string): number {
+function nightlySlot(agentId: string): number {
   const spread = createHash('sha256').update(agentId).digest().readUInt16BE(0) % 180;
   return 2 * 60 + spread;
 }

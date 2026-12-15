@@ -30,7 +30,7 @@ import { resolveClaudeBinaryBeforePath } from '../sdk/sdk-utils.js';
 type LaunchProject = Parameters<typeof resolveLaunchAccountRoot>[0]['project'];
 
 /** How long a one-shot call may take when the caller does not say. */
-export const ONE_SHOT_TIMEOUT_MS = 120_000;
+const ONE_SHOT_TIMEOUT_MS = 120_000;
 
 /** One question for the model, answered in one turn with no tools. */
 export interface OneShotRequest {
@@ -65,11 +65,11 @@ export interface OneShotResult {
 }
 
 /** Why a one-shot call failed. */
-export type OneShotErrorCode =
+type OneShotErrorCode =
   'credits-skipped' | 'account-refused' | 'timeout' | 'aborted' | 'no-answer' | 'failed';
 
 /** A one-shot call that failed. The message is plain; the SDK's own error is on `cause`. */
-export class OneShotError extends Error {
+class OneShotError extends Error {
   /**
    * Build the error.
    *
@@ -88,7 +88,7 @@ export class OneShotError extends Error {
 }
 
 /** The slice of the SDK `Query` a one-shot call uses. */
-export type OneShotQuery = AsyncIterable<SDKMessage> & Pick<Query, 'close'>;
+type OneShotQuery = AsyncIterable<SDKMessage> & Pick<Query, 'close'>;
 
 /** Injectable collaborators, all defaulted for production. */
 export interface ClaudeOneShotDeps {
@@ -119,7 +119,7 @@ export interface ClaudeOneShotDeps {
  * @returns The Claude config folder to run in.
  * @throws {OneShotError} `account-refused` when no account may run it.
  */
-export async function resolveOneShotAccountRoot(
+async function resolveOneShotAccountRoot(
   req: OneShotRequest,
   projectOf?: (folder: string) => Promise<LaunchProject>
 ): Promise<string> {

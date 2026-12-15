@@ -17,6 +17,7 @@ import {
 } from '../../../core/capabilities/index.js';
 import { memoryDomain } from '../../memory-capabilities.js';
 import { resetMemoryProvider } from '../../index.js';
+import { memoryHistoryDir } from '../tidy-requests.js';
 import { createMemoryTidyService, type TidyServiceAgent } from '../tidy-service.js';
 import type { TidyModel } from '../tidy-run.js';
 
@@ -55,6 +56,14 @@ const call = (id: string, input: Record<string, unknown>) =>
   registry.invoke(id, { agentId: agent.id, ...input }, asPerson()) as Promise<
     Record<string, unknown>
   >;
+
+/** The first page of the agent's past tidies. */
+const runs = async () =>
+  (
+    (await call('memory.tidy_runs', {})) as {
+      runs: Array<Record<string, unknown> & { id: string }>;
+    }
+  ).runs;
 
 beforeEach(async () => {
   resetMemoryProvider();
@@ -96,10 +105,11 @@ describe('memory.tidy_status', () => {
       inherited: true,
       fullness: Math.floor((MEMORY.length / 8000) * 100),
       inboxNotes: 2,
+      lastTidiedAt: null,
       queued: false,
       supported: true,
-      runs: [],
     });
+    expect(await call('memory.tidy_runs', {})).toEqual({ runs: [], nextCursor: null });
   });
 
   it('says an agent that does not run on Claude Code cannot be tidied', async () => {
@@ -114,55 +124,96 @@ describe('memory.tidy_status', () => {
   });
 });
 
+describe('memory.tidy_runs', () => {
+  /** Five past runs, written oldest first as the run list keeps them. */
+  async function writeRuns() {
+    const lines = [1, 2, 3, 4, 5].map((n) =>
+      JSON.stringify({
+        id: `run-${n}`,
+        at: `2026-12-0${n}T12:00:00.000Z`,
+        trigger: 'nightly',
+        outcome: n === 5 ? 'proposed' : 'tidied',
+        summary: `run ${n}`,
+        undoable: true,
+        snapshotId: `snap-${n}`,
+      })
+    );
+    await mkdir(memoryHistoryDir(agent.path), { recursive: true });
+    await writeFile(path.join(memoryHistoryDir(agent.path), 'runs.jsonl'), `${lines.join('\n')}\n`);
+  }
+
+  it('pages newest first, and only the newest tidied run is undoable', async () => {
+    await writeRuns();
+    const first = (await call('memory.tidy_runs', { limit: 2 })) as {
+      runs: Array<{ id: string; undoable: boolean }>;
+      nextCursor: string | null;
+    };
+    expect(first.runs.map((r) => [r.id, r.undoable])).toEqual([
+      ['run-5', false],
+      ['run-4', true],
+    ]);
+    expect(first.runs[0]).not.toHaveProperty('snapshotId');
+
+    const rest = (await call('memory.tidy_runs', { cursor: first.nextCursor, limit: 10 })) as {
+      runs: Array<{ id: string; undoable: boolean }>;
+      nextCursor: string | null;
+    };
+    expect(rest.runs.map((r) => [r.id, r.undoable])).toEqual([
+      ['run-3', false],
+      ['run-2', false],
+      ['run-1', false],
+    ]);
+    expect(rest.nextCursor).toBeNull();
+  });
+
+  it('refuses a cursor it did not give, never reading it as page one', async () => {
+    await writeRuns();
+    await expect(call('memory.tidy_runs', { cursor: 'not-a-cursor' })).rejects.toMatchObject({
+      payload: { code: 'INVALID_CURSOR' },
+    });
+  });
+});
+
 describe('memory.tidy_now', () => {
   it('queues a tidy that waits while the agent is busy', async () => {
     busy = true;
     expect(await call('memory.tidy_now', {})).toEqual({ queued: true });
-    expect(await call('memory.tidy_status', {})).toMatchObject({ queued: true, runs: [] });
+    expect(await call('memory.tidy_status', {})).toMatchObject({ queued: true });
+    expect(await runs()).toEqual([]);
   });
 
   it('runs it, and the status lists the run as undoable without its snapshot id', async () => {
     await call('memory.tidy_now', {});
-    await vi.waitFor(async () =>
-      expect((await call('memory.tidy_status', {})).runs).toHaveLength(1)
-    );
-    const { runs } = (await call('memory.tidy_status', {})) as {
-      runs: Array<Record<string, unknown>>;
-    };
-    expect(runs[0]).toMatchObject({ outcome: 'tidied', undoable: true, trigger: 'manual' });
-    expect(runs[0]).not.toHaveProperty('snapshotId');
+    await vi.waitFor(async () => expect(await runs()).toHaveLength(1));
+    const [run] = await runs();
+    expect(run).toMatchObject({ outcome: 'tidied', undoable: true, trigger: 'manual' });
+    expect(run).not.toHaveProperty('snapshotId');
   });
 });
 
 describe('memory.tidy_undo', () => {
   it('puts back the last tidy once, and refuses a second Undo', async () => {
     await call('memory.tidy_now', {});
-    await vi.waitFor(async () =>
-      expect((await call('memory.tidy_status', {})).runs).toHaveLength(1)
-    );
+    await vi.waitFor(async () => expect(await runs()).toHaveLength(1));
     expect(await readFile(memoryFile(), 'utf8')).not.toBe(MEMORY);
-    const { runs } = (await call('memory.tidy_status', {})) as { runs: Array<{ id: string }> };
+    const [run] = await runs();
 
-    expect(await call('memory.tidy_undo', { runId: runs[0]!.id })).toEqual({ undone: true });
+    expect(await call('memory.tidy_undo', { runId: run!.id })).toEqual({ undone: true });
     expect(await readFile(memoryFile(), 'utf8')).toBe(MEMORY);
-    expect((await call('memory.tidy_status', {})).runs).toMatchObject([
-      { outcome: 'undone', undoable: false },
-    ]);
-    await expect(call('memory.tidy_undo', { runId: runs[0]!.id })).rejects.toMatchObject({
+    expect(await runs()).toMatchObject([{ outcome: 'undone', undoable: false }]);
+    await expect(call('memory.tidy_undo', { runId: run!.id })).rejects.toMatchObject({
       payload: { code: 'TIDY_NOT_UNDOABLE' },
     });
   });
 
   it('lets only one of two Undos at once put the memory back', async () => {
     await call('memory.tidy_now', {});
-    await vi.waitFor(async () =>
-      expect((await call('memory.tidy_status', {})).runs).toHaveLength(1)
-    );
-    const { runs } = (await call('memory.tidy_status', {})) as { runs: Array<{ id: string }> };
+    await vi.waitFor(async () => expect(await runs()).toHaveLength(1));
+    const [run] = await runs();
 
     const results = await Promise.allSettled([
-      call('memory.tidy_undo', { runId: runs[0]!.id }),
-      call('memory.tidy_undo', { runId: runs[0]!.id }),
+      call('memory.tidy_undo', { runId: run!.id }),
+      call('memory.tidy_undo', { runId: run!.id }),
     ]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(results.find((r) => r.status === 'rejected')).toMatchObject({
@@ -181,6 +232,7 @@ describe('memory.tidy_undo', () => {
 describe('the doors are a person’s only', () => {
   it.each([
     ['memory.tidy_status', {}],
+    ['memory.tidy_runs', {}],
     ['memory.tidy_now', {}],
     ['memory.tidy_undo', { runId: 'any-run' }],
     ['memory.tidy_mode', { mode: 'off' }],
@@ -197,9 +249,15 @@ describe('the doors are a person’s only', () => {
   });
 
   it('none of them is an agent tool', () => {
-    const ids = ['memory.tidy_status', 'memory.tidy_now', 'memory.tidy_undo', 'memory.tidy_mode'];
+    const ids = [
+      'memory.tidy_status',
+      'memory.tidy_runs',
+      'memory.tidy_now',
+      'memory.tidy_undo',
+      'memory.tidy_mode',
+    ];
     const doors = memoryDomain.capabilities.filter((c) => ids.includes(c.id));
-    expect(doors).toHaveLength(4);
+    expect(doors).toHaveLength(5);
     for (const capability of doors) {
       expect(capability.surfaces.mcp).toBeUndefined();
     }

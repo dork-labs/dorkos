@@ -98,6 +98,7 @@ type SliceMethods =
   | 'continueOnRuntime'
   | 'getChatLinks'
   | 'getMemoryTidyStatus'
+  | 'listMemoryTidyRuns'
   | 'setMemoryTidyMode'
   | 'runMemoryTidy'
   | 'undoMemoryTidy';
@@ -256,10 +257,11 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
       inherited: true,
       fullness: 0,
       inboxNotes: 0,
+      lastTidiedAt: null,
       queued: false,
       supported: true,
-      runs: [],
     }),
+    listMemoryTidyRuns: vi.fn().mockResolvedValue({ runs: [], nextCursor: null }),
     setMemoryTidyMode: vi.fn().mockResolvedValue({ mode: 'off', inherited: true }),
     runMemoryTidy: vi.fn().mockResolvedValue({ queued: true }),
     undoMemoryTidy: vi.fn().mockResolvedValue({ undone: true }),

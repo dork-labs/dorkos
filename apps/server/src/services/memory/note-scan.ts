@@ -36,8 +36,7 @@ export function setNoteSecretSweep(sweep: (text: string) => string): void {
 }
 
 /** Why a note was refused, one code per rule. */
-export type NoteScanCode =
-  'stamp-shaped' | 'secret-shaped' | 'hidden-characters' | 'instruction-shaped';
+type NoteScanCode = 'stamp-shaped' | 'secret-shaped' | 'hidden-characters' | 'instruction-shaped';
 
 /** A refused note: which rule caught it, and what the agent should do instead. */
 export interface NoteScanRefusal {

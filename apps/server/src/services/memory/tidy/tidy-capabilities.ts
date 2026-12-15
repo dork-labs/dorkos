@@ -11,17 +11,22 @@
 import { z } from 'zod';
 import { undoMemorySnapshot } from '@dorkos/memory';
 import {
+  MEMORY_TIDY_RUNS_PAGE_MAX,
   MemoryTidyModeSchema,
+  MemoryTidyRunsPageSchema,
   MemoryTidyStatusSchema,
   fullnessPercent,
 } from '@dorkos/shared/memory-tidy';
 import { MEMORY_MAX_CHARS } from '@dorkos/shared/convention-files';
+import { pageCursorInput } from '@dorkos/shared/paging';
 
 import {
   defineCapability,
+  invalidCursor,
   type CapabilityDeps,
   CapabilityToolError,
 } from '../../core/capabilities/capability-definition.js';
+import { keysetPage } from '../../../lib/paging/keyset-page.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
 import { getMemoryProvider } from '../index.js';
 import { listTidyRuns, markTidyRunUndone } from './tidy-run.js';
@@ -73,11 +78,11 @@ function refuseHeldNetwork(context: CapabilityHandlerContext): void {
   }
 }
 
-/** `memory.tidy_status`: how full the agent's memory is, and what its tidy did. */
-export const tidyStatusCapability = defineCapability({
+/** `memory.tidy_status`: how full the agent's memory is, its setting, and whether a tidy waits. */
+const tidyStatusCapability = defineCapability({
   id: 'memory.tidy_status',
   title: 'See an agent’s memory tidy',
-  description: 'How full an agent’s memory is, whether a tidy is queued, and its recent tidies.',
+  description: 'How full an agent’s memory is, its tidy setting, and whether a tidy is queued.',
   tier: 'observe',
   area: null,
   areaNote: 'a person’s door to an agent’s memory',
@@ -97,7 +102,6 @@ export const tidyStatusCapability = defineCapability({
       inbox?.status === 'present'
         ? inbox.content.split('\n').filter((line) => line.startsWith('- ')).length
         : 0;
-    const runs = (await listTidyRuns(agent.path)).slice(0, 10);
     return {
       ...tidy.service.modeOf(agent),
       fullness: fullnessPercent(
@@ -105,19 +109,60 @@ export const tidyStatusCapability = defineCapability({
         MEMORY_MAX_CHARS
       ),
       inboxNotes,
+      lastTidiedAt:
+        (await listTidyRuns(agent.path)).find((run) => run.outcome === 'tidied')?.at ?? null,
       queued: tidy.service.isPending(agent.path),
       supported: agent.runtime === 'claude-code',
-      // The newest tidied run is the only one Undo may put back.
-      runs: runs.map(({ snapshotId: _snapshot, ...run }, index) => ({
-        ...run,
-        undoable: run.undoable && runs.findIndex((r) => r.outcome === 'tidied') === index,
-      })),
     };
   },
 });
 
+/** `memory.tidy_runs`: the agent's past tidies, newest first, a page at a time. */
+const tidyRunsCapability = defineCapability({
+  id: 'memory.tidy_runs',
+  title: 'List an agent’s memory tidies',
+  description:
+    'An agent’s past memory tidies, newest first, a page at a time. Only the newest tidy ' +
+    'that changed the memory can be undone.',
+  tier: 'observe',
+  area: null,
+  areaNote: 'a person’s door to an agent’s memory',
+  input: AgentInput.extend({
+    cursor: pageCursorInput,
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(MEMORY_TIDY_RUNS_PAGE_MAX)
+      .default(10)
+      .describe(`How many this page holds, 1 to ${MEMORY_TIDY_RUNS_PAGE_MAX}.`),
+  }),
+  output: MemoryTidyRunsPageSchema,
+  surfaces: {
+    http: { method: 'get', path: '/api/agents/{agentId}/memory-tidy/runs', audience: 'person' },
+  },
+  invoke: async (deps, { agentId, cursor, limit }) => {
+    const { agent } = agentOf(deps, agentId);
+    const runs = await listTidyRuns(agent.path);
+    // The newest tidied run is the only one Undo may put back, judged on the whole list.
+    const newestTidied = runs.findIndex((r) => r.outcome === 'tidied');
+    const shown = runs.map(({ snapshotId: _snapshot, ...run }, index) => ({
+      ...run,
+      undoable: run.undoable && newestTidied === index,
+    }));
+    const page = keysetPage(
+      `memory-tidy-runs:${agent.id}`,
+      shown,
+      (run) => [run.at, run.id],
+      { cursor, limit: Number(limit ?? 10) },
+      invalidCursor
+    );
+    return { runs: page.items, nextCursor: page.nextCursor };
+  },
+});
+
 /** `memory.tidy_now`: queue a tidy of this agent's memory now. */
-export const tidyNowCapability = defineCapability({
+const tidyNowCapability = defineCapability({
   id: 'memory.tidy_now',
   title: 'Tidy an agent’s memory now',
   description: 'Queue a tidy of an agent’s memory. It runs once the agent has no turn going.',
@@ -128,7 +173,7 @@ export const tidyNowCapability = defineCapability({
   input: AgentInput,
   output: z.object({ queued: z.boolean() }),
   surfaces: {
-    http: { method: 'post', path: '/api/agents/{agentId}/memory-tidy/run', audience: 'person' },
+    http: { method: 'post', path: '/api/agents/{agentId}/memory-tidy/runs', audience: 'person' },
   },
   invoke: async (deps, { agentId }, context) => {
     refuseHeldNetwork(context);
@@ -172,7 +217,7 @@ async function undoRun(agentPath: string, runId: string): Promise<void> {
 }
 
 /** `memory.tidy_undo`: put an agent's memory back to before its last tidy. */
-export const tidyUndoCapability = defineCapability({
+const tidyUndoCapability = defineCapability({
   id: 'memory.tidy_undo',
   title: 'Undo an agent’s last memory tidy',
   description:
@@ -184,7 +229,11 @@ export const tidyUndoCapability = defineCapability({
   input: AgentInput.extend({ runId: z.string().min(1).max(100) }),
   output: z.object({ undone: z.boolean() }),
   surfaces: {
-    http: { method: 'post', path: '/api/agents/{agentId}/memory-tidy/undo', audience: 'person' },
+    http: {
+      method: 'post',
+      path: '/api/agents/{agentId}/memory-tidy/restores',
+      audience: 'person',
+    },
   },
   invoke: async (deps, { agentId, runId }, context) => {
     refuseHeldNetwork(context);
@@ -203,7 +252,7 @@ export const tidyUndoCapability = defineCapability({
 });
 
 /** `memory.tidy_mode`: a person sets how an agent's memory is tidied. */
-export const tidyModeCapability = defineCapability({
+const tidyModeCapability = defineCapability({
   id: 'memory.tidy_mode',
   title: 'Set how an agent’s memory is tidied',
   description: 'Tidy an agent’s memory automatically, plan without changing anything, or never.',
@@ -227,9 +276,10 @@ export const tidyModeCapability = defineCapability({
   },
 });
 
-/** The four tidy doors, for the memory domain. */
+/** The five tidy doors, for the memory domain. */
 export const tidyCapabilities = [
   tidyStatusCapability,
+  tidyRunsCapability,
   tidyNowCapability,
   tidyUndoCapability,
   tidyModeCapability,

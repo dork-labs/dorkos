@@ -4,12 +4,13 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { creditsClaudeRoot } from '../../credits-root.js';
-import {
-  createClaudeOneShot,
-  OneShotError,
-  type ClaudeOneShotDeps,
-  type OneShotQuery,
-} from '../one-shot-completion.js';
+import { createClaudeOneShot, type ClaudeOneShotDeps } from '../one-shot-completion.js';
+
+/** What the SDK's query hands back, as the one-shot reads it. */
+type OneShotQuery = ReturnType<NonNullable<ClaudeOneShotDeps['queryFactory']>>;
+
+/** A one-shot refusal, read by shape as its callers read it (`tidy-run.ts`). */
+type OneShotRefusal = Error & { code: string };
 
 let scratch: string;
 let tmpRoot: string;
@@ -122,8 +123,7 @@ describe('createClaudeOneShot', () => {
     const call = oneShotWith(fake)({ system: 's', prompt: 'p', timeoutMs: 20 });
 
     const error = await call.catch((err: unknown) => err);
-    expect(error).toBeInstanceOf(OneShotError);
-    expect((error as OneShotError).code).toBe('timeout');
+    expect(error).toMatchObject({ name: 'OneShotError', code: 'timeout' });
     expect(fake.calls[0]!.options.abortController!.signal.aborted).toBe(true);
     expect(fake.close).toHaveBeenCalledTimes(1);
     expect(await fs.readdir(tmpRoot)).toEqual([]);
@@ -136,7 +136,7 @@ describe('createClaudeOneShot', () => {
       creditsClaudeRoot()
     )({ system: 's', prompt: 'p' }).catch((err: unknown) => err);
 
-    expect((error as OneShotError).code).toBe('credits-skipped');
+    expect(error).toMatchObject({ name: 'OneShotError', code: 'credits-skipped' });
     expect(fake.calls).toHaveLength(0);
     expect(await fs.readdir(tmpRoot)).toEqual([]);
   });
@@ -151,7 +151,7 @@ describe('createClaudeOneShot', () => {
     const fake = fakeQuery([failed]);
     const error = (await oneShotWith(fake)({ system: 's', prompt: 'p' }).catch(
       (err: unknown) => err
-    )) as OneShotError;
+    )) as OneShotRefusal;
 
     expect(error.code).toBe('failed');
     expect(error.message).toBe('The model call failed.');

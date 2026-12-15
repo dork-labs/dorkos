@@ -177,7 +177,7 @@ describe('the owner on a held network device', () => {
     expect(await call('memory.tidy_now', {})).toEqual({ queued: true });
     // A dry run: it plans, keeps the proposal and writes nothing.
     await vi.waitFor(async () =>
-      expect((await call('memory.tidy_status', {})).runs).toMatchObject([{ outcome: 'proposed' }])
+      expect((await call('memory.tidy_runs', {})).runs).toMatchObject([{ outcome: 'proposed' }])
     );
     expect(await readFile(memoryFile(), 'utf8')).toBe(MEMORY);
   });
