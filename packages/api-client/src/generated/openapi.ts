@@ -6596,10 +6596,10 @@ export interface paths {
         };
         get?: never;
         /**
-         * Stop every work queue
+         * Stop every agent's to-dos
          * @description **Preview.** This operation may change in any release.
          *
-         *     Stop every queue (`stopped: true`) or lift the stop. Chats already running keep going.
+         *     Stop every agent's to-dos from starting (`stopped: true`) or lift the stop. Chats already running keep going.
          */
         put: operations["work-queue.stop_all"];
         post?: never;
@@ -19350,6 +19350,18 @@ export interface components {
         };
         /** @enum {string} */
         UnclaimedChatStatus: "pending" | "claimed" | "ignored" | "blocked";
+        TodoPromiseListItem: components["schemas"]["TodoPromise"] & {
+            run?: components["schemas"]["TodoRun"];
+        };
+        /** @enum {string} */
+        TodoState: "open" | "kept" | "missed" | "dropped";
+        TodoRun: {
+            /** @enum {string} */
+            state: "running" | "waiting" | "held" | "ran" | "own" | "not-started";
+            reason: components["schemas"]["TodoRunReason"];
+        } | null;
+        /** @enum {string|null} */
+        TodoRunReason: "slot" | "last-run" | "tomorrow" | "retry" | "stopped" | "paused" | "off" | "depth" | null;
         TodoPromise: {
             id: string;
             agentId: string;
@@ -19372,11 +19384,10 @@ export interface components {
             /** @enum {string|null} */
             confirmState: "asked" | "confirmed" | "not-yet" | null;
             delivered: string | null;
+            rank: string | null;
         };
-        /** @enum {string} */
-        TodoState: "open" | "kept" | "missed" | "dropped";
         ListTodoPromisesResponse: {
-            todoPromises: components["schemas"]["TodoPromise"][];
+            todoPromises: components["schemas"]["TodoPromiseListItem"][];
         };
         Todo: {
             id: string;
@@ -63582,7 +63593,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Stop every work queue result */
+            /** @description Stop every agent's to-dos result */
             200: {
                 headers: {
                     [name: string]: unknown;

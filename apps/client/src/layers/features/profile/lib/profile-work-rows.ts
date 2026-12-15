@@ -119,14 +119,6 @@ export function workFold(ctx: ProfileRowsContext): ProfileRowGroup {
     });
   }
   rows.push(todosRow(ctx));
-  // Yours only, so it is here and not on someone else's agent: its doors are the owner's.
-  rows.push({
-    id: 'work-queue',
-    kind: 'nav',
-    label: 'Work queue',
-    value: null,
-    page: 'work-queue',
-  });
   rows.push(heartbeatRow(ctx));
   // What it did, and what was done to it, from the audit log. No value: a count
   // of every recorded action is a number nobody acts on.

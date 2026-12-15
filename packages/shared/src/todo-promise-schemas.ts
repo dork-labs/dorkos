@@ -71,6 +71,8 @@ export const TodoPromiseSchema = z
     confirmState: z.enum(['asked', 'confirmed', 'not-yet']).nullable(),
     /** A link to what was delivered when it was kept (a pull request, a message, a file), or null. */
     delivered: z.string().nullable(),
+    /** Its place in the agent's own order, the order its to-dos start in; null when unranked. */
+    rank: z.string().nullable(),
   })
   .openapi('TodoPromise');
 
@@ -141,9 +143,53 @@ export const ListTodoPromisesQuerySchema = z
 /** A list-to-dos query. */
 export type ListTodoPromisesQuery = z.infer<typeof ListTodoPromisesQuerySchema>;
 
+/**
+ * Why a to-do waits or is held, as the runner sees it now (ADR 261214-165920, DOR-5705):
+ * - `slot`: every slot is busy; it starts when one frees.
+ * - `last-run`: its last run is still going.
+ * - `tomorrow`: whoever gave it has started their most for today (Security's loop guard).
+ * - `retry`: it could not start just now and is tried again in a few minutes.
+ * - `stopped`, `paused`, `off`: every agent's to-dos stopped, the agent paused, or its to-dos not
+ *   starting on their own.
+ * - `depth`: passed between agents too many times; it waits for a person.
+ */
+export const TodoRunReasonSchema = z
+  .enum(['slot', 'last-run', 'tomorrow', 'retry', 'stopped', 'paused', 'off', 'depth'])
+  .openapi('TodoRunReason');
+
+/** Why a to-do waits or is held. */
+export type TodoRunReason = z.infer<typeof TodoRunReasonSchema>;
+
+/**
+ * Where an open to-do's run stands, so its row says why it is or isn't starting:
+ * - `running`: its run is live.
+ * - `waiting`: it starts on its turn; `reason` says what it waits for.
+ * - `held`: it starts only once something changes; `reason` says what.
+ * - `ran`: its run ended and it is still open; it starts again only when asked.
+ * - `own`: the agent's own promise, worked through its heartbeat; it never starts a run.
+ * - `not-started`: no run was ever asked of it.
+ */
+export const TodoRunSchema = z
+  .object({
+    state: z.enum(['running', 'waiting', 'held', 'ran', 'own', 'not-started']),
+    reason: TodoRunReasonSchema.nullable(),
+  })
+  .openapi('TodoRun');
+
+/** Where an open to-do's run stands. */
+export type TodoRun = z.infer<typeof TodoRunSchema>;
+
+/** One to-do as a list reads it: the to-do, and where its run stands (null once closed). */
+export const TodoPromiseListItemSchema = TodoPromiseSchema.extend({
+  run: TodoRunSchema.nullable().optional(),
+}).openapi('TodoPromiseListItem');
+
+/** One to-do as a list reads it. */
+export type TodoPromiseListItem = z.infer<typeof TodoPromiseListItemSchema>;
+
 /** The answer to a list request. */
 export const ListTodoPromisesResponseSchema = z
-  .object({ todoPromises: z.array(TodoPromiseSchema) })
+  .object({ todoPromises: z.array(TodoPromiseListItemSchema) })
   .openapi('ListTodoPromisesResponse');
 
 /** A list-to-dos response. */

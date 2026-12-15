@@ -62,7 +62,8 @@ export class WorkQueueService {
    * @param body - What changes.
    */
   update(agentId: string, body: UpdateWorkQueueRequest): WorkQueue {
-    const before = this.read(agentId);
+    // The audit row keeps the settings alone, not where each to-do stood at the time.
+    const before = this.deps.store.settings(agentId);
     this.deps.store.updateSettings(
       agentId,
       {
@@ -71,7 +72,7 @@ export class WorkQueueService {
       },
       this.now().toISOString()
     );
-    this.record('configure', agentId, before, this.read(agentId));
+    this.record('configure', agentId, before, this.deps.store.settings(agentId));
     this.deps.wake();
     return this.read(agentId);
   }

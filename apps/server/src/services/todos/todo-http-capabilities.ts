@@ -33,7 +33,9 @@ import {
   ListTodoPromisesQuerySchema,
   ListTodoPromisesResponseSchema,
   TodoPromiseSchema,
+  type TodoRun,
 } from '@dorkos/shared/todo-promise-schemas';
+import type { TodoRow } from '@dorkos/db';
 import {
   ListTodosQuerySchema,
   ListTodosResponseSchema,
@@ -150,6 +152,8 @@ declare module '../core/capabilities/capability-definition.js' {
       agentExists(agentId: string): boolean;
       /** Whether a promise's stored words came from outside the team (DOR-4666). */
       carriesOutsideWords?(id: string): boolean;
+      /** Where each open to-do's run stands, by id (DOR-5705); absent when turns aren't wired. */
+      runsOf?(rows: readonly TodoRow[]): ReadonlyMap<string, TodoRun>;
     };
   }
 }
@@ -344,7 +348,12 @@ export const todoPromiseHttpDomain: CapabilityDomain = {
             : promiseKeyOf(openPageCursor(name, cursor, invalidCursor));
         const { rows, more } = promises.pages.page(filter, after, limit);
         const now = Date.now();
-        const items = rows.map((row) => toTodoPromise(row, now));
+        // Every open row says why it is or isn't starting (DOR-5705).
+        const runs = promises.runsOf?.(rows);
+        const items = rows.map((row) => ({
+          ...toTodoPromise(row, now),
+          run: runs?.get(row.id) ?? null,
+        }));
         markIfInTurn(
           context,
           items.map((item) => item.id),

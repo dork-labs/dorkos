@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { UpdateWorkQueueRequest } from '@dorkos/shared/work-queue-schemas';
+import { todoPromiseKeys } from '@/layers/entities/todo';
 import { useTransport } from '@/layers/shared/model';
 
 /** How often a queue re-reads: its hold can change without the app (an agent paused, say). */
@@ -8,9 +9,12 @@ const REFRESH_MS = 10_000;
 /** The query key of one agent's queue. */
 const queueKey = (agentId: string) => ['work-queue', agentId] as const;
 
-/** Re-read one agent's queue after a write. */
+/** Re-read one agent's queue after a write, and the to-do rows that say what it holds. */
 const refresh = (queryClient: QueryClient, agentId: string) =>
-  queryClient.invalidateQueries({ queryKey: queueKey(agentId) });
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: queueKey(agentId) }),
+    queryClient.invalidateQueries({ queryKey: todoPromiseKeys.all }),
+  ]);
 
 /**
  * One agent's work queue.
@@ -52,6 +56,10 @@ export function useSetWorkQueuesStopped() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (stopped: boolean) => transport.setWorkQueuesStopped(stopped),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['work-queue'] }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['work-queue'] }),
+        queryClient.invalidateQueries({ queryKey: todoPromiseKeys.all }),
+      ]),
   });
 }

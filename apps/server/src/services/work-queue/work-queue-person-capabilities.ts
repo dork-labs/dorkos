@@ -136,15 +136,15 @@ const workQueueUpdateCapability = defineCapability({
 });
 
 /**
- * `work-queue.stop_all`: stop every queue on this install, or lift the stop.
+ * `work-queue.stop_all`: stop every agent's to-dos on this install from starting, or lift the stop.
  *
  * @internal Exported for testing.
  */
 export const workQueueStopAllCapability = defineCapability({
   id: 'work-queue.stop_all',
-  title: 'Stop every work queue',
+  title: "Stop every agent's to-dos",
   description:
-    'Stop every queue (`stopped: true`) or lift the stop. Chats already running keep going.',
+    "Stop every agent's to-dos from starting (`stopped: true`) or lift the stop. Chats already running keep going.",
   tier: 'act',
   area: null,
   areaNote: PERSON_ONLY_NOTE,
