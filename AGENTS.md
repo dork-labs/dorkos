@@ -105,7 +105,7 @@ Rules today:
 
 `/flow` is the workflow engine. It lives in the marketplace repo (`dork-labs/marketplace`, `plugins/flow/`) and works here only once installed from the DorkOS Marketplace at project scope; there is no in-repo copy. All tracker I/O goes through its `linear-adapter` skill. The Linear team key is `DOR`. Reach Linear by hand only through the DorkOS Linear connection: `connectors_list_granted_operations` lists the actions, and `connectors_execute_read` / `connectors_execute_write` run them, guarded and audited. Never through a shared `composio` command-line login: it skips that guard and its audit (DOR-5645; `scripts/no-composio-cli/check-no-composio-cli.ts` enforces it). Never the `artblocks` work account. Reference: `contributing/flow-engine.md`.
 
-**Filing an issue means triaging it** ([contributing/prioritization.md](contributing/prioritization.md)): a MoSCoW priority, a size, a project, proof, a "done when" and a duplicate check. Group small follow-ups from one PR in one parent issue.
+**Filing an issue means triaging it** ([contributing/prioritization.md](contributing/prioritization.md)): a MoSCoW priority, a size, a project, proof, a "done when" and a duplicate check. A review finding is fixed in its PR, noted as a `## Left out` line in the PR body, or, only if it is a Must the PR can't fix, filed and worked at once by the lead that found it ("Review findings" in that file).
 
 If compaction fires mid-`/flow`, keep verbatim: the work item id and title, stage and sub-step, gate state, spec dir, worktree path and branch, `flow-state.json`, open PR, and your assumptions.
 

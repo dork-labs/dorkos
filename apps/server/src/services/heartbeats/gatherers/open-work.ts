@@ -169,10 +169,10 @@ export async function openWorkChanges(
         for (const promise of promises) {
           changes.push(
             stalled(
-              `stalled:commitment:${promise.id}@${since}#${nudge}`,
+              `stalled:todo:${promise.id}@${since}#${nudge}`,
               `To-do ${promise.id} open, no chat running since ${new Date(since).toISOString()}`,
               since,
-              { kind: 'commitment', id: promise.id }
+              { kind: 'todo', id: promise.id }
             )
           );
         }

@@ -360,7 +360,7 @@ function follow(
   };
   apply();
   const unobserveTodos = deps.todoPromises.observe((event) =>
-    wakeAgent(event.todoPromise.agentId, { type: 'commitment-due', eventId: event.todoPromise.id })
+    wakeAgent(event.todoPromise.agentId, { type: 'todo-due', eventId: event.todoPromise.id })
   );
   // A turn started by any other message in a beat chat is an ordinary turn (§7.2).
   // Read from the run record: a beat names its run by its message id before it

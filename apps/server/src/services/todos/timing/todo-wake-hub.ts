@@ -20,7 +20,7 @@ export class TodoWakeHub {
   /**
    * Listen for wakes. The first observer also receives every wake held so far.
    *
-   * @param fn - Called with each `commitment.due` event.
+   * @param fn - Called with each `todo.due` event.
    * @returns A function that stops listening.
    */
   observe(fn: TodoPromiseObserver): () => void {
@@ -51,7 +51,7 @@ export class TodoWakeHub {
       try {
         observer(event);
       } catch (err) {
-        logger.warn('[to-dos] a commitment.due observer threw', {
+        logger.warn('[to-dos] a todo.due observer threw', {
           id: event.todoPromise.id,
           error: err instanceof Error ? err.message : String(err),
         });
