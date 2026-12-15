@@ -50,6 +50,7 @@ import {
 } from './todo-promise-service.js';
 import { isOverdue } from './todo-promise-view.js';
 import { listTodoRows, type TodoListFilter } from './todo-list.js';
+import { readChain } from './turns/todo-turn-chain.js';
 import {
   mayChangeState,
   mayEdit,
@@ -96,7 +97,7 @@ export interface NewTodo {
   readonly rank?: string;
   /** The folder its turn works in, a full path; only some makers may name one (`mayNameFolder`). */
   readonly folder?: string;
-  /** A longer prompt for its turn, always fenced when the turn reads it. */
+  /** A longer prompt for its turn: the person's own is an instruction, anyone else's is fenced. */
   readonly brief?: string;
   /** The message it was made from. */
   readonly source?: TodoSource;
@@ -205,18 +206,6 @@ export interface TodoServiceDeps {
   onTurnable?(row: TodoRow, chargedTo: string | null): void;
   /** The clock (tests pin it). */
   now?: () => Date;
-}
-
-/**
- * Read the stored chain. An unreadable chain is refused rather than read as empty: an empty chain
- * would let the to-do go back to an agent already in it.
- */
-function readChain(stored: string): string[] {
-  const value: unknown = JSON.parse(stored);
-  if (!Array.isArray(value) || !value.every((v) => typeof v === 'string')) {
-    throw new Error('todos.chain_agents is not a list of agent ids');
-  }
-  return value;
 }
 
 /**
@@ -376,6 +365,7 @@ export class TodoService {
       { field: 'assignee', after: assigneeLabel(row) },
       { field: 'authority', after: row.authority },
       ...(row.sourceRoomEntryId ? [{ field: 'sourceEntryId', after: row.sourceRoomEntryId }] : []),
+      ...(row.folder ? [{ field: 'folder', after: row.folder }] : []),
     ]);
     if (actor.kind === 'agent' && row.ownerAccount) {
       this.deps.store.recordPersonAsk(actor.agentId, row.id, row.createdAt);
@@ -503,7 +493,10 @@ export class TodoService {
       patch.agentId = change.assignee.kind === 'agent' ? change.assignee.agentId : null;
       patch.ownerAccount = change.assignee.kind === 'person' ? change.assignee.account : null;
       // A folder was checked for its first agent and its maker; it never moves with the to-do.
-      if (row.folder !== null) patch.folder = null;
+      if (row.folder !== null) {
+        patch.folder = null;
+        audit.push({ field: 'folder', before: row.folder, after: null });
+      }
       patch.chainDepth = chain.depth;
       patch.chainAgents = JSON.stringify(chain.agents);
       patch.dueNotifiedAt = null;

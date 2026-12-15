@@ -83,6 +83,7 @@ export const TODO_TOOL_REFUSALS: Readonly<Record<string, TodoToolRefusal>> = {
       'That agent is not in your space, so it cannot get your to-dos.',
       'That agent is already in this chain of to-dos. Ask the person instead.',
       'Only the person, or an agent in a turn DorkOS can vouch for, can set a folder.',
+      'Sign in as the owner on this device to pick a folder.',
       'That promise belongs to another agent. Only that agent or a person can change it.',
       'An agent records only its own promises.',
     ],

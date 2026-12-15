@@ -295,7 +295,7 @@ describe('the to-do turn runner', () => {
     });
   });
 
-  it('runs a moved queue item in its folder, outside the Direct chat, with its brief whole (DOR-5704)', async () => {
+  it('runs a to-do with a folder in it, outside the Direct chat, with its brief whole (DOR-5704)', async () => {
     const made = todos.create(PERSON, { what: 'Moved item', assignee: toA });
     await settled();
     await endRuns();

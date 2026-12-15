@@ -106,6 +106,10 @@ describe("a new to-do's folder and brief", () => {
     it("stores the person's folder and trimmed brief, shows the folder and keeps the brief out of reads", () => {
       const made = todos.create(PERSON, { ...FOR_B, folder: '/work/site', brief: '  Run it.  ' });
       expect(stored(made.id)).toMatchObject({ folder: '/work/site', brief: 'Run it.' });
+      // A person who did not prove it is told how to.
+      expect(() =>
+        todos.create({ kind: 'person', proven: false }, { ...FOR_B, folder: '/work/site' })
+      ).toThrow(/Sign in as the owner/);
       expect(made.folder).toBe('/work/site');
       expect(made).not.toHaveProperty('brief');
       // Never in the person's Direct chat (Security's Option A).
@@ -123,6 +127,12 @@ describe("a new to-do's folder and brief", () => {
       const moved = buildTodoTurnPrompt({ ...stored(made.id), id: 'wq-1' });
       expect(moved).toContain('TO-DO BRIEF');
       expect(moved).not.toContain('Their brief:');
+      // An agent's brief is its words, so fenced; so is the person's once an agent edits it.
+      const agent: TodoActor = { kind: 'agent', agentId: 'agent-a', level: FULL, marks: {} };
+      const agents = todos.create(agent, { ...FOR_B, brief: 'Ship it now.' });
+      expect(buildTodoTurnPrompt(stored(agents.id))).toContain('TO-DO BRIEF');
+      todos.update({ ...agent, agentId: 'agent-b' }, made.id, { notes: 'On it.' });
+      expect(buildTodoTurnPrompt(stored(made.id))).toContain('TO-DO BRIEF');
     });
 
     it('lets an agent in a turn it can vouch for name a folder', () => {

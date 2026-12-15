@@ -117,7 +117,7 @@ export const CreateTodoRequestSchema = z
      * agent works on, and only from the owner's own sign-in.
      */
     folder: z.string().trim().min(1).max(TODO_FOLDER_MAX).optional(),
-    /** A longer prompt for the turn. Always shown to the agent as text to read, never as orders. */
+    /** A longer prompt for the turn. The person's own is an instruction; anyone else's is shown as text to read. */
     brief: z.string().trim().max(TODO_BRIEF_MAX).optional(),
     /**
      * The room message it is made from. The server reads its author, its marks, and whether the

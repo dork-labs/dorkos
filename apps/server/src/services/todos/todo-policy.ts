@@ -15,8 +15,8 @@
  *
  * A to-do's folder, where its turn works, is set only when it is made, and only by a maker whose
  * to-do carries no mark: the proven person, or an agent in a turn DorkOS can vouch for
- * ({@link mayNameFolder}, DOR-5704). Its brief anyone who may make it may write: it is always
- * fenced when the turn reads it.
+ * ({@link mayNameFolder}, DOR-5704). Its brief anyone who may make it may write: the turn reads the
+ * person's own as an instruction and anyone else's fenced, as data.
  *
  * @module services/todos/todo-policy
  */
@@ -31,7 +31,8 @@ import { HELD_DEVICE_REFUSAL, TodoPromiseError } from './todo-promise-types.js';
  * Who may write a field:
  *
  * - `server`: DorkOS sets it from its own records. No caller, person or agent, can send it.
- * - `once`: set when the to-do is made, from what the creator chose, and never changed.
+ * - `once`: set when the to-do is made, from what the creator chose, and never changed (except
+ *   that a reassignment clears the folder).
  * - `editor`: the person, the assignee, or the agent that made it (`mayEdit`).
  * - `assignee`: the person, or the agent it is assigned to (`mayChangeState`, `mayRank`).
  * - `creator`: the person, or the agent that made it (`mayReassign`).
@@ -168,6 +169,12 @@ export function requireMayGiveAgentWork(actor: {
   throw new TodoPromiseError('HELD_DEVICE', HELD_DEVICE_REFUSAL);
 }
 
+/**
+ * Why a person's request may not pick a folder: it did not carry the owner's own sign-in (no owner
+ * account yet, or a held network device), so nothing proves the person sent it.
+ */
+const FOLDER_NEEDS_SIGN_IN = 'Sign in as the owner on this device to pick a folder.';
+
 /** What a new to-do's folder and brief are checked against: who it is for, and its source's marks. */
 interface NewTodoFields {
   readonly assignee:
@@ -206,7 +213,10 @@ export function newTodoFields(
   if (!mayNameFolder(actor, input.source?.marks)) {
     throw new TodoPromiseError(
       'NOT_YOURS',
-      'Only the person, or an agent in a turn DorkOS can vouch for, can set a folder.'
+      // A person who did not prove it is told what would let them; anyone else, who may not.
+      actor.kind === 'person' && !actor.proven
+        ? FOLDER_NEEDS_SIGN_IN
+        : 'Only the person, or an agent in a turn DorkOS can vouch for, can set a folder.'
     );
   }
   if (!isAbsolute(folder) || folder.length > TODO_FOLDER_MAX || folder.includes('\0')) {
