@@ -28,6 +28,7 @@ import { rowCarriesOutsideWords } from '../todo-authority.js';
 import { TodoService } from '../todo-service.js';
 import { TodoStore } from '../todo-store.js';
 import { TodoTurns } from '../todo-turns.js';
+import { runnerSeams } from './todo-turn-fixture.js';
 import { todosDomain } from '../todo-capabilities.js';
 import type { TodoSourceFacts } from '../todo-source.js';
 
@@ -122,6 +123,7 @@ describe('to-do tools', () => {
     const store = new TodoStore(db);
     turns = new TodoTurns({
       db,
+      ...runnerSeams(db),
       prepare: async (request) => {
         launched.push(request.agentId);
         return {

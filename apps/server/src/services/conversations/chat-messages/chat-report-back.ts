@@ -102,7 +102,6 @@ import { isBusy, isHolding, stoppedByParent } from './report-back/report-chat-st
 import { HeldWorkWatch, type HeldWatchHooks } from './report-back/held-work-watch.js';
 
 export { lastTurnText } from './report-back/report-text.js';
-export { reasonOf } from './report-back/report-reason.js';
 export { spinOffBriefing } from './spin-off-briefing.js';
 export { composeReport, type ReportNotice, type ReportReason } from './report-back/report-words.js';
 

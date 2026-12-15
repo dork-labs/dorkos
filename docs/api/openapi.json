@@ -21283,12 +21283,6 @@
           "target": {
             "type": "integer"
           },
-          "dailyStartCap": {
-            "type": "integer"
-          },
-          "startsToday": {
-            "type": "integer"
-          },
           "allStopped": {
             "type": "boolean"
           },
@@ -21312,8 +21306,6 @@
           "agentId",
           "enabled",
           "target",
-          "dailyStartCap",
-          "startsToday",
           "allStopped",
           "hold",
           "items",
@@ -21327,13 +21319,6 @@
         ],
         "enum": [
           "stopped",
-          "daily-cap",
-          "disk",
-          "load",
-          "accounts",
-          "signed-out",
-          "chat-waiting",
-          "permission",
           "agent-paused",
           "agent-missing",
           null
@@ -119626,7 +119611,7 @@
           "Work-queue"
         ],
         "summary": "Open an agent’s work queue",
-        "description": "**Preview.** This operation may change in any release.\n\nWhat waits in order, what is running, what recently ended, whether the queue is on, its target and daily cap, and what is stopping the next start.",
+        "description": "**Preview.** This operation may change in any release.\n\nWhat waits in order, what is running, what recently ended, whether the queue is on, how many of its to-do turns run at once, and what is stopping the next start.",
         "parameters": [
           {
             "schema": {
@@ -119760,7 +119745,7 @@
           "Work-queue"
         ],
         "summary": "Change how an agent’s work queue runs",
-        "description": "**Preview.** This operation may change in any release.\n\nTurn a queue on or off, or set its target or daily cap. A queue is off until a person turns it on.",
+        "description": "**Preview.** This operation may change in any release.\n\nTurn a queue on or off, or set how many of its to-do turns run at once. A queue is on, one at a time, until a person changes it.",
         "parameters": [
           {
             "schema": {
@@ -119787,11 +119772,6 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 64
-                  },
-                  "dailyStartCap": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 500
                   }
                 }
               }

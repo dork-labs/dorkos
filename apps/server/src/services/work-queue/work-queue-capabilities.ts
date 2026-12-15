@@ -50,7 +50,6 @@ const Target = {
 const Settings = z.object({
   enabled: z.boolean(),
   target: z.number().int(),
-  dailyStartCap: z.number().int(),
 });
 const Configure = z.object({ ...Target, before: Settings, changes: UpdateWorkQueueRequestSchema });
 const ItemTarget = z.object({ ...Target, id: z.string().min(1).max(100) });
@@ -109,6 +108,28 @@ function targetOf(
   return { queue, requester, target, name, identity };
 }
 
+/** What a refused stop names on its Activity line. */
+const STOP_QUEUE_ACTION = { id: 'work-queue.turn_off', title: 'Turn a work queue off' };
+
+/**
+ * Turning a queue off holds every to-do its agent was given, the owner's too, so a turn whose
+ * words came from outside, or whose marks cannot be read, never does it by itself (Security,
+ * DOR-5701). Narrowing is otherwise free, and a person can always turn it off.
+ */
+function refuseOutsideStop(
+  context: CapabilityInvocationContext | CapabilityHandlerContext,
+  agentPath: string
+): void {
+  const caller = { sessionId: sessionOf(context), agentPath };
+  const refusal = anotherAgentTurnRefusal(caller);
+  if (refusal !== 'GRANT_MARKED_TURN' && refusal !== 'GRANT_MARKS_UNREADABLE') return;
+  if (refusal === 'GRANT_MARKED_TURN') noteMarkedTurnRefusal(caller, STOP_QUEUE_ACTION);
+  throw new CapabilityToolError({
+    code: refusal,
+    error: 'This turn cannot turn a queue off. Ask a person.',
+  });
+}
+
 function answer<T>(run: () => T) {
   try {
     return run();
@@ -120,7 +141,7 @@ function answer<T>(run: () => T) {
 }
 
 function settings(queue: ReturnType<WorkQueueService['read']>) {
-  return { enabled: queue.enabled, target: queue.target, dailyStartCap: queue.dailyStartCap };
+  return { enabled: queue.enabled, target: queue.target };
 }
 
 function configureTarget(
@@ -147,8 +168,7 @@ function configureDirection(raw: unknown): 'narrow' | 'widen' {
   if (!parsed.success) return 'widen';
   const { before, changes } = parsed.data;
   return (changes.enabled === true && !before.enabled) ||
-    (changes.target !== undefined && changes.target > before.target) ||
-    (changes.dailyStartCap !== undefined && changes.dailyStartCap > before.dailyStartCap)
+    (changes.target !== undefined && changes.target > before.target)
     ? 'widen'
     : 'narrow';
 }
@@ -187,7 +207,7 @@ export const workQueueDomain: CapabilityDomain = {
       tier: 'destructive',
       area: 'agents',
       description:
-        'Queue one standalone prompt for yourself or agentId. Adding work asks a person, even at Full. Other-agent writes refuse marked, agent-started, scheduled and heartbeat turns. The chat keeps the requester’s marks and runs no higher than either agent or its first run. Queues start only when enabled and within their caps.',
+        'Queue one standalone prompt for yourself or agentId. Adding work asks a person, even at Full. Other-agent writes refuse marked, agent-started, scheduled and heartbeat turns. Queued items no longer start on their own: they wait until they move into to-dos. To get work started, give the agent a to-do.',
       permissionDirectionForInput: () => 'widen',
       approvalDisplayFields: ['agentId', 'title', 'cwd'],
       // The card names the target agent rather than its id.
@@ -292,7 +312,7 @@ export const workQueueDomain: CapabilityDomain = {
       tier: 'destructive',
       area: 'agents',
       description:
-        'Change enabled, target or dailyStartCap on your queue or agentId. Supply current settings as before. Narrowing needs no Ask; widening asks even at Full. An agent cannot raise the daily cap past the last limit a person set in queue Settings.',
+        'Change enabled or target on your queue or agentId; they govern its to-do turns. Supply current settings as before. Narrowing needs no Ask; widening asks even at Full.',
       permissionDirectionForInput: configureDirection,
       approvalDisplayFields: ['agentId', 'before', 'changes'],
       // The card names the target agent rather than its id.
@@ -310,7 +330,8 @@ export const workQueueDomain: CapabilityDomain = {
           .join('\n')}`;
       },
       invoke: async (deps, input, context) => {
-        const { queue, target } = configureTarget(deps, input, context);
+        const { queue, target, identity } = configureTarget(deps, input, context);
+        if (input.changes.enabled === false) refuseOutsideStop(context, identity.agentPath);
         if (configureDirection(input) === 'widen' && !context.approval && !context.trusted)
           throw new CapabilityToolError({
             code: 'APPROVAL_REQUIRED',
@@ -318,7 +339,7 @@ export const workQueueDomain: CapabilityDomain = {
           });
         return answer(() => ({
           ok: true as const,
-          queue: queue.service.update(target, input.changes, { agent: true }),
+          queue: queue.service.update(target, input.changes),
         }));
       },
     }),
@@ -347,7 +368,7 @@ export const workQueueDomain: CapabilityDomain = {
       tier: 'destructive',
       area: 'agents',
       description:
-        'Explicitly requeue an ended item. This is a new start and asks even at Full. It keeps the original author, marks and first-run ceiling. Cross-agent turn restrictions still apply.',
+        'Explicitly requeue an ended item. Asks even at Full. It keeps the original author and marks, and waits with the other items until they move into to-dos. Cross-agent turn restrictions still apply.',
       permissionDirectionForInput: () => 'widen',
       approvalDisplayFields: ['agentId'],
       // The card names the target agent rather than its id.

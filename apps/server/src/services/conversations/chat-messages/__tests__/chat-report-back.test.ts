@@ -14,10 +14,10 @@ import {
   REPORT_SETTLE_MS,
   composeReport,
   lastTurnText,
-  reasonOf,
   spinOffBriefing,
   type ChatReportBackDeps,
 } from '../chat-report-back.js';
+import { reasonOf } from '../report-back/report-reason.js';
 import {
   REPORT_DETAIL_MAX,
   REPORT_TEXT_MAX,

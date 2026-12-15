@@ -2,25 +2,25 @@ import { sql } from 'drizzle-orm';
 import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 /**
- * How an agent's work queue runs (DOR-3462). No row means the defaults, and the
- * default is off: nothing starts until the queue is enabled. Any
- * widening asks a person; agents can narrow settings without asking. The daily
- * ceiling is set only by a person.
+ * How an agent's to-do turns run (DOR-3462, ADR 261214-165920). No row means the
+ * defaults the store applies: on, one at a time. Any widening asks a person;
+ * agents can narrow settings without asking. The daily cap columns are no longer
+ * read and go with this table (DOR-5704).
  */
 export const agentWorkQueues = sqliteTable('agent_work_queues', {
   /** The Mesh id of the agent. */
   agentId: text('agent_id').primaryKey(),
-  /** Whether a person turned the queue on. Turning it off is how a person pauses it. */
+  /** Whether its to-dos start on their own. Turning it off is how a person pauses them. */
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
   /** How many of the queue's chats may run at once. */
   target: integer('target').notNull().default(1),
-  /** The most chats the queue may start in one UTC day. */
+  /** Retired: no longer read (ADR 261214-165920). */
   dailyStartCap: integer('daily_start_cap').notNull().default(20),
-  /** The highest cap a person authorized in queue Settings. */
+  /** Retired: no longer read. */
   dailyCapCeiling: integer('daily_cap_ceiling').notNull().default(20),
-  /** The UTC day {@link startsToday} counts (`YYYY-MM-DD`), or NULL before the first start. */
+  /** Retired: no longer read. */
   startsDay: text('starts_day'),
-  /** How many chats the queue started on {@link startsDay}. */
+  /** Retired: no longer read. */
   startsToday: integer('starts_today').notNull().default(0),
   /** When this row last changed (ISO 8601). */
   updatedAt: text('updated_at').notNull(),

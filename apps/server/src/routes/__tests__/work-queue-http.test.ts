@@ -23,7 +23,7 @@ import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 type QueueDeps = NonNullable<CapabilityDeps['workQueuePersonDeps']>;
 
-const QUEUE = { agentId: 'scout', enabled: true, target: 1, dailyStartCap: 5, items: [] };
+const QUEUE = { agentId: 'scout', enabled: true, target: 1, items: [] };
 const ITEM = { id: 'item-1', agentId: 'scout', title: 'Tidy', prompt: 'Tidy up', state: 'queued' };
 const ITEMS = '/api/agents/scout/work-queue/items';
 const REQUEUE = { status: 'queued' } as const;

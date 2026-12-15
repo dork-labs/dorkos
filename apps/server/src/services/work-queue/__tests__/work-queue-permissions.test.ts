@@ -1,6 +1,6 @@
 /** Security conditions on work-queue permission actions. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { auditEvents } from '@dorkos/db';
+import { agentWorkItems, auditEvents, eq } from '@dorkos/db';
 import { AuditLog } from '../../record/audit/audit-log.js';
 import { AccountIds } from '../../record/audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../record/audit/audit-trail.js';
@@ -105,10 +105,7 @@ it('refuses an unidentified or revoked caller with NO_AGENT before any approval 
   const item = service.add({ kind: 'person' }, 'scout', { title: 'A', prompt: 'A' });
   const calls: Array<[string, unknown]> = [
     ['work-queue.add', { title: 'Read the brief', prompt: 'Read the brief.' }],
-    [
-      'work-queue.configure',
-      { before: { enabled: false, target: 1, dailyStartCap: 20 }, changes: { enabled: true } },
-    ],
+    ['work-queue.configure', { before: { enabled: false, target: 1 }, changes: { enabled: true } }],
     ['work-queue.requeue', { id: item.id }],
   ];
   const callers: CapabilityInvocationContext[] = [
@@ -141,20 +138,21 @@ it('Careful queues for Full only after Ask, retaining the requester’s level, a
   });
 });
 
-it('asks for queue-on, target increase and cap increase even at Full, binding each field', async () => {
-  for (const changes of [{ enabled: true }, { target: 2 }, { dailyStartCap: 21 }]) {
-    const body = { before: { enabled: false, target: 1, dailyStartCap: 20 }, changes };
+it('asks for queue-on and a target increase even at Full, binding each field', async () => {
+  service.update('scout', { enabled: false });
+  for (const changes of [{ enabled: true }, { target: 2 }]) {
+    const body = { before: { enabled: false, target: 1 }, changes };
     const card = await ask('work-queue.configure', body);
     expect(
       approvals.listPending().find((c) => c.approvalId === card.approvalId)?.alwaysOffered
     ).toBe(false);
   }
-  expect(service.read('scout')).toMatchObject({ enabled: false, target: 1, dailyStartCap: 20 });
+  expect(service.read('scout')).toMatchObject({ enabled: false, target: 1 });
 });
 
 it('narrows and reorders without Ask at Careful, with no new start', async () => {
   preset = 'careful';
-  service.update('scout', { enabled: true, target: 3, dailyStartCap: 30 });
+  service.update('scout', { enabled: true, target: 3 });
   const a = service.add({ kind: 'person' }, 'scout', { title: 'A', prompt: 'A' });
   const b = service.add({ kind: 'person' }, 'scout', { title: 'B', prompt: 'B' });
   await registry.invoke('work-queue.reorder', { itemIds: [b.id, a.id] }, context);
@@ -163,25 +161,18 @@ it('narrows and reorders without Ask at Careful, with no new start', async () =>
   await registry.invoke(
     'work-queue.configure',
     {
-      before: { enabled: true, target: 3, dailyStartCap: 30 },
-      changes: { enabled: false, target: 1, dailyStartCap: 10 },
+      before: { enabled: true, target: 3 },
+      changes: { enabled: false, target: 1 },
     },
     context
   );
-  expect(service.read('scout')).toMatchObject({
-    enabled: false,
-    target: 1,
-    dailyStartCap: 10,
-    startsToday: 0,
-  });
+  expect(service.read('scout')).toMatchObject({ enabled: false, target: 1 });
   expect(approvals.listPending()).toHaveLength(0);
 });
 
 it('a yes cannot cross targets, fields or a changed before-value', async () => {
-  const body = {
-    before: { enabled: false, target: 1, dailyStartCap: 20 },
-    changes: { enabled: true },
-  };
+  for (const id of ['scout', 'atlas']) service.update(id, { enabled: false });
+  const body = { before: { enabled: false, target: 1 }, changes: { enabled: true } };
   const card = await ask('work-queue.configure', body);
   approvals.grant(card.approvalId);
   await expect(
@@ -196,15 +187,6 @@ it('a yes cannot cross targets, fields or a changed before-value', async () => {
     registry.invoke('work-queue.configure', body, { ...context, approvalToken: card.approvalToken })
   ).rejects.toMatchObject({ payload: { code: 'STALE_QUEUE' } });
   expect(service.read('scout').enabled).toBe(false);
-});
-
-it('never raises past the ceiling last set by a person, even with a yes', async () => {
-  const result = await allow('work-queue.configure', {
-    before: { enabled: false, target: 1, dailyStartCap: 20 },
-    changes: { dailyStartCap: 21 },
-  });
-  expect(result).toMatchObject({ ok: false, code: 'CAP_CEILING' });
-  expect(service.read('scout').dailyStartCap).toBe(20);
 });
 
 it.each(['GRANT_MARKED_TURN', 'GRANT_MARKS_UNREADABLE', 'GRANT_AGENT_STARTED'])(
@@ -227,6 +209,18 @@ it.each(['GRANT_MARKED_TURN', 'GRANT_MARKS_UNREADABLE', 'GRANT_AGENT_STARTED'])(
           ]
         : []
     );
+  }
+);
+
+it.each(['GRANT_MARKED_TURN', 'GRANT_MARKS_UNREADABLE'])(
+  'never lets a %s turn its own queue off: that holds every to-do, the owner’s too',
+  async (code) => {
+    turn.refusal = code;
+    const body = { before: { enabled: true, target: 1 }, changes: { enabled: false } };
+    await expect(registry.invoke('work-queue.configure', body, context)).rejects.toMatchObject({
+      payload: { code },
+    });
+    expect(service.read('scout').enabled).toBe(true);
   }
 );
 
@@ -256,20 +250,12 @@ it('records requester, exact target and before/after for every mutation', async 
   ]);
 });
 
-it('lowering a cap preserves the person-set ceiling for a later approved increase', async () => {
-  service.update('scout', { dailyStartCap: 80 });
-  service.update('scout', { dailyStartCap: 10 }, { agent: true });
-  await allow('work-queue.configure', {
-    before: { enabled: false, target: 1, dailyStartCap: 10 },
-    changes: { dailyStartCap: 50 },
-  });
-  expect(service.read('scout').dailyStartCap).toBe(50);
-  expect(store.settings('scout').dailyCapCeiling).toBe(80);
-});
-
 it('explicit requeue asks even at Full before starting a new run', async () => {
   const item = service.add({ kind: 'person' }, 'scout', { title: 'Read', prompt: 'Read.' });
-  store.markEnded(item.id, { outcome: 'finished', note: null, endedAt: '2026-11-08' });
+  db.update(agentWorkItems)
+    .set({ state: 'ended', outcome: 'finished', endedAt: '2026-11-08' })
+    .where(eq(agentWorkItems.id, item.id))
+    .run();
   const card = await ask('work-queue.requeue', { id: item.id });
   expect(service.read('scout').recent[0]?.id).toBe(item.id);
   approvals.grant(card.approvalId);

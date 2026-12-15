@@ -17,6 +17,8 @@ import { handOverTurn, setRoomSlotSeat, turnPort } from '../../runs/index.js';
 import { todoDirectChatPort } from '../../todos/todo-direct-chat.js';
 import { localTodoStarts } from '../../../startup/computers/todo-starts.js';
 import { wireTodos } from '../../todos/todo-wiring.js';
+import { wakeTurnLive } from '../../runs/effects/wake-turn-live.js';
+import { WorkQueueStore } from '../../work-queue/work-queue-store.js';
 import {
   createAgentLookup,
   createRoomSubsystem,
@@ -67,6 +69,18 @@ function newChannel() {
     { kind: 'channel', title: 'Orchard', agentPaths: [ANA.home], members: [] },
     viewer
   );
+}
+
+/** The to-do runner's run record answers and queue settings, over this world's store. */
+function todoRunnerSeams() {
+  return {
+    db: world.db,
+    wake: world.record.wake,
+    turnLive: (turnId: string) => wakeTurnLive(world.record, 'todo', turnId),
+    limits: new WorkQueueStore(world.db),
+    onRunEnded: () => undefined,
+    onAgentResumed: () => undefined,
+  };
 }
 
 function allocation(id: string) {
@@ -219,9 +233,8 @@ it('runs a person’s first and next to-do on the same Direct seat', async () =>
   runtimeRegistry.register(runtime);
   const todos = wireTodos({
     reserveChat: localTodoStarts(world.db)?.reserveChat,
-    db: world.db,
     meshCore: () => mesh,
-    wake: world.record.wake,
+    ...todoRunnerSeams(),
   });
   try {
     const ceiling = await todoDirectChatPort(world.db).agentLevel(ANA.home, runtime.type);
@@ -289,9 +302,8 @@ it.each(['completed', 'restart', 'queued', 'changed'])(
     runtimeRegistry.register(runtime);
     const todos = wireTodos({
       reserveChat: localTodoStarts(world.db)?.reserveChat,
-      db: world.db,
       meshCore: () => mesh,
-      wake: world.record.wake,
+      ...todoRunnerSeams(),
     });
     const level = { asks: 'when-risky', reach: 'workspace' } as const;
     try {

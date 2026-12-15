@@ -280,7 +280,7 @@ export function conformanceSampleInputs(
     'work-queue.remove': { id: 'conformance-item' },
     'work-queue.read_agent': { agentId: 'conformance-agent' },
     'work-queue.configure': {
-      before: { enabled: false, target: 1, dailyStartCap: 1 },
+      before: { enabled: false, target: 1 },
       changes: { enabled: true },
     },
     'work-queue.reorder': { itemIds: ['conformance-item'] },

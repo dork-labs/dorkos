@@ -194,7 +194,6 @@ import {
   setSessionStartedByStore,
 } from '../../../chat-origin/__tests__/starter-rows.fixture.js'; // starter rows as on a Mac
 import { StartWorkService, setStartWorkService } from '../../../../extensions/start-work.js';
-import { queuedChatCaller } from '../../../../work-queue/work-queue-wiring.js';
 import { WorkClaimService } from '../../../../conversations/claims/work-claim-service.js';
 import { setWorkClaims } from '../../../../conversations/claims/work-claim-current.js';
 import {
@@ -976,25 +975,6 @@ describe('session_start records who started the new session (spec flow-multiproj
       }));
       const { sessionId } = payloadOf(await handler(BASE)) as { sessionId: string };
       expect(store.get(sessionId)?.scheduledOrigin).toBe('run');
-    });
-
-    it('[SEC PR, fixed MUST-G] a chat the work queue starts counts as scheduled, whoever queued it', async () => {
-      const handler = createSessionStartHandler(withRun(), queuedChatCaller(AGENT_HOME));
-      const { sessionId } = payloadOf(await handler(BASE)) as { sessionId: string };
-      expect(store.get(sessionId)).toMatchObject({
-        kind: 'chat',
-        startedBySessionId: null,
-        originExtensionId: null,
-        reportBack: false,
-        scheduledOrigin: 'run',
-      });
-    });
-
-    it('carries a queued Careful requester’s durable marks and level into the launched turn', async () => {
-      const bound = { asks: 'always', reach: 'everything', outsider: true } as const;
-      const handler = createSessionStartHandler(withRun(), queuedChatCaller(AGENT_HOME, bound));
-      await handler(BASE);
-      expect(vi.mocked(dispatchMessage).mock.calls[0]![0].permissionCeiling).toEqual(bound);
     });
 
     it('asks what a started chat was when its own row holds no stamp, on a carry-over', () => {

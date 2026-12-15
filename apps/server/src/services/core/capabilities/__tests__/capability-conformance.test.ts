@@ -419,7 +419,7 @@ const registry = composeDorkOsCapabilityRegistry({
   // (and an anonymous call meets the tool's own NO_AGENT first).
   workQueueDeps: {
     service: {
-      read: () => ({ enabled: false, target: 1, dailyStartCap: 1, items: [] }),
+      read: () => ({ enabled: false, target: 1, items: [] }),
       item: () => ({ agentId: 'prober', title: 'Probe', prompt: 'A probe.', state: 'done' }),
     } as unknown as NonNullable<CapabilityDeps['workQueueDeps']>['service'],
     agentIdForPath: () => 'prober',

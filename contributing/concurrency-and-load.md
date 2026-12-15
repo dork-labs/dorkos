@@ -122,12 +122,12 @@ How many Claude Code processes may stay running between messages. `runtimes.clau
 
 ### Work queue
 
-An agent's ordered list of work. When one item ends, the agent starts the next. A product feature, per agent.
+An agent's open to-dos that someone else gave it, in the To-dos list's order (ADR `261214-165920`). When a to-do turn's run ends, the agent starts its next to-do. A product feature, per agent; one runner starts them (`apps/server/src/services/todos/todo-turns.ts`), through the turn port.
 
-- **Where:** per-agent settings (on or off, a target for how many at once, shown in the app as "Chats at once", and a daily start cap); the work-queue API and tools. User docs: `docs/guides/agents.mdx`, "Work queue".
-- **Who changes it:** a person, freely. An agent may narrow its own queue or another agent's at once; widening one asks a person, and an agent never raises the daily cap past the last one a person set. Ships off.
-- **Its own stops:** a queue starts nothing while the one-minute load is 16 or more, free disk is under 20 GB, or the account is 80% used (`apps/server/src/services/work-queue/work-queue-limits.ts`). These are fixed in code, a third set of load numbers.
-- **Not:** the load gate or a chat limit. Its target counts the agent's own items, and each started item is still a chat that meets every limit above. Its "Chats at once" label is not the per-agent turn limit's.
+- **Where:** per-agent settings (on or off, and a target for how many to-do turns run at once, shown in the app as "To-dos at once"), and one install-wide stop; the work-queue API and tools. User docs: `docs/guides/agents.mdx`, "Work queue".
+- **Who changes it:** a person, freely. An agent may narrow its own queue or another agent's at once; widening one asks a person. Ships on, one at a time.
+- **Its only daily limit:** Security's loop guard on to-dos one agent gives another (10 a day per assigner, chain depth 2). The owner's to-dos never count. There is no per-agent daily cap.
+- **Not:** the load gate or a chat limit. Its target counts the agent's own live to-do turns, a turn is live until its run ends, and each turn still meets every limit above.
 
 ## How the team works
 

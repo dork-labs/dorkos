@@ -592,7 +592,6 @@ async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeS
   refs.devLinkWatcher = undefined;
   refs.searchIndexer?.stop();
   refs.todoWiring?.stop();
-  refs.workQueueWiring?.stop();
   refs.workClaimWiring?.stop();
   refs.programClaimWiring?.stop();
   heartbeats.stopHeartbeats();

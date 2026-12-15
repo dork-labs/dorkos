@@ -93,7 +93,7 @@ function agentOf(deps: CapabilityDeps, agentId: string, context: CapabilityHandl
 /**
  * The tool code each queue refusal a person can meet answers with
  * (`routes/capability-refusals.ts`). The rest belong to an agent's calls only:
- * `NOT_YOURS` and `CAP_CEILING` to an agent actor, `STALE_QUEUE` to the agents'
+ * `NOT_YOURS` to an agent actor, `STALE_QUEUE` to the agents'
  * configure tool; one reaching here would be a fault, answered as an error.
  */
 const REFUSAL_CODE: Partial<Record<WorkQueueErrorCode, string>> = {
@@ -127,8 +127,8 @@ const workQueueGetCapability = defineCapability({
   id: 'work-queue.view_queue',
   title: 'Open an agent’s work queue',
   description:
-    'What waits in order, what is running, what recently ended, whether the queue is on, its ' +
-    'target and daily cap, and what is stopping the next start.',
+    'What waits in order, what is running, what recently ended, whether the queue is on, how ' +
+    'many of its to-do turns run at once, and what is stopping the next start.',
   tier: 'observe',
   area: null,
   areaNote: PERSON_ONLY_NOTE,
@@ -145,13 +145,13 @@ const workQueueGetCapability = defineCapability({
     agentOf(deps, input.agentId, context).service.read(input.agentId),
 });
 
-/** `work-queue.change_settings`: turn a queue on or off, or set its target or daily cap. */
+/** `work-queue.change_settings`: turn a queue on or off, or set how many run at once. */
 const workQueueUpdateCapability = defineCapability({
   id: 'work-queue.change_settings',
   title: 'Change how an agent’s work queue runs',
   description:
-    'Turn a queue on or off, or set its target or daily cap. A queue is off until a person ' +
-    'turns it on.',
+    'Turn a queue on or off, or set how many of its to-do turns run at once. A queue is on, ' +
+    'one at a time, until a person changes it.',
   tier: 'act',
   area: null,
   areaNote: PERSON_ONLY_NOTE,
