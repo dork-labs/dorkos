@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { TeamMember } from '@dorkos/shared/team-schemas';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 import type { HeartbeatMeasures, HeartbeatStatus } from '@dorkos/shared/heartbeat-schemas';
+import type { MemoryTidyMode, MemoryTidyStatus } from '@dorkos/shared/memory-tidy';
 import {
   PERMISSION_AREAS,
   type AgentPermissionsResponse,
@@ -261,6 +262,49 @@ function fixturePermissions(): AgentPermissionsResponse {
 }
 
 /**
+ * What the Memory page's tidy panel reads: no choice of its own (so the default
+ * shows), a memory near full with notes in the inbox, and three past tidies, the
+ * newest of which Undo can put back.
+ */
+function fixtureMemoryTidy(): MemoryTidyStatus {
+  const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  return {
+    mode: 'off',
+    inherited: true,
+    fullness: 82,
+    inboxNotes: 3,
+    queued: false,
+    supported: true,
+    runs: [
+      {
+        id: 'run-3',
+        at: ago(3),
+        trigger: 'manual',
+        outcome: 'tidied',
+        summary: '7,620 → 5,410 characters; 6 merged, 3 moved, 2 dropped',
+        undoable: true,
+      },
+      {
+        id: 'run-2',
+        at: ago(27),
+        trigger: 'nightly',
+        outcome: 'proposed',
+        summary: 'Would merge 4 notes and drop 1',
+        undoable: false,
+      },
+      {
+        id: 'run-1',
+        at: ago(80),
+        trigger: 'high-water',
+        outcome: 'failed',
+        summary: 'The memory changed while it was being tidied.',
+        undoable: false,
+      },
+    ],
+  };
+}
+
+/**
  * The playground's transport, with a few answers filled in.
  *
  * Everything else stays `null` (`createPlaygroundTransport`), which is what
@@ -269,11 +313,23 @@ function fixturePermissions(): AgentPermissionsResponse {
 function useFixtureTransport(): Transport {
   return useMemo(() => {
     const base = createPlaygroundTransport();
+    // The tidy setting a person picks here, so the panel keeps it across re-reads.
+    let tidyMode: { mode: MemoryTidyMode; inherited: boolean } = { mode: 'off', inherited: true };
     return new Proxy(base, {
       get: (target, prop) => {
         if (prop === 'getAgentByPath') return async () => FIXTURE_MANIFEST;
         if (prop === 'getAgentHeartbeat') return async () => fixtureHeartbeat();
         if (prop === 'getAgentPermissions') return async () => fixturePermissions();
+        if (prop === 'getMemoryTidyStatus')
+          return async () => ({ ...fixtureMemoryTidy(), ...tidyMode });
+        if (prop === 'setMemoryTidyMode')
+          return async (_agentId: string, mode: MemoryTidyMode | 'default') => {
+            tidyMode =
+              mode === 'default' ? { mode: 'off', inherited: true } : { mode, inherited: false };
+            return tidyMode;
+          };
+        if (prop === 'runMemoryTidy') return async () => ({ queued: true });
+        if (prop === 'undoMemoryTidy') return async () => ({ undone: true });
         return Reflect.get(target, prop);
       },
     });
@@ -304,7 +360,7 @@ export function ProfileShowcases() {
   return (
     <PlaygroundSection
       title="Profile"
-      description="One panel for any identity, in the six shapes it takes: your own row, another person, somebody bridged in over Telegram, an agent you manage, an agent somebody else manages, and DorkBot. What changes between them is which facts are true — the status line, who is above the button, whether the button exists at all, and which rows have arrows. Two things this fixture invents: a second local person, so the 'another person' rows have somebody to be about, and one agent manifest, so the pushed pages have a file and a description to draw. Little else is answered, which is why the Sessions and Tasks pages show their empty states. The Instructions and Memory pages link to What Warden knows: what it can do, each area at its live level (answered here with a mix), then everything it is told, which the server writes with the same builders a real turn uses. The Heartbeat page is answered too: a timed agent, three past checks that ended three ways, one message held for the morning, a report with three items so far, and a week of measures."
+      description="One panel for any identity, in the six shapes it takes: your own row, another person, somebody bridged in over Telegram, an agent you manage, an agent somebody else manages, and DorkBot. What changes between them is which facts are true — the status line, who is above the button, whether the button exists at all, and which rows have arrows. Two things this fixture invents: a second local person, so the 'another person' rows have somebody to be about, and one agent manifest, so the pushed pages have a file and a description to draw. Little else is answered, which is why the Sessions and Tasks pages show their empty states. The Instructions and Memory pages link to What Warden knows: what it can do, each area at its live level (answered here with a mix), then everything it is told, which the server writes with the same builders a real turn uses. The Heartbeat page is answered too: a timed agent, three past checks that ended three ways, one message held for the morning, a report with three items so far, and a week of measures. The Memory page's tidy panel is answered as well: no setting of its own, so the default shows, a memory 82% full with three notes in the inbox, and three past tidies, the newest of which Undo can put back."
     >
       <ShowcaseLabel>The six relationships, and six pushed pages</ShowcaseLabel>
       <ShowcaseDemo>

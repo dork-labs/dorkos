@@ -37,7 +37,35 @@ export {
 export { MemoryPathError, resolveMemoryFile, resolveNoteFile, resolveNotesDir } from './paths.js';
 export { renderProvenanceSuffix } from './provenance.js';
 export { MEMORY_NOTES_HEADING, defaultMemoryTemplate } from './scaffold.js';
-export { MEMORY_OVERSIZE_WARNING, forgetMemory, readMemorySnapshot, writeMemory } from './store.js';
+export {
+  MEMORY_OVERSIZE_WARNING,
+  commitTidy,
+  forgetMemory,
+  noteFileChars,
+  readMemorySnapshot,
+  writeMemory,
+  type TidyCommit,
+} from './store.js';
+export {
+  isDeletionOnly,
+  looksLikeStamp,
+  normalizeForStampCheck,
+  parseNoteLine,
+  renderStamp,
+  type ParsedNote,
+} from './stamps.js';
+export {
+  SNAPSHOTS_KEPT,
+  dropMemorySnapshot,
+  listMemorySnapshots,
+  recordSnapshotWrites,
+  snapshotMemory,
+  undoMemorySnapshot,
+  type MemorySnapshotManifest,
+} from './history.js';
+export { numberNotes, type NumberedMemory, type TidyEntry } from './tidy/entries.js';
+export { applyTidyPlan, checkTidyPlan, type AppliedTidy, type TidyTextCheck } from './tidy/plan.js';
+export { TIDY_SYSTEM_PROMPT, parseTidyPlan, renderTidyPrompt } from './tidy/prompt.js';
 export {
   MOVED_MARKER_FILE,
   applyClaudeMemoryMigration,

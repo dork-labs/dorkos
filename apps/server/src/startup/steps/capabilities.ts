@@ -108,6 +108,7 @@ import {
 import { agentPersonaDeps } from './agent-persona-deps.js';
 import { savePersonFile } from '../../services/canvas/doc-channel/writes/person-file-save.js';
 import { seedHeartbeatFile } from '../../services/heartbeats/heartbeat-file.js';
+import { memoryTidyDepsFor } from './capability-wiring/memory-tidy-wiring.js';
 
 /** What {@link composeCapabilities} reads from the startup steps before it. */
 export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
@@ -309,11 +310,10 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // rules, one cascade guard, one budget, one merge queue, whichever surface
       // reaches them.
       roomDeps: { rooms: roomService, merges: roomMerges, repos: roomRepos },
-      // How a saved note learns which room it was written in (DOR-632). The
-      // room service answers for the CALLING session, so the label is derived
-      // rather than supplied — a model that could name its own provenance could
-      // make a poisoned note claim it came from somewhere trustworthy.
+      // How a saved note learns which room it was written in (DOR-632), derived for the
+      // CALLING session so a model cannot name its own provenance.
       memoryDeps: { roomLabelForSession: (id: string) => roomService.roomLabelForSession(id) },
+      ...memoryTidyDepsFor(() => refs.meshCore), // the memory tidy and its doors (DOR-4308)
       // `audit.verify`: anyone may check the audit log's chain (spec `audit-trail`).
       auditDeps: {
         ...auditCapabilityDeps(auditLog, auditAccounts, runtimeRegistry),

@@ -105,10 +105,8 @@ export const MemoryCapabilitiesSchema = z.object({
    * Can this backend rewrite its own memory into a shorter equivalent when it
    * approaches the cap ({@link MemoryProvider.consolidate})?
    *
-   * The builtin provider declares `false` in v1: consolidation there is the
-   * agent's own job, instructed by the cap refusal
-   * ({@link MemoryCapExceededError}), not a background rewrite of a file the
-   * operator can open in an editor.
+   * The builtin provider declares `false`: its file is tidied by the server's
+   * memory tidy (DOR-4308), which plans with a model and writes itself.
    */
   consolidate: z.boolean(),
   /**
@@ -426,14 +424,17 @@ export const MemoryWriteOpSchema = z.discriminatedUnion('action', [
     text: z.string().min(1),
     /** Which notes file to edit, or omitted for the capped memory itself. */
     note: MemoryNoteNameSchema.optional(),
+    /** Set for a turn that read outside words: only an outsider-stamped note, only shortened (DOR-5634). */
+    markedTurn: z.literal(true).optional(),
   }),
   z.object({
     /** Forget an existing note. */
     action: z.literal('remove'),
     /** Text that must appear EXACTLY ONCE in the current memory. */
     oldText: z.string().min(1),
-    /** Which notes file to edit, or omitted for the capped memory itself. */
     note: MemoryNoteNameSchema.optional(),
+    /** Set for a turn that read outside words: only an outsider-stamped note (DOR-5634). */
+    markedTurn: z.literal(true).optional(),
   }),
 ]);
 /** One change to an agent's memory. See {@link MemoryWriteOpSchema}. */
@@ -442,10 +443,8 @@ export type MemoryWriteOp = z.infer<typeof MemoryWriteOpSchema>;
 /**
  * The receipt of a committed write.
  *
- * `chars` is reported rather than only `bytes` because the cap is expressed in
- * characters ({@link MemoryCapExceededError}), so this is the number a caller
- * needs to tell an agent how much room is left without measuring anything
- * itself.
+ * `chars` is reported rather than only `bytes` because the cap is in characters
+ * ({@link MemoryCapExceededError}): the number a caller needs to say how much room is left.
  */
 export const MemoryWriteResultSchema = z.object({
   /** Whether this write brought the agent's memory into existence. */

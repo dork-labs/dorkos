@@ -71,6 +71,7 @@ import { createMiniAppAccessMethods } from './mini-app-access-methods';
 import { createExtensionRestartMethods } from './extension-restart-methods';
 import { createBackupsMethods } from './backups-methods';
 import { createWorkGraphMethods } from './work-graph-methods';
+import { createMemoryTidyMethods } from './memory-tidy-methods';
 
 // ---------------------------------------------------------------------------
 // Declaration merging
@@ -144,7 +145,8 @@ export interface HttpTransport
     ReturnType<typeof createMiniAppAccessMethods>,
     ReturnType<typeof createExtensionRestartMethods>,
     ReturnType<typeof createBackupsMethods>,
-    ReturnType<typeof createWorkGraphMethods> {}
+    ReturnType<typeof createWorkGraphMethods>,
+    ReturnType<typeof createMemoryTidyMethods> {}
 
 // ---------------------------------------------------------------------------
 // Class
@@ -221,7 +223,8 @@ export class HttpTransport implements Transport {
       createMiniAppAccessMethods(baseUrl),
       createExtensionRestartMethods(baseUrl),
       createBackupsMethods(baseUrl),
-      createWorkGraphMethods(baseUrl)
+      createWorkGraphMethods(baseUrl),
+      createMemoryTidyMethods(baseUrl)
     );
   }
 }
