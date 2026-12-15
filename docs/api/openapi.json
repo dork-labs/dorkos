@@ -21267,6 +21267,15 @@
             "type": "string",
             "maxLength": 64
           },
+          "folder": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "brief": {
+            "type": "string",
+            "maxLength": 20000
+          },
           "sourceEntryId": {
             "type": "string",
             "minLength": 1
@@ -25580,19 +25589,6 @@
               "enabled"
             ],
             "description": "Relay message bus feature state"
-          },
-          "todos": {
-            "type": "object",
-            "properties": {
-              "enabled": {
-                "type": "boolean",
-                "description": "Whether the to-do routes are mounted (`DORKOS_TODOS_ENABLED`). Read once, at boot"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "description": "To-dos feature state. Absent from an older server, which a client reads as off"
           },
           "yourBrowser": {
             "type": "object",

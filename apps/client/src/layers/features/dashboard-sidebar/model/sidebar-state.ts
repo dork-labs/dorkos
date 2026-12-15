@@ -90,7 +90,7 @@ export interface SidebarApps {
 }
 
 /**
- * The To-dos door, present only while to-dos are switched on (DOR-3088).
+ * The To-dos door (DOR-3088).
  *
  * `badge` is the person's open to-dos due today or overdue, as the list answer counts it.
  */
@@ -147,8 +147,8 @@ export interface SidebarState {
   mentions: Readonly<Record<string, number>>;
   /** The Apps door and its pinned apps (DOR-3970). */
   apps: SidebarApps;
-  /** The To-dos door, or `null` while to-dos are off and the door is absent. */
-  todos: SidebarTodosDoor | null;
+  /** The To-dos door. */
+  todos: SidebarTodosDoor;
   /** Whether the Published pages door shows: its experiment is on (DOR-5302). Absent is off. */
   publishedPages?: boolean;
   /** What the operator has open right now, from the router. `null` off-route. */

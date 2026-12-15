@@ -50,11 +50,13 @@ import {
 } from './todo-promise-service.js';
 import { isOverdue } from './todo-promise-view.js';
 import { listTodoRows, type TodoListFilter } from './todo-list.js';
+import { readChain } from './turns/todo-turn-chain.js';
 import {
   mayChangeState,
   mayEdit,
   mayRank,
   mayReassign,
+  newTodoFields,
   requireMayGiveAgentWork,
 } from './todo-policy.js';
 import type { TodoPatch, TodoStore } from './todo-store.js';
@@ -93,6 +95,10 @@ export interface NewTodo {
   readonly notes?: string;
   /** The assignee's sort key. */
   readonly rank?: string;
+  /** The folder its turn works in, a full path; only some makers may name one (`mayNameFolder`). */
+  readonly folder?: string;
+  /** A longer prompt for its turn: the person's own is an instruction, anyone else's is fenced. */
+  readonly brief?: string;
   /** The message it was made from. */
   readonly source?: TodoSource;
 }
@@ -203,18 +209,6 @@ export interface TodoServiceDeps {
 }
 
 /**
- * Read the stored chain. An unreadable chain is refused rather than read as empty: an empty chain
- * would let the to-do go back to an agent already in it.
- */
-function readChain(stored: string): string[] {
-  const value: unknown = JSON.parse(stored);
-  if (!Array.isArray(value) || !value.every((v) => typeof v === 'string')) {
-    throw new Error('todos.chain_agents is not a list of agent ids');
-  }
-  return value;
-}
-
-/**
  * Turn a stored row into what readers see.
  *
  * @param row - The stored row.
@@ -294,9 +288,10 @@ export class TodoService {
    * @param actor - Who is making it, as the server established it.
    * @param input - What it is and who it is for.
    * @param parent - The to-do whose turn the actor is in, when the turns layer recorded one.
-   * @throws {TodoPromiseError} `UNKNOWN_AGENT`, `NOT_YOURS` (another space, or an agent already in
-   *   the chain), `NOTHING_TO_CHANGE` (an empty title), `PAST_DUE`, or `HELD_DEVICE` (an agent's
-   *   to-do from a held network device).
+   * @throws {TodoPromiseError} `UNKNOWN_AGENT`, `NOT_YOURS` (another space, an agent already in
+   *   the chain, or a folder this maker may not name), `NOTHING_TO_CHANGE` (an empty title, a
+   *   folder that is not a full path), `PAST_DUE`, or `HELD_DEVICE` (an agent's to-do from a held
+   *   network device).
    */
   create(actor: TodoActor, input: NewTodo, parent?: TodoParent): Todo {
     if (input.assignee.kind === 'agent') requireMayGiveAgentWork(actor);
@@ -360,9 +355,8 @@ export class TodoService {
       sourceAuthor: input.source?.author ?? null,
       roomId: input.roomId ?? null,
       notes: input.notes ?? null,
-      // Set only by the move of a waiting work-queue item into a to-do (DOR-5704).
-      folder: null,
-      brief: null,
+      // Where its turn works and its longer prompt, as checked (DOR-5704).
+      ...newTodoFields(actor, input),
       rank: input.rank ?? null,
     };
     this.deps.store.insert(row);
@@ -371,6 +365,7 @@ export class TodoService {
       { field: 'assignee', after: assigneeLabel(row) },
       { field: 'authority', after: row.authority },
       ...(row.sourceRoomEntryId ? [{ field: 'sourceEntryId', after: row.sourceRoomEntryId }] : []),
+      ...(row.folder ? [{ field: 'folder', after: row.folder }] : []),
     ]);
     if (actor.kind === 'agent' && row.ownerAccount) {
       this.deps.store.recordPersonAsk(actor.agentId, row.id, row.createdAt);
@@ -497,8 +492,11 @@ export class TodoService {
       const chain = this.reassignChain(row, actor, change.assignee, parent);
       patch.agentId = change.assignee.kind === 'agent' ? change.assignee.agentId : null;
       patch.ownerAccount = change.assignee.kind === 'person' ? change.assignee.account : null;
-      // A moved item's folder was checked for its first agent's start; it never moves with it.
-      if (row.folder !== null) patch.folder = null;
+      // A folder was checked for its first agent and its maker; it never moves with the to-do.
+      if (row.folder !== null) {
+        patch.folder = null;
+        audit.push({ field: 'folder', before: row.folder, after: null });
+      }
       patch.chainDepth = chain.depth;
       patch.chainAgents = JSON.stringify(chain.agents);
       patch.dueNotifiedAt = null;

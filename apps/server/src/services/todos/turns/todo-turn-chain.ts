@@ -25,6 +25,20 @@ const TODO_CHAIN_HOPS = 8;
 /** How many chats {@link todoParentOf} reads in all, so a chat many others messaged stays cheap. */
 const TODO_CHAIN_CHATS = 64;
 
+/**
+ * Read a to-do's stored chain. An unreadable chain is refused rather than read as empty: an empty
+ * chain would let the to-do go back to an agent already in it.
+ *
+ * @param stored - The row's `chain_agents` column.
+ */
+export function readChain(stored: string): string[] {
+  const value: unknown = JSON.parse(stored);
+  if (!Array.isArray(value) || !value.every((v) => typeof v === 'string')) {
+    throw new Error('todos.chain_agents is not a list of agent ids');
+  }
+  return value;
+}
+
 /** The chats a chat descends from, with the to-do turns among them. */
 interface Ancestry {
   turns: Map<string, { row: TodoRow; agentId: string }>;

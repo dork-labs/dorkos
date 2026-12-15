@@ -71,8 +71,8 @@ export function wireTodoTurns(deps: TodoTurnBootDeps): {
 
 /**
  * Why an agent may not work in a to-do's folder: the three checks its own start makes
- * (`session-start-preflight.ts`), asked as the agent, so a folder a moved queue item named is never
- * looser than the start it would have had (DOR-5704).
+ * (`session-start-preflight.ts`), asked as the agent, so a to-do's folder is never looser than the
+ * agent's own start (DOR-5704). Asked when the to-do is made and again at each start.
  *
  * @param meshCore - Mesh, which lists the registered homes.
  * @param agentPath - The agent's home.

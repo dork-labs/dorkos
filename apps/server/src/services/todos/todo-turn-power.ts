@@ -101,8 +101,9 @@ export function todoRunsInDirectChat(
   row: Pick<TodoRow, 'authority' | 'authorityMarks' | 'sourceRoomEntryId' | 'folder' | 'brief'>
 ): boolean {
   if (row.sourceRoomEntryId !== null) return false;
-  // A moved work-queue item keeps a chat of its own, as the queue gave it: it works in its folder,
-  // and its brief's words came through a door that did not prove the person (DOR-5704).
+  // A to-do with a folder or a brief keeps a chat of its own, so its work never lands in the
+  // person's conversation (Security's Option A): it works in its folder, and a brief can be long
+  // or, for a moved work-queue item, someone else's words (DOR-5704).
   if (row.folder !== null || row.brief !== null) return false;
   if (readAuthority(row.authority).kind !== 'person') return false;
   return !hasMarks(readAuthorityMarks(row.authorityMarks));

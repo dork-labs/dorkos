@@ -19416,6 +19416,8 @@ export interface components {
             roomId?: string;
             notes?: string;
             rank?: string;
+            folder?: string;
+            brief?: string;
             sourceEntryId?: string;
         };
         WorkQueue: {
@@ -20619,11 +20621,6 @@ export interface components {
                 lockedByEnv?: boolean;
                 /** @description Initialization error message, if relay failed to start */
                 initError?: string;
-            };
-            /** @description To-dos feature state. Absent from an older server, which a client reads as off */
-            todos?: {
-                /** @description Whether the to-do routes are mounted (`DORKOS_TODOS_ENABLED`). Read once, at boot */
-                enabled: boolean;
             };
             /** @description Browser discovery feature state. Absent means off */
             yourBrowser?: {

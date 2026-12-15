@@ -49,7 +49,13 @@ import {
   TODO_WHAT_MAX,
   type TodoPromise,
 } from '@dorkos/shared/todo-promise-schemas';
-import { TODO_NOTES_MAX, TODO_RANK_MAX, TodoSchema } from '@dorkos/shared/todo-schemas';
+import {
+  TODO_BRIEF_MAX,
+  TODO_FOLDER_MAX,
+  TODO_NOTES_MAX,
+  TODO_RANK_MAX,
+  TodoSchema,
+} from '@dorkos/shared/todo-schemas';
 import { marksOf, passedOnLevelOf } from '../core/turn-power/turn-levels.js';
 import { hasMarks } from '../core/turn-power/turn-marks.js';
 import { type CapabilityHandlerContext } from '../core/capabilities/index.js';
@@ -61,6 +67,7 @@ import {
 import { callerAgentId } from './caller.js';
 import { TodoPromiseError, PERSON_ASSIGNER } from './todo-promise-service.js';
 import type { TodoActor } from './todo-authority.js';
+import { earlyFolderRefusal } from './todo-policy.js';
 import type { TodoAssignee, TodoParent, TodoService, TodoSource } from './todo-service.js';
 import { titleIsFromSource, type TodoSourceFacts } from './todo-source.js';
 import { markTurnIfOutside } from './todo-word-marks.js';
@@ -94,6 +101,8 @@ declare module '../core/capabilities/capability-definition.js' {
       tellRecipient?: (notice: TodoChangeNotice) => Promise<void>;
       /** Whether a to-do's stored words came from outside the team (DOR-4666). */
       carriesOutsideWords?(id: string): boolean;
+      /** Why an agent can't work in a folder, as its start would say, or undefined (DOR-5704). */
+      checkFolder?(agentId: string, folder: string): Promise<string | undefined>;
     };
   }
 }
@@ -246,14 +255,16 @@ export const todosDomain: CapabilityDomain = {
       description:
         'Give a to-do to another agent on your team, to the person ("person"), or to yourself. ' +
         "Another agent's to-do starts its turn; yours is a note to self. You can give people at " +
-        'most 5 a day. Cite the room message it came from with `sourceEntryId`. Not available in a ' +
-        "turn that read words DorkOS can't vouch for, or one a capped to-do started: tell the " +
-        'person instead.',
+        'most 5 a day. Cite the room message it came from with `sourceEntryId`. `folder` (a full ' +
+        "path) is where an agent's turn works; `brief` is a longer prompt, shown to it as text " +
+        "to read. Not available in a turn that read words DorkOS can't vouch for, or one a " +
+        'capped to-do started: tell the person instead.',
       tier: 'act',
       area: 'todos',
       // What a card shows if a person sets this to Ask: who gets it first, since an agent's to-do
-      // starts its turn, named rather than shown as an id ("person" shows as it is).
-      approvalDisplayFields: ['assignee', 'what', 'dueAt'],
+      // starts its turn, named rather than shown as an id ("person" shows as it is), and where it
+      // works.
+      approvalDisplayFields: ['assignee', 'what', 'dueAt', 'folder'],
       approvalSubject: { field: 'assignee', kind: 'agent' },
       input: z.object({
         what: z.string().trim().min(1).max(TODO_WHAT_MAX).describe('One plain line.'),
@@ -267,6 +278,19 @@ export const todosDomain: CapabilityDomain = {
           .max(100)
           .optional()
           .describe('The room message it came from.'),
+        folder: z
+          .string()
+          .trim()
+          .min(1)
+          .max(TODO_FOLDER_MAX)
+          .optional()
+          .describe("A full path the agent's turn works in. Leave out for its own folder."),
+        brief: z
+          .string()
+          .trim()
+          .max(TODO_BRIEF_MAX)
+          .optional()
+          .describe('A longer prompt for the turn: context, steps, links.'),
       }),
       output: z.union([z.object({ ok: z.literal(true), todo: TodoSchema }), RefusalSchema]),
       surfaces: {
@@ -302,16 +326,32 @@ export const todosDomain: CapabilityDomain = {
           };
           roomId = facts.roomId;
         }
+        const assignee = assigneeOf(input.assignee);
+        // A bad folder is refused now, by the start's own check, not at every start (DOR-5704).
+        const folderRefused = await earlyFolderRefusal(todoDeps.checkFolder, call.actor, {
+          assignee,
+          ...(input.folder ? { folder: input.folder } : {}),
+          ...(source ? { source } : {}),
+        });
+        if (folderRefused) {
+          return {
+            ok: false as const,
+            code: 'FOLDER_REFUSED',
+            error: `That agent can't work in that folder: ${folderRefused}`,
+          };
+        }
         const made = answer(() => ({
           ok: true as const,
           todo: todoDeps.todos.create(
             call.actor,
             {
               what: input.what,
-              assignee: assigneeOf(input.assignee),
+              assignee,
               ...(input.to ? { to: input.to } : {}),
               ...(input.dueAt ? { dueAt: input.dueAt } : {}),
               ...(input.notes ? { notes: input.notes } : {}),
+              ...(input.folder ? { folder: input.folder } : {}),
+              ...(input.brief ? { brief: input.brief } : {}),
               ...(source ? { source } : {}),
               ...(roomId ? { roomId } : {}),
             },
