@@ -93,8 +93,8 @@ describe('TodoConfirm', () => {
     } as never);
     const wake = service.lastWakeOf(id)!;
     expect(changes.map((c) => [c.key, c.signal])).toContainEqual([
-      `commitment:${id}:start:${wake.at}`,
-      'commitment-start',
+      `todo:${id}:start:${wake.at}`,
+      'todo-start',
     ]);
   });
 

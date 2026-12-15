@@ -260,11 +260,13 @@ than waiting for a whole wave to drain. Two conditions on that:
 
 ### Close-out discipline
 
-- **Keep a follow-ups ledger during the run.** Anything deferred, out of scope,
-  or larger than its batch gets written down the moment it is found, with enough
-  context to act on later.
-- **File the ledger before declaring the programme done.** An unfiled follow-up
-  is a lost one; every entry becomes a real tracker issue with its evidence.
+- **Keep a leftovers list during the run.** Anything deferred, out of scope, or
+  larger than its batch gets written down the moment it is found, with enough
+  context to act on.
+- **Settle it before declaring the programme done.** Fix by default. What is
+  left follows the repo's review-findings rule
+  ([prioritization.md](../../../contributing/prioritization.md#review-findings-fix-note-or-file-a-must)):
+  fixed, noted as `## Left out` in the last PR's body, or a Must you work now.
 - **Remove a worktree only once its content is provably on `main`.** "The PR was
   green" is not proof, and neither is "it merged" on its own — a squash rewrites
   history, so the test is that the PR merged **and** the branch tip is still the
