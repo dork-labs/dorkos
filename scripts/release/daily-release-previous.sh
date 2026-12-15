@@ -32,6 +32,8 @@
 #     change on main: a re-cut changes no version, so VERSION, the package.json
 #     files, the API document and agent-release-notes.ts are refused here.
 #     GitHub lists at most 300 files on a commit; 300 or more is refused;
+#   - T is on main's history: compare T...main (base T, head main) reads
+#     ahead or identical;
 #   - the newest commit before T that changed VERSION (commits?path=VERSION)
 #     is the commit that made VERSION read <latest> (one parent, VERSION
 #     <latest> there and something else in its parent), and its subject is
@@ -113,7 +115,18 @@ recut_facts() {
     PREV_WHY="$not: it changes $file ($status), which is not a changelog file"
     return 0
   done < <(tail -n +3 <<<"$raw")
+  # T is on main's history: main is T or ahead of it.
+  if ! raw=$("$GH" api "repos/$REPO/compare/$T...main" --jq .status); then
+    PREV_WHY="whether tag v$v's commit is on main"
+    return 1
+  fi
+  if [ "$raw" != ahead ] && [ "$raw" != identical ]; then
+    PREV_WHY="$not: it is not on main's history (main compared with it: ${raw:-nothing})"
+    return 0
+  fi
   # The commit that made VERSION read <v>: the newest before T to change it.
+  # commits?sha=T lists only T's own history, so it is T's ancestor by
+  # construction, and on main because T is.
   if ! first=$("$GH" api "repos/$REPO/commits?sha=$T&path=VERSION&per_page=1" --jq 'first | .sha // ""'); then
     PREV_WHY="the commit that made VERSION read $v"
     return 1

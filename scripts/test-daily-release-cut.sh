@@ -72,6 +72,7 @@ case "$*" in
   *"/commits/"*) f=commit_${2##*/} ;;
   *"/compare/main...v"*) f=comparetag ;;
   *"/compare/main..."*) f=compare ;;
+  *"/compare/"*"...main"*) f=onmain ;;
   *"/issues?"*) f=holds ;;
   *"/pulls?state=open&head="*) f=openprs ;;
   *"/pulls?state=all&base="*) f=releaseprs ;;
@@ -115,7 +116,7 @@ chmod +x "$tmp/gh" "$tmp/npm" "$tmp/node"
 mkdir -p "$tmp/fx"
 export GH="$tmp/gh" NPM="$tmp/npm" NODE="$tmp/node" GH_LOG="$tmp/log" REPO=made-up/repo FX=$tmp/fx \
   NOW=2026-12-01T15:00:00Z NODE_SHA=$C
-unset GH_FAIL NODE_FAIL CHROMIUM_RC CHROMIUM_OUT PLAN_RC PLAN_VERSION ACTION BAD_VERSION DAILY_RELEASE_HOLD REHEARSE GITHUB_EVENT_NAME IN_P
+unset GH_FAIL NODE_FAIL CHROMIUM_RC CHROMIUM_OUT PLAN_RC PLAN_VERSION ACTION BAD_VERSION DAILY_RELEASE_HOLD REHEARSE
 b64() { printf '%s\n' "$1" | base64 | tr -d '\n'; }
 # Nothing in flight: main and npm at 0.141.0; tag v0.141.0 at $D, the tip of
 # release/v0.141.0, which made VERSION 0.141.0 (its one parent $A: 0.140.1).
@@ -186,6 +187,7 @@ recut() {
   jq -n '{commit: {message: "chore(release): v0.141.0 changelog takes in the changes since the first cut (#5710)\n\nbody"},
     files: [{status: "modified", filename: "CHANGELOG.md"}, {status: "modified", filename: "docs/changelog.mdx"},
       {status: "removed", filename: "changelog/unreleased/261215-084500-one-ranked-todo-list.md"}]}' >"$tmp/fx/commit_$D"
+  echo '{"status":"ahead"}' >"$tmp/fx/onmain"
   echo "[{\"sha\":\"$A\"}]" >"$tmp/fx/versioncommits"
   echo "{\"parents\":[{\"sha\":\"$B\"}],\"message\":\"chore(release): v0.141.0 (#5688)\"}" >"$tmp/fx/rcommit_$A"
 }
@@ -235,6 +237,20 @@ recut
 echo "[{\"ref\":\"refs/heads/release/v0.141.0\",\"object\":{\"sha\":\"$B\"}}]" >"$tmp/fx/branches"
 check 'G3 re-cut: the tip check still applies: refuse' \
   "REFUSE tag v0.141.0 is at ${D:0:12}, not at the tip of release/v0.141.0 (${B:0:12})" "$(facts)"
+for st in diverged behind; do
+  recut
+  echo "{\"status\":\"$st\"}" >"$tmp/fx/onmain"
+  check "G3 re-cut: the tag commit not on main (main is $st): refuse" \
+    "$recut_not: it is not on main's history (main compared with it: $st)" "$(facts)"
+done
+recut
+echo '{"status":"identical"}' >"$tmp/fx/onmain"
+check 'G3 re-cut: the tag commit is main itself: cut' CUT "$(facts)"
+recut
+rm "$tmp/fx/onmain"
+check 'G3 re-cut: whether the tag commit is on main unreadable: refuse' "REFUSE unreadable: whether tag v0.141.0's commit is on main" "$(facts)"
+recut
+check "G3 re-cut: main is compared with the tag's commit" yes "$(facts >/dev/null; has "$(cat "$GH_LOG")" "compare/$D...main")"
 recut
 rm "$tmp/fx/commit_$D"
 check 'G3 re-cut: the commit unreadable: refuse' "REFUSE unreadable: tag v0.141.0's commit files" "$(facts)"
