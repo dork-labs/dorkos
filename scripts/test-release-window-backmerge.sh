@@ -255,46 +255,25 @@ check 'a VERSION change into release/v* passes here' 0 "$rc"
 check 'it reads the merge base with release/v*' yes "$(has "$(cat "$GH_LOG")" "compare/release/v1.3.0...$HD")"
 check 'it says release-branch-contents judges it' yes "$(has "$out" 'release-branch-contents judges it')"
 
-# --- the hand release: only while RELEASE_HAND_PR names it at its head ---
-# Security's conditions (#4966, Dec 8): the repository variable only, exactly
-# "<pr>@<head sha>"; only release files by name and status; each pass leaves a
-# notice and a summary line; MERGE_FREEZE passes no release.
+# --- no hand release: RELEASE_HAND_PR is no longer read (DOR-5612) ---
+# Only the merge-tail app's proven back-merge changes VERSION on main. A PR by
+# anyone else is refused whatever RELEASE_HAND_PR or MERGE_FREEZE says, with no
+# notice and no summary line.
 hand() { PR_AUTHOR=dorian PR_AUTHOR_TYPE=User PR_HEAD_REF=release-commit/v1.3.0 FAKE_AUTHOR=dorian FAKE_TYPE=User FAKE_HEAD_REF=release-commit/v1.3.0 "$@"; }
 fresh
 hand run pr 34
-refused 'a hand release with no RELEASE_HAND_PR' "needs RELEASE_HAND_PR to be '34@<its head sha>'"
+refused 'a release PR by another author' "only the merge-tail app's back-merge may"
+check 'it points at the daily release' yes "$(has "$out" 'Cut a release with the daily release instead')"
 fresh
 : >"$tmp/summary"
 RELEASE_HAND_PR="34@$HD" GITHUB_STEP_SUMMARY="$tmp/summary" hand run pr 34
-check 'a hand release RELEASE_HAND_PR names at its head passes' 0 "$rc"
-check 'it prints a notice naming the PR and head' yes \
-  "$(has "$out" '::notice title=release-window::#34 passed rule 2 as a hand release RELEASE_HAND_PR names at bbbbbbbbbbbb.')"
-check 'and writes a job summary line' yes \
-  "$(has "$(cat "$tmp/summary")" '- release-window: #34 passed rule 2 as a hand release RELEASE_HAND_PR names at bbbbbbbbbbbb.')"
-check 'it asks npm nothing and reads no tag' nono \
-  "$(has "$(cat "$GH_LOG")" 'registry.npmjs.org')$(has "$(cat "$GH_LOG")" 'git/ref/tags')"
-check 'it makes no write call' no "$(grep -qE -- '-X|--method|-f |--field|--input' "$GH_LOG" && echo yes || echo no)"
-fresh
-add_file $'modified\tapps/server/src/a.ts\t'
-RELEASE_HAND_PR="34@$HD" hand run pr 34
-refused 'a named hand release that changes code' 'changes apps/server/src/a.ts (modified), which is not a release file'
-check 'and leaves no notice' no "$(has "$out" '::notice')"
-fresh
-add_file $'added\tchangelog/unreleased/261208-000000-new.md\t'
-RELEASE_HAND_PR="34@$HD" hand run pr 34
-refused 'a named hand release that adds a fragment' 'which is not a release file'
-fresh
-RELEASE_HAND_PR="34@$MB" hand run pr 34
-refused 'RELEASE_HAND_PR naming an older head' "needs RELEASE_HAND_PR to be '34@<its head sha>'"
-fresh
-RELEASE_HAND_PR="34@$HD" PR_HEAD_REPO=someone/fork hand run pr 34
-refused 'a named hand release from a fork' "a hand release's head is in made-up/repo"
-fresh
-: >"$tmp/summary"
-MERGE_FREEZE='34 release v1.3.0' GITHUB_STEP_SUMMARY="$tmp/summary" hand run pr 34
-refused 'a hand release MERGE_FREEZE names' 'needs RELEASE_HAND_PR'
+refused 'a release PR RELEASE_HAND_PR names at its head (the variable is not read)' "only the merge-tail app's back-merge may"
 check 'and leaves no notice' no "$(has "$out" '::notice')"
 check 'and no job summary line' no "$(grep -q . "$tmp/summary" && echo yes || echo no)"
+check 'and asks npm nothing' no "$(has "$(cat "$GH_LOG")" 'registry.npmjs.org')"
+fresh
+MERGE_FREEZE='34 release v1.3.0' RELEASE_HAND_PR="34@$HD" hand run pr 34
+refused 'a release PR the freeze and RELEASE_HAND_PR both name' "only the merge-tail app's back-merge may"
 fresh
 MERGE_FREEZE='31 release v1.3.0' FAKE_NPM=1.2.3 run pr 31
 refused 'a back-merge that fails the proof is not let through by the freeze' 'dorkos@1.3.0 is not on npm'
@@ -302,28 +281,15 @@ fresh
 RELEASE_HAND_PR="31@$HD" FAKE_NPM=1.2.3 run pr 31
 refused 'nor by RELEASE_HAND_PR (the merge-tail app is always proven)' 'dorkos@1.3.0 is not on npm'
 fresh
-MERGE_FREEZE='35 release v1.3.0' RELEASE_HAND_PR="34@$HD" hand run pr 34
-refused 'a freeze naming another PR stops a named hand release first' 'only #35 may merge'
+MERGE_FREEZE='35 release v1.3.0' hand run pr 34
+refused 'a freeze naming another PR stops it first' 'only #35 may merge'
 fresh
 MERGE_FREEZE='- incident' run pr 31
 refused 'the freeze-everything form stops the back-merge too' 'only nothing may merge'
 fresh
 put "$GB" VERSION $'1.2.3\n'
 FAKE_AUTHOR=dorian FAKE_TYPE=User FAKE_HEAD_REF=release-commit/v1.3.0 RELEASE_HAND_PR="31@$HD" qrun
-check 'the queue takes a hand release RELEASE_HAND_PR names, with a notice' yes \
-  "$(has "$out" '::notice title=release-window::#31 passed rule 2')"
-check 'and it still checks the group is alone' yes "$(has "$(cat "$GH_LOG")" "compare/$GB...$QH")"
-fresh
-put "$GB" VERSION $'1.2.3\n'
-FAKE_GROUP_FILES="$FAKE_FILES"$'\nmodified\tapps/server/src/a.ts\t' \
-  FAKE_AUTHOR=dorian FAKE_TYPE=User FAKE_HEAD_REF=release-commit/v1.3.0 RELEASE_HAND_PR="31@$HD" qrun
-refused 'the queue refuses a named hand release whose group squash carries an unlisted file' \
-  'changes apps/server/src/a.ts, which #31 does not list'
-check 'with no notice' no "$(has "$out" '::notice')"
-fresh
-put "$GB" VERSION $'1.2.3\n'
-FAKE_AUTHOR=dorian FAKE_TYPE=User FAKE_HEAD_REF=release-commit/v1.3.0 MERGE_FREEZE='31 release' qrun
-refused 'the queue refuses a hand release MERGE_FREEZE names' 'needs RELEASE_HAND_PR'
+refused 'the queue refuses a release PR RELEASE_HAND_PR names' "only the merge-tail app's back-merge may"
 check 'with no notice' no "$(has "$out" '::notice')"
 
 # --- the queue ---

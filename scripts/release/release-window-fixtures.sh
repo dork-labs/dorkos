@@ -132,7 +132,7 @@ if [ -n "${FAKE_NPM_CODE:-}" ]; then printf '%s' "$FAKE_NPM_CODE"; exit 0; fi
 case " ${FAKE_NPM-1.2.3 1.3.0} " in *" ${url##*/} "*) printf 200 ;; *) printf 404 ;; esac
 EOF
 chmod +x "$tmp/gh" "$tmp/curl"
-export GH="$tmp/gh" CURL="$tmp/curl" GH_LOG="$tmp/gh.log" REPO=made-up/repo MERGE_FREEZE='' RELEASE_HAND_PR=''
+export GH="$tmp/gh" CURL="$tmp/curl" GH_LOG="$tmp/gh.log" REPO=made-up/repo MERGE_FREEZE=''
 export FAKE_TREES="$tmp/trees" MB HD TG GB
 
 put() { mkdir -p "$(dirname "$FAKE_TREES/$1/$2")" && printf '%s' "$3" >"$FAKE_TREES/$1/$2"; }
@@ -201,7 +201,7 @@ fresh() {
   export PR_BASE_REF=main PR_AUTHOR='dorkos-merge-tail[bot]' PR_AUTHOR_TYPE=Bot
   export PR_HEAD_REPO=made-up/repo PR_HEAD_REF=release-backmerge/v1.3.0 PR_HEAD_SHA=$HD
   unset FAKE_PR_STATE FAKE_CHANGED FAKE_FAIL FAKE_NPM FAKE_COMMITS FAKE_GROUPING FAKE_PARENTS FAKE_PARENT FAKE_TITLE FAKE_GROUP_FILES FAKE_NO_FILES
-  export MERGE_FREEZE='' RELEASE_HAND_PR=''
+  export MERGE_FREEZE=''
 }
 
 out=""
