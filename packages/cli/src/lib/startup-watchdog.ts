@@ -23,6 +23,7 @@
  */
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
+import { childEnvironment } from '@dorkos/shared/child-environment';
 
 /** How long loading the server may take before the watchdog looks closer. */
 const STARTUP_IMPORT_LIMIT_MS = 60_000;
@@ -50,7 +51,7 @@ interface WatchdogData {
   logFile: string;
   pid: number;
   /** How to start DorkOS again, or null on a retry. */
-  retry: { execPath: string; args: string[]; env: NodeJS.ProcessEnv } | null;
+  retry: { execPath: string; args: string[]; env: Record<string, string> } | null;
 }
 
 /**
@@ -129,8 +130,8 @@ export async function loadServerWatched<T>(
   load: () => Promise<T>,
   options: LoadServerWatchedOptions
 ): Promise<T> {
-  // The live process environment, not the parsed env.ts: the marker is read,
-  // removed, and the retry gets the whole environment this process has.
+  // The live process environment, not the parsed env.ts: the marker is read
+  // and removed before the server sees it.
   /* eslint-disable no-restricted-syntax */
   const retryOf = process.env[STARTUP_RETRY_ENV];
   if (retryOf) {
@@ -153,7 +154,10 @@ export async function loadServerWatched<T>(
       : {
           execPath: process.execPath,
           args: [...process.execArgv, ...process.argv.slice(1)],
-          env: { ...process.env, [STARTUP_RETRY_ENV]: String(process.pid) },
+          // DorkOS starting itself again: the whole environment, as for a restart.
+          env: childEnvironment('self-restart', {
+            set: { [STARTUP_RETRY_ENV]: String(process.pid) },
+          }),
         },
   };
   /* eslint-enable no-restricted-syntax */
