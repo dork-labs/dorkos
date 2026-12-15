@@ -48,7 +48,9 @@ const FENCE_PREAMBLE =
  * @param source - The source message, when it came from one and could still be read.
  */
 export function buildTodoTurnPrompt(row: TodoRow, source?: TodoSourceText): string {
-  const personsOwn = readAuthority(row.authority).kind === 'person';
+  // A moved work-queue item (it has a brief) came through a door that did not prove the person, so
+  // none of its words are an instruction (DOR-5704).
+  const personsOwn = readAuthority(row.authority).kind === 'person' && row.brief === null;
   const lines: string[] = [
     `You have a to-do from ${assignerName(row)}. Work on it, then mark it done with a one-line ` +
       'outcome, or decline it with a note saying why.',
@@ -77,6 +79,17 @@ export function buildTodoTurnPrompt(row: TodoRow, source?: TodoSourceText): stri
           preamble: FENCE_PREAMBLE,
         }
       ).text
+    );
+  }
+  // A moved work-queue item's brief came through a door that did not prove the person, so it is
+  // always fenced, whoever gave it (DOR-5704).
+  if (row.brief) {
+    lines.push(
+      '',
+      fenceUntrustedBlock([`Written by: ${assignerName(row)}`, '', row.brief], {
+        label: 'TO-DO BRIEF',
+        preamble: FENCE_PREAMBLE,
+      }).text
     );
   }
   if (source) {

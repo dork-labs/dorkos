@@ -17,7 +17,6 @@
 import type { Context } from 'hono';
 import { problemBody, sendProblem, type ProblemStatus } from '@dorkos/http-kit';
 import { PROBLEM_CODES, type Problem, type ProblemCode } from '@dorkos/shared/problem';
-import { WORK_QUEUE_MAX_QUEUED } from '@dorkos/shared/work-queue-schemas';
 import { PERSON_ONLY_AGENT_HINTS } from '@dorkos/shared/capabilities';
 import { TODO_TOOL_REFUSALS } from '../services/todos/todo-refusals.js';
 import { MESH_TOOL_REFUSALS } from '../services/mesh/doors/mesh-refusals.js';
@@ -307,14 +306,6 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
     detail: 'Send an id or a dork: reference of the right kind.',
   },
   INVALID_CURSOR: { code: 'invalid_request', detail: INVALID_CURSOR_DETAIL },
-  WORK_ITEM_NOT_FOUND: { code: 'not_found', detail: 'No item in a work queue has that id.' },
-  WORK_ITEM_STARTED: { code: 'conflict', detail: 'That item has already started.' },
-  WORK_ITEM_NOT_ENDED: { code: 'conflict', detail: 'That item has not ended.' },
-  WORK_QUEUE_FULL: {
-    code: 'conflict',
-    detail: `This queue already has ${WORK_QUEUE_MAX_QUEUED} items waiting.`,
-  },
-  WORK_ITEM_BAD_CWD: { code: 'invalid_request', detail: 'The folder must be an absolute path.' },
   // The task reads kept the hand routes' sentence (`tasks/view/task-view-capabilities.ts`).
   TASK_RUN_NOT_FOUND: { code: 'not_found', detail: 'No run has that id.' },
   TASKS_UNAVAILABLE: {

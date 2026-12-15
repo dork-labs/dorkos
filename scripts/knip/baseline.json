@@ -2,8 +2,8 @@
   "$comment": "Production knip debt (DOR-4186). Keys identify issue type, file and symbol; values count occurrences. Run node scripts/check-knip.ts --update after reducing findings. Never add or raise allowances.",
   "version": 1,
   "knipVersion": "6.45.1",
-  "sourceCommit": "d71a3a028f26340c0b7f4e5843711b077e3b517c",
-  "measuredAt": "2026-12-15T03:43:25.370Z",
+  "sourceCommit": "eb1f7d5fcc1497c0d779b20b9b3018bbb30e2c90",
+  "measuredAt": "2026-12-15T04:02:05.096Z",
   "issues": {
     "[\"binaries\",\"package.json\",[\"dotenv\",\"\",\"\",\"\"]]": 1,
     "[\"dependencies\",\"apps/server/package.json\",[\"@dorkos/browser\",\"\",\"\",\"\"]]": 1,

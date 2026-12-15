@@ -7,7 +7,10 @@
  */
 import type { Db } from '@dorkos/db';
 import type { MeshCore } from '@dorkos/mesh';
+import { validateBoundaryOrDorkHome } from '../../../lib/boundary.js';
+import { isInsideRoomsDir } from '../../../services/core/agent-identity/index.js';
 import { agentPause } from '../../../services/mesh/pause/agent-pause.js';
+import { launchPlaceRefusal } from '../../../services/session/launch/launch-caller.js';
 import { getRunRecord, turnPort, wakeChat } from '../../../services/runs/index.js';
 import { RUN_ENDS } from '../../../services/runs/run-turn-stream.js';
 import { wakeTurnLive } from '../../../services/runs/effects/wake-turn-live.js';
@@ -50,6 +53,7 @@ export function wireTodoTurns(deps: TodoTurnBootDeps): {
       return record ? wakeTurnLive(record, 'todo', turnId) : true;
     },
     limits: new WorkQueueStore(deps.db),
+    folderRefusal: (agentPath, folder) => folderRefusal(deps.meshCore(), agentPath, folder),
     onRunEnded: (listener) =>
       turnPort()?.watch((run) => {
         if (RUN_ENDS.has(run.status)) listener();
@@ -63,4 +67,29 @@ export function wireTodoTurns(deps: TodoTurnBootDeps): {
     wake: () => todos.pump(),
   });
   return { todos, workQueue };
+}
+
+/**
+ * Why an agent may not work in a to-do's folder: the three checks its own start makes
+ * (`session-start-preflight.ts`), asked as the agent, so a folder a moved queue item named is never
+ * looser than the start it would have had (DOR-5704).
+ *
+ * @param meshCore - Mesh, which lists the registered homes.
+ * @param agentPath - The agent's home.
+ * @param folder - The to-do's folder.
+ */
+async function folderRefusal(
+  meshCore: MeshCore | undefined,
+  agentPath: string,
+  folder: string
+): Promise<{ refused: string } | { cwd: string }> {
+  let cwd: string;
+  try {
+    cwd = await validateBoundaryOrDorkHome(folder);
+  } catch (err) {
+    return { refused: err instanceof Error ? err.message : String(err) };
+  }
+  if (isInsideRoomsDir(cwd)) return { refused: "it is inside a room's files." };
+  const place = launchPlaceRefusal(meshCore, { kind: 'agent', agentPath }, { cwd });
+  return place ? { refused: place.message } : { cwd };
 }

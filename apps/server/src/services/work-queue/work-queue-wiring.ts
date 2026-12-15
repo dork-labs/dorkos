@@ -1,8 +1,8 @@
 /**
  * Boot wiring for the work queue's settings and doors (DOR-3462). Its own runner retired
  * (ADR `261214-165920`, DOR-5702): an agent's queue settings and the install stop now govern its
- * to-do turns, which start through the turn port (`services/todos/todo-turns.ts`). The queued
- * items this table still holds wait until they are moved into to-dos (DOR-5704).
+ * to-do turns, which start through the turn port (`services/todos/todo-turns.ts`). A queue holds
+ * no items of its own: an agent's work is its to-dos (DOR-5704).
  *
  * @module services/work-queue/work-queue-wiring
  */
@@ -34,7 +34,7 @@ export interface WorkQueueWiring {
 }
 
 /**
- * Build the work queue's service over its tables.
+ * Build the work queue's settings service over its tables.
  *
  * @param deps - The database, the lazy agent registry and the to-do runner's hooks.
  */

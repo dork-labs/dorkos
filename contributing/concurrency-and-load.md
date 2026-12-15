@@ -10,7 +10,7 @@ Three different questions, three kinds of limit:
 
 1. **How hard may this computer work?** The load gate, and its fallback lock. They limit **heavy jobs**, not chats.
 2. **How many chats may run?** The agent chat limit, the per-agent turn limit, the schedule run limit and the warm process limit. They limit **chats and turns**, not jobs.
-3. **What should an agent do next?** The work queue. It orders work, and pauses on a busy or full computer by its own fixed numbers.
+3. **What should an agent do next?** The work queue: an agent's settings for its to-do turns. Its next to-do starts when a turn ends, unless a person turned the queue off or stopped every queue.
 
 A chat can pass every chat limit and still wait in the load gate, and the other way round. No limit here stands in for another.
 
@@ -128,6 +128,7 @@ An agent's open to-dos that someone else gave it, in the To-dos list's order (AD
 - **Who changes it:** a person, freely. An agent may narrow its own queue or another agent's at once; widening one asks a person. Ships on, one at a time.
 - **Its only daily limit:** Security's loop guard on to-dos one agent gives another (10 a day per assigner, chain depth 2). The owner's to-dos never count. There is no per-agent daily cap.
 - **Not:** the load gate or a chat limit. Its target counts the agent's own live to-do turns, a turn is live until its run ends, and each turn still meets every limit above.
+- **Retired:** the queue's own items, and the tools and routes that added, removed, ordered and requeued them (DOR-5704). Work for an agent is a to-do.
 
 ## How the team works
 
@@ -172,10 +173,9 @@ Renaming these needs code, tests or a config migration, so they keep their old n
 
 ## One set of numbers, not two
 
-Today three places judge the same computer with different numbers:
+Today two places judge the same computer with different numbers:
 
 - the load gate: 1 slot, up to 3 running when memory has room, five-minute load 16 (`runtimes.loadGate`, a person's setting);
-- the fallback lock: 3 at once, one-minute load 24, or 16 for tests (`local.heavy_*` in `ci/config.yaml`);
-- the work queue's stops: one-minute load 16, 20 GB of disk (fixed in code).
+- the fallback lock: 3 at once, one-minute load 24, or 16 for tests (`local.heavy_*` in `ci/config.yaml`).
 
-Whatever still uses the fallback lock should join the load gate, so `runtimes.loadGate` is the only place a person sets them, and the `local.heavy_*` load and slot numbers go away. The work queue should ask the load gate whether the computer is busy instead of keeping its own numbers. The disk floor and the order line's second-start numbers stay in `ci/config.yaml`; they are not duplicates.
+Whatever still uses the fallback lock should join the load gate, so `runtimes.loadGate` is the only place a person sets them, and the `local.heavy_*` load and slot numbers go away. The disk floor and the order line's second-start numbers stay in `ci/config.yaml`; they are not duplicates.

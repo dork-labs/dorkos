@@ -339,6 +339,8 @@ export class TodoPromiseService {
       roomId: null,
       notes: null,
       rank: null,
+      folder: null,
+      brief: null,
     };
     this.store.insert(row);
     this.audit(row, 'todo.created', 'create', [

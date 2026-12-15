@@ -64,7 +64,7 @@ const [A, EVERY, NONE, AGENT, FULL, PLAIN, SRC, NO_SRC] = [
 
 /** G7's decisions, in the order of the table's columns. */
 export const G7_SITE_NAMES = [
-  'work_queue.owner_action', // work-queue-person-capabilities.ts:79, wiring :268
+  'work_queue.owner_action', // work-queue-person-capabilities.ts:67, wiring :62
   'direct_chats.open', // routes/direct-chats.ts:42
   'direct_chats.read', // routes/direct-chats.ts:69
   'search.all_sessions', // routes/search.ts:110

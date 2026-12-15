@@ -35,6 +35,7 @@ export function createMockTodo(overrides: Partial<Todo> = {}): Todo {
     sourceAuthor: null,
     titleFromSource: false,
     notes: null,
+    folder: null,
     note: null,
     rank: null,
     chainDepth: 0,

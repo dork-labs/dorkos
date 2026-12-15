@@ -69,7 +69,6 @@ export const AGENT_ID_REKEY: readonly AgentIdTable[] = [
   { table: 'agent_connection_attachments', columns: [id('agent_id')] },
   { table: 'agent_connector_attachments', columns: [id('agent_id')] },
   { table: 'agent_pauses', columns: [id('agent_id'), id('paused_by', "paused_by_kind = 'agent'")] },
-  { table: 'agent_work_items', columns: [id('agent_id')] },
   { table: 'agent_work_queues', columns: [id('agent_id')] },
   {
     table: 'approvals',
@@ -168,7 +167,6 @@ export const AGENT_ID_REKEY: readonly AgentIdTable[] = [
   { table: 'unclaimed_chats', columns: [id('decided_agent_id')] },
   { table: 'wake_registrations', columns: [id('asked_by_agent_id')] },
   { table: 'work_claims', columns: [id('agent_id')] },
-  { table: 'work_queue_item_authority', columns: [id('author_agent_id')] },
 ];
 
 /**
@@ -242,7 +240,6 @@ export const AGENT_ID_KEPT: readonly KeptAgentIdColumn[] = [
   { table: 'session', column: 'user_agent', why: "a browser's user agent" },
   { table: 'session', column: 'wifi_agent_turns_at', why: 'a time' },
   { table: 'session_metadata', column: 'bridged_sender', why: 'a mark, not an id' },
-  { table: 'agent_work_items', column: 'added_by', why: "who queued it: 'person' or 'agent'" },
   { table: 'chat_links', column: 'created_by', why: 'the person who asked' },
   { table: 'connections', column: 'paused_by', why: "'owner' or 'sign_in', not an id" },
   {

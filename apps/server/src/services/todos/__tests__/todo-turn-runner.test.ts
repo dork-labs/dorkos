@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { todoTurns, type Db } from '@dorkos/db';
+import { eq, todos as todoTable, todoTurns, type Db } from '@dorkos/db';
 import { AuditLog } from '../../record/audit/audit-log.js';
 import { AccountIds } from '../../record/audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../record/audit/audit-trail.js';
@@ -293,5 +293,20 @@ describe('the to-do turn runner', () => {
       expect(launches).toEqual([]);
       expect(ledger().filter((t) => t.status === 'queued')).toHaveLength(1);
     });
+  });
+
+  it('runs a moved queue item in its folder, outside the Direct chat, with its brief whole (DOR-5704)', async () => {
+    const made = todos.create(PERSON, { what: 'Moved item', assignee: toA });
+    await settled();
+    await endRuns();
+    db.update(todoTable)
+      .set({ folder: '/work/plan', brief: 'The whole long prompt.' })
+      .where(eq(todoTable.id, made.id))
+      .run();
+    todos.update(PERSON, made.id, { state: 'kept' });
+    todos.update(PERSON, made.id, { state: 'open' });
+    await settled();
+    expect(launches[1]).toMatchObject({ folder: '/work/plan', inDirectChat: false });
+    expect(launches[1]!.content).toContain('The whole long prompt.');
   });
 });

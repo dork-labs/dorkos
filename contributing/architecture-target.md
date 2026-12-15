@@ -172,7 +172,7 @@ The server's domains regroup under the two sides. The four kernels from the Nove
 
 Which side each folder under `services/` is on today is recorded in `apps/server/eslint-rules/sides.json` (computer, space, kernel or front door; DOR-5158). **Open:** this table's target names and kernels, which today's folders do not have yet. The server-boundaries epic (DOR-4921) settles them, and the operator decides.
 
-`work-queue` in the table is planned to fold into `todos` (ADR `261214-165920`, proposed): an agent's queue becomes its ranked to-dos.
+`work-queue` in the table now holds only an agent's settings for its to-do turns (ADR `261214-165920`): an agent's queue is its ranked to-dos, and the queue's own items are gone (DOR-5704).
 
 The walls that hold it:
 

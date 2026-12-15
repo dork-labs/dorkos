@@ -481,7 +481,6 @@
     "work-graph -> session": 2,
     "work-queue -> connectors": 2,
     "work-queue -> core/capabilities": 2,
-    "work-queue -> core/turn-power": 1,
     "work-queue -> record": 1,
     "workbench-serve -> core/doc-frame-shim": 1,
     "workspace -> core": 1,

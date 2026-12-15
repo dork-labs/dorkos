@@ -36,47 +36,40 @@ function launchOf(overrides: Partial<TodoTurnLaunch> = {}): TodoTurnLaunch {
   };
 }
 
+/** A stored row's fields the rule reads, the person's own unmarked to-do unless overridden. */
+function row(fields: Partial<Parameters<typeof todoRunsInDirectChat>[0]> = {}) {
+  return {
+    authority: 'person',
+    authorityMarks: '{}',
+    sourceRoomEntryId: null,
+    folder: null,
+    brief: null,
+    ...fields,
+  };
+}
+
 describe('todoRunsInDirectChat', () => {
   it("is the person's own to-do with no mark, and nothing else", () => {
+    expect(todoRunsInDirectChat(row())).toBe(true);
+    expect(todoRunsInDirectChat(row({ authorityMarks: '{"outsider":true}' }))).toBe(false);
     expect(
-      todoRunsInDirectChat({ authority: 'person', authorityMarks: '{}', sourceRoomEntryId: null })
-    ).toBe(true);
-    expect(
-      todoRunsInDirectChat({
-        authority: 'person',
-        authorityMarks: '{"outsider":true}',
-        sourceRoomEntryId: null,
-      })
+      todoRunsInDirectChat(
+        row({ authorityMarks: '{"teammate":[{"roomId":"r1","authorId":"m1"}]}' })
+      )
     ).toBe(false);
-    expect(
-      todoRunsInDirectChat({
-        authority: 'person',
-        authorityMarks: '{"teammate":[{"roomId":"r1","authorId":"m1"}]}',
-        sourceRoomEntryId: null,
-      })
-    ).toBe(false);
-    expect(
-      todoRunsInDirectChat({
-        authority: 'runtime-default',
-        authorityMarks: '{}',
-        sourceRoomEntryId: null,
-      })
-    ).toBe(false);
-    expect(
-      todoRunsInDirectChat({
-        authority: '{"asks":"never","reach":"everything"}',
-        authorityMarks: '{}',
-        sourceRoomEntryId: null,
-      })
-    ).toBe(false);
+    expect(todoRunsInDirectChat(row({ authority: 'runtime-default' }))).toBe(false);
+    expect(todoRunsInDirectChat(row({ authority: '{"asks":"never","reach":"everything"}' }))).toBe(
+      false
+    );
   });
-});
 
-describe('todoRunsInDirectChat and a message', () => {
   it("keeps a to-do made from a message out of it, even the person's own", () => {
-    expect(
-      todoRunsInDirectChat({ authority: 'person', authorityMarks: '{}', sourceRoomEntryId: 'e1' })
-    ).toBe(false);
+    expect(todoRunsInDirectChat(row({ sourceRoomEntryId: 'e1' }))).toBe(false);
+  });
+
+  it('keeps a moved queue item in a chat of its own, as the queue gave it (DOR-5704)', () => {
+    expect(todoRunsInDirectChat(row({ folder: '/work/plan' }))).toBe(false);
+    expect(todoRunsInDirectChat(row({ brief: 'The whole prompt.' }))).toBe(false);
   });
 });
 
@@ -109,6 +102,37 @@ describe('the to-do launcher', () => {
         async () => ({ asks: 'when-risky', reach: 'workspace' }) as never
       ),
     };
+  });
+
+  it('runs a moved item in its folder only once its own start would allow it (DOR-5704)', async () => {
+    const folder = '/work/plan';
+    const asked: [string, string][] = [];
+    const checked = (refusal: string | undefined) =>
+      todoTurnSeams({
+        db,
+        meshCore: () => ({
+          get: () => ({ id: 'agent-a', name: 'DorkBot', runtime: 'claude-code' }) as never,
+          getProjectPath: () => '/agents/dorkbot',
+        }),
+        directChats: port,
+        wake: () => true,
+        folderRefusal: async (agentPath, path) => {
+          asked.push([agentPath, path]);
+          // The check answers the resolved path, and that is where the turn runs.
+          return refusal ? { refused: refusal } : { cwd: '/resolved/plan' };
+        },
+      });
+    const launch = launchOf({ folder, inDirectChat: false, cardForPerson: false });
+    await expect(checked('outside the boundary').prepare(launch)).rejects.toThrow(/boundary/);
+    // With nothing to check it against, a folder is never used.
+    await expect(seams().prepare(launch)).rejects.toThrow(/folder/);
+    await expect(checked(undefined).prepare(launch)).resolves.toMatchObject({
+      cwd: '/resolved/plan',
+    });
+    expect(asked).toEqual([
+      ['/agents/dorkbot', folder],
+      ['/agents/dorkbot', folder],
+    ]);
   });
 
   it("runs the person's own to-do in the Direct chat's session, at the agent's set level", async () => {

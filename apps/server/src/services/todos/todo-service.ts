@@ -49,7 +49,7 @@ import {
   PERSON_ASSIGNER,
 } from './todo-promise-service.js';
 import { isOverdue } from './todo-promise-view.js';
-import { listTodoRows } from './todo-list.js';
+import { listTodoRows, type TodoListFilter } from './todo-list.js';
 import {
   mayChangeState,
   mayEdit,
@@ -151,6 +151,8 @@ export interface Todo {
   sourceAuthor: string | null;
   titleFromSource: boolean;
   notes: string | null;
+  /** The folder its turn works in, or null for the agent's own. */
+  folder: string | null;
   note: string | null;
   rank: string | null;
   chainDepth: number;
@@ -164,23 +166,7 @@ export interface Todo {
   closedAt: string | null;
 }
 
-/** Which to-dos a list shows, and how. Every field is optional. */
-export interface TodoListFilter {
-  /** `mine` (assigned to the person, the default), `by-me`, `agents`, or `everyone`. */
-  view?: 'mine' | 'by-me' | 'agents' | 'everyone';
-  /** Only to-dos assigned to this agent. */
-  agentId?: string;
-  /** Only to-dos from this room. */
-  roomId?: string;
-  /** Only those overdue, due today, due within a week, or with no date. */
-  due?: 'overdue' | 'today' | 'week' | 'none';
-  /** Include done and declined ones. */
-  showDone?: boolean;
-  /** `due` (soonest first, the default) or `rank` (the assignee's own order). */
-  sort?: 'due' | 'rank';
-  /** How many to return at most. */
-  limit?: number;
-}
+export type { TodoListFilter } from './todo-list.js';
 
 /** A list read. */
 export interface TodoList {
@@ -254,6 +240,7 @@ export function toTodo(row: TodoRow, now: number): Todo {
     sourceAuthor: row.sourceAuthor,
     titleFromSource: row.titleFromSource,
     notes: row.notes,
+    folder: row.folder,
     note: row.note,
     rank: row.rank,
     chainDepth: row.chainDepth,
@@ -373,6 +360,9 @@ export class TodoService {
       sourceAuthor: input.source?.author ?? null,
       roomId: input.roomId ?? null,
       notes: input.notes ?? null,
+      // Set only by the move of a waiting work-queue item into a to-do (DOR-5704).
+      folder: null,
+      brief: null,
       rank: input.rank ?? null,
     };
     this.deps.store.insert(row);
@@ -507,6 +497,8 @@ export class TodoService {
       const chain = this.reassignChain(row, actor, change.assignee, parent);
       patch.agentId = change.assignee.kind === 'agent' ? change.assignee.agentId : null;
       patch.ownerAccount = change.assignee.kind === 'person' ? change.assignee.account : null;
+      // A moved item's folder was checked for its first agent's start; it never moves with it.
+      if (row.folder !== null) patch.folder = null;
       patch.chainDepth = chain.depth;
       patch.chainAgents = JSON.stringify(chain.agents);
       patch.dueNotifiedAt = null;

@@ -1,6 +1,6 @@
 /** Security conditions on work-queue permission actions. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { agentWorkItems, auditEvents, eq } from '@dorkos/db';
+import { auditEvents } from '@dorkos/db';
 import { AuditLog } from '../../record/audit/audit-log.js';
 import { AccountIds } from '../../record/audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../record/audit/audit-trail.js';
@@ -30,21 +30,11 @@ vi.mock('../../connectors/access/turn-gate.js', () => ({
   anotherAgentTurnRefusal: () => turn.refusal,
   noteMarkedTurnRefusal: (...args: unknown[]) => turn.noted.push(args),
 }));
-vi.mock('../../core/turn-power/turn-levels.js', async (original) => ({
-  ...(await original<typeof import('../../core/turn-power/turn-levels.js')>()),
-  lastTurnLevelOf: () => ({
-    asks: 'always',
-    reach: 'everything',
-    teammate: [{ roomId: 'team', authorId: 'member' }],
-  }),
-  marksOf: () => ({ teammate: [{ roomId: 'team', authorId: 'member' }] }),
-}));
 
 const identity = { agentPath: '/agents/scout', displayName: 'Scout', createdAt: '2026-11-08' };
 const context = { identity, sessionId: 'scout-chat' };
 let approvals: ApprovalService;
 let service: WorkQueueService;
-let store: WorkQueueStore;
 let registry: ReturnType<typeof composeRegistry>;
 let db: ReturnType<typeof createTestDb>;
 let preset: 'full' | 'careful' = 'full';
@@ -58,8 +48,7 @@ beforeEach(() => {
     log: new AuditLog(db),
     accounts: new AccountIds({ db, installId: 'queue-test', readOwnerAccount: () => null }),
   });
-  store = new WorkQueueStore(db);
-  service = new WorkQueueService({ store, holdOf: () => null, wake() {} });
+  service = new WorkQueueService({ store: new WorkQueueStore(db), holdOf: () => null, wake() {} });
   approvals = new ApprovalService(db);
   vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
   initCapabilityTierGate({ approvals });
@@ -95,18 +84,10 @@ async function ask(id: string, input: unknown) {
   }
 }
 
-async function allow(id: string, input: unknown) {
-  const card = await ask(id, input);
-  approvals.grant(card.approvalId);
-  return registry.invoke(id, input, { ...context, approvalToken: card.approvalToken });
-}
-
 it('refuses an unidentified or revoked caller with NO_AGENT before any approval card', async () => {
-  const item = service.add({ kind: 'person' }, 'scout', { title: 'A', prompt: 'A' });
   const calls: Array<[string, unknown]> = [
-    ['work-queue.add', { title: 'Read the brief', prompt: 'Read the brief.' }],
+    ['work-queue.list', {}],
     ['work-queue.configure', { before: { enabled: false, target: 1 }, changes: { enabled: true } }],
-    ['work-queue.requeue', { id: item.id }],
   ];
   const callers: CapabilityInvocationContext[] = [
     {},
@@ -122,22 +103,6 @@ it('refuses an unidentified or revoked caller with NO_AGENT before any approval 
   expect(approvals.listPending()).toHaveLength(0);
 });
 
-it('Careful queues for Full only after Ask, retaining the requester’s level, author and marks', async () => {
-  preset = 'careful';
-  const body = { agentId: 'atlas', title: 'Read the brief', prompt: 'Read the brief.' };
-  const result = (await allow('work-queue.add', body)) as { item: { id: string } };
-  expect(service.read('atlas').items).toHaveLength(1);
-  expect(store.authority(result.item.id)).toMatchObject({
-    authorAgentId: 'scout',
-    authorSessionId: 'scout-chat',
-  });
-  expect(JSON.parse(store.authority(result.item.id)!.requestedLevel!)).toEqual({
-    asks: 'always',
-    reach: 'everything',
-    teammate: [{ roomId: 'team', authorId: 'member' }],
-  });
-});
-
 it('asks for queue-on and a target increase even at Full, binding each field', async () => {
   service.update('scout', { enabled: false });
   for (const changes of [{ enabled: true }, { target: 2 }]) {
@@ -150,14 +115,9 @@ it('asks for queue-on and a target increase even at Full, binding each field', a
   expect(service.read('scout')).toMatchObject({ enabled: false, target: 1 });
 });
 
-it('narrows and reorders without Ask at Careful, with no new start', async () => {
+it('narrows without Ask at Careful', async () => {
   preset = 'careful';
   service.update('scout', { enabled: true, target: 3 });
-  const a = service.add({ kind: 'person' }, 'scout', { title: 'A', prompt: 'A' });
-  const b = service.add({ kind: 'person' }, 'scout', { title: 'B', prompt: 'B' });
-  await registry.invoke('work-queue.reorder', { itemIds: [b.id, a.id] }, context);
-  expect(service.read('scout').items.map((i) => i.id)).toEqual([b.id, a.id]);
-  await registry.invoke('work-queue.remove', { id: a.id }, context);
   await registry.invoke(
     'work-queue.configure',
     {
@@ -193,11 +153,17 @@ it.each(['GRANT_MARKED_TURN', 'GRANT_MARKS_UNREADABLE', 'GRANT_AGENT_STARTED'])(
   'refuses unsafe cross-agent setup before asking: %s',
   async (code) => {
     turn.refusal = code;
-    await expect(
-      registry.invoke('work-queue.add', { agentId: 'atlas', title: 'A', prompt: 'A' }, context)
-    ).rejects.toMatchObject({ payload: { code } });
+    service.update('atlas', { enabled: false });
+    const body = {
+      agentId: 'atlas',
+      before: { enabled: false, target: 1 },
+      changes: { enabled: true },
+    };
+    await expect(registry.invoke('work-queue.configure', body, context)).rejects.toMatchObject({
+      payload: { code },
+    });
     expect(approvals.listPending()).toHaveLength(0);
-    expect(service.read('atlas').items).toHaveLength(0);
+    expect(service.read('atlas').enabled).toBe(false);
     // DOR-4023: only a marked turn leaves the Full-autonomy Activity line.
     expect(turn.noted).toEqual(
       code === 'GRANT_MARKED_TURN'
@@ -224,49 +190,26 @@ it.each(['GRANT_MARKED_TURN', 'GRANT_MARKS_UNREADABLE'])(
   }
 );
 
-it('refuses an item from a different target queue', async () => {
-  const item = service.add({ kind: 'person' }, 'atlas', { title: 'A', prompt: 'A' });
-  await expect(
-    registry.invoke('work-queue.remove', { id: item.id }, context)
-  ).rejects.toMatchObject({ payload: { code: 'NOT_YOURS' } });
-  expect(service.read('atlas').items).toHaveLength(1);
-});
-
-it('records requester, exact target and before/after for every mutation', async () => {
-  await allow('work-queue.add', { agentId: 'atlas', title: 'A', prompt: 'A' });
-  const [row] = db
+it('records requester, exact target and before/after for a settings change', async () => {
+  service.update('scout', { enabled: true, target: 2 });
+  await registry.invoke(
+    'work-queue.configure',
+    { before: { enabled: true, target: 2 }, changes: { target: 1 } },
+    context
+  );
+  const rows = db
     .select()
     .from(auditEvents)
     .all()
-    .filter((r) => r.action === 'work-queue.add');
-  expect(row).toMatchObject({
+    .filter((r) => r.action === 'work-queue.configure' && r.actorKind === 'agent');
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({
     actorKind: 'agent',
     actorName: 'Scout',
-    targetId: 'atlas',
+    targetId: 'scout',
     outcome: 'ok',
   });
-  expect(JSON.parse(row!.change!)).toMatchObject([
-    { field: 'workQueue', before: null, after: { agentId: 'atlas', title: 'A' } },
+  expect(JSON.parse(rows[0]!.change!)).toMatchObject([
+    { field: 'workQueue', before: { target: 2 }, after: { target: 1 } },
   ]);
-});
-
-it('explicit requeue asks even at Full before starting a new run', async () => {
-  const item = service.add({ kind: 'person' }, 'scout', { title: 'Read', prompt: 'Read.' });
-  db.update(agentWorkItems)
-    .set({ state: 'ended', outcome: 'finished', endedAt: '2026-11-08' })
-    .where(eq(agentWorkItems.id, item.id))
-    .run();
-  const card = await ask('work-queue.requeue', { id: item.id });
-  expect(service.read('scout').recent[0]?.id).toBe(item.id);
-  approvals.grant(card.approvalId);
-  await registry.invoke(
-    'work-queue.requeue',
-    { id: item.id },
-    { ...context, approvalToken: card.approvalToken }
-  );
-  expect(service.read('scout').items[0]).toMatchObject({
-    id: item.id,
-    state: 'queued',
-    addedBy: 'person',
-  });
 });

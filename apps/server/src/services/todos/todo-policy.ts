@@ -65,6 +65,10 @@ export const TODO_FIELD_POLICY: Record<keyof TodoRow, FieldWriter> = {
   state: 'assignee',
   note: 'assignee',
   rank: 'assignee',
+  // Written only by the move of a work-queue item into a to-do (DOR-5704): a folder is where a
+  // turn works, so no caller sets it until a rule says who may.
+  folder: 'server',
+  brief: 'server',
 };
 
 /** The agent a to-do is assigned to, or undefined when a person owns it. */

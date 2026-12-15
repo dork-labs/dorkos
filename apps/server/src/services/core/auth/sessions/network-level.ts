@@ -141,8 +141,8 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     pattern: /^\/api\/your-browser\/profile-scans$/,
     reason: `Find browser profiles ${ON_THE_COMPUTER}`,
   },
-  // A queue starts chats later with nobody watching, at the agent's own level, so
-  // turning one on or filling it is a standing grant (DOR-3462). The stop goes with
+  // A queue starts to-do turns later with nobody watching, at the agent's own level,
+  // so turning one on or raising its target is a standing grant (DOR-3462). The stop goes with
   // it, so this list stays one rule: every queue write is made at the computer.
   {
     surface: 'work-queue',

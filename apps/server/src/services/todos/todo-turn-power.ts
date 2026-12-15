@@ -98,9 +98,12 @@ export function todoTurnPower(row: Pick<TodoRow, 'authority' | 'authorityMarks'>
  * @param row - The stored row.
  */
 export function todoRunsInDirectChat(
-  row: Pick<TodoRow, 'authority' | 'authorityMarks' | 'sourceRoomEntryId'>
+  row: Pick<TodoRow, 'authority' | 'authorityMarks' | 'sourceRoomEntryId' | 'folder' | 'brief'>
 ): boolean {
   if (row.sourceRoomEntryId !== null) return false;
+  // A moved work-queue item keeps a chat of its own, as the queue gave it: it works in its folder,
+  // and its brief's words came through a door that did not prove the person (DOR-5704).
+  if (row.folder !== null || row.brief !== null) return false;
   if (readAuthority(row.authority).kind !== 'person') return false;
   return !hasMarks(readAuthorityMarks(row.authorityMarks));
 }

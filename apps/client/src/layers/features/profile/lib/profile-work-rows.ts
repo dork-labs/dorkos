@@ -119,7 +119,7 @@ export function workFold(ctx: ProfileRowsContext): ProfileRowGroup {
     });
   }
   rows.push(todosRow(ctx));
-  // Yours only, so it is here and not on someone else's agent: the prompts are private.
+  // Yours only, so it is here and not on someone else's agent: its doors are the owner's.
   rows.push({
     id: 'work-queue',
     kind: 'nav',
