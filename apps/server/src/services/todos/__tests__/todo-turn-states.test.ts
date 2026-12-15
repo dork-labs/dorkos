@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
-import type { Db } from '@dorkos/db';
+import type { Db, TodoRow } from '@dorkos/db';
 import { AuditLog } from '../../record/audit/audit-log.js';
 import { AccountIds } from '../../record/audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../record/audit/audit-trail.js';
@@ -13,7 +13,7 @@ import { TodoService } from '../todo-service.js';
 import { TodoStore } from '../todo-store.js';
 import { TodoTurns } from '../todo-turns.js';
 import type { TodoActor } from '../todo-authority.js';
-import { waitingRun } from '../turns/todo-turn-states.js';
+import { todoRunsOf } from '../turns/todo-turn-states.js';
 import { runnerSeams, type RunnerWorld } from './todo-turn-fixture.js';
 
 const START = new Date('2026-12-14T09:00:00.000Z');
@@ -134,6 +134,19 @@ describe('where an agent’s to-dos stand', () => {
     [{ status: 'retry', reason: 'rooms budget' }, undefined, 'waiting', 'retry'],
     [{ status: 'retry', reason: 'launch failed: no answer in 60s' }, undefined, 'waiting', 'retry'],
   ] as const)('reads %o, with the agent held by %s, as %s, %s', (row, hold, state, reason) => {
-    expect(waitingRun({ day: TODAY, ...row }, { hold, today: TODAY })).toEqual({ state, reason });
+    // A to-do a person gave agent-a, with one waiting row in the ledger.
+    const todo = {
+      id: 't1',
+      state: 'open',
+      agentId: 'agent-a',
+      assignedByKind: 'person',
+      assignedBy: 'owner',
+      chainDepth: 0,
+    } as TodoRow;
+    const facts = new Map([
+      ['t1', { live: false, ranBefore: false, waiting: { day: TODAY, ...row } }],
+    ]);
+    const read = todoRunsOf([todo], facts, () => hold, new Date(`${TODAY}T12:00:00.000Z`));
+    expect(read.get('t1')).toEqual({ state, reason });
   });
 });

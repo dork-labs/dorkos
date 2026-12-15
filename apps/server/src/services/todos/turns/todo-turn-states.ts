@@ -24,7 +24,7 @@ import {
 export type AgentHoldNow = 'stopped' | 'paused' | 'off';
 
 /** A waiting row, as much of it as the list reads. */
-export type WaitingRow = Pick<TodoTurnRow, 'status' | 'reason' | 'day'>;
+type WaitingRow = Pick<TodoTurnRow, 'status' | 'reason' | 'day'>;
 
 /** One to-do's rows in the ledger, as much as its list row needs. */
 export interface TodoLedgerFacts {
@@ -40,7 +40,7 @@ export interface TodoLedgerFacts {
 const NO_ROWS: TodoLedgerFacts = { live: false, ranBefore: false };
 
 /** What is true right now, beside the rows. */
-export interface TurnStatesNow {
+interface TurnStatesNow {
   /** What holds the agent now, or undefined. */
   readonly hold: AgentHoldNow | undefined;
   /** Today, `YYYY-MM-DD` in UTC: a daily-guard wait from an earlier day is over. */
@@ -53,7 +53,7 @@ export interface TurnStatesNow {
  * @param row - A waiting row (`retry`, `queued` or `held`).
  * @param now - The agent's hold and today's date.
  */
-export function waitingRun(row: WaitingRow, now: TurnStatesNow): TodoRun {
+function waitingRun(row: WaitingRow, now: TurnStatesNow): TodoRun {
   const reason = row.reason ?? '';
   // Only a person lifts a chain too deep, so it reads held whatever else holds.
   if (row.status === 'held' && reason === HELD_DEPTH) return { state: 'held', reason: 'depth' };
@@ -78,11 +78,7 @@ function waitingReason(row: WaitingRow, reason: string, today: string): TodoRunR
  * @param facts - Its rows in the ledger.
  * @param now - Its agent's hold and today's date, read now.
  */
-export function todoRunOf(
-  todo: TodoRow,
-  facts: TodoLedgerFacts,
-  now: TurnStatesNow
-): TodoRun | null {
+function todoRunOf(todo: TodoRow, facts: TodoLedgerFacts, now: TurnStatesNow): TodoRun | null {
   const decision = todoTurnDecision(todo);
   if (decision.kind === 'none') {
     return decision.reason === 'self-assigned' ? { state: 'own', reason: null } : null;

@@ -40,7 +40,7 @@ import { planMove } from '../lib/todo-rank';
 import { usePrefersLongPress } from '../model/use-prefers-long-press';
 
 /** What a row is drawn with when it moves. */
-export interface RankedRowParts {
+interface RankedRowParts {
   /** The grip to drag it by. */
   handle?: ReactNode;
   /** The row's node. */
@@ -234,7 +234,7 @@ function SortableRow({
                   '-my-1 size-7 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100'
             )}
           >
-            <GripVertical aria-hidden className="size-4" />
+            <GripVertical aria-hidden className="size-(--size-icon-sm)" />
           </button>
         ),
       })}
