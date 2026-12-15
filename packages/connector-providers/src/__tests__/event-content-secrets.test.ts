@@ -162,4 +162,32 @@ describe('the event content filter never keeps a secret-looking value', () => {
       sender: 'someone@example.test',
     });
   });
+
+  it('filters a provider-shaped webhook payload end to end', () => {
+    // Fails if any secret key, the URL token or the Bearer pair survives, or a
+    // harmless field (the author, the trace header) is dropped with them.
+    const result = normalize({
+      key: 'sk_live_FAKE123',
+      jwt: 'eyJhbGciOiJIUzI1NiJ9.FAKE.FAKE',
+      otp: '123456',
+      passcode: '4242',
+      verification_code: '987654',
+      aws_access_key_id: 'AKIAFAKEFAKEFAKE',
+      hook: { url: 'https://hooks.example.test/x?access_token=FAKE_TOKEN&id=7' },
+      headers: [
+        ['Authorization', 'Bearer FAKE_BEARER'],
+        ['X-Trace', 'ok'],
+      ],
+      issue: { title: 'Broken sign-in', author: 'octo', author_association: 'MEMBER' },
+    });
+    expect(result.fields).toEqual({
+      'headers.1.0': 'X-Trace',
+      'headers.1.1': 'ok',
+      'hook.url': 'https://hooks.example.test/x?access_token=[redacted]&id=7',
+      'issue.author': 'octo',
+      'issue.author_association': 'MEMBER',
+      'issue.title': 'Broken sign-in',
+    });
+    expect(JSON.stringify(result)).not.toContain('FAKE');
+  });
 });
