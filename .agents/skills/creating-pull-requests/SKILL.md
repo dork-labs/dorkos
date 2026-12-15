@@ -33,7 +33,12 @@ PR is still the last step, not the first:
    GitHub comment, because this repo is public. **`review:deep` or a Security path
    only:** a fresh-context reviewer also fetches and checks out the branch. Neither
    needs a PR.
-4. Findings, fixes, convergence.
+4. Findings, fixes, convergence. Each finding is fixed on the branch, noted as
+   one line under `## Left out` in the PR body, or (only a Must the PR can't fix)
+   filed. Never file a Should or Could. A security finding never goes in the
+   public PR body: fix it, or note it in your report to your lead; a security Must the
+   PR can't fix is filed as a Linear issue, which is private
+   ([prioritization.md](../../../contributing/prioritization.md#review-findings-fix-note-or-file-a-must)).
 5. Squash to one clean commit carrying one changelog fragment.
 6. **Open the PR with `scripts/open-pr.sh` and let CI judge.** No local check is a
    step before opening (decided 2026-11-24, when the shared heavy slot had 37 jobs
@@ -1006,5 +1011,5 @@ gh label create re-review    --description "Request another automated review pas
 - **The review blocks only through its Security lens.** Its `security-verdict`
   feeds the required `pr-gates` check; its other findings are comments, and the
   queue does not wait on them. They still matter:
-  a PR auto-merges with its non-Security findings open. Address findings before you open the PR, or fix forward. CI Steward phase 2 plans a
+  a PR auto-merges with its non-Security findings open. Fix findings on the branch, or push a fix before it merges; one you won't fix is a `## Left out` line in the PR body, and only a Must the PR can't fix is filed. CI Steward phase 2 plans a
   required, always-running review gate that goes red on an open Important finding.
