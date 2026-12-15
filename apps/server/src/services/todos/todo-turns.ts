@@ -61,6 +61,8 @@ export interface TodoTurnLaunch {
   readonly agentId: string;
   /** The message it starts with. */
   readonly content: string;
+  /** The folder it works in, or absent for the agent's own. */
+  readonly folder?: string;
   /** Every bound that holds, or undefined for the agent's own level. */
   readonly permissionCeiling: TurnPermissionCeiling | undefined;
   /** The outsider mark, carried on. */
@@ -163,6 +165,8 @@ function samePrompt(a: TodoRow, b: TodoRow): boolean {
   return (
     a.what === b.what &&
     a.notes === b.notes &&
+    a.brief === b.brief &&
+    a.folder === b.folder &&
     a.authority === b.authority &&
     a.authorityMarks === b.authorityMarks &&
     a.sourceRoomEntryId === b.sourceRoomEntryId &&
@@ -411,6 +415,7 @@ export class TodoTurns {
           todoId: row.id,
           agentId,
           content: buildTodoTurnPrompt(row, source),
+          ...(row.folder ? { folder: row.folder } : {}),
           permissionCeiling: power.ceiling,
           carriedMarks: power.carriedMarks,
           inDirectChat: todoRunsInDirectChat(row),

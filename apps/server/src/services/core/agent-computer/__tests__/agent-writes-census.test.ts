@@ -95,14 +95,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
   ],
   [
     'a work queue’s routes are a person’s; agents use their own tools, over /mcp',
-    [
-      'DELETE /api/agents/:agentId/work-queue/items/:itemId',
-      'PATCH /api/agents/:agentId/work-queue',
-      'POST /api/agents/:agentId/work-queue/items',
-      'PATCH /api/agents/:agentId/work-queue/items/:itemId',
-      'PUT /api/agents/:agentId/work-queue/order',
-      'PUT /api/work-queues/stopped',
-    ],
+    ['PATCH /api/agents/:agentId/work-queue', 'PUT /api/work-queues/stopped'],
   ],
   [
     'whether a promise was kept is the answer of the person it was made to (DOR-3034)',

@@ -176,7 +176,6 @@
       "agentDenials",
       "agentIdentityTokens",
       "agentPauses",
-      "agentWorkItems",
       "agentWorkQueues",
       "agents",
       "apikey",
@@ -315,8 +314,7 @@
       "workClaims",
       "workLinks",
       "workProgramClaims",
-      "workQueueControl",
-      "workQueueItemAuthority"
+      "workQueueControl"
     ]
   }
 }

@@ -275,16 +275,12 @@ export function conformanceSampleInputs(
     'mcp.config': { path: '/conformance-no-such-folder' },
     'files.list': { cwd: '/conformance-no-such-folder' },
     'files.list_tree': { cwd: '/conformance-no-such-folder' },
-    // The agents' queue tools: with no identity each refuses `NO_AGENT`; destructive ones meet the gate.
-    'work-queue.add': { title: 'Conformance', prompt: 'A conformance probe.' },
-    'work-queue.remove': { id: 'conformance-item' },
+    // The agents' queue tools: with no identity each refuses `NO_AGENT`; configure meets the gate.
     'work-queue.read_agent': { agentId: 'conformance-agent' },
     'work-queue.configure': {
       before: { enabled: false, target: 1 },
       changes: { enabled: true },
     },
-    'work-queue.reorder': { itemIds: ['conformance-item'] },
-    'work-queue.requeue': { id: 'conformance-item' },
     // No workspace subsystem here, so the pin answers its own `WORKSPACE_NOT_FOUND`.
     'workspaces.pin': { id: 'conformance-workspace', pinned: true },
     'marketplace.review_held_back': { name: 'nonexistent-conformance-pkg' },

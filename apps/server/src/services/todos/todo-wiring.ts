@@ -34,7 +34,7 @@ const TODO_PASS_MS = 60 * 1000;
 const RUN_END_SETTLE_MS = 1000;
 
 /** What the wiring needs from boot. */
-export interface TodoWiringDeps extends Pick<TodoTurnSeamDeps, 'reserveChat'> {
+export interface TodoWiringDeps extends Pick<TodoTurnSeamDeps, 'reserveChat' | 'folderRefusal'> {
   /** The DorkOS database. */
   db: Db;
   /** The agent registry, read lazily: Mesh starts later in boot, or not at all. */

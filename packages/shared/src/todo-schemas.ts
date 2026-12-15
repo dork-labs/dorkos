@@ -63,6 +63,8 @@ export const TodoSchema = z
     /** Whether the title is still the source's words, unedited. */
     titleFromSource: z.boolean(),
     notes: z.string().nullable(),
+    /** The folder its turn works in, or null for the agent's own. */
+    folder: z.string().nullable(),
     /** How it ended, or why it was declined. */
     note: z.string().nullable(),
     rank: z.string().nullable(),

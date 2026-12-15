@@ -115,26 +115,26 @@ Connecting lets a client work with DorkOS sessions, agents, scheduled tasks, mes
 
 The table below gives examples, not a complete inventory. Read-only resources also let clients browse sessions, agents, skills, and the capability catalog.
 
-| Domain              | Examples                                                                                                                                              |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Core                | `ping`, `get_server_info`, `get_session_count`, `get_agent`                                                                                           |
-| Accounts            | `accounts_usage`, `accounts_usage_breakdown`, `accounts_probe`                                                                                        |
-| Sessions            | `session_start`                                                                                                                                       |
-| Scheduled tasks     | `tasks_list`, `tasks_create`, `tasks_update`, `tasks_delete`, `tasks_get_run_history`                                                                 |
-| Relay               | `relay_list_endpoints`, `relay_list_adapters`, `relay_get_trace`, `relay_get_metrics`                                                                 |
-| Bindings            | `binding_list`, `binding_create`, `binding_delete`                                                                                                    |
-| Mesh (discovery)    | `mesh_discover`, `mesh_register`, `mesh_list`, `mesh_status`, `mesh_query_topology`                                                                   |
-| Agents & extensions | `create_agent`, `list_extensions`, `create_extension`, `test_extension`                                                                               |
-| Operator            | `activity_list`, `config_get`, `config_patch`, `check_update`, `feedback_draft`                                                                       |
-| Memory              | `memory_write`, `memory_read`                                                                                                                         |
-| To-dos              | `todo_promise_add`, `todo_promise_update`, `todo_promises_list`                                                                                       |
-| Work queue          | `work_queue_add`, `work_queue_list`, `work_queue_remove`, `work_queue_read_agent`, `work_queue_configure`, `work_queue_reorder`, `work_queue_requeue` |
-| Heartbeats          | `heartbeat_status`                                                                                                                                    |
-| Permissions         | `request_permission`, `list_my_permissions`, `change_permission`                                                                                      |
-| Self-description    | `list_capabilities`                                                                                                                                   |
-| Instructions        | `agent_instructions`                                                                                                                                  |
-| Document events     | `canvas_send`, `canvas_patch_state`                                                                                                                   |
-| Marketplace         | `marketplace_search`, `marketplace_install`, `marketplace_update`, `marketplace_link`                                                                 |
+| Domain              | Examples                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| Core                | `ping`, `get_server_info`, `get_session_count`, `get_agent`                           |
+| Accounts            | `accounts_usage`, `accounts_usage_breakdown`, `accounts_probe`                        |
+| Sessions            | `session_start`                                                                       |
+| Scheduled tasks     | `tasks_list`, `tasks_create`, `tasks_update`, `tasks_delete`, `tasks_get_run_history` |
+| Relay               | `relay_list_endpoints`, `relay_list_adapters`, `relay_get_trace`, `relay_get_metrics` |
+| Bindings            | `binding_list`, `binding_create`, `binding_delete`                                    |
+| Mesh (discovery)    | `mesh_discover`, `mesh_register`, `mesh_list`, `mesh_status`, `mesh_query_topology`   |
+| Agents & extensions | `create_agent`, `list_extensions`, `create_extension`, `test_extension`               |
+| Operator            | `activity_list`, `config_get`, `config_patch`, `check_update`, `feedback_draft`       |
+| Memory              | `memory_write`, `memory_read`                                                         |
+| To-dos              | `todo_promise_add`, `todo_promise_update`, `todo_promises_list`                       |
+| Work queue          | `work_queue_list`, `work_queue_read_agent`, `work_queue_configure`                    |
+| Heartbeats          | `heartbeat_status`                                                                    |
+| Permissions         | `request_permission`, `list_my_permissions`, `change_permission`                      |
+| Self-description    | `list_capabilities`                                                                   |
+| Instructions        | `agent_instructions`                                                                  |
+| Document events     | `canvas_send`, `canvas_patch_state`                                                   |
+| Marketplace         | `marketplace_search`, `marketplace_install`, `marketplace_update`, `marketplace_link` |
 
 Some tools come from the Capability Registry and can also be called by capability id through `dorkos call`. Others are registered directly on the external server. Use `list_capabilities` to discover registry actions and their supported surfaces. It does not enumerate every MCP tool.
 
@@ -283,6 +283,6 @@ those inputs unacknowledged rather than report them handled or automatically
 repeat the effect. Ordinary downstream sends and state patches do not settle
 app inputs or start a new turn.
 
-Agents can ask to change a queue or add work for another agent. Each increase needs a person's approval, even at Full. Turning a queue off, lowering its limits, removing work and reordering waiting items need no Ask.
+An agent's work queue is its settings for its to-dos: whether they start on their own, and how many run at once. The queue holds no work of its own. To give an agent work, add a to-do.
 
-The daily cap a person last set on the agent's Work queue page is its ceiling. Agents can lower the cap and ask to raise it back, but cannot exceed that ceiling. Work passed to another agent keeps its author's marks and level. Requeue keeps those bounds and never exceeds the first run's level. Cross-agent changes are refused from marked, agent-started, scheduled and heartbeat turns.
+Agents can read a queue's settings and ask to change them, their own or another agent's. Turning a queue on or raising how many to-dos run at once needs a person's approval, even at Full. Turning a queue off or lowering the number needs no Ask. A turn that read words from outside DorkOS can't turn a queue off. Changes to another agent's queue are refused from marked, agent-started, scheduled and heartbeat turns.

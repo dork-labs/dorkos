@@ -411,16 +411,15 @@ const registry = composeDorkOsCapabilityRegistry({
   },
   // The chat, audit and pause domains, for the REST paths they serve (docs/boot parity).
   ...conformanceRestDeps(),
-  // The person's work queue domain serves its doors (`/api/agents/{agentId}/work-queue/*`,
+  // The person's work queue domain serves its doors (`/api/agents/{agentId}/work-queue`,
   // `/api/work-queues/stopped`, DOR-4978); no agent is on this team.
   // The agents' own work queue tools (`work-queue.*`, DOR-3462), checked
   // beside the person's doors. The prober is the one agent on this team, with
-  // an empty queue and one ended item, so its destructive calls reach the gate
-  // (and an anonymous call meets the tool's own NO_AGENT first).
+  // its queue off, so its configure call reaches the gate (and an anonymous
+  // call meets the tool's own NO_AGENT first).
   workQueueDeps: {
     service: {
-      read: () => ({ enabled: false, target: 1, items: [] }),
-      item: () => ({ agentId: 'prober', title: 'Probe', prompt: 'A probe.', state: 'done' }),
+      read: () => ({ enabled: false, target: 1 }),
     } as unknown as NonNullable<CapabilityDeps['workQueueDeps']>['service'],
     agentIdForPath: () => 'prober',
     agentName: (id: string) => (id === 'prober' ? 'Prober' : undefined),
@@ -674,12 +673,10 @@ capabilityConformance(registry, {
     'workspaces.list': (error) => error.message === 'WorkspaceManager not initialized',
     'workspaces.scan': (error) => error.message === 'Workspace root not initialized',
   },
-  // The agents' destructive queue tools refuse an unidentified caller before
-  // the gate (NO_AGENT, no card), so the gate probe calls them as an agent.
+  // The agents' destructive queue tool refuses an unidentified caller before
+  // the gate (NO_AGENT, no card), so the gate probe calls it as an agent.
   sampleContexts: {
-    'work-queue.add': { identity: PROBE_IDENTITY },
     'work-queue.configure': { identity: PROBE_IDENTITY },
-    'work-queue.requeue': { identity: PROBE_IDENTITY },
   },
   sampleInputs: conformanceSampleInputs({
     sandboxCwd: SANDBOX_CWD,
