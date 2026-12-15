@@ -290,6 +290,8 @@ vi.mock('@/layers/features/approvals', () => ({
 vi.mock('@/layers/features/command-palette', () => ({
   CommandPaletteDialog: () => null,
   MessageSearchDialog: () => null,
+  registerPaletteCommandHandler: () => {},
+  unregisterPaletteCommandHandler: () => {},
 }));
 
 vi.mock('@/layers/features/shortcuts', () => ({
