@@ -114,6 +114,7 @@ export function buildDownloadEvent(
       utm_source: campaign(url, 'utm_source'),
       utm_campaign: campaign(url, 'utm_campaign'),
       $process_person_profile: false,
+      $ip: null,
       $geoip_disable: true,
       $lib: 'dorkos-site-download',
     },

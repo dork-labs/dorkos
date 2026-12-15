@@ -31,7 +31,9 @@
  *     PostHog requests).
  *
  * Privacy contract: no request header — IP, cookies, user agent — is ever
- * stored, logged, or forwarded to PostHog. The one header read is the client IP,
+ * stored, logged, or forwarded to PostHog, and every forwarded event carries
+ * `$ip: null` and `$geoip_disable: true`, so PostHog never receives the
+ * sender's address and its location lookup is off. The one header read is the client IP,
  * taken by the throttle into a process-local counter holding nothing but a count
  * and a timestamp. `distinct_id` is the payload's own `distinctId` (the app's anonymous
  * per-install `instanceId`), never a user id. No event here ever creates an
@@ -156,6 +158,13 @@ function withRebuiltPersonSet(event: AcceptedEvent): AcceptedEvent {
 }
 
 /**
+ * Set last on every forwarded event, so nothing in a payload can undo it:
+ * `$ip: null` sends no address and `$geoip_disable` turns PostHog's location
+ * lookup off (as `lib/telemetry/download-count.ts` does).
+ */
+const NO_LOCATION = { $ip: null, $geoip_disable: true } as const;
+
+/**
  * Fan valid events out to PostHog's `/batch/` endpoint, server-side. No-op when
  * `POSTHOG_PROJECT_KEY` is unset (accept-and-drop). Errors are swallowed and
  * logged so a PostHog hiccup never turns into a non-200 the app might retry on.
@@ -190,6 +199,7 @@ async function forwardToPostHog(events: AcceptedEvent[]): Promise<void> {
             dorkos_version: e.dorkosVersion,
             // Marks these as owned-ingest events (vs the site's browser SDK).
             $lib: 'dorkos-owned-ingest',
+            ...NO_LOCATION,
           },
         })),
       }),
@@ -230,6 +240,7 @@ async function forwardFeedbackToPostHog(events: FeedbackEvent[]): Promise<void> 
             ...e.properties,
             // Marks these as owned-ingest events (vs the site's browser SDK).
             $lib: 'dorkos-owned-ingest',
+            ...NO_LOCATION,
           },
         })),
       }),
