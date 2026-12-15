@@ -1,6 +1,6 @@
 ---
 name: creating-pull-requests
-description: When to open a pull request in the DorkOS repo (a private security-review pass on every branch, a local review first only for review:deep or Security paths), how the automated review behaves (skip-review, review:light/deep, re-review), and how a PR lands through auto-merge at open and the merge queue, including what to do when it goes red or is ejected. Use when finishing a branch, opening a PR, deciding how much review a PR should get, requesting a re-review, or watching a PR until it merges.
+description: When to open a pull request in the DorkOS repo (a private security-review pass on every branch, a local review first only for review:deep or Security paths), how the automated review behaves (skip-review, review:light/deep, re-review), and how a PR lands through auto-merge at open and the merge queue, including what to do when it goes red or is ejected, and how to land many branches at once. Use when finishing a branch, opening a PR, deciding how much review a PR should get, requesting a re-review, watching a PR until it merges, ordering a programme's branches into waves, or rebasing a branch that fell behind other in-flight work.
 ---
 
 # Creating Pull Requests
@@ -17,6 +17,8 @@ review loop cheap.
 - You want to dial a PR's review up, down, or off.
 - A PR of yours is red, ejected from the merge queue, or not merging, and you need
   to know whether acting helps or only adds load.
+- A programme has several branches in flight and you need an order to land them in.
+  Read [references/landing-many-branches.md](references/landing-many-branches.md).
 
 ## The order: review the branch, then open the PR
 
@@ -834,6 +836,8 @@ Clearing the entry is a deliberate, separate step you run by hand.
 
 ## Stacked branches and squash merges
 
+Wave order, rebasing to both intents and trying two in-flight branches together
+are in [references/landing-many-branches.md](references/landing-many-branches.md).
 Two recurring conflict shapes when several branches share files and `main` merges
 by squash, each with a recipe that has worked repeatedly:
 
