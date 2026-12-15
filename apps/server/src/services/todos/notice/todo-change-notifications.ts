@@ -70,7 +70,8 @@ export const TODO_CHANGE_ENTRIES: {
         : `${p.agentName} ${p.change} a promise to you`,
     body: (p) => {
       if (p.change === 'run-ended') {
-        // Only what the To-dos page offers the person today: its check and Run again.
+        // Only what the To-dos page offers the person today: its check and Run again. Without the
+        // owner's sign-in the row says so instead (`answersAgentTodos`).
         return `Still open. On ${p.agentName}’s to-dos, mark it done or run it again.`;
       }
       if (p.change === 'kept') {

@@ -208,15 +208,24 @@ function levelsOf(store: RunStore): RunTurnLevels {
 /**
  * Wire what a run's ending tells the person (step C13-3): the record's
  * "finished" notice stays quiet for a turn a beat or another chat's message
- * started; and run endings and re-keys raise the error, limit and clear
- * notices. A computer's `notice` record is rendered by the writer port the
- * boot registers with the others (`startup/records/record-ports.ts`).
+ * started, and for a to-do run whose end asks the person (that ask is their
+ * one Inbox item for it); and run endings and re-keys raise the error, limit
+ * and clear notices. A computer's `notice` record is rendered by the writer
+ * port the boot registers with the others (`startup/records/record-ports.ts`).
  *
  * @param db - The DorkOS database, for where a chat runs.
+ * @param todoRunAsksPerson - Whether the run a start key names is a to-do run that ends by asking
+ *   the person.
  * @returns A function that stops watching.
  */
-export function wireRunLifecycle(db: Db): () => void {
-  setQuietTurn((chatId) => isChatStartedTurn(chatId) || isBeatTurn(chatId));
+export function wireRunLifecycle(
+  db: Db,
+  todoRunAsksPerson: (startKey: string | null) => boolean
+): () => void {
+  setQuietTurn(
+    (chatId, run) =>
+      isChatStartedTurn(chatId) || isBeatTurn(chatId) || todoRunAsksPerson(run.startKey)
+  );
   setNoticeRuntimeOf((chatId) => runtimeRegistry.getSessionBindings([chatId]).get(chatId)?.runtime);
   return watchRunLifecycle({
     watch: (hear) => {

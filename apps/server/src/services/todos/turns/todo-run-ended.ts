@@ -14,12 +14,15 @@
  *   to-do changes. It asks the runner for exactly one new run, which waits for every hold and cap
  *   a run waits for (the stop, a pause, the agent's settings, Security's daily guard and chain
  *   depth). Asked again while that run waits or works, it changes nothing.
+ * - **One Inbox item.** When the ask goes to the person, it is their one item for that run: the run
+ *   record's generic "finished" stays quiet for it ({@link TodoRunEnded.endAsksPerson}).
  *
  * @module services/todos/turns/todo-run-ended
  */
 import type { Db, TodoRow, TodoTurnRow } from '@dorkos/db';
 import type { TodoRunAgainStatus } from '@dorkos/shared/todo-schemas';
 import type { AuditChange } from '@dorkos/shared/audit-schemas';
+import { wakeStartKey } from '@dorkos/shared/turn-port';
 import { logger } from '../../../lib/logger.js';
 import { chargeOf, floorAfter, type TodoActor } from '../todo-authority.js';
 import { mayRunAgain, requireMayGiveAgentWork } from '../todo-policy.js';
@@ -28,6 +31,9 @@ import { toTodo, type Todo } from '../todo-service.js';
 import type { TodoStore } from '../todo-store.js';
 import { todoTurnDecision } from '../todo-turn-power.js';
 import { RUN_ENDED, RUN_ENDED_ASKED, TodoTurnLedger } from './todo-turn-ledger.js';
+
+/** How a to-do turn's run is keyed: this, then the turn's ledger id (`todo-turns.ts` wakes it so). */
+const TODO_WAKE_KEY_PREFIX = wakeStartKey('todo', '');
 
 /** The to-do after a "run it again", and what became of the run. */
 export interface TodoRunAgainResult {
@@ -47,6 +53,8 @@ export interface TodoRunEndedDeps {
   turnLive(turnId: string): boolean;
   /** Ask whoever gave the to-do what happens next. Never rejects: a failed ask is logged. */
   ask(todo: TodoRow, turn: TodoTurnRow): Promise<void>;
+  /** Whether that ask would go to the person rather than an agent (`runEndedAsked`). */
+  asksPerson(todo: TodoRow, turn: TodoTurnRow): boolean;
   /** Ask the runner for a turn for the to-do (`TodoTurns.request`), charged as given. */
   request(row: TodoRow, chargedTo: string | null): void;
   /**
@@ -180,10 +188,39 @@ export class TodoRunEnded {
    * before this change were marked handled by the DOR-5703 migration.
    */
   private asksAbout(todo: TodoRow, turn: TodoTurnRow): boolean {
+    return this.wouldAsk(todo, turn) && !this.ledger.todoLive(todo.id);
+  }
+
+  /**
+   * Whether a run, at its `turn_end`, is a to-do run whose end will ask the person: then the ask is
+   * the person's one Inbox item for it, and the run record's "finished" stays quiet. The start key
+   * names the run itself (its to-do turn's ledger row), so it holds when the chat's id changes, and
+   * another turn in the same chat never matches. A run that continues the to-do's after a restart,
+   * or one its wake joined, carries another key, and keeps "finished". Read inside the run record's
+   * transaction, so it never throws: an unreadable answer is "no".
+   *
+   * @param startKey - The run's start key, or null for a run no source keyed.
+   */
+  endAsksPerson(startKey: string | null): boolean {
+    if (!startKey?.startsWith(TODO_WAKE_KEY_PREFIX)) return false;
+    try {
+      const turn = this.ledger.unhandledStarted(startKey.slice(TODO_WAKE_KEY_PREFIX.length));
+      const todo = turn && this.deps.store.get(turn.todoId);
+      return !!todo && this.wouldAsk(todo, turn) && this.deps.asksPerson(todo, turn);
+    } catch (err) {
+      logger.warn('[todos] could not tell whether a run’s end asks the person', {
+        error: errorText(err),
+      });
+      return false;
+    }
+  }
+
+  /** {@link asksAbout} before its run is over: everything but whether the run is still live. */
+  private wouldAsk(todo: TodoRow, turn: TodoTurnRow): boolean {
     if (todo.state !== 'open' || todo.agentId !== turn.agentId) return false;
     if (todoTurnDecision(todo).kind === 'none') return false;
     if (this.ledger.lastStartedOf(todo.id)?.id !== turn.id) return false;
-    return !this.ledger.hasWaiting(todo.id) && !this.ledger.todoLive(todo.id);
+    return !this.ledger.hasWaiting(todo.id);
   }
 }
 

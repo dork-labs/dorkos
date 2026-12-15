@@ -19436,6 +19436,8 @@ export interface components {
             todos: components["schemas"]["Todo"][];
             doneCount: number;
             badge: number;
+            /** @description Whether this caller may finish or run again an agent's to-do. */
+            answersAgentTodos?: boolean;
         };
         /** @enum {string} */
         TodoView: "mine" | "by-me" | "agents" | "everyone";

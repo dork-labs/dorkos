@@ -215,6 +215,16 @@ export const ListTodosResponseSchema = z
     doneCount: z.number().int(),
     /** The rail badge: the person's open to-dos due today or overdue. */
     badge: z.number().int(),
+    /**
+     * Whether this request may finish or run again an agent's to-do: only the owner's own sign-in
+     * proves the person (Security, #3460). False on an install with no owner account or from a
+     * held network device, so the app does not offer what would be refused. The HTTP list sets it;
+     * a call with no request reads false.
+     */
+    answersAgentTodos: z
+      .boolean()
+      .optional()
+      .describe("Whether this caller may finish or run again an agent's to-do."),
   })
   .openapi('ListTodosResponse');
 

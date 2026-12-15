@@ -32,6 +32,11 @@ export interface TodoRowProps {
   onUndo?: () => void;
   /** Ask its agent to work on it again (DOR-5703). Present only for an open agent's to-do. */
   onRunAgain?: () => void;
+  /**
+   * Its run ended and waits for an answer, but this window does not prove the owner, who alone may
+   * run it again: a fact on the details line says so, and Run again is not offered.
+   */
+  runAgainOwnerOnly?: boolean;
   /** The drag handle, drawn first, while the list is in "My order". */
   handle?: ReactNode;
   /** The row's node, for a list that drags it. */
@@ -143,6 +148,7 @@ export function TodoRow({
   onComplete,
   onUndo,
   onRunAgain,
+  runAgainOwnerOnly = false,
   handle,
   rowRef,
   style,
@@ -187,6 +193,7 @@ export function TodoRow({
   }
   // Only an agent's to-do runs a turn, so the limit means nothing on the person's own.
   if (todo.strangerBound && todo.assignee.kind === 'agent') parts.push(<LimitedBadge />);
+  if (runAgainOwnerOnly) parts.push(<span>Only the owner can run it again here</span>);
   return (
     <li
       ref={rowRef}
