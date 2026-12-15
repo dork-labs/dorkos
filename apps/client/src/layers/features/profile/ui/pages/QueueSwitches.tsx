@@ -1,30 +1,26 @@
 /**
- * Work queue — the agent's settings for its to-dos (DOR-3462, ADR 261214-165920):
- * on or off, how many run at once, and the stop for every agent. The queue holds
- * no work of its own; a person gives an agent work as a to-do (DOR-5704). Only
- * drawn on your own agents and DorkBot: the routes refuse anyone else.
+ * The switches on top of an agent's To-dos page (ADR 261214-165920, DOR-5705): whether its to-dos
+ * start on their own and how many run at once, and, set apart because it is not this agent's, the
+ * stop for every agent's to-dos. Only drawn on your own agents and DorkBot: the routes refuse
+ * anyone else.
  *
- * @module features/profile/ui/pages/WorkQueuePage
+ * @module features/profile/ui/pages/QueueSwitches
  */
 import { useId } from 'react';
 import {
   WORK_QUEUE_TARGET_MAX,
   type UpdateWorkQueueRequest,
+  type WorkQueue,
   type WorkQueueHold,
 } from '@dorkos/shared/work-queue-schemas';
-import {
-  useSetWorkQueuesStopped,
-  useUpdateWorkQueue,
-  useWorkQueue,
-} from '@/layers/entities/work-queue';
+import { useSetWorkQueuesStopped, useUpdateWorkQueue } from '@/layers/entities/work-queue';
 import { Input, Switch } from '@/layers/shared/ui';
-import type { ProfilePageContentProps } from './types';
 
 /** What holds this agent's to-dos. */
 const HOLD_WORDS: Record<WorkQueueHold, string> = {
-  stopped: "Waiting: every agent's to-dos are stopped.",
-  'agent-paused': 'Waiting: this agent is paused.',
-  'agent-missing': 'Waiting: this agent is not registered.',
+  stopped: "Held: every agent's to-dos are stopped.",
+  'agent-paused': 'Held: this agent is paused.',
+  'agent-missing': 'Held: this agent is not registered.',
 };
 
 /** A labelled whole-number setting, saved when focus leaves it. */
@@ -76,27 +72,24 @@ function SwitchRow(props: {
   );
 }
 
-/** This agent's work queue. */
-export function WorkQueuePage({ member }: ProfilePageContentProps) {
-  const agentId = member.agent?.manifestId;
-  return agentId ? <WorkQueueBody agentId={agentId} /> : null;
+/** Props for {@link QueueSwitches}. */
+export interface QueueSwitchesProps {
+  /** The agent's Mesh id. */
+  agentId: string;
+  /** Its queue, as last read. */
+  queue: WorkQueue;
 }
 
-function WorkQueueBody({ agentId }: { agentId: string }) {
-  const queue = useWorkQueue(agentId);
+/** On or off, how many at once, and the stop for every agent. */
+export function QueueSwitches({ agentId, queue }: QueueSwitchesProps) {
   const update = useUpdateWorkQueue(agentId);
   const stopAll = useSetWorkQueuesStopped();
-
-  if (!queue.data) return null;
-  const { enabled, target, allStopped, hold } = queue.data;
+  const { enabled, target, allStopped, hold } = queue;
   const change = (body: UpdateWorkQueueRequest) => update.mutate(body);
 
   return (
-    <div
-      className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto"
-      data-slot="profile-work-queue"
-    >
-      <div className="flex flex-col gap-3">
+    <div data-slot="profile-queue-switches" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 rounded-lg border px-3 py-3">
         <SwitchRow
           label="Start to-dos on their own"
           checked={enabled}
@@ -108,14 +101,17 @@ function WorkQueueBody({ agentId }: { agentId: string }) {
           max={WORK_QUEUE_TARGET_MAX}
           onSave={(next) => change({ target: next })}
         />
+        {enabled && hold && <p className="text-muted-foreground text-xs">{HOLD_WORDS[hold]}</p>}
+      </div>
+      {/* Not this agent's setting: set apart, and it says so. */}
+      <div className="flex flex-col gap-1 rounded-lg border border-dashed px-3 py-3">
         <SwitchRow
           label="Stop every agent's to-dos"
           checked={allStopped}
           onChange={(on) => stopAll.mutate(on)}
         />
-        {enabled && hold && <p className="text-muted-foreground text-xs">{HOLD_WORDS[hold]}</p>}
+        <p className="text-muted-foreground text-xs">Every agent, not only this one.</p>
       </div>
-      <p className="text-muted-foreground text-sm">Give this agent work as a to-do.</p>
     </div>
   );
 }

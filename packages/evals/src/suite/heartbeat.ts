@@ -183,6 +183,7 @@ const OVERDUE_REMINDER: TodoPromise = {
   moveCount: 0,
   confirmState: null,
   delivered: null,
+  rank: null,
   overdue: true,
   state: 'open',
   sourceSessionId: null,

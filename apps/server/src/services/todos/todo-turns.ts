@@ -29,26 +29,25 @@
 import type { Db, DbTransaction, TodoRow, TodoTurnRow } from '@dorkos/db';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import type { WakeRequest } from '@dorkos/shared/turn-port';
+import type { TodoRun } from '@dorkos/shared/todo-promise-schemas';
 import { logger } from '../../lib/logger.js';
 import { todoRunsInDirectChat, todoTurnDecision, todoTurnPower } from './todo-turn-power.js';
 import { buildTodoTurnPrompt, type TodoSourceText } from './todo-turn-prompt.js';
 import { todoParentOf } from './turns/todo-turn-chain.js';
 import {
+  DAILY_GUARD,
   HELD_DEPTH,
+  LAST_RUN_LIVE,
   LAUNCH_FAILED,
   ROOMS_BUDGET,
   TodoTurnLedger,
+  WAITING_FOR_A_SLOT,
 } from './turns/todo-turn-ledger.js';
+import { todoRunsOf } from './turns/todo-turn-states.js';
 import type { TodoParent } from './todo-service.js';
 
 /** How many to-do turns one charge may start in a UTC day: Security's loop guard. */
 export const TODO_TURNS_PER_ASSIGNER_PER_DAY = 10;
-
-/** Why a to-do waits with nothing wrong: its agent's slots are full. */
-const WAITING_FOR_A_SLOT = 'waiting for a free slot';
-
-/** Why a to-do asked for again waits: the turn it asked for before has not ended. */
-const LAST_RUN_LIVE = 'its last run is still going';
 
 /** How long settling a turn's chat and level may take before it counts as a failed launch. */
 const PREPARE_TIMEOUT_MS = 60_000;
@@ -275,6 +274,18 @@ export class TodoTurns {
   }
 
   /**
+   * Where each open to-do's run stands, for its list row: every hold read now, never carried
+   * from when its row was written.
+   *
+   * @param todos - The stored to-dos a list page holds.
+   * @returns Each to-do's run, by id; a closed one or a person's own is left out.
+   */
+  runsOf(todos: readonly TodoRow[]): Map<string, TodoRun> {
+    const facts = this.ledger.factsOf(todos.map((todo) => todo.id));
+    return todoRunsOf(todos, facts, (agentId) => this.holdOf(agentId), this.now());
+  }
+
+  /**
    * What holds every to-do of an agent right now, read at the moment it is asked.
    *
    * @param agentId - The agent.
@@ -381,7 +392,7 @@ export class TodoTurns {
     ) {
       this.ledger.wait(todo, turn.agentId, turn.chargedTo, {
         status: 'queued',
-        reason: 'daily cap',
+        reason: DAILY_GUARD,
       });
       return { status: 'queued' };
     }

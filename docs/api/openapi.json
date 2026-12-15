@@ -20849,6 +20849,73 @@
           "blocked"
         ]
       },
+      "TodoPromiseListItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TodoPromise"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "run": {
+                "$ref": "#/components/schemas/TodoRun"
+              }
+            }
+          }
+        ]
+      },
+      "TodoState": {
+        "type": "string",
+        "enum": [
+          "open",
+          "kept",
+          "missed",
+          "dropped"
+        ]
+      },
+      "TodoRun": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "waiting",
+              "held",
+              "ran",
+              "own",
+              "not-started"
+            ]
+          },
+          "reason": {
+            "$ref": "#/components/schemas/TodoRunReason"
+          }
+        },
+        "required": [
+          "state",
+          "reason"
+        ]
+      },
+      "TodoRunReason": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "slot",
+          "last-run",
+          "tomorrow",
+          "retry",
+          "stopped",
+          "paused",
+          "off",
+          "depth",
+          null
+        ]
+      },
       "TodoPromise": {
         "type": "object",
         "properties": {
@@ -20941,6 +21008,12 @@
               "string",
               "null"
             ]
+          },
+          "rank": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -20960,16 +21033,8 @@
           "closedAt",
           "note",
           "confirmState",
-          "delivered"
-        ]
-      },
-      "TodoState": {
-        "type": "string",
-        "enum": [
-          "open",
-          "kept",
-          "missed",
-          "dropped"
+          "delivered",
+          "rank"
         ]
       },
       "ListTodoPromisesResponse": {
@@ -20978,7 +21043,7 @@
           "todoPromises": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TodoPromise"
+              "$ref": "#/components/schemas/TodoPromiseListItem"
             }
           }
         },
@@ -119780,8 +119845,8 @@
         "tags": [
           "Work-queue"
         ],
-        "summary": "Stop every work queue",
-        "description": "**Preview.** This operation may change in any release.\n\nStop every queue (`stopped: true`) or lift the stop. Chats already running keep going.",
+        "summary": "Stop every agent's to-dos",
+        "description": "**Preview.** This operation may change in any release.\n\nStop every agent's to-dos from starting (`stopped: true`) or lift the stop. Chats already running keep going.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -119793,7 +119858,7 @@
         },
         "responses": {
           "200": {
-            "description": "Stop every work queue result",
+            "description": "Stop every agent's to-dos result",
             "content": {
               "application/json": {
                 "schema": {
