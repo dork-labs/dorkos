@@ -68,6 +68,7 @@ const KEPT_PROMISE: TodoPromise = {
   note: null,
   confirmState: null,
   delivered: null,
+  rank: null,
 };
 
 const ROWS: { label: string; todo: Todo; agent?: AgentPathEntry; from: string; room?: string }[] = [

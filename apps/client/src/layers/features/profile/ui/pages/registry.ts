@@ -77,10 +77,6 @@ const PROFILE_PAGES: Partial<Record<ProfilePageId, ProfilePageDefinition>> = {
       import('./TodoPromisesPage').then((m) => ({ default: m.TodoPromisesPage }))
     ),
   },
-  'work-queue': {
-    title: 'Work queue',
-    component: lazy(() => import('./WorkQueuePage').then((m) => ({ default: m.WorkQueuePage }))),
-  },
   heartbeat: {
     title: 'Heartbeat',
     component: lazy(() => import('./HeartbeatPage').then((m) => ({ default: m.HeartbeatPage }))),

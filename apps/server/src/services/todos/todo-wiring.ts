@@ -175,6 +175,7 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
         pages: promiseStore,
         agentExists,
         carriesOutsideWords,
+        runsOf: (rows) => todoTurns.runsOf(rows),
         ...ownerChecks,
       },
       todoPromiseWriteDeps: { service, confirm, carriesOutsideWords, ...ownerChecks },

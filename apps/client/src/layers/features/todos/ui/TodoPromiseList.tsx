@@ -7,13 +7,15 @@
  * drops it (with an Undo), and, on one agent's list, adds one for that agent. A change that
  * fails is reported once, by the app's toast with the server's reason (DOR-3832).
  * A read-only list (someone else's agent) shows the same rows as facts, with
- * no controls.
+ * no controls. Each open one says why it is or isn't starting. On one agent's profile the open
+ * ones are ranked: they read in the order they start, and on your own agent you drag them into
+ * the order you want (DOR-5705).
  *
  * @module features/todos/ui/TodoPromiseList
  */
 import { useState } from 'react';
 import { toast } from 'sonner';
-import type { TodoPromise } from '@dorkos/shared/todo-promise-schemas';
+import type { TodoPromise, TodoPromiseListItem } from '@dorkos/shared/todo-promise-schemas';
 import { ChevronRight, Plus } from 'lucide-react';
 import {
   useConfirmTodoPromise,
@@ -27,8 +29,9 @@ import {
   CollapsibleTrigger,
   Skeleton,
 } from '@/layers/shared/ui';
-import { splitTodos } from '../lib/todo-promise-labels';
+import { byAgentOrder, splitTodos } from '../lib/todo-promise-labels';
 import { AddTodoForm } from './AddTodoForm';
+import { RankedOpenTodos } from './RankedOpenTodos';
 import { TodoPromiseRow } from './TodoPromiseRow';
 
 /** Props for {@link TodoPromiseList}. */
@@ -50,6 +53,11 @@ export interface TodoPromiseListProps {
    * else's. Defaults to every row unless `readOnly`.
    */
   canChange?: (todoPromise: TodoPromise) => boolean;
+  /**
+   * One agent's list in its own order, the order its to-dos start in; movable unless `readOnly`.
+   * Only on one agent's list.
+   */
+  ranked?: boolean;
 }
 
 /** What the Undo toast says each close was. */
@@ -65,6 +73,7 @@ export function TodoPromiseList({
   canAdd = false,
   readOnly = false,
   canChange,
+  ranked = false,
 }: TodoPromiseListProps) {
   const query = useTodoPromises(agentId ? { agentId } : {});
   const update = useUpdateTodoPromise();
@@ -112,24 +121,38 @@ export function TodoPromiseList({
       ? confirm.variables?.id
       : undefined;
 
+  /** An open row: its facts, its run, and its controls where this person may change it. */
+  function openRowProps(todoPromise: TodoPromiseListItem) {
+    return {
+      todoPromise,
+      agentName: spansAgents ? nameOf?.(todoPromise.agentId) : undefined,
+      nameOf,
+      busy: busyId === todoPromise.id,
+      run: todoPromise.run ?? null,
+      ...(readOnly || (canChange && !canChange(todoPromise))
+        ? {}
+        : { onClose: (state: 'kept' | 'dropped') => closeWithUndo(todoPromise, state) }),
+    };
+  }
+
   return (
     <div data-slot="todo-promise-list" className="flex flex-col gap-2">
       {open.length === 0 && waiting.length === 0 && closed.length === 0 && !adding && (
         <p className="text-muted-foreground text-sm">No to-dos yet.</p>
       )}
-      {open.length > 0 && (
+      {open.length > 0 && ranked && agentId && (
+        <RankedOpenTodos
+          rows={[...open].sort(byAgentOrder)}
+          movable={!readOnly}
+          renderRow={(todoPromise, parts) => (
+            <TodoPromiseRow key={todoPromise.id} {...openRowProps(todoPromise)} {...parts} />
+          )}
+        />
+      )}
+      {open.length > 0 && !(ranked && agentId) && (
         <ul className="flex flex-col" aria-label="Open to-dos">
           {open.map((todoPromise) => (
-            <TodoPromiseRow
-              key={todoPromise.id}
-              todoPromise={todoPromise}
-              agentName={spansAgents ? nameOf?.(todoPromise.agentId) : undefined}
-              nameOf={nameOf}
-              busy={busyId === todoPromise.id}
-              {...(readOnly || (canChange && !canChange(todoPromise))
-                ? {}
-                : { onClose: (state: 'kept' | 'dropped') => closeWithUndo(todoPromise, state) })}
-            />
+            <TodoPromiseRow key={todoPromise.id} {...openRowProps(todoPromise)} />
           ))}
         </ul>
       )}

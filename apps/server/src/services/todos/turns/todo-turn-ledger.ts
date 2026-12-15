@@ -9,6 +9,7 @@
  * @module services/todos/turns/todo-turn-ledger
  */
 import { ulid } from 'ulidx';
+import type { TodoLedgerFacts } from './todo-turn-states.js';
 import {
   and,
   eq,
@@ -31,6 +32,15 @@ export const LAUNCH_FAILED = 'launch failed';
 
 /** Why a charged to-do waits: the rooms' shared hourly budget is spent. */
 export const ROOMS_BUDGET = 'rooms budget';
+
+/** Why a to-do waits with nothing wrong: its agent's slots are full. */
+export const WAITING_FOR_A_SLOT = 'waiting for a free slot';
+
+/** Why a to-do asked for again waits: the turn it asked for before has not ended. */
+export const LAST_RUN_LIVE = 'its last run is still going';
+
+/** Why a charged to-do waits for the next UTC day: Security's daily guard is spent. */
+export const DAILY_GUARD = 'daily cap';
 
 /** How long a to-do a launch failure or the rooms' budget turned back waits before a new try. */
 const RETRY_AFTER_MS = 10 * 60 * 1000;
@@ -250,6 +260,38 @@ export class TodoTurnLedger {
     return started[0]?.sessionId ?? null;
   }
 
+  /**
+   * What a list needs about each of these to-dos: its waiting row, whether a run of it is live,
+   * and whether one ever started.
+   *
+   * @param todoIds - The to-dos a list page holds.
+   */
+  factsOf(todoIds: readonly string[]): Map<string, TodoLedgerFacts> {
+    const facts = new Map<string, TodoLedgerFacts>();
+    if (todoIds.length === 0) return facts;
+    const rows = this.deps.db
+      .select({
+        id: todoTurns.id,
+        todoId: todoTurns.todoId,
+        status: todoTurns.status,
+        reason: todoTurns.reason,
+        day: todoTurns.day,
+      })
+      .from(todoTurns)
+      .where(inArray(todoTurns.todoId, [...todoIds]))
+      .all();
+    if (this.ended.size > ENDED_MEMORY) this.ended.clear();
+    for (const row of rows) {
+      const was = facts.get(row.todoId) ?? { live: false, ranBefore: false };
+      if (row.status === 'started') {
+        facts.set(row.todoId, { ...was, ranBefore: true, live: was.live || this.isLive(row.id) });
+      } else {
+        facts.set(row.todoId, { ...was, waiting: row });
+      }
+    }
+    return facts;
+  }
+
   private waitingOf(todoId: string): TodoTurnRow[] {
     return this.deps.db
       .select()
@@ -265,12 +307,14 @@ export class TodoTurnLedger {
       .where(and(scope, eq(todoTurns.status, 'started')))
       .all();
     if (this.ended.size > ENDED_MEMORY) this.ended.clear();
-    let live = 0;
-    for (const { id } of started) {
-      if (this.ended.has(id)) continue;
-      if (this.deps.turnLive(id)) live++;
-      else this.ended.add(id);
-    }
-    return live;
+    return started.filter(({ id }) => this.isLive(id)).length;
+  }
+
+  /** Whether one started row's run is live; an ended one is remembered, since it never goes live again. */
+  private isLive(turnId: string): boolean {
+    if (this.ended.has(turnId)) return false;
+    if (this.deps.turnLive(turnId)) return true;
+    this.ended.add(turnId);
+    return false;
   }
 }
