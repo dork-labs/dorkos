@@ -75,6 +75,7 @@ import {
 import { markAuditScopeRecorded } from './audit-context.js';
 import { escapeLike, OWNER_READER, readableBy, type AuditReader } from './visibility.js';
 import type { AuditLogPage, AuditLogQuery, AuditLogTimelineQuery } from './audit-page.js';
+import { actionPrefixCondition } from './renamed-actions.js';
 
 /** How many trailing rows the startup check walks. */
 const STARTUP_TAIL_ROWS = 1_000;
@@ -340,11 +341,7 @@ export class AuditLog {
     >
   ): SQL[] {
     const conditions: SQL[] = [];
-    if (query.action) {
-      conditions.push(
-        sql`${auditEvents.action} LIKE ${`${escapeLike(query.action)}%`} ESCAPE '\\'`
-      );
-    }
+    if (query.action) conditions.push(actionPrefixCondition(query.action));
     if (query.operation) conditions.push(eq(auditEvents.operation, query.operation));
     if (query.sessionId) conditions.push(eq(auditEvents.sessionId, query.sessionId));
     if (query.since) conditions.push(gte(auditEvents.at, new Date(query.since).toISOString()));

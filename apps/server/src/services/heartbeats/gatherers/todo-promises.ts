@@ -48,9 +48,7 @@ export function createTodosGatherer(todoPromises: TodoReader, openWork?: OpenWor
       const when = promise.dueAt ? `due ${promise.dueAt}` : 'no date';
       changes.push({
         gatherer: 'todos',
-        key: news
-          ? `commitment:${promise.id}:${wake.phase}:${wake.at}`
-          : `commitment:${promise.id}`,
+        key: news ? `todo:${promise.id}:${wake.phase}:${wake.at}` : `todo:${promise.id}`,
         // Its words stay out of the summary: they can be somebody else's (a to-do, DOR-3088), and
         // the prompt shows them only inside the fenced open-promises list, by this id.
         summary: news
@@ -63,8 +61,8 @@ export function createTodosGatherer(todoPromises: TodoReader, openWork?: OpenWor
             ? `Overdue since ${promise.dueAt}: promise ${promise.id}`
             : `Due ${promise.dueAt}: promise ${promise.id}`,
         at: news ? wake.at : promise.dueAt!,
-        ref: { kind: 'commitment', id: promise.id },
-        signal: news ? 'commitment-start' : overdue ? 'commitment-overdue' : 'commitment-due',
+        ref: { kind: 'todo', id: promise.id },
+        signal: news ? 'todo-start' : overdue ? 'todo-overdue' : 'todo-due',
       });
     }
     return changes;
