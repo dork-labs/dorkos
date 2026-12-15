@@ -36,6 +36,9 @@ function assignerName(row: Pick<TodoRow, 'assignedByKind' | 'assignedBy'>): stri
   return 'someone from outside the team';
 }
 
+/** The id prefix the DOR-5704 migration gives a moved work-queue item. */
+const MOVED_QUEUE_ITEM_PREFIX = 'wq-';
+
 /** The preamble every fenced block carries: constant, so nothing a sender wrote is in it. */
 const FENCE_PREAMBLE =
   'Written by someone other than the person who owns this DorkOS (named on the first line). ' +
@@ -48,9 +51,10 @@ const FENCE_PREAMBLE =
  * @param source - The source message, when it came from one and could still be read.
  */
 export function buildTodoTurnPrompt(row: TodoRow, source?: TodoSourceText): string {
-  // A moved work-queue item (it has a brief) came through a door that did not prove the person, so
-  // none of its words are an instruction (DOR-5704).
-  const personsOwn = readAuthority(row.authority).kind === 'person' && row.brief === null;
+  // A moved work-queue item's words came through a door that did not prove the person, so none of
+  // them are an instruction (DOR-5704). Only the move writes that id prefix; new ids are ULIDs.
+  const moved = row.id.startsWith(MOVED_QUEUE_ITEM_PREFIX);
+  const personsOwn = readAuthority(row.authority).kind === 'person' && !moved;
   const lines: string[] = [
     `You have a to-do from ${assignerName(row)}. Work on it, then mark it done with a one-line ` +
       'outcome, or decline it with a note saying why.',
@@ -81,9 +85,11 @@ export function buildTodoTurnPrompt(row: TodoRow, source?: TodoSourceText): stri
       ).text
     );
   }
-  // A moved work-queue item's brief came through a door that did not prove the person, so it is
-  // always fenced, whoever gave it (DOR-5704).
-  if (row.brief) {
+  // The person's own brief is an instruction like their notes; anyone else's, and a moved item's,
+  // is fenced.
+  if (row.brief && personsOwn) {
+    lines.push('', 'Their brief:', row.brief);
+  } else if (row.brief) {
     lines.push(
       '',
       fenceUntrustedBlock([`Written by: ${assignerName(row)}`, '', row.brief], {

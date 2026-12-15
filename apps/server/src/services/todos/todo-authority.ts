@@ -292,6 +292,21 @@ export function chargeOf(actor: TodoActor): string | null {
 }
 
 /**
+ * Whether a maker may name the folder a new to-do's turn works in: the proven person, or an agent
+ * whose turn has a known level and no mark, and never for a to-do made from a marked message. Its
+ * to-do then carries no mark and a known power, so a folder never reaches a turn on words DorkOS
+ * can't vouch for (DOR-5704).
+ *
+ * @param actor - Who is making it.
+ * @param sourceMarks - The marks of the message it is made from, if any.
+ */
+export function mayNameFolder(actor: TodoActor, sourceMarks: TurnMarks = NO_MARKS): boolean {
+  if (hasMarks(sourceMarks)) return false;
+  if (actor.kind === 'person') return actor.proven;
+  return actor.kind === 'agent' && actor.level !== undefined && !hasMarks(actor.marks);
+}
+
+/**
  * Who acted, for the audit row.
  *
  * @param actor - Who acted.

@@ -63,18 +63,14 @@ export interface TodoWiring {
   /** Starts, queues and holds the turns to-dos ask for. */
   todoTurns: TodoTurns;
   /**
-   * The app's to-do and promise doors' capability deps (DOR-4978): the promise reads and a
-   * person's promise changes always, the to-do reads and writes only behind `DORKOS_TODOS_ENABLED`.
-   *
-   * @param todosEnabled - Whether `DORKOS_TODOS_ENABLED` is on.
+   * The app's to-do and promise doors' capability deps (DOR-4978): the promise reads, a person's
+   * promise changes, and the to-do reads and writes.
    */
-  httpCapabilityDeps(
-    todosEnabled: boolean
-  ): Pick<
+  httpCapabilityDeps: Pick<
     CapabilityDeps,
     'todoPromiseHttpDeps' | 'todoPromiseWriteDeps' | 'todoViewDeps' | 'todoWriteDeps'
   >;
-  /** The `todos` capability domain's deps, registered only behind `DORKOS_TODOS_ENABLED`. */
+  /** The agents' to-do tools' capability deps. */
   todoCapabilityDeps: NonNullable<CapabilityDeps['todoDeps']>;
   /** The `todos` capability domain's deps. */
   capabilityDeps: NonNullable<CapabilityDeps['todoPromiseDeps']>;
@@ -161,38 +157,40 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
     },
   });
   const runner = wireTodoTurnPasses(todoTurns, [deps.onRunEnded, deps.onAgentResumed]);
+  const carriesOutsideWords = (id: string) => rowCarriesOutsideWords(todoStore.get(id));
+  // The start's own folder check, asked when a to-do is made with a folder (DOR-5704).
+  const checkFolder = async (agentId: string, folder: string) => {
+    const agentPath = deps.meshCore()?.getProjectPath(agentId);
+    const checked =
+      agentPath && deps.folderRefusal ? await deps.folderRefusal(agentPath, folder) : undefined;
+    return checked && 'refused' in checked ? checked.refused : undefined;
+  };
   return {
     service,
     todos,
     todoTurns,
-    httpCapabilityDeps: (todosEnabled) => {
-      const carriesOutsideWords = (id: string) => rowCarriesOutsideWords(todoStore.get(id));
-      return {
-        todoPromiseHttpDeps: {
-          service,
-          pages: promiseStore,
-          agentExists,
-          carriesOutsideWords,
-          ...ownerChecks,
-        },
-        todoPromiseWriteDeps: { service, confirm, carriesOutsideWords, ...ownerChecks },
-        ...(todosEnabled
-          ? {
-              todoViewDeps: {
-                todos,
-                workSessionOf: (todoId: string) => todoTurns.lastSessionOf(todoId),
-                carriesOutsideWords,
-              },
-              todoWriteDeps: {
-                todos,
-                // A failed lookup reads as an owner, so the no-owner allowance fails closed.
-                ownerExists: ownerAccountExists,
-                readSource: (entryId: string) => readTodoSourceFacts(deps.db, entryId),
-                carriesOutsideWords,
-              },
-            }
-          : {}),
-      };
+    httpCapabilityDeps: {
+      todoPromiseHttpDeps: {
+        service,
+        pages: promiseStore,
+        agentExists,
+        carriesOutsideWords,
+        ...ownerChecks,
+      },
+      todoPromiseWriteDeps: { service, confirm, carriesOutsideWords, ...ownerChecks },
+      todoViewDeps: {
+        todos,
+        workSessionOf: (todoId: string) => todoTurns.lastSessionOf(todoId),
+        carriesOutsideWords,
+      },
+      todoWriteDeps: {
+        todos,
+        // A failed lookup reads as an owner, so the no-owner allowance fails closed.
+        ownerExists: ownerAccountExists,
+        readSource: (entryId: string) => readTodoSourceFacts(deps.db, entryId),
+        carriesOutsideWords,
+        checkFolder,
+      },
     },
     todoCapabilityDeps: {
       todos,
@@ -202,13 +200,14 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
       agentInRoom: (roomId, agentPath) => agentInRoom(deps.db, roomId, agentPath),
       promiseOf: (id) => service.get(id),
       tellRecipient,
-      carriesOutsideWords: (id) => rowCarriesOutsideWords(todoStore.get(id)),
+      carriesOutsideWords,
+      checkFolder,
     },
     capabilityDeps: {
       service,
       agentIdForPath,
       tellRecipient,
-      carriesOutsideWords: (id) => rowCarriesOutsideWords(todoStore.get(id)),
+      carriesOutsideWords,
     },
     pump: runner.pump,
     stop: () => {

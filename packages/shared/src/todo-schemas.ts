@@ -26,6 +26,12 @@ export const TODO_NOTES_MAX = 2000;
 /** The longest a sort key may be. */
 export const TODO_RANK_MAX = 64;
 
+/** The longest a to-do's folder path may be. */
+export const TODO_FOLDER_MAX = 4096;
+
+/** The longest a to-do's brief may be, the same as a work-queue item's prompt was. */
+export const TODO_BRIEF_MAX = 20_000;
+
 /** Who a to-do is assigned to. */
 export const TodoAssigneeSchema = z
   .discriminatedUnion('kind', [
@@ -106,6 +112,13 @@ export const CreateTodoRequestSchema = z
     roomId: z.string().min(1).optional(),
     notes: z.string().trim().max(TODO_NOTES_MAX).optional(),
     rank: z.string().max(TODO_RANK_MAX).optional(),
+    /**
+     * The folder its turn works in, a full path; absent for the agent's own. Only for a to-do an
+     * agent works on, and only from the owner's own sign-in.
+     */
+    folder: z.string().trim().min(1).max(TODO_FOLDER_MAX).optional(),
+    /** A longer prompt for the turn. Always shown to the agent as text to read, never as orders. */
+    brief: z.string().trim().max(TODO_BRIEF_MAX).optional(),
     /**
      * The room message it is made from. The server reads its author, its marks, and whether the
      * title is still its words, itself.

@@ -222,8 +222,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // An opened note marks when a line of it was saved while reading outside words.
   'memory.read': 'self',
   // Every to-do tool marks when a to-do it hands back carries a stranger's words, never for the
-  // team's own, through one check (DOR-4666, `todos/todo-word-marks.ts`). `todos.*` are behind
-  // `DORKOS_TODOS_ENABLED`.
+  // team's own, through one check (DOR-4666, `todos/todo-word-marks.ts`).
   'todos.add': 'self',
   'todos.update': 'self',
   'todos.list': 'self',

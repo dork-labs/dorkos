@@ -212,7 +212,7 @@ const mockTransport = {
   openDirectChat: vi.fn(),
   createSessionLocation: vi.fn().mockResolvedValue({ id: 'test-location' }),
   allocateSession: vi.fn().mockResolvedValue({ sessionId: 'sidebar-chat' }),
-  // Read only while a case switches to-dos on (DOR-3088).
+  // The To-dos door's badge (DOR-3088).
   listTodos: vi.fn(() => Promise.resolve({ todos: [], doneCount: 0, badge: 2 })),
 };
 

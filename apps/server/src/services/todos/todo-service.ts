@@ -55,6 +55,7 @@ import {
   mayEdit,
   mayRank,
   mayReassign,
+  newTodoFields,
   requireMayGiveAgentWork,
 } from './todo-policy.js';
 import type { TodoPatch, TodoStore } from './todo-store.js';
@@ -93,6 +94,10 @@ export interface NewTodo {
   readonly notes?: string;
   /** The assignee's sort key. */
   readonly rank?: string;
+  /** The folder its turn works in, a full path; only some makers may name one (`mayNameFolder`). */
+  readonly folder?: string;
+  /** A longer prompt for its turn, always fenced when the turn reads it. */
+  readonly brief?: string;
   /** The message it was made from. */
   readonly source?: TodoSource;
 }
@@ -294,9 +299,10 @@ export class TodoService {
    * @param actor - Who is making it, as the server established it.
    * @param input - What it is and who it is for.
    * @param parent - The to-do whose turn the actor is in, when the turns layer recorded one.
-   * @throws {TodoPromiseError} `UNKNOWN_AGENT`, `NOT_YOURS` (another space, or an agent already in
-   *   the chain), `NOTHING_TO_CHANGE` (an empty title), `PAST_DUE`, or `HELD_DEVICE` (an agent's
-   *   to-do from a held network device).
+   * @throws {TodoPromiseError} `UNKNOWN_AGENT`, `NOT_YOURS` (another space, an agent already in
+   *   the chain, or a folder this maker may not name), `NOTHING_TO_CHANGE` (an empty title, a
+   *   folder that is not a full path), `PAST_DUE`, or `HELD_DEVICE` (an agent's to-do from a held
+   *   network device).
    */
   create(actor: TodoActor, input: NewTodo, parent?: TodoParent): Todo {
     if (input.assignee.kind === 'agent') requireMayGiveAgentWork(actor);
@@ -360,9 +366,8 @@ export class TodoService {
       sourceAuthor: input.source?.author ?? null,
       roomId: input.roomId ?? null,
       notes: input.notes ?? null,
-      // Set only by the move of a waiting work-queue item into a to-do (DOR-5704).
-      folder: null,
-      brief: null,
+      // Where its turn works and its longer prompt, as checked (DOR-5704).
+      ...newTodoFields(actor, input),
       rank: input.rank ?? null,
     };
     this.deps.store.insert(row);
@@ -497,7 +502,7 @@ export class TodoService {
       const chain = this.reassignChain(row, actor, change.assignee, parent);
       patch.agentId = change.assignee.kind === 'agent' ? change.assignee.agentId : null;
       patch.ownerAccount = change.assignee.kind === 'person' ? change.assignee.account : null;
-      // A moved item's folder was checked for its first agent's start; it never moves with it.
+      // A folder was checked for its first agent and its maker; it never moves with the to-do.
       if (row.folder !== null) patch.folder = null;
       patch.chainDepth = chain.depth;
       patch.chainAgents = JSON.stringify(chain.agents);

@@ -293,22 +293,6 @@ describe('GET /api/config', () => {
     );
   });
 
-  it(
-    'reports to-dos on by default, and off when DORKOS_TODOS_ENABLED=false is set at boot (DOR-3088, DOR-5071)',
-    async () => {
-      expect((await getConfig()).todos).toEqual({ enabled: true });
-      process.env.DORKOS_TODOS_ENABLED = 'false';
-      try {
-        vi.resetModules();
-        await bootConfigApp(tmp.dir);
-        expect((await getConfig()).todos).toEqual({ enabled: false });
-      } finally {
-        delete process.env.DORKOS_TODOS_ENABLED;
-      }
-    },
-    FRESH_GRAPH_TIMEOUT_MS
-  );
-
   // Settings states the threshold in force next to the greeting switch
   // (DOR-1046, spec team-room-home D5.2).
   describe('welcomeBack, what agents may say when you come back', () => {

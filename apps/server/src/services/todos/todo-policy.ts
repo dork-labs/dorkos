@@ -13,10 +13,18 @@
  * too, but may never give an agent work ({@link mayGiveAgentWork}): otherwise anyone on the
  * network could hand an agent a task (Security, 2026-11-25).
  *
+ * A to-do's folder, where its turn works, is set only when it is made, and only by a maker whose
+ * to-do carries no mark: the proven person, or an agent in a turn DorkOS can vouch for
+ * ({@link mayNameFolder}, DOR-5704). Its brief anyone who may make it may write: it is always
+ * fenced when the turn reads it.
+ *
  * @module services/todos/todo-policy
  */
+import { isAbsolute } from 'node:path';
 import type { TodoRow } from '@dorkos/db';
-import type { TodoActor } from './todo-authority.js';
+import { TODO_BRIEF_MAX, TODO_FOLDER_MAX } from '@dorkos/shared/todo-schemas';
+import type { TurnMarks } from '../core/turn-power/turn-marks.js';
+import { mayNameFolder, type TodoActor } from './todo-authority.js';
 import { HELD_DEVICE_REFUSAL, TodoPromiseError } from './todo-promise-types.js';
 
 /**
@@ -65,10 +73,10 @@ export const TODO_FIELD_POLICY: Record<keyof TodoRow, FieldWriter> = {
   state: 'assignee',
   note: 'assignee',
   rank: 'assignee',
-  // Written only by the move of a work-queue item into a to-do (DOR-5704): a folder is where a
-  // turn works, so no caller sets it until a rule says who may.
-  folder: 'server',
-  brief: 'server',
+  // Set when it is made (DOR-5704); a folder only by a maker {@link mayNameFolder} allows, and a
+  // reassignment clears it.
+  folder: 'once',
+  brief: 'once',
 };
 
 /** The agent a to-do is assigned to, or undefined when a person owns it. */
@@ -158,4 +166,72 @@ export function requireMayGiveAgentWork(actor: {
 }): void {
   if (mayGiveAgentWork(actor)) return;
   throw new TodoPromiseError('HELD_DEVICE', HELD_DEVICE_REFUSAL);
+}
+
+/** What a new to-do's folder and brief are checked against: who it is for, and its source's marks. */
+interface NewTodoFields {
+  readonly assignee:
+    { readonly kind: 'agent'; readonly agentId: string } | { readonly kind: 'person' };
+  readonly folder?: string;
+  readonly brief?: string;
+  readonly source?: { readonly marks: TurnMarks };
+}
+
+/**
+ * A new to-do's folder and brief, checked: a folder only on a to-do an agent works on, only from a
+ * maker {@link mayNameFolder} allows, and only as a full path; a brief trimmed, empty read as none.
+ * The turn's start checks the folder again, as the agent.
+ *
+ * @param actor - Who is making it.
+ * @param input - What they sent.
+ * @throws {TodoPromiseError} `NOT_YOURS` for a folder this maker may not name, or
+ *   `NOTHING_TO_CHANGE` for one that is not a full path or a brief that is too long.
+ */
+export function newTodoFields(
+  actor: TodoActor,
+  input: NewTodoFields
+): { folder: string | null; brief: string | null } {
+  const folder = input.folder?.trim() || null;
+  const brief = input.brief?.trim() || null;
+  if (brief && brief.length > TODO_BRIEF_MAX) {
+    throw new TodoPromiseError('NOTHING_TO_CHANGE', 'A brief can be at most 20,000 characters.');
+  }
+  if (folder === null) return { folder, brief };
+  if (input.assignee.kind !== 'agent') {
+    throw new TodoPromiseError(
+      'NOTHING_TO_CHANGE',
+      'A folder is only for a to-do an agent works on.'
+    );
+  }
+  if (!mayNameFolder(actor, input.source?.marks)) {
+    throw new TodoPromiseError(
+      'NOT_YOURS',
+      'Only the person, or an agent in a turn DorkOS can vouch for, can set a folder.'
+    );
+  }
+  if (!isAbsolute(folder) || folder.length > TODO_FOLDER_MAX || folder.includes('\0')) {
+    throw new TodoPromiseError('NOTHING_TO_CHANGE', 'A folder must be a full path.');
+  }
+  return { folder, brief };
+}
+
+/**
+ * Why the agent can't work in a new to-do's folder, asked with its start's own check when the
+ * to-do is made, so a bad folder is refused then rather than at every start. Asked only for a maker
+ * who may name one and a full path, so nobody else learns anything about a folder by asking.
+ *
+ * @param check - The start's folder check, by agent id; absent, nothing is asked here.
+ * @param actor - Who is making it.
+ * @param input - What they sent.
+ * @returns The reason, or undefined when the folder passes or was not asked about.
+ */
+export async function earlyFolderRefusal(
+  check: ((agentId: string, folder: string) => Promise<string | undefined>) | undefined,
+  actor: TodoActor,
+  input: Omit<NewTodoFields, 'brief'>
+): Promise<string | undefined> {
+  const folder = input.folder?.trim();
+  if (!check || !folder || !isAbsolute(folder) || input.assignee.kind !== 'agent') return undefined;
+  if (!mayNameFolder(actor, input.source?.marks)) return undefined;
+  return check(input.assignee.agentId, folder);
 }

@@ -52,8 +52,8 @@ export function doorRow(
  *
  * **A top item never shows before its page exists.** Threads holds every thread
  * you are in, the Directory every agent and person; each is here because its
- * page is. To-dos stands between them only while to-dos are switched on, and
- * Published pages only while its experiment is (DOR-5302).
+ * page is. To-dos stands between them, and Published pages too while its
+ * experiment is on (DOR-5302).
  *
  * **Apps always stands, with its pins under it** (DOR-3970). The door never
  * disappears, not even when the list failed to load: then a quiet notice
@@ -72,10 +72,8 @@ export function topSection(
     ...appRows(apps),
   ];
   const notice = appsNotice(apps);
-  if (todos !== null) {
-    const door = doorRow('open-todos', 'todos', 'To-dos', 'top:todos');
-    rows.push(todos.badge > 0 ? { ...door, count: todos.badge } : door);
-  }
+  const todosDoor = doorRow('open-todos', 'todos', 'To-dos', 'top:todos');
+  rows.push(todos.badge > 0 ? { ...todosDoor, count: todos.badge } : todosDoor);
   if (state.publishedPages) {
     rows.push(doorRow('open-pages', 'pages', 'Published pages', 'top:pages'));
   }

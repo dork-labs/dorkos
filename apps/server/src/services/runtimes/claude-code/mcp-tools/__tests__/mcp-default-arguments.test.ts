@@ -13,7 +13,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 
 vi.mock('../../../../../env.js', () => ({
-  env: { DORKOS_PORT: 4242, MCP_API_KEY: undefined, DORKOS_TODOS_ENABLED: true },
+  env: { DORKOS_PORT: 4242, MCP_API_KEY: undefined },
 }));
 vi.mock('../../../../../lib/version.js', () => ({ SERVER_VERSION: 'test', IS_DEV_BUILD: false }));
 vi.mock('../../../../../lib/logger.js', () => ({

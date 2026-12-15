@@ -46,7 +46,6 @@ import { memoryDomain } from '../../memory/memory-capabilities.js';
 import { sessionDomain } from '../../session/agent-compaction/compaction-capabilities.js';
 import { chatDomain } from '../../conversations/chat-messages/chat-capabilities.js';
 import { todoPromisesDomain } from '../../todos/todo-promise-capabilities.js';
-import { env } from '../../../env.js';
 import { todosDomain } from '../../todos/todo-capabilities.js';
 import { todoPromiseHttpDomain, todoViewDomain } from '../../todos/todo-http-capabilities.js';
 import { todoPromiseWriteDomain, todoWriteDomain } from '../../todos/todo-write-capabilities.js';
@@ -306,12 +305,11 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.todoPromiseDeps) domains.push(todoPromisesDomain);
   // The promise list and a person's "add a promise", on their REST paths (DOR-4978).
   if (deps.todoPromiseHttpDeps) domains.push(todoPromiseHttpDomain);
-  // Behind the flag here as well as at boot, so the docs composer below can match it (DOR-3088).
-  if (deps.todoDeps && env.DORKOS_TODOS_ENABLED) domains.push(todosDomain);
-  if (deps.todoViewDeps && env.DORKOS_TODOS_ENABLED) domains.push(todoViewDomain);
+  if (deps.todoDeps) domains.push(todosDomain);
+  if (deps.todoViewDeps) domains.push(todoViewDomain);
   // A person's to-do writes and promise changes (DOR-4978).
   if (deps.todoPromiseWriteDeps) domains.push(todoPromiseWriteDomain);
-  if (deps.todoWriteDeps && env.DORKOS_TODOS_ENABLED) domains.push(todoWriteDomain);
+  if (deps.todoWriteDeps) domains.push(todoWriteDomain);
   if (deps.workQueueDeps) domains.push(workQueueDomain);
   if (deps.workQueuePersonDeps) domains.push(workQueuePersonDomain);
   // The agent registry's doors on `/api/mesh/*`, when the mesh started (DOR-4978).
@@ -513,9 +511,9 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     todoPromisesDomain,
     todoPromiseHttpDomain,
     todoPromiseWriteDomain,
-    // Left out when `DORKOS_TODOS_ENABLED` is set to false (on by default since DOR-5071), so the
-    // generated docs do not describe tools nobody can call.
-    ...(env.DORKOS_TODOS_ENABLED ? [todosDomain, todoViewDomain, todoWriteDomain] : []),
+    todosDomain,
+    todoViewDomain,
+    todoWriteDomain,
     workQueueDomain,
     workQueuePersonDomain,
     meshDomain,

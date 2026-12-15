@@ -94,7 +94,7 @@ export type SidebarSectionId = 'top' | FixedSectionId | `group:${string}`;
  * that is.
  *
  * - `open-threads` — the Threads page, every thread you are in.
- * - `open-todos` — the To-dos page, while to-dos are switched on.
+ * - `open-todos` — the To-dos page.
  * - `open-directory` — the Directory, every agent and person.
  * - `message-someone` — the Directory again, from the foot of the list, for
  *   starting a conversation with anyone not on it yet.

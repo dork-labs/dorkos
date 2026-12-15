@@ -18,8 +18,8 @@
  * request (in-process) is never the owner.
  *
  * Two domains of their own in the `todos.` namespace, beside the agents' tools in
- * `todo-capabilities.ts` and `todo-promise-capabilities.ts`, never one of their ids: the reads of
- * to-dos are behind `DORKOS_TODOS_ENABLED` like the agents' to-do tools, the promise doors are not.
+ * `todo-capabilities.ts` and `todo-promise-capabilities.ts`, never one of their ids: one for the
+ * to-do reads, one for the promise doors.
  *
  * Every one marks a calling agent's turn when what it hands back holds a stranger's words
  * (`markTurnIfOutside`, DOR-4666), as the agents' own to-do tools do.
@@ -125,7 +125,7 @@ export interface TodoPromiseOwnerChecks {
 
 declare module '../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {
-    /** The app's to-do reads; present while `DORKOS_TODOS_ENABLED` is on. */
+    /** The app's to-do reads. */
     todoViewDeps?: {
       /** Lists and reads to-dos. */
       todos: Pick<TodoService, 'list' | 'get'>;
@@ -197,7 +197,7 @@ function promiseDepsOf(deps: CapabilityDeps): NonNullable<CapabilityDeps['todoPr
 /** The To-dos area, as the agents' own to-do tools are in. */
 const AREA_NOTE = 'reads to-dos the agents’ own list tools already read';
 
-/** The to-do reads; registered while `DORKOS_TODOS_ENABLED` is on, like the agents' tools. */
+/** The app's to-do reads. */
 export const todoViewDomain: CapabilityDomain = {
   name: 'todos',
   assertDeps: viewDepsOf,

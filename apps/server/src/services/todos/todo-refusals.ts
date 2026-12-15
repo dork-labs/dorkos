@@ -82,6 +82,7 @@ export const TODO_TOOL_REFUSALS: Readonly<Record<string, TodoToolRefusal>> = {
       'Only the person, or the agent it is assigned to, can move it in their order.',
       'That agent is not in your space, so it cannot get your to-dos.',
       'That agent is already in this chain of to-dos. Ask the person instead.',
+      'Only the person, or an agent in a turn DorkOS can vouch for, can set a folder.',
       'That promise belongs to another agent. Only that agent or a person can change it.',
       'An agent records only its own promises.',
     ],
@@ -93,6 +94,9 @@ export const TODO_TOOL_REFUSALS: Readonly<Record<string, TodoToolRefusal>> = {
       "That is an agent's own promise. Change it as a promise, not as a to-do.",
       'Say why in a note when declining a to-do.',
       'A to-do needs a title.',
+      'A folder is only for a to-do an agent works on.',
+      'A folder must be a full path.',
+      'A brief can be at most 20,000 characters.',
       "Only an agent's own promise can be missed. Mark a to-do kept, or dropped with a note.",
       'A new due date applies only with state open. Leave dueAt out to close it.',
       'A delivered link goes only with state kept.',
@@ -119,6 +123,12 @@ export const TODO_TOOL_REFUSALS: Readonly<Record<string, TodoToolRefusal>> = {
   TODO_UNKNOWN_AGENT: {
     code: 'not_found',
     detail: 'No agent on the team has that id.',
+    alsoSays: [],
+  },
+  // A folder the agent's own start would refuse, asked when the to-do is made (DOR-5704).
+  TODO_FOLDER_REFUSED: {
+    code: 'invalid_request',
+    detail: "That agent can't work in that folder.",
     alsoSays: [],
   },
   TODO_TOO_MANY: {
