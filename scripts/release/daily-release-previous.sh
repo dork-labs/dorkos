@@ -13,8 +13,10 @@
 # commit with one parent, VERSION <latest> there and something else in its
 # parent. That is the daily release commit R (its one parent is P, whose
 # VERSION is the release before) and the `chore(release)` commit a release by
-# hand lands on main. When release/v<latest> exists, the tag must also be at
-# its tip, as the surfaces and back-merge steps require (release_commit).
+# hand lands on main. A release by hand may instead tag a later commit on main
+# while VERSION still reads <latest> there (later_hand_tag). When
+# release/v<latest> exists, the tag must also be at its tip, as the surfaces
+# and back-merge steps require (release_commit).
 #
 # A vX.Y.Z tag newer than <latest> also disagrees: npm and the tags must
 # name the same newest release.
@@ -51,6 +53,47 @@ npm_and_tags() {
   fi
 }
 
+# later_hand_tag <v>: for a tag at T whose VERSION, and its parent's, read <v>.
+# A release by hand may tag a later main commit than its `chore(release)` one:
+# v0.153.3 is on #5710, a changelog fix that merged after the release commit
+# #5688, and release tags cannot move. That stands for "that release's commit"
+# only when T is on main and the newest commit at or before T that changed
+# VERSION, R, made it read <v> (one parent, <v> there, something else in its
+# parent): so VERSION read <v>, unchanged, from R to T. Sets PREV_WHY when it
+# does not hold; a read that fails returns 1 with PREV_WHY naming it.
+later_hand_tag() {
+  local v=$1 status r parents at before
+  if ! status=$("$GH" api "repos/$REPO/compare/main...$T" --jq .status); then
+    PREV_WHY="tag v$v on main"
+    return 1
+  fi
+  if [ "$status" != behind ] && [ "$status" != identical ]; then
+    PREV_WHY="tag v$v is at ${T:0:12}, which is not on main, and VERSION already read $v in its parent"
+    return 0
+  fi
+  if ! r=$("$GH" api "repos/$REPO/commits?sha=$T&path=VERSION&per_page=1" --jq '.[0].sha // ""') ||
+    ! [[ "$r" =~ $SHA_RE ]]; then
+    PREV_WHY="the commit that made VERSION read $v"
+    return 1
+  fi
+  if ! parents=$("$GH" api "repos/$REPO/git/commits/$r" --jq '[.parents[].sha] | join(" ")'); then
+    PREV_WHY="the commit that made VERSION read $v"
+    return 1
+  fi
+  if ! [[ "$parents" =~ $SHA_RE ]]; then
+    PREV_WHY="tag v$v is at ${T:0:12}, and VERSION last changed at ${r:0:12}, which has $(wc -w <<<"$parents" | tr -d ' ') parents, not the one a release commit has"
+    return 0
+  fi
+  if ! at=$(version_at "$r") || ! before=$(version_at "$parents"); then
+    PREV_WHY="VERSION at the commit that made it read $v"
+    return 1
+  fi
+  if [ "$at" != "$v" ] || [ "$before" = "$v" ]; then
+    PREV_WHY="tag v$v is at ${T:0:12}, and VERSION last changed at ${r:0:12}, which is not the commit that made VERSION read $v (VERSION there reads ${at:-nothing}, and in its parent ${before:-nothing})"
+  fi
+  return 0
+}
+
 previous_facts() {
   local v raw newest parents tip at before
   PREV='' PREV_WHY=''
@@ -82,9 +125,13 @@ previous_facts() {
     PREV_WHY="VERSION at tag v$v"
     return 1
   fi
-  if [ "$at" != "$v" ] || [ "$before" = "$v" ]; then
+  if [ "$at" != "$v" ]; then
     PREV_WHY="tag v$v is at ${T:0:12}, which is not the commit that made VERSION read $v (VERSION there reads ${at:-nothing}, and in its parent ${before:-nothing})"
     return 0
+  fi
+  if [ "$before" = "$v" ]; then
+    later_hand_tag "$v" || return 1
+    [ -z "$PREV_WHY" ] || return 0
   fi
   if ! raw=$("$GH" api "repos/$REPO/git/matching-refs/heads/release/v$v" \
     --jq "[.[] | select(.ref == \"refs/heads/release/v$v\") | .object.sha] | first // \"\""); then

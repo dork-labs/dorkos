@@ -67,7 +67,8 @@ case "$*" in
   *"/matching-refs/heads/release/v"*) f=branches ;;
   *"/matching-refs/tags/"*) f=tags ;;
   *"/git/ref/tags/v"*) f=tagref ;;
-  *"/git/commits/"*) f=rcommit ;;
+  *"/commits?sha="*) f=vcommits ;;
+  *"/git/commits/"*) f=rcommit; [ -f "$FX/rcommit_${2##*/}" ] && f=rcommit_${2##*/} ;;
   *"/compare/main...v"*) f=comparetag ;;
   *"/compare/main..."*) f=compare ;;
   *"/issues?"*) f=holds ;;
@@ -165,10 +166,47 @@ check 'G3 tag missing (npm ahead of the tags): refuse' "REFUSE npm's latest dork
 fx
 echo '[{"ref":"refs/tags/v0.141.0"},{"ref":"refs/tags/v0.142.0"}]' >"$tmp/fx/tags"
 check 'G3 a tag newer than npm (the tags ahead of npm): refuse' "REFUSE npm's latest dorkos is 0.141.0, but tag v0.142.0 is newer" "$(facts)"
-fx
-echo "{\"content\":\"$(b64 0.141.0)\"}" >"$tmp/fx/version_$A"
-check "G3 tag on the wrong commit (its parent already reads 0.141.0): refuse" \
-  "REFUSE tag v0.141.0 is at ${D:0:12}, which is not the commit that made VERSION read 0.141.0 (VERSION there reads 0.141.0, and in its parent 0.141.0)" "$(facts)"
+# A release by hand that tagged a later main commit (v0.153.3 on #5710): T=$D
+# and its parent $A read 0.141.0; VERSION last changed at $B (parent $C: 0.140.1).
+fx_later() {
+  fx
+  echo "{\"content\":\"$(b64 0.141.0)\"}" >"$tmp/fx/version_$A"
+  echo '{"status":"behind"}' >"$tmp/fx/compare"
+  echo "[{\"sha\":\"$B\"}]" >"$tmp/fx/vcommits"
+  echo "{\"parents\":[{\"sha\":\"$C\"}]}" >"$tmp/fx/rcommit_$B"
+  echo "{\"content\":\"$(b64 0.141.0)\"}" >"$tmp/fx/version_$B"
+  echo "{\"content\":\"$(b64 0.140.1)\"}" >"$tmp/fx/version_$C"
+  echo "[{\"ref\":\"refs/heads/release/v0.140.1\",\"object\":{\"sha\":\"$C\"}}]" >"$tmp/fx/branches"
+}
+fx_later
+check 'G3 a release by hand tagged a later main commit, VERSION unchanged since its release commit: cut' CUT "$(facts)"
+check 'G3 later hand tag: previous is npm latest, nothing refused' '0.141.0 none' "$(jq -r .previous "$tmp/facts.json") $(why)"
+check 'G3 later hand tag: facts makes no write call' no "$(grep -qE -- '--method|-X ' "$GH_LOG" && echo yes || echo no)"
+fx_later
+echo '{"status":"identical"}' >"$tmp/fx/compare"
+check "G3 later hand tag at main's tip: cut" CUT "$(facts)"
+fx_later
+echo '{"status":"diverged"}' >"$tmp/fx/compare"
+check 'G3 later hand tag not on main: refuse' \
+  "REFUSE tag v0.141.0 is at ${D:0:12}, which is not on main, and VERSION already read 0.141.0 in its parent" "$(facts)"
+fx_later
+echo "{\"content\":\"$(b64 0.141.0)\"}" >"$tmp/fx/version_$C"
+check 'G3 later hand tag, but VERSION last changed at a commit that did not make it 0.141.0: refuse' \
+  "REFUSE tag v0.141.0 is at ${D:0:12}, and VERSION last changed at ${B:0:12}, which is not the commit that made VERSION read 0.141.0 (VERSION there reads 0.141.0, and in its parent 0.141.0)" "$(facts)"
+fx_later
+echo "{\"parents\":[{\"sha\":\"$C\"},{\"sha\":\"$A\"}]}" >"$tmp/fx/rcommit_$B"
+check 'G3 later hand tag, VERSION last changed at a merge: refuse' \
+  "REFUSE tag v0.141.0 is at ${D:0:12}, and VERSION last changed at ${B:0:12}, which has 2 parents, not the one a release commit has" "$(facts)"
+fx_later
+echo "[{\"ref\":\"refs/heads/release/v0.141.0\",\"object\":{\"sha\":\"$B\"}}]" >"$tmp/fx/branches"
+check 'G3 later tag while release/v0.141.0 exists: still must be its tip, refuse' \
+  "REFUSE tag v0.141.0 is at ${D:0:12}, not at the tip of release/v0.141.0 (${B:0:12})" "$(facts)"
+fx_later
+rm "$tmp/fx/compare"
+check 'G3 later hand tag, main unreadable: refuse' 'REFUSE unreadable: tag v0.141.0 on main' "$(facts)"
+fx_later
+echo '[]' >"$tmp/fx/vcommits"
+check 'G3 later hand tag, no commit changed VERSION: refuse' 'REFUSE unreadable: the commit that made VERSION read 0.141.0' "$(facts)"
 fx
 echo "{\"content\":\"$(b64 0.140.1)\"}" >"$tmp/fx/version_$D"
 check 'G3 tag on the wrong commit (VERSION there is not 0.141.0): refuse' \
