@@ -159,6 +159,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'todos.view_card',
   'todos.add_as_person',
   'todos.change_as_person',
+  'todos.run_again_as_person',
   'work-queue.view_queue',
   'work-queue.change_settings',
   'work-queue.stop_all',

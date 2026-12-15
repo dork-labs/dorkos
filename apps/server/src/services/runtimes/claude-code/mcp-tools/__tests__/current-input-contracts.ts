@@ -78,9 +78,11 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // only, so not external; none has a default.
         // -4 relevant/ordinary/inSession/external for the four work-queue item tools, retired
         // when the queue moved into to-dos (DOR-5704).
-        relevant: 184,
-        ordinary: 172,
-        inSession: 171,
+        // +1 relevant/ordinary/inSession for `todo_run_again` (DOR-5703), in session only like
+        // the other to-do writes; it has no default.
+        relevant: 185,
+        ordinary: 173,
+        inSession: 172,
         external: 133,
         private: 12,
         defaultNodes: 39,

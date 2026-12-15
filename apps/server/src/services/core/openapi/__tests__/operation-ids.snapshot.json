@@ -712,6 +712,7 @@
   "POST /api/templates": "templates.create",
   "POST /api/terminal": "terminal.create",
   "POST /api/todos": "todos.add_as_person",
+  "POST /api/todos/{id}/runs": "todos.run_again_as_person",
   "POST /api/uploads": "uploads.create",
   "POST /api/workbench/bridge": "workbench.createBridge",
   "POST /api/workbench/port-checks": "workbench.check_port",

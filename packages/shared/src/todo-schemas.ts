@@ -82,6 +82,14 @@ export const TodoSchema = z
     strangerBound: z.boolean(),
     createdAt: z.string(),
     closedAt: z.string().nullable(),
+    /**
+     * True when its latest run ended and no new one is waiting or running, so it waits for someone
+     * to say what next: done, run it again, or drop it (DOR-5703). Only the app's list sets it.
+     */
+    awaitingRunAnswer: z
+      .boolean()
+      .optional()
+      .describe('Its latest run ended and nothing new is waiting or running.'),
   })
   .openapi('Todo');
 
@@ -149,6 +157,25 @@ export const UpdateTodoRequestSchema = z
 
 /** An update-to-do request. */
 export type UpdateTodoRequest = z.infer<typeof UpdateTodoRequestSchema>;
+
+/**
+ * What became of "run it again" (DOR-5703): a new run asked for (`queued`), or one already
+ * waiting its turn (`waiting`) or working (`running`), so nothing more was asked.
+ */
+export const TodoRunAgainStatusSchema = z
+  .enum(['queued', 'waiting', 'running'])
+  .openapi('TodoRunAgainStatus');
+
+/** One of {@link TodoRunAgainStatusSchema}. */
+export type TodoRunAgainStatus = z.infer<typeof TodoRunAgainStatusSchema>;
+
+/** The answer to "run it again": the to-do as it now stands, and what became of the run. */
+export const TodoRunAgainResponseSchema = z
+  .object({ todo: TodoSchema, run: TodoRunAgainStatusSchema })
+  .openapi('TodoRunAgainResponse');
+
+/** One {@link TodoRunAgainResponseSchema}. */
+export type TodoRunAgainResponse = z.infer<typeof TodoRunAgainResponseSchema>;
 
 /** Which to-dos a list shows. */
 export const TodoViewSchema = z.enum(['mine', 'by-me', 'agents', 'everyone']).openapi('TodoView');

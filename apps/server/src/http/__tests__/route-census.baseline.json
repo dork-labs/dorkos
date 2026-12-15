@@ -815,6 +815,7 @@
     "POST /api/test/seed-oauth-mcp-agent",
     "POST /api/test/step",
     "POST /api/todos",
+    "POST /api/todos/:id/runs",
     "POST /api/uploads",
     "POST /api/workbench/bridge",
     "POST /api/workbench/port-checks",

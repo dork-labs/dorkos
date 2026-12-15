@@ -547,7 +547,8 @@ describe('the claude-code prompt names tools the way the runtime exposes them', 
     // no prompt block names them, so they stay deferred.
     // 174 -> 170 when the work queue's item tools, `work_queue_add`, `work_queue_remove`,
     // `work_queue_reorder` and `work_queue_requeue`, went with its items (DOR-5704).
-    expect(advertised.size).toBe(170);
+    // 170 -> 171 for `todo_run_again` (DOR-5703): no prompt block names it, so it stays deferred.
+    expect(advertised.size).toBe(171);
     for (const name of [
       'configure_doc_channel',
       'approve_doc_route',

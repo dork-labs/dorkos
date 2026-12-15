@@ -750,6 +750,7 @@ export const OPERATION_ROUTES = {
   "todos.change_as_person": { method: "PATCH", path: "/todos/{id}" },
   "todos.change_promise": { method: "PATCH", path: "/todo-promises/{id}" },
   "todos.confirm_promise": { method: "PUT", path: "/todo-promises/{id}/confirmation" },
+  "todos.run_again_as_person": { method: "POST", path: "/todos/{id}/runs" },
   "todos.view_card": { method: "GET", path: "/todos/{id}" },
   "todos.view_list": { method: "GET", path: "/todos" },
   "todos.view_promises": { method: "GET", path: "/todo-promises" },

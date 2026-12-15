@@ -135,6 +135,8 @@ declare module '../core/capabilities/capability-definition.js' {
       workSessionOf?(todoId: string): string | null;
       /** Whether a to-do's stored words came from outside the team (DOR-4666). */
       carriesOutsideWords?(id: string): boolean;
+      /** Which to-dos wait for an answer about their last run, in one read (DOR-5703). */
+      awaitingRunAnswer?(todoIds: readonly string[]): ReadonlySet<string>;
     };
     /** The promise reads and the owner's "add a promise". */
     todoPromiseHttpDeps?: TodoPromiseOwnerChecks & {
@@ -248,7 +250,12 @@ export const todoViewDomain: CapabilityDomain = {
           page.items.map((todo) => todo.id),
           view.carriesOutsideWords
         );
-        return { ...list, todos: page.items, nextCursor: page.nextCursor };
+        // Which rows wait on an answer about their last run, for "Run again" (DOR-5703).
+        const awaiting = view.awaitingRunAnswer?.(page.items.map((todo) => todo.id));
+        const todos = awaiting
+          ? page.items.map((todo) => ({ ...todo, awaitingRunAnswer: awaiting.has(todo.id) }))
+          : page.items;
+        return { ...list, todos, nextCursor: page.nextCursor };
       },
     }),
     defineCapability({

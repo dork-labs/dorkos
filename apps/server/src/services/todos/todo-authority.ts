@@ -303,6 +303,16 @@ export function chargeOf(actor: TodoActor): string | null {
 export function mayNameFolder(actor: TodoActor, sourceMarks: TurnMarks = NO_MARKS): boolean {
   if (hasMarks(sourceMarks)) return false;
   if (actor.kind === 'person') return actor.proven;
+  return isVouchedAgent(actor);
+}
+
+/**
+ * Whether an actor is an agent in a turn DorkOS can vouch for: its level is known and nothing
+ * marks it.
+ *
+ * @param actor - Who is acting.
+ */
+export function isVouchedAgent(actor: TodoActor): boolean {
   return actor.kind === 'agent' && actor.level !== undefined && !hasMarks(actor.marks);
 }
 

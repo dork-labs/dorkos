@@ -24,7 +24,7 @@ import { isAbsolute } from 'node:path';
 import type { TodoRow } from '@dorkos/db';
 import { TODO_BRIEF_MAX, TODO_FOLDER_MAX } from '@dorkos/shared/todo-schemas';
 import type { TurnMarks } from '../core/turn-power/turn-marks.js';
-import { mayNameFolder, type TodoActor } from './todo-authority.js';
+import { isVouchedAgent, mayNameFolder, type TodoActor } from './todo-authority.js';
 import { HELD_DEVICE_REFUSAL, TodoPromiseError } from './todo-promise-types.js';
 
 /**
@@ -34,7 +34,8 @@ import { HELD_DEVICE_REFUSAL, TodoPromiseError } from './todo-promise-types.js';
  * - `once`: set when the to-do is made, from what the creator chose, and never changed (except
  *   that a reassignment clears the folder).
  * - `editor`: the person, the assignee, or the agent that made it (`mayEdit`).
- * - `assignee`: the person, or the agent it is assigned to (`mayChangeState`, `mayRank`).
+ * - `assignee`: the person, or the agent it is assigned to (`mayChangeState`, `mayRank`); the
+ *   agent that gave it to another agent may also close it, from a turn DorkOS can vouch for.
  * - `creator`: the person, or the agent that made it (`mayReassign`).
  */
 export type FieldWriter = 'server' | 'once' | 'editor' | 'assignee' | 'creator';
@@ -95,14 +96,46 @@ function madeBy(row: Pick<TodoRow, 'assignedByKind' | 'assignedBy'>, agentId: st
  * assigned to. An unproven person may only on an install with no owner account,
  * and only on a to-do assigned to the person.
  *
+ * The agent that gave another agent a to-do may also close it, kept or dropped, from a turn DorkOS
+ * can vouch for: that is its answer when the to-do's run ends with it still open (DOR-5703). It
+ * could already do as much by taking the to-do back and closing it as its own; it may never
+ * reopen one, and a marked turn may not close one.
+ *
  * @param row - The stored row.
  * @param actor - Who is asking.
+ * @param to - The state asked for, when the change sets one.
  */
-export function mayChangeState(row: TodoRow, actor: TodoActor): boolean {
+export function mayChangeState(row: TodoRow, actor: TodoActor, to?: TodoRow['state']): boolean {
   if (actor.kind === 'person') {
     return actor.proven || (actor.ownerless === true && assigneeAgent(row) === null);
   }
-  return actor.kind === 'agent' && assigneeAgent(row) === actor.agentId;
+  if (actor.kind !== 'agent') return false;
+  if (assigneeAgent(row) === actor.agentId) return true;
+  return (
+    (to === 'kept' || to === 'dropped') &&
+    assigneeAgent(row) !== null &&
+    madeBy(row, actor.agentId) &&
+    isVouchedAgent(actor)
+  );
+}
+
+/**
+ * Whether an actor may run a to-do again after its run ended with it still open (DOR-5703): the
+ * proven person, for any to-do, or the agent that gave it to another agent, from a turn DorkOS can
+ * vouch for, as for closing it. An outsider never may: the person answers for an outsider's to-do,
+ * and for one whose agent is gone.
+ *
+ * @param row - The stored row.
+ * @param actor - Who is asking.
+ */
+export function mayRunAgain(row: TodoRow, actor: TodoActor): boolean {
+  if (actor.kind === 'person') return actor.proven;
+  return (
+    actor.kind === 'agent' &&
+    madeBy(row, actor.agentId) &&
+    assigneeAgent(row) !== actor.agentId &&
+    isVouchedAgent(actor)
+  );
 }
 
 /**

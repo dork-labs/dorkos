@@ -55,6 +55,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['connectors.stop_agent_allowance', 'lowers-power'],
   ['todos.add_as_person', 'person-held'],
   ['todos.change_as_person', 'person-held'],
+  // As a reopen on `todos.change_as_person` asks for a run, so does this (DOR-5703).
+  ['todos.run_again_as_person', 'person-held'],
   ['todos.change_promise', 'person-held'],
   ['todos.confirm_promise', 'person-held'],
   ['heartbeat.choose_triage_credits', 'person-held'],

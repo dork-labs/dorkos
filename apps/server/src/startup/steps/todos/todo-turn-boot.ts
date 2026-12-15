@@ -9,6 +9,12 @@ import type { Db } from '@dorkos/db';
 import type { MeshCore } from '@dorkos/mesh';
 import { validateBoundaryOrDorkHome } from '../../../lib/boundary.js';
 import { isInsideRoomsDir } from '../../../services/core/agent-identity/index.js';
+import {
+  chatHoldsOutsideText,
+  sendingChatHolds,
+} from '../../../services/core/turn-power/chat-outside-words.js';
+import { passedOnLevelOf } from '../../../services/core/turn-power/turn-levels.js';
+import { primaryOf } from '../../../services/session/resolution/session-key-registry.js';
 import { agentPause } from '../../../services/mesh/pause/agent-pause.js';
 import { launchPlaceRefusal } from '../../../services/session/launch/launch-caller.js';
 import { getRunRecord, turnPort, wakeChat } from '../../../services/runs/index.js';
@@ -59,6 +65,7 @@ export function wireTodoTurns(deps: TodoTurnBootDeps): {
         if (RUN_ENDS.has(run.status)) listener();
       }),
     onAgentResumed: (listener) => agentPause()?.onResumed(() => listener()),
+    chatHolds: runChatHolds,
   });
   const workQueue = wireWorkQueue({
     db: deps.db,
@@ -67,6 +74,20 @@ export function wireTodoTurns(deps: TodoTurnBootDeps): {
     wake: () => todos.pump(),
   });
   return { todos, workQueue };
+}
+
+/**
+ * Whether a message sent from a to-do run's chat would carry a hold on, so the run-end ask goes to
+ * the person rather than an agent that would read it in a marked turn (DOR-5703). The chat send's
+ * own rule (`sendingChatHolds`, with its level read as `senderCeilingJson` reads it), or the chat
+ * holding outside text at all: either way, the person is asked.
+ *
+ * @param sessionId - The run's chat.
+ */
+function runChatHolds(sessionId: string): boolean {
+  const levelKnown =
+    passedOnLevelOf(sessionId) !== undefined || passedOnLevelOf(primaryOf(sessionId)) !== undefined;
+  return sendingChatHolds(sessionId, levelKnown) || chatHoldsOutsideText(sessionId);
 }
 
 /**

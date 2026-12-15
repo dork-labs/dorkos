@@ -1,5 +1,6 @@
 /**
- * The `todos` capability domain (DOR-3088): `todo_add`, `todo_update` and `todos_list`.
+ * The `todos` capability domain (DOR-3088): `todo_add`, `todo_update`, `todo_run_again`
+ * (DOR-5703) and `todos_list`.
  *
  * ## The server says who and how strong
  *
@@ -54,6 +55,7 @@ import {
   TODO_FOLDER_MAX,
   TODO_NOTES_MAX,
   TODO_RANK_MAX,
+  TodoRunAgainStatusSchema,
   TodoSchema,
 } from '@dorkos/shared/todo-schemas';
 import { marksOf, passedOnLevelOf } from '../core/turn-power/turn-levels.js';
@@ -69,6 +71,7 @@ import { TodoPromiseError, PERSON_ASSIGNER } from './todo-promise-service.js';
 import type { TodoActor } from './todo-authority.js';
 import { earlyFolderRefusal } from './todo-policy.js';
 import type { TodoAssignee, TodoParent, TodoService, TodoSource } from './todo-service.js';
+import type { TodoRunEnded } from './turns/todo-run-ended.js';
 import { titleIsFromSource, type TodoSourceFacts } from './todo-source.js';
 import { markTurnIfOutside } from './todo-word-marks.js';
 import { announceTodoMadeInChat } from './links/todo-made-in-chat.js';
@@ -80,6 +83,8 @@ export const TODO_ADD_TOOL = 'todo_add';
 export const TODO_UPDATE_TOOL = 'todo_update';
 /** See {@link TODO_ADD_TOOL}. */
 export const TODOS_LIST_TOOL = 'todos_list';
+/** See {@link TODO_ADD_TOOL}. Only this file names it, so it isn't exported. */
+const TODO_RUN_AGAIN_TOOL = 'todo_run_again';
 
 declare module '../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {
@@ -103,6 +108,8 @@ declare module '../core/capabilities/capability-definition.js' {
       carriesOutsideWords?(id: string): boolean;
       /** Why an agent can't work in a folder, as its start would say, or undefined (DOR-5704). */
       checkFolder?(agentId: string, folder: string): Promise<string | undefined>;
+      /** Run a to-do again after its run ended with it still open (DOR-5703). */
+      runAgain?: TodoRunEnded['runAgain'];
     };
   }
 }
@@ -372,9 +379,9 @@ export const todosDomain: CapabilityDomain = {
         'Change a to-do. `state: "kept"` when it is done (put the outcome in `note`), `"dropped"` ' +
         'to decline it (say why in `note`). The first due date is kept: a move after the date has ' +
         'passed still counts as late, and a dropped to-do counts as not kept on time. ' +
-        'You can change the state only of to-dos assigned to ' +
-        'you, and reassign only to-dos you made. In a marked or capped turn you can only close, ' +
-        'reopen or reorder your own; the rest waits for the person.',
+        'You can change the state only of to-dos assigned to you, or close (kept or dropped) ' +
+        'one you gave another agent, and reassign only to-dos you made. In a marked or capped ' +
+        'turn you can only close, reopen or reorder your own; the rest waits for the person.',
       tier: 'act',
       area: 'todos',
       // As `todo_promises.update` names its fields, plus a hand-on's new assignee.
@@ -428,6 +435,48 @@ export const todosDomain: CapabilityDomain = {
             ...(context.identity?.agentPath ? { agentPath: context.identity.agentPath } : {}),
           });
         }
+        return result;
+      },
+    }),
+    defineCapability({
+      id: 'todos.run_again',
+      title: 'Run a to-do again',
+      description:
+        'Run a to-do you gave another agent again, after its run ended with it still open ' +
+        '(DOR-5703). It waits its turn like any run; asked again while that run waits or works, ' +
+        'nothing more happens. Not in a marked or capped turn: tell the person instead.',
+      tier: 'act',
+      area: 'todos',
+      approvalDisplayFields: ['id'],
+      input: z.object({
+        id: z.string().min(1).max(100).describe('The to-do id, from todos_list.'),
+      }),
+      output: z.union([
+        z.object({
+          ok: z.literal(true),
+          todo: TodoSchema,
+          run: TodoRunAgainStatusSchema,
+        }),
+        RefusalSchema,
+      ]),
+      surfaces: {
+        mcp: {
+          toolName: TODO_RUN_AGAIN_TOOL,
+          servers: ['in-session'],
+          annotations: { idempotentHint: true },
+        },
+      },
+      invoke: async (deps, { id }, context) => {
+        const todoDeps = requireTodoDeps(deps);
+        const call = writingCall(todoDeps, context);
+        if ('ok' in call) return call;
+        // A run it asks for starts another agent's turn, as a hand-on does (Must 7).
+        if (call.marked) return MARKED_TURN;
+        if (call.parent?.capped) return CAPPED_TURN;
+        const runAgain = todoDeps.runAgain;
+        if (!runAgain) throw new Error('To-dos are unavailable.');
+        const result = answer(() => ({ ok: true as const, ...runAgain(call.actor, id) }));
+        if (result.ok) markIfOutside(todoDeps, context, [result.todo.id]);
         return result;
       },
     }),
