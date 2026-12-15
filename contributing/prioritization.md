@@ -15,7 +15,7 @@ MoSCoW maps onto **Linear's own priority field**. Never use a label for it.
 | **Could**  | Low                                | Nice to have.                                                  | Its project, **Backlog**, closed after 60 days untouched  |
 | **Won't**  | not filed, or Canceled with reason | Not worth doing. Never kept "just in case".                    | Closed now, with a one-line reason                        |
 
-**Most items are Should.** Must has to stay rare enough to mean something: if more than about one item in five you file is a Must, your bar is too low. When in doubt between two buckets, pick the lower one.
+**Most filed items are Should. When in doubt, Could.** Must has to stay rare enough to mean something: if more than about one item in five you file is a Must, your bar is too low. When in doubt between two buckets, pick the lower one.
 
 **Urgent** is only for something broken right now: `main` red, an open security hole, data loss, or broken UX that blocks a user with no workaround. Urgent work starts today, not this week.
 
@@ -63,9 +63,18 @@ Missing any of these means **don't file it yet**: ask the one person who knows, 
 6. **Done when:** one to three checkable lines saying what is true when it is finished.
 7. **Duplicate check:** search open DOR issues for the key words first. If a near match exists, **comment on it** with your new detail instead of filing. Say in the description what you searched for.
 
-**One parent, not ten children.** Small follow-ups from one review or one PR go in **one** issue with a checklist, not one issue each. Once an open issue from a PR exists, the next finding from that PR is a checklist line on it, not a new issue. Only a Must gets its own issue; if the coordinator lowers it, it moves onto the PR's issue as a checklist line and is closed as Duplicate. This is the biggest lever on the backlog: from Sep 21 to Dec 13 2026, review findings were a third of all new issues, and one PR spawned up to 21 issues in a day ([research/20261214_linear-intake-vs-throughput.md](../research/20261214_linear-intake-vs-throughput.md)).
-
 **A step ticket links its spec; it does not copy it.** A ticket for one step of a spec holds: the title, a link to the spec section, "needs first", "done when", size and owner. Everything else is read from the spec, so the spec stays the one place it is written. Don't paste spec paragraphs or audit notes into a ticket or a comment; link the spec section or the one note that holds them.
+
+## Review findings: fix, note, or file a Must
+
+This is the biggest lever on the backlog. From Sep 21 to Dec 13 2026, review findings were a third of all new issues, had the worst close rate, and one PR spawned up to 21 issues in a day ([intake research](../research/20261214_linear-intake-vs-throughput.md), [root cause](../research/20261214_issue-overproduction-root-cause.md)). Most reviews here run before a PR exists, so there is no PR issue to hang a checklist on. Every finding from any review (pre-PR, on the PR, or after merge) ends in exactly one of these:
+
+1. **Fix it in this PR.** Any finding about code this PR adds or touches, Must or Should, is fixed on the branch, even if the PR grows. The limit is one topic per PR, not a size.
+2. **Note it.** A real finding you won't fix here, below a Must, is one line under a `## Left out` heading in the PR body. After merge, it is one line under that PR in the daily-sweep issue instead. It is searchable and nobody tracks it. If it matters, it comes back. A security finding never goes in public text: Security keeps its notes in its own private review file.
+3. **File it, only if it is a Must the PR can't fix** (a different area, or it needs a design call). It gets its own issue in the **same project** as the work, suggested as Must, owned by the same lead, and fixed in the next PR, before the lead reports the work done. If the coordinator lowers it, it becomes a `Left out` line and the issue is closed as Canceled with "noted in PR #N".
+4. **Drop it.** A finding that is wrong gets a one-line rebuttal in the review, and nothing else.
+
+A Should or Could from a review is never filed. "Reviewed, nothing to do" is a complete review. Planned next steps of a spec or a programme are not review findings; file them as usual.
 
 ## After triage
 
@@ -92,6 +101,7 @@ Each weekly cycle, the coordinator reviews **one** project's Backlog. It closes 
 
 ## Where this is enforced
 
-- **`flow create`** (the `/flow` plugin) refuses an item missing a field and names what is missing, runs the duplicate search, and sets the project.- **`/flow:triage` and the daily `flow-triage` schedule** apply the buckets to anything still in Triage.
+- **`flow create`** (the `/flow` plugin) refuses an item missing a field and names what is missing, runs the duplicate search, and sets the project.
+- **`/flow:triage` and the daily `flow-triage` schedule** apply the buckets to anything still in Triage.
 - **`/flow:groom`** closes stale Could items and flags project-less ones.
 - **Agents** that file issues read this file through the shared filing rules in their own instructions.

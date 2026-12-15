@@ -216,7 +216,7 @@ In workflow conditions, "a release PR" is a `pull_request` whose `github.base_re
 
 **Opening.** Open every PR with `scripts/open-pr.sh` (fixtures: `scripts/test-open-pr.sh`), never a bare `gh pr create`; `.claude/hooks/pr-create-guard.mjs` refuses the others. It runs the open-PR cap, sets `review:light`/`review:deep`, `skip-changelog` and `needs-design` from the diff, adds the public provenance line (AGENTS.md, "Signing outward writes") and applies every label at creation.
 
-Only the required checks and the door bind. The Claude review's findings do not, except its Security lens through `pr-gates`, so a PR can merge with non-Security findings open. Fix forward.
+Only the required checks and the door bind. The Claude review's findings do not, except its Security lens through `pr-gates`, so a PR can merge with non-Security findings open. Fix them in the PR or note them as `Left out` lines in its body; file only a Must ([prioritization.md](prioritization.md#review-findings-fix-note-or-file-a-must)).
 
 ## Admin merges and credentials
 
