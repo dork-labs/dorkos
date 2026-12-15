@@ -171,9 +171,8 @@ describe('to-do routes', () => {
     expect(power(ok.body.id)!.authority).toBe('person');
 
     const list = await request(fixtureServer).get('/api/todos');
-    expect(list.status).toBe(200);
     expect(list.body.todos.map((t: { id: string }) => t.id)).toEqual([ok.body.id]);
-    expect(list.body).toMatchObject({ doneCount: 0, badge: 0 });
+    expect(list.body).toMatchObject({ doneCount: 0, badge: 0, answersAgentTodos: true });
   });
 
   it('gives a program on an install with no owner the stranger bound, shown on the to-do, and lets it change nothing', async () => {
@@ -192,6 +191,8 @@ describe('to-do routes', () => {
       .send({ state: 'kept' });
     expect(changed.status).toBe(403);
     expect(changed.body.code).toBe('forbidden');
+    // So the app's list does not offer it: no check, no Run again (DOR-5700 follow-up).
+    expect((await request(fixtureServer).get('/api/todos')).body.answersAgentTodos).toBe(false);
   });
 
   it('reads one to-do for its card, with the chat its turn ran in, and 404s an unknown id', async () => {

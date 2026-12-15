@@ -60,13 +60,12 @@ export interface TodoRunEndedAskDeps {
  *
  * @param todo - The stored to-do.
  * @param turn - The run that ended, by its chat.
- * @param deps - Whether an id is an agent on this team, and whether a chat's message holds.
- * @internal Exported for testing.
+ * @param deps - Whether an id is an agent on this team, its home, and whether a chat's message holds.
  */
 export function runEndedAsked(
   todo: Pick<TodoRow, 'assignedByKind' | 'assignedBy' | 'agentId' | 'authorityMarks'>,
   turn: Pick<TodoTurnRow, 'sessionId'>,
-  deps: Pick<TodoRunEndedAskDeps, 'isAgent' | 'chatHolds'>
+  deps: Pick<TodoRunEndedAskDeps, 'isAgent' | 'chatHolds' | 'agentPath'>
 ): RunEndedAsked {
   if (
     todo.assignedByKind === 'agent' &&
@@ -74,6 +73,9 @@ export function runEndedAsked(
     deps.isAgent(todo.assignedBy) &&
     !rowCarriesOutsideWords(todo) &&
     turn.sessionId !== null &&
+    // The message is sent from the run's agent's home; with none known, nothing can send it.
+    todo.agentId !== null &&
+    deps.agentPath(todo.agentId) !== undefined &&
     !deps.chatHolds(turn.sessionId)
   ) {
     return { kind: 'agent', agentId: todo.assignedBy };

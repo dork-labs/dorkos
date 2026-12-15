@@ -426,4 +426,28 @@ describe('TodoList', () => {
     await user.click(buttons[0]!);
     await waitFor(() => expect(transport.runTodoAgain).toHaveBeenCalledWith('todo-open'));
   });
+
+  it('offers neither the check nor Run again on an agent’s to-do the server would refuse, and says why', async () => {
+    const open = createMockTodo({
+      id: 'todo-open',
+      what: 'Draft the made-up memo',
+      assignee: { kind: 'agent', agentId: 'agent-pip' },
+      awaitingRunAnswer: true,
+    });
+    const own = createMockTodo({ id: 'todo-own', what: 'Call the made-up bank' });
+    const transport = createMockTransport();
+    vi.mocked(transport.listTodos).mockResolvedValue({
+      todos: [open, own],
+      doneCount: 0,
+      badge: 0,
+      answersAgentTodos: false,
+    });
+    renderList([], { transport });
+
+    await screen.findByText('Only the owner can run it again here');
+    expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Draft the made-up memo' })).toBeDisabled();
+    // The person's own to-do still finishes: the server allows that with no owner (#3460).
+    expect(screen.getByRole('checkbox', { name: 'Call the made-up bank' })).toBeEnabled();
+  });
 });

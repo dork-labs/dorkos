@@ -81,12 +81,13 @@ export function TodoPromiseRow({
       data-overdue={todoPromise.overdue || undefined}
       data-run={open && run ? run.state : undefined}
       className={cn(
-        'group/row flex flex-col gap-2 rounded-md px-2 py-2 sm:flex-row sm:items-center sm:gap-3',
+        'group/row flex items-start gap-1 rounded-md px-2 py-2',
         dragging && 'bg-background shadow-elevated relative z-10'
       )}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-1">
-        {handle}
+      {handle}
+      {/* The buttons share the title's column, so on a phone they wrap under it, not under the grip. */}
+      <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
         <div className="min-w-0 flex-1">
           <p
             className={cn(
@@ -134,52 +135,52 @@ export function TodoPromiseRow({
             </div>
           )}
         </div>
+        {onConfirm && (
+          <div className="flex shrink-0 items-center gap-1">
+            <span className="text-muted-foreground mr-1 text-xs">Done?</span>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={busy}
+              onClick={() => onConfirm('yes')}
+              aria-label={`Yes, kept: ${todoPromise.what}`}
+            >
+              Yes
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => onConfirm('not-yet')}
+              aria-label={`Not yet: ${todoPromise.what}`}
+            >
+              Not yet
+            </Button>
+          </div>
+        )}
+        {open && onClose && (
+          <div className="flex shrink-0 gap-1">
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={busy}
+              onClick={() => onClose('kept')}
+              aria-label={`Mark kept: ${todoPromise.what}`}
+            >
+              Mark kept
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => onClose('dropped')}
+              aria-label={`Drop: ${todoPromise.what}`}
+            >
+              Drop
+            </Button>
+          </div>
+        )}
       </div>
-      {onConfirm && (
-        <div className="flex shrink-0 items-center gap-1">
-          <span className="text-muted-foreground mr-1 text-xs">Done?</span>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={busy}
-            onClick={() => onConfirm('yes')}
-            aria-label={`Yes, kept: ${todoPromise.what}`}
-          >
-            Yes
-          </Button>
-          <Button
-            size="xs"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => onConfirm('not-yet')}
-            aria-label={`Not yet: ${todoPromise.what}`}
-          >
-            Not yet
-          </Button>
-        </div>
-      )}
-      {open && onClose && (
-        <div className="flex shrink-0 gap-1">
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={busy}
-            onClick={() => onClose('kept')}
-            aria-label={`Mark kept: ${todoPromise.what}`}
-          >
-            Mark kept
-          </Button>
-          <Button
-            size="xs"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => onClose('dropped')}
-            aria-label={`Drop: ${todoPromise.what}`}
-          >
-            Drop
-          </Button>
-        </div>
-      )}
     </li>
   );
 }

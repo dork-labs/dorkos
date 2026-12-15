@@ -464,7 +464,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   );
 
   // What a run's ending tells the person, and a computer's notices, rendered here.
-  wireRunLifecycle(db);
+  wireRunLifecycle(db, todoPromises.runEndAsksPerson);
   // What happens next when a session's account runs out: its plan and state,
   // the advisor's claims, and the recorder behind `accounts.markContinued`
   // (spec claude-account-fleet D9 and §X). After the usage store, which it

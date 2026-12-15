@@ -362,6 +362,21 @@ export class TodoTurnLedger {
   }
 
   /**
+   * One started row while its run's end is not handled yet, or undefined.
+   *
+   * @param turnId - The started row.
+   */
+  unhandledStarted(turnId: string): TodoTurnRow | undefined {
+    return this.deps.db
+      .select()
+      .from(todoTurns)
+      .where(
+        and(eq(todoTurns.id, turnId), eq(todoTurns.status, 'started'), isNull(todoTurns.reason))
+      )
+      .get();
+  }
+
+  /**
    * What a list needs about each of these to-dos: its waiting row, whether a run of it is live,
    * and whether one ever started.
    *

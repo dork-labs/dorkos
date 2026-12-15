@@ -255,7 +255,9 @@ export const todoViewDomain: CapabilityDomain = {
         const todos = awaiting
           ? page.items.map((todo) => ({ ...todo, awaitingRunAnswer: awaiting.has(todo.id) }))
           : page.items;
-        return { ...list, todos, nextCursor: page.nextCursor };
+        // The same proof the writes ask for, so the app never offers what they would refuse.
+        const answersAgentTodos = context.request?.ownerProven === true;
+        return { ...list, todos, answersAgentTodos, nextCursor: page.nextCursor };
       },
     }),
     defineCapability({

@@ -21266,6 +21266,10 @@
           },
           "badge": {
             "type": "integer"
+          },
+          "answersAgentTodos": {
+            "type": "boolean",
+            "description": "Whether this caller may finish or run again an agent's to-do."
           }
         },
         "required": [

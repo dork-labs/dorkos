@@ -22,7 +22,11 @@ import { getNotificationService, notify } from '../notifications/notification-se
 import { getChatMessageService } from '../conversations/chat-messages/chat-message-current.js';
 import { createTodoRecipientNotice } from './notice/todo-recipient-notice.js';
 import { TodoConfirm } from './notice/todo-confirm.js';
-import { createTodoRunEndedAsk, type TodoRunEndedAskDeps } from './notice/todo-run-ended-ask.js';
+import {
+  createTodoRunEndedAsk,
+  runEndedAsked,
+  type TodoRunEndedAskDeps,
+} from './notice/todo-run-ended-ask.js';
 import { TodoRunEnded } from './turns/todo-run-ended.js';
 import { readOperatorTimeZone } from '../core/config/operator-time-zone.js';
 
@@ -81,6 +85,11 @@ export interface TodoWiring {
   todoCapabilityDeps: NonNullable<CapabilityDeps['todoDeps']>;
   /** The `todos` capability domain's deps. */
   capabilityDeps: NonNullable<CapabilityDeps['todoPromiseDeps']>;
+  /**
+   * Whether the run a start key names is a to-do run whose end will ask the person, so its generic
+   * "finished" stays quiet and the person gets one Inbox item for it.
+   */
+  runEndAsksPerson: (startKey: string | null) => boolean;
   /**
    * Ask for a to-do turn pass now: queue settings or the install stop changed, so a waiting or
    * held to-do may start.
@@ -165,26 +174,28 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
     },
   });
   // When a to-do's run ends with it still open, whoever gave it is asked once (DOR-5703).
+  const askDeps: TodoRunEndedAskDeps = {
+    isAgent: agentExists,
+    agentName: (id) => deps.meshCore()?.get(id)?.name,
+    agentPath: (id) => deps.meshCore()?.getProjectPath(id),
+    chatHolds: deps.chatHolds,
+    notifyPerson: async (payload) => {
+      await notify('todo.changed', payload);
+    },
+    sendToAgent: async (from, toAgentId, text) => {
+      const chat = getChatMessageService();
+      if (!chat) throw new Error('chat messages are not running');
+      await chat.send(from, { to: toAgentId, message: text, summary: 'A to-do’s run ended' });
+    },
+  };
   const runEnded = new TodoRunEnded({
     db: deps.db,
     store: todoStore,
     turnLive: deps.turnLive,
     request: requestTurn,
     audit: (row, actor, action, change) => todos.audit(row, actor, action, 'modify', change),
-    ask: createTodoRunEndedAsk({
-      isAgent: agentExists,
-      agentName: (id) => deps.meshCore()?.get(id)?.name,
-      agentPath: (id) => deps.meshCore()?.getProjectPath(id),
-      chatHolds: deps.chatHolds,
-      notifyPerson: async (payload) => {
-        await notify('todo.changed', payload);
-      },
-      sendToAgent: async (from, toAgentId, text) => {
-        const chat = getChatMessageService();
-        if (!chat) throw new Error('chat messages are not running');
-        await chat.send(from, { to: toAgentId, message: text, summary: 'A to-do’s run ended' });
-      },
-    }),
+    ask: createTodoRunEndedAsk(askDeps),
+    asksPerson: (todo, turn) => runEndedAsked(todo, turn, askDeps).kind === 'person',
   });
   const runner = wireTodoTurnPasses(() => {
     void todoTurns.pump();
@@ -246,6 +257,7 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
       tellRecipient,
       carriesOutsideWords,
     },
+    runEndAsksPerson: (startKey) => runEnded.endAsksPerson(startKey),
     pump: runner.pump,
     stop: () => {
       runner.stop();

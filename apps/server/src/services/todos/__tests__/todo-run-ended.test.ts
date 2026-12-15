@@ -5,12 +5,20 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { wakeStartKey } from '@dorkos/shared/turn-port';
 import { todoTurns, type Db } from '@dorkos/db';
 import { AuditLog } from '../../record/audit/audit-log.js';
+import type { EffectStore, NewEffect } from '../../runs/effects/effect-store.js';
+import { TurnNotices } from '../../runs/effects/turn-notices.js';
+import type { TurnRun } from '../../runs/run-store.js';
 import { AccountIds } from '../../record/audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../record/audit/audit-trail.js';
 import type { TodoChangePayloads } from '../notice/todo-change-notifications.js';
-import { createTodoRunEndedAsk } from '../notice/todo-run-ended-ask.js';
+import {
+  createTodoRunEndedAsk,
+  runEndedAsked,
+  type TodoRunEndedAskDeps,
+} from '../notice/todo-run-ended-ask.js';
 import type { TodoActor } from '../todo-authority.js';
 import { TodoPromiseError } from '../todo-promise-types.js';
 import { TodoService } from '../todo-service.js';
@@ -61,6 +69,18 @@ describe('a to-do whose run ended with it still open', () => {
 
   /** The run-end asks over the test database: a fresh one after a "restart". */
   function asks(): TodoRunEnded {
+    const askDeps: TodoRunEndedAskDeps = {
+      isAgent: (id) => team.has(id),
+      agentName: (id) => (id === 'agent-a' ? 'Ada' : undefined),
+      agentPath: (id) => `/agents/${id}`,
+      chatHolds: (sessionId) => holding.has(sessionId),
+      notifyPerson: (payload) => void people.push(payload),
+      sendToAgent: async (from, to, text) => {
+        if (sendFails) throw new Error('chat messages are not running');
+        agentAsks.push({ from, to, text });
+      },
+      now: () => START,
+    };
     return new TodoRunEnded({
       db,
       store: new TodoStore(db),
@@ -68,18 +88,8 @@ describe('a to-do whose run ended with it still open', () => {
       now: () => START,
       request: (row, chargedTo) => void pending.push(turns.request(row, chargedTo)),
       audit: (row, actor, action, change) => todos.audit(row, actor, action, 'modify', change),
-      ask: createTodoRunEndedAsk({
-        isAgent: (id) => team.has(id),
-        agentName: (id) => (id === 'agent-a' ? 'Ada' : undefined),
-        agentPath: (id) => `/agents/${id}`,
-        chatHolds: (sessionId) => holding.has(sessionId),
-        notifyPerson: (payload) => void people.push(payload),
-        sendToAgent: async (from, to, text) => {
-          if (sendFails) throw new Error('chat messages are not running');
-          agentAsks.push({ from, to, text });
-        },
-        now: () => START,
-      }),
+      ask: createTodoRunEndedAsk(askDeps),
+      asksPerson: (todo, turn) => runEndedAsked(todo, turn, askDeps).kind === 'person',
     });
   }
 
@@ -302,6 +312,47 @@ describe('a to-do whose run ended with it still open', () => {
     runEnded.runAgain(PERSON, made.id);
     await settled();
     expect(runEnded.awaitingAnswer([made.id])).toEqual(new Set());
+  });
+
+  describe('the person’s Inbox for one ended run', () => {
+    /**
+     * End the to-do's run the way the run record does, then sweep; the Inbox items it left. The run
+     * is keyed the way its wake keys it, unless `keyed` is false (another turn in the same chat).
+     */
+    async function endAndCount(keyed = true): Promise<number> {
+      const finished: NewEffect[] = [];
+      const notices = new TurnNotices(
+        { insert: (effect: NewEffect) => void finished.push(effect) } as unknown as EffectStore,
+        () => START.getTime(),
+        (_chatId, run) => runEnded.endAsksPerson(run.startKey)
+      );
+      const startKey = keyed ? wakeStartKey('todo', startedRows()[0]!.id) : null;
+      const run = { id: 'run-1', sessionId: 'chat-1', ending: 'completed', startKey } as TurnRun;
+      notices.noteActed(run.id);
+      notices.atTurnEnd(run, { ending: 'completed' });
+      await endRuns();
+      return finished.length + people.length;
+    }
+
+    it('holds one item, the ask, when the run ends with the person’s to-do still open', async () => {
+      todos.create(PERSON, { what: 'Plan the made-up party', assignee: toA });
+      await settled();
+      expect(await endAndCount()).toBe(1);
+      expect(people).toEqual([expect.objectContaining({ change: 'run-ended' })]);
+    });
+
+    it('keeps "finished" for another turn in the same chat, which is not the to-do’s run', async () => {
+      todos.create(PERSON, { what: 'Count the made-up cups', assignee: toA });
+      await settled();
+      expect(await endAndCount(false)).toBe(2);
+    });
+
+    it('keeps "finished" when the ask goes to the agent that gave it', async () => {
+      todos.create(agent('agent-b'), { what: 'Check the made-up ledger', assignee: toA });
+      await settled();
+      expect(await endAndCount()).toBe(1);
+      expect(agentAsks).toHaveLength(1);
+    });
   });
 
   describe('the races the once-per-run claim rests on', () => {
