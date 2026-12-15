@@ -93,7 +93,6 @@ Skills load their description into every session (the retrieval index) and their
 | `marketplace-dev`                | Marketplace package development                                                                                      |
 | `multiwindow`                    | Drive a running DorkOS through several browser windows; wraps `pnpm --filter @dorkos/e2e multi-window`               |
 | `opensrc`                        | Fetching dependency source for implementation context                                                                |
-| `orchestrating-parallel-work`    | Agent-tool fan-out, batching, background agents                                                                      |
 | `organizing-fsd-architecture`    | FSD layer placement (defers to rules/fsd-layers.md for the import matrix)                                            |
 | `pruning-tests`                  | Weekly from @dorkos-qa: delete tests that fail the keep-rubric in one package, then tighten its test budget          |
 | `reading-session-transcripts`    | DorkOS session URL → JSONL resolution (claude-code runtime)                                                          |
@@ -224,7 +223,7 @@ Naming: entry-point skills `area-verb` (`adr-create`, `ci-status`; ADR-261213-00
 
 **Harness maintenance**: `/system-ask` (how do I…), `/system-learn` (experiment, then codify), `/system-update` (add/change a process), `/system-review` (audit for bloat, staleness, consistency and current-model fit), `/system-release` (release + harness-maintenance phase).
 
-**Parallel execution**: fan out independent work as multiple Agent calls in one message; `run_in_background: true` for long tasks (completion notifies automatically). Patterns, decision framework and the landing playbook: the `orchestrating-parallel-work` skill.
+**Parallel execution**: fan out independent work as multiple Agent calls in one message; `run_in_background: true` for long tasks (completion notifies automatically). Batch rules: `contributing/flow-engine.md`, "Running tasks in parallel". Landing many branches: the `creating-pull-requests` skill, `references/landing-many-branches.md`.
 
 ## Maintaining the Harness
 

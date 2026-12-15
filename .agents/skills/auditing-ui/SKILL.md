@@ -325,15 +325,14 @@ existing one. When the operator states a new durable directive, record it the sa
 Executing a batch is parallel-batch work like any other, and that playbook is deliberately not
 duplicated here:
 
-- **`orchestrating-parallel-work`** → its **"Landing Parallel Batches"** section, which owns
-  sequencing by collision class, the per-batch chain, the landing rules (format last before every
-  push; verify auto-merge is on **or** the PR is queued; rebase to both intents; test-merge in-flight
-  branches), rolling dispatch, and close-out discipline.
+- **`creating-pull-requests`** → its `references/landing-many-branches.md`, which owns wave order
+  by collision class, rebasing to both intents, trying in-flight branches together and close-out.
+  The skill itself owns the per-PR chain: the private security pass, opening with
+  `scripts/open-pr.sh`, and the queue.
+- **`contributing/flow-engine.md`** → "Running tasks in parallel", for batch rules and rolling
+  dispatch.
 - **`REVIEW.md`** → its **"Failure modes worth hunting by name"** section, the library a review
   brief points a reviewer at. `assets/review-brief.md` is that brief.
-
-> Both sections are on `main`. If `grep 'Landing Parallel Batches'` finds nothing in that skill,
-> your checkout predates them and you substitute your own landing method.
 
 ## 8. Design review of one change
 
@@ -363,8 +362,7 @@ with no tracker emission. `/ui-audit-measure` is its entry point.
   prose above is what is normative; the scripts are color. See that directory's README.
 
 > **Harness note.** This skill is shared (`.agents/skills/`), and its procedure is written in
-> capability language so any harness can follow it. Two references are unavoidably specific to
-> this repo's Claude Code setup: the `orchestrating-parallel-work` skill (Claude-only by
-> manifest) and the `/flow` plugin's adapter. The `/ui-audit-*` entry points are shared skills too. A harness without them still
-> runs §§1-6 and §8 unchanged; for §7 it substitutes its own landing method, and for §5 its own tracker
+> capability language so any harness can follow it. One reference is specific to this repo's
+> setup: the `/flow` plugin's adapter. The `/ui-audit-*` entry points are shared skills too. A
+> harness without the plugin still runs every section unchanged; for §5 it uses its own tracker
 > path or the markdown ledger.

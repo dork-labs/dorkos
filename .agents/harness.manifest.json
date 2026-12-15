@@ -28,11 +28,6 @@
       "reason": "Needs a portability pass before moving into the shared canonical layer."
     },
     {
-      "name": "orchestrating-parallel-work",
-      "path": ".claude/skills/orchestrating-parallel-work",
-      "reason": "Framed around the Claude Code Agent tool, subagent roster, and SendMessage follow-ups."
-    },
-    {
       "name": "reading-session-transcripts",
       "path": ".claude/skills/reading-session-transcripts",
       "reason": "Planned as the first renamed Codex wrapper: reading-claude-code-transcripts."
