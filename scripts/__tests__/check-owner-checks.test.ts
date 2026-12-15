@@ -266,15 +266,78 @@ describe('the baseline only falls', () => {
     expect(
       moved({ 'routes/settings.ts': { readOwnerAccount: [entry('b', 2), entry('e', 1)] } })
     ).toEqual(['routes/settings.ts readOwnerAccount allowed e 1']);
-    expect(moved({ 'routes/settings.ts': same }, {})).toEqual([
-      'routes/settings.ts readOwnerAccount allowed b 2',
-      'routes/settings.ts readOwnerAccount allowed c 1',
-    ]);
+    // Without git's rename it is still a move: each class and name's total across files holds.
+    expect(moved({ 'routes/settings.ts': same }, {})).toEqual([]);
     // The old file still has its entries: the new one is an addition, not a move.
     expect(moved({ 'routes/config.ts': same, 'routes/settings.ts': same })).toEqual([
       'routes/settings.ts readOwnerAccount allowed b 2',
       'routes/settings.ts readOwnerAccount allowed c 1',
     ]);
+  });
+
+  it('raisedAgainst: an allowed entry may move between files when its class and name total holds (DOR-4978)', () => {
+    // Purpose: fails if the cross-file move rule (Security, DOR-4978) lets a hand edit add an owner
+    // test, change its class or name on the way, or move a `counted` entry across files.
+    const base: Baseline = {
+      $comment: '',
+      counted: { 'services/plain.ts': { readOwnerAccount: [entry('a', 1, 'G7')] } },
+      allowed: {
+        'routes/onboarding.ts': {
+          readOwnerAccount: [entry('e', 1)],
+          refuseUnlessAccountOwner: [entry('b', 1)],
+        },
+      },
+    };
+    const raised = (current: Pick<Baseline, 'counted' | 'allowed'>) =>
+      raisedAgainst(current, base).map((f) => `${f.file} ${f.name} ${f.entry} ${f.count}`);
+    const onboarding = { readOwnerAccount: [entry('e', 1)] };
+    // (a) The bar's move: onboarding -1, the bar's file +1, class b, same name.
+    expect(
+      raised({
+        counted: base.counted,
+        allowed: {
+          'routes/onboarding.ts': onboarding,
+          'lib/http/account-owner-bar.ts': { refuseUnlessAccountOwner: [entry('b', 1)] },
+        },
+      })
+    ).toEqual([]);
+    // (b) A new class-b entry with no matching drop.
+    expect(
+      raised({
+        counted: base.counted,
+        allowed: {
+          ...base.allowed,
+          'lib/http/account-owner-bar.ts': { refuseUnlessAccountOwner: [entry('b', 1)] },
+        },
+      })
+    ).toEqual(['lib/http/account-owner-bar.ts refuseUnlessAccountOwner allowed b 1']);
+    // (c) A move that also changes class, b to e.
+    expect(
+      raised({
+        counted: base.counted,
+        allowed: {
+          'routes/onboarding.ts': onboarding,
+          'lib/http/account-owner-bar.ts': { refuseUnlessAccountOwner: [entry('e', 1)] },
+        },
+      })
+    ).toEqual(['lib/http/account-owner-bar.ts refuseUnlessAccountOwner allowed e 1']);
+    // (d) One name dropped, another added.
+    expect(
+      raised({
+        counted: base.counted,
+        allowed: {
+          'routes/onboarding.ts': onboarding,
+          'lib/http/account-owner-bar.ts': { isInstallOwner: [entry('b', 1)] },
+        },
+      })
+    ).toEqual(['lib/http/account-owner-bar.ts isInstallOwner allowed b 1']);
+    // (e) A `counted` entry moved across files is still raised.
+    expect(
+      raised({
+        counted: { 'services/other.ts': { readOwnerAccount: [entry('a', 1, 'G7')] } },
+        allowed: base.allowed,
+      })
+    ).toEqual(['services/other.ts readOwnerAccount counted a 1']);
   });
 
   it('renamesSince: reads the server files git records as renamed since the base', () => {

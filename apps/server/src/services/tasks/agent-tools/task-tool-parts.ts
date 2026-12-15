@@ -182,11 +182,15 @@ export function createListSchedulesHandler(deps: AgentToolDeps) {
 }
 
 /** The refusal for another agent's run history, read from a chat below Full (DOR-4600). */
-export const NOT_YOUR_SCHEDULE_RUNS_MESSAGE =
+const NOT_YOUR_SCHEDULE_RUNS_MESSAGE =
   "That scheduled task belongs to another agent, so its runs aren't yours to read. Only that " +
   'agent, a person, or a chat at Full autonomy can read them.';
 
-/** The refusal for an agent's run history when DorkOS can't tell which agent is asking. */
+/**
+ * The refusal for an agent's run history when DorkOS can't tell which agent is asking.
+ *
+ * @internal Exported for testing.
+ */
 export const UNIDENTIFIED_RUNS_MESSAGE =
   "DorkOS can't tell which agent is asking, so it can't show an agent's scheduled task runs.";
 
@@ -195,7 +199,11 @@ function callerIdOf(deps: AgentToolDeps, agentPath: string | undefined): string 
   return agentPath ? agentIdOfHome(deps.meshCore ?? undefined, agentPath) : undefined;
 }
 
-/** What run history says in place of the summaries it left out. */
+/**
+ * What run history says in place of the summaries it left out.
+ *
+ * @internal Exported for testing.
+ */
 export const RUN_SUMMARIES_LEFT_OUT =
   'Each run’s summary is left out: it is that run’s own words and can quote what it read. ' +
   '`refusedTools` still says what each run was refused.';

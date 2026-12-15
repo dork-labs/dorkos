@@ -29,7 +29,7 @@ export interface LaunchModel {
  * @param settings - Explicit DorkOS settings, ahead of the effective config default.
  * @param signal - Cancel waiting when the person stops the turn.
  */
-export async function resolveLaunchModel(
+async function resolveLaunchModel(
   client: CodexJsonRpcClient,
   cwd: string,
   settings: SessionSettings,

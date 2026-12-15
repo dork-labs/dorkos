@@ -31,11 +31,11 @@ import { localSpaceId } from '../../../../lib/identity/space-id.js';
 import { currentServerRole } from '../../../../lib/server-role.js';
 
 /** The variable naming the chat's agent by its Mesh ULID. */
-export const AGENT_ID_ENV_VAR = 'DORKOS_AGENT_ID';
+const AGENT_ID_ENV_VAR = 'DORKOS_AGENT_ID';
 /** The variable naming the local space by its id. */
-export const SPACE_ID_ENV_VAR = 'DORKOS_SPACE_ID';
+const SPACE_ID_ENV_VAR = 'DORKOS_SPACE_ID';
 /** The variable naming the server that started the turn, as a loopback origin. */
-export const SERVER_URL_ENV_VAR = 'DORKOS_API_URL';
+const SERVER_URL_ENV_VAR = 'DORKOS_API_URL';
 /** Every reference variable, for allow-lists and for the relaunch fingerprint. */
 export const TURN_REFERENCE_ENV_NAMES = [
   AGENT_ID_ENV_VAR,
@@ -56,6 +56,7 @@ function isLoopbackDialHost(host: string): boolean {
  * @param role - The server's role.
  * @param bindHost - The host the server binds (`DORKOS_HOST`).
  * @param port - The port it listens on (`DORKOS_PORT`).
+ * @internal Exported for testing.
  */
 export function loopbackServerOrigin(
   role: string,

@@ -177,7 +177,7 @@ export interface NotAMember {
 }
 
 /** Who a resolved caller acts as in the rooms: the handle the rooms map to an author. */
-export type ActsAs =
+type ActsAs =
   | { readonly agent: { readonly agentPath: string; readonly displayName: string } }
   | { readonly owner: string }
   | { readonly operator: true }

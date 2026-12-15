@@ -10,6 +10,7 @@
  * in a newline. Empty when the source has no block.
  *
  * @param source - The gate's source text.
+ * @internal Exported for testing.
  */
 export function readGateHelp(source: string): string;
 

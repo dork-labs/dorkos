@@ -16,6 +16,11 @@ export function openPosixGuardian(options: {
   /** Optional test-fixture output FD. Caller owns an open, empty0600 regular file. */
   terminalCleanupReceiptFd?: number;
 }): Promise<OwnedGuardian>;
+/**
+ * Keep an already acquired guardian handle through cancellation and reap.
+ *
+ * @internal Exported for testing.
+ */
 export function bindPosixGuardian(
   child: Pick<EventEmitter, 'once'> & { stdin: Writable; stdout: Readable },
   connection: Connection,

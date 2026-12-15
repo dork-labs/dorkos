@@ -90,3 +90,25 @@ export const ACTIVITY_FANOUT_THROTTLE_MS = 2_000;
  * that ran.
  */
 export const TURN_NOT_STARTED_CODE = 'turn_not_started';
+
+/**
+ * How long an in-session capability approval may HOLD before it degrades to
+ * the `approval_required` poll payload.
+ *
+ * Ten minutes: a UX and turn-budget choice, not an SDK ceiling. The server's
+ * `capability-approval-hold.ts` module TSDoc records what was once believed to
+ * bound this (60s) and why that was wrong. It lives here, with no dependencies,
+ * because the computer side sizes each runtime's DorkOS tool timeout from it
+ * (spec `computer-side-starts-alone` §5.1, C11) and the space side holds to it.
+ */
+export const CAPABILITY_APPROVAL_HOLD_CAP_MS = 10 * 60_000;
+
+/**
+ * How long one `connectors.request_connection` call holds open waiting for the
+ * person's answer before it returns the still-open request. Every runtime's
+ * ceiling for one DorkOS tool call is derived from this and
+ * {@link CAPABILITY_APPROVAL_HOLD_CAP_MS}, so a held call never times out on the
+ * agent's side before the person could answer. Past the hold nothing is lost:
+ * the answer reaches the agent's chat as a follow-up when the person gives it.
+ */
+export const CONNECTOR_REQUEST_LIVE_HOLD_MS = 10 * 60_000;

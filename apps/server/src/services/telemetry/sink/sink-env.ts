@@ -15,9 +15,6 @@ import { z } from 'zod';
 /** The values `DORKOS_TELEMETRY_SINK` accepts. */
 export const TELEMETRY_SINK_VALUES = ['dorkos', 'posthog', 'none'] as const;
 
-/** One of {@link TELEMETRY_SINK_VALUES}. */
-export type TelemetrySinkValue = (typeof TELEMETRY_SINK_VALUES)[number];
-
 /** The variables, as `serverEnvSchema` declares them. */
 export const telemetrySinkEnvShape = {
   // Where consented telemetry goes. `dorkos` (the default) sends it to

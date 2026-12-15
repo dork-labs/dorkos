@@ -47,6 +47,8 @@ const LOCAL_SLOS = new Set(['local-commit', 'local-push']);
  * default branch, for an entry whose own `prs:` is empty. An entry lands in the
  * PR that ships its change, so this is its anchor. Looked up once and kept;
  * `pr: null` records that the file's first commit came through no merged PR.
+ *
+ * @internal Exported for testing.
  */
 export const LedgerPrSchema = z
   .object({
@@ -62,7 +64,7 @@ export const LedgerPrSchema = z
   })
   .strict();
 /** One resolved landing PR. */
-export type LedgerPr = z.infer<typeof LedgerPrSchema>;
+type LedgerPr = z.infer<typeof LedgerPrSchema>;
 
 /**
  * Every SLO over the 7 days ending `to`, against the current floors.
@@ -150,6 +152,7 @@ export function writeLatest(
  * @param repo - `owner/name`.
  * @param ledger - The ledger entries.
  * @param known - Merge times already in hand (the landing-PR cache); not re-fetched.
+ * @internal Exported for testing.
  */
 export function fetchMergeTimes(
   gh: Gh,
@@ -172,9 +175,13 @@ export function fetchMergeTimes(
 }
 
 /** Fresh landing-PR lookups one run may make (two requests each); the rest wait for the next run. */
-export const LANDING_LOOKUPS_PER_RUN = 50;
+const LANDING_LOOKUPS_PER_RUN = 50;
 
-/** Where an entry's landing PR is cached in the data directory. */
+/**
+ * Where an entry's landing PR is cached in the data directory.
+ *
+ * @internal Exported for testing.
+ */
 export const ledgerPrPath = (id: string): string => `ledger-prs/${id}.json`;
 
 /** The cached landing PR of an entry; `null` when absent or unreadable. */
@@ -201,6 +208,7 @@ function needsLookup(dataDir: string, e: LedgerEntry): boolean {
  *
  * @param dataDir - A working tree of the data branch.
  * @param ledger - The authored ledger entries.
+ * @internal Exported for testing.
  */
 export function pendingLandingLookups(dataDir: string, ledger: readonly LedgerEntry[]): number {
   return Math.min(ledger.filter((e) => needsLookup(dataDir, e)).length, LANDING_LOOKUPS_PER_RUN);
@@ -226,6 +234,7 @@ export function pendingLandingLookups(dataDir: string, ledger: readonly LedgerEn
  * @param ledger - The authored ledger entries.
  * @param opts - The clock, the default branch, and the per-run lookup cap.
  * @returns Entry id -> its landing PR, only for entries that resolved to one.
+ * @internal Exported for testing.
  */
 export function resolveLandingPrs(
   gh: Gh,
@@ -292,6 +301,7 @@ export function resolveLandingPrs(
  *
  * @param ledger - The authored ledger entries.
  * @param landing - Entry id -> landing PR, from {@link resolveLandingPrs}.
+ * @internal Exported for testing.
  */
 export function effectiveLedger(
   ledger: readonly LedgerEntry[],
@@ -308,6 +318,7 @@ export function effectiveLedger(
  * Merge times already known from the landing-PR cache: pr -> ISO time.
  *
  * @param landing - Entry id -> landing PR, from {@link resolveLandingPrs}.
+ * @internal Exported for testing.
  */
 export function landingMergeTimes(
   landing: ReadonlyMap<string, { pr: number; merged_at: string }>

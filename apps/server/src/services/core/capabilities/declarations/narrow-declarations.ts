@@ -5,6 +5,7 @@
  *
  * @module services/core/capabilities/declarations/narrow-declarations
  */
+import { runsPersonBar } from '@dorkos/shared/capabilities';
 import { assertRaisedHintsOnly } from './annotation-hints.js';
 import type { CapabilityDefinition, CapabilityNetworkMode } from '../capability-definition.js';
 import type { ConfirmFirstBar } from './confirm-first.js';
@@ -15,7 +16,7 @@ import { assertRequires } from './requires.js';
  * The only capabilities that may declare `cancelWindow`, the 60-second hold
  * that stands in for an approval card (spec `trusted-by-default-flip` §5.6).
  */
-export const CANCEL_WINDOW_CAPABILITY_IDS: ReadonlySet<string> = new Set([
+const CANCEL_WINDOW_CAPABILITY_IDS: ReadonlySet<string> = new Set([
   'connectors.execute_destructive',
 ]);
 
@@ -40,6 +41,8 @@ export const CANCEL_WINDOW_CAPABILITY_IDS: ReadonlySet<string> = new Set([
  *   a `handler-rules` row of `http/hand-routes/network-reach.baseline.json`,
  *   which holds the one-line reason and the rules its handler keeps
  *   (`http/__tests__/network-reach-census.test.ts`).
+ *
+ * @internal Exported for testing.
  */
 export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkMode> = new Map([
   ['agent.pause', 'lowers-power'],
@@ -52,6 +55,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['connectors.stop_agent_allowance', 'lowers-power'],
   ['todos.add_as_person', 'person-held'],
   ['todos.change_as_person', 'person-held'],
+  // As a reopen on `todos.change_as_person` asks for a run, so does this (DOR-5703).
+  ['todos.run_again_as_person', 'person-held'],
   ['todos.change_promise', 'person-held'],
   ['todos.confirm_promise', 'person-held'],
   ['heartbeat.choose_triage_credits', 'person-held'],
@@ -89,6 +94,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['marketplace.review_held_back', 'handler-rules'],
   ['marketplace.check_files', 'handler-rules'],
   ['config.set_default_agent', 'handler-rules'],
+  // DorkBot's first-run welcome (DOR-4978): its signed row keeps only the owner bar, no rule.
+  ['onboarding.post_welcome', 'handler-rules'],
 ]);
 
 /**
@@ -106,6 +113,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
  *   only), `connectors.start_agent_request_sign_in` (`front-door`, behind the
  *   account-decision caller bar): giving an agent access to a connected app
  *   (DOR-4355, DOR-4978).
+ *
+ * @internal Exported for testing.
  */
 export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> = new Map([
   ['heartbeat.choose_triage_credits', 'account-owner'],
@@ -211,7 +220,8 @@ export function assertNarrowDeclarations(
  * no pass with the hold (`routes/capability-confirm-first.ts`). Never with the
  * `account-owner` hold, which runs its own owner bar in its own words. Each
  * bar names its own fixed words: `account-decision` its `owner_only`
- * sentence, `person` its copy; neither takes the other's.
+ * sentence, `person` and `this-computer` their person copy, `account-owner` its two whole
+ * sentences; no bar takes another's.
  *
  * @param capability - The capability being composed.
  * @throws Naming what the declaration may not have.
@@ -228,8 +238,11 @@ function assertCallerBar(
   if (http?.ownerOnly !== undefined && bar !== 'account-decision') {
     fail('names an owner sentence but not the account-decision bar');
   }
-  if (http?.personCopy !== undefined && bar !== 'person') {
+  if (http?.personCopy !== undefined && !runsPersonBar(bar)) {
     fail('names person bar copy but not the person bar');
+  }
+  if (http?.accountOwnerCopy !== undefined && bar !== 'account-owner') {
+    fail('names account-owner sentences but not the account-owner bar');
   }
   if (bar === undefined) return;
   if (bar === 'chat-turn' || bar === 'agent-shell') return assertChatTurnBar(capability, bar, fail);
@@ -238,8 +251,11 @@ function assertCallerBar(
   if (bar === 'account-decision' && http!.ownerOnly === undefined) {
     fail('has the account-decision bar, so it names its own sentence');
   }
-  if (bar === 'person' && http!.personCopy === undefined) {
-    fail('has the person bar, so it names its own copy');
+  if (runsPersonBar(bar) && http!.personCopy === undefined) {
+    fail(`has the ${bar} bar, so it names its own copy`);
+  }
+  if (bar === 'account-owner' && http!.accountOwnerCopy === undefined) {
+    fail('has the account-owner bar, so it names its own sentences');
   }
   if (surfaces.mcp !== undefined) fail('has a caller bar, so it has no MCP surface');
   // A hand route behind its bar that answered the network keeps doing so (Security

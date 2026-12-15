@@ -13,6 +13,9 @@
  *   binding; their reads then answer `REMOTE_COMPUTER_AWAY`.
  * - Each computer has one set of read places, shared by its runtimes, whose
  *   waiting reads all fail when its connection ends.
+ * - **Native cards** (W14): a runtime's own ask read on a chat's stream is
+ *   offered to {@link ForwardingRuntimes.nativeCards}, and each applied
+ *   report makes or withdraws that computer's cards.
  *
  * The registry, the lock books and the bindings are handed in at startup
  * ({@link ForwardingWiring}): this module imports no other domain.
@@ -25,6 +28,8 @@ import { RELAY_COMPUTER_OFFLINE } from '../relay-call-errors.js';
 import type { HubComputerConnection } from '../computer-connection.js';
 import type { HomeComputers } from '../computer-status/home-computers.js';
 import { forwardedRuntimeOf } from '@dorkos/shared/wire/reads';
+import { remoteNativeAsk } from '@dorkos/shared/wire/read-answers';
+import { NativeCards } from '../native-cards/native-cards.js';
 import { ForwardingRuntime, forwardingType, type LockBook } from './forwarding-runtime.js';
 import type { ReadChannel } from './read-channel.js';
 import { ReadSlots } from './read-slots.js';
@@ -39,6 +44,8 @@ export interface ForwardingWiring {
   locks(): LockBook;
   /** The runtime type a chat is bound to on the home, or `null`. */
   boundTo(sessionId: string): string | null;
+  /** Whether a tool name is DorkOS's in any runtime's spelling, whatever runtime a computer names. */
+  isDorkosTool(name: string): boolean;
 }
 
 /** An agent computer, as the home's record names it. */
@@ -65,7 +72,11 @@ function hostUlid(hostRef: string | undefined): string | null {
   return match ? match[1]! : null;
 }
 
-/** A computer's live connection, as a forwarding runtime reads through it. */
+/**
+ * A computer's live connection, as a forwarding runtime reads through it.
+ *
+ * @internal Exported for testing.
+ */
 export function connectionChannel(connection: HubComputerConnection): ReadChannel {
   return {
     agreed: () => connection.agreedFeatures,
@@ -77,6 +88,8 @@ export function connectionChannel(connection: HubComputerConnection): ReadChanne
 export class ForwardingRuntimes {
   private wiring: ForwardingWiring | null = null;
   private readonly hosts = new Map<string, Host>();
+  /** Every computer's native cards, keyed by computer, boot, run and ask. W16 answers them. */
+  readonly nativeCards: NativeCards;
 
   /**
    * Hold this home's forwarding runtimes, made as its computers report.
@@ -88,6 +101,11 @@ export class ForwardingRuntimes {
     private readonly home: HomeComputers<HubComputerConnection>,
     private readonly connection: (computerId: string) => HubComputerConnection | null
   ) {
+    // Until startup wires the check, every tool counts as DorkOS's, so no card is made.
+    this.nativeCards = new NativeCards(
+      () => home.clock.steady(),
+      (name) => this.wiring?.isDorkosTool(name) ?? true
+    );
     home.onReport((computerId) => this.reported(computerId));
   }
 
@@ -133,6 +151,7 @@ export class ForwardingRuntimes {
     const host = this.hosts.get(computerId);
     if (!host) return;
     this.hosts.delete(computerId);
+    this.nativeCards.forgetHost(host.hostId);
     host.slots.failWaiting(RELAY_COMPUTER_OFFLINE);
     for (const type of host.runtimes.keys())
       this.wiring?.unregister(forwardingType(host.hostId, type));
@@ -170,6 +189,7 @@ export class ForwardingRuntimes {
     const host = this.hosts.get(computerId);
     const report = this.home.reports.latest(computerId);
     if (!host || !report) return;
+    this.nativeCards.statusApplied(host.hostId, report.bootId, report.runs);
     for (const { type } of report.runs.runtimes) {
       const runtime = this.ensure(host, type);
       // What the runtime says about reading, once, so it answers while away.
@@ -206,6 +226,21 @@ export class ForwardingRuntimes {
       slots: host.slots,
       locks: wiring.locks(),
       boundTo: (sessionId) => wiring.boundTo(sessionId),
+      offerAsk: (raw) => {
+        const ask = remoteNativeAsk(raw);
+        // A new boot's connection is promoted only after its first status, so its reads
+        // carry that boot. A late frame from an older connection can at worst be offered
+        // under the newer boot, on the same computer, where no status lists it.
+        const bootId = this.home.reports.latest(computerId)?.bootId;
+        if (!ask || !bootId) return;
+        this.nativeCards.offer({
+          ...ask,
+          hostId: host.hostId,
+          bootId,
+          runtime: runtimeType,
+          computerName: host.name,
+        });
+      },
     });
     host.runtimes.set(runtimeType, runtime);
     wiring.register(runtime);

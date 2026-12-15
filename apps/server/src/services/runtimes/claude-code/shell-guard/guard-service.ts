@@ -4,21 +4,22 @@
  *
  * **Going on without the check is a person's, for this run only.** It lives in this module's memory
  * and in no file, so a restart ends it and nothing an agent can write brings it back. The only way
- * to set it is the person-only route (`routes/system-shell-check.ts`), and only once a restart has
+ * to set it is the person-only door at this computer (`system.continue_without_shell_check`), and only once a restart has
  * already been tried: an open row from an earlier run is how this knows one was.
  *
  * @module services/runtimes/claude-code/shell-guard/guard-service
  */
 import type { ShellCheckStatus } from '@dorkos/shared/notification-schemas';
 import { logger } from '../../../../lib/logger.js';
-import { armEscalation } from '../../../notifications/escalation-service.js';
-import {
-  notify,
-  resolveStanding,
-  unresolvedStanding,
-} from '../../../notifications/notification-service.js';
+import { unresolvedStanding } from '../../../notifications/notification-service.js';
+import { noticeProducer } from '../../../core/record-producer/record-producer.js';
 import { resolveGuardChild } from './guard-child-file.js';
 import { GuardHost } from './guard-host.js';
+
+/** The guard's notices, as records the space side raises: the computer's own, no agent's. */
+const reportNotice = noticeProducer('shell-guard', (line, data) => logger.warn(line, data));
+/** Who the guard's notices are from: the computer, through the runtime the guard serves. */
+const GUARD_ACTOR = { kind: 'runtime', runtime: 'claude-code' } as const;
 
 /** One host for the server: children are shared by every launch. */
 let host: GuardHost | undefined;
@@ -44,9 +45,12 @@ function earlierEpisode(): string | undefined {
 /** Tell the person, on the row and on the phone: the row is what they find later. */
 function sayCheckDown({ full }: { full: boolean }): void {
   afterRestart = earlierEpisode() !== undefined;
-  down = { since: new Date().toISOString(), full };
-  void notify('shell.check_down', down);
-  armEscalation('shell.check_down', down);
+  const now = Date.now();
+  down = { since: new Date(now).toISOString(), full };
+  reportNotice(
+    { notificationKind: 'shell.check_down', phase: 'down', since: now, full },
+    { actor: GUARD_ACTOR, escalate: true }
+  );
 }
 
 /** A check worked: close this run's notice, or one a restart left open, and any choice to go on. */
@@ -57,10 +61,14 @@ function sayCheckBack(): void {
   const ended = down ?? (since ? { since, full: false } : null);
   down = null;
   if (!ended) return;
-  void resolveStanding(
-    'shell.check_down',
-    { ...ended, clearedAt: new Date().toISOString() },
-    { outcome: 'cleared' }
+  const startedAt = Date.parse(ended.since);
+  if (Number.isNaN(startedAt)) {
+    logger.warn('[ShellGuard] an open notice has no readable start, so it stays open');
+    return;
+  }
+  reportNotice(
+    { notificationKind: 'shell.check_down', phase: 'back', since: startedAt, full: ended.full },
+    { actor: GUARD_ACTOR }
   );
 }
 

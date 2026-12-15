@@ -69,9 +69,21 @@ import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { composedListener } from '../../http/__tests__/composed-listener.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { mcpConfigDomain } from '../../services/core/runtime-doors/mcp-config-capability.js';
+import { mcpConfigReader } from '../../startup/steps/capability-wiring/mcp-config-reader.js';
 
 const admission = new MainRequestAdmission();
-const testServer = listeningServer(composedListener(admission));
+// `GET /api/mcp-config` is `mcp.config` on the capability mount (DOR-4978).
+const testServer = listeningServer(
+  composedListener(admission, {
+    capabilities: composeRegistry([mcpConfigDomain], {
+      logger: noopLogger,
+      mcpConfigDeps: mcpConfigReader,
+    }),
+  })
+);
 
 describe('MCP Config Routes', () => {
   beforeEach(() => {
@@ -118,6 +130,14 @@ describe('MCP Config Routes', () => {
       { name: 'linear', type: 'http', scope: 'project' },
       { name: 'fs', type: 'stdio', scope: 'project' },
     ]);
+  });
+
+  it('answers an agent too, as the hand route did', async () => {
+    const res = await request(testServer)
+      .get('/api/mcp-config?path=/projects/demo&runtime=codex')
+      .set('X-DorkOS-Agent', 'x');
+    expect(res.status).toBe(200);
+    expect(res.body.servers).toEqual(codexServers);
   });
 
   it('GET /api/mcp-config?runtime=<unknown> returns 400', async () => {

@@ -1,6 +1,7 @@
 /** The private lease over the migrated SQLite database and the ordinary scripted launch. */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
+import '../../../chat-origin/__tests__/starter-rows.fixture.js'; // a new chat's birth writes its starter row, as on a Mac
 import {
   agents,
   eq,

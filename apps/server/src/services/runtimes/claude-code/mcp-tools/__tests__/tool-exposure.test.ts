@@ -30,6 +30,7 @@
  */
 import { createTaskToolReach } from '../../../../../startup/agent-tool-reach/task-tool-reach.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { ALPHA, endLiveTurns, liveTurnOf } from './live-turn.fixture.js';
 import { tool } from '@anthropic-ai/claude-agent-sdk';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -43,15 +44,17 @@ vi.mock('../../../../../lib/logger.js', () => ({
 }));
 vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn().mockResolvedValue(null) }));
 
-import { createDorkOsToolServer, dorkosToolSurfaceOf } from '../index.js';
+import {
+  composeDorkOsToolServer,
+  searchHintSourceOf,
+} from '../../../../../startup/agent-tool-reach/in-session-tools.js';
+import { dorkosToolSurfaceOf } from '../index.js';
 import {
   ALWAYS_LOADED_TOOLS,
   AGENT_TO_AGENT_TOOLS,
   alwaysLoadedToolsFor,
-  searchHintFrom,
-  toolExposure,
 } from '../tool-exposure.js';
-import { searchHintSourceOf } from '../capability-mcp-tools.js';
+import { searchHintFrom, toolExposure } from '../../../shared/tools/tool-exposure-policy.js';
 import {
   HOME_SKILL_TOOL_NAME,
   IN_SESSION_TOOL_PREFIX,
@@ -80,6 +83,8 @@ import {
 // mocked mesh decides who is an agent, as it did before homes (DOR-2355).
 beforeEach(() => registerEveryFolderAsHome());
 afterEach(() => clearTestHomes());
+// A registered agent's calls go through the tools port, so they run inside a live turn (C11-3).
+afterEach(endLiveTurns);
 
 /** The SDK's private spelling of the two loading controls. */
 const ALWAYS_LOAD_META = 'anthropic/alwaysLoad';
@@ -127,11 +132,11 @@ async function advertisedTools(
   deps: AgentToolDeps = createFullDeps(),
   registry: CapabilityRegistry = composeCapabilityRegistryForDocs()
 ): Promise<AdvertisedTool[]> {
-  const server = createDorkOsToolServer(
+  const server = composeDorkOsToolServer(
     deps,
     session
       ? ({ eventQueue: [], ...session } as unknown as NonNullable<
-          Parameters<typeof createDorkOsToolServer>[1]
+          Parameters<typeof composeDorkOsToolServer>[1]
         >)
       : undefined,
     undefined,
@@ -158,9 +163,7 @@ function createAgentSessionDeps(overrides: Partial<AgentToolDeps> = {}): AgentTo
     ...createFullDeps(),
     meshCore: {
       getSubjectByPath: (cwd: string) =>
-        cwd === '/agents/alpha'
-          ? { subject: 'relay.agent.team.alpha', agentId: 'alpha' }
-          : undefined,
+        cwd === '/agents/alpha' ? { subject: 'relay.agent.team.alpha', agentId: ALPHA } : undefined,
     } as unknown as AgentToolDeps['meshCore'],
     ...overrides,
   };
@@ -232,15 +235,16 @@ describe('in-session tool exposure', () => {
     const resolvePrincipal = vi.fn().mockResolvedValue(runtimePrincipal('binding-a'));
     const session = {
       cwd: '/agents/alpha',
+      ...liveTurnOf(ALPHA),
       connectorTurn: {
         isConnectorCapabilityId: (id: string) =>
           CONNECTOR_RUNTIME_CAPABILITY_IDS.some((candidate) => candidate === id),
         resolvePrincipal,
       },
     };
-    const server = createDorkOsToolServer(
+    const server = composeDorkOsToolServer(
       createAgentSessionDeps(),
-      session as unknown as NonNullable<Parameters<typeof createDorkOsToolServer>[1]>,
+      session as unknown as NonNullable<Parameters<typeof composeDorkOsToolServer>[1]>,
       undefined,
       undefined,
       connectorRegistry()
@@ -283,14 +287,15 @@ describe('in-session tool exposure', () => {
     const second = vi.fn().mockResolvedValue(runtimePrincipal('binding-second'));
     const session = {
       cwd: '/agents/alpha',
+      ...liveTurnOf(ALPHA),
       connectorTurn: {
         isConnectorCapabilityId: () => true,
         resolvePrincipal: first,
       },
     };
-    const server = createDorkOsToolServer(
+    const server = composeDorkOsToolServer(
       createAgentSessionDeps(),
-      session as unknown as NonNullable<Parameters<typeof createDorkOsToolServer>[1]>,
+      session as unknown as NonNullable<Parameters<typeof composeDorkOsToolServer>[1]>,
       undefined,
       undefined,
       connectorRegistry()
@@ -346,10 +351,10 @@ describe('in-session tool exposure', () => {
         arguments: { service: 'gmail' },
       }
     ) => {
-      const session = { cwd: '/agents/alpha', ...(connectorTurn && { connectorTurn }) };
-      const server = createDorkOsToolServer(
+      const session = { cwd: '/agents/alpha', ...chat, ...(connectorTurn && { connectorTurn }) };
+      const server = composeDorkOsToolServer(
         createAgentSessionDeps(),
-        session as unknown as NonNullable<Parameters<typeof createDorkOsToolServer>[1]>,
+        session as unknown as NonNullable<Parameters<typeof composeDorkOsToolServer>[1]>,
         undefined,
         undefined,
         registry,
@@ -367,6 +372,7 @@ describe('in-session tool exposure', () => {
       await Promise.all([client.close(), server.instance.close()]);
       return JSON.parse(result.content[0]!.text) as { connected?: boolean };
     };
+    const chat = liveTurnOf(ALPHA);
     const turn = (resolvePrincipal: () => Promise<unknown>) => ({
       isConnectorCapabilityId: (id: string) =>
         CONNECTOR_RUNTIME_CAPABILITY_IDS.some((candidate) => candidate === id),
@@ -548,9 +554,9 @@ describe('complete full-object wire surface', () => {
                     },
                   }
                 : {}),
-            } as unknown as Parameters<typeof createDorkOsToolServer>[1]);
+            } as unknown as Parameters<typeof composeDorkOsToolServer>[1]);
       const hidden = new Set(['list_capabilities', 'mesh_list']);
-      const server = createDorkOsToolServer(deps, session, undefined, undefined, registry, hidden);
+      const server = composeDorkOsToolServer(deps, session, undefined, undefined, registry, hidden);
       const ordinary = capabilitiesForMcpServer(registry, 'in-session').filter(({ surfaces }) => {
         const { toolName } = surfaces.mcp!;
         return toolName !== HOME_SKILL_TOOL_NAME && !hidden.has(toolName);

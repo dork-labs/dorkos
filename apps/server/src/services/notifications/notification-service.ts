@@ -64,7 +64,7 @@ import {
 } from './channels/relay.js';
 
 /** The per-call decisions the relay channel cannot make on its own. */
-export type NotifyRelayOptions = Omit<RelayDeliveryRequest, 'agentId' | 'message' | 'policy'>;
+type NotifyRelayOptions = Omit<RelayDeliveryRequest, 'agentId' | 'message' | 'policy'>;
 
 /** What a caller can tell the pipeline beyond the payload itself. */
 export interface NotifyOptions {

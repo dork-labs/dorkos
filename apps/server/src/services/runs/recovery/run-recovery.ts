@@ -79,7 +79,7 @@ export type RestartCapabilities = Pick<
  * from the computer face's door (`session/turn-port`), so recovery holds no
  * import of turn code of its own.
  */
-export interface RecoveryChatSeams {
+interface RecoveryChatSeams {
   /** The id a chat's queue rows (and runs) are kept under. */
   keyOf: (chatId: string) => string;
   /** A person's kept row becomes a restored draft. */

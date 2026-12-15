@@ -5,7 +5,7 @@
  *
  * @module services/todos/todo-wiring
  */
-import type { Db } from '@dorkos/db';
+import type { Db, TodoRow } from '@dorkos/db';
 import type { MeshCore } from '@dorkos/mesh';
 import type { CapabilityDeps, CapabilityRequestFacts } from '../core/capabilities/index.js';
 import { ownerAccountExists } from '../core/auth/gate-policy.js';
@@ -22,20 +22,48 @@ import { getNotificationService, notify } from '../notifications/notification-se
 import { getChatMessageService } from '../conversations/chat-messages/chat-message-current.js';
 import { createTodoRecipientNotice } from './notice/todo-recipient-notice.js';
 import { TodoConfirm } from './notice/todo-confirm.js';
+import {
+  createTodoRunEndedAsk,
+  runEndedAsked,
+  type TodoRunEndedAskDeps,
+} from './notice/todo-run-ended-ask.js';
+import { TodoRunEnded } from './turns/todo-run-ended.js';
 import { readOperatorTimeZone } from '../core/config/operator-time-zone.js';
 
-/** How often queued to-do turns are checked for a new day. */
-const TODO_QUEUE_DRAIN_MS = 60 * 60 * 1000;
+/**
+ * How often a pass runs with nothing else asking for one: a new UTC day, a passing refusal, a run
+ * that ended before anything listened, and the hooks below once their services are up.
+ */
+const TODO_PASS_MS = 60 * 1000;
+
+/** How long after a run ends a pass runs, so a burst of endings is one pass. */
+const RUN_END_SETTLE_MS = 1000;
 
 /** What the wiring needs from boot. */
-export interface TodoWiringDeps extends Pick<TodoTurnSeamDeps, 'reserveChat'> {
+export interface TodoWiringDeps extends Pick<TodoTurnSeamDeps, 'reserveChat' | 'folderRefusal'> {
   /** The DorkOS database. */
   db: Db;
   /** The agent registry, read lazily: Mesh starts later in boot, or not at all. */
   meshCore: () => Pick<MeshCore, 'get' | 'getByPath' | 'getProjectPath'> | undefined;
   /** Saves a to-do turn's wake: the run record's `wakeChat` (spec `turns-survive-restarts` §6.3). */
   wake: TodoTurnsDeps['wake'];
+  /** Whether a to-do turn's run is still live, by its ledger row's id (the run record). */
+  turnLive: TodoTurnsDeps['turnLive'];
+  /** The agents' queue settings and the install stop (`agent_work_queues`, `work_queue_control`). */
+  limits: TodoTurnsDeps['limits'];
+  /** Hear every run that ends; undefined until the run record is up, so it is asked again. */
+  onRunEnded: TodoPassHook;
+  /** Hear every agent that resumes; undefined until the pause service is up. */
+  onAgentResumed: TodoPassHook;
+  /**
+   * Whether a message from a run's chat would carry a hold on, so its run-end ask goes to the
+   * person instead (DOR-5703). Read by boot, outside the to-dos domain.
+   */
+  chatHolds: TodoRunEndedAskDeps['chatHolds'];
 }
+
+/** Listen for something that should start a pass; undefined while its service is not up yet. */
+type TodoPassHook = (listener: () => void) => (() => void) | undefined;
 
 /** The running to-dos domain, as boot holds it. */
 export interface TodoWiring {
@@ -46,21 +74,27 @@ export interface TodoWiring {
   /** Starts, queues and holds the turns to-dos ask for. */
   todoTurns: TodoTurns;
   /**
-   * The app's to-do and promise doors' capability deps (DOR-4978): the promise reads and a
-   * person's promise changes always, the to-do reads and writes only behind `DORKOS_TODOS_ENABLED`.
-   *
-   * @param todosEnabled - Whether `DORKOS_TODOS_ENABLED` is on.
+   * The app's to-do and promise doors' capability deps (DOR-4978): the promise reads, a person's
+   * promise changes, and the to-do reads and writes.
    */
-  httpCapabilityDeps(
-    todosEnabled: boolean
-  ): Pick<
+  httpCapabilityDeps: Pick<
     CapabilityDeps,
     'todoPromiseHttpDeps' | 'todoPromiseWriteDeps' | 'todoViewDeps' | 'todoWriteDeps'
   >;
-  /** The `todos` capability domain's deps, registered only behind `DORKOS_TODOS_ENABLED`. */
+  /** The agents' to-do tools' capability deps. */
   todoCapabilityDeps: NonNullable<CapabilityDeps['todoDeps']>;
   /** The `todos` capability domain's deps. */
   capabilityDeps: NonNullable<CapabilityDeps['todoPromiseDeps']>;
+  /**
+   * Whether the run a start key names is a to-do run whose end will ask the person, so its generic
+   * "finished" stays quiet and the person gets one Inbox item for it.
+   */
+  runEndAsksPerson: (startKey: string | null) => boolean;
+  /**
+   * Ask for a to-do turn pass now: queue settings or the install stop changed, so a waiting or
+   * held to-do may start.
+   */
+  pump(): void;
   /** Disarm every due timer. */
   stop(): void;
 }
@@ -93,7 +127,21 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
     ownerExists: ownerAccountExists,
   };
   const todoStore = new TodoStore(deps.db);
-  const todoTurns = new TodoTurns({ db: deps.db, ...todoTurnSeams(deps) });
+  const todoTurns = new TodoTurns({
+    db: deps.db,
+    readTodo: (id) => todoStore.get(id),
+    turnLive: deps.turnLive,
+    limits: deps.limits,
+    ...todoTurnSeams(deps),
+  });
+  const requestTurn = (row: TodoRow, chargedTo: string | null) => {
+    void todoTurns.request(row, chargedTo).catch((err: unknown) =>
+      logger.warn('[todos] a to-do turn request failed', {
+        todoId: row.id,
+        error: err instanceof Error ? err.message : String(err),
+      })
+    );
+  };
   const todos = new TodoService({
     store: todoStore,
     agentExists,
@@ -101,18 +149,8 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
     // computer's team, read from Mesh, never from the caller.
     mayAssign: (from, to) => agentExists(from) && agentExists(to),
     rearm: (id) => service.track(id),
-    onTurnable: (row, chargedTo) => {
-      void todoTurns.request(row, chargedTo).catch((err: unknown) =>
-        logger.warn('[todos] a to-do turn request failed', {
-          todoId: row.id,
-          error: err instanceof Error ? err.message : String(err),
-        })
-      );
-    },
+    onTurnable: requestTurn,
   });
-  // Turns queued past a charge's daily cap start the next UTC day, and turns a passing refusal
-  // held retry; checked hourly. Never at boot: Mesh and the rooms are not up yet then, and a
-  // launch there would only fail.
   // Tell whoever a promise was made to when its agent moves, drops or keeps it (DOR-3034); both
   // agent tools share it.
   const tellRecipient = createTodoRecipientNotice({
@@ -135,48 +173,71 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
       await chat.send(from, { to: toAgentId, message: text, summary: 'A promise changed' });
     },
   });
-  const drain = () =>
-    void todoTurns
-      .drainQueued((id) => todoStore.get(id))
-      .catch((err: unknown) =>
-        logger.warn('[todos] queued to-do turns did not drain', {
-          error: err instanceof Error ? err.message : String(err),
-        })
-      );
-  const drainTimer = setInterval(drain, TODO_QUEUE_DRAIN_MS);
-  drainTimer.unref?.();
+  // When a to-do's run ends with it still open, whoever gave it is asked once (DOR-5703).
+  const askDeps: TodoRunEndedAskDeps = {
+    isAgent: agentExists,
+    agentName: (id) => deps.meshCore()?.get(id)?.name,
+    agentPath: (id) => deps.meshCore()?.getProjectPath(id),
+    chatHolds: deps.chatHolds,
+    notifyPerson: async (payload) => {
+      await notify('todo.changed', payload);
+    },
+    sendToAgent: async (from, toAgentId, text) => {
+      const chat = getChatMessageService();
+      if (!chat) throw new Error('chat messages are not running');
+      await chat.send(from, { to: toAgentId, message: text, summary: 'A to-do’s run ended' });
+    },
+  };
+  const runEnded = new TodoRunEnded({
+    db: deps.db,
+    store: todoStore,
+    turnLive: deps.turnLive,
+    request: requestTurn,
+    audit: (row, actor, action, change) => todos.audit(row, actor, action, 'modify', change),
+    ask: createTodoRunEndedAsk(askDeps),
+    asksPerson: (todo, turn) => runEndedAsked(todo, turn, askDeps).kind === 'person',
+  });
+  const runner = wireTodoTurnPasses(() => {
+    void todoTurns.pump();
+    void runEnded.askAll();
+  }, [deps.onRunEnded, deps.onAgentResumed]);
+  const carriesOutsideWords = (id: string) => rowCarriesOutsideWords(todoStore.get(id));
+  // The start's own folder check, asked when a to-do is made with a folder (DOR-5704).
+  const checkFolder = async (agentId: string, folder: string) => {
+    const agentPath = deps.meshCore()?.getProjectPath(agentId);
+    const checked =
+      agentPath && deps.folderRefusal ? await deps.folderRefusal(agentPath, folder) : undefined;
+    return checked && 'refused' in checked ? checked.refused : undefined;
+  };
   return {
     service,
     todos,
     todoTurns,
-    httpCapabilityDeps: (todosEnabled) => {
-      const carriesOutsideWords = (id: string) => rowCarriesOutsideWords(todoStore.get(id));
-      return {
-        todoPromiseHttpDeps: {
-          service,
-          pages: promiseStore,
-          agentExists,
-          carriesOutsideWords,
-          ...ownerChecks,
-        },
-        todoPromiseWriteDeps: { service, confirm, carriesOutsideWords, ...ownerChecks },
-        ...(todosEnabled
-          ? {
-              todoViewDeps: {
-                todos,
-                workSessionOf: (todoId: string) => todoTurns.lastSessionOf(todoId),
-                carriesOutsideWords,
-              },
-              todoWriteDeps: {
-                todos,
-                // A failed lookup reads as an owner, so the no-owner allowance fails closed.
-                ownerExists: ownerAccountExists,
-                readSource: (entryId: string) => readTodoSourceFacts(deps.db, entryId),
-                carriesOutsideWords,
-              },
-            }
-          : {}),
-      };
+    httpCapabilityDeps: {
+      todoPromiseHttpDeps: {
+        service,
+        pages: promiseStore,
+        agentExists,
+        carriesOutsideWords,
+        runsOf: (rows) => todoTurns.runsOf(rows),
+        ...ownerChecks,
+      },
+      todoPromiseWriteDeps: { service, confirm, carriesOutsideWords, ...ownerChecks },
+      todoViewDeps: {
+        todos,
+        workSessionOf: (todoId: string) => todoTurns.lastSessionOf(todoId),
+        carriesOutsideWords,
+        awaitingRunAnswer: (todoIds: readonly string[]) => runEnded.awaitingAnswer(todoIds),
+      },
+      todoWriteDeps: {
+        todos,
+        // A failed lookup reads as an owner, so the no-owner allowance fails closed.
+        ownerExists: ownerAccountExists,
+        readSource: (entryId: string) => readTodoSourceFacts(deps.db, entryId),
+        carriesOutsideWords,
+        checkFolder,
+        runAgain: (actor, id) => runEnded.runAgain(actor, id),
+      },
     },
     todoCapabilityDeps: {
       todos,
@@ -186,17 +247,62 @@ export function wireTodos(deps: TodoWiringDeps): TodoWiring {
       agentInRoom: (roomId, agentPath) => agentInRoom(deps.db, roomId, agentPath),
       promiseOf: (id) => service.get(id),
       tellRecipient,
-      carriesOutsideWords: (id) => rowCarriesOutsideWords(todoStore.get(id)),
+      carriesOutsideWords,
+      checkFolder,
+      runAgain: (actor, id) => runEnded.runAgain(actor, id),
     },
     capabilityDeps: {
       service,
       agentIdForPath,
       tellRecipient,
-      carriesOutsideWords: (id) => rowCarriesOutsideWords(todoStore.get(id)),
+      carriesOutsideWords,
     },
+    runEndAsksPerson: (startKey) => runEnded.endAsksPerson(startKey),
+    pump: runner.pump,
     stop: () => {
-      clearInterval(drainTimer);
+      runner.stop();
       service.stop();
+    },
+  };
+}
+
+/**
+ * When the to-do turn runner passes: soon after a run ends or an agent resumes (its held to-dos
+ * are tried again, every rule read anew), and on a timer. Never at boot: Mesh and the rooms are
+ * not up yet then, and a launch there would only fail. The run record and the pause service start
+ * later in boot, so each tick listens to any hook not yet heard. Each pass also asks about runs
+ * that ended with their to-do open (DOR-5703).
+ *
+ * @param pump - One pass, and the run-end asks with it.
+ * @param hooks - What starts a pass soon.
+ */
+function wireTodoTurnPasses(
+  pump: () => void,
+  hooks: readonly TodoPassHook[]
+): { pump: () => void; stop: () => void } {
+  let settle: ReturnType<typeof setTimeout> | null = null;
+  const soon = () => {
+    settle ??= setTimeout(() => {
+      settle = null;
+      pump();
+    }, RUN_END_SETTLE_MS);
+    settle.unref?.();
+  };
+  const offs: ((() => void) | undefined)[] = hooks.map(() => undefined);
+  const listen = () => hooks.forEach((hook, i) => (offs[i] ??= hook(soon)));
+  const tick = () => {
+    listen();
+    pump();
+  };
+  listen();
+  const timer = setInterval(tick, TODO_PASS_MS);
+  timer.unref?.();
+  return {
+    pump,
+    stop: () => {
+      clearInterval(timer);
+      if (settle) clearTimeout(settle);
+      for (const off of offs) off?.();
     },
   };
 }

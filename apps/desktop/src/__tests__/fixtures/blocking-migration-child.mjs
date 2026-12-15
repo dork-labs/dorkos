@@ -5,7 +5,7 @@ import process from 'node:process';
 
 const blockMs = Number(process.argv[2]);
 
-process.send({ type: 'migrating', pending: 1 });
+process.send({ type: 'migrating', total: 1, firstBoot: false });
 
 const until = Date.now() + blockMs;
 while (Date.now() < until) {

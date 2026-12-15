@@ -28,7 +28,7 @@ const MENTION =
  * opening character, is at least as long, and has no info string; a backtick in
  * the info string makes the line inline code, not a fence.
  */
-export function mapProse(
+function mapProse(
   lines: readonly string[],
   rewrite: (prose: string) => string,
   code: (code: string) => string = (text) => text

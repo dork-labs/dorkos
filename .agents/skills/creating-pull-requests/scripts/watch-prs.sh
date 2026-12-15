@@ -325,7 +325,7 @@ remedy() {
     HELD_BY_LABEL*)
       text="A hold label is on this PR and auto-merge is off, so nothing will land it. Leave the label alone unless you added it and the reason is gone; whoever lifts it turns auto-merge on." ;;
     UNRESOLVED_THREADS*,armed\))
-      text="Armed or queued: the queue does not wait for review threads, so this PR merges with them open. Address or resolve them now, or fix forward." ;;
+      text="Armed or queued: the queue does not wait for review threads, so this PR merges with them open. Fix them on the branch now, or note each as a ## Left out line in the PR body." ;;
     UNRESOLVED_THREADS*)
       text="Unresolved review threads, outdated ones included. Nothing waits on them: once auto-merge is on, this PR merges with them open. Address or resolve them." ;;
     'AUTO_MERGE_OFF(ejected,1)')

@@ -5,7 +5,7 @@ description: >-
   DorkBot is asked to label the issue queue: set a type and runtime label on
   each new issue and flag likely duplicates. Read-and-suggest by default; only
   edits labels when explicitly allowed to act. Replies to reporters belong to
-  /feedback:triage, not here.
+  /feedback-triage, not here.
 kind: skill
 metadata:
   repo: dork-labs/dorkos
@@ -22,15 +22,15 @@ labels, and print them. Apply them only when the operator has enabled acting and
 provided a token with `issues: write` scope.
 
 **You never write to a reporter.** No comments, ever. The person who filed the
-issue hears back through `/feedback:triage`, where a human approves the exact
-text of every reply, and that command reads the label you set when it drafts
+issue hears back through `/feedback-triage`, where a human approves the exact
+text of every reply, and that skill reads the label you set when it drafts
 one. Two voices on one issue is the failure mode this rule prevents. Never
 close, lock, assign, or edit the body of an issue either.
 
 ## What counts as the queue
 
 Open issues with no `<!-- beat:heard -->` comment on them. That hidden marker
-rides the first reply `/feedback:triage` posts to a reporter, so an issue
+rides the first reply `/feedback-triage` posts to a reporter, so an issue
 without one has not been answered yet. Read it with
 `gh issue list -R dork-labs/dorkos --state open --limit 100 --json number,createdAt,labels,comments`.
 Process oldest first.
@@ -57,7 +57,7 @@ Process oldest first.
 
 4. **Missing reproduction.** For a bug or a runtime issue, note whether it has
    what happened, what was expected, and steps to reproduce. Print what is
-   missing so the `/feedback:triage` reply can ask for it. Do not ask for it
+   missing so the `/feedback-triage` reply can ask for it. Do not ask for it
    yourself, and do not ask for logs the reporter already attached.
 
 ## Output

@@ -64,7 +64,7 @@ export const PLAIN_VALUE = /^(?!-)[\w./+@%,:=-]*$/;
 export const MADE_NAME = '\uE001';
 
 /** The groups a {@link KNOWN_OUTPUT} match has. */
-export interface KnownOutputGroups {
+interface KnownOutputGroups {
   mktemp?: string;
   date?: string;
   base?: string;

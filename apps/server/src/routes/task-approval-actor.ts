@@ -21,7 +21,7 @@ export function personTaskApprover(caller: { user?: RequestFacts['user'] }) {
 }
 
 /** Build one timestamped person approval for the task row and Activity. */
-export function personTaskApproval(
+function personTaskApproval(
   caller: { user?: RequestFacts['user'] },
   approvedVia: TaskApprovalVia
 ): TaskApprovalInput {

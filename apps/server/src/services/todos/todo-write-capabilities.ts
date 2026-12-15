@@ -2,9 +2,12 @@
  * A person's to-do writes (DOR-4978), as capabilities the mount serves on the paths the app
  * always used (ADR 261123-170830):
  *
- * - `todos.add_as_person`: `POST /api/todos` (201): the person makes a to-do.
+ * - `todos.add_as_person`: `POST /api/todos` (201): the person makes a to-do, with a folder for
+ *   its turn only from the owner's own sign-in (`mayNameFolder`).
  * - `todos.change_as_person`: `PATCH /api/todos/{id}`: mark it done or declined, reopen, edit,
  *   move or reassign it.
+ * - `todos.run_again_as_person`: `POST /api/todos/{id}/runs`: run an agent's to-do again after its
+ *   run ended with it still open (DOR-5703).
  * - `todos.change_promise`: `PATCH /api/todo-promises/{id}`: close an agent's promise or move its
  *   date.
  * - `todos.confirm_promise`: `PUT /api/todo-promises/{id}/confirmation`: answer "was it kept?".
@@ -37,6 +40,7 @@ import {
 } from '@dorkos/shared/todo-promise-schemas';
 import {
   CreateTodoRequestSchema,
+  TodoRunAgainResponseSchema,
   TodoSchema,
   UpdateTodoRequestSchema,
 } from '@dorkos/shared/todo-schemas';
@@ -55,14 +59,16 @@ import {
   promisePersonOf,
   type TodoPromiseOwnerChecks,
 } from './todo-http-capabilities.js';
+import { earlyFolderRefusal } from './todo-policy.js';
 import { PERSON_ASSIGNER, type TodoPromiseService } from './todo-promise-service.js';
 import { throwTodoRefusal } from './todo-refusals.js';
 import type { TodoAssignee, TodoService, TodoSource } from './todo-service.js';
 import { titleIsFromSource, type TodoSourceFacts } from './todo-source.js';
+import type { TodoRunEnded } from './turns/todo-run-ended.js';
 
 declare module '../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {
-    /** A person's to-do writes; present while `DORKOS_TODOS_ENABLED` is on. */
+    /** A person's to-do writes. */
     todoWriteDeps?: {
       /** Makes and changes to-dos. */
       todos: Pick<TodoService, 'create' | 'update'>;
@@ -75,6 +81,10 @@ declare module '../core/capabilities/capability-definition.js' {
       readSource(entryId: string): TodoSourceFacts | undefined;
       /** Whether a to-do's stored words came from outside the team (DOR-4666). */
       carriesOutsideWords?(id: string): boolean;
+      /** Why an agent can't work in a folder, as its start would say, or undefined (DOR-5704). */
+      checkFolder?(agentId: string, folder: string): Promise<string | undefined>;
+      /** Run a to-do again after its run ended with it still open (DOR-5703). */
+      runAgain?: TodoRunEnded['runAgain'];
     };
     /** A person's changes to agents' promises, and their "was it kept?" answer. */
     todoPromiseWriteDeps?: TodoPromiseOwnerChecks & {
@@ -141,7 +151,7 @@ function ownerOnly(): CapabilityToolError {
 /** The path's to-do or promise id. */
 const ID = { id: z.string().min(1).describe('The to-do.') };
 
-/** A person's to-do writes; registered while `DORKOS_TODOS_ENABLED` is on, like the reads. */
+/** A person's to-do writes. */
 export const todoWriteDomain: CapabilityDomain = {
   name: 'todos',
   assertDeps: writeDepsOf,
@@ -190,13 +200,22 @@ export const todoWriteDomain: CapabilityDomain = {
           // A to-do made from a message belongs to that message's room, whatever the body says.
           roomId = facts.roomId;
         }
-        try {
-          const made = write.todos.create(personActorOf(context, write), {
-            ...rest,
-            assignee: ownersAssignee(rest.assignee),
-            ...(roomId ? { roomId } : {}),
-            ...(source ? { source } : {}),
+        const actor = personActorOf(context, write);
+        const todo = {
+          ...rest,
+          assignee: ownersAssignee(rest.assignee),
+          ...(roomId ? { roomId } : {}),
+          ...(source ? { source } : {}),
+        };
+        // A bad folder is refused now, by the start's own check, not at every start (DOR-5704).
+        if (await earlyFolderRefusal(write.checkFolder, actor, todo)) {
+          throw new CapabilityToolError({
+            code: 'TODO_FOLDER_REFUSED',
+            error: "That agent can't work in that folder.",
           });
+        }
+        try {
+          const made = write.todos.create(actor, todo);
           markIfInTurn(context, [made.id], write.carriesOutsideWords);
           return made;
         } catch (err) {
@@ -233,6 +252,39 @@ export const todoWriteDomain: CapabilityDomain = {
           });
           markIfInTurn(context, [changed.id], write.carriesOutsideWords);
           return changed;
+        } catch (err) {
+          return throwTodoRefusal(err);
+        }
+      },
+    }),
+    defineCapability({
+      id: 'todos.run_again_as_person',
+      title: 'Run a to-do again',
+      description:
+        "Run an agent's to-do again after its run ended with it still open (DOR-5703). It waits " +
+        'its turn like any run; asked again while that run waits or works, nothing more ' +
+        "happens. Only the owner's own sign-in. Agents use `todo_run_again`.",
+      tier: 'act',
+      area: null,
+      areaNote: AREA_NOTE,
+      network: 'person-held',
+      input: z.object(ID),
+      output: TodoRunAgainResponseSchema,
+      surfaces: {
+        http: {
+          method: 'post',
+          path: '/api/todos/{id}/runs',
+          audience: 'person',
+          agentsUse: 'Agents run a to-do they gave again with todo_run_again.',
+        },
+      },
+      invoke: async (deps, { id }, context) => {
+        const write = writeDepsOf(deps);
+        if (!write.runAgain) throw new Error('To-dos are unavailable.');
+        try {
+          const ran = write.runAgain(personActorOf(context, write), id);
+          markIfInTurn(context, [ran.todo.id], write.carriesOutsideWords);
+          return ran;
         } catch (err) {
           return throwTodoRefusal(err);
         }

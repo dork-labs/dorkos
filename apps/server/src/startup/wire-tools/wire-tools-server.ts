@@ -1,0 +1,298 @@
+/**
+ * The home's answer to `tools.list` and `tools.call` from an agent computer
+ * (spec `space-computer-contract` §5.3, step W12, DOR-5291).
+ *
+ * The channel hands each call here with the computer the home's own record
+ * proved, the boot its connection named and the features both sides agreed
+ * (`hub-relay/tools-receiver/`). Per call this:
+ *
+ * 1. Reads whether the space's owner linked the computer, from its record and
+ *    the owner's account at this call (Security's Should 1), and mints the
+ *    proof the gate reads (`capabilities/wire/wire-proof.ts`).
+ * 2. Resolves the agent the call names as the home knows it: its folder on the
+ *    home and its identity. An agent the home does not know is no caller.
+ * 3. Binds the call to its run on that computer through the tools port's wire
+ *    rule (`tools-port/run-of-wire-call.ts`): owner, boot and placement.
+ * 4. For a call, adds the outsider mark the computer reported, or the run
+ *    already carries, to the run's stored marks and to the chat's read mark, so
+ *    every gate on the home holds the call as a marked turn's
+ *    (`noteReadMark`). Marks are only ever added.
+ * 5. Lists, or calls through the port, which runs the call as that run's agent
+ *    in the registry's one gate with the proof in its context, and answers only
+ *    with the fields the connection agreed.
+ *
+ * Every refusal is an `ok: false` answer, never a frame refusal, so none counts
+ * toward closing the connection (security K4). A list that is not bound to a
+ * run of this computer answers no tools.
+ *
+ * Live turn facts: only `unattended: true` makes a call stricter, and holds
+ * come with the next step, so W12 reads none yet; `mode` and `holdsConnection`
+ * are carried and never read, which can never loosen a call.
+ *
+ * The computer tools kit (step 6 §5.9) is not built yet, so no kit tool is on
+ * the list to leave out; W13 brings `kit.call`.
+ *
+ * @module startup/wire-tools/wire-tools-server
+ */
+import { createHash } from 'node:crypto';
+import type { Db } from '@dorkos/db';
+import type { MeshCore } from '@dorkos/mesh';
+import {
+  TOOLS_PORT_REFUSALS,
+  toolsPortRefusal,
+  type ToolsPortContext,
+  type ToolsPortOutcome,
+  type ToolsPortTool,
+} from '@dorkos/shared/tools-port';
+import type {
+  WireToolsCall,
+  WireToolsServer,
+} from '../../services/core/hub-relay/tools-receiver/index.js';
+import type { CapabilityRegistry } from '../../services/core/capabilities/index.js';
+import { capabilitiesForMcpServer } from '../../services/core/capabilities/mcp-projection.js';
+import { gateViewOf } from '../../services/core/capabilities/declarations/gate-action.js';
+import {
+  mintWireComputerProof,
+  type WireComputerProof,
+} from '../../services/core/capabilities/wire/wire-proof.js';
+import { wireRuleOf } from '../../services/core/capabilities/wire/wire-table.js';
+import { computerOwner } from '../../services/core/computer-owner/computer-owner.js';
+import { getAgentIdentityService } from '../../services/core/agent-identity/agent-identity-service.js';
+import { noteReadMark } from '../../services/core/turn-power/live-outsider-turns.js';
+import { wireComputerReads } from '../space-computers.js';
+import { getRunRecord } from '../../services/runs/index.js';
+import { isOwnedBy } from '../../services/runs/wire-receipts/remote-owner.js';
+import {
+  addOutsiderMark,
+  runCarriesOutsiderMark,
+} from '../../services/runs/turn-levels/run-marks.js';
+import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
+import {
+  createToolsPort,
+  runOfWireCall,
+  type RunReads,
+  type ServerToolsPort,
+  type WireCaller,
+} from '../../services/tools-port/index.js';
+import { logger } from '../../lib/logger.js';
+import { backgroundCalls } from '../agent-tool-reach/background-call-reads.js';
+import { registryToolSource } from '../agent-tool-reach/registry-tool-source.js';
+
+/** What the server reads, live, at each call. */
+export interface WireToolsWiring {
+  /** The machine store. */
+  readonly db: Db;
+  /** The composed registry, once boot has built it. */
+  readonly registry: () => CapabilityRegistry | undefined;
+  /** Mesh, once boot has started it: the agent's folder on the home by its id. */
+  readonly meshCore: () => Pick<MeshCore, 'listWithPaths'> | undefined;
+}
+
+/** The computer a call came on, as the channel proved it. */
+interface ProvenComputer {
+  readonly hostId: string;
+  readonly bootId: string;
+  readonly agreed: readonly string[];
+}
+
+/** What a computer someone else linked hears when a tool fails on the home. */
+const FAILED_ELSEWHERE = 'The tool failed on this computer’s home.';
+
+/** A `tools.list` or `tools.call` answer, as the home sends it. */
+type ToolsListAnswer = { tools: ToolsPortTool[]; toolsVersion?: string };
+
+/** Which list a `tools.list` answer is: a digest of the listed names and inputs. */
+function toolsVersionOf(tools: readonly ToolsPortTool[]): string {
+  const hash = createHash('sha256');
+  for (const tool of tools)
+    hash.update(`${tool.name}\u0000${JSON.stringify(tool.inputSchema)}\u0000`);
+  return `sha256:${hash.digest('hex').slice(0, 32)}`;
+}
+
+/**
+ * Build the server the channel hands tools calls to.
+ *
+ * @param wiring - The machine store, and the registry and Mesh, read live.
+ */
+export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer {
+  const computers = wireComputerReads(wiring.db);
+  const ports = new WeakMap<CapabilityRegistry, ServerToolsPort>();
+  const reads: RunReads = {
+    runOfBinding: () => undefined,
+    liveRunOf: (chatId) => getRunRecord()?.store.liveRunOf(chatId),
+    get background() {
+      return backgroundCalls();
+    },
+    wire: {
+      runById: (runId) => getRunRecord()?.store.get(runId),
+      placementHostOf: (agentId) => computers.placementHostOf(agentId),
+      isOwnedBy,
+    },
+  };
+
+  /** One port per registry, over the same in-session tools the loopback lists. */
+  function portOf(registry: CapabilityRegistry): ServerToolsPort {
+    let port = ports.get(registry);
+    if (!port) {
+      port = createToolsPort({
+        source: registryToolSource(registry),
+        runs: reads,
+        tellLeftOut: (left) =>
+          logger.warn('[wire-tools] tools were left out of an agent computer’s list', left),
+      });
+      ports.set(registry, port);
+    }
+    return port;
+  }
+
+  /** The proof for this call: the record read now, so a relink counts at the next call. */
+  function proofOf(computer: ProvenComputer): WireComputerProof | undefined {
+    // The home's owner is the space's owner (its private space); the check reads it per call.
+    const ownerLinked = computers.ownerLinked(computer.hostId, computerOwner().accountId());
+    if (ownerLinked === undefined) return undefined;
+    return mintWireComputerProof({ hostId: computer.hostId, bootId: computer.bootId, ownerLinked });
+  }
+
+  /** The caller for one call, or `undefined` when the home cannot place it. */
+  async function callerOf(
+    registry: CapabilityRegistry,
+    call: WireToolsCall,
+    proof: WireComputerProof
+  ): Promise<WireCaller | undefined> {
+    const agent = wiring
+      .meshCore()
+      ?.listWithPaths()
+      .find((one) => one.id === call.agentId);
+    if (!agent) return undefined;
+    const identity = await getAgentIdentityService()?.describeAgent(agent.projectPath);
+    if (!identity || identity.inactive) return undefined;
+    const visibility = await resolveToolVisibilityFor(
+      agent.projectPath,
+      { inactive: false },
+      { identity, agentIdentityPresented: true, sessionId: call.sessionId }
+    );
+    const refused = capabilitiesForMcpServer(registry, 'in-session').flatMap((capability) => {
+      const name = capability.surfaces.mcp?.toolName;
+      return name && wireRuleOf(gateViewOf(capability), proof).kind === 'refused' ? [name] : [];
+    });
+    return {
+      transport: 'wire',
+      proof,
+      identity,
+      agentId: call.agentId,
+      sessionId: call.sessionId,
+      hiddenToolNames: new Set([...visibility.hiddenToolNames, ...refused]),
+      runtimeHiddenToolNames: new Set(),
+    };
+  }
+
+  /** The context the call names. */
+  function contextOf(call: WireToolsCall): ToolsPortContext {
+    return {
+      agentId: call.agentId,
+      sessionId: call.sessionId,
+      ...(call.runId !== undefined ? { runId: call.runId } : {}),
+      ...(call.backgroundWorkId !== undefined ? { backgroundWorkId: call.backgroundWorkId } : {}),
+    };
+  }
+
+  /**
+   * Add the outsider mark to a bound run and its chat, when the call reports one or the run
+   * already carries one. Only ever called for a run the wire rule bound to this computer's boot,
+   * with that run's own agent's folder.
+   *
+   * The chat's read mark lasts until that chat's next turn on the home ends it (`endReadMark`),
+   * as a local read's does; a remote chat's next turn starts there from W15 on. Until then it
+   * holds more calls for a card, never fewer.
+   */
+  function keepMarks(runId: string, chatId: string, reported: boolean, agentPath: string): void {
+    const store = getRunRecord()?.store;
+    if (!store) throw new Error('The run record is not installed.');
+    if (!reported && !runCarriesOutsiderMark(store, runId)) return;
+    if (reported) addOutsiderMark(store, runId);
+    noteReadMark(chatId, agentPath, { kind: 'unknown' });
+  }
+
+  /** The tools the agent may see on its run, with only the fields the connection agreed. */
+  async function list(
+    port: ServerToolsPort,
+    call: WireToolsCall,
+    caller: WireCaller,
+    agreed: readonly string[]
+  ): Promise<ToolsListAnswer> {
+    const tools = await port.list(contextOf(call), caller);
+    const exposed = agreed.includes('tools.list.exposure');
+    const shaped = tools.map((tool) => {
+      if (exposed) return tool;
+      const { exposure: _exposure, ...bare } = tool;
+      return bare;
+    });
+    return { tools: shaped, toolsVersion: toolsVersionOf(shaped) };
+  }
+
+  /**
+   * Call one tool through the port, answering only with the fields the connection agreed. A
+   * computer someone else linked hears that a tool failed, never the home's error text, which
+   * can name a folder on the home (Security S8).
+   */
+  async function callTool(
+    port: ServerToolsPort,
+    call: Extract<WireToolsCall, { op: 'tools.call' }>,
+    caller: WireCaller,
+    signal: AbortSignal,
+    agreed: readonly string[]
+  ): Promise<ToolsPortOutcome> {
+    const outcome = await port.call(contextOf(call), caller, call.tool, call.input, signal);
+    if (!outcome.ok) {
+      if (caller.proof.ownerLinked || outcome.code in TOOLS_PORT_REFUSALS) return outcome;
+      logger.warn('[wire-tools] a tool failed for a computer someone else linked', {
+        hostId: caller.proof.hostId,
+        tool: call.tool,
+        code: outcome.code,
+      });
+      return { ok: false, code: outcome.code, message: FAILED_ELSEWHERE };
+    }
+    if (outcome.images === undefined || agreed.includes('tools.call.images')) return outcome;
+    const { images: _images, ...textOnly } = outcome;
+    return textOnly;
+  }
+
+  /** Answer one call; every refusal and every failure on the home is an answer, never a throw. */
+  async function answer(
+    call: WireToolsCall,
+    signal: AbortSignal,
+    computer: ProvenComputer
+  ): Promise<unknown> {
+    const refused = call.op === 'tools.list' ? { tools: [] } : toolsPortRefusal('not_your_run');
+    const registry = wiring.registry();
+    const proof = proofOf(computer);
+    if (!registry || !proof) return refused;
+    // Bound first: nothing about the agent is read, and nothing is written, for a call that is
+    // not this computer's boot's run of an agent placed here.
+    const named = { proof, agentId: call.agentId, sessionId: call.sessionId };
+    const bound = await runOfWireCall(reads, contextOf(call), named, Date.now());
+    if ('refused' in bound) return refused;
+    const caller = await callerOf(registry, call, proof);
+    if (!caller) return refused;
+    const port = portOf(registry);
+    if (call.op === 'tools.list') return list(port, call, caller, computer.agreed);
+    const reported = call.marks?.outsider === true;
+    keepMarks(bound.run.id, bound.run.sessionId, reported, caller.identity.agentPath);
+    return callTool(port, call, caller, signal, computer.agreed);
+  }
+
+  return {
+    async serve(call, signal, computer) {
+      try {
+        return await answer(call, signal, computer);
+      } catch (error) {
+        logger.error('[wire-tools] a call could not be answered', {
+          hostId: computer.hostId,
+          op: call.op,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return call.op === 'tools.list' ? { tools: [] } : toolsPortRefusal('tools_unavailable');
+      }
+    },
+  };
+}

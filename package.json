@@ -1,7 +1,7 @@
 {
   "name": "@dorkos/monorepo",
   "private": true,
-  "version": "0.150.0",
+  "version": "0.153.3",
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "scripts": {
@@ -45,6 +45,7 @@
     "check:own-mocks": "node scripts/check-own-mocks.ts",
     "check:turn-port": "node scripts/turn-port/check-turn-port-boundary.ts",
     "check:computer-wall": "node scripts/computer-wall/check-computer-wall.ts",
+    "check:in-session-direct": "node scripts/in-session-direct/check-in-session-direct.ts",
     "check:owner-checks": "node scripts/owner-checks/check-owner-checks.ts",
     "check:import-boundary": "node scripts/import-boundary/check-import-boundary.ts",
     "check:api-lint": "node scripts/api-lint/check-api-lint.ts",
@@ -131,7 +132,8 @@
       "fast-uri": "^3.1.9",
       "undici": "^7.30.2",
       "form-data": "^4.0.6",
-      "tar": "^7.5.24",
+      "@electron/rebuild>node-gyp": "^13.2.0",
+      "app-builder-lib>tar": "^8.0.2",
       "tmp": "^0.2.6",
       "cross-spawn": "^7.1.2",
       "ws": "^8.23.0",

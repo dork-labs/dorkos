@@ -4,7 +4,7 @@ This file is the single source of truth for documentation coverage mapping and m
 
 - `.claude/scripts/docs-coverage-map.mjs` - shared matcher; generates the JSON from this file and maps changed files to affected guides/docs
 - `.claude/hooks/check-docs-changed.sh` - Stop hook that reminds about affected guides (delegates matching to the helper)
-- `.claude/commands/docs/reconcile.md` - `/docs:reconcile` drift detection command (delegates matching to the helper)
+- `.agents/skills/docs-reconcile/SKILL.md` - `/docs-reconcile` drift detection skill (delegates matching to the helper)
 - `.claude/skills/writing-developer-guides/SKILL.md` - Guide authoring skill
 
 ## Retirement maintenance
@@ -15,7 +15,7 @@ This file is the single source of truth for documentation coverage mapping and m
 
 2026-10-09: Reconciled the architecture atlas and roadmap with the vision reset. Current-state diagrams retain today's separate servers; the separately marked target shows planned convergence. Added Doe and decision foundations, settled managed-remote contracts, audit/proactivity limits and a source-backed assessment. Earlier assessments remain dated history.
 
-2026-10-07 (DOR-2736 sweep): merged `adapter-catalog.md` into `relay-adapters.md` and moved what was left of `parallel-execution.md` into the `orchestrating-parallel-work` skill; both files are retired. Renamed the "cockpit" in guide prose to "the app" (identifiers keep their names), and corrected dead file paths in `architecture.md`, `interactive-tools.md`, `browser-testing.md`, `design-system.md`, `state-management.md`, `marketplace-installs.md` and `project-structure.md`.
+2026-10-07 (DOR-2736 sweep): merged `adapter-catalog.md` into `relay-adapters.md` and moved what was left of `parallel-execution.md` into a skill since retired (2026-12-15; its parts now live in `flow-engine.md` and the `creating-pull-requests` skill); both files are retired. Renamed the "cockpit" in guide prose to "the app" (identifiers keep their names), and corrected dead file paths in `architecture.md`, `interactive-tools.md`, `browser-testing.md`, `design-system.md`, `state-management.md`, `marketplace-installs.md` and `project-structure.md`.
 
 2026-10-04: Reconciled architecture credits payer scopes, managed compatibility forwarding, executable contributions and document/browser implementation boundaries. The dated assessment and roadmap rank lifecycle proof, recovery evidence and remaining migration ownership.
 
@@ -91,7 +91,8 @@ Maps source code patterns to the guides that document them. Patterns use `grep -
 | `room-repos.md` | A room's own git repo: on-disk layout and file-first sidecar, the one-writer rule, turn cwd resolution, the merge contract and its refusals, human saves and dirty-main repair, `ROOM.md` delivery, the worktree reap, and the trust boundary | `apps/server/src/services/rooms/repo/\|packages/shared/src/room-repo\|packages/shared/src/room-files\|apps/client/src/layers/features/file-explorer/\|operating-skills/src/skills/working-in-room-repos` |
 | `ci.md` | The CI pipeline for agents: required checks (ruleset only), local hooks, heavy runs and the disk floor, what runs where, ratchets, the merge queue, release branches, merging (auto-merge at open from open-pr.sh, the PR-side gates, holds, the queue door), the admin-merge guard, and changing the required set | `.github/workflows/\|lefthook.yml\|turbo.json\|^ci/required-checks\|scripts/should-arm-automerge\|scripts/assert-\|.claude/hooks/merge-guard\|.claude/rules/ci-pipeline\|creating-pull-requests/` |
 | `ci-steward.md` | CI Steward reference: the main canary, the data branch, the ledger format, the daily collector, verdicts, floors, triggers, the daily report, local hook timings, the census, the fence and the quarantine lane | `^ci/\|packages/ci-steward/\|ci-steward.yml` |
-| `load-gate.md` | How heavy local runs take turns inside: the gate's ticket and slot rules, the PATH shims, a coordinator's order line, and the older host-wide lock | `scripts/heavy-run-lock\|scripts/load-gate/\|scripts/heavy-shims/\|scripts/lib/heavy-\|services/core/load-gate/\|heavy-command-guard` |
+| `concurrency-and-load.md` | One word per idea for what limits work at once: heavy job, load gate, slot, `pnpm heavy`, the fallback lock, the agent chat limit, the per-agent turn limit, the schedule run limit, the warm process limit, the work queue, and the team's words (worker chat, project lead, coordinator) | `max-agent-chats\|sessions/slot-wait/\|services/core/load-gate/` |
+| `load-gate.md` | How heavy local runs take turns inside: the gate's ticket and slot rules, the PATH shims, a coordinator's order line, and the fallback lock | `scripts/heavy-run-lock\|scripts/load-gate/\|scripts/heavy-shims/\|scripts/lib/heavy-\|services/core/load-gate/\|heavy-command-guard` |
 | `paid-paths.md` | Every test, eval and server path that spends real money: its opt-in flag, its key, and why none can run from `pnpm test`, `pnpm verify`, pre-push or CI | `packages/evals/src/runner/credentials\|paid-provider\|scripts/harness-smoke/\|credits-inference\|test-community-deploy-live` |
 
 ## Pattern Syntax
@@ -301,7 +302,7 @@ The **GitHub repo description** (the one-line tagline on github.com/dork-labs/do
 
 ### Keyword Triggers
 
-Cross-cutting renames that affect many docs at once. The Stop hook and `/docs:reconcile` should grep for these terms in `docs/` whenever source code removes them.
+Cross-cutting renames that affect many docs at once. The Stop hook and `/docs-reconcile` should grep for these terms in `docs/` whenever source code removes them.
 
 | Old Term   | New Term  | Affected Docs                                                                                                                                        |
 | ---------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |

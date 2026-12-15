@@ -30,6 +30,7 @@ type ExtensionsConfig = UserConfig['extensions'];
  *
  * @param previous - The approval stored for the id, if any.
  * @param next - The approval being written.
+ * @internal Exported for testing.
  */
 export function isSameApprovedCopy(
   previous: ExtensionApprovedSource | undefined,

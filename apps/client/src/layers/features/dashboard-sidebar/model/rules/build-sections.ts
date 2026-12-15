@@ -18,23 +18,16 @@
 import type { SidebarDisplayFilter, SidebarGroup } from '@dorkos/shared/config-schema';
 import type { RoomSummary } from '@dorkos/shared/room-schemas';
 import { evaluateSmartGroup } from '@dorkos/shared/smart-groups';
-import type {
-  FixedSectionId,
-  SidebarCommandId,
-  SidebarIconId,
-  SidebarRowModel,
-  SidebarSectionModel,
-} from '../build-sidebar-model';
+import type { FixedSectionId, SidebarRowModel, SidebarSectionModel } from '../build-sidebar-model';
 import { SIDEBAR_SECTION_IDS } from '../build-sidebar-model';
 import type { SidebarSortMode } from '../section-sort-options';
 import type { AgentRosterEntry, SidebarState } from '../sidebar-state';
-import { appRows, appsNotice, heldDot } from './app-rows';
 import { indexAgentDms, type AgentDmIndex } from './agent-direct-messages';
 import { muteIndex } from './apply-mute-rules';
 import { liveSessionIdsForPath } from './live-sessions';
 import { rollUpCollapsedSection, rowNeedsYou } from './roll-up-collapsed-section';
 import { agentRow, roomRow, type RowContext } from './section-rows';
-import { rowKey } from './targets';
+import { doorRow, topSection } from './top-section';
 
 /**
  * When the SMART-section affordances appear: eight agents, or two runtimes.
@@ -399,76 +392,6 @@ interface SectionContent {
 }
 
 /**
- * A door: a row that opens a page rather than a conversation.
- *
- * Never dragged, never muted, never unread — the page it opens is where those
- * things live.
- *
- * @param commandId - What pressing it does.
- * @param icon - The glyph it draws.
- * @param primary - What it says.
- * @param reason - Its provenance.
- */
-function doorRow(
-  commandId: SidebarCommandId,
-  icon: SidebarIconId,
-  primary: string,
-  reason: string
-): SidebarRowModel {
-  const target = { kind: 'command', commandId } as const;
-  return {
-    key: rowKey(target),
-    target,
-    glyph: { kind: 'icon', icon },
-    primary,
-    reservesVerbLine: false,
-    unread: { tier: 'none' },
-    muted: false,
-    draggable: false,
-    reason,
-  };
-}
-
-/**
- * The headerless block at the head of the list: a door to each page that
- * holds what the list deliberately does not.
- *
- * **A top item never shows before its page exists.** Threads holds every thread
- * you are in, the Directory every agent and person; each is here because its
- * page is. To-dos stands between them only while to-dos are switched on.
- *
- * **Apps always stands, with its pins under it** (DOR-3970). The door never
- * disappears, not even when the list failed to load: then a quiet notice
- * replaces the pins, so a failed load never reads as "no apps".
- *
- * @param todos - The To-dos door's state, or `null` while to-dos are off.
- * @param apps - The Apps door's state.
- */
-function topSection(todos: SidebarState['todos'], apps: SidebarState['apps']): SidebarSectionModel {
-  const appsDoor = doorRow('open-apps', 'apps', 'Apps', 'top:apps');
-  const rows = [
-    doorRow('open-threads', 'threads', 'Threads', 'top:threads'),
-    heldDot(apps) ? { ...appsDoor, heldDot: true as const } : appsDoor,
-    ...appRows(apps),
-  ];
-  const notice = appsNotice(apps);
-  if (todos !== null) {
-    const door = doorRow('open-todos', 'todos', 'To-dos', 'top:todos');
-    rows.push(todos.badge > 0 ? { ...door, count: todos.badge } : door);
-  }
-  rows.push(doorRow('open-directory', 'directory', 'Directory', 'top:directory'));
-  return {
-    id: 'top',
-    label: null,
-    collapsible: false,
-    collapsed: false,
-    rows,
-    ...(notice ? { appsNotice: notice } : {}),
-    reason: 'section:top',
-  };
-}
-
-/**
  * Direct messages: one row per agent you have a direct message with, one per
  * conversation with people or with several agents, and the pinned agents.
  *
@@ -632,7 +555,7 @@ export function buildSections(state: SidebarState): SidebarSectionModel[] {
   );
 
   return [
-    topSection(state.todos, state.apps),
+    topSection(state),
     ...groupSections,
     ...SIDEBAR_SECTION_IDS.map((id) => {
       if (id === 'dms') return directMessagesSection(state, dmRows, isWorking);

@@ -23,7 +23,7 @@ const EntryPageSchema = z.object({
 });
 
 /** Non-secret receipt: no account details, session, message, or attachment contents. */
-export interface CommunityLiveOwnerReceipt {
+interface CommunityLiveOwnerReceipt {
   communityId: string;
   channelId: string;
   entryId: string;
@@ -69,7 +69,7 @@ interface ProofOptions {
 }
 
 /** One account on the proven community. Held in memory only; never part of a receipt. */
-export interface CommunityLiveAccount {
+interface CommunityLiveAccount {
   email: string;
   password: string;
 }
@@ -118,7 +118,7 @@ async function boundedBytes(response: Response): Promise<Buffer> {
 }
 
 /** One pinned origin and an in-memory cookie jar; neither can escape into the receipt. */
-export class ProofSession {
+class ProofSession {
   private readonly cookies = new Map<string, string>();
   /** The disposable community's https origin. */
   readonly origin: string;
@@ -322,7 +322,7 @@ export async function runCommunityLiveOwnerProof(
 }
 
 /** Non-secret receipt fields the second-member proof adds: ids and a flag only. */
-export interface CommunityLiveSecondMemberReceipt {
+interface CommunityLiveSecondMemberReceipt {
   secondMemberId: string;
   secondMemberReplyEntryId: string;
   secondMemberProof: true;

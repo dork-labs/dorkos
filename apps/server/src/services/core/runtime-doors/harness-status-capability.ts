@@ -44,7 +44,7 @@ type HarnessStatusRefusal =
   | 'failed';
 
 /** What the status read reads. */
-export interface HarnessStatusDeps {
+interface HarnessStatusDeps {
   /** Read one project's status, or say why not; `projectPath` is absolute. */
   readonly read: (
     projectPath: string
@@ -113,7 +113,7 @@ const HarnessStatusInputSchema = HarnessStatusQuerySchema.refine(
 );
 
 /** `harness.status`: what every agent tool does with every agent file in one project. */
-export const harnessStatusCapability = defineCapability({
+const harnessStatusCapability = defineCapability({
   id: 'harness.status',
   title: 'Read a project’s agent-file sharing',
   description:

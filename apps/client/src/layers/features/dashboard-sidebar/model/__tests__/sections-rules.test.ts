@@ -97,13 +97,14 @@ describe('the order, top to bottom', () => {
 });
 
 describe('the top items', () => {
-  it('are Threads, Apps and Directory, headerless, and nothing else', () => {
+  it('are Threads, Apps, To-dos and Directory, headerless, and nothing else', () => {
     const top = section(busyFixture, 'top');
     expect(top?.label).toBeNull();
     expect(top?.collapsible).toBe(false);
     expect(top?.rows.map((row) => [row.primary, row.target])).toEqual([
       ['Threads', { kind: 'command', commandId: 'open-threads' }],
       ['Apps', { kind: 'command', commandId: 'open-apps' }],
+      ['To-dos', { kind: 'command', commandId: 'open-todos' }],
       ['Directory', { kind: 'command', commandId: 'open-directory' }],
     ]);
   });
@@ -118,17 +119,6 @@ describe('the top items', () => {
 
   it('never fold, so the fold-all gesture has nowhere to keep one', () => {
     expect(persistedSectionId('top')).toBeNull();
-  });
-
-  it('hold a To-dos door between Threads and Directory only while to-dos are on', () => {
-    const on = section({ ...busyFixture, todos: { badge: 0 } }, 'top');
-    expect(on?.rows.map((row) => [row.primary, row.target])).toEqual([
-      ['Threads', { kind: 'command', commandId: 'open-threads' }],
-      ['Apps', { kind: 'command', commandId: 'open-apps' }],
-      ['To-dos', { kind: 'command', commandId: 'open-todos' }],
-      ['Directory', { kind: 'command', commandId: 'open-directory' }],
-    ]);
-    expect(section(busyFixture, 'top')?.rows.map((row) => row.primary)).not.toContain('To-dos');
   });
 
   it('give the To-dos door a neutral count of what is due, never an unread tier', () => {

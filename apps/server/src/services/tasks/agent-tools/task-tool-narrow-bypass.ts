@@ -48,7 +48,7 @@ import {
 } from './task-tool-allow-list.js';
 
 /** The refusal when the task changed while the call was being decided. */
-export const NARROW_CHANGED_REFUSAL = {
+const NARROW_CHANGED_REFUSAL = {
   error: AGENT_MODE_REFUSAL_ERROR,
   code: 'task_changed',
   message:
@@ -57,7 +57,7 @@ export const NARROW_CHANGED_REFUSAL = {
 } as const;
 
 /** The refusal when the call sends an empty list: that is a mode change alone. */
-export const NARROW_EMPTY_REFUSAL = {
+const NARROW_EMPTY_REFUSAL = {
   error: AGENT_MODE_REFUSAL_ERROR,
   code: 'allow_list_empty',
   message: 'To move it to Don’t ask with no commands, send `permissionMode` alone.',
@@ -69,7 +69,7 @@ export const NARROW_EMPTY_REFUSAL = {
  *
  * @param args - The call's arguments.
  */
-export function namesMoveToDontAsk(args: Record<string, unknown>): boolean {
+function namesMoveToDontAsk(args: Record<string, unknown>): boolean {
   const keys = Object.keys(args);
   return (
     args.permissionMode === ALLOW_LIST_MODE &&
@@ -104,7 +104,7 @@ export function updateTaskAllowList(
  *   the tool gate saw, so its grant can be read back.
  * @param who - Who is calling.
  */
-export async function moveToDontAskWithList(
+async function moveToDontAskWithList(
   deps: AgentToolDeps,
   args: { id: string } & Record<string, unknown>,
   who: AllowListUpdateCaller
@@ -241,7 +241,7 @@ const NO_MODE_REFUSAL = {
 } as const;
 
 /** The refusal when the task changed after its file was already moved to Don't ask. */
-export const CHANGED_AFTER_FILE_REFUSAL = {
+const CHANGED_AFTER_FILE_REFUSAL = {
   error: AGENT_MODE_REFUSAL_ERROR,
   code: 'task_changed',
   message:

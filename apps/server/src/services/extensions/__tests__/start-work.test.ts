@@ -54,7 +54,7 @@ import { holdRun, releaseRun } from '../../session/turn-port/facts.js';
 
 import { applySessionOriginOverlays } from '../../session/origin/session-origin-overlays.js';
 import { _forgetTitles } from '../../session/origin/started-by-origin-overlay.js';
-import { SessionStartedByStore } from '../../session/origin/session-started-by-store.js';
+import { SessionStartedByStore } from '../../conversations/chat-origin/session-started-by-store.js';
 import { StartWorkService, setStartWorkService, type StartWorkDeps } from '../start-work.js';
 import { createDataProviderContext } from '../extension-server-api-factory.js';
 import { createInboxFixture, shipDecision } from '../inbox/__tests__/inbox-fixture.js';

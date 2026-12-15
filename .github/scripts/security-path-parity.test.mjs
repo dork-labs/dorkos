@@ -263,6 +263,66 @@ const additions = [
   // DOR-5484 (C10-1): the tools port's contract and what a computer reports.
   ['packages/shared/src/tools-port.ts', 'packages/shared/src/tools-ports.ts'],
   ['packages/shared/src/computer-records.ts', 'packages/shared/src/computer-record.ts'],
+  // DOR-5152 (C13-1): the record kinds' schemas, and the space side's writers that decide
+  // whether a computer's record is accepted.
+  ['packages/shared/src/computer-records/base.ts', 'packages/shared/src/computer-record/base.ts'],
+  [
+    'apps/server/src/services/runs/records/index.ts',
+    'apps/server/src/services/run/records/index.ts',
+  ],
+  // DOR-5292 (W14-1): the receiver that writes another computer's reports once, with the one
+  // place a remote run's owner is built and compared (`wire-receipts/remote-owner.ts`).
+  [
+    'apps/server/src/services/runs/wire-receipts/wire-receiver.ts',
+    'apps/server/src/services/run/wire-receipts/wire-receiver.ts',
+  ],
+  // DOR-5291 (W12): the home's server for an agent computer's DorkOS tool calls, which reads
+  // whether the owner linked the computer and mints the proof the gate decides on.
+  [
+    'apps/server/src/startup/wire-tools/wire-tools-server.ts',
+    'apps/server/src/startup/wire-tool/wire-tools-server.ts',
+  ],
+  // DOR-5152 (C13-2): the re-key writer that decides from the space's data whether a re-key's
+  // destination is free, the computer's re-key that keeps its own checks, the shared
+  // started-by and touch shapes, and the boot step that hands the writer its reads.
+  [
+    'apps/server/src/services/conversations/chat-origin/chat-rekey.ts',
+    'apps/server/src/services/conversation/chat-origin/chat-rekey.ts',
+  ],
+  [
+    'apps/server/src/services/session/recovery/rekey-metadata.ts',
+    'apps/server/src/services/session/recovery/rekey-metadatas.ts',
+  ],
+  ['packages/shared/src/chat-origin.ts', 'packages/shared/src/chat-origins.ts'],
+  // The boot step that hands the re-key writer the space's reads (C13-2, Security S-2).
+  ['apps/server/src/startup/space-views.ts', 'apps/server/src/startup/space-view.ts'],
+  // DOR-5152 (C13, D3): the one way turn code reports a record, and the slot it goes to.
+  [
+    'apps/server/src/services/core/record-producer/record-producer.ts',
+    'apps/server/src/services/core/record-producers/record-producer.ts',
+  ],
+  // DOR-5152 (C13-3): the run-lifecycle emitter, which wakes a failed run's agent only when the
+  // run is positively unmarked (Security M6, DOR-3036).
+  [
+    'apps/server/src/services/notifications/emitters/run-lifecycle.ts',
+    'apps/server/src/services/notifications/emitters/run-lifecycles.ts',
+  ],
+  // DOR-5152 (C13-5): the boot step that hands the record writers their mark, seat and config
+  // ports and the producers their record keys, and the carried level's writer (M5, M3).
+  [
+    'apps/server/src/startup/records/record-ports.ts',
+    'apps/server/src/startup/record/record-ports.ts',
+  ],
+  [
+    'apps/server/src/services/conversations/chat-origin/carried-level.ts',
+    'apps/server/src/services/conversation/chat-origin/carried-level.ts',
+  ],
+  // DOR-5152 (C13-3, Security's read): the space side's notice port, which renders a computer's
+  // notice from its own registry and names an agent only from Mesh.
+  [
+    'apps/server/src/services/notifications/computer-records/notice-port.ts',
+    'apps/server/src/services/notifications/computer-record/notice-port.ts',
+  ],
   // DOR-5170 (W6): a Mac as the home, its pipes' listeners and key, what classes a request as
   // this computer, and this server's role, which the agent computer's dial gate reads.
   [
@@ -463,11 +523,7 @@ for (const [match, miss] of [
     'apps/server/src/lib/relay/chat-route-widening.ts',
     'apps/server/src/lib/relayx/chat-route-widening.ts',
   ],
-  // C5 (DOR-5457): visibility homes. Whose browser an agent may use, and who sees which chats.
-  [
-    'apps/server/src/services/core/browser-registry/owner/owner-scope-resolver.ts',
-    'apps/server/src/services/core/browser-registry-x/owner-scope-resolver.ts',
-  ],
+  // C5 (DOR-5457): visibility homes. Who sees which chats.
   [
     'apps/server/src/services/session/catalog/session-list-space-view.ts',
     'apps/server/src/services/session/catalog/session-list-space-views.ts',

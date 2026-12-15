@@ -43,6 +43,7 @@ const pipeOfRequest = new WeakMap<IncomingMessage, string>();
  * pipe's listener: the mark is the listener's, never the request's.
  *
  * @param req - Any request.
+ * @internal Exported for testing.
  */
 export function pipeOf(req: IncomingMessage): string | null {
   return pipeOfRequest.get(req) ?? null;

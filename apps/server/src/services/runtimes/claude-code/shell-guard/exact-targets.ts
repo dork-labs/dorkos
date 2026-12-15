@@ -70,6 +70,7 @@ const PURE_QUALIFIER = /^(?:[/.@=p*%rwxAIERWXsStUG^\-MTNDn]|[oO][nLlamcdN]|\[-?\
  * @param command - The command line.
  * @param roots - This launch's folders.
  * @param call - What the runtime says about this call.
+ * @internal Exported for testing.
  */
 export function unclearWrite(
   command: string,

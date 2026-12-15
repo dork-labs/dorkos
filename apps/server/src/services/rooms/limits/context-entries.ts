@@ -33,6 +33,7 @@ import {
  * (`room-context.ts` `roomName`), so it needs no mark.
  *
  * @param context - The context `buildRoomContext` returned for this turn.
+ * @internal Exported for testing.
  */
 export function contextEntryIds(context: RoomContextData): string[] {
   return [

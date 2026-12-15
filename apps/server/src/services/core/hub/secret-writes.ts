@@ -48,7 +48,7 @@ import {
 } from '../../../lib/secret-store/secret-write-ledger.js';
 
 /** One secret a store holds now, and when its store last changed. */
-export interface HeldSecret extends SecretPair {
+interface HeldSecret extends SecretPair {
   /** The store's last-modified time (ISO 8601): never earlier than this secret's write. */
   storeChangedAt: string;
 }

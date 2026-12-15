@@ -20,7 +20,7 @@ import { apikey, eq, type Db } from '@dorkos/db';
 import { logger } from '../../../../lib/logger.js';
 
 /** The file the CLI saves its key in, inside the data folder. */
-export const SAVED_KEY_FILE = 'api-key';
+const SAVED_KEY_FILE = 'api-key';
 
 /** The command line's saved key, as the server knows it. */
 export interface SavedKeyRef {

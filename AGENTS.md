@@ -105,13 +105,13 @@ Rules today:
 
 `/flow` is the workflow engine. It lives in the marketplace repo (`dork-labs/marketplace`, `plugins/flow/`) and works here only once installed from the DorkOS Marketplace at project scope; there is no in-repo copy. All tracker I/O goes through its `linear-adapter` skill. The Linear team key is `DOR`. Reach Linear by hand only through the DorkOS Linear connection: `connectors_list_granted_operations` lists the actions, and `connectors_execute_read` / `connectors_execute_write` run them, guarded and audited. Never through a shared `composio` command-line login: it skips that guard and its audit (DOR-5645; `scripts/no-composio-cli/check-no-composio-cli.ts` enforces it). Never the `artblocks` work account. Reference: `contributing/flow-engine.md`.
 
-**Filing an issue means triaging it** ([contributing/prioritization.md](contributing/prioritization.md)): a MoSCoW priority, a size, a project, proof, a "done when" and a duplicate check. Group small follow-ups from one PR in one parent issue.
+**Filing an issue means triaging it** ([contributing/prioritization.md](contributing/prioritization.md)): a MoSCoW priority, a size, a project, proof, a "done when" and a duplicate check. A review finding is fixed in its PR, noted as a `## Left out` line in the PR body, or, only if it is a Must the PR can't fix, filed and worked at once by the lead that found it ("Review findings" in that file).
 
 If compaction fires mid-`/flow`, keep verbatim: the work item id and title, stage and sub-step, gate state, spec dir, worktree path and branch, `flow-state.json`, open PR, and your assumptions.
 
 ## Worktrees
 
-**One checkout, one writer.** Several agents work in this repo at once, and two writers in one checkout corrupt each other's work. Make code changes in your own worktree (`working-in-worktrees` skill, `/worktree:create`). Stay in `main` only when you are surely the only writer and the change is non-code (research, specs, tracker). Don't create a worktree from inside one, and don't remove one with uncommitted or unpushed work.
+**One checkout, one writer.** Several agents work in this repo at once, and two writers in one checkout corrupt each other's work. Make code changes in your own worktree (`working-in-worktrees` skill, `/worktree-create`). Stay in `main` only when you are surely the only writer and the change is non-code (research, specs, tracker). Don't create a worktree from inside one, and don't remove one with uncommitted or unpushed work.
 
 **Pin the base once.** Worktrees share `origin/*` and the object store, so another session's `git fetch` can move `origin/main` between two of your commands. Run `git rev-parse origin/main` once and compare against that SHA, pasted literally (Claude Code can't check a `$VAR` before it runs and will ask a person).
 
@@ -150,7 +150,7 @@ The full guide is [contributing/ci.md](contributing/ci.md). What you must know:
 - **Never merge directly or with admin rights** (`.claude/hooks/merge-guard.mjs` refuses it). A hand arm is always `gh pr merge --auto --match-head-commit <sha> <n>`. Keep a green PR from merging with the `hold` label and a `hold:` comment naming a working owner and a time; a hold older than 24h goes to @dorkos-pm, who takes to Dorian only what needs him.
 - **A red is not a reason to add load.** After a first queue ejection, read the failing job; once it's plainly not yours, re-queue it once (the hand arm above). The same check failing again at the same head is real: read the log and push a fix. Don't push empty commits.
 - **Change the pipeline as an experiment:** a ledger entry in `ci/ledger/` with a hypothesis (`stewarding-ci-pipeline` skill). Every required check reports on both `pull_request` and `merge_group`, with no path filter.
-- **Heavy local runs** (builds, multi-file tests, typechecks, installs, Playwright, Docker) wait in the load gate: `pnpm heavy <command>`. Exit 75 means try again later. `git commit` and `git push` are light. Start nothing heavy while free disk is under the floor in `contributing/ci.md`.
+- **Heavy local runs** (builds, multi-file tests, typechecks, installs, Playwright, Docker) wait in the load gate, the one line for heavy jobs on this computer. A DorkOS chat joins it on its own; from a terminal, use `pnpm heavy <command>`. Exit 75 means try again later. `git commit` and `git push` are light. Start nothing heavy while free disk is under the floor in `contributing/ci.md`. The words for every limit on work at once (slot, fallback lock, agent chat limit, work queue, worker chat) are defined in `contributing/concurrency-and-load.md`.
 - **Don't print full process command lines** (`ps -ww`, `ps aux`, `pgrep -a`); they can show tokens.
 - **A throwaway test server gets a throwaway home:** a temp `DORK_HOME`, `DORKOS_TEST_RUNTIME=true`, and `HOME` and `CLAUDE_CONFIG_DIR` pointed inside the temp folder. Keep that folder outside the repo. The temp `HOME` is only for a server or a `claude` binary you start directly.
 - **Never run `pnpm`, `npx`, `yarn` or `corepack` with `HOME`, `XDG_*` or `PNPM_HOME` overridden**, not even through `pnpm heavy`. Under a fake home the package manager installs itself there, and inside the repo it does so without end and takes the Mac down. Inside a test, set a fake home with `vi.stubEnv`.
@@ -169,7 +169,7 @@ Build it, never by hand: `pnpm exec tsx scripts/provenance/provenance-line.ts --
 
 - **Research:** `research/YYYYMMDD_topic-slug.md`. Check `research/` before doing new research ([research/README.md](research/README.md)).
 - **Ids:** new ADRs and specs use timestamp ids from `.claude/scripts/id.ts` (ADR-0312).
-- **ADRs:** `decisions/<id>-<slug>.md` plus `manifest.json`; `/adr:*` commands.
+- **ADRs:** `decisions/<id>-<slug>.md` plus `manifest.json`; the `/adr-*` skills.
 - **Specs:** `specs/<slug>/` with `manifest.json` ([specs/README.md](specs/README.md)). **Plans:** `plans/`.
 - **Audits:** one charter per domain in `audits/<domain>.md` (`audits/README.md`).
 - **Changelog:** fragments in `changelog/unreleased/`, compiled at release. Don't edit `CHANGELOG.md` by hand (`changelog/README.md`).

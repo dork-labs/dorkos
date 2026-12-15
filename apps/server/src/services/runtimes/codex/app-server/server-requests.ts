@@ -51,6 +51,8 @@ export const PERMISSIONS_TOOL_NAME = 'Permissions';
 export interface ServerRequestTurnView {
   /** The same policy roots the transport prepared for this turn. */
   readonly fileRoots?: CodexFilePolicy['roots'];
+  /** The turn's held-only folders and live hold (`held-folders.ts`). */
+  readonly heldWrites?: CodexFilePolicy['heldWrites'];
   /** The item's input, optionally requiring a start from a specific tool. */
   inputOf(itemId: string, toolName?: string): string | undefined;
   /** The MCP tool calls of one server still running in the turn. */
@@ -60,10 +62,11 @@ export interface ServerRequestTurnView {
 /** Keep the live item lookup and a private copy of the policy used for this turn. */
 export function requestTurnView(
   mapper: ServerRequestTurnView,
-  roots?: CodexFilePolicy['roots']
+  policy?: CodexFilePolicy
 ): ServerRequestTurnView {
   return {
-    fileRoots: roots && structuredClone(roots),
+    fileRoots: policy && structuredClone(policy.roots),
+    heldWrites: policy?.heldWrites,
     inputOf: (id, name) => mapper.inputOf(id, name),
     runningMcpCalls: (server) => mapper.runningMcpCalls(server),
   };

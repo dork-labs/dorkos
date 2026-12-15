@@ -41,7 +41,11 @@ import { join, relative, sep } from 'node:path';
 import ts from 'typescript';
 import type { BannedTerm, Violation } from '../check-vocab-gate.js';
 
-/** The waves this scope enforces. Wave 8 ("Wi-Fi", DOR-5135) is the only one so far. */
+/**
+ * The waves this scope enforces. Wave 8 ("Wi-Fi", DOR-5135) is the only one so far.
+ *
+ * @internal Exported for testing.
+ */
 export const CODE_PROSE_WAVES = new Set(['wave-8']);
 
 /** The workspace folders scanned: `src` under every app and package. */
@@ -55,7 +59,7 @@ const SOURCE_FILE = /\.(c|m)?tsx?$|\.(c|m)?jsx?$/;
 const JSON_FILE = /\.json$/;
 
 /** Whether `term` is spelled out with punctuation, so no name can hold it ("wi-fi", not "wifi"). */
-export function isSpelledOut(term: string): boolean {
+function isSpelledOut(term: string): boolean {
   return !/^[\w$]+$/.test(term);
 }
 
@@ -72,7 +76,7 @@ function blankBackticks(text: string): string {
  *
  * @param term - A banned term, matched without regard to case.
  */
-export function proseMatcher(term: string): RegExp {
+function proseMatcher(term: string): RegExp {
   const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   if (isSpelledOut(term)) return new RegExp(`(?<![\\w$])${escaped}(?![\\w$])`, 'gi');
   return new RegExp(`(?<![\\w$]|[\\w$][-./])${escaped}(?![\\w$]|[-./][\\w$])`, 'gi');
@@ -203,6 +207,7 @@ function literals(
  * @param filePath - Repo-relative path, used for reporting and the JSX check.
  * @param text - The file's contents.
  * @param terms - Banned terms, already narrowed to {@link CODE_PROSE_WAVES}.
+ * @internal Exported for testing.
  */
 export function scanCodeProse(filePath: string, text: string, terms: BannedTerm[]): Violation[] {
   if (terms.length === 0) return [];

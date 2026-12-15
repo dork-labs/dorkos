@@ -6,8 +6,11 @@
  *
  * @module startup/steps/late-routes
  */
-import { setTeamRosterReader } from '../../services/identity/team-capabilities.js';
-import { teamRosterReader } from '../../routes/team.js';
+import {
+  setTeamMemberRoomsReader,
+  setTeamRosterReader,
+} from '../../services/identity/team-capabilities.js';
+import { teamMemberRoomsReader, teamRosterReader, type TeamRouterDeps } from '../../routes/team.js';
 import { listRecentSessions } from '../../services/session/index.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import {
@@ -27,6 +30,7 @@ import { logger } from '../../lib/logger.js';
 import { bootProgress } from '../boot-watch/boot-progress.js';
 import { startMarketplace } from '../marketplace.js';
 import { TerminalManager } from '../../services/terminal/index.js';
+import { wireToolsStep } from '../wire-tools/index.js';
 import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
 import type { WireRoomsResult } from './rooms.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
@@ -101,9 +105,9 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
   // The team roster — one READ of every identity on this install (ADR
   // 260806-222535). Always mounted, and mounted even when the mesh did not
   // start: the person reading the page is on the roster, so a missing agent
-  // registry is a `warnings[]` entry rather than a dead route. Served from the
-  // Hono `/api` app (`http/hono-api.ts`), which reads this.
-  deps.team = {
+  // registry is a `warnings[]` entry rather than a dead route. Served by the
+  // capability mount (`team.list`, `team.member_rooms`, DOR-4978).
+  const team: TeamRouterDeps = {
     authors: roomAuthors,
     // `GET /api/team/:memberId/rooms` — where one member can be found (spec
     // `profile-unification` §3.2). The store rather than `RoomService`: this
@@ -139,8 +143,8 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     configDisplayNameSource: () => configManager.getAll().profile.displayNameSource,
     defaultAgentName: () => configManager.getAll().agents.defaultAgent,
   };
-  // `GET /api/team` reads it through the capability mount (`team.list`, DOR-4978).
-  setTeamRosterReader(teamRosterReader(deps.team));
+  setTeamRosterReader(teamRosterReader(team));
+  setTeamMemberRoomsReader(teamMemberRoomsReader(team));
 
   // The operator's own profile — their photo and their name (spec
   // `identity-consistency` §W3.3, §W3.5). The store is chosen HERE and nowhere
@@ -368,6 +372,12 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
   });
   deps.terminal = refs.terminalManager;
   mountedRouters.push('terminal');
+  // DorkOS tools for an agent computer's agents, served over its channel (W12).
+  wireToolsStep({
+    db,
+    registry: () => refs.capabilityRegistry,
+    meshCore: () => refs.meshCore,
+  });
   logger.info('[DorkOS] routes mounted', { routers: mountedRouters.join(' ') });
   bootProgress.mark('routes mounted');
 }

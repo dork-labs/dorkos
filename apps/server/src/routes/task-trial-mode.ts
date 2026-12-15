@@ -31,7 +31,7 @@ export type TrialMode =
  * @param task - The schedule, or undefined when it does not exist.
  * @param meshCore - Finds the task's agent folder, for its runtime.
  */
-export async function pendingTrialMode(
+async function pendingTrialMode(
   task: Task | undefined | null,
   meshCore?: Pick<MeshCore, 'getProjectPath'>
 ): Promise<TrialMode> {
@@ -51,6 +51,7 @@ export async function pendingTrialMode(
  *
  * @param picked - The mode picked on the card.
  * @param capMode - The mode the trial would otherwise run at.
+ * @internal Exported for testing.
  */
 export function pickIsStricter(picked: string, capMode: string): boolean {
   return isLooserScheduleMode(capMode, picked) && !isLooserScheduleMode(picked, capMode);

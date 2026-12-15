@@ -65,14 +65,12 @@ import { rememberedChatTitle } from '../../../session/origin/started-by-origin-o
 import { type SessionStartArgs, type SessionStartResult } from './input.js';
 import { jsonContent, type AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 import { startCarriesWords } from './facts.js';
-import { chatlessCallerStop } from './session-start-permission.js';
 import {
   checkedStart,
   refuse,
   type SessionStartCallerResolver,
 } from './session-start-preflight.js';
 
-export type { SessionStartResult } from './input.js';
 export type { SessionStartCallerResolver } from './session-start-preflight.js';
 
 /**
@@ -384,10 +382,7 @@ function createSessionStartHandler(
 /** The spin-off tool's callable after startup and caller selection. */
 export type SessionStartHandler = ReturnType<typeof createSessionStartHandler>;
 
-/** Give the capability and the queue the same handler and caller-level check. */
+/** Bind the spin-off handler to startup's services. */
 export function bindSessionStart(services: StartServices) {
-  return {
-    createSessionStartHandler: createSessionStartHandler.bind(null, services),
-    chatlessCallerStop,
-  };
+  return { createSessionStartHandler: createSessionStartHandler.bind(null, services) };
 }

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import '../conversations/chat-origin/__tests__/starter-rows.fixture.js'; // a new chat's birth writes its starter row, as on a Mac
 import { MeshCore } from '@dorkos/mesh';
 import { noopLogger } from '@dorkos/shared/logger';
 import { CapabilityApprovalRequiredEventSchema } from '@dorkos/shared/schemas';
@@ -53,7 +54,7 @@ import { setSpinOffTurnPort } from '../conversations/chat-messages/startup/spin-
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../session/origin/session-started-by-store.js';
+} from '../conversations/chat-origin/session-started-by-store.js';
 import { disposeProjector } from '../session/session-state-projector.js';
 import { setRunAgentResolver } from '../session/turn-port/index.js';
 import { useRealComputerReads } from '../runs/__tests__/computer-reads.fixture.js';

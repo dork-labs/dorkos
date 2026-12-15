@@ -18,7 +18,7 @@ import {
   PROTECTED_PATHS,
   type ProtectedPath,
 } from '../../../core/protected-paths/protected-paths.js';
-import { realLocation } from '../tool-gate/held-turn-reads.js';
+import { diskName, realLocation, relativeOnDisk } from '../tool-gate/held-turn-reads.js';
 import { cookieStoreRules, namesCookieStore, writesCookieStore } from './cookie-store-writes.js';
 import { desktopDataTest } from './desktop-data.js';
 import { MADE_NAME } from './known-outputs.js';
@@ -33,6 +33,16 @@ import {
   scriptTexts,
   SHELLS,
 } from './shell-command.js';
+import type { HeldFolders } from '../folder-settings/dev-link-deny.js';
+import { heldFolderTest, type HeldFolderKind } from '../folder-settings/held-folder-test.js';
+import {
+  findDeletes,
+  findStarts,
+  findTargets,
+  moveSources,
+  WRITERS,
+} from './command-writes/find-move-words.js';
+import { gitOutputWords, heldGitReach } from './command-writes/git-work-tree.js';
 import type { ShellSegment } from './shell-words.js';
 import type { ShellWriteVerdict } from './verdict.js';
 import type { UnclearWhy } from './word-exactness.js';
@@ -73,20 +83,6 @@ const PATTERN_FLAG = /^(-[A-Za-z]*[ef]|--regexp(=.*)?|--file(=.*)?)$/;
 /** `rg`, `ag` and `ack` skip hidden files unless a flag like one of these says otherwise. */
 const SEES_HIDDEN = /^(-[A-Za-z.]*[u.a][A-Za-z.]*|--hidden|--all-types|--unrestricted)$/;
 
-/** Commands that change every file they name. */
-const WRITERS = new Set([
-  'rm',
-  'rmdir',
-  'unlink',
-  'shred',
-  'tee',
-  'touch',
-  'ln',
-  'mkdir',
-  'chmod',
-  'chown',
-  'truncate',
-]);
 /** Commands that write only to their last operand, or to the folder a flag names. */
 const COPIERS = new Set(['cp', 'rsync', 'install', 'scp']);
 /** The flags that name where a command writes. */
@@ -148,6 +144,11 @@ export interface ShellGuardRoots {
   unclearRefuses?: boolean;
   /** The shell that runs the command, recorded per launch; left out, it is unknown (Z1). */
   shell?: 'bash' | 'zsh' | 'sh' | 'unknown';
+  /**
+   * The folders this turn may not write because it is held (DOR-5023): dev-linked folders and
+   * mini apps folders, whose code runs with no click. Left out for a turn that is not held.
+   */
+  heldFolders?: HeldFolders;
 }
 
 /** A shared path's name as a regex body: `*` stays inside one name. */
@@ -177,7 +178,7 @@ function spellings(folder: string): string[] {
 
 /** Whether `child` is `parent` or below it. */
 function within(parent: string, child: string): boolean {
-  const relative = path.relative(parent, child);
+  const relative = relativeOnDisk(parent, child);
   return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
@@ -206,7 +207,7 @@ function fixedReadRules(roots: ShellGuardRoots): RootRule[] {
 /** Whether `target` falls under a rule. */
 function underRule(target: string, rule: RootRule): boolean {
   if (!within(rule.base, target)) return false;
-  return rule.test.test(path.relative(rule.base, target));
+  return rule.test.test(relativeOnDisk(rule.base, target));
 }
 
 /**
@@ -392,53 +393,8 @@ export interface WrittenWord {
    * what it names: with the protected-files list on, it counts as a whole removal (DOR-5249).
    */
   takes?: boolean;
-}
-
-/** The folders a `find` starts in, past the options that may come before them. */
-function findStarts(args: readonly string[]): string[] {
-  const starts: string[] = [];
-  let i = 0;
-  // Options that come before the paths: -H -L -P -E -X -s -x, `-D x`, `-O n` or `-On`, BSD's `-f path`.
-  for (; i < args.length; i++) {
-    const arg = args[i]!;
-    if (/^-[HLPEXsx]+$/.test(arg) || /^-O\d+$/.test(arg)) continue;
-    if (arg === '-D' || arg === '-O') i++;
-    else if (arg === '-f') starts.push(args[++i] ?? '');
-    else break;
-  }
-  for (; i < args.length && !args[i]!.startsWith('-') && args[i] !== '!' && args[i] !== '('; i++) {
-    starts.push(args[i]!);
-  }
-  return starts;
-}
-
-/** Whether a `find` removes what it matches: `-delete`, or an `-exec` that writes. */
-function findDeletes(args: readonly string[]): boolean {
-  const execAt = args.findIndex((arg) => /^-(exec|execdir|ok|okdir)$/.test(arg));
-  const execVerb = execAt === -1 ? '' : path.basename(args[execAt + 1] ?? '');
-  return args.includes('-delete') || WRITERS.has(execVerb) || INTERPRETERS.has(execVerb);
-}
-
-/** The words of a `find` that would change files: its starting folders and what it looks for. */
-function findTargets(args: readonly string[]): string[] {
-  if (!findDeletes(args)) return [];
-  const starts = findStarts(args);
-  const names = args.filter((_, i) => /^-i?name$/.test(args[i - 1] ?? ''));
-  return [...starts, ...starts.flatMap((start) => names.map((name) => `${start}/${name}`))];
-}
-
-/** What a `mv` takes from where it is: every operand but where it lands, the last or `-t`'s. */
-function moveSources(args: readonly string[]): string[] {
-  const operands: string[] = [];
-  let into: string | undefined;
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i]!;
-    const short = /^-[A-Za-z]*t(.*)$/.exec(arg);
-    if (short || arg === '--target-directory') into = (short?.[1] || args[++i]) ?? '';
-    else if (arg.startsWith('--target-directory=')) into = arg.slice('--target-directory='.length);
-    else if (!arg.startsWith('-')) operands.push(arg);
-  }
-  return into === undefined ? operands.slice(0, -1) : operands;
+  /** Whether it writes anything below it, as an archive's target folder does (DOR-5023). */
+  spreads?: boolean;
 }
 
 /**
@@ -505,6 +461,8 @@ export function writtenWords(segment: ShellSegment, previous?: ShellSegment): Wr
   if (database && !database.reads) written.push(plain(database.database));
   if (verb === 'git') {
     const rest = args[0] === '-C' ? args.slice(2) : args;
+    // What it writes by name, whatever the subcommand (DOR-5023): `--output`, `-o`, a bundle.
+    written.push(...gitOutputWords(rest).map((word) => plain(word)));
     const sub = rest.find((arg, i) => !arg.startsWith('-') && !/^-c$/.test(rest[i - 1] ?? ''));
     const indexOnly =
       rest.some((arg) => /^(--staged|-S|--cached)$/.test(arg)) &&
@@ -527,9 +485,13 @@ export function writtenWords(segment: ShellSegment, previous?: ShellSegment): Wr
   }
   const outputFlags = OUTPUT_FLAGS[verb === 'mv' ? 'cp' : verb] ?? [];
   args.forEach((arg, i) => {
-    if (outputFlags.includes(args[i - 1] ?? '')) written.push(plain(arg));
+    // An archive lands anything below its folder (DOR-5023).
+    const spreads = verb === 'tar' || verb === 'unzip';
+    if (outputFlags.includes(args[i - 1] ?? '')) written.push({ ...plain(arg), spreads });
     for (const flag of outputFlags) {
-      if (arg.startsWith(`${flag}=`)) written.push(plain(arg.slice(flag.length + 1)));
+      if (arg.startsWith(`${flag}=`)) {
+        written.push({ ...plain(arg.slice(flag.length + 1)), spreads });
+      }
     }
   });
   // A shell's script was already read as commands of its own, so only other programs' scripts.
@@ -565,7 +527,11 @@ function namesLanding(source: string, word: string): string[] {
  * @param command - The command line.
  * @param roots - This launch's folders.
  */
-export function shellWriteVerdict(command: string, roots: ShellGuardRoots): ShellWriteVerdict {
+export function shellWriteVerdict(
+  command: string,
+  roots: ShellGuardRoots,
+  found: { held?: HeldFolderKind } = {}
+): ShellWriteVerdict {
   if (command.length > MAX_COMMAND || /[\uE000-\uF8FF]/.test(command)) return 'unreadable';
   const full = roots.full === true;
   const cookieStores = cookieStoreRules(roots, spellings, full);
@@ -573,16 +539,29 @@ export function shellWriteVerdict(command: string, roots: ShellGuardRoots): Shel
   const homes = roots.agentHomes().flatMap(spellings);
   const agentsFolders = spellings(path.join(roots.dorkHome, 'agents'));
   const listed = protectedWrites(roots, spellings);
+  const held = heldFolderTest(roots.heldFolders, spellings);
   /** Whether a home's own setup is touched by a write to `target`. */
   const inHome = (home: string, target: string, whole: boolean): boolean => {
     if (whole && within(target, home)) return true;
     if (!within(home, target)) return false;
-    const relative = path.relative(home, target).split(path.sep).join('/');
-    return (open.includes(home) ? OPEN_HOME_KEEPS : SETUP).test(relative);
+    const relative = relativeOnDisk(home, target).split(path.sep).join('/');
+    const opened = open.some((one) => diskName(one) === diskName(home));
+    return (opened ? OPEN_HOME_KEEPS : SETUP).test(relative);
   };
   // What the command's earlier steps changed, for a path the disk can't resolve yet.
   const earlier = { changed: [] as string[], folderMoved: false };
-  const reaches = (target: string, whole: boolean, wholeHome = whole): boolean => {
+  const reaches = (
+    target: string,
+    whole: boolean,
+    wholeHome = whole,
+    heldWhole = wholeHome
+  ): boolean => {
+    // A held turn's write into a folder whose code runs with no click (DOR-5023).
+    const heldKind = held?.reaches(target, heldWhole);
+    if (heldKind) {
+      found.held = heldKind;
+      return true;
+    }
     if (homes.some((home) => inHome(home, target, wholeHome))) return true;
     // A browser sign-in store: a planted cookie starts every later agent browser signed in.
     if (writesCookieStore(target, whole, cookieStores)) return true;
@@ -590,7 +569,7 @@ export function shellWriteVerdict(command: string, roots: ShellGuardRoots): Shel
     // A home the registry hasn't noticed yet is still a home.
     return agentsFolders.some((agents) => {
       if (!within(agents, target) || target === agents) return wholeHome && within(target, agents);
-      const owner = path.relative(agents, target).split(path.sep)[0]!;
+      const owner = relativeOnDisk(agents, target).split(path.sep)[0]!;
       return inHome(path.join(agents, owner), target, wholeHome);
     });
   };
@@ -601,24 +580,43 @@ export function shellWriteVerdict(command: string, roots: ShellGuardRoots): Shel
   const guarded = (name: string): boolean => namesSetup(name) || namesCookieStore(name);
   for (const [index, { segment, cwd, fromStart }] of segments.entries()) {
     const written = writtenWords(segment, segment.pipedFrom ?? segments[index - 1]?.segment);
-    const { verb } = commandOf(segment);
+    const { verb, args } = commandOf(segment);
     earlier.folderMoved ||= ['cd', 'pushd', 'popd'].includes(verb);
     if (namesDesktop && written.length > 0) return 'writes';
+    // A held turn's git command writes its work tree, unless it only reads, and may run program
+    // text it is handed, whatever the work tree (DOR-5023).
+    if (held && verb === 'git') {
+      const kind = heldGitReach(segment.words, args, (word, pieces) => {
+        const keep = (name: string) => held.mayName(name, cwd);
+        const named = resolve(word, { pieces, writingFrom: cwd, keep });
+        return named === null ? null : held.reachesAny(named.paths);
+      });
+      if (kind === null) return 'unreadable';
+      if (kind) {
+        found.held = kind;
+        return 'writes';
+      }
+    }
     // `dorkos browser login` saves the session every agent browser starts from, and `forget`
     // rewrites it: a person's commands, and a Full agent's, never one below Full (DOR-4136).
     if (!full && savesBrowserSession(segment)) return 'writes';
-    for (const { word, whole: removes, pieces, sources, takes } of written) {
+    for (const { word, whole: removes, pieces, sources, takes, spreads } of written) {
       const whole = removes || (takes === true && listed !== null);
       // A move takes every home below its source, even without the DOR-5249 list.
       const wholeHome = whole || (takes === true && verb === 'mv');
-      const keep = (name: string) => guarded(name) || listed?.mayName(name, cwd) === true;
+      const keep = (name: string) =>
+        guarded(name) || listed?.mayName(name, cwd) === true || held?.mayName(name, cwd) === true;
       const resolved = resolve(word, { pieces, writingFrom: cwd, ...(wholeHome ? {} : { keep }) });
       if (resolved === null) return 'unreadable';
       // A call whose folder isn't known: a word relative to it names no folder this can check,
       // decided from the word itself and the `cd`s before it (Security F2).
       if (roots.start === null && fromStart && (resolved.relative || pieces)) return 'unreadable';
       for (const target of resolved.paths) {
-        if (reaches(target, whole, wholeHome) || reaches(realLocation(target), whole, wholeHome))
+        const heldWhole = wholeHome || spreads === true;
+        if (
+          reaches(target, whole, wholeHome, heldWhole) ||
+          reaches(realLocation(target), whole, wholeHome, heldWhole)
+        )
           return 'writes';
         // A name `mktemp` makes can spell any name its folder holds: judged as the whole folder.
         const made = target.indexOf(MADE_NAME);
@@ -632,8 +630,10 @@ export function shellWriteVerdict(command: string, roots: ShellGuardRoots): Shel
           const from = resolve(source, { pieces: false, writingFrom: cwd })?.paths ?? null;
           if (from === null) return 'unreadable';
           for (const one of from) {
-            if (namesLanding(one, source).some((name) => reaches(path.join(target, name), false)))
-              return 'writes';
+            // A folder copied in merges into what is there, so it lands everything below it.
+            const merges = isFolder(one);
+            const lands = (name: string) => reaches(path.join(target, name), false, false, merges);
+            if (namesLanding(one, source).some(lands)) return 'writes';
           }
         }
       }
@@ -659,8 +659,11 @@ export interface ShellCheckAnswer {
   reaches: boolean;
   /** For `unclear`: why a write target can't be read exactly (`refusal-words.ts`). */
   why?: UnclearWhy;
-  /** What a refused write is about, when its words say more: DorkOS's own database. */
-  about?: 'database';
+  /**
+   * What a refused write is about, when its words say more: DorkOS's own database, or a folder a
+   * held turn may not write (DOR-5023).
+   */
+  about?: 'database' | HeldFolderKind;
 }
 
 /**
@@ -677,11 +680,13 @@ export async function checkShellCommand(
   reads: boolean
 ): Promise<ShellCheckAnswer> {
   let write: ShellCheckAnswer['write'];
+  const found: { held?: HeldFolderKind } = {};
   try {
-    write = shellWriteVerdict(command, roots);
+    write = shellWriteVerdict(command, roots, found);
   } catch {
     write = 'unreadable';
   }
+  if (write === 'writes' && found.held) return { write, reaches: false, about: found.held };
   if (write !== 'none' || !reads) return { write, reaches: false };
   try {
     return { write, reaches: await commandReachesProtectedRead(command, roots) };

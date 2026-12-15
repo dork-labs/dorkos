@@ -112,7 +112,7 @@ interface ConfirmFirstCommon<Input> {
  * A hold behind the account owner bar. The sheet's words and the held action's
  * identity are fixed by the server here, never by the caller.
  */
-export interface AccountOwnerConfirmFirst<Input = unknown> extends ConfirmFirstCommon<Input> {
+interface AccountOwnerConfirmFirst<Input = unknown> extends ConfirmFirstCommon<Input> {
   readonly bar: 'account-owner';
   /**
    * What it acts on, in the server's words: a constant, or the id the parsed
@@ -135,7 +135,11 @@ export interface AccountOwnerConfirmFirst<Input = unknown> extends ConfirmFirstC
   readonly accountOwner: ConfirmFirstOwnerWording;
 }
 
-/** A hold behind the front-door bar, its sheet built from the call and the server's own state. */
+/**
+ * A hold behind the front-door bar, its sheet built from the call and the server's own state.
+ *
+ * @internal Exported for testing.
+ */
 export interface FrontDoorConfirmFirst<Input = unknown> extends ConfirmFirstCommon<Input> {
   readonly bar: 'front-door';
   /** What the front-door bar's refusal names ("Only the owner can change …"), a server constant. */

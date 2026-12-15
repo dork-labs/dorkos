@@ -16,6 +16,7 @@ import type { PersonCaller, TrustedCaller } from '../trusted-caller.js';
 import type { SpendPreflight } from '../spend-permission.js';
 import type { GateMember } from '../../member-checks/member-gate.js';
 import type { ServerPrincipalProof } from '../../connections-lease/index.js';
+import type { WireComputerProof } from '../wire/wire-proof.js';
 import type { CapabilityAuthorityBindingProof } from '../../../connectors/principal/capability-authority-binding.js';
 
 /**
@@ -23,7 +24,7 @@ import type { CapabilityAuthorityBindingProof } from '../../../connectors/princi
  * whether its chat is set to Full and held to a ceiling, and, for `session_start`, the runtime
  * the chat runs on, the mode its turn really runs at, and whether the chat is set to never ask.
  */
-export type SessionTurnFacts = Readonly<{
+type SessionTurnFacts = Readonly<{
   chosenFull: boolean;
   ceilinged: boolean;
   runtime?: string;
@@ -235,6 +236,13 @@ export interface CapabilityInvocationContext {
    * it, on the call they make for the agent (DOR-5645).
    */
   auditSurface?: 'flow-cli';
+  /**
+   * Server-set, never part of an input: the agent computer a call came from over its proven
+   * channel (W12), minted by the home's call server from the connection and the computer's
+   * record (`wire/wire-proof.ts`). The gate applies the wire table to it and names the computer
+   * in the audit. A value that is not a minted proof is refused.
+   */
+  wireComputer?: WireComputerProof;
 }
 
 /** Live domain authorization resolved between parsing and tier approval. */

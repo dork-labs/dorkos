@@ -79,7 +79,7 @@ export interface HubSessionsEndCounts {
 }
 
 /** What ending the relay secrets did: which computers must re-key, which were forgotten. */
-export interface EndedComputers {
+interface EndedComputers {
   rekeyNeeded: string[];
   dropped: string[];
 }

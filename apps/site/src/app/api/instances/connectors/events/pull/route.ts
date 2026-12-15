@@ -1,4 +1,5 @@
 /** Authenticated managed event pull; provider downtime does not prevent buffered recovery. */
+import { connectorEventContentFor } from '@dork-labs/connector-providers';
 import { ManagedConnectorEventPullRequestSchema } from '@dorkos/shared/connector-event-schemas';
 import {
   resolveManagedConnectorPrincipal,
@@ -20,9 +21,10 @@ export async function POST(request: Request): Promise<Response> {
     await request.json().catch(() => null)
   );
   if (!parsed.success) return Response.json({ error: 'invalid_request' }, { status: 400 });
-  // `contentVersions` is accepted so a newer install can say it reads version 2
-  // (spec one-wake-and-watchers §10.2). Only version 1 content exists today, so
-  // every install is served version 1 whatever it lists.
+  // An install is served only content versions it said it reads; one that sent
+  // no `contentVersions` predates version 2 and is served version 1
+  // (spec one-wake-and-watchers §10.2).
+  const versions = parsed.data.contentVersions;
   const protector = managedEventProtector();
   if (!protector) return Response.json({ error: 'events_unavailable' }, { status: 503 });
   try {
@@ -31,9 +33,18 @@ export async function POST(request: Request): Promise<Response> {
       maxPages: 1,
       signal: request.signal,
     }).catch(() => undefined);
-    return Response.json(
-      await pullManagedConnectorEvents(context.db, context.principal, protector, parsed.data.limit)
+    const page = await pullManagedConnectorEvents(
+      context.db,
+      context.principal,
+      protector,
+      parsed.data.limit
     );
+    return Response.json({
+      events: page.events.map((event) => ({
+        ...event,
+        content: connectorEventContentFor(event.content, versions),
+      })),
+    });
   } catch (error) {
     return Response.json(
       {

@@ -60,6 +60,9 @@ export const ORIGIN_SEEDS: ReadonlyArray<readonly [TurnOrigin, OriginPermissionS
   // An agent's own heartbeat, in a chat minted for its day (spec `heartbeats`
   // §7.2): the operator's stop on a chat nobody started, like a local room turn.
   [{ kind: 'heartbeat' }, 'configured-stop-on-insert'],
+  // A watcher's wake never opens a chat and never raises its level
+  // (spec `one-wake-and-watchers` §6.1).
+  [{ kind: 'watcher-wake' }, 'none'],
   // Not a surface anybody ships to.
   [{ kind: 'test-harness' }, 'none'],
 ];

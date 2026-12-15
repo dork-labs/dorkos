@@ -2,7 +2,7 @@ import type { LocalBrowserHandoffOutcome } from '@dorkos/shared/local-browser';
 import { cardAgentName } from '../lib/agent-name';
 
 /** Props for {@link BrowserHandoffReceipt}. */
-export interface BrowserHandoffReceiptProps {
+interface BrowserHandoffReceiptProps {
   /** The agent's name the handoff carried, or null when it carried none. */
   agentName: string | null;
   /** How the handoff ended. */

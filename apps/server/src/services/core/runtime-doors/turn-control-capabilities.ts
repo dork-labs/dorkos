@@ -50,7 +50,7 @@ import type { CapabilityHandlerContext } from '../capabilities/index.js';
 import { RUNTIME_READ_SENTENCES as SAYS } from './runtime-read-refusals.js';
 
 /** What a stop of a task concluded: the runtime's receipt, or that there was no such task. */
-export type TaskStopOutcome =
+type TaskStopOutcome =
   | { readonly kind: 'stopped'; readonly receipt: InterruptReceipt }
   | { readonly kind: 'not-running'; readonly sessionKnown: boolean }
   | { readonly kind: 'failed' };

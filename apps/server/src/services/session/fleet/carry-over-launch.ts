@@ -29,7 +29,7 @@ import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js
 import { CarryOverError } from './carry-over-error.js';
 
 /** A run, as a move reads it from the port. */
-export interface MoveRun {
+interface MoveRun {
   id: string;
   status: string;
   /** The chat it is kept under now (a new chat's canonical id once it binds). */
@@ -76,7 +76,11 @@ export class CarriedAccountRefusal extends Error {
   }
 }
 
-/** A move's start-work reservation, as the move tells it how its run went. */
+/**
+ * A move's start-work reservation, as the move tells it how its run went.
+ *
+ * @internal Exported for testing.
+ */
 export interface MoveReservation {
   /** The run ended: the reservation is done. */
   settle(): void;

@@ -11,7 +11,13 @@ vi.mock('../../../lib/boundary.js', async (importOriginal) => ({
   validateBoundaryOrDorkHome: vi.fn(async (p: string) => p),
 }));
 
-import { validateBoundaryOrDorkHome, BoundaryError } from '../../../lib/boundary.js';
+import {
+  validateBoundaryOrDorkHome,
+  BoundaryError,
+  resolveAgentsRoot,
+  resolveCanonicalPath,
+} from '../../../lib/boundary.js';
+import { UNFIT_AGENT_FOLDER_MESSAGE } from '../../../lib/fs/agent-folder.js';
 import type { ActivityService } from '../../../services/record/activity/activity-service.js';
 import { setOnAgentCreated } from '../../../services/core/agent-created-hook.js';
 import { runWithAuditActor } from '../../../services/record/audit/audit-context.js';
@@ -268,6 +274,21 @@ describe('POST /api/mesh/agents', () => {
       expect(res.body.detail).toContain('overrides.name and overrides.runtime');
     }
   );
+
+  // Every agent reads instruction files from these, so none may be one agent's home (DOR-4102).
+  it.each([
+    ['the data folder', async () => path.dirname(await resolveAgentsRoot())],
+    ['the bare agents folder', () => resolveAgentsRoot()],
+    ['the home folder', () => resolveCanonicalPath('~')],
+  ])('refuses %s as an agent folder and says why', async (_label, folder) => {
+    const res = await request(fixtureServer)
+      .post('/api/mesh/agents')
+      .send({ path: await folder(), overrides: BASIC });
+
+    expect(res.status).toBe(422);
+    expect(res.body.detail).toBe(UNFIT_AGENT_FOLDER_MESSAGE);
+    expect(meshCore.registerByPath).not.toHaveBeenCalled();
+  });
 
   it('returns 422 when registerByPath throws', async () => {
     meshCore.registerByPath.mockRejectedValue(new Error('Duplicate agent'));

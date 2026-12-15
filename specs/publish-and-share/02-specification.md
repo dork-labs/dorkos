@@ -441,17 +441,18 @@ Every refusal is a problem document (ADR `261123-170831`). A refusal saves nothi
 | `rate_limited`            | 429    | Over a limit counted over time for this caller, with `Retry-After`                                                                                                                                                                 |     |
 | `temporarily_unavailable` | 503    | A passing outage: DorkOS Publish did not answer, with `Retry-After`                                                                                                                                                                |     |
 
-A refusal from DorkOS Publish is passed on in the app's own shape: its `page_changed`, `source_changed`, `not_publishable` and `publish_limit` keep their `reason`, `path`, `limit` and `max`; its `scope_required` means the account's key lacks an ability, and answers `publishing_unavailable` with reason `key_lacks_ability`. A card a person turns down answers as the registry answers every declined approval today.
+A refusal from DorkOS Publish is passed on in the app's own shape: its `page_changed`, `source_changed`, `not_publishable` and `publish_limit` keep their `reason`, `path`, `limit` and `max`; its `scope_required` means the account's key lacks an ability, and answers `publishing_unavailable` with reason `key_lacks_ability`. Its `plan_required` answers `publishing_unavailable` with reason `plan_required`. A card a person turns down answers as the registry answers every declined approval today.
 
 ### 8.4 An install that is not set up for published pages
 
 Before anything is copied, `page.preview`, `page.publish` and `page.update` check that this install has a key for DorkOS Publish that works (§13). When it does not, they answer `publishing_unavailable`:
 
-| `reason`            | When                                                       | `offer`                                                                                                                                         | Words (§12.6)                                                                 |
-| ------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `no_account`        | No key for DorkOS Publish is set on this install           | `canvas`: the doc, or the folder's `index.html`, opens on the canvas, for the person alone, through the signed local link that lasts 30 minutes | "Publishing needs a DorkOS Publish account. You can open this on the canvas." |
-| `key_refused`       | The key was refused (`invalid_token`)                      | none                                                                                                                                            | "Your DorkOS Publish key doesn't work. Check it in Settings."                 |
-| `key_lacks_ability` | The key lacks an ability the call needs (`scope_required`) | none                                                                                                                                            | "Your DorkOS Publish key can't do this. Check it in Settings."                |
+| `reason`            | When                                                                                                                                                                         | `offer`                                                                                                                                         | Words (§12.6)                                                                       |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `no_account`        | No key for DorkOS Publish is set on this install                                                                                                                             | `canvas`: the doc, or the folder's `index.html`, opens on the canvas, for the person alone, through the signed local link that lasts 30 minutes | "Publishing needs a DorkOS Publish account. You can open this on the canvas."       |
+| `key_refused`       | The key was refused (`invalid_token`)                                                                                                                                        | none                                                                                                                                            | "Your DorkOS Publish key doesn't work. Check it in Settings."                       |
+| `key_lacks_ability` | The key lacks an ability the call needs (`scope_required`)                                                                                                                   | none                                                                                                                                            | "Your DorkOS Publish key can't do this. Check it in Settings."                      |
+| `plan_required`     | DorkOS Cloud gave no key, or DorkOS Publish refused a write, because the account has no active plan (`plan_required`). Never remembered: the next call asks again (DOR-5691) | none                                                                                                                                            | "Publishing needs an active plan. Get or renew one in DorkOS Cloud. Pages stay up." |
 
 Nothing answers a link that only works on this computer as if it were a published page (PG7). A passing outage is never this answer: it is `temporarily_unavailable` (§8.3).
 
@@ -698,40 +699,41 @@ The sentences of §9.3, with **Allow** and **Don't allow**, and the outside-word
 
 Every line is the app's own, at most 15 words, with no "we".
 
-| Where                                      | Words                                                                       |
-| ------------------------------------------ | --------------------------------------------------------------------------- |
-| Dialog line                                | Saves a copy with a link. Only you can open it until you share it.          |
-| After publishing                           | Published. Only you can open it.                                            |
-| A file left out                            | Left out: {path} ({reason}).                                                |
-| No account                                 | Publishing needs a DorkOS Publish account. You can open this on the canvas. |
-| A key that doesn't work                    | Your DorkOS Publish key doesn't work. Check it in Settings.                 |
-| A key that can't                           | Your DorkOS Publish key can't do this. Check it in Settings.                |
-| A folder on a cloud computer               | This agent's folder is on its cloud computer, which can't send files yet.   |
-| DorkOS Publish didn't answer               | DorkOS Publish didn't answer. Try again in a minute.                        |
-| A domain on the list                       | Anyone with an address at {domain} can open it.                             |
-| A protected file in a mini app             | This mini app's code includes {path}, a protected file.                     |
-| A mini app that can't                      | This mini app uses {list}, which a published page can't do yet.             |
-| Files changed while a card waited          | This page changed while you decided. Ask again.                             |
-| Pinned                                     | Showing version {n}. Newer versions are saved but hidden.                   |
-| Password once                              | Copy this password now. It won't be shown again.                            |
-| Take down                                  | Take down “{title}”? Its link stops working and its files are deleted.      |
-| Outside words on a card                    | This chat read words from outside your team.                                |
-| Card, sharing by link                      | {Agent} wants anyone with the link to open “{title}”.                       |
-| Card, a new version                        | {Agent} wants to show a new version of “{title}” to anyone with the link.   |
-| Card, a pin                                | {Agent} wants to show version {n} of “{title}” to people with its password. |
-| Card, a new password                       | {Agent} wants a new password for “{title}”.                                 |
-| Card, a list entry                         | {Agent} wants to let {address or domain} open “{title}”.                    |
-| Content host, not found                    | There's no page at this address.                                            |
-| Content host, gone                         | This page was taken down.                                                   |
-| Content host, too many tries               | Too many tries. Wait a few minutes and try again.                           |
-| Content host, wrong password               | That password didn't work.                                                  |
-| Content host, an emailed link asked for    | If that address can open this page, a link is on its way.                   |
-| Content host, the link's button            | Open “{title}”                                                              |
-| Fixed line on the content host's own pages | Made with DorkOS, not by DorkOS.                                            |
-| Report link                                | Report this page                                                            |
-| After reporting                            | Thanks. Your report was sent.                                               |
-| The owner's notice for a report            | Someone reported “{title}”. Check it, or take it down.                      |
-| In a published mini app                    | This page can't do that outside DorkOS.                                     |
+| Where                                      | Words                                                                             |
+| ------------------------------------------ | --------------------------------------------------------------------------------- |
+| Dialog line                                | Saves a copy with a link. Only you can open it until you share it.                |
+| After publishing                           | Published. Only you can open it.                                                  |
+| A file left out                            | Left out: {path} ({reason}).                                                      |
+| No account                                 | Publishing needs a DorkOS Publish account. You can open this on the canvas.       |
+| A key that doesn't work                    | Your DorkOS Publish key doesn't work. Check it in Settings.                       |
+| A key that can't                           | Your DorkOS Publish key can't do this. Check it in Settings.                      |
+| No active plan                             | Publishing needs an active plan. Get or renew one in DorkOS Cloud. Pages stay up. |
+| A folder on a cloud computer               | This agent's folder is on its cloud computer, which can't send files yet.         |
+| DorkOS Publish didn't answer               | DorkOS Publish didn't answer. Try again in a minute.                              |
+| A domain on the list                       | Anyone with an address at {domain} can open it.                                   |
+| A protected file in a mini app             | This mini app's code includes {path}, a protected file.                           |
+| A mini app that can't                      | This mini app uses {list}, which a published page can't do yet.                   |
+| Files changed while a card waited          | This page changed while you decided. Ask again.                                   |
+| Pinned                                     | Showing version {n}. Newer versions are saved but hidden.                         |
+| Password once                              | Copy this password now. It won't be shown again.                                  |
+| Take down                                  | Take down “{title}”? Its link stops working and its files are deleted.            |
+| Outside words on a card                    | This chat read words from outside your team.                                      |
+| Card, sharing by link                      | {Agent} wants anyone with the link to open “{title}”.                             |
+| Card, a new version                        | {Agent} wants to show a new version of “{title}” to anyone with the link.         |
+| Card, a pin                                | {Agent} wants to show version {n} of “{title}” to people with its password.       |
+| Card, a new password                       | {Agent} wants a new password for “{title}”.                                       |
+| Card, a list entry                         | {Agent} wants to let {address or domain} open “{title}”.                          |
+| Content host, not found                    | There's no page at this address.                                                  |
+| Content host, gone                         | This page was taken down.                                                         |
+| Content host, too many tries               | Too many tries. Wait a few minutes and try again.                                 |
+| Content host, wrong password               | That password didn't work.                                                        |
+| Content host, an emailed link asked for    | If that address can open this page, a link is on its way.                         |
+| Content host, the link's button            | Open “{title}”                                                                    |
+| Fixed line on the content host's own pages | Made with DorkOS, not by DorkOS.                                                  |
+| Report link                                | Report this page                                                                  |
+| After reporting                            | Thanks. Your report was sent.                                                     |
+| The owner's notice for a report            | Someone reported “{title}”. Check it, or take it down.                            |
+| In a published mini app                    | This page can't do that outside DorkOS.                                           |
 
 ## 13. Where it runs
 

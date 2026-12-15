@@ -226,7 +226,7 @@ export interface ExplorerUploadInput {
  * Every method answers an {@link ExplorerChangeOutcome} and throws only on a
  * refusal nobody wrote copy for.
  */
-export interface ExplorerChanges {
+interface ExplorerChanges {
   /** The most files one upload may carry. */
   readonly maxUploadFiles: number;
   /**

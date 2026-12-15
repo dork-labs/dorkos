@@ -51,7 +51,7 @@ import type { TurnMarks } from '../core/turn-power/turn-marks.js';
 import type { WorkLinkStore } from './work-link-store.js';
 
 /** The most tickets one call records. */
-export const RECORD_PR_MAX_TICKETS = 25;
+const RECORD_PR_MAX_TICKETS = 25;
 
 declare module '../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {

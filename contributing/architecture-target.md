@@ -172,6 +172,8 @@ The server's domains regroup under the two sides. The four kernels from the Nove
 
 Which side each folder under `services/` is on today is recorded in `apps/server/eslint-rules/sides.json` (computer, space, kernel or front door; DOR-5158). **Open:** this table's target names and kernels, which today's folders do not have yet. The server-boundaries epic (DOR-4921) settles them, and the operator decides.
 
+`work-queue` in the table now holds only an agent's settings for its to-do turns (ADR `261214-165920`): an agent's queue is its ranked to-dos, and the queue's own items are gone (DOR-5704).
+
 The walls that hold it:
 
 - **Built:** the space server's wall (`space-boundary.js`); the `services/*` import boundary, whose list of allowed pairs may only shrink (`import-boundary.js`, DOR-4924); the computer wall, which counts each computer-side file's imports from the space side against a baseline that may only fall (`computer-wall.js`, DOR-5158); and the turn port's ratchet (`turn-port-boundary.js`). All four are under `apps/server/eslint-rules/`.

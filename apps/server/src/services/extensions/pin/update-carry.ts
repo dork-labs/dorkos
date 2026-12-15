@@ -53,7 +53,7 @@ import { logger } from '../../../lib/logger.js';
 import { waitForExtensions } from '../boot/extension-readiness.js';
 
 /** The fixed audit line a pin moved by an approved update leaves. */
-export const PIN_MOVED_BY_UPDATE_SUMMARY = 'pin moved by an approved update';
+const PIN_MOVED_BY_UPDATE_SUMMARY = 'pin moved by an approved update';
 
 /**
  * Which ids an approved update of the plugin at `installRoot` may carry: each
@@ -66,6 +66,7 @@ export const PIN_MOVED_BY_UPDATE_SUMMARY = 'pin moved by an approved update';
  * @param input.approvals - `config.extensions`.
  * @param input.copies - Every copy the last scan found, shadowed ones too.
  * @returns Each carried id's approval as it stands, and its copy's folder.
+ * @internal Exported for testing.
  */
 export function plannedApprovals(input: {
   installRoot: string;
@@ -115,6 +116,7 @@ export function plannedApprovals(input: {
  * @param approvals - `config.extensions` now.
  * @returns The moved approvals by id; an id whose approval changed since the
  *   plan is left out.
+ * @internal Exported for testing.
  */
 export function carriedSources(
   planned: ReadonlyMap<string, PlannedApproval>,
@@ -148,7 +150,7 @@ export function carriedSources(
 }
 
 /** The fixed audit line an approval put back after a failed update leaves. */
-export const PIN_RESTORED_SUMMARY = 'pin restored after an update rolled back';
+const PIN_RESTORED_SUMMARY = 'pin restored after an update rolled back';
 
 /** One approval's change, as the audit line records it. */
 function changeOf(from: ExtensionApprovedSource | undefined, to: ExtensionApprovedSource) {

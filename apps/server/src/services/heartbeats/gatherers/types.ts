@@ -16,7 +16,7 @@ export interface Change {
   gatherer: HeartbeatGatherer;
   /**
    * Stable for the same underlying fact (`room-entry:<id>`, `run:<id>`,
-   * `commitment:<id>`): it drives raise-once and de-duplication (§9.2).
+   * `todo:<id>`): it drives raise-once and de-duplication (§9.2).
    */
   key: string;
   /** One plain line. Never a message body. */
@@ -35,9 +35,9 @@ export interface Change {
    */
   signal:
     | 'unanswered'
-    | 'commitment-due'
-    | 'commitment-start'
-    | 'commitment-overdue'
+    | 'todo-due'
+    | 'todo-start'
+    | 'todo-overdue'
     | 'run-failed'
     | 'connection-lost'
     | 'check-failed'

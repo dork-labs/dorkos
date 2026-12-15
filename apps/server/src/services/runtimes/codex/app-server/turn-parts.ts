@@ -7,7 +7,6 @@
 import type { StreamEvent } from '@dorkos/shared/types';
 import { resolveApprovalDecision } from '../../shared/policy/approvals.js';
 import { codexPermissionProfile } from '../policy/protected-profile.js';
-export { codexPermissionProfile };
 import { EFFORT_TO_REASONING, promptToSend } from '../turn-input.js';
 import type { CodexTurnRequest } from '../transport/codex-transport.js';
 import type { TurnStartParams, AskForApproval } from './protocol/methods.js';

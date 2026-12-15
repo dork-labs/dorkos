@@ -15,7 +15,11 @@ interface OpenCodeHostFixture {
 let pending: OpenCodeHostFixture | undefined;
 let consumed = false;
 
-/** Admit the OpenCode restart driver for one isolated test-mode startup. */
+/**
+ * Admit the OpenCode restart driver for one isolated test-mode startup.
+ *
+ * @internal Exported for testing.
+ */
 export function installOpenCodeHostFixture(fixture: OpenCodeHostFixture): void {
   // eslint-disable-next-line no-restricted-syntax -- this permit is installed before loading the server env.
   const env = process.env;

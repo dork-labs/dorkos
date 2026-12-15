@@ -61,7 +61,11 @@ export function* helpersOffNotice(sessionId: string): Generator<StreamEvent> {
   }));
 }
 
-/** Forget the notices seen in memory for tests. */
+/**
+ * Forget the notices seen in memory for tests.
+ *
+ * @internal Exported for testing.
+ */
 export function resetProjectAddonsNotice(): void {
   told.clear();
 }

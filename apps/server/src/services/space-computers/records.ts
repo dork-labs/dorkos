@@ -47,7 +47,7 @@ import { logger } from '../../lib/logger.js';
 import type { SpaceComputerRecord, SpaceComputerStore } from './record-store.js';
 
 /** A linked computer's row, as the relay's store holds it: what the join reads. */
-export interface ChannelRow {
+interface ChannelRow {
   readonly computerId: string;
   readonly computerKey: string;
   readonly computerName?: string | undefined;
@@ -56,7 +56,7 @@ export interface ChannelRow {
 }
 
 /** The rows as read: every row, or that the file is there and does not parse. */
-export type ChannelRows =
+type ChannelRows =
   { readonly ok: true; readonly rows: readonly ChannelRow[] } | { readonly ok: false };
 
 /** Why a link was refused before anything was written. */
@@ -137,7 +137,7 @@ export function recordForChannel(
  *
  * @param mintedBy - Who minted the code, as the code remembers.
  */
-export function linkedByOf(mintedBy: AuditActor | undefined): string | null {
+function linkedByOf(mintedBy: AuditActor | undefined): string | null {
   return mintedBy?.kind === 'person' ? mintedBy.accountId : null;
 }
 
@@ -148,6 +148,7 @@ export function linkedByOf(mintedBy: AuditActor | undefined): string | null {
  *
  * @param record - The computer's record.
  * @param ownerAccountId - The space owner's account id, or null when there is none.
+ * @public Named by specs/space-computer-contract/02-specification.md (§5.3, W12; DOR-5163); kept until the gate note's §4 standing-change rule for a linked computer reads it.
  */
 export function linkedByOwner(
   record: Pick<SpaceComputerRecord, 'linkedBy'>,
@@ -273,7 +274,11 @@ function repairName(row: ChannelRow): string {
   return 'Computer';
 }
 
-/** What the repair did. `skipped`: the rows did not parse, so it changed nothing. */
+/**
+ * What the repair did. `skipped`: the rows did not parse, so it changed nothing.
+ *
+ * @internal Exported so `__tests__/record-fixtures.ts` can name its inferred return type (TS4058).
+ */
 export interface RepairResult {
   readonly made: number;
   readonly unlinked: number;

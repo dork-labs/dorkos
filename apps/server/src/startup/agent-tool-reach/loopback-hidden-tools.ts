@@ -46,7 +46,11 @@ const CONVERTED_TOOLS_STILL_HIDDEN: readonly string[] = [
 
 const WITHOUT_SCHEDULES = [...CONVERTED_TOOLS_STILL_HIDDEN, ...TASKS_AGENT_TOOL_NAMES];
 
-/** The hidden list for loopback clients outside the native tool rollout. */
+/**
+ * The hidden list for loopback clients outside the native tool rollout.
+ *
+ * @internal Exported for testing.
+ */
 export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
   ...WITHOUT_SCHEDULES,
   ...MESH_AGENT_TOOL_NAMES,
@@ -56,7 +60,11 @@ export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
   ...BINDING_TOOL_NAMES,
 ];
 
-/** Native chats get the directory, Relay groups and, when its service is ready, Schedules. */
+/**
+ * Native chats get the directory, Relay groups and, when its service is ready, Schedules.
+ *
+ * @internal Exported for testing.
+ */
 export function loopbackHiddenToolNames(runtime: string | undefined): readonly string[] {
   if (runtime !== 'codex' && runtime !== 'opencode' && runtime !== 'doe')
     return LOOPBACK_HIDDEN_TOOL_NAMES;

@@ -245,6 +245,8 @@ export const REQUESTED_PERMISSION_MODE_DESCRIPTION =
 /**
  * The most rules `requestedAllow` takes: `TaskPermissionRulesSchema`'s own `.max`, pinned equal
  * by a test, so the description states the real cap (DOR-4678).
+ *
+ * @internal Exported for testing.
  */
 export const TASK_PERMISSION_RULES_MAX = 20;
 

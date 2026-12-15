@@ -46,7 +46,11 @@ import { logger } from '../../../../lib/logger.js';
 import { currentServerRole } from '../../../../lib/server-role.js';
 import { currentRegistrationCaller } from '../registration-policy.js';
 
-/** Every route a person session can be bound to. */
+/**
+ * Every route a person session can be bound to.
+ *
+ * @internal Exported for testing.
+ */
 export const SESSION_ROUTES = ['local', 'lan', 'tunnel', 'managed', 'network', 'hub'] as const;
 
 /** The route a person session was made on, and the only one it works on. */
@@ -88,6 +92,8 @@ export const NETWORK_SESSION_MAX_SECONDS = 7 * 24 * 60 * 60;
 /**
  * How long a network sign-in may sit unused before it ends: 12 hours, on top of
  * its 7-day limit. Counted on the server from {@link RoutedSession.lastActiveAt}.
+ *
+ * @internal Exported for testing.
  */
 export const NETWORK_SESSION_IDLE_SECONDS = 12 * 60 * 60;
 

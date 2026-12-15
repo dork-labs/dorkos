@@ -38,7 +38,7 @@ export interface OpenCodeAgentRules {
 }
 
 /** DorkOS's injected asks, as rules, in the order the sidecar resolves them. */
-export const DORKOS_SESSION_RULES: readonly OpenCodeRule[] = Object.entries(
+const DORKOS_SESSION_RULES: readonly OpenCodeRule[] = Object.entries(
   OPENCODE_SIDECAR_CONFIG.permission
 ).flatMap(([permission, value]) =>
   typeof value === 'string'
@@ -54,6 +54,7 @@ export const DORKOS_SESSION_RULES: readonly OpenCodeRule[] = Object.entries(
  * as OpenCode leaves them, so reading its own output never asks.
  *
  * @param dataDir - The sidecar's data folder (`resolveOpenCodeDataDir`).
+ * @internal Exported for testing.
  */
 export function dorkosSessionRules(dataDir: string): OpenCodeRule[] {
   return [
@@ -117,6 +118,7 @@ function sameRule(a: OpenCodeRule, b: OpenCodeRule): boolean {
  * @param rules - A session's or an agent's resolved rules, oldest first.
  * @param dataDir - The sidecar's data folder.
  * @param tolerated - Allows OpenCode itself adds that count as DorkOS's own.
+ * @internal Exported for testing.
  */
 export function holdsDorkosAsks(
   rules: readonly OpenCodeRule[],

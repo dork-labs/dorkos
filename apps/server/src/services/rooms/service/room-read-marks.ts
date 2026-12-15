@@ -39,7 +39,7 @@ import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { projectEntry } from './room-entry-projection.js';
 
 /** One message a read returned, with the room it is in. */
-export interface ReadMessage {
+interface ReadMessage {
   roomId: string;
   entry: RoomEntry;
 }
@@ -50,7 +50,7 @@ export interface ReadMessage {
  * @param rooms - The rooms service, for its author records.
  * @param read - The messages, each with its room.
  */
-export function readHoldsOutsideWords(rooms: RoomService, read: readonly ReadMessage[]): boolean {
+function readHoldsOutsideWords(rooms: RoomService, read: readonly ReadMessage[]): boolean {
   try {
     const authors = rooms.authorRegistry;
     const ownerId = readOwnerAccount()?.id ?? null;

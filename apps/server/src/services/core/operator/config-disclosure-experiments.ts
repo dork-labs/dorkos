@@ -18,6 +18,8 @@ export const EXPERIMENT_SWITCH_DISCLOSURE = {
   'remoteComputers.enabled': 'expose',
   // Whether the Docs experiment is on (DOR-2993): a plain boolean.
   'docs.enabled': 'expose',
+  // Whether the published pages screen shows (DOR-5302): a plain boolean.
+  'publishedPages.enabled': 'expose',
   // Whether agents may set a scheduled task's mode or approve one (DOR-3703): a plain boolean.
   'tasks.agentModeControl': 'expose',
   // Whether the spaces experiment is on (DOR-2740): a plain boolean, no host.

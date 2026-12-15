@@ -63,7 +63,7 @@ export function ceilingForAutomaticMove(
  * @param ceiling - The bound the turn already carries, if any.
  * @param sessionId - The chat, by any id it answers to.
  */
-export function withTeammateLimit(
+function withTeammateLimit(
   ceiling: TurnPermissionCeiling | undefined,
   sessionId: string
 ): TurnPermissionCeiling | undefined {

@@ -25,6 +25,10 @@ import {
   runToolCallEscalator,
   type ToolCallContext,
 } from '../tool-call-escalation.js';
+import { forceWireCard } from '../wire/wire-gate.js';
+
+/** The gate's first refusal, the agent computer's or the wire table's (W12), for `registry.ts`. */
+export { wireRefusal } from '../wire/wire-gate.js';
 
 /** What the tier gate decides one registry call as, after its escalator spoke. */
 export interface EscalatedCapabilityCall {
@@ -69,6 +73,19 @@ function originOf(supplied: CapabilityInvocationContext): ApprovalOrigin {
  * @returns The action, permission and change to decide the call as.
  */
 export async function escalateCall(
+  deps: CapabilityDeps,
+  capability: CapabilityDefinition,
+  input: unknown,
+  permission: CallPermission | null,
+  supplied: CapabilityInvocationContext
+): Promise<EscalatedCapabilityCall> {
+  // A call from an agent computer the wire table holds for a card stands one (W12).
+  const escalated = await escalateOwnCall(deps, capability, input, permission, supplied);
+  return forceWireCard(escalated, supplied);
+}
+
+/** {@link escalateCall} before the wire table is applied. */
+async function escalateOwnCall(
   deps: CapabilityDeps,
   capability: CapabilityDefinition,
   input: unknown,

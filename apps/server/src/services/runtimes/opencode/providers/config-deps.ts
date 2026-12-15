@@ -31,10 +31,10 @@ import { childEnvironment } from '../../shared/runtime-environment-config.js';
 import { OPENCODE_PACKAGE_VERSION, resolveOpenCodeProvisionDir } from './provision.js';
 
 /** The package OpenCode installs into every config folder before it loads a plugin. */
-export const OPENCODE_PLUGIN_PACKAGE = '@opencode-ai/plugin';
+const OPENCODE_PLUGIN_PACKAGE = '@opencode-ai/plugin';
 
 /** How long one folder's install may take; a cold network install measured up to 320 s. */
-export const CONFIG_DEPS_INSTALL_TIMEOUT_MS = 10 * 60_000;
+const CONFIG_DEPS_INSTALL_TIMEOUT_MS = 10 * 60_000;
 
 /** The environment a sidecar is spawned with; only its home and config names are read. */
 type SidecarEnv = Readonly<Record<string, string | undefined>>;
@@ -66,7 +66,7 @@ function nonEmpty(value: string | undefined): string | undefined {
  * @returns Each folder once, in OpenCode's order. Home-derived folders are left
  *   out when the environment names no home.
  */
-export function resolveOpenCodeConfigDirs(
+function resolveOpenCodeConfigDirs(
   env: SidecarEnv,
   platform: NodeJS.Platform = process.platform
 ): ConfigDir[] {

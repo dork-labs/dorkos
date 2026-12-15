@@ -112,7 +112,11 @@ export interface AskAboutWithheldHooksResult {
  */
 const askingNow = new Map<string, symbol>();
 
-/** Seams the open-card memory uses, so one test cannot answer for the next. */
+/**
+ * Seams the open-card memory uses, so one test cannot answer for the next.
+ *
+ * @internal Exported for testing.
+ */
 export const _internal = {
   /** Drop the open-card memory. */
   forgetDecisions: (): void => {
@@ -127,7 +131,7 @@ export const _internal = {
  * @param request - The projection about to be asked about.
  * @returns True when a card would be new information.
  */
-export function mayAskAboutHooks(request: HookProjectionRequest): boolean {
+function mayAskAboutHooks(request: HookProjectionRequest): boolean {
   return !askingNow.has(hookApprovalEntry(request)) && !isHookProjectionRefused(request);
 }
 
@@ -141,6 +145,7 @@ export function mayAskAboutHooks(request: HookProjectionRequest): boolean {
  * @param request - The package, project, and hooks to ask about.
  * @param options - How the card is worded.
  * @returns True only when a person granted it.
+ * @internal Exported for testing.
  */
 export async function askForHookProjection(
   asks: ComputerAsks,

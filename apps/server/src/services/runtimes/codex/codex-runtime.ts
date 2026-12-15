@@ -897,7 +897,7 @@ export class CodexRuntime implements AgentRuntime {
       const tools = await resolveCodexLaunchTools(
         agentPath,
         cwd,
-        settings.permissionMode === 'bypassPermissions',
+        { sessionId, full: settings.permissionMode === 'bypassPermissions', opts },
         this.managedMcpServers,
         this.meshCore,
         connectorTools,

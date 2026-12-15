@@ -7,8 +7,29 @@
  * @module services/runs/run-rows
  */
 import type { TurnRunRow } from '@dorkos/db';
-import { TurnOriginSchema, type TurnOrigin } from '@dorkos/shared/turn-port';
+import {
+  originCarriesOutsideWords,
+  TurnOriginSchema,
+  type TurnOrigin,
+} from '@dorkos/shared/turn-port';
 import type { LostBackgroundWork, RunEndingDetail, RunPatch, TurnRun } from './run-types.js';
+import { seatOfRow, type RunSeatColumns } from './seat/run-seat.js';
+
+export { seatColumnsAt } from './seat/run-seat.js';
+
+/** The `marks` a run starts with, stored as JSON. */
+const OUTSIDER_MARKS = JSON.stringify({ outsider: true });
+
+/**
+ * The `marks` column for a new run: the outside mark when its origin carries
+ * outside words, else none (spec `one-wake-and-watchers` §6.4). Saved in the
+ * run's own insert, so the space side is the source of a turn's starting marks.
+ *
+ * @param origin - The run's origin; none when the runtime opened the turn.
+ */
+export function marksColumn(origin: TurnOrigin | null): string | null {
+  return origin && originCarriesOutsideWords(origin) ? OUTSIDER_MARKS : null;
+}
 
 /**
  * Whether an error is SQLite refusing a unique index, through any wrapper
@@ -112,8 +133,15 @@ export function toRun(row: TurnRunRow): TurnRun {
     startKey: row.startKey,
     lostBackground: parseLost(row.lostBackgroundJson),
     settledAt: row.settledAt,
+    seat: seatOfRow(row),
   };
 }
+
+/** The frozen columns, which no patch may carry. */
+type FrozenPatchColumns = Pick<
+  TurnRunRow,
+  'frozenLevel' | 'frozenMarks' | 'frozenAt' | 'backgroundCalls' | 'backgroundElapsedMs'
+>;
 
 /**
  * The column values a {@link RunPatch} writes.
@@ -121,9 +149,24 @@ export function toRun(row: TurnRunRow): TurnRun {
  * @param patch - The patch.
  */
 export function patchColumns(patch: RunPatch): Partial<TurnRunRow> {
-  const { endingDetail, ...rest } = patch;
+  // Written once and never by a patch (C11-3): the seat at insert (`seat/run-seat.ts`), the
+  // frozen level and marks at the run's end, and the helpers' metering by its own counter.
+  const {
+    endingDetail,
+    seatRoomId: _room,
+    seatAuthorId: _author,
+    frozenLevel: _level,
+    frozenMarks: _marks,
+    frozenAt: _at,
+    backgroundCalls: _calls,
+    backgroundElapsedMs: _elapsed,
+    marks,
+    ...rest
+  } = patch as RunPatch & Partial<RunSeatColumns & FrozenPatchColumns>;
   return {
     ...rest,
+    // O7a's starting mark is only ever added (a corrected origin's), never cleared by a patch.
+    ...(marks ? { marks } : {}),
     ...(endingDetail !== undefined
       ? { endingDetail: Object.keys(endingDetail).length > 0 ? JSON.stringify(endingDetail) : null }
       : {}),

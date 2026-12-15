@@ -1,7 +1,7 @@
 # DorkBot issue triage (off by default)
 
-First-touch triage on GitHub issues runs through **`/feedback:triage`**. That
-command reads the open issues, mirrors each new one into the Linear feedback
+First-touch triage on GitHub issues runs through **`/feedback-triage`**. That
+skill reads the open issues, mirrors each new one into the Linear feedback
 team, and drafts the reply the reporter gets on their own issue. It is the
 process. This folder is an optional helper for the labeling half of it.
 
@@ -13,12 +13,12 @@ and an owner decision, because it acts as a bot on the public repository.
 ## What counts as the queue
 
 Open issues with no `<!-- beat:heard -->` comment on them. That marker is the
-hidden line `/feedback:triage` puts on the first reply a reporter gets, so an
+hidden line `/feedback-triage` puts on the first reply a reporter gets, so an
 issue without one has not been answered yet. It needs nothing but `gh`, which is
 all the setup below grants: DorkBot has no Linear access and never needs any.
 
-`/feedback:triage` owns every reply to a reporter. DorkBot only labels, and the
-command reads the label DorkBot set when it drafts that reply.
+`/feedback-triage` owns every reply to a reporter. DorkBot only labels, and the
+skill reads the label DorkBot set when it drafts that reply.
 
 ## The labels it uses
 
@@ -58,7 +58,7 @@ project's name. When you are ready:
 - Create a scoped bot token (a machine account is better than a personal one).
 - Run the skill on a schedule (a DorkOS Task) or in a workflow, acting enabled.
 - Keep the no-close and no-comment guardrails from the skill. Replies to
-  reporters stay with `/feedback:triage`, where a person approves each one.
+  reporters stay with `/feedback-triage`, where a person approves each one.
 - Watch the first runs closely; a noisy triage bot is worse than none.
 
 Until then, triage stays a human-in-the-loop step, which is the right default

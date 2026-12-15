@@ -91,7 +91,7 @@ export const SMOKE_HARNESS_IDS: readonly SmokeHarnessId[] = ['claude', 'codex', 
  * an oracle that cannot discriminate is exactly the failure
  * `.claude/rules/testing.md` calls "an assertion satisfied by the wrong subject".
  */
-export type FileReadDenial =
+type FileReadDenial =
   | {
       kind: 'partial';
       /** The flags that do the denying, for the report. */
@@ -115,7 +115,7 @@ export type FileReadDenial =
  * binary still gets an empty `HOME` and an empty config home, and no stored
  * sign-in is ever read.
  */
-export type FreeMode =
+type FreeMode =
   /**
    * Start a real turn against a base URL nothing is listening on. Measured on
    * claude 2.1.266: the `SessionStart` hooks fire and the `system`/`init`
@@ -131,7 +131,7 @@ export type FreeMode =
   | { kind: 'none'; note: string };
 
 /** Whether a harness can be asked what it found without spending a turn. */
-export type ListingSurface =
+type ListingSurface =
   /** A non-model command enumerates what the harness loaded. The best oracle there is. */
   | { kind: 'non-model'; command: string; note: string }
   /** The listing rides the model turn's own startup message. Costs the turn, nothing more. */
@@ -184,7 +184,7 @@ export interface TurnObservation {
 }
 
 /** How far the calibration diff against `harnessCoverage()` can honestly go. */
-export type CalibrationDirection =
+type CalibrationDirection =
   /** The listing is scoped to the fixture, so both directions are checkable. */
   | 'both'
   /**
@@ -194,7 +194,7 @@ export type CalibrationDirection =
   | 'coverage-subset';
 
 /** Context a probe's argv is built from. */
-export interface ProbeContext {
+interface ProbeContext {
   /** Absolute path of the staged, projected fixture repository. */
   repoRoot: string;
   /** Absolute path of the binary the gate resolved. */
@@ -329,6 +329,7 @@ function stringsIn(value: unknown): string[] {
  *
  * @param stdout - the raw NDJSON stream.
  * @returns what the turn said it found, cost, and was served by.
+ * @internal Exported for testing.
  */
 export function parseClaudeStream(stdout: string): TurnObservation {
   const texts: string[] = [];
@@ -560,6 +561,7 @@ const CODEX_SKILL_LINE = /^- (\S+): (.*) \(file: (.+)\)$/;
  *
  * @param stdout - the raw JSON array `codex debug prompt-input` printed.
  * @returns the skills, their paths, and the injected instructions.
+ * @internal Exported for testing.
  */
 export function parseCodexPromptInput(stdout: string): ListingObservation {
   let items: unknown;
@@ -607,7 +609,7 @@ export function parseCodexPromptInput(stdout: string): ListingObservation {
  * @param stdout - everything the turn printed.
  * @returns the text the turn produced.
  */
-export function parseCodexExec(stdout: string): TurnObservation {
+function parseCodexExec(stdout: string): TurnObservation {
   // Codex prints no startup record this parser can key on, so `startupSeen` is
   // false and its listing comes from the separate, free `debug prompt-input`
   // probe rather than from the turn.
@@ -726,7 +728,7 @@ const CODEX: SmokeHarness = {
  * @param stdout - everything the turn printed.
  * @returns the text the turn produced.
  */
-export function parseOpenCodeRun(stdout: string): TurnObservation {
+function parseOpenCodeRun(stdout: string): TurnObservation {
   return { startupSeen: false, text: stdout };
 }
 
@@ -792,7 +794,11 @@ const OPENCODE: SmokeHarness = {
   parseTurn: parseOpenCodeRun,
 };
 
-/** Every harness the smoke can drive, by the word the runner takes. */
+/**
+ * Every harness the smoke can drive, by the word the runner takes.
+ *
+ * @internal Exported for testing.
+ */
 export const SMOKE_HARNESSES: Readonly<Record<SmokeHarnessId, SmokeHarness>> = {
   claude: CLAUDE,
   codex: CODEX,

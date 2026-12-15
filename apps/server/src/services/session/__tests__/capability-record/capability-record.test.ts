@@ -15,10 +15,8 @@ import { SessionEventStore } from '../../session-event-store.js';
 import { toRawSessionEvent } from '../../session-event-normalizer.js';
 import { persistenceModeFor } from '../../projector-persistence.js';
 import { ApprovalService, hashApprovalInput } from '../../../core/approvals/index.js';
-import {
-  awaitCapabilityApproval,
-  CAPABILITY_APPROVAL_HOLD_CAP_MS,
-} from '../../../core/capabilities/capability-approval-hold.js';
+import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '@dorkos/shared/constants';
+import { awaitCapabilityApproval } from '../../../core/capabilities/capability-approval-hold.js';
 import type { CapabilityHoldSession } from '../../../core/capabilities/capability-approval-hold.js';
 
 const cleanups: Array<() => Promise<void>> = [];

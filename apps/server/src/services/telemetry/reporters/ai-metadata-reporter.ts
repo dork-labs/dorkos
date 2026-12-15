@@ -189,6 +189,8 @@ export function reportAiTurn(metadata: AiTurnMetadata): void {
  * computer's runtime (`computer-local`) is OpenCode inside the computer.
  * Keyed by every runtime id the server registers outside tests, so a new
  * runtime fails to compile until it is mapped here.
+ *
+ * @internal Exported for testing.
  */
 export const AI_PROVIDER_BY_RUNTIME: Readonly<
   Record<ConnectorRuntime, (typeof AI_PROVIDER_RUNTIMES)[number]>

@@ -313,6 +313,7 @@ function urlFieldKeys(manifest: AdapterManifest | undefined): string[] {
  * @param existing - The saved config, or `undefined` for an add.
  * @param incoming - The config exactly as the route received it.
  * @param manifest - The adapter type's manifest.
+ * @internal Exported for testing.
  */
 export function adapterAddressChanged(
   existing: Record<string, unknown> | undefined,

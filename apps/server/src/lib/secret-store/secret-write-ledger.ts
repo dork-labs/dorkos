@@ -29,7 +29,11 @@ import { currentServerRole } from '../server-role.js';
 const FOLDER = 'hub';
 const FILE = 'secret-writes.json';
 
-/** Most lines the ledger keeps; the oldest go first. */
+/**
+ * Most lines the ledger keeps; the oldest go first.
+ *
+ * @internal Exported for testing.
+ */
 export const SECRET_WRITE_LEDGER_MAX = 2_000;
 
 /** A secret's kind and who it is for: all the ledger and the list ever name. */

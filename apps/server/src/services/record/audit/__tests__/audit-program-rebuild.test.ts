@@ -23,7 +23,8 @@ import { fileURLToPath } from 'node:url';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AUDIT_EVENTS_TRIGGERS, createDb, runMigrations, type Db } from '@dorkos/db';
-import { AuditLog, GENESIS_HASH, computeAuditHash, hashInput } from '../audit-log.js';
+import { hashInput } from '../audit-append.js';
+import { AuditLog, GENESIS_HASH, computeAuditHash } from '../audit-log.js';
 import { canonicalJson } from '../canonical-json.js';
 
 const MIGRATIONS = fileURLToPath(

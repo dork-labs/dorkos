@@ -92,7 +92,7 @@ import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-tur
 export { RUN_ENDS };
 
 /** Why the space face refused a start before saving anything. */
-export type SpaceRefusalReason =
+type SpaceRefusalReason =
   'content_too_long' | 'invalid_input' | 'invalid_agent_path' | 'agent_paused';
 
 /** A start refused at `start()`: nothing was saved. */
@@ -231,7 +231,7 @@ export interface WordSource {
   /**
    * A protected run went back in line from `starting` (8), or was handed back
    * while still `queued`, with its cause (T11b). Called inside the move's
-   * transaction. Only a cause on {@link REQUEUE_CAUSES} gives the claim back.
+   * transaction. Only a {@link RequeueCause} gives the claim back.
    *
    * @param id - The source's own id.
    * @param run - The run, `queued`.
@@ -286,9 +286,6 @@ export type BuiltTurn =
    * toward the worker's attempts. A room's `busy` names neither.
    */
   | { kind: 'busy'; retryAt?: number; wait?: WaitReason };
-
-/** Which runs a watcher hears. */
-export type { RunWatchFilter } from './run-watchers.js';
 
 /** What {@link SpaceTurnPort} needs. */
 export interface SpaceTurnPortDeps {
@@ -355,7 +352,7 @@ export interface SpaceTurnPortDeps {
 }
 
 /** How a room reads its turn: the chat's events of that run's turn, then its end. */
-export type RunSessionEventsWatch = (
+type RunSessionEventsWatch = (
   runId: string,
   hear: (event: SessionEvent) => void,
   ended: (err?: Error) => void

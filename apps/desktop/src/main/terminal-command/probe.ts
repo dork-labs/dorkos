@@ -17,6 +17,7 @@ const PROBE_TIMEOUT_MS = 5_000;
  * bash; fish keeps aliases as functions, so it prints the function instead.
  *
  * @param shell - Which shell runs it.
+ * @internal Exported for testing.
  */
 export function probeScript(shell: ShellLine['shell']): string {
   const ask =
@@ -30,6 +31,7 @@ export function probeScript(shell: ShellLine['shell']): string {
  * The text between the markers, or null when the shell never got that far.
  *
  * @param stdout - Everything the shell printed.
+ * @internal Exported for testing.
  */
 export function probeAnswer(stdout: string): string | null {
   const start = stdout.indexOf(MARKER);

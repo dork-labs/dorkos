@@ -115,7 +115,7 @@ export interface HubAssignmentSyncDeps {
 }
 
 /** What the confirmation carries once the hub has signed everyone out. */
-export interface HubSessionsEndConfirmFields {
+interface HubSessionsEndConfirmFields {
   /** The highest counter applied. */
   sessionsEndEpoch: number;
   /** The secrets saved since the exposure began, by kind and provider only. */

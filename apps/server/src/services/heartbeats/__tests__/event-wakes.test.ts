@@ -43,7 +43,7 @@ describe('coalescing', () => {
   it('turns events for one agent within a minute into one beat, woken by the first', () => {
     wakeAgent('agent-juno', { type: 'room-mention', eventId: 'e1' });
     vi.advanceTimersByTime(30_000);
-    wakeAgent('agent-juno', { type: 'commitment-due', eventId: 'c1' });
+    wakeAgent('agent-juno', { type: 'todo-due', eventId: 'c1' });
     expect(beats).toEqual([]);
     vi.advanceTimersByTime(WAKE_COALESCE_MS);
     expect(beats).toEqual([

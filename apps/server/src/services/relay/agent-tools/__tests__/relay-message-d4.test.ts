@@ -12,7 +12,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import { RELAY_MESSAGE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
-import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../startup/agent-tool-reach/in-session-tools.js';
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
 import {
   GUARDED_READ_ONLY_TOOL_NAMES,
@@ -224,7 +224,7 @@ const payloadOf = (result: CallToolResult) =>
 const capabilityOf = (name: string) =>
   relayMessageAgentToolsDomain.capabilities.find((c) => c.gateActionId === name)!;
 
-const inSession = registered(createDorkOsToolServer(deps()).instance);
+const inSession = registered(composeDorkOsToolServer(deps()).instance);
 const external = registered(createExternalMcpServer(deps()));
 
 beforeEach(() => vi.clearAllMocks());
@@ -261,7 +261,7 @@ describe.each(NAMES)('%s (D4)', (name) => {
 describe('the relay messaging and chat route tools beside one another (D4)', () => {
   it('are listed only while the service each needs runs, and refuse by name otherwise', async () => {
     const noRelay = [
-      registered(createDorkOsToolServer(deps({ relay: false })).instance),
+      registered(composeDorkOsToolServer(deps({ relay: false })).instance),
       registered(createExternalMcpServer(deps({ relay: false }))),
     ];
     for (const server of noRelay) {
@@ -269,7 +269,7 @@ describe('the relay messaging and chat route tools beside one another (D4)', () 
     }
     expect(noRelay[0]!.binding_list).toBeDefined();
     const noChats = [
-      registered(createDorkOsToolServer(deps({ chats: false })).instance),
+      registered(composeDorkOsToolServer(deps({ chats: false })).instance),
       registered(createExternalMcpServer(deps({ chats: false }))),
     ];
     for (const server of noChats) {

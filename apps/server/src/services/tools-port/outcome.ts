@@ -28,10 +28,18 @@ import {
   type ToolsPortOutcome,
 } from '@dorkos/shared/tools-port';
 
-/** The most characters a failed outcome's message holds. */
+/**
+ * The most characters a failed outcome's message holds.
+ *
+ * @internal Exported for testing.
+ */
 export const MESSAGE_MAX = 1_000;
 
-/** Ends a message that was cut to {@link MESSAGE_MAX}. */
+/**
+ * Ends a message that was cut to {@link MESSAGE_MAX}.
+ *
+ * @internal Exported for testing.
+ */
 export const CUT_MARK = ' [cut: the full text was longer]';
 
 /** A tool's own code, when it fits the wire. */

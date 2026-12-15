@@ -4,7 +4,7 @@
  *
  * One record-shaped input schema anywhere on the `dorkos` server empties the
  * whole tool list on the current Claude SDK (`tool-exposure.ts`). This drives
- * the real `createDorkOsToolServer` through an in-memory MCP client, with the
+ * the real `composeDorkOsToolServer` through an in-memory MCP client, with the
  * fixture extension's tools accepted by discovery's check and a record-shaped
  * tool declared beside them, and asserts every core tool is still listed.
  *
@@ -31,7 +31,7 @@ vi.mock('../../../../../lib/logger.js', () => ({
 }));
 vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn().mockResolvedValue(null) }));
 
-import { createDorkOsToolServer } from '../index.js';
+import { composeDorkOsToolServer } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
 import { inSessionToolName } from '../../../../core/tool-names/tool-names.js';
 import { composeCapabilityRegistryForDocs } from '../../../../core/self-description/dorkos-registry.js';
 import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
@@ -75,7 +75,7 @@ function createFullDeps(): AgentToolDeps {
 
 /** Every tool name the live in-session server advertises. */
 async function listedNames(registry: CapabilityRegistry): Promise<string[]> {
-  const server = createDorkOsToolServer(
+  const server = composeDorkOsToolServer(
     createFullDeps(),
     undefined,
     undefined,

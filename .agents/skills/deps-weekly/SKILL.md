@@ -1,19 +1,19 @@
 ---
 name: deps-weekly
-description: "Monday DorkOS dependency upkeep, called from @dorkos-qa's heartbeat: runs /app:upgrade unattended in a throwaway worktree, lands one PR per lane, files tickets for majors, and posts one line to @dorkos-pm. Never bumps the runtime SDKs (that is runtime-watch). Use only when a heartbeat checklist or a person asks for the weekly dependency upkeep."
+description: "Monday DorkOS dependency upkeep, called from @dorkos-qa's heartbeat: runs /app-upgrade unattended in a throwaway worktree, lands one PR per lane, files tickets for majors, and posts one line to @dorkos-pm. Never bumps the runtime SDKs (that is runtime-watch). Use only when a heartbeat checklist or a person asks for the weekly dependency upkeep."
 ---
 
 # deps-weekly
 
-The weekly dependency pass. It is `/app:upgrade` in its default `auto` mode, wrapped in the rules that make it safe to run from a heartbeat with nobody watching. It is a skill, not a schedule: @dorkos-qa's heartbeat calls it on Monday, so it runs with that agent's permissions and raises no approval cards.
+The weekly dependency pass. It is `/app-upgrade` in its default `auto` mode, wrapped in the rules that make it safe to run from a heartbeat with nobody watching. It is a skill, not a schedule: @dorkos-qa's heartbeat calls it on Monday, so it runs with that agent's permissions and raises no approval cards.
 
-The procedure is `.claude/commands/app/upgrade.md`; the judgment is the `maintaining-dependencies` skill (`.claude/skills/maintaining-dependencies/SKILL.md`). Read both before step 3. This file adds only what a heartbeat run needs on top.
+The procedure is `.claude/skills/app-upgrade/SKILL.md`; the judgment is the `maintaining-dependencies` skill (`.claude/skills/maintaining-dependencies/SKILL.md`). Read both before step 3. This file adds only what a heartbeat run needs on top.
 
 ## Run
 
 1. **Work in a throwaway copy, never a shared checkout.** `git fetch origin`, pin `BASE=$(git rev-parse origin/main)` and compare against `$BASE` for the whole run. Clear a copy a killed run left behind (`git worktree remove --force "$TMPDIR/deps-weekly" 2>/dev/null; git worktree prune`), then `git worktree add --detach "$TMPDIR/deps-weekly" "$BASE"` and run everything from there. Each lane branches from it.
 2. **Check room first.** Count worktrees on this machine that hold a `node_modules`. If two already do, stop and report "skipped: disk" rather than add a third. Check `df -h /`: under the disk floor in `contributing/ci.md`, stop and say so. Then `pnpm install --frozen-lockfile --prefer-offline` and `pnpm --filter @dorkos/shared build`, on Node 24.
-3. **Run the procedure** in `.claude/commands/app/upgrade.md` with no arguments (`auto`). In Claude Code that is `/app:upgrade`; in any other harness, read the file and follow it step by step. Its autonomous contract holds as written: one PR per lane, idempotent branch prefixes, the ledger edited with the override, nothing merged by hand.
+3. **Run the procedure** in `.claude/skills/app-upgrade/SKILL.md` with no arguments (`auto`). In Claude Code that is `/app-upgrade`; in any other harness, read the file and follow it step by step. Its autonomous contract holds as written: one PR per lane, idempotent branch prefixes, the ledger edited with the override, nothing merged by hand.
 4. **Apply the DorkOS landing rules** to every PR the run opens:
    - Commits are `chore(deps)`, never `fix(` or `refactor(`, so no changelog fragment is seeded. Open with `--extra-label skip-changelog`; `scripts/open-pr.sh` computes the review depth, and `package.json` and `pnpm-lock.yaml` are Security paths, so every dependency PR gets `review:deep`. The cloud Security lens reads it like any other PR, and it merges when `pr-gates` passes. Only Dependabot's own PRs wait for Security's signed review, because GitHub gives them no cloud review; a PR this run opens is not one of those.
    - A PR that touches auth, permissions, connectors, mini apps (extensions), relay or Cloud auth needs no `hold`. It merges only with Security's sign-off, which `pr-gates` checks: a passing cloud `security-verdict` or Security's signed review. A label never counts, and no PR waits on Security. Before each PR opens, a fresh helper runs the `security-review` skill and, because these PRs are `review:deep`, a fresh-context reviewer reads the branch (`creating-pull-requests`, "The order"); keep both sets of findings off GitHub. Security reads the day's merges in the daily sweep and fixes forward.

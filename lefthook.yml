@@ -62,6 +62,18 @@
 # `pnpm heavy pnpm --filter <pkg> typecheck` (it joins the load gate). The per-edit
 # Claude Code typecheck hook was retired on Nov 25 (it ran out of memory on
 # apps/server every time).
+#
+# NODE AND PNPM ON PATH. A hook gets the PATH of whatever started git, and an
+# agent's shell may have no node or pnpm on it (every hook failed that way after
+# the Dec 14 2026 macOS update). Lefthook sources this file in the git hook
+# itself, before it starts, so the lookup also covers lefthook's own node
+# launcher. It changes PATH only when node or pnpm is missing; the file says
+# where it looks. Lefthook writes `rc` into .git/hooks at `lefthook install`,
+# which `pnpm install` runs (`prepare`). The path is resolved when the hook
+# runs, so one install serves every worktree, and a checkout without the file
+# skips it.
+rc: '"$(git rev-parse --show-toplevel)/scripts/lefthook-rc.sh"'
+
 pre-commit:
   # STREAM THE OUTPUT AS IT ARRIVES, for the reason the `pre-push` block spells
   # out at length: lefthook buffers a command's output and prints it only once

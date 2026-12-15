@@ -82,8 +82,7 @@ describe('extension layer — what an approval card shows (DOR-2685 review)', ()
   it('requires card fields on act and destructive tools, as conformance does for core', () => {
     const check = (overrides: Partial<ExtensionToolSpec>) =>
       checkExtensionContribution(contribution('mail-app', [extensionTool('send', overrides)])).ok;
-    // A card with no declaration shows every field; a destructive card with
-    // none shows nothing for an irreversible action.
+    // Undeclared, a card shows every field; a destructive card with none shows nothing.
     expect(check({ tier: 'act', approvalDisplayFields: undefined })).toBe(false);
     expect(check({ tier: 'destructive', approvalDisplayFields: [] })).toBe(false);
     expect(check({ tier: 'destructive', input: z.object({}), approvalDisplayFields: [] })).toBe(
@@ -206,7 +205,7 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, the three chat stops, the owner’s three connection lowers, a person’s four to-do writes, the credits answer and twenty-five handler-rules doors', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the three chat stops, the owner’s three connection lowers, a person’s four to-do writes, the credits answer and twenty-six handler-rules doors', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.network !== undefined)
       .map((capability) => [
@@ -314,6 +313,7 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
       ],
       ['notifications.mark_all_read', 'handler-rules', 'patch', '/api/notifications', undefined],
       ['notifications.mark_read', 'handler-rules', 'patch', '/api/notifications/{id}', undefined],
+      ['onboarding.post_welcome', 'handler-rules', 'post', '/api/onboarding/welcome', 'person'],
       [
         'profile.link_identity',
         'handler-rules',
@@ -391,6 +391,7 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
         '/api/todo-promises/{id}/confirmation',
         'person',
       ],
+      ['todos.run_again_as_person', 'person-held', 'post', '/api/todos/{id}/runs', 'person'],
       ['workbench.check_port', 'handler-rules', 'post', '/api/workbench/port-checks', undefined],
       ['workspaces.read_ports', 'handler-rules', 'post', '/api/workspaces/ports', undefined],
     ]);
