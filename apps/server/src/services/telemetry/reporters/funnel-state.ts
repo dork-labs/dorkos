@@ -51,6 +51,10 @@ const FunnelStateSchema = z.object({
   turnCapDay: z.string().nullable().default(null),
   /** `agent_turn_completed` events counted against their own daily allowance. */
   turnCapCount: z.number().int().min(0).default(0),
+  /** The UTC day {@link aiTraceCapCount} counts. */
+  aiTraceCapDay: z.string().nullable().default(null),
+  /** Sampled AI traces counted against their own daily allowance (DOR-5005). */
+  aiTraceCapCount: z.number().int().min(0).default(0),
   /** The last version that started with sharing on. */
   lastVersion: z.string().nullable().default(null),
   /** How the last run with sharing on ended. */

@@ -36,6 +36,20 @@ function tmpHome(): string {
  */
 async function* craftedTurn(): AsyncGenerator<StreamEvent> {
   yield { type: 'text', data: 'leak me: /Users/dorian/.env SECRET' } as unknown as StreamEvent;
+  // A tool call whose input and result are content: only its kind may survive.
+  yield {
+    type: 'tool_call_start',
+    data: {
+      toolCallId: 't1',
+      toolName: 'Read',
+      input: '/Users/dorian/secret.txt',
+      status: 'running',
+    },
+  } as unknown as StreamEvent;
+  yield {
+    type: 'tool_result',
+    data: { toolCallId: 't1', toolName: 'Read', result: 'SECRET', status: 'error' },
+  } as unknown as StreamEvent;
   yield {
     type: 'session_status',
     data: {
@@ -87,7 +101,7 @@ describe('ai-metadata — span attributes (Plane 2, tracing on)', () => {
     expect(attrs).toMatchObject({
       [ATTR.RUNTIME]: 'claude-code',
       [ATTR.SESSION_ID]: 'sess-1',
-      [ATTR.EVENT_COUNT]: 3,
+      [ATTR.EVENT_COUNT]: 5,
       [GEN_AI.SYSTEM]: 'claude-code',
       [GEN_AI.RESPONSE_MODEL]: 'claude-opus-4-6',
       [GEN_AI.USAGE_INPUT_TOKENS]: 1500,
@@ -137,8 +151,22 @@ describe('ai-metadata — the opt-in bridge (Plane 1 Tier 2)', () => {
     // The harvested object carries ONLY the known metadata keys — no content
     // field (prompt/path) from the crafted status event can appear.
     expect(Object.keys(meta).sort()).toEqual(
-      ['costUsd', 'inputTokens', 'latencyMs', 'model', 'outputTokens', 'runtime'].sort()
+      [
+        'costUsd',
+        'failed',
+        'inputTokens',
+        'latencyMs',
+        'model',
+        'outputTokens',
+        'runtime',
+        'toolCalls',
+      ].sort()
     );
+    // The tool call is its kind, its time and its error flag; nothing it read or returned.
+    expect(meta.failed).toBe(false);
+    expect(meta.toolCalls).toEqual([
+      { kind: 'read', latencyMs: expect.any(Number), isError: true },
+    ]);
     const serialized = JSON.stringify(meta);
     for (const secret of ['/Users/dorian', 'secret.txt', 'summarize', 'SECRET']) {
       expect(serialized).not.toContain(secret);
@@ -219,7 +247,12 @@ describe('ai-metadata — the opt-in bridge (Plane 1 Tier 2)', () => {
     await drain(observeRuntimeTurn(RUNTIMES.codex, 's', sparseTurn()));
 
     expect(seen).toHaveLength(1);
-    expect(seen[0]).toEqual({ runtime: 'codex', latencyMs: expect.any(Number) });
+    expect(seen[0]).toEqual({
+      runtime: 'codex',
+      latencyMs: expect.any(Number),
+      failed: false,
+      toolCalls: [],
+    });
   });
 
   it('still fires the bridge on a thrown turn (finally path), then re-throws', async () => {

@@ -319,10 +319,13 @@ export default function TelemetryPage() {
           </h2>
           <p className="text-warm-gray leading-relaxed">
             When an agent finishes a turn, DorkOS can send one short summary: the model, the
-            runtime, the input and output token counts, how long it took, and what it cost. It
-            carries no prompt, no code, no file path, and nothing you or the agent said. It is off
-            until you turn it on with <span className="font-mono">telemetry.aiMetadata: true</span>{' '}
-            or the Privacy and Data tab.
+            runtime, the input and output token counts, how long it took, and what it cost. For
+            about one turn in ten, and every turn that fails, it also sends an outline: whether the
+            turn failed, and the kind of each tool it used (such as read or shell) with how long it
+            took. Never the name of a tool, what it was given, or what it returned. It carries no
+            prompt, no code, no file path, and nothing you or the agent said. It is off until you
+            turn it on with <span className="font-mono">telemetry.aiMetadata: true</span> or the
+            Privacy and Data tab.
           </p>
         </section>
 
