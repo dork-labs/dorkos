@@ -16336,6 +16336,12 @@ export interface components {
             unchangedCount: number;
             unchangedLibraryCount?: number;
             note?: string;
+            files?: {
+                added: string[];
+                changed: string[];
+                removed: string[];
+                more: number;
+            };
         };
         MarketplaceRisk: {
             /** @enum {string} */

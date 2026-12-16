@@ -142,8 +142,9 @@ export function ownExtensionsReadOnlyMessage(folder?: string): string {
     '<package>/.dork/extensions/<app id>/. For each new version raise "version" in the ' +
     'package’s .claude-plugin/plugin.json (read first) and .dork/manifest.json, and in the ' +
     'app’s extension.json. Then marketplace_install (first time) or marketplace_update with ' +
-    'names and apply: true. Each version is one install card your owner approves in DorkOS; ' +
-    'an app with server code also waits for them to allow it in Activity. ' +
+    'names and apply: true. Each version is one card your owner approves in DorkOS, bound to ' +
+    'its exact files; an app with new server code, or more reach, also waits for them to ' +
+    'allow it in Activity. ' +
     'Never ask anyone to copy files in from Terminal.'
   );
 }

@@ -196,6 +196,14 @@ export function sweptMarketplaceCard(
       name: redactSecretsInText(pkg.name),
       where: redactSecretsInText(pkg.where),
       ...(pkg.note !== undefined && { note: redactSecretsInText(pkg.note) }),
+      ...(pkg.files && {
+        files: {
+          ...pkg.files,
+          added: pkg.files.added.map(redactSecretsInText),
+          changed: pkg.files.changed.map(redactSecretsInText),
+          removed: pkg.files.removed.map(redactSecretsInText),
+        },
+      }),
       risks: pkg.risks.map((risk) => ({
         ...risk,
         text: redactSecretsInText(risk.text),

@@ -210,6 +210,7 @@ async function recordInstalledUnguarded(
     after: {
       version: result.version,
       ...(landed?.commitSha ? { commitSha: landed.commitSha } : {}),
+      ...(landed?.contentHash ? { contentHash: landed.contentHash } : {}),
     },
   });
 }
@@ -221,6 +222,7 @@ async function versionFactsAt(installRoot: string): Promise<PackageVersionFacts 
     ? {
         ...(metadata.version ? { version: metadata.version } : {}),
         ...(metadata.commitSha ? { commitSha: metadata.commitSha } : {}),
+        ...(metadata.contentHash ? { contentHash: metadata.contentHash } : {}),
       }
     : null;
 }
