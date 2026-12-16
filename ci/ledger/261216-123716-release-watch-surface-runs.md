@@ -30,12 +30,21 @@ prefix, so a failing run opens ONE issue, "Release watch: vX.Y.Z runs fails", an
 every run passes. The `surfaces` job gains `actions: read`, and every job's sparse checkout takes the
 new file. Details are public: workflow names, conclusions and run links only.
 
-`scripts/test-release-watch-runs.sh` (33 rows): a failed community run fails with its link;
+`scripts/test-release-watch-runs.sh` (39 rows): a failed community run fails with its link;
 success passes; failure then a newer success passes and the reverse fails; timed_out and
 startup_failure fail; a rehearsal, another version's title or another tag's push is not the run; no
 run is a skip in the grace, owed after it and a fail with `daily`; in progress, cancelled and
 unreadable are skips; `report` opens one "runs fails" issue; the run titles and the tag trigger the
 check reads are pinned to the workflow files. No gate or required check changes: hygiene.
+
+A "runs fails" issue says to re-run the failed run or dispatch its workflow again, not to roll back:
+npm's release is not at fault. "Newest" sorts by `run_started_at` (then `created_at`), because a
+re-run keeps its `created_at`. The "still owes" issue also says how to catch up a missing native
+artifact run, and that a missing Community run needs a person (that workflow has no dispatch).
+
+Known once, right after merge: a release already being watched had its Homebrew run titled without
+its tag, so `runs/homebrew` shows owed for that one version. Harmless while
+`RELEASE_WATCH_SURFACES` is `pending` (owed never turns the run red).
 
 Baseline: v0.154.0's failed Community image run opened no release-watch issue.
 Target: every failed release-surface workflow run for a published version opens a release-watch

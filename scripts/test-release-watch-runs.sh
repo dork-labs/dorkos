@@ -128,6 +128,12 @@ runs publish-community.yml "$(run_obj 10 completed success 2026-12-16T09:00:00Z 
   "$(run_obj 11 completed failure 2026-12-16T11:00:00Z "v$V" "v$V")"
 run check runs "$V"
 check 'a success, then a newer failure: fail' fail "$(status community)"
+# A re-run keeps its created_at: A failed, B failed, then A re-ran and passed.
+reset
+runs publish-docker.yml "$(run_obj 40 completed success 2026-12-16T10:30:00Z "Publish Docker Image v$V" | jq -c '.run_started_at = "2026-12-16T11:40:00Z"')" \
+  "$(run_obj 41 completed failure 2026-12-16T11:00:00Z "Publish Docker Image v$V" | jq -c '.run_started_at = "2026-12-16T11:00:00Z"')"
+run check runs "$V"
+check 'A and B failed, A re-ran and passed later: pass' pass "$(status docker)"
 
 # --- not tied to this version ------------------------------------------------
 reset
@@ -140,6 +146,10 @@ reset
 runs publish-community.yml "$(run_obj 22 completed failure 2026-12-16T09:00:00Z "v0.153.0" "v0.153.0")"
 run check runs "$V"
 check 'another tag'"'"'s community run is not the run' skip "$(status community)"
+reset
+runs browser-native-release-artifact.yml "$(run_obj 23 completed failure 2026-12-16T09:05:00Z x main)"
+run check runs "$V"
+check 'a native artifact run on main, not the tag, is not the run' yes "$(has "$(line browser-native)" '"status":"skip","detail":"no browser-native-release-artifact.yml run')"
 
 # --- no run, in progress, cancelled, unreadable ------------------------------
 reset
@@ -166,6 +176,11 @@ rm "$fx/runs-publish-docker.yml"
 run check runs "$V"
 check 'runs that cannot be read: skip' '{"check":"runs/docker","status":"skip","detail":"the publish-docker.yml runs could not be read"}' "$(line docker)"
 
+reset
+runs publish-docker.yml "$(run_obj 32 completed failure 2026-12-16T10:30:00Z "Publish Docker Image v$V" | jq -c '.html_url = "not a link"')"
+run check runs "$V"
+check 'a malformed run row: skip, never a fail' '{"check":"runs/docker","status":"skip","detail":"the publish-docker.yml runs could not be read"}' "$(line docker)"
+
 # --- report: one issue for the group -----------------------------------------
 reset
 mkdir -p "$tmp/results"
@@ -177,6 +192,16 @@ done >"$tmp/results/a.jsonl"
 run report "$tmp/results" "$V" https://example.invalid/run/5
 check 'report: a failed run turns the watch red' 1 "$rc"
 check 'report: opens one "runs fails" issue' 1 "$(grep -c 'issues -f title=Release watch: v0.154.0 runs fails' "$LOG")"
+check 'report: the runs issue says to re-run' yes "$(has "$(cat "$LOG")" 'To fix: re-run the failed run linked above')"
+check 'report: the runs issue offers no rollback' no "$(has "$(cat "$LOG")" 'action=rollback')"
+# Past the grace with no native artifact run: the owed list says how to catch up.
+NOW=2026-12-16T16:00:00Z
+runs browser-native-release-artifact.yml
+"$SCRIPT" check runs "$V" >"$tmp/results/runs.jsonl"
+run report "$tmp/results" "$V" https://example.invalid/run/5
+check 'report: the owed list names the native artifact dispatch' yes \
+  "$(has "$(cat "$LOG")" "gh workflow run browser-native-release-artifact.yml --ref v$V")"
+NOW=2026-12-16T12:00:00Z
 
 # --- the titles the check reads are the ones the workflows set ---------------
 wf=$repo_root/.github/workflows

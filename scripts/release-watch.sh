@@ -423,7 +423,7 @@ Run: $url
 ${signal:+
 Issues: $signal
 }
-The watch runs hourly for 24 hours after the publish (\`release-watch.yml\`, DOR-5123). This issue closes itself when \`$g\` passes again for v$v. To roll back: \`gh workflow run daily-release.yml -f action=rollback -f bad_version=$v\`."
+The watch runs hourly for 24 hours after the publish (\`release-watch.yml\`, DOR-5123). This issue closes itself when \`$g\` passes again for v$v. $(if [ "$g" = runs ]; then echo "To fix: re-run the failed run linked above (\`gh run rerun <id> --failed\`), or dispatch its workflow again for v$v. npm's release is not at fault, so no rollback."; else echo "To roll back: \`gh workflow run daily-release.yml -f action=rollback -f bad_version=$v\`."; fi)"
           n=$("$GH" api --method POST "repos/$REPO/issues" -f title="$title" -f body="$body" \
             -f "labels[]=$LABEL" --jq .number) || err "could not open an issue for $title"
           echo "Opened #$n: $title" >&2
@@ -452,7 +452,7 @@ The watch runs hourly for 24 hours after the publish (\`release-watch.yml\`, DOR
 
 $owed
 
-Docker, Homebrew and the desktop release ship by hand until the daily release dispatches them. To catch up, run \`desktop-release.yml\` (\`gh workflow run desktop-release.yml --ref main -f tag=v$v\`, which also marks the release Latest), then \`publish-docker.yml\` and \`update-homebrew.yml\` with the same tag (\`/system-release\` 6.11b). Each watch rewrites this list (\`release-watch.yml\`, hourly for 24 hours after the publish); it closes itself when nothing is owed, or when a newer release is watched. After the 24 hours, \`gh workflow run release-watch.yml -f version=$v\` checks again.
+Docker, Homebrew and the desktop release ship by hand until the daily release dispatches them. To catch up, run \`desktop-release.yml\` (\`gh workflow run desktop-release.yml --ref main -f tag=v$v\`, which also marks the release Latest), then \`publish-docker.yml\` and \`update-homebrew.yml\` with the same tag (\`/system-release\` 6.11b). No \`runs/browser-native\` run: \`gh workflow run browser-native-release-artifact.yml --ref v$v\`. No \`runs/community\` run: the tag push started none, and that workflow has no dispatch, so a person decides. Each watch rewrites this list (\`release-watch.yml\`, hourly for 24 hours after the publish); it closes itself when nothing is owed, or when a newer release is watched. After the 24 hours, \`gh workflow run release-watch.yml -f version=$v\` checks again.
 
 Last run: $url"
     [ "$labelled" = 1 ] || { ensure_label; labelled=1; }

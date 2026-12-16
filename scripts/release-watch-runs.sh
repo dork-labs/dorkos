@@ -7,7 +7,8 @@
 # 49690395707) and no check probes that image or the native browser artifact,
 # so nothing opened an issue; a failed Docker run only showed as "owed" after
 # the grace. One id per surface, runs/<surface>, from the newest run tied to
-# the version (a later good run, or a re-run, wins over an earlier failure):
+# the version (a later good run, or a re-run, wins over an earlier failure;
+# a re-run keeps its created_at, so the newest is by run_started_at):
 #
 #   community       publish-community.yml, the vX.Y.Z tag push (head_branch).
 #   browser-native  browser-native-release-artifact.yml, dispatched --ref vX.Y.Z.
@@ -36,17 +37,17 @@ runs_plan() {
 }
 
 check_runs() {
-  local v=$1 id file title query select row st concl url
+  local v=$1 id file title query filter row st concl url
   while IFS='|' read -r id file title; do
     if [ -z "$title" ]; then
       query="event=$([ "$id" = community ] && echo push || echo workflow_dispatch)&branch=v$v&per_page=20"
-      select=".head_branch == \"v$v\""
+      filter=".head_branch == \"v$v\""
     else
       query="event=workflow_dispatch&branch=main&per_page=50"
-      select=".display_title == \"$title v$v\""
+      filter=".display_title == \"$title v$v\""
     fi
     if ! row=$("$GH" api "repos/$REPO/actions/workflows/$file/runs?$query" \
-      --jq "[.workflow_runs[] | select($select)] | sort_by(.created_at, .id) | last |
+      --jq "[.workflow_runs[] | select($filter)] | sort_by(.run_started_at // .created_at, .id) | last |
         if . == null then \"none\" else \"\\(.status) \\(.conclusion // \"-\") \\(.html_url)\" end" 2>/dev/null); then
       result "runs/$id" skip "the $file runs could not be read"
       continue
