@@ -3,6 +3,7 @@ covers:
   - 'feat(publishing): share a page by link, update shared pages, and see who opened each page'
   - 'fix(publishing): the link share route is /shared-link, and the route census knows both new routes'
   - "fix(publishing): hold a shared page's update from outside words and the remote MCP, and keep the list from agents"
+  - 'fix(publishing): the API docs carry the two new routes, and linkNotAvailable stays module-private'
 ---
 
 ### Added

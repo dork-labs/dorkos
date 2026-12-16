@@ -189,7 +189,7 @@ export function keyCannotShare(): CapabilityToolError {
 }
 
 /** DorkOS Publish doesn't yet let a page open by its link alone. Nothing changed. */
-export function linkNotAvailable(): CapabilityToolError {
+function linkNotAvailable(): CapabilityToolError {
   return refuse('PAGE_LINK_NOT_AVAILABLE', PUBLISHING_SENTENCES.linkNotAvailable);
 }
 
