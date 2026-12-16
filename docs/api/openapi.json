@@ -91892,7 +91892,7 @@
                   },
                   "version": {
                     "type": "string",
-                    "pattern": "^[0-9A-Za-z.+-]{1,64}$",
+                    "pattern": "^[\\w.+-]{1,128}$",
                     "description": "`undo.version` from the installed list: shown on the sheet, and held to."
                   },
                   "contentHash": {

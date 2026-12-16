@@ -46,7 +46,7 @@ const RevertInputSchema = z
     installPath: z.string().min(1).describe('The installation, as the installed list gave it.'),
     version: z
       .string()
-      .regex(/^[0-9A-Za-z.+-]{1,64}$/)
+      .regex(/^[\w.+-]{1,128}$/)
       .describe('`undo.version` from the installed list: shown on the sheet, and held to.'),
     contentHash: z
       .string()

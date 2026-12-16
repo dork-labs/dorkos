@@ -18,9 +18,9 @@ export interface RevertUpdateArgs {
  * DOR-4852). The server holds it until the owner confirms it's them.
  *
  * Failures are not toasted here (`meta.suppressErrorToast`): the caller that
- * started it reports them, through the `mutateAsync` promise. Once one lands,
- * the installed list refreshes, and the update check is marked stale without
- * running again: refreshing it reaches every package's source.
+ * started it reports them, through the `mutateAsync` promise. Either way the
+ * installed list refreshes; once one lands, the update check is marked stale
+ * without running again: refreshing it reaches every package's source.
  */
 export function useRevertUpdate() {
   const transport = useTransport();
@@ -29,15 +29,18 @@ export function useRevertUpdate() {
     mutationKey: marketplaceKeys.revertUpdate(),
     mutationFn: ({ name, options }) => transport.revertMarketplaceUpdate(name, options),
     meta: { suppressErrorToast: true },
-    onSuccess: async (_result, { name }) => {
+    onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: marketplaceKeys.updates(),
         refetchType: 'none',
       });
-      void queryClient.invalidateQueries({ queryKey: marketplaceKeys.packageDetail(name) });
       // A reinstall can change the package's slash commands (UX-12).
       void queryClient.invalidateQueries({ queryKey: ['commands'] });
-      // Awaited: the row leaves "Undoing…" only once the list shows the version now installed.
+    },
+    // A refused or failed undo refreshes too: what is kept, or installed, may have moved.
+    onSettled: async (_result, _err, { name }) => {
+      void queryClient.invalidateQueries({ queryKey: marketplaceKeys.packageDetail(name) });
+      // Awaited: the row leaves "Undoing…" only once the list shows what is installed now.
       await queryClient.invalidateQueries({ queryKey: marketplaceKeys.installed() });
     },
   });

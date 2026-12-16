@@ -115,6 +115,26 @@ describe('undo an approved update', () => {
     expect(await readFile(path.join(v1.installPath, NOTE), 'utf-8')).toBe(v2Note);
   });
 
+  it('refuses a kept version recorded for another package, and leaves the install as it was', async () => {
+    const v1 = await approvedInstall();
+    await edit('version two');
+    await approvedUpdate();
+    const v2Note = await readFile(path.join(v1.installPath, NOTE), 'utf-8');
+    const target = { name: 'valid-plugin', installRoot: v1.installPath };
+    const plan = await harness.installer.previewRevert(target);
+    const kept = (await readKeptVersion(dorkHome, v1.installPath, 'previous'))!;
+    const factsFile = path.join(path.dirname(kept.treePath), 'version.json');
+    const facts = JSON.parse(await readFile(factsFile, 'utf-8'));
+    await writeFile(factsFile, JSON.stringify({ ...facts, name: 'other-plugin' }));
+
+    const err = await harness.installer
+      .revert({ ...target, approvedContentHash: plan.contentHash })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(RevertRefusedError);
+    expect(err.reason).toBe('the kept version is another package');
+    expect(await readFile(path.join(v1.installPath, NOTE), 'utf-8')).toBe(v2Note);
+  });
+
   it('undoes without looking the package up again, so a source that is gone still works', async () => {
     const v1 = await approvedInstall();
     const v1Note = await readFile(path.join(v1.installPath, NOTE), 'utf-8');
