@@ -263,7 +263,8 @@ describe('the high-water mark', () => {
     await seed('x'.repeat(MEMORY_MAX_CHARS - 10));
     const result = await write({ action: 'add', text: 'a note that has no room left' });
 
-    expect(result).toMatchObject({ saved: true, inbox: true, fullness: 100, tidyQueued: running });
+    // `fullness` describes the inbox the note went to, which holds one short note.
+    expect(result).toMatchObject({ saved: true, inbox: true, fullness: 0, tidyQueued: running });
     expect(result.notice).toContain(tail);
   });
 });

@@ -229,7 +229,8 @@ async function spillToInbox(call: MemoryWriteCall): Promise<MemoryWriteOutcome> 
       inbox: true,
       chars: result.chars,
       limit: MEMORY_NOTE_MAX_CHARS,
-      fullness: 100,
+      // `chars`, `limit` and `fullness` all describe the file the note went to: the inbox.
+      fullness: fullnessPercent(result.chars, MEMORY_NOTE_MAX_CHARS),
       created: result.created,
       tidyQueued,
       notice:

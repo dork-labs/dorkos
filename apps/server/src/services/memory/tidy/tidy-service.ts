@@ -16,6 +16,7 @@
  * @module server/services/memory/tidy/tidy-service
  */
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { access, readFile } from 'node:fs/promises';
 
 import { resolveMemoryFile, resolveNoteFile } from '@dorkos/memory';
@@ -85,6 +86,14 @@ export function createMemoryTidyService(deps: MemoryTidyServiceDeps): MemoryTidy
       ? { mode: agent.mode, inherited: false }
       : { mode: deps.defaultMode, inherited: true };
 
+  // The two-hour gap (skipped while notes wait in the inbox) and the account's usage.
+  const mayRunSoon = (agent: TidyServiceAgent): boolean => {
+    const previous = last.get(agent.path);
+    const recent = previous && now().getTime() - previous.at < MIN_GAP_MS;
+    if (recent && !existsSync(resolveNoteFile(agent.path, MEMORY_INBOX_NOTE))) return false;
+    return !deps.accountBusy(agent);
+  };
+
   // True only when the queued tidy will change memory: a dry run is queued and
   // runs, but a save must not tell the agent a tidy will fold its note in.
   const request = (agentPath: string, trigger: MemoryTidyTrigger): boolean => {
@@ -92,6 +101,9 @@ export function createMemoryTidyService(deps: MemoryTidyServiceDeps): MemoryTidy
     if (!agent || agent.runtime !== 'claude-code') return false;
     const { mode } = modeOf(agent);
     if (mode === 'off') return false;
+    // The gates a queued request would be dropped at, checked now, so a save never
+    // tells the agent "a tidy is queued" when none will run.
+    if (trigger !== 'manual' && !mayRunSoon(agent)) return false;
     // A hand request wins over a queued automatic one; nothing else replaces it.
     if (queue.get(agent.path) !== 'manual') queue.set(agent.path, trigger);
     void drain();
