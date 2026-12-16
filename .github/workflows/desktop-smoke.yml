@@ -118,13 +118,16 @@ jobs:
     # electron-builder, then the launch — of which the launch-and-probe itself
     # is ~8 seconds. Generous headroom for a cold pnpm cache; the point of the
     # timeout is to bound a hung launch, not to police the happy path.
-    timeout-minutes: 30
+    # By Dec 12 the job took ~19 minutes, and the data update proof (DOR-5688)
+    # adds a 4 GB seed and a real upgrade of it; 45 keeps the job's p95 near
+    # 60% of its limit.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       # THE PNPM STORE: every ref restores it, only `refs/heads/main` saves it
@@ -181,6 +184,27 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm exec turbo build --filter=@dorkos/desktop
+
+      # DOR-5688: a data folder as an older release left it, full of made-up
+      # data, for the "Updating your data" timing step below. Here, before the
+      # native rebuild, because it opens SQLite under plain Node. The base is a
+      # pinned release: an older base only means more migrations to run, so it
+      # stays valid; the script leaves the newest migration pending if the head
+      # adds none. DATA_UPDATE_SEED_MB is sized so the backup lasts over 30 s on
+      # this runner (3 GB took 43 s on Dec 12, so 4 GB leaves room for a fast
+      # runner); the timing step fails if it does not, so raise it then.
+      - name: Seed an older release's data folder for the data update proof
+        env:
+          DATA_UPDATE_BASE: v0.152.0
+          DATA_UPDATE_SEED_MB: '4096'
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "refs/tags/${DATA_UPDATE_BASE}:refs/tags/${DATA_UPDATE_BASE}"
+          git show "${DATA_UPDATE_BASE}:packages/db/drizzle/meta/_journal.json" > "${RUNNER_TEMP}/base-journal.json"
+          pnpm --filter @dorkos/desktop exec tsx scripts/smoke-data-update/seed.ts \
+            --base-journal "${RUNNER_TEMP}/base-journal.json" \
+            --home "${RUNNER_TEMP}/data-update-home" \
+            --mb "${DATA_UPDATE_SEED_MB}"
 
       # Flips better-sqlite3/node-pty to Electron's ABI right before packaging
       # (electron-builder.yml sets npmRebuild: false — see
@@ -257,6 +281,24 @@ jobs:
 
       - name: Smoke the packaged runtime
         run: pnpm --filter @dorkos/desktop exec tsx scripts/smoke-packaged.ts
+
+      # DOR-5688: the packaged app upgrades the seeded folder, so the server
+      # takes its pre-migration backup while the "Updating your data" window
+      # shows. Fails if the backup is under 30 s or the window goes over 5 s
+      # with no visible change. Over 5 s is a bug in the window: fix the window,
+      # never loosen this step.
+      - name: Time the "Updating your data" window during a real backup
+        timeout-minutes: 25
+        run: pnpm --filter @dorkos/desktop exec tsx scripts/smoke-data-update/run.ts --home "${RUNNER_TEMP}/data-update-home"
+
+      - name: Upload the data update proof
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: data-update-proof-macos
+          path: apps/desktop/data-update-proof/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Prove installed Chrome before and during a person’s handoff
         timeout-minutes: 8

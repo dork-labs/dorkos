@@ -126,7 +126,7 @@ export class RoomUpdates {
   updateRoom(roomId: string, viewer: RoomViewer, patch: UpdateRoomRequest): RoomWithRoster {
     const room = this.visibility.requireVisibleRoom(roomId, viewer);
     this.authority.requireOperator(
-      viewer.authorId,
+      viewer,
       ROOM_TURN_LIMIT_FIELDS.some((field) => Object.hasOwn(patch, field))
         ? 'how much a room may spend on automatic replies'
         : 'what a room is called, what it is about, or whether it is put away'
@@ -167,8 +167,8 @@ export class RoomUpdates {
     patch: { title?: string; topic?: string | null; leadAuthorId?: string | null }
   ): RoomWithRoster {
     const room = this.visibility.requireVisibleRoom(roomId, viewer);
-    this.authority.requireSystemRoomWritable(room, viewer.authorId, patch);
-    this.authority.requireDmTitleWritable(room, viewer.authorId, patch);
+    this.authority.requireSystemRoomWritable(room, viewer, patch);
+    this.authority.requireDmTitleWritable(room, viewer, patch);
     // A hand-over, never a takeover: an agent may pass the lead on when it holds
     // it, or take it when nobody does. Choosing among agents is the person's.
     if (
@@ -223,7 +223,7 @@ export class RoomUpdates {
         'A direct message stays until the person archives it.'
       );
     }
-    this.authority.requireSystemRoomWritable(room, viewer.authorId, { archived: true });
+    this.authority.requireSystemRoomWritable(room, viewer, { archived: true });
     if (this.bridges.findBridgeByRoom(roomId)) {
       throw new RoomError(
         'TOOL_ARCHIVE_BRIDGED',
@@ -231,7 +231,7 @@ export class RoomUpdates {
       );
     }
     // Already away: nothing to write, and no second notice.
-    if (room.archived) return this.projection.withRoster(room, viewer.authorId);
+    if (room.archived) return this.projection.withRoster(room, viewer);
     const name = this.displayNameOf(viewer.authorId);
     // The archive first, the notice after: a notice written first would stay
     // in the log saying the room was archived when the archive then failed.
@@ -375,7 +375,7 @@ export class RoomUpdates {
       },
       this.roomAudience(updated.id)
     );
-    return this.projection.withRoster(updated, viewer.authorId);
+    return this.projection.withRoster(updated, viewer);
   }
 
   /**

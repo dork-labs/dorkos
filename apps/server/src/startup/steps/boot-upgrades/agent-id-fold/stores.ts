@@ -31,7 +31,7 @@ import { ownProfileId } from './browser-grants.js';
 import type { AgentIdDiskContext, FoldedAgentId } from './types.js';
 
 /** What happens to one store when an agent's id is folded. */
-export type StoreOutcome = 'moved' | 'kept' | 'not keyed by agent id';
+type StoreOutcome = 'moved' | 'kept' | 'not keyed by agent id';
 
 /** A mover: puts one store right for one fold, or throws. */
 type Mover = (ctx: AgentIdDiskContext, fold: FoldedAgentId) => Promise<void>;
@@ -297,9 +297,13 @@ function moveEntries(list: unknown, fold: FoldedAgentId): unknown[] | undefined 
 }
 
 /** How a config leaf holds agent ids. */
-export type ConfigLeaf = 'list' | 'by-extension' | 'record';
+type ConfigLeaf = 'list' | 'by-extension' | 'record';
 
-/** Each `config.json` leaf that holds agent ids, and its shape. */
+/**
+ * Each `config.json` leaf that holds agent ids, and its shape.
+ *
+ * @internal Exported for testing.
+ */
 export const AGENT_ID_CONFIG_LEAVES: Readonly<Record<string, ConfigLeaf>> = {
   'cloud.credits.agents': 'list',
   'extensions.forwardAgents': 'by-extension',
@@ -353,6 +357,8 @@ const PERMISSION = { permission: true } as const;
 /**
  * Every JSON file name the server's source names, by what the fold does with it.
  * Directories that name an agent by id are listed by a `<...>` key.
+ *
+ * @internal Exported for testing.
  */
 export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   // Moved with the agent.
@@ -501,6 +507,7 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   'models_cache.json': notKeyed("a runtime's model cache"),
   'models.json': notKeyed("a runtime's models"),
   'not-found-since.json': notKeyed('space connection side record, by owner and ref'),
+  'npm-shrinkwrap.json': notKeyed('a project file'),
   'official-space.json': notKeyed('the official space'),
   'openapi.json': notKeyed('the API document'),
   'opencode.json': notKeyed("OpenCode's config file, by path"),
@@ -523,13 +530,14 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   'remote-settings.json': notKeyed("a runtime's remote settings"),
   'risk-ledger.json': notKeyed('mini app step-up risk, by extension'),
   'room-repo.json': notKeyed('a room repository'),
+  'runs.jsonl': notKeyed("an agent's memory tidy runs, under a hash of its path"),
   'schema-snapshot.json': notKeyed('a schema snapshot'),
   'secret-writes.json': notKeyed("a hub's ledger of saved secrets, by kind"),
   'seed.json': notKeyed('OpenCode guest archive digest and file fingerprints'),
   'ServerNotification.json': notKeyed('a protocol schema'),
   'ServerRequest.json': notKeyed('a protocol schema'),
   'sessions.json': notKeyed('relay sessions, by session'),
-  'settings.json': notKeyed("a runtime's settings, by path"),
+  'settings.json': notKeyed("a runtime's settings, or a memory tidy mode, by path"),
   'settings.local.json': notKeyed("a runtime's settings, by path"),
   'shape-schedule-receipts.json': notKeyed('Shape schedule receipts, by task'),
   'spin-off-chats-raised.json': notKeyed('a one-time upgrade marker'),
@@ -572,6 +580,8 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
 /**
  * The `config.json` keys that hold agent ids, by section, and the outcome. The
  * census test finds every key whose comment says it holds agent ids.
+ *
+ * @internal Exported for testing.
  */
 export const AGENT_ID_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'cloud.credits.agents': 'moved: the agents a person allowed onto credits',

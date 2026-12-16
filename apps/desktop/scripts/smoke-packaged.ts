@@ -195,7 +195,7 @@ const PACKAGED_APP_BUNDLE = 'DorkOS.app';
  * @returns Absolute path to the `.app` bundle.
  * @throws If no packaged app is present.
  */
-function findPackagedApp(): string {
+export function findPackagedApp(): string {
   // electron-builder names the dir per arch (`mac-arm64`, `mac-x64`, plain
   // `mac` for a universal build), so match the family rather than one name.
   const archDirs = existsSync(RELEASE_DIR)
@@ -323,7 +323,7 @@ function childPids(pid: number): number[] {
 }
 
 /** Every pid in `rootPid`'s process tree, including `rootPid` itself. */
-function processTree(rootPid: number): number[] {
+export function processTree(rootPid: number): number[] {
   const pids = [rootPid];
   for (let i = 0; i < pids.length; i++) {
     for (const child of childPids(pids[i])) {
@@ -334,7 +334,7 @@ function processTree(rootPid: number): number[] {
 }
 
 /** A listening socket found in the app's process tree. */
-interface Endpoint {
+export interface Endpoint {
   /** Host as reported by lsof, already in URL form (`127.0.0.1`, `[::1]`). */
   host: string;
   /** TCP port. */
@@ -356,7 +356,7 @@ interface Endpoint {
  *
  * @param pids - The process tree to inspect.
  */
-function listeningEndpoints(pids: number[]): Endpoint[] {
+export function listeningEndpoints(pids: number[]): Endpoint[] {
   let output: string;
   try {
     // -F n → machine-readable output, one `n<host>:<port>` line per socket.
@@ -388,7 +388,7 @@ function listeningEndpoints(pids: number[]): Endpoint[] {
  * @param endpoint - The candidate socket.
  * @returns The parsed health payload, or `null` if this is not our server.
  */
-async function probeHealth(endpoint: Endpoint): Promise<HealthResponse | null> {
+export async function probeHealth(endpoint: Endpoint): Promise<HealthResponse | null> {
   try {
     const response = await fetch(`http://${endpoint.host}:${endpoint.port}/api/health`, {
       signal: AbortSignal.timeout(HEALTH_PROBE_TIMEOUT_MS),
@@ -402,7 +402,7 @@ async function probeHealth(endpoint: Endpoint): Promise<HealthResponse | null> {
 }
 
 /** A launched packaged app, with everything the smoke needs to observe it. */
-interface LaunchedApp {
+export interface LaunchedApp {
   /** pid of the app's main process. */
   pid: number;
   /** Exit code, once the process has exited; `null` if a signal killed it. */
@@ -418,7 +418,7 @@ interface LaunchedApp {
 }
 
 /** A stand-in for the user's login shell, and the tool only it can reveal. */
-interface FakeLoginShell {
+export interface FakeLoginShell {
   /** Path to hand the app as `$SHELL`. */
   shell: string;
   /** The directory the shell's PATH adds, holding the fake `opencode`. */
@@ -447,7 +447,7 @@ interface FakeLoginShell {
  *
  * @param dir - A throwaway directory to build the fixture in.
  */
-function createFakeLoginShell(dir: string): FakeLoginShell {
+export function createFakeLoginShell(dir: string): FakeLoginShell {
   const binDir = path.join(dir, 'bin');
   mkdirSync(binDir, { recursive: true });
 
@@ -511,7 +511,7 @@ function createFakeLoginShell(dir: string): FakeLoginShell {
  * @param home - Absolute path to the throwaway home directory.
  * @param loginShell - The fake login shell to hand the app as `$SHELL`.
  */
-function launchApp(appPath: string, home: string, loginShell: FakeLoginShell): LaunchedApp {
+export function launchApp(appPath: string, home: string, loginShell: FakeLoginShell): LaunchedApp {
   const executable = path.join(appPath, 'Contents', 'MacOS', path.basename(appPath, '.app'));
   const child = spawn(executable, [], {
     env: {
@@ -600,7 +600,7 @@ async function waitForHealthyServer(
  * @param app - The launched app.
  * @throws If the app is still running after {@link QUIT_BUDGET_MS}.
  */
-async function quitApp(app: LaunchedApp): Promise<void> {
+export async function quitApp(app: LaunchedApp): Promise<void> {
   app.terminate('SIGTERM');
   const deadline = Date.now() + QUIT_BUDGET_MS;
   while (Date.now() < deadline) {

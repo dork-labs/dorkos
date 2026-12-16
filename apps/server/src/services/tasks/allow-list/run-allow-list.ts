@@ -26,17 +26,29 @@ import { runsAnyCommandUnasked } from './allow-list-rule.js';
 import { agentLevelNow } from '../agent-mode/agent-mode-decision.js';
 import { liveAgentModeSources } from '../agent-mode/agent-mode-sources.js';
 
-/** What a run refused for a changed program ends with. */
+/**
+ * What a run refused for a changed program ends with.
+ *
+ * @internal Exported for testing.
+ */
 export const PROGRAM_CHANGED_MESSAGE =
   'A program in this task’s allow list changed after the list was set, so nothing ran. ' +
   'Check it, then set the list again on a new task.';
 
-/** What a run refused for pins DorkOS can't read ends with. */
+/**
+ * What a run refused for pins DorkOS can't read ends with.
+ *
+ * @internal Exported for testing.
+ */
 export const PINS_UNREADABLE_MESSAGE =
   'DorkOS can’t read what it recorded about this task’s allow list, so nothing ran. ' +
   'Set the list again on a new task.';
 
-/** What a run refused because its agent's level dropped ends with. */
+/**
+ * What a run refused because its agent's level dropped ends with.
+ *
+ * @internal Exported for testing.
+ */
 export const LEVEL_DROPPED_MESSAGE =
   'This task’s agent no longer runs commands without asking, so its allow list can’t ' +
   'ride and nothing ran.';

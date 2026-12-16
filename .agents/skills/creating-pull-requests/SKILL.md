@@ -1,6 +1,6 @@
 ---
 name: creating-pull-requests
-description: When to open a pull request in the DorkOS repo (a private security-review pass on every branch, a local review first only for review:deep or Security paths), how the automated review behaves (skip-review, review:light/deep, re-review), and how a PR lands through auto-merge at open and the merge queue, including what to do when it goes red or is ejected. Use when finishing a branch, opening a PR, deciding how much review a PR should get, requesting a re-review, or watching a PR until it merges.
+description: When to open a pull request in the DorkOS repo (a private security-review pass on every branch, a local review first only for review:deep or Security paths), how the automated review behaves (skip-review, review:light/deep, re-review), and how a PR lands through auto-merge at open and the merge queue, including what to do when it goes red or is ejected, and how to land many branches at once. Use when finishing a branch, opening a PR, deciding how much review a PR should get, requesting a re-review, watching a PR until it merges, ordering a programme's branches into waves, or rebasing a branch that fell behind other in-flight work.
 ---
 
 # Creating Pull Requests
@@ -17,6 +17,8 @@ review loop cheap.
 - You want to dial a PR's review up, down, or off.
 - A PR of yours is red, ejected from the merge queue, or not merging, and you need
   to know whether acting helps or only adds load.
+- A programme has several branches in flight and you need an order to land them in.
+  Read [references/landing-many-branches.md](references/landing-many-branches.md).
 
 ## The order: review the branch, then open the PR
 
@@ -33,7 +35,12 @@ PR is still the last step, not the first:
    GitHub comment, because this repo is public. **`review:deep` or a Security path
    only:** a fresh-context reviewer also fetches and checks out the branch. Neither
    needs a PR.
-4. Findings, fixes, convergence.
+4. Findings, fixes, convergence. Each finding is fixed on the branch, noted as
+   one line under `## Left out` in the PR body, or (only a Must the PR can't fix)
+   filed. Never file a Should or Could. A security finding never goes in the
+   public PR body: fix it, or note it in your report to your lead; a security Must the
+   PR can't fix is filed as a Linear issue, which is private
+   ([prioritization.md](../../../contributing/prioritization.md#review-findings-fix-note-or-file-a-must)).
 5. Squash to one clean commit carrying one changelog fragment.
 6. **Open the PR with `scripts/open-pr.sh` and let CI judge.** No local check is a
    step before opening (decided 2026-11-24, when the shared heavy slot had 37 jobs
@@ -91,12 +98,12 @@ git fetch origin
 git gtr new <branch> --from origin/main --yes   # the repo's worktree helper
 ```
 
-Commit conventions and the pre-push gate live in the `git:commit` / `git:push`
-commands. End commit messages with the `Co-Authored-By` trailer.
+Commit conventions and the pre-push gate live in the `git-commit` / `git-push`
+skills. End commit messages with the `Co-Authored-By` trailer.
 
 ### Stack on a PR you depend on, otherwise branch from `origin/main`
 
-**One topic, one PR.** Fold related fixes from one lane into one PR. Keep
+**One topic, one PR.** Fold related fixes from one chat into one PR. Keep
 security-sensitive changes, migrations and risky work in a PR of their own.
 
 Before you start, check whether an open PR touches the same files or has to land
@@ -129,7 +136,7 @@ before opening the PR. Rewriting the prose is always safe: the PR check reads th
 `covers:` frontmatter, not its wording. Write one by hand if the hook skipped it or phrased it
 poorly, and give it a `covers:` line naming the commit. If you merge two fragments into one,
 move the losing fragment's `covers:` items across. **Do NOT edit `CHANGELOG.md`'s
-`[Unreleased]` section** — it no longer holds entries; only `/system:release` writes
+`[Unreleased]` section** — it no longer holds entries; only `/system-release` writes
 `CHANGELOG.md`.
 
 **Two habits stop the gate from turning red days later** (it hit five PRs in one week:
@@ -829,6 +836,8 @@ Clearing the entry is a deliberate, separate step you run by hand.
 
 ## Stacked branches and squash merges
 
+Wave order, rebasing to both intents and trying two in-flight branches together
+are in [references/landing-many-branches.md](references/landing-many-branches.md).
 Two recurring conflict shapes when several branches share files and `main` merges
 by squash, each with a recipe that has worked repeatedly:
 
@@ -1006,5 +1015,5 @@ gh label create re-review    --description "Request another automated review pas
 - **The review blocks only through its Security lens.** Its `security-verdict`
   feeds the required `pr-gates` check; its other findings are comments, and the
   queue does not wait on them. They still matter:
-  a PR auto-merges with its non-Security findings open. Address findings before you open the PR, or fix forward. CI Steward phase 2 plans a
+  a PR auto-merges with its non-Security findings open. Fix findings on the branch, or push a fix before it merges; one you won't fix is a `## Left out` line in the PR body, and only a Must the PR can't fix is filed. CI Steward phase 2 plans a
   required, always-running review gate that goes red on an open Important finding.

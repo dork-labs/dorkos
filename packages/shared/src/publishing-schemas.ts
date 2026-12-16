@@ -214,6 +214,9 @@ export const PageUpdateInputSchema = z
   })
   .strict();
 
+/** `page.update`'s input. */
+export type PageUpdateInput = z.infer<typeof PageUpdateInputSchema>;
+
 /** `page.update`'s answer; `shown` says whether viewers now see the new version. */
 export const PageUpdateOutputSchema = z.object({
   page: PageRowSchema,
@@ -221,6 +224,9 @@ export const PageUpdateOutputSchema = z.object({
   shown: z.boolean(),
   versionsDeleted: z.array(z.number().int().min(1)),
 });
+
+/** `page.update`'s answer. */
+export type PageUpdateOutput = z.infer<typeof PageUpdateOutputSchema>;
 
 /** `page.list`: one page of the owner's pages. */
 export const PageListInputSchema = PageQuerySchema;
@@ -230,6 +236,26 @@ export const PageListOutputSchema = z.object({
   items: z.array(PageRowSchema),
   nextCursor: nextCursorOutput,
 });
+
+/** One page of the owner's pages. */
+export type PageListPage = z.infer<typeof PageListOutputSchema>;
+
+/**
+ * `page.share_password`, `page.new_password` and `page.unshare`'s answer: the
+ * page after the change and, to a person only, a new password, once.
+ */
+export const PageShareOutputSchema = z.object({
+  page: PageRowSchema,
+  password: z
+    .string()
+    .optional()
+    .describe(
+      'The new password, shown this once and only to a person. An agent never receives it.'
+    ),
+});
+
+/** A share change's answer. */
+export type PageShareOutput = z.infer<typeof PageShareOutputSchema>;
 
 /** `page.get` and `page.take_down`: one page. */
 export const PageIdInputSchema = z.object({ pageId: PageIdSchema }).strict();
@@ -271,6 +297,7 @@ export const PublishingUnavailableReasonSchema = z.enum([
   'no_account',
   'key_refused',
   'key_lacks_ability',
+  'plan_required',
 ]);
 
 /** Why this install cannot publish. */

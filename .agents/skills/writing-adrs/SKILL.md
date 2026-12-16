@@ -73,7 +73,7 @@ When scanning specs for ADR candidates, look for:
 | `superseded` | Replaced by a newer ADR (link via `superseded-by`)              |
 | `archived`   | Determined trivial or historical; moved to `decisions/archive/` |
 
-There is no `draft` status: significance is judged **at extraction time**. `/adr:from-spec` applies the significance rubric when extracting — decisions meeting 2+ "When to Write" criteria are written as `proposed` (or `accepted` if the spec already shipped); the rest are never written as files.
+There is no `draft` status: significance is judged **at extraction time**. `/adr-from-spec` applies the significance rubric when extracting — decisions meeting 2+ "When to Write" criteria are written as `proposed` (or `accepted` if the spec already shipped); the rest are never written as files.
 
 ### Partial supersession: the `amends` relation
 
@@ -91,7 +91,7 @@ The flagship example is `260727-182651`, which `amends` `260713-143958`: the par
 
 ### Two gates: review and audit
 
-**`/adr:review`** (triggered when a spec is implemented or the proposed backlog grows)
+**`/adr-review`** (triggered when a spec is implemented or the proposed backlog grows)
 
 Moves proposed ADRs to their terminal state:
 
@@ -100,7 +100,7 @@ Moves proposed ADRs to their terminal state:
 - **Supersede** (proposed → superseded): A newer ADR replaced this one
 - **Archive** (proposed → archived): Decision is now obvious from reading the code
 
-**`/adr:audit`** (triggered by the SessionStart nag, or quarterly)
+**`/adr-audit`** (triggered by the SessionStart nag, or quarterly)
 
 Re-verifies **accepted** ADRs against the current codebase — `accepted` is a claim about the
 present, and nothing else re-checks it. Subagents verify each ADR's concrete claims in code;
@@ -117,7 +117,7 @@ verification age).
 
 ### Extraction
 
-ADRs are seeded by the `/flow:specify` stage (when the flow plugin is loaded) or by `/adr:from-spec` when a spec is validated. Extraction applies the significance rubric immediately — only decisions that clear it become ADR files.
+ADRs are seeded by the `/flow:specify` stage (when the flow plugin is loaded) or by `/adr-from-spec` when a spec is validated. Extraction applies the significance rubric immediately — only decisions that clear it become ADR files.
 
 ## Common Pitfalls
 
@@ -136,7 +136,7 @@ ADRs are seeded by the `/flow:specify` stage (when the flow plugin is loaded) or
 - **Manifest**: `decisions/manifest.json` tracks all ADRs (no `nextNumber` counter)
 - **Template**: `decisions/TEMPLATE.md` for the standard format
 - **Relations**: `supersededBy`/`supersedes` (full replacement), `amends` (partial — id or list)
-- **`lastVerified`**: manifest-only date stamped by `/adr:audit`; never lives in frontmatter, so
+- **`lastVerified`**: manifest-only date stamped by `/adr-audit`; never lives in frontmatter, so
   audits don't churn ADR files
 - **`affects`**: optional path globs naming the code a decision governs — manifest-only, like
   `lastVerified`; backfilled by audits

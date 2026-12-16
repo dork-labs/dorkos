@@ -3,7 +3,7 @@ import {
   holdsCappedLaunch,
   reserveCappedLaunch,
 } from '../../services/session/launch/launch-cap.js';
-import { chatlessStartBirth } from '../../services/session/origin/session-started-by-store.js';
+import { chatlessStartBirth } from '../../services/session/origin/chat-start-birth.js';
 import { isOriginalChat } from '../../services/session/resolution/session-key-registry.js';
 import { SPIN_OFF_ID } from '../../services/core/operator/agent-tools/prepare-spin-off.js';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
@@ -76,7 +76,7 @@ export const startServices: StartServices = {
 };
 
 /** Make the same handler with the caller and account check chosen by the existing entry point. */
-export const { createSessionStartHandler, chatlessCallerStop } = bindSessionStart(startServices);
+export const { createSessionStartHandler } = bindSessionStart(startServices);
 
 /** Keep the lease on the conversation side and read current computer facts synchronously. */
 export const preparedComputer: PreparedStartOwnerOptions['computer'] = {

@@ -35,7 +35,11 @@ import path from 'node:path';
 import { ulid } from 'ulidx';
 import { logger } from '../logger.js';
 
-/** File name (under dorkHome) holding the local space's ULID. */
+/**
+ * File name (under dorkHome) holding the local space's ULID.
+ *
+ * @internal Exported for testing.
+ */
 export const SPACE_ID_FILENAME = 'space-id';
 
 /** Crockford base32, 26 characters: what `ulid()` mints. */
@@ -131,6 +135,7 @@ async function mintSpaceId(dorkHome: string, filePath: string): Promise<void> {
  *
  * @param dorkHome - The resolved dorkHome path (`lib/dork-home.ts`).
  * @returns The space's ULID, or `undefined` when it cannot be read or saved.
+ * @internal Exported for testing.
  */
 export async function getOrCreateSpaceId(dorkHome: string): Promise<string | undefined> {
   const filePath = path.join(dorkHome, SPACE_ID_FILENAME);

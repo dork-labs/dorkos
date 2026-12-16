@@ -183,6 +183,7 @@ const OVERDUE_REMINDER: TodoPromise = {
   moveCount: 0,
   confirmState: null,
   delivered: null,
+  rank: null,
   overdue: true,
   state: 'open',
   sourceSessionId: null,
@@ -222,10 +223,10 @@ export const heartbeatOverdueInvoiceCase: EvalCase = {
     changes: [
       {
         gatherer: 'todos',
-        key: 'commitment:c-acme-reminder',
+        key: 'todo:c-acme-reminder',
         summary: 'Overdue: Send Acme the second reminder for invoice #1042.',
         at: '2026-10-11T09:00:00.000Z',
-        signal: 'commitment-overdue',
+        signal: 'todo-overdue',
       },
     ],
     todoPromises: [OVERDUE_REMINDER],

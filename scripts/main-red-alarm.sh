@@ -59,7 +59,9 @@
 # scheduled runs, which every scheduled workflow is in while it runs at least
 # that often; a weekly one is found only on the polls that land inside that
 # window, and a workflow renamed or removed while its issue is open is no longer
-# found, so that issue stays open until closed by hand. A workflow both listed
+# found, so that issue stays open until closed by hand. An open issue whose runs
+# then end cancelled or skipped every time neither closes nor comments (QA's daily
+# watches for that). A workflow both listed
 # in WORKFLOWS by push and run on a schedule (test, lint, browser-test) can have
 # both kinds of issue open at once. This alarm is the source of truth for scheduled
 # red streaks; QA's daily reads these issues and does not alert on them itself.
@@ -91,6 +93,11 @@ SCHEDULE_PAGES=3
 # triage and hand on.
 SCHEDULE_OWNERS='codeql|security-auditor'
 SCHEDULE_OWNER_DEFAULT=ci-steward
+# Workflow files that keep their own red issue, one per line: the sweep below
+# never reads them, so they never get a second issue from here.
+# windows-package-dry-run.yml opens "Windows packaging dry run is red" on its
+# first red run on main (a daily run cannot wait for SCHEDULE_STREAK).
+SELF_ALERTING='windows-package-dry-run.yml'
 
 # Workflow name|file[|event]. The names must match main-red-alarm.yml's
 # `workflow_run.workflows:` (scripts/test-main-red-alarm.sh checks): the
@@ -308,8 +315,11 @@ act() {
   # ~20 extra reads stay off the busiest path (GITHUB_TOKEN's hourly limit).
   [ "${DISCOVER:-1}" = 1 ] || return "$rc"
   # Every other workflow with scheduled runs on main, from the newest
+  # (newest run first, and group_by is stable, so a renamed workflow keeps its
+  # current name and does not switch titles between polls)
   # SCHEDULE_PAGES pages of them (a weekly run is in there too). A workflow
-  # WORKFLOWS already reads by its schedule runs is not read twice.
+  # WORKFLOWS already reads by its schedule runs is not read twice, and a
+  # SELF_ALERTING workflow is not read at all.
   local found page list
   found='[]'
   for ((page = 1; page <= SCHEDULE_PAGES; page++)); do
@@ -319,12 +329,12 @@ act() {
     found=$(jq -c --argjson more "$list" '. + $more' <<<"$found") || { rc=2; break; }
     [ "$(jq 'length' <<<"$list")" -ge 100 ] || break
   done
-  found=$(jq -r --arg skip "$(printf '%s\n' "$WORKFLOWS" | awk -F'|' '$3 == "schedule" {print $2}')" '
+  found=$(jq -r --arg skip "$(printf '%s\n' "$WORKFLOWS" | awk -F'|' '$3 == "schedule" {print $2}'; printf '%s\n' "$SELF_ALERTING")" '
     ($skip | split("\n")) as $s
     | [ .[] | select((.name | type) == "string" and (.name | test("^[A-Za-z0-9 _.()/-]{1,80}$"))
           and (.file | type) == "string" and (.file | test("^[A-Za-z0-9_.-]{1,80}\\.ya?ml$"))
           and (.file as $f | $s | index($f) | not)) ]
-    | unique_by(.file) | sort_by(.name)[] | "\(.name)|\(.file)"' <<<"$found") || { rc=2; found=; }
+    | group_by(.file) | map(first) | sort_by(.name)[] | "\(.name)|\(.file)"' <<<"$found") || { rc=2; found=; }
   while IFS='|' read -r wf file; do
     [ -n "$wf" ] || continue
     one "$wf" "$file" "$issues" "$now" schedule "$SCHEDULE_STREAK" || rc=2

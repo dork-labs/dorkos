@@ -13,6 +13,7 @@ import type {
   ListTodosResponse,
   Todo,
   TodoCard,
+  TodoRunAgainResponse,
   UpdateTodoRequest,
 } from './todo-schemas.js';
 
@@ -47,4 +48,12 @@ export interface TodoTransport {
    * @param body - The fields to change.
    */
   updateTodo(id: string, body: UpdateTodoRequest): Promise<Todo>;
+
+  /**
+   * Run an agent's to-do again after its run ended with it still open (DOR-5703). Answers
+   * `waiting` or `running` when a run is already on its way, and asks for nothing more.
+   *
+   * @param id - The to-do id.
+   */
+  runTodoAgain(id: string): Promise<TodoRunAgainResponse>;
 }

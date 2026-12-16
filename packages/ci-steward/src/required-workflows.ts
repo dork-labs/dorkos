@@ -23,7 +23,7 @@ const finding = (message: string): Finding => ({
  * exception may name them: they decide every merge, so a skip there must never
  * be excused (Security, Dec 9, ledger 261209-095931).
  */
-export const NO_EXCEPTION_WORKFLOWS: readonly string[] = [
+const NO_EXCEPTION_WORKFLOWS: readonly string[] = [
   'pr-gates.yml',
   'not-held.yml',
   'release-window.yml',

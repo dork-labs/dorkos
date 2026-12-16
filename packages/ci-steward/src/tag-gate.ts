@@ -67,6 +67,7 @@ function hasTopLevelOr(text: string): boolean {
  *
  * @param cond - The job's `if:`.
  * @param condition - The required opening condition.
+ * @internal Exported for testing.
  */
 export function opensWith(cond: JobModel['if'], condition: string): boolean {
   if (typeof cond !== 'string') return false;
@@ -83,6 +84,7 @@ export function opensWith(cond: JobModel['if'], condition: string): boolean {
  *
  * @param env - The job's environment as written.
  * @param known - The environment names that matter here.
+ * @internal Exported for testing.
  */
 export function namedEnvironments(env: string | undefined, known: readonly string[]): string[] {
   if (env === undefined || env.trim() === '') return [];
@@ -96,7 +98,7 @@ export function namedEnvironments(env: string | undefined, known: readonly strin
  * @param job - The job.
  * @param file - The workflow file name, e.g. `desktop-release.yml`.
  */
-export function refusesAllButMain(job: JobModel, file: string): boolean {
+function refusesAllButMain(job: JobModel, file: string): boolean {
   const run = job.steps[0]?.run;
   if (typeof run !== 'string') return false;
   const want = `"$GITHUB_WORKFLOW_REF" == "$GITHUB_REPOSITORY/.github/workflows/${file}@refs/heads/main"`;

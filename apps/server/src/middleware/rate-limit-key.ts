@@ -108,7 +108,7 @@ export function edgeClientRateLimitKey(
 }
 
 /** The header a hub's platform sets to the client address it saw. */
-export const FLY_CLIENT_IP = 'fly-client-ip';
+const FLY_CLIENT_IP = 'fly-client-ip';
 
 /**
  * The bucket key for a request to a hub, or `null` when it names no client
@@ -128,6 +128,7 @@ export const FLY_CLIENT_IP = 'fly-client-ip';
  *
  * @param value - The request's `Fly-Client-IP`, as Node parsed it.
  * @returns The bucket key, or `null`.
+ * @internal Exported for testing.
  */
 export function hubClientKey(value: string | string[] | undefined): string | null {
   // Node joins a header sent twice into one value with a comma.

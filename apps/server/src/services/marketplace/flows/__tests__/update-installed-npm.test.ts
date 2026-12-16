@@ -60,6 +60,7 @@ describe('applyApprovedUpdates: npm libraries (DOR-2393)', () => {
               contentHash: 'sha256:a',
               npmDependencies: [{ name: 'zod', range: '^4.1.0' }],
               installedNpmDependencies: [{ name: 'zod', range: '^4.0.0' }],
+              npmResolutionChanged: true,
             },
           ],
           steps: [],
@@ -95,6 +96,8 @@ describe('applyApprovedUpdates: npm libraries (DOR-2393)', () => {
     expect(update).toMatchObject({
       npmDependencies: [{ name: 'zod', range: '^4.1.0' }],
       installedNpmDependencies: [{ name: 'zod', range: '^4.0.0' }],
+      // Whether npm would fetch other exact versions travels with them.
+      npmResolutionChanged: true,
     });
   });
 

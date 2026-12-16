@@ -13,12 +13,18 @@ import { readHostTheme } from './theme';
 /** Where the host's phone sizes start (`index.css`), so a crossing resends the theme. */
 const PHONE_WIDTH_QUERY = '(max-width: 767px)';
 
-/** The sandbox grants scripts only: no origin, popups, downloads, forms, or parent navigation. */
+/**
+ * The sandbox grants scripts only: no origin, popups, downloads, forms, or parent navigation.
+ *
+ * @internal Exported for testing.
+ */
 export const EXTENSION_FRAME_SANDBOX = 'allow-scripts';
 /**
  * The document every app's screens run in. Served by DorkOS with its own CSP
  * (sandboxed, nonce-only scripts, no network); see `routes/extension-frame.ts`.
  * Never a `srcdoc` frame, which would inherit the app shell's policy.
+ *
+ * @internal Exported for testing.
  */
 export const EXTENSION_FRAME_PATH = '/extension-frame';
 const TIMEOUT_MS = 15_000;
@@ -105,6 +111,7 @@ interface FrameOptions {
  * fallback it always had. A cross-origin sheet throws on read and adds nothing.
  *
  * @param sheets - The host document's stylesheets.
+ * @internal Exported for testing.
  */
 export function hostCssForFrame(sheets: Iterable<CSSStyleSheet>): string {
   return Array.from(sheets)

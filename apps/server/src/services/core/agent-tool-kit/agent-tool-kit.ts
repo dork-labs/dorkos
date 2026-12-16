@@ -69,7 +69,7 @@ export type TaskProvenanceResolver = () => {
 };
 
 /** Announce that these extensions have a new bundle ready, by id. */
-export type AnnounceExtensionsReloaded = (extensionIds: string[]) => void;
+type AnnounceExtensionsReloaded = (extensionIds: string[]) => void;
 
 /**
  * The service bag every DorkOS agent tool handler reads.

@@ -2,7 +2,7 @@
 id: 261124-161126
 title: 'Timed workflows fire: daily slots off minute 0 with an after-push backstop, event triggers for review-redispatch and release-window-refresh'
 kind: incident-fix
-status: proposed
+status: active
 actor: agent
 gates:
   - wf.daily-release.due
@@ -12,7 +12,7 @@ gates:
   - wf.daily-sweep.sweep
   - wf.review-redispatch.redispatch
   - wf.release-window-refresh.refresh
-prs: []
+prs: [4286]
 hypothesis:
   metric: tracked.timed-slot-misses
   baseline: 11
@@ -44,3 +44,12 @@ Top-of-hour minutes are the busiest; the daily canary crons at odd minutes fire 
 Target: at most 1 miss in 7 days (every daily slot runs within 30 min, every failed review gets a
 scan within 15 min of its rung passing (on a day with pushes)). Revert a trigger if its runs cost more than they save, if a slot
 ever runs twice in a day, or if the refresh ever re-runs one check in a loop.
+
+## Evaluation, Dec 16
+
+Verdict (`ci-steward-data:verdicts/261124-161126.json`, computed 2026-12-03): **inconclusive**,
+listing five confounders, but with no data: n=0 in both windows. `tracked.timed-slot-misses` is
+read by hand from the Actions runs API, and no reading was recorded. Target 1 (ledger baseline 11).
+
+Decision: keep (`status: active`, PR #4286); not evaluated. Take a hand reading over any 7 days by
+Dec 23.

@@ -78,6 +78,10 @@ export function grantLines(grant: ApprovalSetGrant): Array<[string, string]> {
   if (grant.agents.length > 0) {
     lines.push(['Agents', `${grant.agents.join(', ')} can message your agents and start chats`]);
   }
+  const wakes = grant.wakes ?? [];
+  if (wakes.length > 0) {
+    lines.push(['Wakes', `${wakes.join(', ')} can wake chats that ask them to watch`]);
+  }
   if (grant.network.anything) lines.push(['Network', 'Can reach anything this computer can']);
   else if (grant.network.hosts.length > 0) {
     lines.push(['Network', `Can reach ${grant.network.hosts.join(', ')}`]);
@@ -88,6 +92,8 @@ export function grantLines(grant: ApprovalSetGrant): Array<[string, string]> {
 /**
  * Access, runs as, network and where it shows for one member, as a single
  * approval card says them. The places are DorkOS's fixed words (DOR-4282).
+ *
+ * @internal Exported for testing.
  */
 export function memberFacts(member: ApprovalSetMemberView): Array<[string, string]> {
   const places = contributionWords(member.permissions.slots ?? []);

@@ -2,10 +2,10 @@
 id: 261123-194400
 title: Queue and canary unit tests run in ten shards
 kind: experiment
-status: proposed
+status: active
 actor: agent
 gates: [wf.test.test-shard]
-prs: []
+prs: [4168]
 hypothesis:
   metric: gate.wf.test.test-shard.duration_p90@merge_group
   slo: queue-build
@@ -51,3 +51,14 @@ runners. Revert to six if `queue.queue_wait` or runner queueing (jobs waiting to
 start in the queue builds) rises over the after-window, if shard cancellations or
 union/quarantine-lane refusals increase, or if the p90 does not fall below 21.
 Never raise a deadline or drop coverage to make the target.
+
+## Evaluation, Dec 16
+
+Verdict (`ci-steward-data:verdicts/261123-194400.json`, computed 2026-12-01): **inconclusive**,
+confounded by seven entries that changed `test-shard` inside the after-window (261123-194610,
+261123-195020, 261123-195117, 261124-015041, 261124-131757, 261124-133558, 261125-184450). Metric
+`duration_p90@merge_group`: 24.9 min before (n=2496), 18.6 after (n=5849), target 18 (ledger
+baseline 25.1). The queue-build p50 went 26.8 to 20.9.
+
+Decision: keep (`status: active`, PR #4168). The p90 fell by a quarter, just short of 18 and well
+under this entry's revert line of 21; nothing in the verdict points at runner starvation.

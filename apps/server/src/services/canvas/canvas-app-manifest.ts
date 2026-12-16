@@ -32,7 +32,7 @@ const schemaKeywords = new Set([
 const schemaTypes = new Set(['null', 'boolean', 'object', 'array', 'number', 'integer', 'string']);
 
 /** App limits only narrow the platform limits; absence inherits the platform cap. */
-export interface CanvasAppLimits {
+interface CanvasAppLimits {
   envelopeBytes?: number;
   eventsPerMinute?: number;
   turnsPerHour?: number;

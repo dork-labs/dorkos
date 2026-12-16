@@ -28,11 +28,18 @@ import { IS_DEV_BUILD, SERVER_VERSION } from '../../lib/version.js';
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../services/session/origin/session-started-by-store.js';
+  setChatBirths,
+  startedByStarterRows,
+} from '../../services/conversations/chat-origin/session-started-by-store.js';
 import {
   setSessionTouchStore,
   SessionTouchStore,
-} from '../../services/session/origin/session-touch-store.js';
+} from '../../services/conversations/chat-origin/session-touch-store.js';
+import {
+  cancelChatStart,
+  insertChatStart,
+  setChatStarterRows,
+} from '../../services/session/origin/chat-start-birth.js';
 import { setStartWorkService, StartWorkService } from '../../services/extensions/start-work.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
 import {
@@ -67,14 +74,9 @@ import { getRunRecord, handOverTurn, turnPort, wakeChat } from '../../services/r
 import { localTodoStarts } from '../computers/todo-starts.js';
 import { continuedRoomRunIsCurrent } from '../../services/runs/effects/move-waiting-run.js';
 import { ChatMessageStore } from '../../services/conversations/chat-messages/chat-message-store.js';
-import { wireChatRowsPort } from '../space-views.js';
-import { wireTodos } from '../../services/todos/todo-wiring.js';
+import { wireChatRowsPort, wireRunLifecycle } from '../space-views.js';
+import { wireTodoTurns } from './todos/todo-turn-boot.js';
 import { wakeAccountWaits } from '../../services/runs/account-wake.js';
-import {
-  chatlessCallerStop,
-  createSessionStartHandler,
-} from '../agent-tool-reach/session-start.js';
-import { wireWorkQueue } from '../../services/work-queue/work-queue-wiring.js';
 import { wireWorkClaims } from '../../services/conversations/claims/work-claim-wiring.js';
 import { wireProgramClaims } from '../../services/conversations/claims/program-claim-wiring.js';
 import { liveProgramIds } from '../../services/core/auth/programs/program-store.js';
@@ -114,8 +116,6 @@ import {
   EscalationService,
 } from '../../services/notifications/escalation-service.js';
 import { NOTIFICATION_PREFS_DEFAULTS } from '@dorkos/shared/config-schema';
-import { watchSessionLifecycle } from '../../services/notifications/emitters/session-lifecycle.js';
-import { withSessionLimitStore } from '../../services/session/fleet/session-limit-store.js';
 import {
   startLimitPlanning,
   installContinueService,
@@ -178,6 +178,10 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   // starts work finds it; the name lookup reads the manager at call time.
   const sessionStartedByStore = new SessionStartedByStore(db);
   setSessionStartedByStore(sessionStartedByStore);
+  // A new chat's birth writes its starter row through this, inside its own transaction.
+  // Only this Mac's composition registers it; it is never a wire operation (C13 S1).
+  setChatStarterRows(startedByStarterRows);
+  setChatBirths({ insert: insertChatStart, cancel: cancelChatStart });
   // When you opened or wrote in each chat (spec `your-activity-first` D1),
   // written by the session routes for a person at the app and read by the
   // fourth origin overlay below.
@@ -298,16 +302,11 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   setSpinOffTurnPort({ handOver: handOverTurn, port: turnPort });
   // What agents promised (spec `heartbeats` §12). The due timers are rebuilt
   // from the table here, so a restart loses no wake and no missed mark.
+  // An agent's to-dos start on their own when it has a free slot, in list order (ADR 261214-165920).
   const meshCore = () => refs.meshCore;
-  const todoPromises = (refs.todoWiring = wireTodos({ db, meshCore, wake: wakeChat, reserveChat }));
-  // An agent's next queued item starts on its own when a slot frees (DOR-3462).
-  const workQueue = (refs.workQueueWiring = wireWorkQueue({
-    sessionStart: { chatlessCallerStop, createSessionStartHandler },
-    db,
-    dorkHome,
-    activityService,
-    meshCore: () => refs.meshCore,
-  }));
+  const { todos: todoPromises, workQueue } = wireTodoTurns({ db, meshCore, reserveChat });
+  refs.todoWiring = todoPromises;
+  refs.workQueueWiring = workQueue;
   // One agent's chats claiming work so two never take the same job (DOR-4019).
   const workClaims = (refs.workClaimWiring = wireWorkClaims({
     db,
@@ -464,11 +463,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     })
   );
 
-  // A finished turn, and the history row an error leaves when it clears.
-  watchSessionLifecycle({
-    limitAccountPath: (sessionId) =>
-      withSessionLimitStore('get', (store) => store.get(sessionId))?.accountPath ?? null,
-  });
+  // What a run's ending tells the person, and a computer's notices, rendered here.
+  wireRunLifecycle(db, todoPromises.runEndAsksPerson);
   // What happens next when a session's account runs out: its plan and state,
   // the advisor's claims, and the recorder behind `accounts.markContinued`
   // (spec claude-account-fleet D9 and §X). After the usage store, which it

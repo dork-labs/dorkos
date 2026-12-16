@@ -8,6 +8,7 @@
 import {
   Bot,
   BookUser,
+  Globe,
   Hash,
   LayoutGrid,
   MessageSquareReply,
@@ -29,6 +30,7 @@ const ICON: Record<SidebarIconId, typeof Bot> = {
   directory: BookUser,
   add: Plus,
   apps: LayoutGrid,
+  pages: Globe,
 };
 
 /**

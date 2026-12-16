@@ -82,7 +82,7 @@ describe('startHeartbeats', () => {
     // A promise coming due, or any other source's wake, reaches no hub while
     // off: no coalescing window opens.
     const due = (observe.mock.calls[0] as unknown as [(event: unknown) => void])[0];
-    due({ type: 'commitment.due', todoPromise: { id: 'c1', agentId: 'agent-juno' } });
+    due({ type: 'todo.due', todoPromise: { id: 'c1', agentId: 'agent-juno' } });
     wakeAgent('agent-juno', { type: 'room-mention' });
     expect(vi.getTimerCount()).toBe(0);
 

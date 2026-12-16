@@ -5,6 +5,7 @@ import { UserConfigSchema } from '../config-schema.js';
 import { HeartbeatPayloadSchema } from '../heartbeat-telemetry.js';
 import { InstallTelemetryEventSchema } from '../marketplace-install-telemetry.js';
 import { HEARTBEAT_PAYLOAD_EXAMPLE, INSTALL_PAYLOAD_EXAMPLE } from '../telemetry-payloads.js';
+import { AiSpanEventSchema, AiTraceEventSchema } from '../telemetry-ai-trace.js';
 import {
   AiGenerationEventSchema,
   ExceptionEventSchema,
@@ -184,6 +185,8 @@ describe('the telemetry registry', () => {
       agent_turn_completed: TelemetryEventSchema.options[23],
       $exception: ExceptionEventSchema,
       $ai_generation: AiGenerationEventSchema,
+      $ai_trace: AiTraceEventSchema,
+      $ai_span: AiSpanEventSchema,
       telemetry_destination_test: TelemetryDestinationTestEventSchema,
     };
     expect(TELEMETRY_REGISTRY.map((entry) => [entry.name, entry.schema])).toEqual(
@@ -353,6 +356,8 @@ describe('no content, ever: every registry schema', () => {
     'apiKey',
     '$ai_input',
     '$ai_input_tokens',
+    '$ai_error',
+    '$ai_input_state',
     'toolName',
     'stdout',
     'diffSummary',

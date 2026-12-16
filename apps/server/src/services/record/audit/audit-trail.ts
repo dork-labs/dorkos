@@ -16,7 +16,7 @@
  * @module services/record/audit/audit-trail
  */
 import type { AuditEvent, AuditSource, AuditSurface } from '@dorkos/shared/audit-schemas';
-import { currentAuditActor, runWithAuditActor } from './audit-context.js';
+import { currentAuditActor, runWithAuditActor, type AuditActorContext } from './audit-context.js';
 import type { AccountIds } from './account-ids.js';
 import type { AuditInput, AuditLog } from './audit-log.js';
 
@@ -39,7 +39,11 @@ export function initAuditTrail(trail: AuditTrail): void {
   active = trail;
 }
 
-/** Forget the audit trail. For tests. */
+/**
+ * Forget the audit trail. For tests.
+ *
+ * @internal Exported for testing.
+ */
 export function resetAuditTrail(): void {
   active = undefined;
 }
@@ -73,6 +77,7 @@ export function recordAudit(input: RecordAuditInput): AuditEvent | undefined {
     source: source ?? {
       surface: scope?.surface ?? 'system',
       ...(scope?.sessionId ? { sessionId: scope.sessionId } : {}),
+      ...scope?.viaComputer,
     },
     ...((input.credential ?? scope?.credential)
       ? { credential: input.credential ?? scope?.credential }
@@ -101,14 +106,21 @@ export function runAsAgent<T>(
   identity: { agentPath: string; displayName: string } | undefined,
   sessionId: string | undefined,
   fn: () => T,
-  opts: { inSession?: boolean; surface?: AuditSurface } = {}
+  opts: {
+    inSession?: boolean;
+    surface?: AuditSurface;
+    viaComputer?: AuditActorContext['viaComputer'];
+  } = {}
 ): T {
   if (!active || (!identity && !opts.inSession)) return fn();
+  // A scope opened inside a call from an agent computer keeps naming that computer (W12).
+  const viaComputer = opts.viaComputer ?? currentAuditActor()?.viaComputer;
   return runWithAuditActor(
     {
       actor: active.accounts.forAgentIdentity(identity),
       surface: opts.surface ?? 'mcp',
       ...(sessionId ? { sessionId } : {}),
+      ...(viaComputer ? { viaComputer } : {}),
     },
     fn
   );

@@ -48,6 +48,7 @@ import {
 } from '@dorkos/db';
 import type { OpenRaise } from '../beat-prompt.js';
 import { closeAnsweredRaises } from './raise-replies.js';
+import { currentKey, readStoredKeys, storedSpellings, storedSpellingsOf } from '../renamed-keys.js';
 
 /** The key prefix of a delivered report's outbox row (`report:<beatId>`). */
 export const REPORT_KEY_PREFIX = 'report:';
@@ -97,21 +98,6 @@ export interface BeatTurnSummary {
   summary: string;
 }
 
-/**
- * A stored JSON array of strings, or none.
- *
- * @param raw - The stored JSON.
- */
-export function parseAbout(raw: string | null | undefined): string[] {
-  if (!raw) return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
 /** The report queue and the open raises. */
 export class RaiseStore {
   /**
@@ -143,7 +129,7 @@ export class RaiseStore {
         .where(
           and(
             eq(heartbeatReportItems.agentId, item.agentId),
-            eq(heartbeatReportItems.key, item.key),
+            inArray(heartbeatReportItems.key, storedSpellings(item.key)),
             eq(heartbeatReportItems.state, 'queued')
           )
         )
@@ -255,7 +241,7 @@ export class RaiseStore {
         and(
           eq(heartbeatReportItems.agentId, agentId),
           eq(heartbeatReportItems.state, 'queued'),
-          inArray(heartbeatReportItems.key, [...keys])
+          inArray(heartbeatReportItems.key, storedSpellingsOf(keys))
         )
       )
       .run();
@@ -274,7 +260,7 @@ export class RaiseStore {
       .where(
         and(
           eq(heartbeatOutbox.agentId, agentId),
-          eq(heartbeatOutbox.key, key),
+          inArray(heartbeatOutbox.key, storedSpellings(key)),
           eq(heartbeatOutbox.state, 'delivered'),
           IS_RAISE
         )
@@ -304,7 +290,8 @@ export class RaiseStore {
         )
       )
       .orderBy(desc(heartbeatOutbox.closedAt))
-      .all();
+      .all()
+      .map((row) => ({ ...row, key: currentKey(row.key) }));
     const seen = new Set<string>();
     return rows.filter((row) => !seen.has(row.key) && seen.add(row.key)).slice(0, limit);
   }
@@ -333,8 +320,8 @@ export class RaiseStore {
       .map((row) => ({
         agentId: row.agentId,
         toAccount: row.toAccount,
-        key: row.key,
-        about: parseAbout(row.about),
+        key: currentKey(row.key),
+        about: readStoredKeys(row.about),
         urgent: row.urgent === 1,
         waiting: row.state === 'held',
         fromReport: false,
@@ -353,8 +340,8 @@ export class RaiseStore {
       .map((row) => ({
         agentId: row.agentId,
         toAccount: row.toAccount,
-        key: row.key,
-        about: parseAbout(row.about),
+        key: row.key === null ? null : currentKey(row.key),
+        about: readStoredKeys(row.about),
         urgent: false,
         waiting: row.state === 'queued',
         fromReport: true,

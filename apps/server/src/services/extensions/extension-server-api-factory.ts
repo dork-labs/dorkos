@@ -24,6 +24,8 @@ import { ExtensionSecretStore } from '../../lib/secret-store/extension-secrets.j
 import { ExtensionSettingsStore } from './settings/extension-settings.js';
 import { eventFanOut } from '../core/event-fan-out.js';
 import type { HostConnectionsApi } from './connections/extension-connections-ctx.js';
+import type { WakesApi } from '@dorkos/extension-api/server';
+import { stoppedGuard } from './wakes/extension-wakes.js';
 import { registerAccountAdvisor, toExtensionAccountUsage } from '../core/usage/account-advisor.js';
 import { getAccountUsageStore } from '../core/usage/current-usage-store.js';
 import { recordContinuation } from '../core/usage/session-continuation.js';
@@ -250,6 +252,11 @@ export interface CreateContextDeps {
    */
   connections?: HostConnectionsApi;
   /**
+   * `ctx.wakes`, which only the host of an isolated extension that declares
+   * `allow.wakes` passes (spec `one-wake-and-watchers` §7). Omitted means none.
+   */
+  wakes?: WakesApi;
+  /**
    * The manifest's `contributions` (DOR-4282). `ctx.inbox` exists only when it
    * declares `inbox: true`; every server start passes it. Omitted means the
    * ctx declares nothing, so the inbox refuses every call (fail-closed).
@@ -268,8 +275,6 @@ export interface CreateContextDeps {
    */
   inbox?: InboxApi;
 }
-
-export { INBOX_NOT_ALLOWED, INBOX_NOT_DECLARED } from './inbox/inbox-place-gate.js';
 
 /**
  * Build a {@link DataProviderContext} for a server-side extension.
@@ -474,6 +479,8 @@ export function createDataProviderContext(deps: CreateContextDeps): {
         status: () => deps.connections!.status(),
       },
     }),
+    // A given-up instance makes and fires no watch.
+    ...(deps.wakes && { wakes: stoppedGuard(deps.wakes, () => disposed) }),
   };
 
   const releaseListeners = () => {

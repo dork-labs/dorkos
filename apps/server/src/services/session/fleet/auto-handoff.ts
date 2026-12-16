@@ -47,7 +47,8 @@ import type { ContinueSessionResponse } from '@dorkos/shared/schemas';
 import { logger } from '../../../lib/logger.js';
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import { mayAutoPick, rankAccounts } from '../../core/usage/account-ranking.js';
-import { notifyAutoMoveFailed } from '../../notifications/emitters/session-lifecycle.js';
+import { noticeProducer } from '../../core/record-producer/record-producer.js';
+import { reportChatNotice } from './notices/chat-notice-actor.js';
 import type { MeshCore } from '@dorkos/mesh';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
 import { isAgentLaunchCapFull } from '../launch/launch-session.js';
@@ -73,6 +74,9 @@ import {
 } from './limit-plans.js';
 import { chainRootOrigin, movesByItself } from './limit-state.js';
 import { getSessionLimitStore, type StoredSessionLimit } from './session-limit-store.js';
+
+/** The "could not move it" notice, as a record the space side raises. */
+const reportNotice = noticeProducer('auto-handoff', (line, data) => logger.warn(line, data));
 
 /** What the handoff needs from the app, read at the moment it fires. */
 export interface AutoHandoffDeps {
@@ -153,7 +157,16 @@ async function autoHandoffFailed(fired: StoredSessionLimit, reason: string): Pro
     sessionId: fired.sessionId,
     reason,
   });
-  if (asked) notifyAutoMoveFailed(asked.sessionId, cwdOf(asked), asked.limit);
+  if (asked) {
+    void reportChatNotice(reportNotice, asked.sessionId, {
+      notificationKind: 'account.limited',
+      accountId: asked.limit.accountId,
+      ...(asked.accountPath ? { accountPath: asked.accountPath } : {}),
+      window: asked.limit.window,
+      resetsAt: asked.limit.resetsAt,
+      since: asked.limit.since,
+    });
+  }
   throw new ContinueError(
     409,
     'AUTO_MOVE_FAILED',
@@ -280,16 +293,24 @@ export function installAutoHandoff(opts: AutoHandoffDeps): () => void {
 
 // === Core's own plan for an agent's chat ===
 
-/** How long after core plans an agent chat's move it fires: the countdown a person may cancel. */
+/**
+ * How long after core plans an agent chat's move it fires: the countdown a person may cancel.
+ *
+ * @internal Exported for testing.
+ */
 export const AGENT_MOVE_DELAY_MS = 10_000;
 
 /** How often every agent chat still waiting on an out account is looked at again. */
-export const AGENT_LIMIT_SWEEP_MS = 5 * 60_000;
+const AGENT_LIMIT_SWEEP_MS = 5 * 60_000;
 
 /** The least time between two sweeps a trigger starts. */
 const SWEEP_GAP_MS = 30_000;
 
-/** How many moves core plans for one agent chat's limit before it leaves the chat to a person. */
+/**
+ * How many moves core plans for one agent chat's limit before it leaves the chat to a person.
+ *
+ * @internal Exported for testing.
+ */
 export const AGENT_MOVE_MAX_TRIES = 3;
 
 /** What core's own plan for an agent's chat needs from the app. */
@@ -310,7 +331,7 @@ export interface AgentLimitMoveDeps {
  * weekly window. An older row is left from before (rows go only at a chat's
  * next turn), and its work is not revived.
  */
-export const AGENT_LIMIT_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
+const AGENT_LIMIT_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
 
 let moveDeps: AgentLimitMoveDeps | undefined;
 

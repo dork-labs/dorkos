@@ -30,6 +30,11 @@ interface ConfigView {
   tunnel?: { tokenConfigured?: boolean };
 }
 
+/** The block the Published pages switch renders from (DOR-5302). */
+interface PublishedPagesView {
+  publishedPages?: { enabled?: boolean };
+}
+
 /** Read the one config value the switch test moves. */
 async function readConfig(request: APIRequestContext): Promise<ConfigView> {
   const response = await request.get('/api/config');
@@ -196,6 +201,49 @@ test.describe('Control Center @smoke', () => {
     // top would obscure the glyph and this click would time out.
     await controlCenter.trigger.click();
     await expect(controlCenter.body).toBeVisible();
+  });
+
+  test('the Published pages switch turns the screen off and back on (DOR-5302)', async ({
+    controlCenter,
+    basePage,
+    page,
+    request,
+  }, testInfo) => {
+    const enabled = async () =>
+      ((await (await request.get('/api/config')).json()) as PublishedPagesView).publishedPages
+        ?.enabled;
+    // A fresh leg ships it on (0.153.2).
+    expect(await enabled()).toBe(true);
+
+    try {
+      await controlCenter.open();
+      const row = page.getByRole('switch', { name: 'Published pages' });
+      await expect(row).toBeChecked();
+      await row.scrollIntoViewIfNeeded();
+      await controlCenter.body.screenshot({ path: testInfo.outputPath('control-center-on.png') });
+
+      const patched = page.waitForResponse(
+        (response) =>
+          response.url().includes('/api/config') && response.request().method() === 'PATCH'
+      );
+      await row.click();
+      expect((await patched).ok()).toBe(true);
+      await expect.poll(enabled).toBe(false);
+      await expect(row).not.toBeChecked();
+      await controlCenter.body.screenshot({ path: testInfo.outputPath('control-center-off.png') });
+
+      // The screen says it is off, and where to turn it back on.
+      await page.goto('/published-pages');
+      await basePage.waitForAppReady();
+      await expect(page.getByText('Published pages is off')).toBeVisible();
+      await expect(page.getByText('Turn it on in the Control Center.')).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath('published-pages-off.png') });
+
+      await page.getByRole('button', { name: 'Open Control Center' }).click();
+      await expect(controlCenter.body).toBeVisible();
+    } finally {
+      await request.patch('/api/config', { data: { publishedPages: { enabled: true } } });
+    }
   });
 
   test("an agent's own permission is listed with a one-tap Reset", async ({

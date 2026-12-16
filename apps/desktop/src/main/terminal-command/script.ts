@@ -13,6 +13,8 @@
 /**
  * The line that marks a script DorkOS wrote. Install only replaces, and Remove only
  * deletes, a file that carries it: anything else at that path is the person's.
+ *
+ * @internal Exported for testing.
  */
 export const SCRIPT_MARKER = '# dorkos-terminal-command v1';
 

@@ -67,8 +67,9 @@ const TLS: Row = [WATCH, WATCH, WATCH, USE, USE, USE, CMT, USE, USE, USE, USE, U
 // A second account there: the scan's place half passes, and its identity test refuses.
 const TLS_OTHER: Row = [WATCH, WATCH, WATCH, USE, USE, USE, CMT, USE, USE, USE, USE, USE, FIND];
 const NOT_A_PERSON: Row = [SIGN, SIGN, SIGN, OWN, OWN, OWN, CMT, OWN, OWN, OWN, OWN, OWN, FIND];
-// No owner yet: the open gate at this computer stands for the person, but no viewer has a session.
-const NO_OWNER: Row = [SIGN, SIGN, SIGN, A, A, A, A, A, A, A, VIEW, VIEW, FIND];
+// No owner yet: the open gate at this computer stands for the person (finding its browsers too,
+// ADR 261215-195850), but no viewer has a session.
+const NO_OWNER: Row = [SIGN, SIGN, SIGN, A, A, A, A, A, A, A, VIEW, VIEW, A];
 // A read asks for no session at this computer; a write asks the app to step up.
 const NO_SESSION: Row = [SIGN, SIGN, SIGN, STEP, STEP, STEP, CMT, A, STEP, STEP, VIEW, VIEW, STEP];
 // With login off, the owner check asks a read for no session, and the person checks refuse.

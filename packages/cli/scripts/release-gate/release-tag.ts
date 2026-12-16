@@ -1,6 +1,6 @@
 /**
  * Tag a release, only at a commit the ship gate passes ({@link checkShipProof}).
- * Replaces the hand-typed `git tag` + `git push` of `/system:release` 6.9:
+ * Replaces the hand-typed `git tag` + `git push` of `/system-release` 6.9:
  *
  *   pnpm release:tag <X.Y.Z> <merged-squash-sha>
  *

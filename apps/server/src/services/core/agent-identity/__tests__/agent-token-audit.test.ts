@@ -11,7 +11,8 @@ import {
   initAgentIdentityService,
   resetAgentIdentityService,
 } from '../agent-identity-service.js';
-import { resolveAgentTokenEnv, AGENT_TOKEN_ENV_VAR } from '../agent-token-env.js';
+import { AGENT_TOKEN_ENV_VAR } from '@dorkos/shared/agent-facts';
+import { resolveAgentTokenEnv } from '../agent-token-env.js';
 import { createAgentIdentityUnregisterCascade } from '../unregister-cascade.js';
 import { AuditLog } from '../../../record/audit/audit-log.js';
 import { AccountIds } from '../../../record/audit/account-ids.js';

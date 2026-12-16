@@ -13,6 +13,7 @@ const HARNESS_SMOKE_IMPORTS = [
 /**
  * The harness smoke's compiled JavaScript and declarations, plus one readiness
  * marker per workspace package it loads. The hosted job builds the same graph.
+ * @internal Exported for testing.
  */
 export const SCRIPTS_BUILD_OUTPUTS: readonly string[] = [
   ...HARNESS_SMOKE_IMPORTS.flatMap((entry) => [

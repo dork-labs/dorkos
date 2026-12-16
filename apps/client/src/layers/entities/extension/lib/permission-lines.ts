@@ -11,18 +11,11 @@
 import {
   BRIDGE_WRITES,
   BRIDGE_WRITES_NONE,
-  bridgeWritesFor,
   runsAnyProgram,
   type ExtensionApprovalAdditions,
   type ExtensionApprovalPermissions,
-  type PendingExtensionApproval,
 } from '@dorkos/shared/extension-approval-schemas';
-import {
-  contributionWords,
-  declaredContributions,
-  RUN_PROGRAM_NOT_FOUND,
-  type ExtensionRecordPublic,
-} from '@dorkos/extension-api';
+import { contributionWords } from '@dorkos/extension-api';
 
 /** One program an extension may start, as far as this surface knows it. */
 export interface ExtensionPermissionProgram {
@@ -64,10 +57,14 @@ export interface ExtensionPermissionView {
    * with a yes so an update that adds a place asks again. Absent where unknown.
    */
   slots?: readonly string[];
+  /** Whether it may wake a chat that asks it to watch something (`allow.wakes`). */
+  wakes?: boolean;
+  /** Its tools that may register watches, echoed with a yes. */
+  watchTools?: readonly string[];
 }
 
 /** One other app an extension calls, as the server named it. */
-export type ExtensionCalledApp = NonNullable<ExtensionApprovalPermissions['apps']>[number];
+type ExtensionCalledApp = NonNullable<ExtensionApprovalPermissions['apps']>[number];
 
 /** One app on the "It uses other apps:" line. */
 export interface ExtensionCalledAppEntry {
@@ -125,14 +122,24 @@ export interface ExtensionPermissionSet {
   appOpens?: string[];
   /** The places it declares (DOR-4282). */
   slots?: string[];
+  /** Whether it may wake chats (spec `one-wake-and-watchers` §7.3). */
+  wakes?: boolean;
+  /** The tools that may register watches. */
+  watchTools?: string[];
 }
 
 export { runsAnyProgram };
+export {
+  approvedSetOf,
+  permissionViewFromApproval,
+  permissionViewFromRecord,
+} from './permission-view';
 
 /**
  * A line's words as a person reads them, names included, items after.
  *
  * @param line - One line.
+ * @internal Exported for testing.
  */
 export function permissionLineText(line: ExtensionPermissionLine): string {
   const body = line.parts.map((part) => (typeof part === 'string' ? part : part.name)).join('');
@@ -164,23 +171,6 @@ export function extensionPermissionLines(
   const writes = screenWritesLine(permissions.writes);
   const apps = calledAppsLine(permissions.apps, added?.apps);
   return [...reachLines(permissions, added), ...(writes ? [writes] : []), ...(apps ? [apps] : [])];
-}
-
-/**
- * The apps a card showed, what each shared and which it opens, as the yes
- * echoes them. Every listed app, even one the card leaves off for giving no
- * power, so a target that starts sharing later still asks again.
- */
-function sharedOf(
-  apps: readonly ExtensionCalledApp[]
-): Pick<ExtensionPermissionSet, 'apps' | 'appAccess' | 'appOpens'> {
-  const shared = apps.flatMap((app) => (app.access ? [[app.id, app.access] as const] : []));
-  const opens = apps.filter((app) => app.opens === true).map((app) => app.id);
-  return {
-    apps: apps.map((app) => app.id),
-    ...(shared.length > 0 ? { appAccess: Object.fromEntries(shared) } : {}),
-    ...(opens.length > 0 ? { appOpens: opens } : {}),
-  };
 }
 
 /** The card's words for one write, from `BRIDGE_WRITES`. */
@@ -241,6 +231,7 @@ const ACCESS_WORDS = { reads: 'reads', changes: 'changes', both: 'reads and chan
  * @param app.installed - Whether DorkOS has the app.
  * @param app.access - What it shares with this one, from its own exports.
  * @param app.opensPages - Whether this app can open its pages.
+ * @internal Exported for testing.
  */
 export function calledAppDetail(app: {
   installed: boolean;
@@ -344,6 +335,9 @@ function runLines(
     if (added.agents) {
       lines.push(plain('added-agents', 'Now also wants to message your agents.', 'new'));
     }
+    if (added.wakes || (added.watchTools ?? []).length > 0) {
+      lines.push(plain('added-wakes', 'Now also wants to wake chats.', 'new'));
+    }
     // DorkOS's words for each place, never the app's (DOR-4282).
     const places = contributionWords(added.slots ?? []);
     if (places.length > 0) {
@@ -407,6 +401,9 @@ function runLines(
   if (permissions.agents) {
     lines.push(plain('agents', 'Can message your agents and start chats.'));
   }
+  if (permissions.wakes) {
+    lines.push(plain('wakes', 'Can wake chats that ask it to watch.'));
+  }
   return lines;
 }
 
@@ -436,107 +433,18 @@ export function permissionsAddedSince(
       ((now.appOpens ?? []).includes(id) && !(seen.appOpens ?? []).includes(id))
   );
   const slots = (now.slots ?? []).filter((key) => !(seen.slots ?? []).includes(key));
+  const watchTools = (now.watchTools ?? []).filter(
+    (name) => !(seen.watchTools ?? []).includes(name)
+  );
+  const wakes = now.wakes === true && seen.wakes !== true;
   const extra = {
     ...(apps.length > 0 ? { apps } : {}),
     ...(slots.length > 0 ? { slots } : {}),
+    ...(wakes ? { wakes } : {}),
+    ...(watchTools.length > 0 ? { watchTools } : {}),
   };
-  if (apps.length > 0 || slots.length > 0) return { ...added, ...extra };
+  if (Object.keys(extra).length > 0) return { ...added, ...extra };
   return added.net.length > 0 || added.run.length > 0 || added.agents || added.runtime
     ? added
     : null;
-}
-
-/**
- * The view for a waiting extension, or `null` when the server sent none (a
- * server one version behind), so the card adds nothing rather than guessing.
- *
- * @param approval - The waiting extension.
- */
-export function permissionViewFromApproval(
-  approval: Pick<PendingExtensionApproval, 'permissions' | 'runsInServer'>
-): ExtensionPermissionView | null {
-  return approval.permissions
-    ? { ...approval.permissions, hasServer: approval.runsInServer }
-    : null;
-}
-
-/**
- * What an installed app's screens can change, by the rule the approval queue
- * uses: the table's writes when it has screens, nothing at all when it has
- * neither screens nor a server part, and unknown otherwise (a server part's
- * reach has its own lines).
- */
-function recordWrites(
-  record: Pick<
-    ExtensionRecordPublic,
-    'bundleReady' | 'hasServerEntry' | 'hasDataProxy' | 'manifest'
-  >
-): Pick<ExtensionPermissionView, 'writes'> {
-  if (record.bundleReady) return { writes: bridgeWritesFor(record.manifest) };
-  return record.hasServerEntry || record.hasDataProxy ? {} : { writes: [] };
-}
-
-/**
- * The view for an installed extension's card. `isolation: undefined` is a
- * server that never sends it, so the card adds nothing; `null` is an
- * extension that runs inside DorkOS.
- *
- * @param record - The extension record.
- */
-export function permissionViewFromRecord(
-  record: Pick<
-    ExtensionRecordPublic,
-    'isolation' | 'bundleReady' | 'hasServerEntry' | 'hasDataProxy' | 'manifest'
-  >
-): ExtensionPermissionView | null {
-  if (record.isolation === undefined) return null;
-  const slots = declaredContributions(record.manifest);
-  if (record.isolation === null) {
-    return {
-      slots,
-      runtime: 'in-process',
-      net: [],
-      run: [],
-      agents: false,
-      hasServer: record.hasServerEntry || record.hasDataProxy,
-      ...recordWrites(record),
-    };
-  }
-  return {
-    ...recordWrites(record),
-    slots,
-    runtime: 'subprocess',
-    net: record.isolation.net,
-    run: record.isolation.resolvedRun.map((program) => ({
-      name: program.name,
-      found: program.path !== null,
-      ...(program.path === null && program.reason && program.reason !== RUN_PROGRAM_NOT_FOUND
-        ? { refusedReason: program.reason }
-        : {}),
-    })),
-    agents: record.isolation.agents,
-    hasPage: record.bundleReady,
-  };
-}
-
-/**
- * The permission set a card showed, as the approve request echoes it back
- * (`ApproveExtensionRequest.permissions`): the server refuses the yes as
- * stale when the extension declares anything else by the time it lands.
- * `undefined` when the card showed no set, so nothing is compared.
- *
- * @param view - What the card showed, or `null`.
- */
-export function approvedSetOf(
-  view: ExtensionPermissionView | null
-): ExtensionPermissionSet | undefined {
-  if (!view) return undefined;
-  return {
-    runtime: view.runtime,
-    net: [...view.net],
-    run: view.run.map((program) => program.name),
-    agents: view.agents,
-    ...(view.apps && view.apps.length > 0 ? sharedOf(view.apps) : {}),
-    ...(view.slots ? { slots: [...view.slots] } : {}),
-  };
 }

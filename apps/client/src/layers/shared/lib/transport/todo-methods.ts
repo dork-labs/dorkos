@@ -1,8 +1,9 @@
 /**
  * To-dos Transport method factory (DOR-3088).
  *
- * The app's side of the to-do routes: read one view of the list, make a to-do as the person, and
- * complete, reopen or edit one, through the generated API client (DOR-5473).
+ * The app's side of the to-do routes: read one view of the list, make a to-do as the person,
+ * complete, reopen or edit one, and run an agent's one again (DOR-5703), through the generated API
+ * client (DOR-5473).
  *
  * @module shared/lib/transport/todo-methods
  */
@@ -12,6 +13,7 @@ import type {
   ListTodosResponse,
   Todo,
   TodoCard,
+  TodoRunAgainResponse,
   UpdateTodoRequest,
 } from '@dorkos/shared/todo-schemas';
 import { createTransportApiClient } from './api-client';
@@ -58,6 +60,12 @@ export function createTodoMethods(baseUrl: string) {
 
     async updateTodo(id: string, body: UpdateTodoRequest): Promise<Todo> {
       return (await api.call('todos.change_as_person', { path: { id }, body })) as Todo;
+    },
+
+    async runTodoAgain(id: string): Promise<TodoRunAgainResponse> {
+      return (await api.call('todos.run_again_as_person', {
+        path: { id },
+      })) as TodoRunAgainResponse;
     },
   };
 }

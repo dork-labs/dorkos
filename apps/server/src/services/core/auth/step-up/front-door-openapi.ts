@@ -22,7 +22,11 @@ const AUTH_WRITES = [
   'revoke-sessions',
 ] as const;
 
-/** Guarded route keys, checked against the front-door census. */
+/**
+ * Guarded route keys, checked against the front-door census.
+ *
+ * @internal Exported for testing.
+ */
 export const HELD_WRITES = new Set([
   ...AUTH_WRITES.map((path) => `post /api/auth/${path}`),
   'post /api/remote-access/enrolment',

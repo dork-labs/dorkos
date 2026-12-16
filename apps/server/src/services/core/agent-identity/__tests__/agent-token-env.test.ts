@@ -12,8 +12,8 @@ import {
   resolveAgentTokenEnv,
   ensureInSessionAgentIdentity,
   createInSessionContextResolver,
-  AGENT_TOKEN_ENV_VAR,
 } from '../agent-token-env.js';
+import { AGENT_TOKEN_ENV_VAR } from '@dorkos/shared/agent-facts';
 import { resolveAgentHome } from '../agent-home.js';
 import { logger } from '../../../../lib/logger.js';
 import { clearTestHomes, registerEveryFolderAsHome } from './agent-home-fixture.js';

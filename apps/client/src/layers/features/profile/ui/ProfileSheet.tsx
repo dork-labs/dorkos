@@ -21,7 +21,7 @@ import { hasUnsavedProfileEdits } from '../model/profile-leave-guard';
 import { DiscardChangesDialog } from './DiscardChangesDialog';
 import { ProfileView, type ProfileViewProps } from './ProfileView';
 
-export interface ProfileSheetProps extends Omit<ProfileViewProps, 'home'> {
+interface ProfileSheetProps extends Omit<ProfileViewProps, 'home'> {
   /** Whether the sheet is on screen. */
   open: boolean;
   /** Called when the sheet wants to close — Escape, the overlay, the X. */

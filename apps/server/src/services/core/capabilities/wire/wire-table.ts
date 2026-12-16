@@ -1,0 +1,228 @@
+/**
+ * What the home does with a DorkOS tool call that comes from an agent
+ * computer (spec `space-computer-contract` §5.3, step W12, DOR-5291; signed by
+ * Security 2026-11-25 and 2026-12-12).
+ *
+ * On the role's own server, `hub-owned.ts` refuses what only the hub may do.
+ * Over the wire the home decides instead, keyed on the CALLING computer's
+ * record, never on the home's own role and never on anything the computer
+ * sent: whether the space's owner linked that computer is read from the
+ * record's `linkedBy` (`linkedByOwner`).
+ *
+ * The rows, first match wins, stricter rows first:
+ *
+ * | # | The action | Owner linked | Someone else linked |
+ * | - | --- | --- | --- |
+ * | 1 | writes the computer record, a placement or the machine list | refused | refused |
+ * | 2 | bucket 3 | refused | refused |
+ * | 3 | bucket 2 | always a card | refused |
+ * | 4 | hub-owned, in no bucket and not on the hold list | refused | refused |
+ * | 5 | bucket 1 | as local | refused |
+ * | 6 | hub-owned and on the hold list | as local | refused |
+ * | 7 | on the hold list, not hub-owned | as local | always a card |
+ * | 8 | the six account reads (`HUB_ACCOUNT_READS`) | as local | refused |
+ * | 8b | any other `cloud.*` action (an account write) | refused | refused |
+ * | 9 | any other `destructive` action | always a card | always a card |
+ * | 10 | anything else | as local | as local |
+ *
+ * Rows 5 to 8 decide a call as local whatever its tier: on a computer the
+ * owner linked the caller is our own agent, and no approval is added for it
+ * because the call came over the wire (Security and the architect, PR 1). An
+ * action that asks locally asks here too, and the audit row names the
+ * computer.
+ *
+ * "As local" means the home's one gate decides it exactly as for a turn on
+ * the home, at the run's level and marks: the hold list then asks only when
+ * the run carries an outsider mark, as it does locally. "Always a card" means
+ * the gate's own card, raised whatever the marks, never a new kind of card.
+ *
+ * **Row 1's rule is the computer record's own** (`services/space-computers/
+ * record-writes.ts`), the one its census holds too. Startup hands it in once
+ * ({@link handComputerRecordRule}), as it hands the extension-start reader its
+ * records, so this file imports nothing from that domain. Until it is handed
+ * in, every action that is not a read counts as a record write and is refused:
+ * a home that has not finished starting takes nothing from another computer.
+ *
+ * **A hub-owned id in no bucket is refused** (row 4), so an id added to
+ * `HUB_OWNED_ACTIONS` later is refused over the wire until a change Security
+ * reads files it. {@link WIRE_UNBUCKETED} names the ones left that way on
+ * purpose; the table's test fails for any other.
+ *
+ * @module services/core/capabilities/wire/wire-table
+ */
+import {
+  HUB_ACCOUNT_READS,
+  HUB_OWNED_ACTIONS,
+  type SealableAction,
+} from '@dorkos/shared/hub-owned-actions';
+import { HELD_IN_A_MARKED_TURN } from '../marked-turn-holds.js';
+
+/**
+ * Bucket 1: run at the agent's level, as on a Mac. A schedule is the agent's
+ * own work, decided by the same rules wherever the agent runs; the two requests
+ * only ask a person.
+ *
+ * @internal Exported for testing.
+ */
+export const WIRE_BUCKET_1: ReadonlySet<string> = new Set([
+  'tasks_create',
+  'tasks_update',
+  'tasks_delete',
+  'permissions.request_access',
+  'connectors.request_connection',
+]);
+
+/**
+ * Bucket 2: always held for a card on the home. A change to the home's agents,
+ * packages or connections from another computer needs a person's yes there.
+ *
+ * @internal Exported for testing.
+ */
+export const WIRE_BUCKET_2: ReadonlySet<string> = new Set([
+  'create_agent',
+  'operator.update_agent_boundaries',
+  'operator.update_agent_execution',
+  'operator.update_agent_config',
+  'mesh_unregister',
+  'marketplace.uninstall',
+  'relay_enable_adapter',
+  'relay_disable_adapter',
+  'relay_reload_adapters',
+  'binding_delete',
+]);
+
+/**
+ * Bucket 3: refused. The home's own registry and permissions change only on
+ * the home, and an action that runs code or names a path on the home is not
+ * taken from another computer.
+ *
+ * @internal Exported for testing.
+ */
+export const WIRE_BUCKET_3: ReadonlySet<string> = new Set([
+  'permissions.change',
+  'mesh_register',
+  'mesh_deny',
+  'create_extension',
+  'reload_extensions',
+  'test_extension',
+  'marketplace.link',
+  'mcp.test',
+  'mcp.browser_preset',
+]);
+
+/**
+ * Hub-owned ids no bucket names yet, refused over the wire until one does.
+ * Each is a change a Security read files (its W12 review names where each
+ * goes); filing one moves it out of here and into a bucket.
+ *
+ * @internal Exported for testing.
+ */
+export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
+  'mesh.register_agent',
+  'mesh.remove_agent',
+  'mesh.delete_agent_data',
+  'mesh.deny_folder',
+  'mesh.clear_denial',
+  'mesh.set_access_rule',
+  'extensions.rescan',
+  'extensions.follow_folder',
+  'relay.update_binding',
+  'relay.widen_binding',
+  'relay.ignore_unclaimed_chat',
+  'relay.block_unclaimed_chat',
+  'relay.leave_unclaimed_chat',
+]);
+
+/** What the home does with one call from an agent computer. */
+export type WireRule =
+  /** Refused before anything else, never approvable. */
+  | { readonly kind: 'refused'; readonly message: string }
+  /** The gate's own card, whatever the marks. */
+  | { readonly kind: 'always-card' }
+  /** Decided by the gate exactly as for a local turn. */
+  | { readonly kind: 'as-local' };
+
+/** The calling computer, as the home's record says it is. */
+export interface WireCallingComputer {
+  /** Whether the space's owner linked it, read per call from the record's `linkedBy`. */
+  readonly ownerLinked: boolean;
+}
+
+/** Where an agent runs, and the computers themselves, are a person's to change. */
+const PLACEMENT_MESSAGE = 'Where an agent runs is a person’s decision. Ask them on the home.';
+
+/** Refused on a computer someone else linked. */
+const NOT_OWNER_LINKED_MESSAGE =
+  'This computer was not linked by this space’s owner, so it cannot do that.';
+
+/** A hub-owned action refused over the wire, in the words `hub-owned.ts` uses. */
+function hubOwnedMessage(what: string): string {
+  return `This runs on another computer. Only its home changes its ${what}.`;
+}
+
+/** The DorkOS account is the home's: its writes are never taken from another computer. */
+const ACCOUNT_MESSAGE =
+  'This runs on another computer. Its home’s DorkOS account changes only there.';
+
+/** Said for every call that is not a read while the home has no record rule yet. */
+const NOT_READY_MESSAGE = 'This home is still starting. Try again in a moment.';
+
+/** The computer record's rule for row 1, handed in once by startup; unset until then. */
+let recordRule: ((id: string) => boolean) | undefined;
+
+/**
+ * Hand the table the computer record's own rule for which ids write the record, a placement or
+ * the machine list (`writesComputerRecord`). Startup calls it once; the same rule again is a
+ * no-op, and any other rule throws, so nothing can swap it after startup.
+ *
+ * @param rule - The record domain's rule.
+ * @throws When a different rule was already handed in.
+ */
+export function handComputerRecordRule(rule: (id: string) => boolean): void {
+  if (recordRule === undefined) recordRule = rule;
+  else if (recordRule !== rule) throw new Error('The computer record rule is already set.');
+}
+
+/**
+ * Row 1: the refusal for a call that writes the computer record, a placement or the machine
+ * list; with no rule handed in yet, for every call that is not a read.
+ */
+function recordWriteRefusal(action: SealableAction): WireRule | undefined {
+  if (action.tier === 'observe') return undefined;
+  if (recordRule === undefined) return { kind: 'refused', message: NOT_READY_MESSAGE };
+  return recordRule(action.id) ? { kind: 'refused', message: PLACEMENT_MESSAGE } : undefined;
+}
+
+/**
+ * What the home does with one call an agent computer made.
+ *
+ * Pass the action as the gate sees it (`gateViewOf`), never the registry's raw
+ * capability: a tool that moved onto the registry under a dotted id
+ * (`agents.create_agent`) is filed here under its old gate name
+ * (`create_agent`), and only the gate view carries that name.
+ *
+ * @param action - The action the call reaches, as the gate sees it.
+ * @param computer - The calling computer, from the home's record.
+ */
+export function wireRuleOf(action: SealableAction, computer: WireCallingComputer): WireRule {
+  const { id } = action;
+  const hubOwned = HUB_OWNED_ACTIONS.get(id);
+  const held = HELD_IN_A_MARKED_TURN.has(id);
+  const notOwners: WireRule = { kind: 'refused', message: NOT_OWNER_LINKED_MESSAGE };
+  const local: WireRule = { kind: 'as-local' };
+  const recordWrite = recordWriteRefusal(action);
+  if (recordWrite) return recordWrite;
+  if (WIRE_BUCKET_3.has(id)) return { kind: 'refused', message: hubOwnedMessage(hubOwned ?? id) };
+  if (WIRE_BUCKET_2.has(id)) return computer.ownerLinked ? { kind: 'always-card' } : notOwners;
+  if (hubOwned !== undefined && !WIRE_BUCKET_1.has(id) && !held) {
+    return { kind: 'refused', message: hubOwnedMessage(hubOwned) };
+  }
+  if (WIRE_BUCKET_1.has(id) || hubOwned !== undefined) {
+    return computer.ownerLinked ? local : notOwners;
+  }
+  if (held) return computer.ownerLinked ? local : { kind: 'always-card' };
+  if (HUB_ACCOUNT_READS.has(id)) return computer.ownerLinked ? local : notOwners;
+  if (id.startsWith('cloud.')) return { kind: 'refused', message: ACCOUNT_MESSAGE };
+  if (action.tier === 'destructive') return { kind: 'always-card' };
+  return local;
+}

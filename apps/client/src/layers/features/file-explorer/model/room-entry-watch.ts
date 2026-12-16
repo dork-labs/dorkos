@@ -23,6 +23,8 @@ import { roomKeys } from '@/layers/entities/room';
  *
  * A room talking all afternoon buys at most one refresh every fifteen seconds
  * per watcher, and a merge lands on screen inside that same window.
+ *
+ * @internal Exported for testing.
  */
 export const ROOM_FILES_REFRESH_INTERVAL_MS = 15_000;
 

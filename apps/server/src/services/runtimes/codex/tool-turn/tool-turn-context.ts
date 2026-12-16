@@ -55,6 +55,26 @@ export class CodexToolTurnContext {
     };
   }
 
+  /** Whether this turn still runs: current, not stopped, not retired. */
+  isOpen(): boolean {
+    return !this.closed && this.isCurrent() && !this.signal.aborted;
+  }
+
+  /** Aborts when this turn is stopped or retired. */
+  get ended(): AbortSignal {
+    return this.signal;
+  }
+
+  /** Aborts when this turn is retired: its stream has ended, after any stop. */
+  get retired(): AbortSignal {
+    return this.toolLifetime.signal;
+  }
+
+  /** Show `events` in this turn while it still runs (a notice DorkOS adds). */
+  notify(events: StreamEvent[]): void {
+    if (this.isOpen()) this.delivery?.(events);
+  }
+
   /** Retire facts and discard buffered cards before any asynchronous teardown. */
   close(): void {
     this.closed = true;

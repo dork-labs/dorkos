@@ -40,19 +40,21 @@ import type { AgentRuntime, RuntimeCapabilities, SessionOpts } from '@dorkos/sha
 import type { StreamEvent } from '@dorkos/shared/types';
 
 /** The two restart capabilities every runtime declares. */
-export const RESTART_CAPABILITY_FLAGS = [
+const RESTART_CAPABILITY_FLAGS = [
   'wakesForLostBackgroundWork',
   'continuesInterruptedTurn',
 ] as const satisfies readonly (keyof RuntimeCapabilities)[];
 
 /** What the continuation turn is sent. Recovery's own words are T15's copy, not this. */
-export const RESTART_CONTINUE_CONTENT = 'conformance: carry on with the turn a restart cut short';
+const RESTART_CONTINUE_CONTENT = 'conformance: carry on with the turn a restart cut short';
 
 /**
  * How one runtime's conformance run cuts a turn short and starts the runtime
  * again. The suite does the cutting: it reads the turn until a tool call ends,
  * then abandons it (never drained, returned or interrupted, the way a killed
  * process leaves it) and drops the instance.
+ *
+ * @internal Exported for testing.
  */
 export interface RestartContinueDriver {
   /** The runtime that runs the turn to cut, set up so its next turn calls one tool. */
@@ -77,7 +79,7 @@ export interface RestartCaseOpts {
 }
 
 /** What one run of the continuation case saw. */
-export interface RestartContinueObservation {
+interface RestartContinueObservation {
   /** The cut turn's events, up to the moment it was abandoned. */
   cut: StreamEvent[];
   /** The continuation turn's events, from the fresh instance. */
@@ -95,6 +97,7 @@ const TOOL_ENDED = new Set(['tool_call_end', 'tool_result']);
  *
  * @param capabilities - The runtime's declared capabilities.
  * @param opts - The restart options its conformance run passed.
+ * @internal Exported for testing.
  */
 export function restartDeclarationProblems(
   capabilities: Pick<RuntimeCapabilities, (typeof RESTART_CAPABILITY_FLAGS)[number]>,
@@ -137,6 +140,7 @@ export function restartDeclarationProblems(
  * really was cut after a tool call and the fresh instance answered the next.
  *
  * @param observation - What the case saw.
+ * @internal Exported for testing.
  */
 export function restartContinueProblems(observation: RestartContinueObservation): string[] {
   const problems: string[] = [];

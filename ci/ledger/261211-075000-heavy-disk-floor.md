@@ -31,6 +31,11 @@ joins any line (`scripts/lib/heavy-disk.sh`):
   worktrees, app caches, the pnpm store and Docker's disk image. One bounded `du` (45 s), kept
   30 minutes in the lock folder.
 
+A follow-up (PM, Dec 11) adds two causes `du` can't name, printed as `Cause:` lines: a running buildx
+container builder (image `moby/buildkit`, whose cache lives in a Docker volume `docker builder prune`
+never sees), and a worktree installed with `pnpm install --force` (its `.modules.yaml` skipped nothing,
+so it holds every platform's binaries, about 3.5 GB). `docker ps` is bounded at 10 s.
+
 An unreadable reading lets the job through, as an unreadable load does. `DORKOS_HEAVY_LOCK=0`, CI,
 nested calls and `--hold` are never checked.
 

@@ -21,7 +21,7 @@ const RELATION_WORDS: Record<string, string> = {
  *
  * @param relation - The relation, as the work graph stores it.
  */
-export function relationWords(relation: string): string {
+function relationWords(relation: string): string {
   const known = RELATION_WORDS[relation];
   if (known !== undefined) return known;
   const spaced = relation.replace(/_/g, ' ');

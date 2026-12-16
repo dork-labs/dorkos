@@ -85,7 +85,7 @@
     "hast-util-to-html": "9.0.6",
     "hono": "^4.13.19",
     "ip-address": "^10.7.6",
-    "katex": "0.17.0",
+    "katex": "0.18.2",
     "kysely": "0.29.2",
     "mdast-util-directive": "3.1.1",
     "mdast-util-from-markdown": "2.0.3",

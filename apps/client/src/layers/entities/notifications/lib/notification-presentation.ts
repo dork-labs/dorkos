@@ -114,6 +114,8 @@ export const NOTIFICATION_ICONS: Record<NotificationKind, LucideIcon> = {
   'extension.stopped': Puzzle,
   // A chat a mini app started that never ran (DOR-5232).
   'extension.work_not_started': Puzzle,
+  // A watcher's wake that never reached its chat (spec `one-wake-and-watchers` §5.4).
+  'wake.expired': Puzzle,
   // Someone asked to take over a community this person owns (DOR-2543).
   'community.owner-replacement': TriangleAlert,
   'community.teammate-limit': CircleAlert,

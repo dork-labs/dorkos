@@ -158,6 +158,32 @@ The plugin owns the templates the stages produce (`plugins/flow/templates/`),
 Keep every template PM-agnostic: name stages and the generic model, never a
 tracker API or a tracker-specific state name.
 
+## Running tasks in parallel (`/flow:execute`)
+
+DECOMPOSE writes the tasks and what blocks what into `03-tasks.json`. EXECUTE runs
+them in batches, with worker chats or helpers. When you plan or run the batches
+yourself, hold to these rules:
+
+- **A task joins a batch only when every task that blocks it is in an earlier
+  batch.**
+- **Two tasks that edit the same files never share a batch**, unless each has its
+  own worktree.
+- **Keep a batch to three to five workers.** Split a bigger group.
+- **Top up as work lands.** When one task finishes, start the next ready one
+  rather than waiting for the whole batch. Check the computer's load first: heavy
+  jobs wait in the load gate ([concurrency-and-load.md](concurrency-and-load.md)),
+  but a busy machine still starves hooks and turns green work red. If it is busy,
+  wait.
+- **Write a brief that stands alone.** The task as written, the checks to run, and
+  "touch nothing outside this task". Tell a worker that pushes to run long
+  commands in the foreground: one that backgrounds a command and waits for a wake
+  can stall for good.
+- **A worker's report is a claim.** Read the diff in its worktree (`git status`,
+  `git diff`) before you start work that depends on it.
+
+Landing the resulting branches (wave order, stacks, rebasing one that fell behind)
+is in the `creating-pull-requests` skill, `references/landing-many-branches.md`.
+
 ## Autonomous mode & the server dependency
 
 The autonomous loop is the plugin-shipped `skills/flow-drain/` skill, whose

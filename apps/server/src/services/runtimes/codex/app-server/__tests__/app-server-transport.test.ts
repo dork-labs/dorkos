@@ -31,7 +31,9 @@ import { APP_SERVER_ARGS } from '../process-pool.js';
 import { CODEX_STOPPED_COPY } from '../notification-mapper.js';
 import { BACKGROUND_WORK_LOST_COPY, type BackgroundWake } from '../background-work.js';
 import { THREAD_STARTS_FRESH_NOTICE } from '../thread-loader.js';
-import { codexPermissionProfile } from '../turn-parts.js';
+import { codexPermissionProfile } from '../../policy/protected-profile.js';
+import { throwawayFolders } from '../../__tests__/throwaway-folders.js';
+import { rest, until } from '../../__tests__/turn-stream.js';
 import type { CreditsRelay } from '../../../../core/cloud/credits-relay.js';
 import { env } from '../../../../../env.js';
 
@@ -52,25 +54,6 @@ const texts = (events: StreamEvent[]) =>
     .filter((e) => e.type === 'text_delta')
     .map((e) => (e.data as { text: string }).text)
     .join('');
-
-/** Read events off a running turn until one matches. */
-async function until(
-  gen: AsyncGenerator<StreamEvent>,
-  type: StreamEvent['type']
-): Promise<StreamEvent[]> {
-  const seen: StreamEvent[] = [];
-  for (;;) {
-    const next = await gen.next();
-    if (next.done) return seen;
-    seen.push(next.value);
-    if (next.value.type === type) return seen;
-  }
-}
-async function rest(gen: AsyncGenerator<StreamEvent>): Promise<StreamEvent[]> {
-  const seen: StreamEvent[] = [];
-  for await (const event of gen) seen.push(event);
-  return seen;
-}
 
 describe('a turn', () => {
   it.each(['.config', '.claude'])(
@@ -706,13 +689,14 @@ describe('review fixes: every early exit ends with one done, and no turn is join
 
   it('never joins a turn Codex is still running after an unconfirmed stop', async () => {
     const h = harness({ stopAckMs: 100 });
+    const folders = await throwawayFolders(h);
     h.host.home(PERSON_HOME).nextTurn(hangingTurn);
-    const gen = h.transport.runTurn(h.request({ sessionId: 's1' }));
+    const gen = h.transport.runTurn(folders.request({ sessionId: 's1' }));
     await until(gen, 'text_delta');
     await expect(h.transport.interrupt('s1')).resolves.toMatchObject({ outcome: 'unconfirmed' });
     await rest(gen);
     const next = await h.run(
-      h.request({ sessionId: 's1', boundThreadId: h.bindings[0]!.threadId })
+      folders.request({ sessionId: 's1', boundThreadId: h.bindings[0]!.threadId })
     );
     expect(next.map((e) => e.type)).toEqual(['error', 'done']);
     expect(next[0]).toMatchObject({ data: { code: 'turn_stopping' } });
@@ -723,17 +707,18 @@ describe('review fixes: every early exit ends with one done, and no turn is join
 
   it('starts the next turn once the abandoned one finally ends', async () => {
     const h = harness({ stopAckMs: 100 });
+    const folders = await throwawayFolders(h);
     h.host.home(PERSON_HOME).nextTurn(async (ctx) => {
       ctx.emit('item/agentMessage/delta', { itemId: 'slow', delta: 'working' });
       while (ctx.server.requestsOf('turn/interrupt').length < 2) await ctx.tick();
       ctx.complete('interrupted');
     });
-    const gen = h.transport.runTurn(h.request({ sessionId: 's1' }));
+    const gen = h.transport.runTurn(folders.request({ sessionId: 's1' }));
     await until(gen, 'text_delta');
     await h.transport.interrupt('s1');
     await rest(gen);
     const next = await h.run(
-      h.request({ sessionId: 's1', boundThreadId: h.bindings[0]!.threadId })
+      folders.request({ sessionId: 's1', boundThreadId: h.bindings[0]!.threadId })
     );
     expect(texts(next)).toBe('pong');
     expect(h.host.home(PERSON_HOME).processes[0]!.requestsOf('turn/start')).toHaveLength(2);
@@ -791,17 +776,18 @@ describe('re-review fixes', () => {
 
   it('gives up on a turn Codex will not stop after a few refusals and reloads that thread (N3)', async () => {
     const h = harness({ stopAckMs: 60 });
+    const folders = await throwawayFolders(h);
     h.host.home(PERSON_HOME).nextTurn(hangingTurn);
-    const gen = h.transport.runTurn(h.request({ sessionId: 's1' }));
+    const gen = h.transport.runTurn(folders.request({ sessionId: 's1' }));
     await until(gen, 'text_delta');
     await h.transport.interrupt('s1');
     await rest(gen);
     const bound = h.bindings[0]!.threadId;
     for (let refusal = 0; refusal < 2; refusal += 1) {
-      const refused = await h.run(h.request({ sessionId: 's1', boundThreadId: bound }));
+      const refused = await h.run(folders.request({ sessionId: 's1', boundThreadId: bound }));
       expect(refused[0]).toMatchObject({ data: { code: 'turn_stopping' } });
     }
-    const next = await h.run(h.request({ sessionId: 's1', boundThreadId: bound }));
+    const next = await h.run(folders.request({ sessionId: 's1', boundThreadId: bound }));
     expect(texts(next)).toBe('pong');
     const fake = h.host.home(PERSON_HOME).processes[0]!;
     expect(fake.requestsOf('thread/fork')[0]).toMatchObject({ threadId: bound });

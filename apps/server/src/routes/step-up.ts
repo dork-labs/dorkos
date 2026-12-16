@@ -200,6 +200,7 @@ const UNAVAILABLE_CODE = {
  * set off in quotes: it can never read as a sentence DorkOS wrote.
  *
  * @param risks - The loaded mini apps that keep step-up off; at least one.
+ * @internal Exported for testing.
  */
 export function extensionRiskError(risks: readonly StepUpExtensionRisk[]): string {
   const [risk] = risks;

@@ -23,7 +23,7 @@ import {
   DOC_FIXTURE_AGENT_ID,
 } from '../../../../canvas/doc-channel/__tests__/runtime-doc-mcp-fixture.js';
 import { ClaudeConnectorTurnContext } from '../../connector-turn-context.js';
-import { createDorkOsToolServer } from '../index.js';
+import { composeDorkOsToolServer } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
 import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
 
 vi.mock('../../../../../env.js', () => ({
@@ -84,7 +84,7 @@ async function connect(source: TurnSource) {
       listSessions: async () => [],
     } as unknown as AgentToolDeps['transcriptReader'],
   };
-  const server = createDorkOsToolServer(
+  const server = composeDorkOsToolServer(
     deps,
     session,
     'request-id',

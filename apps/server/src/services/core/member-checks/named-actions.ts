@@ -29,10 +29,10 @@ import type { PermissionAreaId } from '@dorkos/shared/permissions';
  *   setting, to see the receipts with no owner beside its own, never another
  *   user's; with no account, login off sees all (the operator) and login on is refused.
  */
-export type CallerRule = 'ladder' | 'account' | 'in-person' | 'receipts';
+type CallerRule = 'ladder' | 'account' | 'in-person' | 'receipts';
 
 /** One site a named action serves: a check, or the field copy or wiring that goes with one. */
-export interface NamedActionSite {
+interface NamedActionSite {
   /** `path:line`, under `apps/server/src/`, as §8.5 lists it. */
   readonly at: string;
   /** A check, or a field copy (`this.x = core.x`) or wiring line that serves the row's check. */
@@ -42,7 +42,7 @@ export interface NamedActionSite {
 }
 
 /** What a site answers today when it refuses, or what it shows instead when it refuses nothing. */
-export type TodaysAnswer =
+type TodaysAnswer =
   { readonly code: string; readonly words: string } | { readonly refusesNothing: string };
 
 /** Every named action's name. */
@@ -68,6 +68,31 @@ export type NamedActionName =
   | 'rooms.set_up_repo'
   | 'rooms.commit_as_owner'
   | 'rooms.repair_main_checkout';
+
+/**
+ * The named actions a room viewer answers (`RoomViewer.may`, G8b Q1): every `rooms.*` action
+ * §8.5 places inside the rooms service, G8b's seven and G9's six, so G9 never reopens the
+ * viewer. `rooms.see_every_room` and `rooms.operate` are not here: the viewer carries them as
+ * its own flags.
+ */
+export const ROOM_VIEWER_ACTIONS = [
+  'rooms.rename_system_room',
+  'rooms.rename_direct_message',
+  'rooms.seat_agents',
+  'rooms.write_roster',
+  'rooms.see_as_operator',
+  'rooms.export_whole_room',
+  'rooms.see_error_detail',
+  'rooms.leave_any_room',
+  'rooms.bridge_chat',
+  'rooms.merge_any_working_copy',
+  'rooms.set_up_repo',
+  'rooms.commit_as_owner',
+  'rooms.repair_main_checkout',
+] as const satisfies readonly NamedActionName[];
+
+/** One of the named actions a room viewer answers. */
+export type RoomViewerAction = (typeof ROOM_VIEWER_ACTIONS)[number];
 
 /** One row of §8.5. */
 export interface NamedActionRow {
@@ -113,8 +138,8 @@ export const NAMED_ACTIONS: readonly NamedActionRow[] = [
   {
     name: 'work_queue.owner_action',
     sites: [
-      check('services/work-queue/work-queue-person-capabilities.ts:79'),
-      { at: 'services/work-queue/work-queue-wiring.ts:268', role: 'wiring' },
+      check('services/work-queue/work-queue-person-capabilities.ts:67'),
+      { at: 'services/work-queue/work-queue-wiring.ts:62', role: 'wiring' },
     ],
     area: null,
     tier: 'act',

@@ -17,20 +17,23 @@ import { SpaceComputerStore } from './record-store.js';
 import type { ComputerPresenceReader } from './views.js';
 
 export { SpaceComputerStore, type SpaceComputerRecord } from './record-store.js';
-export { PlacementSync, type SyncedPaths, type SyncedPlacement } from './placement-sync.js';
+export { PlacementSync } from './placement-sync.js';
 export type { ComputerPresenceReader } from './views.js';
+export { writesComputerRecord } from './record-writes.js';
 export {
   ComputerLinkRefusedError,
   inRecordQueue,
   linkFromCode,
-  linkedByOwner,
   recordForChannel,
   recordUnlinked,
   repairLinkedComputers,
-  type ChannelRow,
-  type ChannelRows,
-  type RepairResult,
 } from './records.js';
+/**
+ * Whether the space's owner linked a computer.
+ *
+ * @public Named by specs/space-computer-contract/02-specification.md (§5.3, W12; DOR-5163); kept until the gate note's §4 standing-change rule for a linked computer reads it.
+ */
+export { linkedByOwner } from './records.js';
 
 /** The store; `none` on an agent computer, which is no home and keeps no records. */
 let installed: SpaceComputerStore | 'none' | undefined;

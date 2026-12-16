@@ -123,3 +123,8 @@ export async function toolTurnFixture(
     },
   };
 }
+
+/** A throwaway DorkOS config, which a held turn reads to name the folders it may not write. */
+export async function throwawayConfig(): Promise<void> {
+  initConfigManager(await mkdtemp(path.join(tmpdir(), 'codex-turn-config-')));
+}

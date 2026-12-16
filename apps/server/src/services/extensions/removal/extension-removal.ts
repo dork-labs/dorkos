@@ -36,7 +36,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { configManager } from '../../core/config-manager.js';
 import { logConfigWrite } from '../../core/operator/config-write.js';
-import { logger } from '../../../lib/logger.js';
+import { logError, logger } from '../../../lib/logger.js';
+import { extensionWakes } from '../wakes/wake-port.js';
 import type { ExtensionManager } from '../extension-manager.js';
 
 /** The part of the extension manager removal reads and drives. */
@@ -56,7 +57,7 @@ export interface StaleApproval {
 }
 
 /** Why {@link removeExtension} refused. */
-export type RemoveRefusal = 'not_found' | 'core' | 'plugin' | 'dev_link' | 'unexpected_folder';
+type RemoveRefusal = 'not_found' | 'core' | 'plugin' | 'dev_link' | 'unexpected_folder';
 
 /** What {@link removeExtension} answers. */
 export type RemoveResult =
@@ -142,6 +143,42 @@ function forgetPersonChoices(id: string, subsystem: string): void {
 }
 
 /**
+ * End every active watch a removed mini app holds (`app_removed`), unless
+ * another copy of the same id provably stays (it holds the same watches). When
+ * that can't be read, the watches end: a removed app never keeps a live watch.
+ * Before startup set the wake port there are none to end; a failure to end
+ * them is logged and the removal goes on, since each still ends at its deadline.
+ *
+ * @param manager - The extension manager, for the copies that stay.
+ * @param id - The extension being removed.
+ */
+function endWatchesOf(manager: RemovalManager, id: string): void {
+  if (anotherCopyStays(manager, id)) return;
+  try {
+    const ended = extensionWakes.get()?.endForRemovedApp(id) ?? 0;
+    if (ended > 0) logger.info(`[Extensions] Ended ${ended} watch(es) of ${id}`);
+  } catch (err) {
+    logger.warn('[Extensions] could not end a removed extension’s watches', {
+      extensionId: id,
+      ...logError(err),
+    });
+  }
+}
+
+/** Whether another copy of `id` stays installed; `false` when that can't be read. */
+function anotherCopyStays(manager: RemovalManager, id: string): boolean {
+  try {
+    return manager.listShadowedPublic().some((other) => other.id === id);
+  } catch (err) {
+    logger.warn('[Extensions] could not read the other copies of a removed extension', {
+      extensionId: id,
+      ...logError(err),
+    });
+    return false;
+  }
+}
+
+/**
  * Remove an installed extension: forget every approval and choice recorded
  * for this copy, then delete its folder, then rescan.
  *
@@ -157,6 +194,11 @@ export async function removeExtension(manager: RemovalManager, id: string): Prom
   if (!(await isRemovableFolder(record.path, id, manager.dorkHome))) {
     return { ok: false, reason: 'unexpected_folder' };
   }
+
+  // Its watches end before its approval is forgotten, each asking chat told once
+  // (one-wake §7.6); fires it already saved are still delivered. Another copy of
+  // the same id (shadowed here) holds the same watches, so they stay with it.
+  endWatchesOf(manager, id);
 
   // Approvals first: if the delete then fails, what is left asks again.
   // Scoped to this copy's folder, so an approval for another copy of the

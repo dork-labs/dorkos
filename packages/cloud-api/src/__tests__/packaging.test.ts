@@ -173,7 +173,7 @@ describe('packaging', () => {
 describe('version lockstep', () => {
   it('matches the CLI and the repo VERSION file exactly', () => {
     // The contract version equals the app version: published atomically with
-    // it, or not at all. `/system:release` bumps all four together.
+    // it, or not at all. `/system-release` bumps all four together.
     const version = readFileSync(path.join(repoRoot, 'VERSION'), 'utf8').trim();
     const cli = JSON.parse(
       readFileSync(path.join(repoRoot, 'packages', 'cli', 'package.json'), 'utf8')

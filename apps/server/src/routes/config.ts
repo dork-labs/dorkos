@@ -246,9 +246,6 @@ router.get('/', async (c) => {
       lockedByEnv: RELAY_LOCKED_BY_ENV,
       ...(getRelayInitError() && { initError: getRelayInitError() }),
     },
-    // To-dos (DOR-3088) sit behind an environment flag until v1 ships, read once at boot like the
-    // routes it mounts, so the client hides the page and the sidebar door when it is off.
-    todos: { enabled: env.DORKOS_TODOS_ENABLED },
     yourBrowser: { enabled: env.DORKOS_YOUR_BROWSER_ENABLED },
     // Read from the schema rather than re-typed here, which is the same idiom
     // `agents`, `rooms` and `welcomeBack` already use above and below. It used to
@@ -401,6 +398,12 @@ router.get('/', async (c) => {
         offersEnabled: welcomeBack.offersEnabled,
       };
     })(),
+    // Whether published pages are on (DOR-5302). Graduated out of Experiments
+    // in 0.153.2, so the Control Center switch and the screen read it here.
+    publishedPages: {
+      enabled:
+        configManager.get('publishedPages')?.enabled ?? USER_CONFIG_DEFAULTS.publishedPages.enabled,
+    },
     workbench: configManager.get('workbench') ?? { defaultViewers: {} },
     // Surface the sidebar organization + Shape + status-bar prefs so the client
     // can read them via useConfig() (DOR-329, DOR-355, DOR-431). Schema defaults

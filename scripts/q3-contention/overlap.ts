@@ -31,7 +31,7 @@ export interface TurnInterval {
 }
 
 /** Two agents that were never simultaneously mid-turn. */
-export interface DisjointPair {
+interface DisjointPair {
   readonly a: string;
   readonly b: string;
   /** Milliseconds of dead air between them (>= 0). */

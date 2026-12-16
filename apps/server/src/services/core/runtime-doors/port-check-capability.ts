@@ -26,7 +26,7 @@ import {
 } from '../capabilities/capability-definition.js';
 
 /** What the port check reads. */
-export interface PortCheckDeps {
+interface PortCheckDeps {
   /** Whether something on this computer accepts a connection on a loopback port. */
   readonly probe: (port: number) => Promise<boolean>;
   /** Whether this server is a person's own computer, not a hub or an agent computer. */
@@ -51,7 +51,7 @@ function portCheckDepsOf(deps: CapabilityDeps): PortCheckDeps {
 }
 
 /** The sentence a hub or an agent computer answers with, as the hand route said it. */
-export const NO_DEV_SERVERS_HERE = 'This computer doesn’t look for dev servers.';
+const NO_DEV_SERVERS_HERE = 'This computer doesn’t look for dev servers.';
 
 /** The port check's tool codes, with the hand route's problem code and sentence. */
 export const PORT_CHECK_TOOL_REFUSALS = {
@@ -59,7 +59,7 @@ export const PORT_CHECK_TOOL_REFUSALS = {
 } as const;
 
 /** `workbench.check_port`: whether something listens on a loopback port. */
-export const checkPortCapability = defineCapability({
+const checkPortCapability = defineCapability({
   id: 'workbench.check_port',
   title: 'Check a port for a dev server',
   description:

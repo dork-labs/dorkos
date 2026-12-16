@@ -1,10 +1,10 @@
+// computer-side code parked in record; moves with the stream proxy (PM item 68)
 /**
  * Every tool an agent runs inside its own runtime, in the audit log (spec
  * `audit-trail` PR3).
  *
  * Most of what an agent does happens inside Claude Code, Codex or OpenCode:
- * shell commands, file edits, web fetches. Until now that lived only in each
- * runtime's own transcript. {@link recordToolUse} wraps a runtime at the one
+ * shell commands, file edits, web fetches. {@link recordToolUse} wraps a runtime at the one
  * seam every turn passes through (`core/runtime-seam/decorate-runtime.ts`),
  * watches the turn's tool events, and records one `runtime.tool_used` row per
  * tool call when it finishes. An interactive chat, a room reply, a scheduled
@@ -16,24 +16,20 @@
  * A helper agent's own tool calls do not travel on the parent turn's stream.
  * Claude Code reports them through its SDK hooks, which record them through
  * {@link recordRuntimeToolCall} (`runtimes/claude-code/audit-tool-hooks.ts`).
- * Codex runs a helper in a thread of its own that DorkOS does not read, so
- * only the helper's start is recorded (`runtime.helper_started`), not the
- * tools it uses; the guide says so.
+ * Codex runs a helper in a thread of its own that DorkOS does not read, so only the helper's
+ * start is recorded (`runtime.helper_started`), not the tools it uses; the guide says so.
  *
  * ## What a row holds, and what it does not
  *
- * The tool's name, a short target (the command, the file, the host and first
- * path segment of an address), the outcome, and the session and tool-call ids
- * that find it in the transcript. Never the tool's full input or output: those
- * stay in the transcript, where they already are. The audit writer sweeps the
- * target (its id as well as its name) for anything that looks like a secret.
+ * The tool's name, a short target (the command, the file, an address's host and first path
+ * segment), the outcome, and the session and tool-call ids that find it in the transcript; never
+ * the full input or output. The audit writer sweeps the target, id and name, for secrets. Each
+ * row is written through `tool-call-report.ts`, which on another computer sends it to its home.
  *
  * ## What it skips
  *
- * DorkOS's own tools, as this runtime spells them (`mcp__dorkos__*` for Claude
- * Code and Codex, `dorkos_*` for OpenCode, the bare registered name for Doe):
- * the server records those itself, with more to say, when they reach the tool
- * gate.
+ * DorkOS's own tools as the runtime spells them (`mcp__dorkos__*`, `dorkos_*`,
+ * a bare name for Doe): the tool gate records those itself, with more to say.
  *
  * ## A turn that ends with a tool still running
  *
@@ -65,6 +61,7 @@ import {
 } from '../../core/tool-names/tool-names.js';
 import { homeOf, resolveAgentHome, turnAgentOf } from '../../core/agent-identity/agent-home.js';
 import { auditTrail, recordAudit } from './audit-trail.js';
+import { writeToolCallRow } from './tool-call-report.js';
 import { redactAuditText } from './audit-redaction.js';
 import { outsideTextMarker } from './outside-text-stream.js';
 
@@ -234,7 +231,8 @@ export function toolTarget(name: string, input: string): AuditTarget | null {
     const address = clip(addressOf(url));
     return { type: 'url', id: address, name: address };
   }
-  const file = firstString(parsed, ['file_path', 'filePath', 'path', 'notebook_path']);
+  // `filepath` is OpenCode's edit ask (DOR-5023).
+  const file = firstString(parsed, ['file_path', 'filePath', 'filepath', 'path', 'notebook_path']);
   if (file) return { type: 'file', id: clip(file), name: clip(path.basename(file)) };
   const query = firstString(parsed, ['query', 'pattern']);
   if (query) return { type: 'search', id: clip(query), name: clip(query) };
@@ -243,7 +241,7 @@ export function toolTarget(name: string, input: string): AuditTarget | null {
 }
 
 /** Whether a tool only reads. */
-function operationOf(name: string): AuditOperation {
+export function operationOf(name: string): AuditOperation {
   return READ_ONLY_TOOLS.has(name.toLowerCase()) ? 'access' : 'execute';
 }
 
@@ -287,6 +285,8 @@ export interface RuntimeToolCall {
   helperId?: string;
   /** What it acted on, already read off its input; when set, `input` is not read. */
   target?: AuditTarget | null;
+  /** The computer that reported it, when another computer did: its row's source says so. */
+  reportedBy?: { via: 'computer'; hostId: string };
 }
 
 /**
@@ -314,7 +314,7 @@ function bucket<V>(map: Map<string, V>, sessionId: string, make: () => V): V {
 }
 
 /** Whether a call was already recorded as finished. */
-function isFinished(sessionId: string, toolCallId: string): boolean {
+export function isFinished(sessionId: string, toolCallId: string): boolean {
   return finished.get(sessionId)?.has(toolCallId) === true;
 }
 
@@ -347,13 +347,14 @@ export function recordRuntimeToolCall(
   if (isDorkosTool(call.runtime, call.name)) return;
   markFinished(call.sessionId, call.toolCallId);
   const target = call.target !== undefined ? call.target : toolTarget(call.name, call.input);
-  recordAudit({
+  writeToolCallRow(call, {
     actor: call.actor,
     source: {
       surface: 'runtime-tool',
       runtime: call.runtime,
       sessionId: call.sessionId,
       toolCallId: call.toolCallId,
+      ...call.reportedBy,
     },
     action: 'runtime.tool_used',
     operation: operationOf(call.name),
@@ -364,6 +365,34 @@ export function recordRuntimeToolCall(
     summary: `${outcome === 'ok' ? 'Used' : 'Tried'} ${call.name}${
       call.helperId ? ' (in a helper)' : ''
     }${target?.name ? `: ${target.name}` : ''}`,
+  });
+}
+
+/**
+ * Record something DorkOS did to a runtime's turn as a whole rather than to one tool call: a held
+ * Codex turn's folders made read-only at launch, or its turn ended when a hold landed (DOR-5023).
+ *
+ * @param event - The runtime, session and actor, and what happened.
+ */
+export function recordRuntimeTurnEvent(event: {
+  runtime: string;
+  sessionId: string;
+  actor: AuditActor;
+  action: string;
+  operation: AuditOperation;
+  outcome: 'ok' | 'refused';
+  summary: string;
+  reason: string;
+}): void {
+  recordAudit({
+    actor: event.actor,
+    source: { surface: 'runtime-tool', runtime: event.runtime, sessionId: event.sessionId },
+    action: event.action,
+    operation: event.operation,
+    target: null,
+    outcome: event.outcome,
+    ...(event.outcome === 'refused' ? { error: event.reason } : { reason: event.reason }),
+    summary: event.summary,
   });
 }
 
@@ -384,7 +413,7 @@ function recordStillRunning(call: RuntimeToolCall): void {
   const target = toolTarget(call.name, call.input);
   // Remember the target, not the input: an input can be 8 KB, a target 200 bytes.
   waiting.set(call.toolCallId, { ...call, input: '', target });
-  recordAudit({
+  writeToolCallRow(call, {
     actor: call.actor,
     source: {
       surface: 'runtime-tool',
@@ -466,7 +495,8 @@ async function* recordDuring(
       const who = actorOf();
       if (!who) return;
       const description = typeof data.description === 'string' ? data.description : '';
-      recordAudit({
+      const call = { runtime: runtime.type, sessionId, toolCallId: taskId, name: 'helper' };
+      writeToolCallRow(call, {
         actor: who,
         source: { surface: 'runtime-tool', runtime: runtime.type, sessionId, toolCallId: taskId },
         action: 'runtime.helper_started',
@@ -571,8 +601,7 @@ export function recordToolUse(runtime: AgentRuntime): AgentRuntime {
         ): AsyncGenerator<StreamEvent> =>
           recordDuring(target, sessionId, opts, target.sendMessage(sessionId, content, opts));
       }
-      // Receiver is the real target (not the proxy) so getters/methods that
-      // touch private fields resolve against the instance that owns them.
+      // The real target, not the proxy, so methods touching private fields resolve on their owner.
       const value = Reflect.get(target, prop, target);
       return typeof value === 'function' ? value.bind(target) : value;
     },

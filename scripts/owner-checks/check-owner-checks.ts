@@ -12,7 +12,8 @@
  *          member-checks §7.2). After removing owner tests, run
  *          `pnpm check:owner-checks -- --update`. Never raise or add an entry
  *          by hand; a new front-door, place or who-is-calling entry is a
- *          change Security reads.
+ *          change Security reads. An `allowed` entry may move between files
+ *          when the total for its class and name across all files does not grow.
  * Usage:   pnpm check:owner-checks [-- --base <ref> | --update | --root <dir> | --sites]
  * --help end
  *
@@ -52,7 +53,7 @@
  * entry for a file or name with none left: run `--update`, which lowers
  * `counted` first, then `allowed`, and never raises); raised (with `--base
  * <ref>`, an entry higher than the base's, or one the base did not have, in
- * either section).
+ * either section, but for a move: see `raisedAgainst`).
  *
  * Exit 2 means it could not run (an unreadable baseline, a bad `--base`, a
  * program that does not build): a gate that cannot measure must not pass.

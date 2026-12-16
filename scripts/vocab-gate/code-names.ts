@@ -29,7 +29,7 @@ import type { Violation } from '../check-vocab-gate.js';
 export const CODE_NAMES_WAVE = 'code-names';
 
 /** A name that may still hold the word, where, and why. */
-export interface KeptName {
+interface KeptName {
   /** The text kept, in any case: removed from a token before it is judged. */
   readonly text: string;
   /** Only in files whose repo-relative path holds this; anywhere when absent. */
@@ -40,7 +40,11 @@ export interface KeptName {
   readonly reason: string;
 }
 
-/** Every name allowed to keep the word. Short on purpose: add one only with a reason. */
+/**
+ * Every name allowed to keep the word. Short on purpose: add one only with a reason.
+ *
+ * @internal Exported for testing.
+ */
 export const KEPT_NAMES: readonly KeptName[] = [
   {
     text: 'wifi_agent_turns_at',
@@ -149,6 +153,7 @@ function tokens(source: ts.SourceFile): { pos: number; text: string; identifier:
  *
  * @param filePath - Repo-relative path, used for reporting and kept-name scopes.
  * @param text - The file's contents.
+ * @internal Exported for testing.
  */
 export function scanCodeNames(filePath: string, text: string): Violation[] {
   const hit = (line: number, column: number, snippet: string): Violation => ({

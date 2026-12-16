@@ -168,6 +168,16 @@ tracked:
       way rather than as merge-to-first-red because main is usually green, and
       a metric with no value on a healthy week cannot say whether the canary is
       still running.
+  - id: tracked.thin-lane-misses
+    unit: count
+    definition: >-
+      Breaks a thin pull request lane would have let through, per day of the
+      thin-pr-shadow window (ledger 261216-123440): a queue ejection, a red
+      main run or a main known failure whose failing test the PR's last
+      thin-pr-shadow plan did not choose (not in its unit tests, and not the
+      @smoke set or a changed spec), counted once per break and grouped by the
+      plan's `ignored` reason. Counted by hand or by the ci-steward from the
+      thin-pr-shadow artifacts; not computed by the daily collector yet.
   - id: tracked.unalarmed-red-stretches
     unit: count
     definition: >-
@@ -486,6 +496,23 @@ tracked:
       revert still open at the window's end counts until then, and one closed
       unmerged counts as missed. Read by hand from the PRs and their timelines
       (ledger 261209-180000); not computed by the daily collector.
+  - id: tracked.db-test-load-timeouts
+    unit: count
+    definition: >-
+      Required test shards on pull request runs that went red only because a
+      `packages/db` test timed out or missed its timing ratio, then passed on
+      re-run at the same head, over the window. Read by hand from the PR runs
+      (ledger 261212-212107); `pnpm ci:flaky` samples merge_group builds
+      only, so it does not see these.
+  - id: tracked.windows-packaging-release-day-breaks
+    unit: count
+    definition: >-
+      Windows packaging breaks first found by a Desktop Release run over the
+      window: a build-windows job that failed on a release tag while no
+      "Windows packaging dry run is red" issue (windows-package-dry-run.yml)
+      was already open for the same cause. A break the dry run found first
+      counts zero. Read by hand from the Desktop Release runs and those issues
+      (ledger 261211-201916); not computed by the daily collector.
 
 slo_metrics:
   - headroom

@@ -21,6 +21,8 @@
 import { roomTurnReadOutsideWords } from './outside-words.js';
 import { marksOf } from './turn-levels.js';
 
+export { onRunningTurnOutsider } from './running-turn-marks.js';
+
 /**
  * Whether the turn read words from outside the team: its outsider mark, or the outside-words
  * note on the chat's latest room turn.
@@ -34,4 +36,22 @@ export function turnReadOutsideWords(
 ): boolean {
   if (marksOf(sessionId, agentPath).outsider === true) return true;
   return typeof sessionId === 'string' && sessionId !== '' && roomTurnReadOutsideWords(sessionId);
+}
+
+/**
+ * Which record says the turn read words from outside the team: its outsider mark, the
+ * outside-words note, or neither. For a refusal's audit line, which names the hold (DOR-5023).
+ *
+ * @param sessionId - The calling chat, from the verified caller.
+ * @param agentPath - The calling agent's home, from its verified identity.
+ */
+export function outsideWordsHold(
+  sessionId: string | null | undefined,
+  agentPath: string | undefined
+): 'mark' | 'note' | undefined {
+  if (marksOf(sessionId, agentPath).outsider === true) return 'mark';
+  if (typeof sessionId === 'string' && sessionId !== '' && roomTurnReadOutsideWords(sessionId)) {
+    return 'note';
+  }
+  return undefined;
 }

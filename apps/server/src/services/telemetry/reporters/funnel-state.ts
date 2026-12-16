@@ -1,9 +1,8 @@
 /**
  * The usage channel's small local record, `<dorkHome>/telemetry-funnel.json`:
- * which once-only events were already handed to the reporter, how many usage
- * events today's cap has counted and how many `server_restarted` and
- * `telemetry_choice_made` events their own allowances have, the last version that ran with sharing on,
- * and how that run ended.
+ * which once-only events were already handed to the reporter, how many events
+ * each daily allowance (`./usage-allowances`) has counted today, the last
+ * version that ran with sharing on, and how that run ended.
  *
  * Read and written synchronously, and always as read-modify-write of the whole
  * record, so the install funnel and the usage reporter can share it in one
@@ -18,7 +17,11 @@ import { randomUUID } from 'node:crypto';
 
 import { z } from 'zod';
 
-/** File name (under dorkHome) of the record. */
+/**
+ * File name (under dorkHome) of the record.
+ *
+ * @internal Exported for testing.
+ */
 export const FUNNEL_STATE_FILENAME = 'telemetry-funnel.json';
 
 /**
@@ -35,6 +38,14 @@ const FunnelStateSchema = z.object({
   capDay: z.string().nullable().default(null),
   /** Usage events counted against the daily cap on {@link capDay}. */
   capCount: z.number().int().min(0).default(0),
+  /** The UTC day {@link chattyCapCount} counts. */
+  chattyCapDay: z.string().nullable().default(null),
+  /** `message_sent` and `chat_opened` events counted against their own daily allowance. */
+  chattyCapCount: z.number().int().min(0).default(0),
+  /** The UTC day {@link rareCapCount} counts. */
+  rareCapDay: z.string().nullable().default(null),
+  /** Rare product events (agent, room, schedule, connection…) counted against their own daily allowance. */
+  rareCapCount: z.number().int().min(0).default(0),
   /** The UTC day {@link restartCapCount} counts. */
   restartCapDay: z.string().nullable().default(null),
   /** `server_restarted` events counted against their own daily allowance. */
@@ -47,6 +58,10 @@ const FunnelStateSchema = z.object({
   turnCapDay: z.string().nullable().default(null),
   /** `agent_turn_completed` events counted against their own daily allowance. */
   turnCapCount: z.number().int().min(0).default(0),
+  /** The UTC day {@link aiTraceCapCount} counts. */
+  aiTraceCapDay: z.string().nullable().default(null),
+  /** Sampled AI traces counted against their own daily allowance (DOR-5005). */
+  aiTraceCapCount: z.number().int().min(0).default(0),
   /** The last version that started with sharing on. */
   lastVersion: z.string().nullable().default(null),
   /** How the last run with sharing on ended. */
@@ -88,7 +103,7 @@ export function readFunnelState(filePath: string): FunnelState | null {
  * Persist the record through a unique temp file and a rename, so a crash
  * mid-write never leaves a torn file. A failed write only risks a repeat event.
  */
-export function writeFunnelState(filePath: string, state: FunnelState): void {
+function writeFunnelState(filePath: string, state: FunnelState): void {
   const tmp = `${filePath}.${process.pid}.${randomUUID()}.tmp`;
   try {
     fs.writeFileSync(tmp, JSON.stringify(state), 'utf8');
@@ -119,6 +134,17 @@ let restartRequested = false;
 export function noteRestartRequested(): void {
   restartRequested = true;
 }
+
+/**
+ * Where the desktop entry finds {@link noteRestartRequested}, in the same
+ * process: its supervisor restarts the server and installs updates through a
+ * shutdown message, never through `/api/admin/restart`. A global rather than an
+ * import because the desktop bundles the server separately (as
+ * `DESKTOP_SIGN_IN_MINT` does).
+ */
+const DESKTOP_RESTART_NOTE = Symbol.for('dorkos.desktop.noteRestartRequested');
+
+(globalThis as Record<symbol, unknown>)[DESKTOP_RESTART_NOTE] = noteRestartRequested;
 
 /**
  * Record how this run ended, at a graceful shutdown: `restarting` after

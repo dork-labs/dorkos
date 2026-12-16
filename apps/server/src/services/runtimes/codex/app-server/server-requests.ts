@@ -39,6 +39,7 @@ import { PENDING_APPROVAL_TIMING } from '../../shared/timing/pending-approval-ti
 import type { CodexFilePolicy } from '../policy/protected-profile.js';
 import { SHELL_TOOL_NAME } from '../event-mapper.js';
 import { fileChangeApproval } from './approvals/file-change.js';
+import { heldEscalation } from './approvals/held-escalation.js';
 import { refusalFor, type ServerRequest } from './protocol/methods.js';
 
 /** The card a request draws. */
@@ -51,6 +52,8 @@ export const PERMISSIONS_TOOL_NAME = 'Permissions';
 export interface ServerRequestTurnView {
   /** The same policy roots the transport prepared for this turn. */
   readonly fileRoots?: CodexFilePolicy['roots'];
+  /** The turn's held-only folders and live hold (`held-folders.ts`). */
+  readonly heldWrites?: CodexFilePolicy['heldWrites'];
   /** The item's input, optionally requiring a start from a specific tool. */
   inputOf(itemId: string, toolName?: string): string | undefined;
   /** The MCP tool calls of one server still running in the turn. */
@@ -60,10 +63,11 @@ export interface ServerRequestTurnView {
 /** Keep the live item lookup and a private copy of the policy used for this turn. */
 export function requestTurnView(
   mapper: ServerRequestTurnView,
-  roots?: CodexFilePolicy['roots']
+  policy?: CodexFilePolicy
 ): ServerRequestTurnView {
   return {
-    fileRoots: roots && structuredClone(roots),
+    fileRoots: policy && structuredClone(policy.roots),
+    heldWrites: policy?.heldWrites,
     inputOf: (id, name) => mapper.inputOf(id, name),
     runningMcpCalls: (server) => mapper.runningMcpCalls(server),
   };
@@ -124,11 +128,11 @@ export function mapServerRequest(
   const params = (request.params ?? {}) as Params;
   switch (request.method) {
     case 'item/commandExecution/requestApproval':
-      return commandApproval(request, params, turn);
+      return heldEscalation(turn, commandApproval(request, params, turn));
     case 'item/fileChange/requestApproval':
       return fileChangeApproval(params, turn, interactionIdOf(request, params), decisionReplies);
     case 'item/permissions/requestApproval':
-      return permissionsApproval(request, params);
+      return heldEscalation(turn, permissionsApproval(request, params));
     case 'mcpServer/elicitation/request':
       return elicitation(request, params, turn);
     case 'item/tool/requestUserInput':

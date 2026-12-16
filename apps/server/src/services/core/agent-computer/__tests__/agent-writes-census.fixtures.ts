@@ -194,6 +194,9 @@ const PAGES_REFUSED: RefusedGroup = [
     'POST /api/pages',
     'POST /api/pages/:pageId/versions',
     'DELETE /api/pages/:pageId',
+    'POST /api/pages/:pageId/password',
+    'POST /api/pages/:pageId/new-password',
+    'POST /api/pages/:pageId/unshare',
   ],
 ];
 
@@ -207,6 +210,16 @@ const PUBLISHING_KEY_REFUSED: RefusedGroup = [
 const AGENT_SHELL_REFUSED: RefusedGroup = [
   'an agent shell’s connected-app calls reach connections, which are the hub’s',
   ['POST /api/shell/connector-reads', 'POST /api/shell/connector-writes'],
+];
+
+/** The memory tidy doors (DOR-4308): person-only; they rewrite an agent's memory and keep its history. */
+const MEMORY_TIDY_REFUSED: RefusedGroup = [
+  'tidying an agent’s memory, undoing a tidy and setting its mode are a person’s (memory.tidy_*, person-only); agents edit their memory with their own tools',
+  [
+    'POST /api/agents/:agentId/memory-tidy/runs',
+    'POST /api/agents/:agentId/memory-tidy/restores',
+    'POST /api/agents/:agentId/memory-tidy/mode',
+  ],
 ];
 
 /** The groups above, in the census's refused list. */
@@ -244,4 +257,5 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
   TURN_USAGE_REFUSED,
   PAGES_REFUSED,
   PUBLISHING_KEY_REFUSED,
+  MEMORY_TIDY_REFUSED,
 ];

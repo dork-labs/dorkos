@@ -47,7 +47,7 @@ import { childEnvironment } from '../runtime-environment-config.js';
 import type { EnvironmentRuntime } from '../runtime-environment.js';
 
 /** How long one guard may run before the command is blocked, matching Claude Code's default. */
-export const PACKAGE_HOOK_TIMEOUT_MS = 60_000;
+const PACKAGE_HOOK_TIMEOUT_MS = 60_000;
 
 /** Guards run in their own process group, so a timeout can stop all of it. */
 const POSIX = process.platform !== 'win32';

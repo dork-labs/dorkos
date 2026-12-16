@@ -72,6 +72,9 @@ describe('the space image', () => {
       // Reached only through `@dorkos/db`, itself forbidden above: the backup check finds the
       // store's driver through createRequire to open it in a worker (DOR-4253).
       'a load by a computed name in packages/db/src/backup-copies.ts',
+      // Also only through `@dorkos/db`: the data update finds tsx through createRequire, to
+      // load its worker from source outside a shipped build (DOR-5688).
+      'a load by a computed name in packages/db/src/data-update/run.ts',
       // The helper finds node-pty through createRequire; the walk names it as well.
       'a load by a computed name in packages/shared/src/node-pty-spawn-helper.ts',
     ]);

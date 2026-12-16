@@ -56,8 +56,6 @@ export class RoomReads {
   private readonly store: RoomStore;
   private readonly authors: AuthorRegistry;
   private readonly roster: RoomRoster;
-  /** Whether an author is the install's owner. Read per check, never captured. */
-  private readonly isOwnerAuthor: (authorId: string) => boolean;
 
   constructor(
     core: RoomCore,
@@ -73,7 +71,6 @@ export class RoomReads {
     this.store = core.store;
     this.authors = core.authors;
     this.roster = core.roster;
-    this.isOwnerAuthor = core.isOwnerAuthor;
   }
 
   /**
@@ -272,12 +269,13 @@ export class RoomReads {
    * and never reaches back for a store.
    *
    * @param roomId - The room to copy.
-   * @param viewerAuthorId - Who is asking; must be on the roster.
+   * @param viewer - Who is asking; must be on the roster.
    * @yields The header, then every entry in ascending `seq`, then the summary.
    */
-  *exportRoom(roomId: string, viewerAuthorId: string): Generator<RoomExportLine> {
+  *exportRoom(roomId: string, viewer: RoomViewer): Generator<RoomExportLine> {
+    const viewerAuthorId = viewer.authorId;
     const { room, floor } = this.visibility.requireHistoryFloor(roomId, viewerAuthorId);
-    const wholeRoom = this.isOwnerAuthor(viewerAuthorId);
+    const wholeRoom = viewer.may('rooms.export_whole_room');
     const resolve = createExportAuthorResolver((authorId) => this.authors.getById(authorId));
 
     yield* buildRoomExport({
@@ -315,7 +313,7 @@ export class RoomReads {
       this.store.listEntries(roomId, { limit: historyLimit })
     );
     return {
-      room: this.projection.withRoster(room, viewer.authorId),
+      room: this.projection.withRoster(room, viewer),
       entries,
       // Timeline order may use a remote mirror's authoritative sequence, while
       // this cursor resumes the monotonic local room log.

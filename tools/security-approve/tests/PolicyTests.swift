@@ -109,7 +109,7 @@ func refuses(_ label: String, _ body: () throws -> Void) throws {
       user: approverUser, home: approverHome, uid: 502, euid: 502, stdinIsTerminal: true)
     try checkRunner(approver)
     for (label, facts) in [
-      ("Dorian's user", RunnerFacts(user: "doriancollier", home: "/Users/doriancollier", uid: 501, euid: 501, stdinIsTerminal: true)),
+      ("the owner's user", RunnerFacts(user: "riley-example", home: "/Users/riley-example", uid: 501, euid: 501, stdinIsTerminal: true)),
       ("root", RunnerFacts(user: approverUser, home: approverHome, uid: 0, euid: 0, stdinIsTerminal: true)),
       ("setuid", RunnerFacts(user: approverUser, home: approverHome, uid: 502, euid: 501, stdinIsTerminal: true)),
       ("other home", RunnerFacts(user: approverUser, home: "/tmp", uid: 502, euid: 502, stdinIsTerminal: true)),
@@ -142,7 +142,7 @@ func refuses(_ label: String, _ body: () throws -> Void) throws {
     // Keychain path: only inside the approver's own Keychains folder.
     try checkKeychainPath(resolved: approverHome + "/Library/Keychains/login.keychain-db")
     for path in [
-      "/Users/doriancollier/Library/Keychains/login.keychain-db", "/tmp/x.keychain-db",
+      "/Users/riley-example/Library/Keychains/login.keychain-db", "/tmp/x.keychain-db",
       approverHome + "/x.keychain-db", approverHome + "/Library/Keychains/../../../tmp/x.keychain-db",
       "/Users/dorkos-approver-evil/Library/Keychains/login.keychain-db", "",
     ] {

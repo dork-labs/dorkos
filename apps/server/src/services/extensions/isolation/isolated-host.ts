@@ -72,7 +72,7 @@ import path from 'node:path';
 import type { ExtensionIsolation } from '@dorkos/extension-api';
 import type { DataProviderContext } from '@dorkos/extension-api/server';
 import { problemBody } from '@dorkos/http-kit';
-import { CtxDispatcher } from './ctx-dispatcher.js';
+import { CtxDispatcher, optionalMembersOf } from './ctx-dispatcher.js';
 import {
   ISOLATION_LIMITS,
   isChildMessage,
@@ -574,7 +574,7 @@ export class IsolatedExtensionHost {
           },
           displayName: name,
           allowAgents: this.options.isolation.agents,
-          connections: this.options.ctx?.connections !== undefined,
+          ...optionalMembersOf(this.options.ctx),
           // Plain fields only: a check carries the parsed input schema too.
           tools: (this.options.tools ?? []).map((check) => ({
             name: check.name,

@@ -43,6 +43,7 @@ export function toTodoPromise(row: AgentTodoRow, now: number): TodoPromise {
     note: row.note,
     confirmState: row.confirmState,
     delivered: row.delivered,
+    rank: row.rank,
   };
 }
 

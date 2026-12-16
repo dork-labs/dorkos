@@ -25,10 +25,17 @@ import type { ExtensionStartHandover } from './extension-start.js';
 export type { LaunchReservation } from '../launch/launch-cap.js';
 import type { ComputerLaunchReads } from '@dorkos/shared/turn-launch-facts';
 
-export type { HandOverReceipt, HandOverRefusal } from '@dorkos/shared/turn-hand-over';
+// Staged for W15 (DOR-5163, specs/space-computer-contract step table, "new child: turn.start"):
+// kept for the computer side over the wire. Remove the tags when W15 uses them.
+export type {
+  /** @public Staged for W15 (DOR-5163). */
+  HandOverReceipt,
+  /** @public Staged for W15 (DOR-5163). */
+  HandOverRefusal,
+} from '@dorkos/shared/turn-hand-over';
 
 /** This computer's one-attempt boundary for an already-owned prepared launch. */
-export interface PreparedComputerPort {
+interface PreparedComputerPort {
   holdsSlot(reservation: LaunchReservation, owner: { sessionId: string; runId: string }): boolean;
   isOriginalChat(sessionId: string): boolean;
   handOver(request: TurnStartRequest, prepared: PreparedLaunch): Promise<HandOverResult>;

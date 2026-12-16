@@ -19,7 +19,7 @@ export function createShellCheckMethods(baseUrl: string) {
     },
 
     async continueWithoutShellCheck(): Promise<ShellCheckStatus> {
-      return (await api.call('system.continueWithoutShellCheck', {})) as ShellCheckStatus;
+      return (await api.call('system.continue_without_shell_check', {})) as ShellCheckStatus;
     },
   };
 }

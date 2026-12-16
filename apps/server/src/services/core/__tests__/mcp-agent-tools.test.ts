@@ -37,7 +37,9 @@ vi.mock('@dorkos/shared/dorkbot-templates', () => ({
 
 vi.mock('../../../lib/boundary.js', () => ({
   validateBoundary: vi.fn(),
-  validateBoundaryOrDorkHome: vi.fn(),
+  validateBoundaryOrDorkHome: vi.fn(async (p: string) => p),
+  resolveAgentsRoot: vi.fn(async () => '/mock-data/agents'),
+  resolveCanonicalPath: vi.fn(async (p: string) => (p === '~' ? '/mock-home' : p)),
   expandTilde: vi.fn((p: string) => p),
   BoundaryError: class BoundaryError extends Error {
     code = 'BOUNDARY_VIOLATION';
@@ -77,6 +79,7 @@ vi.mock('fs/promises', () => ({
 
 import { createCreateAgentHandler } from '../operator/agent-tools/create-agent-tool.js';
 import { createCoreToolReach } from '../../../startup/agent-tool-reach/core-tool-reach.js';
+import { UNFIT_AGENT_FOLDER_MESSAGE } from '../../../lib/fs/agent-folder.js';
 
 function createMockDeps(): AgentToolDeps {
   return {
@@ -138,6 +141,19 @@ describe('create_agent MCP tool', () => {
     expect(result.isError).toBe(true);
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.error).toBeDefined();
+  });
+
+  it('refuses the data folder as an agent folder, saying why (DOR-4102)', async () => {
+    const deps = createMockDeps();
+    const result = await createCreateAgentHandler(deps)({ name: 'squat', directory: '/mock-data' });
+
+    expect(result.isError).toBe(true);
+    expect(JSON.parse(result.content[0].text)).toEqual({
+      error: UNFIT_AGENT_FOLDER_MESSAGE,
+      code: 'VALIDATION',
+    });
+    expect(mockMkdir).not.toHaveBeenCalled();
+    expect(deps.meshCore!.syncFromDisk).not.toHaveBeenCalled();
   });
 
   it('passes optional description and runtime through to manifest', async () => {

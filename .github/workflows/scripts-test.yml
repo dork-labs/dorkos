@@ -402,7 +402,7 @@ jobs:
           fi
           echo "harness=$verdict" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
 
@@ -453,7 +453,7 @@ jobs:
       # The step above pins the coverage map's PARSER; this one pins the
       # committed ARTIFACT it parses into. `.claude/scripts/docs-coverage-map.json`
       # is generated from contributing/INDEX.md and read at runtime by the docs
-      # Stop hook and /docs:reconcile, so drift between the two is silent by
+      # Stop hook and /docs-reconcile, so drift between the two is silent by
       # construction: the hook keeps matching a stale copy and goes on suggesting
       # the guides INDEX.md USED to describe, while the table a human reads says
       # something else. Nothing goes red, because nothing was asking.
@@ -543,7 +543,7 @@ jobs:
 
       - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
       # THE PNPM STORE: every ref restores it, only `refs/heads/main` saves it

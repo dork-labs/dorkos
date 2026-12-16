@@ -20,7 +20,9 @@ import { readAccountEligibility } from './runtimes-account-eligibility.js';
 import { deriveRuntimeReadiness } from '@dorkos/shared/agent-runtime';
 import type { ComputerReader } from '../services/core/runtime-doors/computer-read-capabilities.js';
 import { readerFor } from '../services/record/audit/audit-capabilities.js';
-import { auditTrail } from '../services/record/audit/audit-trail.js';
+import { auditTrail, recordAudit } from '../services/record/audit/audit-trail.js';
+import { machineLoadGate } from '../services/core/load-gate/machine-load-gate.js';
+import { loadGateForPerson } from '../services/core/load-gate/person-actions.js';
 import { readableSessionIds } from '../services/record/audit/session-visibility.js';
 import { boundaryToolError } from '../services/core/directory/path-refusal.js';
 import { getGitStatus } from '../services/core/git-status.js';
@@ -28,7 +30,10 @@ import { keepAwakeService } from '../services/core/keep-awake/index.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { memoryProviderStatus } from '../services/memory/registry.js';
 import { autoModeStopStats } from '../services/telemetry/auto-mode-stops.js';
-import { shellCheckStatus } from '../services/runtimes/claude-code/shell-guard/guard-service.js';
+import {
+  continueWithoutCheck,
+  shellCheckStatus,
+} from '../services/runtimes/claude-code/shell-guard/guard-service.js';
 import { openRouterOAuthStore } from '../services/runtimes/opencode/providers/openrouter.js';
 import {
   getSessionEventStore,
@@ -143,6 +148,10 @@ export function computerReader(): ComputerReader {
     },
     memory: memoryProviderStatus,
     shellCheck: shellCheckStatus,
+    // A person's switches at this computer, behind the `this-computer` bar (DOR-4978).
+    continueWithoutShellCheck: continueWithoutCheck,
+    ...loadGateForPerson(machineLoadGate),
+    recordSwitch: recordAudit,
     keepAwake: () => keepAwakeService.status(),
     gitStatus: async (dir) => {
       try {

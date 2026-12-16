@@ -45,7 +45,7 @@ export interface YourMessage extends Partial<QueueStanding> {
  * @param chatId - The receiving chat.
  * @param queueMessageId - The queue row the message rides on.
  */
-export function queueStanding(chatId: string, queueMessageId: string): QueueStanding | undefined {
+function queueStanding(chatId: string, queueMessageId: string): QueueStanding | undefined {
   const rows = getMessageQueueStore()?.list(queueKeyOf(chatId)) ?? [];
   const index = rows.findIndex((row) => row.id === queueMessageId);
   if (index < 0) return undefined;

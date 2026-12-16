@@ -60,7 +60,7 @@ import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import {
   SessionTouchStore,
   setSessionTouchStore,
-} from '../../services/session/origin/session-touch-store.js';
+} from '../../services/conversations/chat-origin/session-touch-store.js';
 import {
   initSessionVisibility,
   resetSessionVisibility,

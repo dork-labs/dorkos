@@ -2,6 +2,8 @@
 import { z } from 'zod';
 import { PATCH_TOOL_NAME } from '../../event-mapper.js';
 import { allowsFileApproval } from '../../policy/protected-profile.js';
+import { heldEditNotice, heldRefusalReason } from '../../../claude-code/audit-tool-hooks.js';
+import { touchesHeldFolder } from '../../policy/held-folders.js';
 import type { MappedServerRequest, ReplyPlan, ServerRequestTurnView } from '../server-requests.js';
 
 const target = z.string().min(1);
@@ -55,6 +57,22 @@ export function fileChangeApproval(
     return refused;
   }
   if (!allowsFileApproval(roots, paths)) return refused;
+  // A held turn may not change a folder whose code runs with no click (DOR-5023); no turn gets a
+  // session-wide yes there, since a later one may be held.
+  const held = turn.heldWrites && touchesHeldFolder(roots.cwd, paths, turn.heldWrites.folders);
+  const heldRefusal = (): string | undefined => {
+    const heldBy = held ? turn.heldWrites!.holdNow() : undefined;
+    if (!heldBy) return undefined;
+    turn.heldWrites!.record(
+      { toolCallId: itemId, toolName: PATCH_TOOL_NAME, input },
+      heldRefusalReason(heldBy)
+    );
+    return heldEditNotice(heldBy);
+  };
+  const heldNotice = heldRefusal();
+  if (heldNotice)
+    return { refuse: replies.deny, why: 'A held turn edits a held folder', notice: heldNotice };
+  const offerSession = sessionScoped && !held;
   return {
     kind: 'approval',
     interactionId,
@@ -65,16 +83,17 @@ export function fileChangeApproval(
         toolName: PATCH_TOOL_NAME,
         input,
         ...(typeof reason === 'string' && reason ? { decisionReason: reason } : {}),
-        hasSuggestions: sessionScoped,
-        ...(sessionScoped ? { alwaysAllowScope: 'session' } : {}),
+        hasSuggestions: offerSession,
+        ...(offerSession ? { alwaysAllowScope: 'session' } : {}),
       },
     },
     replies: {
-      ...replies,
+      ...(offerSession ? replies : decisionReplies(false)),
       approvalRefusal: () => {
         if (turn.inputOf(itemId, PATCH_TOOL_NAME) !== input)
           return 'The edit changed or ended. DorkOS declined it.';
-        return allowsFileApproval(roots, paths) ? undefined : refused.notice;
+        if (!allowsFileApproval(roots, paths)) return refused.notice;
+        return heldRefusal();
       },
     },
   };

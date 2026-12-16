@@ -55,7 +55,7 @@ export type ProseContextEntry = Extract<
  * @param entry - The entry.
  * @returns The block body; the adapter wraps it in its tag.
  */
-export function formatProseContext(entry: ProseContextEntry): string {
+function formatProseContext(entry: ProseContextEntry): string {
   switch (entry.kind) {
     case 'git_status':
       return formatGitStatus(entry.data);

@@ -7,8 +7,14 @@
  * @module mesh/mesh-discovery
  */
 import path from 'path';
-import { realpathSync } from 'fs';
 import { monotonicFactory } from 'ulidx';
+import {
+  InsideRoomFilesError,
+  isInsideRoomFiles,
+  isSharedAgentFolder,
+  SharedAgentFolderError,
+  type FolderGuardOptions,
+} from './folder-guards.js';
 import type { AgentManifest, DiscoveryCandidate } from '@dorkos/shared/mesh-schemas';
 import { seedAgentFace } from '@dorkos/shared/agent-face';
 import type { DiscoveryStrategy } from './types.js';
@@ -38,9 +44,15 @@ export const DEFAULT_REGISTRAR = 'mesh';
  * - `relocated` — the agent's directory genuinely changed, and the row followed.
  * - `duplicate-id` — another directory still holds this manifest (or its state
  *   could not be read), so nothing was written anywhere.
+ * - `shared-folder` — the folder is one every agent shares; nothing was written.
  */
 export type AutoImportResult =
-  'registered' | 'relocated' | 'duplicate-id' | 'inside-room-files' | 'awaiting-fold';
+  | 'registered'
+  | 'relocated'
+  | 'duplicate-id'
+  | 'inside-room-files'
+  | 'shared-folder'
+  | 'awaiting-fold';
 
 /**
  * Every duplicate manifest one scan refused, so the scan says it once.
@@ -108,7 +120,7 @@ export interface AdoptedAgent {
 }
 
 /** Dependencies required by discovery and registration functions. */
-export interface DiscoveryDeps extends AgentIdWriteBackDeps {
+export interface DiscoveryDeps extends AgentIdWriteBackDeps, FolderGuardOptions {
   registry: AgentRegistry;
   denialList: DenialList;
   relayBridge: RelayBridge;
@@ -120,11 +132,6 @@ export interface DiscoveryDeps extends AgentIdWriteBackDeps {
    * particular scan came in on — see {@link managedScanRoot}.
    */
   agentsHomeDir?: string;
-  /**
-   * A room's files (`{dorkHome}/rooms`), when the host has rooms. Nothing under
-   * it registers — see {@link isInsideRoomFiles}.
-   */
-  roomFilesDir?: string;
   generateUlid: ReturnType<typeof monotonicFactory>;
   /**
    * Called once for each agent a scan adopts that this machine had never
@@ -160,58 +167,6 @@ function managedScanRoot(projectPath: string, deps: DiscoveryDeps): string | und
   const relative = path.relative(home, projectPath);
   const inside = relative.length > 0 && !relative.startsWith('..') && !path.isAbsolute(relative);
   return inside ? home : undefined;
-}
-
-/**
- * Whether `projectPath` is inside a room's files, where no agent may register.
- *
- * A room repo is shared by every member and written by the server; its main
- * checkout and each agent's worktree of it are working copies, not homes. A
- * `.dork/agent.json` committed there — by an agent, a person or an import — is
- * just a file, and registering it would let a room's content decide who an
- * agent is (spec `agent-home-desk` I2, §3.3).
- *
- * @param projectPath - The candidate's directory.
- * @param deps - Discovery dependencies (for the configured rooms directory).
- */
-export function isInsideRoomFiles(projectPath: string, deps: DiscoveryDeps): boolean {
-  const rooms = deps.roomFilesDir;
-  if (!rooms) return false;
-  // Lexically AND through real paths: a symlink pointing into a room's repo
-  // is that repo, and a rooms folder reached by another spelling is the same
-  // folder. Either match refuses.
-  return (
-    isWithin(path.resolve(rooms), path.resolve(projectPath)) ||
-    isWithin(realPathOr(rooms), realPathOr(projectPath))
-  );
-}
-
-function isWithin(root: string, target: string): boolean {
-  const relative = path.relative(root, target);
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
-}
-
-/** The real path, or the lexical one for a path that does not exist (yet). */
-function realPathOr(p: string): string {
-  try {
-    return realpathSync(p);
-  } catch {
-    return path.resolve(p);
-  }
-}
-
-/** Thrown when a registration names a folder inside a room's files. */
-export class InsideRoomFilesError extends Error {
-  /** The refusal reason, for callers that branch on it. */
-  readonly reason = 'inside-room-files' as const;
-
-  constructor(projectPath: string) {
-    super(
-      `Refusing to register ${projectPath}: it is inside a room's files, and a room's folder is ` +
-        `never an agent's home.`
-    );
-    this.name = 'InsideRoomFilesError';
-  }
 }
 
 /**
@@ -366,6 +321,7 @@ async function adoptExistingManifest(
   }
 
   const imported = await upsertAutoImported(manifest, projectPath, deps, scanRoot);
+  if (imported === 'shared-folder') throw new SharedAgentFolderError(projectPath);
   if (imported === 'awaiting-fold') {
     throw new Error(
       `Refusing to register ${projectPath} now: its agent's id is moved to a new one the next ` +
@@ -691,6 +647,15 @@ export async function upsertAutoImported(
       projectPath,
     });
     return 'inside-room-files';
+  }
+  // Nor in a folder every agent shares, wherever its manifest came from (DOR-4102).
+  if (await isSharedAgentFolder(projectPath, deps)) {
+    deps.logger.warn('[mesh] refused to register an agent in a folder every agent shares', {
+      event: 'mesh.identity.shared_folder',
+      agentId: manifest.id,
+      projectPath,
+    });
+    return 'shared-folder';
   }
   const existing = deps.registry.getByPath(projectPath);
   // Registry rows persist scanRoot as '' when unknown — treat that as absent.

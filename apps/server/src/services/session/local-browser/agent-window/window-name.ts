@@ -7,13 +7,18 @@
  * helper beside the frame, not proof: an agent chooses its own name.
  */
 
-/** The most of an agent's name a window title shows. */
+/**
+ * The most of an agent's name a window title shows.
+ *
+ * @internal Exported for testing.
+ */
 export const MAX_WINDOW_AGENT_NAME = 24;
 
 /**
  * The title for an agent's window.
  *
  * @param agentName - The agent's name, or null when the chat's agent isn't known.
+ * @internal Exported for testing.
  */
 export function agentWindowName(agentName: string | null | undefined): string {
   // An agent picks its own name, and control or direction characters could reorder the title.

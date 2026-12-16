@@ -30,6 +30,7 @@ export const conformancePersonDoorDeps: Pick<
   | 'providerKeyDeps'
   | 'terminalCloseDeps'
   | 'harnessStatusDeps'
+  | 'mcpConfigDeps'
   | 'claimFeedDeps'
   | 'profileDoorDeps'
   | 'readStateDoorDeps'
@@ -99,6 +100,14 @@ export const conformancePersonDoorDeps: Pick<
   terminalCloseDeps: { destroy: () => undefined },
   // `/api/harness/status`: no project folder is there.
   harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
+  // `/api/mcp-config`: no runtime here, and no folder is there.
+  mcpConfigDeps: {
+    hasRuntime: () => false,
+    read: async () => {
+      throw new Error('no folder');
+    },
+    pathRefusal: () => null,
+  },
   // `/api/relay/unclaimed-chats`: an empty feed, and no connection here can leave a chat.
   claimFeedDeps: {
     store: {
@@ -150,6 +159,7 @@ export const conformancePersonDoorDeps: Pick<
     keys: { read: async () => undefined, set: async () => {}, clear: async () => {} },
     serviceUrl: () => undefined,
     copyLimits: () => ({ versionBytes: 1, versionFiles: 1 }),
+    docThread: {} as NonNullable<CapabilityDeps['publishingDeps']>['docThread'],
     agentFolderOf: () => undefined,
     agentIdOf: () => undefined,
     turnReadOutsideWords: () => false,

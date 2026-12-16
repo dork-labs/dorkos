@@ -101,7 +101,7 @@ const AREA_NOTE = 'the person’s own devices, which an agent or a key is refuse
 const DEVICE_LIST = 'push-subscriptions';
 
 /** `push.get_vapid_public_key`: the key a browser subscribes with. A person's only. */
-export const getVapidPublicKeyCapability = defineCapability({
+const getVapidPublicKeyCapability = defineCapability({
   id: 'push.get_vapid_public_key',
   title: 'Read the key a browser subscribes with',
   description:
@@ -123,7 +123,7 @@ export const getVapidPublicKeyCapability = defineCapability({
 });
 
 /** `push.list_subscriptions`: the browsers DorkOS may push to. A person's only. */
-export const listPushSubscriptionsCapability = defineCapability({
+const listPushSubscriptionsCapability = defineCapability({
   id: 'push.list_subscriptions',
   title: 'List the browsers DorkOS may push to',
   description:
@@ -153,7 +153,7 @@ export const listPushSubscriptionsCapability = defineCapability({
 });
 
 /** `push.save_subscription`: reach this browser with pushes. */
-export const savePushSubscriptionCapability = defineCapability({
+const savePushSubscriptionCapability = defineCapability({
   id: 'push.save_subscription',
   title: 'Reach this browser with pushes',
   description:
@@ -187,7 +187,7 @@ export const savePushSubscriptionCapability = defineCapability({
 });
 
 /** `push.remove_subscription`: stop pushing to one device. */
-export const removePushSubscriptionCapability = defineCapability({
+const removePushSubscriptionCapability = defineCapability({
   id: 'push.remove_subscription',
   title: 'Stop pushing to a device',
   description:

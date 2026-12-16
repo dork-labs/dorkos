@@ -63,6 +63,8 @@ const APP_ROUTE_SET: ReadonlySet<string> = new Set(APP_ROUTE_PATHS);
 /**
  * The router path that serves `/r/<dork-uri>` links (DOR-5046), the second
  * family matched by shape. The route-list drift guard names it.
+ *
+ * @internal Exported for testing.
  */
 export const DORK_LINK_ROUTE_PATHS = ['/r/$'] as const;
 

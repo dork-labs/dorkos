@@ -730,6 +730,23 @@ export const UserConfigSchema = z.object({
     })
     .default(() => ({ enabled: false })),
   /**
+   * Published pages: the app's screen listing the pages on the person's
+   * DorkOS Publish account, with Open, Update and Take down (DOR-5302,
+   * spec `publish-and-share` §12.2).
+   *
+   * ON by default since 0.153.2 (graduated from Settings → Experiments): off,
+   * the `/published-pages` screen says how to turn it on, the sidebar has no
+   * entry for it, and setting or renewing a password refuses. Unsharing, take-down
+   * and the other `page.*` capabilities answer either way. Its switch is the Published pages row in
+   * the Control Center. `0.152.0` wrote `false` into every config, so the
+   * `0.153.2` key turns a stored `false` on once (`turnOnPublishedPages`).
+   */
+  publishedPages: z
+    .object({
+      enabled: z.boolean().default(true),
+    })
+    .default(() => ({ enabled: true })),
+  /**
    * Scheduled tasks, as agents may handle them (DOR-3703).
    *
    * `agentModeControl` ships ON, as a kill switch. On, both become permission

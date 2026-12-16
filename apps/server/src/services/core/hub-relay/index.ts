@@ -54,11 +54,7 @@ export {
 } from './computer-connection.js';
 export { browserDevice, browserDeviceSetCookie, mintBrowserDeviceId } from './browser-device.js';
 export { closeAllComputerConnections, computerConnection } from './hub-relay-registry.js';
-export {
-  homeComputers,
-  type ComputerHello,
-  type ComputerRecordPort,
-} from './computer-status/home-computers.js';
+export { homeComputers, type ComputerRecordPort } from './computer-status/home-computers.js';
 export {
   acceptLive,
   authorizeComputerDial,
@@ -68,9 +64,14 @@ export {
   liveServingOrigin,
   setHubRelaySigner,
   setRemoteComputersExperiment,
-  type HubLinkSigner,
   type HubRelayEndpointDeps,
 } from './relay-endpoint.js';
+/**
+ * The hub's link signer shape, for the hub-relay tests that sign a link.
+ *
+ * @internal Exported for testing.
+ */
+export type { HubLinkSigner } from './relay-endpoint.js';
 export type { LinkAnswer, LinkAnswerDeps } from './link-answer-types.js';
 export { PipeTakenError } from './link-answer-types.js';
 export {
@@ -93,13 +94,7 @@ export {
   type HubRelayWake,
 } from './computer-waker.js';
 export { HubViewerTracker, type ViewerCountTarget } from './viewer-tracker.js';
-export {
-  ForwardingRuntime,
-  RemoteRuntimeError,
-  forwardingRuntimes,
-  type ForwardingWiring,
-  type LockBook,
-} from './forwarding-runtime/index.js';
+export { forwardingRuntimes } from './forwarding-runtime/index.js';
 
 /**
  * The hub's open chat streams per computer. Each computer's live connection is

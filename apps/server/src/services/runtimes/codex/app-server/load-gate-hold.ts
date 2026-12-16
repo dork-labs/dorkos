@@ -123,7 +123,7 @@ const waitKey = (processKey: string, jsonRpcId: unknown): string =>
  *
  * @param sessionId - The DorkOS session.
  */
-export const codexShareKey = (sessionId: string): string => `codex:${sessionId}:main`;
+const codexShareKey = (sessionId: string): string => `codex:${sessionId}:main`;
 
 /** One ask waiting in line, and why its wait may have stopped. */
 interface WaitingAsk {

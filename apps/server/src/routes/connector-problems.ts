@@ -97,6 +97,7 @@ export const NARROWING_PROBLEM: Record<NarrowingRefusal, ConnectorProblem> = {
  * @param mapped - The refusal's row in one of the tables above.
  * @param error - The service's error, for the log line.
  * @returns The problem.
+ * @internal Exported for testing.
  */
 export function connectorProblemBody(mapped: ConnectorProblem, error: Error): Problem {
   logger.info('[connectors] a request was refused', { name: error.name, message: error.message });

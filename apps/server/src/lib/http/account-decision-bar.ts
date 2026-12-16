@@ -64,7 +64,7 @@ export type AccountDecisionRefusalReason =
   'foreign-origin' | 'machine' | 'no-session' | 'not-the-owner' | 'owner-unknown';
 
 /** A refusal: its problem code and which check refused. */
-export interface AccountDecisionRefusal {
+interface AccountDecisionRefusal {
   readonly code: 'origin_not_allowed' | 'person_only' | 'owner_only' | 'unauthenticated';
   readonly which: AccountDecisionRefusalReason;
 }

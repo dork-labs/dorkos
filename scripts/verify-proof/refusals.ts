@@ -16,7 +16,7 @@ import type { ProofLevel } from './cli.ts';
  */
 
 /** Why a run got no proof: a signal stopped it, or a turbo step did not finish. */
-export type RefusalKind = 'stopped' | 'unfinished';
+type RefusalKind = 'stopped' | 'unfinished';
 
 /** One refusal, as recorded. */
 export interface Refusal {

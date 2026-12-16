@@ -70,3 +70,19 @@ export function useUpdateTodo() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: todoKeys.all }),
   });
 }
+
+/**
+ * Run an agent's to-do again after its run ended with it still open (DOR-5703). The answer says
+ * whether a new run was asked for, or one was already waiting or running.
+ *
+ * @returns The TanStack mutation; its variable is the to-do id.
+ */
+export function useRunTodoAgain() {
+  const transport = useTransport();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => transport.runTodoAgain(id),
+    meta: { errorLabel: 'Couldn’t run the to-do again. Try again.', isShownInline: declinedSignIn },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: todoKeys.all }),
+  });
+}

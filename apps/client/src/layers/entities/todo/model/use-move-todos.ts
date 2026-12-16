@@ -1,15 +1,18 @@
 /**
  * Moving to-dos in a list's own order: the new order shows at once, the rank changes are saved top
  * first, and a failure part-way puts back the ones already saved, so a list is never left half
- * moved. Every list is read again once, at the end.
+ * moved. Every list is read again once, at the end. An agent's own list (its promises, which sort
+ * by rank on its profile) takes the new ranks at once too (DOR-5705).
  *
  * @module entities/todo/model/use-move-todos
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import type { ListTodoPromisesResponse } from '@dorkos/shared/todo-promise-schemas';
 import type { ListTodosQuery, ListTodosResponse } from '@dorkos/shared/todo-schemas';
 import { PERSON_SESSION_REQUIRED_CODE } from '@dorkos/shared/person-session';
 import { useTransport } from '@/layers/shared/model';
 import { todoKeys } from './todo-keys';
+import { todoPromiseKeys } from './todo-promise-keys';
 
 /** One to-do's rank, before and after a move. */
 export interface TodoRankChange {
@@ -23,8 +26,8 @@ export interface TodoRankChange {
 
 /** A move in one list. */
 export interface MoveTodosInput {
-  /** The list it happened in, whose cached order changes at once. */
-  query: ListTodosQuery;
+  /** The to-dos list it happened in, whose cached order changes at once; absent for an agent's own. */
+  query?: ListTodosQuery;
   /** Every id in that list, in the new order. */
   order: string[];
   /** The rank changes, top first. */
@@ -61,10 +64,27 @@ export function useMoveTodos() {
         (error as Error & { code?: unknown }).code === PERSON_SESSION_REQUIRED_CODE,
     },
     onMutate: async ({ query, order, changes }: MoveTodosInput) => {
+      const ranks = new Map(changes.map((change) => [change.id, change.rank]));
+      await queryClient.cancelQueries({ queryKey: todoPromiseKeys.all });
+      const promises = queryClient.getQueriesData<ListTodoPromisesResponse>({
+        queryKey: todoPromiseKeys.all,
+      });
+      queryClient.setQueriesData<ListTodoPromisesResponse>(
+        { queryKey: todoPromiseKeys.all },
+        (data) =>
+          data
+            ? {
+                ...data,
+                todoPromises: data.todoPromises.map((row) =>
+                  ranks.has(row.id) ? { ...row, rank: ranks.get(row.id)! } : row
+                ),
+              }
+            : data
+      );
+      if (!query) return { promises };
       const key = todoKeys.list(query);
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<ListTodosResponse>(key);
-      const ranks = new Map(changes.map((change) => [change.id, change.rank]));
       const position = new Map(order.map((id, index) => [id, index]));
       queryClient.setQueryData<ListTodosResponse>(key, (data) =>
         data
@@ -80,11 +100,18 @@ export function useMoveTodos() {
             }
           : data
       );
-      return { key, previous };
+      return { promises, key, previous };
     },
     onError: (_error, _input, context) => {
-      if (context) queryClient.setQueryData(context.key, context.previous);
+      if (!context) return;
+      for (const [key, data] of context.promises) queryClient.setQueryData(key as QueryKey, data);
+      if (context.key) queryClient.setQueryData(context.key, context.previous);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: todoKeys.all }),
+    // Returned, so the move counts as pending until both lists are read again.
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: todoKeys.all }),
+        queryClient.invalidateQueries({ queryKey: todoPromiseKeys.all }),
+      ]),
   });
 }

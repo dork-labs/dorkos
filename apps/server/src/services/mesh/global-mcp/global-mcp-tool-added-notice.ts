@@ -42,6 +42,7 @@ function namesOf(names: readonly string[]): string {
  * The line's title.
  *
  * @param p - The row's payload.
+ * @internal Exported for testing.
  */
 export function mcpToolAddedTitle(p: McpToolAddedPayloads['mcp-server.tool_added']): string {
   return `${p.server} added a tool. ${namesOf(p.agentNames)} can use it without asking.`;

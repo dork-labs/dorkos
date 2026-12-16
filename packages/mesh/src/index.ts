@@ -19,7 +19,7 @@ export type { ScanEvent, ScanProgress, UnifiedScanOptions } from './discovery/ty
 // What `MeshCore.onAgentAdopted` hands its callbacks — the server's agent-created
 // seam takes exactly this shape (DOR-1042).
 export type { AdoptedAgent } from './mesh-discovery.js';
-export { InsideRoomFilesError } from './mesh-discovery.js';
+export { InsideRoomFilesError, SharedAgentFolderError } from './folder-guards.js';
 export { writeBackFoldedId, patchJsonFile, type AgentIdSet } from './agent-id-write-back.js';
 export { patchRawJson, type RawJsonPatch } from './raw-json-patch.js';
 export { UNIFIED_EXCLUDE_PATTERNS } from './discovery/types.js';

@@ -24,7 +24,7 @@ export interface OwnerAccountWorld {
   breakRead(): void;
   /** Make the owner read work again. */
   mendRead(): void;
-  /** Mend the read and remove the world's folder. */
+  /** Mend the read, remove the owner account, and remove the world's folder. */
   close(): void;
 }
 
@@ -57,6 +57,9 @@ export function openOwnerAccountWorld(): OwnerAccountWorld {
     },
     close() {
       world.mendRead();
+      // No owner account outlives the world: a later test in the file would otherwise read
+      // this one as the install's owner (member checks G8b reads it for every room viewer).
+      db.delete(user).run();
       rmSync(dir, { recursive: true, force: true });
     },
   };

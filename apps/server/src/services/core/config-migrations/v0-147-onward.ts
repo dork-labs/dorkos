@@ -48,3 +48,30 @@ export function settlePublishingLimits(store: {
       : {};
   store.set('publishing', { ...stored, limits: clampPublishingLimits(stored.limits) });
 }
+
+/**
+ * Turn published pages on (DOR-5302), once, for an install that upgraded while
+ * the setting shipped off. `0.152.0` added `publishedPages.enabled: false` and
+ * conf wrote it to every config on its first start, so a new default alone
+ * reaches nobody who already upgraded. This changes only a stored `false`, the
+ * old default, to `true`; a `true` stays, and a section that is not an object
+ * is left for the schema to fill. Running it twice changes nothing.
+ *
+ * The trade-off, stated rather than hidden: a stored `false` that a person
+ * CHOSE (switched on, then off again, on `0.152.0` to `0.153.1`) looks the same
+ * on disk as the old default, so that install is turned on too. Turning it on
+ * publishes nothing and shares nothing by itself; it shows the Published pages
+ * screen and lets a person share. Anyone who switches it off again after this
+ * runs stays off, because conf never runs a key twice.
+ *
+ * @param store - The config store conf hands each migration.
+ */
+export function turnOnPublishedPages(store: {
+  get: (key: string) => unknown;
+  set: (key: string, value: unknown) => void;
+}): void {
+  const section = store.get('publishedPages');
+  if (section === null || typeof section !== 'object' || Array.isArray(section)) return;
+  if ((section as { enabled?: unknown }).enabled !== false) return;
+  store.set('publishedPages', { ...section, enabled: true });
+}

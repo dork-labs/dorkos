@@ -190,14 +190,28 @@ describe('the write ledger', () => {
   });
 
   it('keeps the newest lines past its cap', () => {
-    for (let i = 0; i < ledger.SECRET_WRITE_LEDGER_MAX + 5; i++) {
+    const line = (i: number) => ({
+      kind: 'mcp-secret',
+      provider: 'mcp',
+      writtenAt: new Date(Date.parse(SINCE) + i * 1000).toISOString(),
+    });
+    const full = Array.from({ length: ledger.SECRET_WRITE_LEDGER_MAX }, (_, i) => line(i));
+    fs.mkdirSync(path.join(home, 'hub'), { recursive: true });
+    fs.writeFileSync(path.join(home, 'hub', 'secret-writes.json'), JSON.stringify(full));
+
+    const max = ledger.SECRET_WRITE_LEDGER_MAX;
+    for (let i = max; i < max + 5; i++) {
       ledger.recordSecretWrite(
         { kind: 'mcp-secret', provider: 'mcp' },
         home,
-        at(new Date(Date.parse(SINCE) + i * 1000).toISOString())
+        at(line(i).writtenAt)
       );
     }
-    expect(ledger.readSecretWriteLedger(home)).toHaveLength(ledger.SECRET_WRITE_LEDGER_MAX);
+
+    const kept = ledger.readSecretWriteLedger(home);
+    expect(kept).toHaveLength(max);
+    expect(kept[0]!.writtenAt).toBe(line(5).writtenAt);
+    expect(kept.at(-1)!.writtenAt).toBe(line(max + 4).writtenAt);
   });
 
   it.each([

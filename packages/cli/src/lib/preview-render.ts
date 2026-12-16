@@ -10,6 +10,7 @@
  */
 import {
   describeHookEvent,
+  describeNpmLibraryInline,
   describeProgramLine,
   describeScheduleArrival,
   describeSchedulePermissionMode,
@@ -72,6 +73,11 @@ export interface PreviewNpmDependency {
   range: string;
   /** True for an `optionalDependencies` entry — installed, but allowed to fail. */
   optional?: boolean;
+  /**
+   * The exact version the package's npm lockfile pins, `null` when nothing
+   * pins it, absent when DorkOS could not tell or the server is older (DOR-2394).
+   */
+  locked?: string | null;
 }
 
 /** An MCP server the package starts. */
@@ -188,8 +194,9 @@ export function renderPreview(
   // DECLARED libraries; one of them routinely pulls in dozens more.
   if (preview.npmDependencies.length > 0) {
     lines.push('npm libraries this install will download, and everything they depend on:');
+    // Each says whether the package's lockfile pins it (DOR-2394).
     for (const dep of preview.npmDependencies) {
-      lines.push(`  ${dep.name}@${dep.range}${dep.optional ? ' (optional)' : ''}`);
+      lines.push(`  ${describeNpmLibraryInline(dep)}`);
     }
     lines.push('');
   }

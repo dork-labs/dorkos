@@ -81,6 +81,7 @@ export interface PageListArgs {
  * @param input - The argument as typed.
  * @returns The bare id.
  * @throws {Error} When it is neither.
+ * @internal Exported for testing.
  */
 export function pageIdOf(input: string): string {
   if (!input.startsWith(DORK_SCHEME)) {
@@ -97,6 +98,7 @@ export function pageIdOf(input: string): string {
  *
  * @param path - The path, relative to the agent's folder.
  * @param agentId - The agent whose folder holds it, when a person names one.
+ * @internal Exported for testing.
  */
 export function sourceOf(path: string, agentId?: string): PageSource {
   const where = { path, ...(agentId ? { agentId } : {}) };

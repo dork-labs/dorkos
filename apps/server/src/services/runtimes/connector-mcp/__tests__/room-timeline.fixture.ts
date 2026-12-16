@@ -9,6 +9,10 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { expect, onTestFinished, vi } from 'vitest';
 import { agentScopedPrincipals } from '../../../../startup/agent-tool-reach/agent-scoped-principals.js';
 import { agentToolsServer } from '../../../../startup/agent-tool-reach/agent-tools-port.js';
+import {
+  createBackgroundCalls,
+  setBackgroundCalls,
+} from '../../../../startup/agent-tool-reach/background-call-reads.js';
 import { loopbackHiddenToolNames } from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
 import type { ConnectorRuntimePrincipalService } from '../../../connectors/principal/runtime-principal-service.js';
 import { isConnectorRuntimeCapabilityId } from '../../../connectors/runtime-capability-scope.js';
@@ -98,7 +102,12 @@ function openRooms(fixture: RoomFixture) {
   });
   const line = directRoomTurnLine(db, launch);
   line.connect(rooms);
+  // Boot wires the run rule's chat-end reads (core-stores.ts); without them a seated run is refused.
+  setBackgroundCalls(
+    createBackgroundCalls({ db, homeOf: (agentId) => fixture.mesh.getProjectPath(agentId) })
+  );
   onTestFinished(() => {
+    setBackgroundCalls(undefined);
     line.dispose();
     setRunAgentResolver(undefined);
     setSessionEventStore(undefined);

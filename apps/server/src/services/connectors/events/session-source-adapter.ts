@@ -1,5 +1,6 @@
 /** Fixed event source for the shared durable private-session acceptance path. */
 import { createHash, randomUUID } from 'node:crypto';
+import { connectorEventBody } from '@dork-labs/connector-providers';
 import {
   and,
   eq,
@@ -179,8 +180,8 @@ export class ConnectorEventSessionSourceAdapter implements PrivateSessionMessage
       sourceId: row.id,
       sourceGeneration: receipt.sourceGeneration,
       // Every event lands in the same chat, so each one says which notification
-      // it came from rather than a generic label.
-      content: `${scope.definition.displayName}: ${content.title}\n\n${content.text}`,
+      // it came from rather than a generic label. Version 2 adds a `Fields:` block.
+      content: `${scope.definition.displayName}: ${content.title}\n\n${connectorEventBody(content)}`,
     };
     this.prepared.set(prepared, {
       receiptId: receipt.id,

@@ -39,6 +39,8 @@ import { wireMemberDirectory } from './startup/member-directory.js';
 import { wireComputerOwner } from './startup/steps/computer-owner.js';
 import { wireAgentFacts } from './startup/agent-facts.js';
 import { initConfigManager } from './services/core/config-manager.js';
+import { personSessionRequired } from './services/core/auth/gate-policy.js';
+import { getOrCreateInstanceId } from './lib/instance-id.js';
 import { initAgentIdentityService } from './services/core/agent-identity/index.js';
 import { wireProcessTokenPort } from './startup/steps/work-graph.js';
 import { composeDorkOsCapabilityRegistry } from './services/core/self-description/dorkos-registry.js';
@@ -66,7 +68,7 @@ import { setRoomTurnDoor } from './services/rooms/turn-door/door.js';
 import { resolveTurnRuntimeType } from './services/runtimes/shared/resolve-agent-runtime-type.js';
 import { continuedRoomRunIsCurrent } from './services/runs/effects/move-waiting-run.js';
 import { LocalRoomAttachmentStore } from './services/rooms/attachments/local-room-attachment-store.js';
-import { wireScheduledChatMoves, wireSessionListSpaceView } from './startup/space-views.js';
+import { wireChatRekey, wireSessionListSpaceView } from './startup/space-views.js';
 import { ulid } from 'ulidx';
 import {
   getRunRecord,
@@ -77,11 +79,8 @@ import {
   turnPort,
   uninstallRunRecord,
 } from './services/runs/index.js';
-import {
-  getComputerTurnPort,
-  requireRecordSink,
-  setComputerTurnPort,
-} from './services/session/turn-port/index.js';
+import { getComputerTurnPort, setComputerTurnPort } from './services/session/turn-port/index.js';
+import { wireRecordPorts } from './startup/records/record-ports.js';
 import { setComputerReads } from './services/core/computer-reads/computer-reads.js';
 import { createComputerTurnPort } from './services/session/turn-port/computer-turn-port.js';
 import { isAgentLaunchCapFull } from './services/session/launch/launch-cap.js';
@@ -152,9 +151,9 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   // for them is durable, so the hold behind it is (DOR-1324).
   setStagedContextStore(new StagedContextStore(db));
   runtimeRegistry.setDb(db);
-  // A scheduled chat's task run and beat rows move with its rekey, and the session-list
+  // A rekey's space rows move by its chat_rekeyed record, and the session-list
   // stream reads who may hear about a session from the space side, as in `start()`.
-  wireScheduledChatMoves();
+  wireChatRekey(db);
   wireSessionListSpaceView();
   setContinuationHoldDb(db);
   // Whether each chat's latest turn read outside words, so a restart cannot clear it (DOR-4148).
@@ -254,8 +253,9 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
     withdraw: (runId, why) => turnPort()?.withdraw(runId, why) ?? false,
     waitsOnPerson: (runId) => turnPort()?.waitsOnPerson(runId) ?? false,
   });
-  // Turn code that reports records needs a sink that takes them, before any turn starts (R4).
-  requireRecordSink();
+  // The record writers' ports, then a sink for each kind a producer reports, before any turn
+  // starts (R4), as `core-stores.ts` does in `start()`.
+  wireRecordPorts(db, () => mesh);
   // The registry answers the computer's launch reads (T17c), as in `start()`; without it every
   // read falls back to its most cautious answer and quietly changes room and file evals.
   setComputerTurnPort(
@@ -295,6 +295,16 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
     logger,
     roomDeps: { rooms: rooms.service },
   });
+  // The account-decision bar's policy, as boot hands it to the doors (`core-routes.ts`):
+  // the document metrics (`debug.doc_channel_metrics`) declare that bar, and the mount
+  // refuses to compose a barred capability without it (DOR-4978).
+  const installationId = await getOrCreateInstanceId(dorkHome);
+  const capabilityPorts = {
+    accountDecision: {
+      resolveOwner: () => ({ kind: 'local_install', installationId }) as const,
+      loginEnabled: personSessionRequired,
+    },
+  };
 
   // **The test-control routes, mounted by handing them their deps.**
   // `env.ts` validates the environment ONCE at module load, so a gate on
@@ -320,6 +330,7 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
           turns: { handOver: (input) => handOverTurn(input), port: turnPort },
         },
         capabilities,
+        capabilityPorts,
         onboarding: { meshCore: () => mesh },
         testControl: { meshCore: () => mesh },
       })

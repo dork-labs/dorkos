@@ -21,7 +21,7 @@ export const MIGRATIONS_FILE = 'apps/server/src/services/core/config-migrations/
  * above every 0.x version, and so runs for nobody while DorkOS is 0.x
  * (`config-manager.test.ts` pins it first). It is not a pending migration.
  */
-export const LEGACY_SENTINEL_KEY = '1.0.0';
+const LEGACY_SENTINEL_KEY = '1.0.0';
 
 const START = /^export const CONFIG_MIGRATIONS\b[^=]*=\s*\{\s*$/;
 const END = /^\}/;
@@ -56,7 +56,7 @@ export function readMigrationTable(text: string): string[] {
 }
 
 /** Parse `X.Y.Z`, or undefined when it is not one. */
-export function parseSemver(value: string): [number, number, number] | undefined {
+function parseSemver(value: string): [number, number, number] | undefined {
   const match = SEMVER.exec(value);
   return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : undefined;
 }

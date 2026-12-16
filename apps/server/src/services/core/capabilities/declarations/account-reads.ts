@@ -1,0 +1,31 @@
+/**
+ * How the DorkOS account's capabilities and the owner's first-run welcome class what they return,
+ * for `DORKOS_TOOL_READS` (`../dorkos-tool-reads.ts`, which spreads this table in). Split out of
+ * that file so it stays under the line limit.
+ *
+ * @module services/core/capabilities/declarations/account-reads
+ */
+import type { DorkosToolRead } from '../dorkos-tool-reads.js';
+
+/** The account's reads and held writes, and DorkBot's welcome (DOR-4978), each with what it returns. */
+export const ACCOUNT_READS: Readonly<Record<string, DorkosToolRead>> = {
+  // The DorkOS account's reads (DOR-4978): what DorkOS's own service keeps for this account.
+  'cloud.link_summary': 'local',
+  'cloud.plan': 'local',
+  'cloud.usage': 'local',
+  'cloud.nudge': 'local',
+  'cloud.offers': 'local',
+  'cloud.check_community_name': 'local',
+  // Its held writes (DOR-4978): the account's own answers, or the service's refusal.
+  'cloud.start_link_flow': 'local',
+  'cloud.assign_seat': 'local',
+  'cloud.open_billing_page': 'local',
+  'cloud.request_account_export': 'local',
+  'cloud.request_account_deletion': 'local',
+  'cloud.start_community': 'local',
+  'cloud.take_community_claim_link': 'local',
+  'cloud.keep_community': 'local',
+  'cloud.restore_community': 'local',
+  // DorkBot's first-run welcome (DOR-4978): the #team entry this server posted.
+  'onboarding.post_welcome': 'local',
+};

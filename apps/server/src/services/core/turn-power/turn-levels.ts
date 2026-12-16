@@ -25,6 +25,7 @@
  *
  * @module services/core/turn-power/turn-levels
  */
+import { tellRunningTurnOutsider } from './running-turn-marks.js';
 import type {
   AgentRuntime,
   MessageOpts,
@@ -77,7 +78,11 @@ import {
   type DeclaredModes,
 } from '@dorkos/shared/permission-semantics';
 
-/** How many conversations and posts each map remembers. */
+/**
+ * How many conversations and posts each map remembers.
+ *
+ * @internal Exported for testing.
+ */
 export const TURN_LEVEL_MEMORY = 10_000;
 
 /** Claude Code's Auto id, read as Default unless a launch confirmed it. */
@@ -406,6 +411,7 @@ export function markRunningTurnOutsider(
   // Not the bridged-sender latch: that says a stranger spoke on a Telegram or Slack bridge, and
   // one inbox read in the owner's own linked chat must not make it a stranger's for good.
   noteTurnHold(sessionId, true);
+  tellRunningTurnOutsider([...new Set([sessionId, primaryOf(sessionId)])], primaryOf);
 }
 
 /**
@@ -583,6 +589,7 @@ function noteCarriedOutsider(from: string, to: string, level: TurnPermissionLeve
  * The level a room post was written at, or `undefined` when nothing was kept.
  *
  * @param entryId - The post's id.
+ * @internal Exported for testing.
  */
 export function entryLevelOf(entryId: string): TurnPermissionLevel | undefined {
   return entryLevels.get(entryId);

@@ -113,16 +113,32 @@ function requestOutcome(
   };
 }
 
-/** The machine tag on a person's read past an area Blocked for agents (DOR-4978). */
+/**
+ * The machine tag on a person's read past an area Blocked for agents (DOR-4978).
+ *
+ * @internal Exported for testing.
+ */
 export const PERSON_READ_ACTION = 'capability.rest_proof_read';
 
-/** What the audit row says about why that read ran, for a person reading the log. */
+/**
+ * What the audit row says about why that read ran, for a person reading the log.
+ *
+ * @internal Exported for testing.
+ */
 export const PERSON_READ_REASON = 'Your own read in the app, past an area blocked for agents';
 
-/** How long one person's repeated read of one thing, from one sign-in or device, is one row. */
+/**
+ * How long one person's repeated read of one thing, from one sign-in or device, is one row.
+ *
+ * @internal Exported for testing.
+ */
 export const PERSON_READ_WINDOW_MS = 10 * 60 * 1000;
 
-/** How many open windows the recorder remembers; past this, the oldest is forgotten. */
+/**
+ * How many open windows the recorder remembers; past this, the oldest is forgotten.
+ *
+ * @internal Exported for testing.
+ */
 export const PERSON_READ_MAX_WINDOWS = 1000;
 
 /**
@@ -134,6 +150,7 @@ export const PERSON_READ_MAX_WINDOWS = 1000;
  * forgetting one only writes one more row.
  *
  * @returns The recorder; it keeps the open windows in memory.
+ * @internal Exported for testing.
  */
 export function personReadRecorder(): (
   capability: CapabilityDefinition,

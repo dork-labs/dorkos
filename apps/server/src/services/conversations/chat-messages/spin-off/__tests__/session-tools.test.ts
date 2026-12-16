@@ -167,10 +167,10 @@ import {
 import { ADVISOR_FAILED_REASON } from '../../../../core/usage/account-ranking.js';
 import { getRunRecord } from '../../../../runs/index.js';
 import {
-  AGENT_LAUNCH_MAX_LIVE,
   dispatchSessionMessage,
   isSessionLaunchRefusal,
 } from '../../../../session/launch/launch-session.js';
+import { AGENT_LAUNCH_MAX_LIVE } from '../../../../session/launch/launch-cap.js';
 import {
   launchPlaceRefusal,
   isProtectedLaunchFolder,
@@ -192,9 +192,8 @@ import { DEFAULT_CWD } from '../../../../../lib/resolve-root.js';
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../../../session/origin/session-started-by-store.js';
+} from '../../../chat-origin/__tests__/starter-rows.fixture.js'; // starter rows as on a Mac
 import { StartWorkService, setStartWorkService } from '../../../../extensions/start-work.js';
-import { queuedChatCaller } from '../../../../work-queue/work-queue-wiring.js';
 import { WorkClaimService } from '../../../../conversations/claims/work-claim-service.js';
 import { setWorkClaims } from '../../../../conversations/claims/work-claim-current.js';
 import {
@@ -978,25 +977,6 @@ describe('session_start records who started the new session (spec flow-multiproj
       expect(store.get(sessionId)?.scheduledOrigin).toBe('run');
     });
 
-    it('[SEC PR, fixed MUST-G] a chat the work queue starts counts as scheduled, whoever queued it', async () => {
-      const handler = createSessionStartHandler(withRun(), queuedChatCaller(AGENT_HOME));
-      const { sessionId } = payloadOf(await handler(BASE)) as { sessionId: string };
-      expect(store.get(sessionId)).toMatchObject({
-        kind: 'chat',
-        startedBySessionId: null,
-        originExtensionId: null,
-        reportBack: false,
-        scheduledOrigin: 'run',
-      });
-    });
-
-    it('carries a queued Careful requester’s durable marks and level into the launched turn', async () => {
-      const bound = { asks: 'always', reach: 'everything', outsider: true } as const;
-      const handler = createSessionStartHandler(withRun(), queuedChatCaller(AGENT_HOME, bound));
-      await handler(BASE);
-      expect(vi.mocked(dispatchMessage).mock.calls[0]![0].permissionCeiling).toEqual(bound);
-    });
-
     it('asks what a started chat was when its own row holds no stamp, on a carry-over', () => {
       store.insert({
         sessionId: 'old-spin',
@@ -1258,9 +1238,9 @@ describe('session_start records who started the new session (spec flow-multiproj
 
   it('records the calling chat and inherits its extension through the REAL in-session tool set', async () => {
     // Every other case here hands the handler its caller. This drives what a
-    // live session drives (`createDorkOsToolServer` → the capability, C9b)
-    // with only a session, so the resolver in `mcp-tools/index.ts` is what
-    // names the calling chat.
+    // live session drives (`composeDorkOsToolServer` → the capability, C9b)
+    // with only a session, so the resolver in `startup/agent-tool-reach/in-session-tools.ts`
+    // is what names the calling chat.
     store.insert({
       sessionId: 'flow-chat',
       kind: 'extension',

@@ -36,7 +36,7 @@ case "$url" in
   */pulls/*) f=pr ;;
   */activity\?*) f=activity ;;
   */commits/*) f=commit ;;
-  *head_sha=*) f=head-runs ;;
+  *head_sha=*) s=${url#*head_sha=}; s=${s%%&*}; f=head-runs; [ -f "$fx/head-runs-$s.json" ] && f=head-runs-$s ;;
   *) echo "unexpected $url" >&2; exit 1 ;;
 esac
 if [ -n "$jqexpr" ]; then jq -r "$jqexpr" "$fx/$f.json"; else cat "$fx/$f.json"; fi
@@ -155,6 +155,68 @@ for age in 10 20 74; do
   check "a head pushed ${age} min before a tick is judged by exactly one of two hourly ticks" \
     1 "$(( (first == 1) + (rc == 1) ))"
 done
+
+# Heals (Dec 12, after #5619): the head the last tick judged (pushed in the window
+# before this tick's) had a gate that never ran, and the PR's head now is a
+# different sha whose gates started. Runs are per sha: head-runs-<sha>.json.
+OLD=$(printf 'c%.0s' {1..40})
+superseded() { # minutes since the old head's push; the old head's gate runs
+  echo "[{\"after\": \"$SHA\", \"timestamp\": \"$(at 30)\"}, {\"after\": \"$OLD\", \"timestamp\": \"$(at "$1")\"}]" >"$tmp/fx/activity.json"
+  jq -n --argjson names "$2" '{workflow_runs: [$names[] | {name: ., conclusion: "success"}]}' >"$tmp/fx/head-runs-$OLD.json"
+}
+HEALED='healed: #12 at ccccccc superseded by aaaaaaa, gates running'
+
+reset
+superseded 100 '[]'
+run
+check 'a heal alone: one healed line, exit 3' "3|$HEALED" "$rc|$out"
+
+reset
+superseded 100 '["security-gate","pr-gates"]'
+run
+check 'a head missing only some gates heals too' "3|$HEALED" "$rc|$out"
+
+reset
+superseded 100 '[]'
+echo "{\"workflow_runs\": [{\"name\":\"wf\",\"event\":\"push\",\"html_url\":\"$U/1\"}]}" >"$tmp/fx/failed.json"
+run
+check 'a heal and a problem: both printed, exit 1' \
+  "1|startup_failure: wf on push did not start ($U/1)
+$HEALED" "$rc|$out"
+
+reset
+superseded 100 '[]'
+ran '[]'
+run
+check 'a superseded head whose new head has no runs is a never-ran problem, not a heal' \
+  '1|never ran: #12 at aaaaaaa has no run of security-gate, security-review-request, pr-gates, not-held, release-window' "$rc|$out"
+
+# The new head pushed before both windows, so only the heal is in question.
+reset
+superseded 100 '[]'
+ran '["not-held"]' startup_failure
+echo "[{\"after\": \"$SHA\", \"timestamp\": \"$(at 200)\"}, {\"after\": \"$OLD\", \"timestamp\": \"$(at 100)\"}]" >"$tmp/fx/activity.json"
+run
+check 'a new head whose only runs failed to start is no heal' '0|' "$rc|$out"
+
+reset
+superseded 100 "$GATES"
+run
+check 'an old head whose gates all ran was never alerted: no heal' '0|' "$rc|$out"
+
+for age in 74 136; do
+  reset
+  superseded "$age" '[]'
+  run
+  check "an old head pushed ${age} min ago is outside the last tick's window: no heal" '0|' "$rc|$out"
+done
+
+reset
+superseded 100 '[]'
+ran "$GATES" startup_failure
+run
+check 'the old head counts as alerted even with startup_failure runs; the new head only startup_failure: never ran, no heal' \
+  '1|never ran: #12 at aaaaaaa has no run of security-gate, security-review-request, pr-gates, not-held, release-window' "$rc|$out"
 
 for endpoint in '*status=startup_failure*' '*status=queued*' '*/pulls\?*' '*/pulls/12' '*/activity\?*' '*head_sha=*'; do
   reset

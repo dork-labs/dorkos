@@ -170,7 +170,7 @@ describe('the stamp is not part of the note', () => {
   // direct chat.
   it.each([
     ["while reading words DorkOS can't vouch for, ", ''],
-    ['Acme (noted in a direct chat', 'Acme (noted in #general'],
+    ['Acme (noted in a direct chat', 'Acme, said in #general'],
   ])('refuses a replace that reaches into it: %s', (oldText, text) => {
     try {
       applyMemoryOp(stamped, { action: 'replace', oldText, text });

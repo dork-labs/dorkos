@@ -74,7 +74,7 @@ export const DIALOG_CONTRIBUTIONS: DialogContribution[] = [
   },
   {
     // "Make a to-do" from any message (DOR-3088). It keeps its own open flag, so the host mounts
-    // it only while open, and only a message's action opens it, which waits on the to-dos flag.
+    // it only while open, and only a message's action or New to-do opens it.
     id: 'make-todo',
     component: MakeTodoDialog,
     openState: makeTodoDialogState,

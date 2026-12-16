@@ -177,7 +177,7 @@ export const AggregatedPackageSchema = z.object({
 });
 
 /** A package's manifest, the fields the API shows. Mirrors `MarketplacePackageManifest`. */
-export const MarketplacePackageManifestSchema = z.object({
+const MarketplacePackageManifestSchema = z.object({
   schemaVersion: z.number(),
   name: z.string(),
   version: z.string(),
@@ -186,7 +186,7 @@ export const MarketplacePackageManifestSchema = z.object({
 });
 
 /** What an install did. Mirrors `InstallResult`. */
-export const InstallResultSchema = z.object({
+const InstallResultSchema = z.object({
   ok: z.boolean(),
   packageName: z.string(),
   version: z.string(),
@@ -198,7 +198,7 @@ export const InstallResultSchema = z.object({
 });
 
 /** One package's advisory update check. Mirrors `UpdateCheckResult`. */
-export const UpdateCheckResultSchema = z.object({
+const UpdateCheckResultSchema = z.object({
   packageName: z.string(),
   installedVersion: z.string(),
   latestVersion: z.string(),
@@ -219,6 +219,13 @@ const NpmLibrarySchema = z.object({
   name: z.string(),
   range: z.string(),
   optional: z.boolean().optional(),
+  locked: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
+    ),
 });
 
 /**
@@ -263,6 +270,12 @@ const InstallationUpdateCheckSchema = UpdateCheckResultSchema.extend({
     .optional()
     .describe(
       "The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new."
+    ),
+  npmResolutionChanged: z
+    .boolean()
+    .optional()
+    .describe(
+      'On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the install did not check clean. Shown, not sent back: the content hash binds them.'
     ),
 });
 

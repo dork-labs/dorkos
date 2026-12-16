@@ -9,11 +9,7 @@
 import type { Db } from '@dorkos/db';
 import { logger } from '../../../lib/logger.js';
 import { onDurableSessionRekey } from '../turn-identity/durable-rekey.js';
-import {
-  getTurnContextStore,
-  setTurnContextStore,
-  sweepExpiredTurnContext,
-} from './record-turn-context.js';
+import { getTurnContextStore, setTurnContextStore } from './record-turn-context.js';
 import { secretValuesFromEnv } from './turn-context-redaction.js';
 import { TurnContextStore } from './turn-context-store.js';
 
@@ -36,8 +32,10 @@ export {
 } from './turn-context-store.js';
 
 /**
- * Install the record over the database, and sweep out text past its 30 days.
- * Called once at startup, before any runtime takes a turn.
+ * Install the record over the database. Called once at startup, before any
+ * runtime takes a turn. Text past its 30 days is swept after the port opens
+ * (`after-listen.ts`), never here: on a big install with a cold page cache the
+ * sweep held the boot for 50 s (DOR-5687).
  *
  * Every record is swept for the keys in the environment and for the secrets
  * the space side hands in (the local `/mcp` token, which the space side mints
@@ -55,7 +53,6 @@ export function installTurnContextStore(
   const knownSecrets = () => [...secretValuesFromEnv(), ...handedSecrets()];
   const store = new TurnContextStore(db, { knownSecrets });
   setTurnContextStore(store);
-  sweepExpiredTurnContext();
   return store;
 }
 

@@ -17,9 +17,9 @@ fail=0
 # gh stub:
 #   FAKE_FILES      the PR's files, one per line (served as "modified" @tsv)
 #   pulls/<n>       a person's PR from release/v1.3.0 at head $P, its
-#                   changed_files the count of FAKE_FILES (a hand release, which
-#                   rule 2 takes only when RELEASE_HAND_PR names it at $P; the
-#                   back-merge proof is scripts/test-release-window-backmerge.sh);
+#                   changed_files the count of FAKE_FILES (a person's release PR,
+#                   which rule 2 refuses; the back-merge proof is
+#                   scripts/test-release-window-backmerge.sh);
 #                   with --jq .state, FAKE_PR_STATE (default open)
 #   FAKE_VERSION    VERSION at any ref; FAKE_VERSION_<ref> overrides per ref
 #                   (refs here are `main` or the fake SHAs below), as VERSION's
@@ -126,53 +126,28 @@ check 'an npm outage holds no ordinary PR' 0 "$rc"
 
 release
 FAKE_FILES=$'VERSION\nCHANGELOG.md' FAKE_NPM=1.2.3 run pr 12
-check 'a hand release RELEASE_HAND_PR does not name fails (rule 2)' 1 "$rc"
-check 'it says RELEASE_HAND_PR must name it at its head' yes "$(has "$out" "needs RELEASE_HAND_PR to be '12@<its head sha>'")"
+check 'a person'"'"'s release PR fails (rule 2: only the back-merge)' 1 "$rc"
+check 'it says only the merge-tail app may change VERSION' yes "$(has "$out" "only the merge-tail app's back-merge may")"
+check 'it points at the daily release' yes "$(has "$out" 'Cut a release with the daily release instead')"
 check 'it reads VERSION'"'"'s tree entry at the merge base and the head' yesyes \
   "$(has "$(cat "$GH_LOG")" "git/trees/$M")$(has "$(cat "$GH_LOG")" "git/trees/$P")"
 MERGE_FREEZE='12 release 1.3.0' FAKE_FILES=$'VERSION\nCHANGELOG.md' FAKE_NPM=1.2.3 run pr 12
-check 'a hand release MERGE_FREEZE names fails (the freeze passes no release)' 1 "$rc"
-check 'and says RELEASE_HAND_PR must name it' yes "$(has "$out" 'needs RELEASE_HAND_PR')"
+check 'a release PR MERGE_FREEZE names fails (the freeze passes no release)' 1 "$rc"
+check 'with the same reason' yes "$(has "$out" "only the merge-tail app's back-merge may")"
+# The transitional hand release is gone (DOR-5612): RELEASE_HAND_PR is not read.
 RELEASE_HAND_PR="12@$P" FAKE_FILES=$'VERSION\nCHANGELOG.md' FAKE_NPM=1.2.3 run pr 12
-check 'a hand release RELEASE_HAND_PR names at its head passes on the PR' 0 "$rc"
-check 'it prints a notice naming the PR and head' yes \
-  "$(has "$out" '::notice title=release-window::#12 passed rule 2 as a hand release RELEASE_HAND_PR names at 333333333333.')"
-check 'it asks npm nothing' no "$(has "$(cat "$GH_LOG")" 'registry.npmjs.org')"
-RELEASE_HAND_PR="  12@$P  " FAKE_FILES=$'VERSION\nCHANGELOG.md' run pr 12
-check 'surrounding spaces are trimmed' 0 "$rc"
-RELEASE_HAND_PR="12@$H" FAKE_FILES=$'VERSION\nCHANGELOG.md' run pr 12
-check 'RELEASE_HAND_PR naming another head fails' 1 "$rc"
-check 'it says RELEASE_HAND_PR must name this head' yes "$(has "$out" "needs RELEASE_HAND_PR to be '12@<its head sha>'")"
-RELEASE_HAND_PR="13@$P" FAKE_FILES=$'VERSION\nCHANGELOG.md' run pr 12
-check 'RELEASE_HAND_PR naming another PR fails' 1 "$rc"
-check 'it says RELEASE_HAND_PR must name this PR' yes "$(has "$out" "needs RELEASE_HAND_PR to be '12@<its head sha>'")"
-check 'and warns about nothing while #13 is open' no "$(has "$out" '::warning')"
-FAKE_PR_STATE=closed RELEASE_HAND_PR="13@$P" run pr 12
-check 'a release it does not name still fails' 1 "$rc"
-check 'and warns that #13 is closed, to clear it' yes "$(has "$out" 'RELEASE_HAND_PR names #13, which is closed')"
-for bad in 12 "#12@$P" "12@${P:0:12}" "12 @$P" "12@$P x" "012@$P" "12@$(tr 3 A <<<"$P")"; do
-  RELEASE_HAND_PR=$bad FAKE_FILES=$'VERSION\nCHANGELOG.md' run pr 12
-  check "a malformed RELEASE_HAND_PR ('$bad') counts as unset" 1 "$rc"
-  check "and warns that it is malformed ('$bad')" yes "$(has "$out" 'is not '"'"'<pr>@<head sha>'"'"'')"
-done
-RELEASE_HAND_PR="12@$P" FAKE_FILES=$'VERSION\nsrc/a.ts' run pr 12
-check 'a hand release that changes a non-release file fails' 1 "$rc"
-check 'it names the file' yes "$(has "$out" 'changes src/a.ts (modified), which is not a release file')"
-check 'and leaves no notice' no "$(has "$out" '::notice')"
-PR_HEAD_REPO=someone/fork RELEASE_HAND_PR="12@$P" FAKE_FILES=$'VERSION\nCHANGELOG.md' run pr 12
-check 'a hand release from a fork fails' 1 "$rc"
-check 'it says the head must be in this repository' yes "$(has "$out" "a hand release's head is in made-up/repo")"
-RELEASE_HAND_PR="12@$P"$'\n'"13@$P" FAKE_FILES=$'VERSION\nCHANGELOG.md' run pr 12
-check 'a value of several lines counts as unset' 1 "$rc"
-check 'and warns that it is malformed' yes "$(has "$out" 'is not '"'"'<pr>@<head sha>'"'"'')"
-MERGE_FREEZE='- incident' RELEASE_HAND_PR="12@$P" FAKE_FILES=$'VERSION\nCHANGELOG.md' run pr 12
-check 'a freeze stops a named hand release too' 1 "$rc"
+check 'a release PR RELEASE_HAND_PR names at its head fails' 1 "$rc"
+check 'with the same reason' yes "$(has "$out" "only the merge-tail app's back-merge may")"
+check 'and no notice' no "$(has "$out" '::notice')"
+check 'and it asks npm nothing' no "$(has "$(cat "$GH_LOG")" 'registry.npmjs.org')"
+RELEASE_HAND_PR='12@not-a-sha' FAKE_FILES=$'VERSION\nCHANGELOG.md' run pr 12
+check 'a malformed RELEASE_HAND_PR draws no warning (it is not read)' no "$(has "$out" '::warning')"
+MERGE_FREEZE='- incident' FAKE_FILES=$'VERSION\nCHANGELOG.md' run pr 12
+check 'a freeze stops a release PR first' 1 "$rc"
+check 'with the freeze reason' yes "$(has "$out" 'merges are frozen')"
 FAKE_FAIL=files run pr 12
 check 'an unreadable file list is exit 2' 2 "$rc"
 unrelease
-FAKE_PR_STATE=closed RELEASE_HAND_PR="12@$P" run pr 14
-check 'an ordinary PR passes while RELEASE_HAND_PR is stale' 0 "$rc"
-check 'and warns that #12 is closed' yes "$(has "$out" 'RELEASE_HAND_PR names #12, which is closed')"
 FAKE_FILES=VERSION run pr 12
 check 'a list naming VERSION is no release while VERSION is the same' 0 "$rc"
 check 'and it reads no file list' no "$(has "$(cat "$GH_LOG")" '/files')"
@@ -221,22 +196,16 @@ check 'a release with an entry ahead of it fails' 1 "$rc"
 check 'it says a release goes into the queue alone' yes "$(has "$out" "a release must go into the queue alone")"
 
 MERGE_FREEZE='12 release' FAKE_FILES=VERSION FAKE_COMMITS=1 run group 12 "$B" "$H"
-check 'a hand release alone in its group fails under a freeze alone' 1 "$rc"
-check 'it says RELEASE_HAND_PR must name it' yes "$(has "$out" 'needs RELEASE_HAND_PR')"
+check 'a person'"'"'s release alone in its group fails under a freeze' 1 "$rc"
+check 'it says only the merge-tail app may change VERSION' yes "$(has "$out" "only the merge-tail app's back-merge may")"
 RELEASE_HAND_PR="12@$P" FAKE_FILES=VERSION FAKE_COMMITS=1 run group 12 "$B" "$H"
-check 'a hand release RELEASE_HAND_PR names, alone in its group, passes' 0 "$rc"
-check 'with a notice' yes "$(has "$out" '::notice title=release-window::#12 passed rule 2')"
-RELEASE_HAND_PR="12@$P" FAKE_FILES=VERSION FAKE_COMMITS=1 FAKE_VERSION=1.2.3 FAKE_NPM=1.2.2 run group 12 "$B" "$H"
-check 'a hand release whose previous release is not on npm fails' 1 "$rc"
-check 'it names the previous release' yes "$(has "$out" 'the previous release, dorkos@1.2.3, is not on npm yet')"
-RELEASE_HAND_PR="12@$H" FAKE_FILES=VERSION FAKE_COMMITS=1 run group 12 "$B" "$H"
-check 'a hand release named at another head fails in the queue' 1 "$rc"
-check 'it says RELEASE_HAND_PR must name this head' yes "$(has "$out" "needs RELEASE_HAND_PR to be '12@<its head sha>'")"
+check 'a release RELEASE_HAND_PR names, alone in its group, fails (DOR-5612)' 1 "$rc"
+check 'with no notice' no "$(has "$out" '::notice')"
 check 'it compares base...head' yes "$(has "$(cat "$GH_LOG")" "compare/$B...$H")"
 check 'it reads VERSION'"'"'s tree entry at the group head and its parent' yesyes \
   "$(has "$(cat "$GH_LOG")" "git/trees/$B")$(has "$(cat "$GH_LOG")" "git/trees/$H")"
 
-RELEASE_HAND_PR="12@$P" FAKE_FILES=VERSION FAKE_COMMITS=3 run group 12 "$B" "$H"
+FAKE_FILES=VERSION FAKE_COMMITS=3 run group 12 "$B" "$H"
 check 'a release with PRs ahead of it fails' 1 "$rc"
 check 'it says how many commits the group holds' yes "$(has "$out" 'holds 3 commits')"
 

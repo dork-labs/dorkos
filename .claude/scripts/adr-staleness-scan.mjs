@@ -15,12 +15,12 @@
  *                       or older than --max-age-days (default 120)
  *
  * The scanner cannot judge whether a decision still *holds* — that requires
- * reading the code, which is /adr:audit's agent fan-out. Its job is to build
+ * reading the code, which is /adr-audit's agent fan-out. Its job is to build
  * the audit worklist and to catch the mechanical lies cheaply.
  *
  * Usage:
  *   node .claude/scripts/adr-staleness-scan.mjs             # human report
- *   node .claude/scripts/adr-staleness-scan.mjs --json      # worklist for /adr:audit
+ *   node .claude/scripts/adr-staleness-scan.mjs --json      # worklist for /adr-audit
  *   node .claude/scripts/adr-staleness-scan.mjs --max-age-days=90
  */
 import { readFileSync, readdirSync, existsSync, statSync, realpathSync } from 'node:fs';
@@ -271,6 +271,6 @@ if (isMain) {
   for (const item of worklist.slice(0, 10)) {
     console.log(`  ADR-${item.key} (${item.citations} citations) ${item.slug}`);
   }
-  console.log('\nRun /adr:audit to work through the list.');
+  console.log('\nRun /adr-audit to work through the list.');
   process.exit(0);
 }

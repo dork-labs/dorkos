@@ -539,7 +539,7 @@ export class OpenCodeRuntime implements AgentRuntime {
     // A project's own plugins would run in the shared sidecar, flag or not
     // (DOR-4394): asked on every turn, before the sidecar sees the folder, once
     // any restart a folder's new plugins started has finished (DOR-4412).
-    const pluginTurn = await this.pluginRecheck.admit(cwd);
+    const pluginTurn = await this.pluginRecheck.admit(cwd, sessionId);
     if (pluginTurn.refusal) return yield pluginTurn.refusal;
     // Whose identity this turn carries: the directory's own agent, or the one
     // a room worktree was handed to — never by prefix, and never another agent

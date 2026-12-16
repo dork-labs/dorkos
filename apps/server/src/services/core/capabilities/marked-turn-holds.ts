@@ -45,6 +45,11 @@ export const HELD_IN_A_MARKED_TURN: ReadonlySet<string> = new Set([
   'mcp.set_client',
   // Deletes the whole turn usage history (DOR-5017): outsiders' words never clear it unasked.
   'runs.clear_turn_usage',
+  // Who can open a published page (Security, Dec 12): outsiders' words never share it,
+  // change its password or stop sharing it unasked.
+  'page.share_password',
+  'page.new_password',
+  'page.unshare',
 ]);
 
 /**

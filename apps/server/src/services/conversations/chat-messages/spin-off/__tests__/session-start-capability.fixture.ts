@@ -13,7 +13,7 @@ import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { invokeCapabilityAsMcpResult } from '../../../../core/capabilities/mcp-projection.js';
 import { chatStartSpinOffToolsDomain } from '../../../../core/operator/agent-tools/start-spin-off-capability.js';
 import { createCoreToolReach } from '../../../../../startup/agent-tool-reach/core-tool-reach.js';
-import { createDorkOsToolServer } from '../../../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
 
 /** A call's MCP answer, as the tests read it. */
 type Answer = Promise<{ isError?: boolean; content: { type: 'text'; text: string }[] }>;
@@ -59,7 +59,7 @@ export async function inSessionStart(
   const { operatorDeps, registry } = spinOffRegistry(deps);
   (operatorDeps.meshCore as unknown as { getSubjectByPath: () => undefined }).getSubjectByPath =
     () => undefined;
-  const server = createDorkOsToolServer(
+  const server = composeDorkOsToolServer(
     operatorDeps,
     session as never,
     session.sdkSessionId,

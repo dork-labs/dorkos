@@ -29,7 +29,6 @@ export const FS_ALLOWED = [
   'src/routes/debug.ts',
   'src/routes/extensions-prefs.ts',
   'src/routes/extensions.ts',
-  'src/routes/file-entries.ts',
   'src/routes/files.ts',
   'src/routes/harness.ts',
   'src/routes/marketplace/packages.ts',
@@ -55,7 +54,6 @@ export const RUNTIME_ALLOWED = [
   'src/routes/runtimes-account-eligibility.ts',
   'src/routes/runtimes.ts',
   'src/routes/sessions.ts',
-  'src/routes/system-shell-check.ts',
   'src/routes/task-approval-rules.ts',
 ];
 

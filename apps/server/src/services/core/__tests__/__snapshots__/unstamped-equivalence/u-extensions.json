@@ -171,6 +171,9 @@
     "workingHours": null
   },
   "providers": {},
+  "publishedPages": {
+    "enabled": true
+  },
   "publishing": {
     "limits": {
       "versionBytes": 1000000,

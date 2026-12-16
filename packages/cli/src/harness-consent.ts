@@ -95,6 +95,14 @@ export async function autoAdoptIsInertHere(dorkHome: string, repoRoot: string): 
 }
 
 /**
+ * The way to run a package whose hooks can't be approved, other than installing
+ * it through DorkOS. A dev link pins nothing, so it is offered only for a
+ * package the person is developing themselves (DOR-3448).
+ */
+export const DEV_LINK_HINT =
+  "If it's a package you're developing, link its folder instead: dorkos marketplace link <folder>";
+
+/**
  * The two lines shown when the settings file itself could not be read.
  *
  * It deliberately does NOT suggest `--allow-hooks`. That flag opens the config
@@ -164,6 +172,18 @@ export function formatWithheldBlock(withheld: WithheldHooks, dorkHome: string): 
       `Withheld: hooks from "${request.packageName}" were not installed`,
       ...commands,
       ...unreadableConfigLines(dorkHome, withheld.unreadable ?? 'the file could not be parsed'),
+    ];
+  }
+
+  // On Full, no yes could make these run, so no `--allow-hooks` re-run is offered (DOR-3448).
+  if (withheld.unpinnable) {
+    return [
+      '',
+      `Withheld: hooks from "${request.packageName}" were not installed`,
+      ...commands,
+      "  These can't be allowed, because DorkOS can't check what they run.",
+      '  To run them, install the package through DorkOS.',
+      `  ${DEV_LINK_HINT}`,
     ];
   }
 

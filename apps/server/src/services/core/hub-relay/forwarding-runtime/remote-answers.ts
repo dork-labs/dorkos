@@ -35,7 +35,7 @@ import {
 } from '@dorkos/shared/wire/read-answers';
 
 /** The mode a chat on another computer reads as until step W15 keeps its own. */
-export const REMOTE_PERMISSION_MODE = 'default';
+const REMOTE_PERMISSION_MODE = 'default';
 
 /** Who a chat's messages are labelled as: the computer's runtime. */
 export interface RemoteSource {

@@ -215,7 +215,7 @@ jobs:
 
       - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       # THE PNPM STORE: every ref restores it, only `refs/heads/main` saves it
@@ -554,9 +554,9 @@ jobs:
       # the API lint gate (DOR-4996) and the design-token gate. own-mocks and
       # test-ratio ran in CI only as their repo-wide tests, which compare the
       # tree with the baseline but cannot see a baseline raised by hand; here
-      # they take `--base` too. knip is advisory (reported, never failing)
-      # until DOR-4629 decides, and the reason this step sits AFTER the
-      # typecheck step: knip loads every workspace config, and those import the
+      # they take `--base` too. knip fails here too since DOR-4191 (a stale
+      # allowance only prints a note), and it is the reason this step sits AFTER
+      # the typecheck step: knip loads every workspace config, and those import the
       # package output that `turbo typecheck`'s `^build` leaves behind. A red
       # here names its ratchet; `node <script> --help` says how to fix it.
       #
@@ -654,7 +654,7 @@ jobs:
 
       - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       # THE PNPM STORE: every ref restores it, only `refs/heads/main` saves it
