@@ -301,6 +301,8 @@ describe('handing the restart to the installer (DOR-1455)', () => {
     await autoUpdaterModule.restartToUpdate();
 
     expect(order).toEqual(['confirm', 'stopServer', 'quitAndInstall']);
+    // So the next start counts a requested restart, not a plain stop.
+    expect(stopServer).toHaveBeenCalledWith({ restart: true });
     // Written before the shutdown: a server that hangs on the way down must not
     // cost us the record of what this restart was about to install.
     expect(seen.intentAtStop).toMatchObject({ offeredVersion: '0.64.0', attempts: 1 });

@@ -2,14 +2,16 @@
  * Opt-in AI-run metadata reporter (DOR-319, ADR 260713-143958 Phase 7 — the
  * Tier 2 bridge).
  *
- * Buffers one PostHog-native `$ai_generation` event per completed runtime turn
- * and flushes them in small batches through the telemetry dispatcher
+ * Buffers one PostHog-native `$ai_generation` event per completed runtime turn,
+ * and for a sample of turns a PostHog AI trace around it (`$ai_trace` plus one
+ * `$ai_span` per tool call, DOR-5005, built in `./ai-trace-events`), and
+ * flushes them in small batches through the telemetry dispatcher
  * (`services/telemetry/sink`), the same pipe the usage and `$exception` events
  * ride, so no vendor SDK is ever embedded in a client.
  *
  * This is a thin SIBLING of the usage reporter, not a rider on its queue, on
  * purpose:
- *   - `$ai_generation` is a `$`-prefixed PostHog-native event OUTSIDE the curated
+ *   - These are `$`-prefixed PostHog-native events OUTSIDE the curated
  *     `TelemetryEventSchema` union (exactly like `$exception`, which also has its
  *     own sender), so it can't validate through the usage queue.
  *   - It is gated by a DIFFERENT, independently-toggleable consent channel
@@ -35,16 +37,21 @@
  */
 import { randomUUID } from 'crypto';
 
-import type { AI_PROVIDER_RUNTIMES, AiGenerationEvent } from '@dorkos/shared/telemetry-events';
 import { checkTelemetryPayload } from '@dorkos/shared/telemetry-registry';
 
 import type { AiTurnMetadata } from '../index.js';
-import type { ConnectorRuntime } from '../../core/connections-lease/principal-types.js';
 import { setAiMetadataBridge } from '../index.js';
 import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
 import { logger } from '../../../lib/logger.js';
 import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
 import type { DeliverTelemetry } from '../sink/telemetry-kinds.js';
+import {
+  AI_TRACE_SAMPLE_RATE,
+  buildAiTurnEvents,
+  sampleAiTrace,
+  type QueuedAiTurn,
+} from './ai-trace-events.js';
+import { funnelStatePath, readFunnelState, updateFunnelState } from './funnel-state.js';
 
 /** Default gap between automatic flushes (60s), matching the usage reporter. */
 export const AI_METADATA_FLUSH_INTERVAL_MS = 60_000;
@@ -59,12 +66,12 @@ export const AI_METADATA_QUEUE_MAX = 500;
 /** Max events sent in a single batch POST (matches the ingest's batch bound). */
 export const AI_METADATA_BATCH_MAX = 100;
 
-/** A queued turn: the harvested metadata plus the capture timestamp. */
-interface QueuedTurn {
-  metadata: AiTurnMetadata;
-  /** ISO-8601 instant captured when the turn completed. */
-  timestamp: string;
-}
+/**
+ * Most sampled traces one install sends in a UTC day, failed turns included.
+ * Past it a turn still sends its `$ai_generation`, just no trace. Counted in
+ * the telemetry funnel record, so a restart does not reset it.
+ */
+const AI_TRACE_DAILY_CAP = 50;
 
 /** Options for {@link registerAiMetadataReporter}. */
 export interface AiMetadataReporterOptions {
@@ -90,6 +97,12 @@ export interface AiMetadataReporterOptions {
   flushIntervalMs?: number;
   /** Where batches go (tests). Defaults to {@link deliverTelemetry}. */
   deliver?: DeliverTelemetry;
+  /** Share of turns that send a trace (tests). Defaults to {@link AI_TRACE_SAMPLE_RATE}. */
+  traceSampleRate?: number;
+  /** Random source for the sample (tests). Defaults to `Math.random`. */
+  random?: () => number;
+  /** Clock for the daily trace cap (tests). */
+  now?: () => Date;
 }
 
 /** Live reporter state; `null` when not registered or consent is off. */
@@ -99,7 +112,12 @@ interface ReporterState {
   deliver: DeliverTelemetry;
   /** See {@link AiMetadataReporterOptions.isConsentLive}. */
   isConsentLive: () => boolean;
-  queue: QueuedTurn[];
+  traceSampleRate: number;
+  random: () => number;
+  now: () => Date;
+  /** Today's trace count, read from the funnel record once a day. */
+  traceCap: { day: string; count: number; dropped: number } | null;
+  queue: QueuedAiTurn[];
   timer: NodeJS.Timeout | null;
   /** Cached anonymous instance id, resolved lazily on the first flush. */
   instanceId: string | null;
@@ -136,6 +154,10 @@ export function registerAiMetadataReporter(options: AiMetadataReporterOptions): 
     dorkosVersion: options.dorkosVersion,
     deliver: options.deliver ?? deliverTelemetry,
     isConsentLive: options.isConsentLive,
+    traceSampleRate: options.traceSampleRate ?? AI_TRACE_SAMPLE_RATE,
+    random: options.random ?? Math.random,
+    now: options.now ?? (() => new Date()),
+    traceCap: null,
     queue: [],
     timer: null,
     instanceId: null,
@@ -170,93 +192,61 @@ function liveConsent(s: ReporterState): boolean {
 }
 
 /**
- * Enqueue one completed turn's metadata for the next flush. Installed as the
- * observability bridge sink; a no-op when the reporter is not registered.
- * Synchronous and cheap: it only records the metadata + a timestamp.
+ * Count one trace against today's allowance, or refuse it when the allowance
+ * is spent. Read from the funnel record once a day, written through on each
+ * trace. A record that cannot be read or written never blocks a trace.
+ */
+function withinTraceCap(s: ReporterState): boolean {
+  try {
+    const today = s.now().toISOString().slice(0, 10);
+    const file = funnelStatePath(s.dorkHome);
+    if (!s.traceCap || s.traceCap.day !== today) {
+      const stored = readFunnelState(file);
+      const count = stored?.aiTraceCapDay === today ? stored.aiTraceCapCount : 0;
+      s.traceCap = { day: today, count, dropped: 0 };
+    }
+    const cap = s.traceCap;
+    if (cap.count >= AI_TRACE_DAILY_CAP) {
+      cap.dropped += 1;
+      logger.debug(`[Telemetry] Daily AI trace cap reached; ${cap.dropped} left untraced today`);
+      return false;
+    }
+    cap.count += 1;
+    updateFunnelState(file, () => ({ aiTraceCapDay: cap.day, aiTraceCapCount: cap.count }));
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Enqueue one completed turn's metadata for the next flush, and decide here
+ * whether it sends a trace: sampled ({@link sampleAiTrace}) and under the
+ * daily cap. Installed as the observability bridge sink; a no-op when the
+ * reporter is not registered. Synchronous and cheap.
  *
  * @param metadata - The non-content turn metadata harvested at the runtime seam.
  */
 export function reportAiTurn(metadata: AiTurnMetadata): void {
   if (!state || !liveConsent(state)) return;
-  state.queue.push({ metadata, timestamp: new Date().toISOString() });
+  const traced =
+    sampleAiTrace(metadata.failed, state.traceSampleRate, state.random) && withinTraceCap(state);
+  state.queue.push({
+    metadata,
+    timestamp: new Date().toISOString(),
+    traceId: traced ? randomUUID() : null,
+  });
   if (state.queue.length > AI_METADATA_QUEUE_MAX) {
     state.queue.splice(0, state.queue.length - AI_METADATA_QUEUE_MAX);
   }
 }
 
 /**
- * The `$ai_provider` each production runtime reports: what ran the model. A
- * computer's runtime (`computer-local`) is OpenCode inside the computer.
- * Keyed by every runtime id the server registers outside tests, so a new
- * runtime fails to compile until it is mapped here.
- *
- * @internal Exported for testing.
- */
-export const AI_PROVIDER_BY_RUNTIME: Readonly<
-  Record<ConnectorRuntime, (typeof AI_PROVIDER_RUNTIMES)[number]>
-> = {
-  'claude-code': 'claude-code',
-  codex: 'codex',
-  opencode: 'opencode',
-  doe: 'doe',
-  'computer-local': 'opencode',
-};
-
-/** The provider for a runtime id; an unknown id stays as is, and the registry check drops it. */
-function aiProviderFor(runtime: string): string {
-  return Object.hasOwn(AI_PROVIDER_BY_RUNTIME, runtime)
-    ? AI_PROVIDER_BY_RUNTIME[runtime as ConnectorRuntime]
-    : runtime;
-}
-
-/**
- * An `$ai_generation` event before the registry check: the runtime id is any
- * string until the check holds it to the runtimes the registry lists.
- */
-type AiGenerationCandidate = Omit<AiGenerationEvent, 'properties'> & {
-  properties: Omit<AiGenerationEvent['properties'], '$ai_provider'> & { $ai_provider: string };
-};
-
-/**
- * Build the strict, allowlisted `$ai_generation` event for one turn. A fresh
- * random `$ai_trace_id` is minted per turn (an opaque, ephemeral correlation id
- * PostHog requires on every AI event — never derived from content). Optional
- * fields are included only when known, so the strict schema is satisfied.
- * `$ai_latency` is seconds (PostHog's unit); `$process_person_profile` is pinned
- * false so the event never creates a PostHog person.
- *
- * @param turn - The queued turn (metadata + timestamp).
- * @param distinctId - The anonymous per-install id (a UUID, not a user id).
- * @param dorkosVersion - The emitting build, stamped into the envelope.
- */
-function buildAiGenerationEvent(
-  turn: QueuedTurn,
-  distinctId: string,
-  dorkosVersion: string
-): AiGenerationCandidate {
-  const { metadata } = turn;
-  return {
-    event: '$ai_generation',
-    properties: {
-      $ai_trace_id: randomUUID(),
-      $ai_provider: aiProviderFor(metadata.runtime),
-      ...(metadata.model !== undefined ? { $ai_model: metadata.model } : {}),
-      ...(metadata.inputTokens !== undefined ? { $ai_input_tokens: metadata.inputTokens } : {}),
-      ...(metadata.outputTokens !== undefined ? { $ai_output_tokens: metadata.outputTokens } : {}),
-      $ai_latency: metadata.latencyMs / 1000,
-      ...(metadata.costUsd !== undefined ? { $ai_total_cost_usd: metadata.costUsd } : {}),
-      $process_person_profile: false,
-    },
-    distinctId,
-    timestamp: turn.timestamp,
-    dorkosVersion,
-  };
-}
-
-/**
- * Flush queued turns now: drain up to {@link AI_METADATA_BATCH_MAX} into one
- * batch and hand it to the dispatcher. No-op when unregistered, already flushing, or the queue is empty. Errors
- * are swallowed; on a send failure the drained events are dropped (best-effort).
+ * Flush queued turns now: drain up to {@link AI_METADATA_BATCH_MAX} turns,
+ * build their events, and hand them to the dispatcher in batches of at most
+ * {@link AI_METADATA_BATCH_MAX}. No-op when unregistered, already flushing, or
+ * the queue is empty. Errors are swallowed; on a send failure the drained
+ * events are dropped (best-effort).
  *
  * Called on the interval and once more at graceful shutdown.
  */
@@ -281,18 +271,19 @@ export async function flushAiMetadata(): Promise<void> {
       }
     }
 
-    const events: AiGenerationEvent[] = [];
+    const events: unknown[] = [];
     for (const turn of drained) {
-      const candidate = buildAiGenerationEvent(turn, s.instanceId, s.dorkosVersion);
-      // The registry check (DOR-5001) is the send-side no-content contract: a
-      // malformed event, or one from a runtime it does not list, is dropped and
-      // counted, never sent.
-      const checked = checkTelemetryPayload('$ai_generation', candidate);
-      if (checked) events.push(checked);
+      for (const { name, payload } of buildAiTurnEvents(turn, s.instanceId, s.dorkosVersion)) {
+        // The registry check (DOR-5001) is the send-side no-content contract: a
+        // malformed event, or one from a runtime it does not list, is dropped and
+        // counted, never sent.
+        const checked = checkTelemetryPayload(name, payload);
+        if (checked) events.push(checked);
+      }
     }
-    if (events.length === 0) return;
-
-    await s.deliver('events', events);
+    for (let i = 0; i < events.length; i += AI_METADATA_BATCH_MAX) {
+      await s.deliver('events', events.slice(i, i + AI_METADATA_BATCH_MAX));
+    }
   } catch {
     // Telemetry must never fail user operations.
   } finally {

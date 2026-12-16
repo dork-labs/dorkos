@@ -64,6 +64,7 @@ describe('buildDownloadEvent', () => {
         utm_source: 'hn',
         utm_campaign: 'launch',
         $process_person_profile: false,
+        $ip: null,
         $geoip_disable: true,
       },
     });

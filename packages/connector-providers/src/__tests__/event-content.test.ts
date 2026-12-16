@@ -241,9 +241,7 @@ describe('version 2 content (P17)', () => {
 
   it('adds a Fields block to what an agent reads for version 2', () => {
     const v2 = fieldsOf({ subject: 'Hi', pull_request: { number: 7 } });
-    expect(connectorEventBody(v2)).toBe(
-      'subject: Hi\n\nFields:\npull_request.number: 7\nsubject: Hi'
-    );
+    expect(connectorEventBody(v2)).toBe('subject: Hi\n\nFields:\npull_request.number: 7');
   });
 
   it('refuses a version 2 field that is an object, or a version 3', () => {

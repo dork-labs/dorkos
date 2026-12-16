@@ -142,7 +142,13 @@ const senders: Sender[] = [
         flushIntervalMs: NEVER,
         deliver: deliverMock,
       });
-      reportAiTurn({ runtime: 'claude-code', model: 'made-up-model', latencyMs: 900 });
+      reportAiTurn({
+        runtime: 'claude-code',
+        model: 'made-up-model',
+        latencyMs: 900,
+        failed: false,
+        toolCalls: [],
+      });
     },
     send: () => flushAiMetadata(),
   },

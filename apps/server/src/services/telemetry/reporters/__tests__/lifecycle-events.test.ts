@@ -13,6 +13,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DeliverTelemetry } from '../../sink/telemetry-kinds.js';
 import { FUNNEL_STATE_FILENAME, noteRestartRequested } from '../funnel-state.js';
+
+/** Where `funnel-state.ts` leaves its restart note for the desktop entry. */
+const DESKTOP_RESTART_NOTE = Symbol.for('dorkos.desktop.noteRestartRequested');
 import { startInstallFunnel, type FunnelConfig } from '../install-funnel.js';
 import {
   flushUsageEvents,
@@ -180,6 +183,21 @@ describe('server_restarted', () => {
   it('says requested after a restart someone asked for', async () => {
     boot('0.147.0');
     noteRestartRequested();
+    await stop();
+    boot('0.147.0');
+    expect(await sent()).toEqual([
+      {
+        event: 'server_restarted',
+        properties: { reason: 'requested', $process_person_profile: false },
+      },
+    ]);
+  });
+
+  it('says requested after the desktop app restarts or updates it', async () => {
+    boot('0.147.0');
+    // The desktop entry's path in: its shutdown message, marked a restart.
+    const note = (globalThis as Record<symbol, unknown>)[DESKTOP_RESTART_NOTE] as () => void;
+    note();
     await stop();
     boot('0.147.0');
     expect(await sent()).toEqual([

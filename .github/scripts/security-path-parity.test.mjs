@@ -178,6 +178,9 @@ const additions = [
   ['scripts/ci/release-branch-contents.sh', 'scripts/test-release-branch-contents.sh'],
   // pr-gates passes an exact auto-revert on this script's word (Dec 9); its fixtures stay ungated.
   ['scripts/ci/exact-revert-check.sh', 'scripts/test-exact-revert-check.sh'],
+  // The review runs main's copy of this to lift restrict_untrusted_prs on the daily release's two
+  // bot PRs (#5730, #5732); its fixtures stay ungated.
+  ['scripts/ci/review-release-pr-trust.sh', 'scripts/test-review-release-pr-trust.sh'],
   // The release tag and publish gate (#4660): what it runs, the gate script's fixtures,
   // the release-branch proof, the CLI publish step and the required set the gate reads.
   [
