@@ -186,6 +186,10 @@ const additions = [
   ['scripts/ci/community-pg-green.sh', 'scripts/test-community-pg-green.sh'],
   // The jq it runs decides the verdict, so it is gated too (Security, #5734).
   ['scripts/ci/community-pg-green.jq', 'scripts/ci/community-pg-green.jqx'],
+  // pr-gates accepts Security's pre-open read marker on this script's word, on a PR the cloud
+  // review refuses (Dec 16); its fixtures stay ungated. Its path list is under ci/security/.
+  ['scripts/ci/security-read.sh', 'scripts/test-security-read.sh'],
+  ['ci/security/lens-refused-paths', 'ci/security-lens-refused-paths'],
   // The release tag and publish gate (#4660): what it runs, the gate script's fixtures,
   // the release-branch proof, the CLI publish step and the required set the gate reads.
   [
