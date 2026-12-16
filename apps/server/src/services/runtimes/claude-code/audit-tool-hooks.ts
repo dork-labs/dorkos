@@ -207,6 +207,39 @@ export function recordHeldTurn(
 }
 
 /**
+ * Records a connector read a schedule's approved rule let run at Never ask (DOR-4832), naming the
+ * rule, so anyone reading the log sees which approval let it through.
+ *
+ * @param options - The launching turn.
+ * @param call - The call: the session it runs in now, its tool call id, and the rule it matched.
+ * @returns Whether the row was written. The hook lets the read run only when it was.
+ */
+export function recordApprovedConnectorRead(
+  options: AuditToolHookOptions,
+  call: { sessionId: string; toolCallId: string; rule: string }
+): boolean {
+  try {
+    const actor = toolActorOf('claude-code', options.turn);
+    if (!actor) return false;
+    // A database that refused the row answers `false`: no row, no read.
+    return recordRuntimeTurnEvent({
+      runtime: 'claude-code',
+      sessionId: call.sessionId,
+      actor,
+      action: 'runtime.approved_read_allowed',
+      operation: 'access',
+      outcome: 'ok',
+      summary: 'Let a connected-app read run that a person approved for this schedule',
+      reason: `Allowed by the schedule's approved rule ${call.rule} (tool call ${call.toolCallId}).`,
+    });
+  } catch (err) {
+    // No record, no read: the approval is only good with its row in the log.
+    logger.warn('[audit] could not record an approved connector read', { err });
+    return false;
+  }
+}
+
+/**
  * Records a shell command the guard refused (DOR-3300), main thread and helper alike: the refusal
  * is the record, whichever route reports the call next finds it settled.
  *
