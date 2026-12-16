@@ -12,6 +12,7 @@ import {
   type ConnectorEventContentVersion,
   type ConnectorEventDefinition,
 } from './connector-event-schemas.js';
+import { isSecretKey, isSecretPair, redactSecrets } from './event-content-secrets.js';
 
 /** How deep the flatten walks: a path has at most this many keys. */
 const MAX_FIELD_DEPTH = 4;
@@ -25,60 +26,59 @@ const INVISIBLE = new RegExp(CONNECTOR_EVENT_INVISIBLE.source, 'gu');
 const TRAILING_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
 /** A key that would set an object's prototype instead of a field. */
 const PROTO_KEY = '__proto__';
-/**
- * Words that mark a key as holding a secret. A key containing one, after
- * lowercasing and dropping everything but letters and digits, is dropped with
- * everything under it: a payload secret is never stored, even encrypted. A
- * false drop is fine; a kept secret is not.
- */
-const SECRET_KEY_WORDS = [
-  'token',
-  'secret',
-  'password',
-  'passwd',
-  'apikey',
-  'authorization',
-  'oauth',
-  'cookie',
-  'session',
-  'signature',
-  'privatekey',
-  'credential',
-  'bearer',
-];
-/**
- * Words that mark a secret only as a whole word of the key, since inside
- * another word they mean something else: `auth` drops `X-Auth` and
- * `authHeader`, never `author` or `author_association`.
- */
-const SECRET_WHOLE_WORDS = ['auth'];
-
-/** Whether `key` looks like it names a secret (`access_token`, `X-Api-Key`, `refreshToken`). */
-function isSecretKey(key: string): boolean {
-  const folded = key.toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (SECRET_KEY_WORDS.some((word) => folded.includes(word))) return true;
-  // Words split at separators and at a lower-to-upper case change.
-  const words = key
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .toLowerCase()
-    .split(/[^a-z0-9]+/);
-  return words.some((word) => SECRET_WHOLE_WORDS.includes(word));
-}
+/** The top-level string keys the text line holds, so the fields leave them out. */
+const TEXT_KEYS = ['subject', 'title', 'text', 'body', 'message', 'url'];
+/** How much of each text key the text line keeps. */
+const MAX_TEXT_KEY_CHARS = 8_000;
 
 type FieldValue = string | number | boolean;
 
-/**
- * Outside text as plain text: controls become spaces, invisible characters go,
- * then a cap in UTF-16 units (what the schema counts), never splitting a pair.
- */
-function plain(value: string, maxUnits: number): string {
+/** `value` cut to `maxUnits` UTF-16 units (what the schema counts), never splitting a pair. */
+function cut(value: string, maxUnits: number): string {
+  const kept = value.slice(0, maxUnits);
+  return TRAILING_HIGH_SURROGATE.test(kept) ? kept.slice(0, -1) : kept;
+}
+
+/** Outside text as plain text: controls become spaces, invisible characters go. */
+function clean(value: string, maxUnits: number): string {
   // A first cut bounds the work on a huge string.
-  const cleaned = value
+  return value
     .slice(0, maxUnits * 2 + 64)
     .replace(CONTROL, ' ')
-    .replace(INVISIBLE, '')
-    .slice(0, maxUnits);
-  return TRAILING_HIGH_SURROGATE.test(cleaned) ? cleaned.slice(0, -1) : cleaned;
+    .replace(INVISIBLE, '');
+}
+
+/** A key as plain text, capped. */
+function plainKey(value: string): string {
+  return cut(clean(value, CONNECTOR_EVENT_MAX_KEY_CHARS), CONNECTOR_EVENT_MAX_KEY_CHARS);
+}
+
+/**
+ * A string leaf as plain text with every credential-shaped part redacted,
+ * capped. Redacted before the cap, so a cut never leaves half a token to miss.
+ */
+function plainValue(value: string): string {
+  const max = CONNECTOR_EVENT_MAX_FIELD_CHARS;
+  return cut(redactSecrets(clean(value, max)), max);
+}
+
+/**
+ * Whether a key names a secret, read whole before any cap, so a long key
+ * cannot push the secret word past the cut.
+ */
+function isSecretRawKey(rawKey: string): boolean {
+  return isSecretKey(rawKey.replace(CONTROL, ' ').replace(INVISIBLE, ''));
+}
+
+/**
+ * The first items of `list` under their indexes, less each item that follows
+ * a string naming a secret: a flat header list (`['X-Api-Key', value, …]`).
+ */
+function arrayEntries(list: unknown[]): Array<[string, unknown]> {
+  return list.slice(0, MAX_ARRAY_ITEMS).flatMap((item, index): Array<[string, unknown]> => {
+    const before = list[index - 1];
+    return typeof before === 'string' && isSecretKey(before) ? [] : [[String(index), item]];
+  });
 }
 
 /** Every string, number or boolean leaf of `payload` under its dotted path, sorted by path. */
@@ -86,7 +86,7 @@ function flattenLeaves(payload: Record<string, unknown>): Array<[string, FieldVa
   const leaves = new Map<string, FieldValue>();
   const walk = (node: unknown, path: string[]): void => {
     if (typeof node === 'string') {
-      if (path.length) leaves.set(path.join('.'), plain(node, CONNECTOR_EVENT_MAX_FIELD_CHARS));
+      if (path.length) leaves.set(path.join('.'), plainValue(node));
       return;
     }
     if (typeof node === 'boolean' || (typeof node === 'number' && Number.isFinite(node))) {
@@ -94,17 +94,25 @@ function flattenLeaves(payload: Record<string, unknown>): Array<[string, FieldVa
       return;
     }
     if (node === null || typeof node !== 'object' || path.length >= MAX_FIELD_DEPTH) return;
-    const entries: Array<[string, unknown]> = Array.isArray(node)
-      ? node.slice(0, MAX_ARRAY_ITEMS).map((item, index) => [String(index), item])
-      : Object.entries(node);
+    if (isSecretPair(node)) return;
+    const entries = Array.isArray(node) ? arrayEntries(node) : Object.entries(node);
     for (const [rawKey, child] of entries) {
-      const key = plain(rawKey, CONNECTOR_EVENT_MAX_KEY_CHARS).trim();
+      const key = plainKey(rawKey).trim();
       // A key that cleans to the same path as an earlier one keeps the earlier leaf.
-      if (key && key !== PROTO_KEY && !isSecretKey(key) && !leaves.has([...path, key].join('.')))
+      if (
+        key &&
+        key !== PROTO_KEY &&
+        !isSecretRawKey(rawKey) &&
+        !leaves.has([...path, key].join('.'))
+      )
         walk(child, [...path, key]);
     }
   };
-  walk(payload, []);
+  // The text line already holds the top-level text keys; storing them twice adds nothing.
+  const top = Object.entries(payload).filter(
+    ([key, value]) => !(TEXT_KEYS.includes(key) && typeof value === 'string')
+  );
+  walk(Object.fromEntries(top), []);
   return [...leaves].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
@@ -124,10 +132,14 @@ export function normalizeConnectorEventContent(
   definition: ConnectorEventDefinition,
   payload: Record<string, unknown>
 ): ConnectorEventContent {
-  const text = ['subject', 'title', 'text', 'body', 'message', 'url']
-    .flatMap((key) =>
-      typeof payload[key] === 'string' ? [`${key}: ${payload[key].slice(0, 8_000)}`] : []
-    )
+  const text = TEXT_KEYS.flatMap((key) => {
+    const value = payload[key];
+    if (typeof value !== 'string') return [];
+    // Hidden characters go first, so one cannot split a token past the
+    // redaction; redacted before the cut, so a cut never leaves half a token.
+    const redacted = redactSecrets(value.slice(0, MAX_TEXT_KEY_CHARS * 2).replace(INVISIBLE, ''));
+    return [`${key}: ${cut(redacted, MAX_TEXT_KEY_CHARS)}`];
+  })
     .join('\n')
     .slice(0, 48_000);
   const base = { version: 2 as const, title: definition.displayName, text };

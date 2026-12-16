@@ -34,8 +34,8 @@ import {
   InstallTelemetryEventSchema,
   type InstallTelemetryEvent,
 } from './marketplace-install-telemetry.js';
+import type { AiSpanEvent, AiTraceEvent } from './telemetry-ai-trace.js';
 import {
-  AiGenerationEventSchema,
   ExceptionEventSchema,
   TELEMETRY_ENVELOPE_FIELDS,
   type AiGenerationEvent,
@@ -43,6 +43,7 @@ import {
   type TelemetryEvent,
   type TelemetryEventName,
 } from './telemetry-events.js';
+import { AI_RUN_DATA_ENTRIES, AI_RUN_DATA_EXEMPTIONS } from './telemetry-registry-ai.js';
 import {
   PRODUCT_LIFECYCLE_ENTRIES,
   PRODUCT_WORK_ENTRIES,
@@ -119,6 +120,8 @@ export interface TelemetryWirePayloads extends UsageWirePayloads {
   package_installed: InstallTelemetryEvent;
   $exception: ExceptionEvent;
   $ai_generation: AiGenerationEvent;
+  $ai_trace: AiTraceEvent;
+  $ai_span: AiSpanEvent;
   telemetry_destination_test: TelemetryDestinationTestEvent;
 }
 
@@ -241,15 +244,7 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
     when: 'When something in DorkOS crashes.',
     why: 'Lets us find and fix crashes without asking you for log files.',
   },
-  {
-    name: '$ai_generation',
-    schema: AiGenerationEventSchema,
-    owner: 'runtimes',
-    tier: 'anonymous-ok',
-    channel: 'aiMetadata',
-    when: 'When an agent finishes a turn.',
-    why: 'Shows the model, tokens, time and cost of agent work, with nothing anyone said.',
-  },
+  ...AI_RUN_DATA_ENTRIES,
   {
     name: TELEMETRY_DESTINATION_TEST_EVENT,
     schema: TelemetryDestinationTestEventSchema,
@@ -387,6 +382,7 @@ export const TELEMETRY_CONTENT_KEYS: ReadonlySet<string> = new Set([
   '$ai_input_state',
   '$ai_output_state',
   '$ai_tools',
+  '$ai_error',
   'gen_ai.input.messages',
   'gen_ai.output.messages',
 ]);
@@ -456,10 +452,7 @@ export const TELEMETRY_FIELD_EXEMPTIONS: Readonly<
       key: 'Kinds from a fixed list, such as read or shell. Never a tool name or its input.',
     },
   },
-  $ai_generation: {
-    'properties.$ai_input_tokens': { key: 'A token count, a number. Never the input itself.' },
-    'properties.$ai_output_tokens': { key: 'A token count, a number. Never the output itself.' },
-  },
+  ...AI_RUN_DATA_EXEMPTIONS,
 };
 
 // --- The send-side check -----------------------------------------------------
