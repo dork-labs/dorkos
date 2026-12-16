@@ -336,7 +336,7 @@ function runLines(
       lines.push(plain('added-agents', 'Now also wants to message your agents.', 'new'));
     }
     if (added.wakes || (added.watchTools ?? []).length > 0) {
-      lines.push(plain('added-wakes', 'Now also wants to wake chats that ask it to watch.', 'new'));
+      lines.push(plain('added-wakes', 'Now also wants to wake chats.', 'new'));
     }
     // DorkOS's words for each place, never the app's (DOR-4282).
     const places = contributionWords(added.slots ?? []);
@@ -402,7 +402,7 @@ function runLines(
     lines.push(plain('agents', 'Can message your agents and start chats.'));
   }
   if (permissions.wakes) {
-    lines.push(plain('wakes', 'Can wake a chat that asks it to watch something.'));
+    lines.push(plain('wakes', 'Can wake chats that ask it to watch.'));
   }
   return lines;
 }

@@ -32,9 +32,9 @@ const textOf = (
 describe('the card and wakes', () => {
   // Purpose: the card says it, and only for a copy that asks.
   it('shows the line for allow.wakes and not otherwise', () => {
-    expect(textOf(WATCHER)).toContain('Can wake a chat that asks it to watch something.');
+    expect(textOf(WATCHER)).toContain('Can wake chats that ask it to watch.');
     expect(textOf({ ...WATCHER, wakes: false })).not.toContain(
-      'Can wake a chat that asks it to watch something.'
+      'Can wake chats that ask it to watch.'
     );
   });
 
@@ -45,7 +45,7 @@ describe('the card and wakes', () => {
       approvedSetOf(WATCHER)!
     );
     expect(added).toMatchObject({ wakes: true, watchTools: ['watch_thing'] });
-    expect(textOf(WATCHER, added)[0]).toBe('Now also wants to wake chats that ask it to watch.');
+    expect(textOf(WATCHER, added)[0]).toBe('Now also wants to wake chats.');
   });
 
   // Purpose: the yes echoes both, so a card that showed them is not refused as stale.

@@ -53,6 +53,7 @@ import {
   setOutboxLeases,
 } from '../../services/rooms/handoff/outbox/outbox-leases.js';
 import { createRoomOutboxLeases } from '../../services/runs/effects/room-outbox-leases.js';
+import { wireExtensionWakes } from './capability-wiring/extension-wakes.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
 import { KnownProjectsStore } from '../../services/projects/known-projects-store.js';
 import { accountRuleRoots } from '../../services/core/usage/account-eligibility.js';
@@ -290,6 +291,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // Which boot carries out a room hand-off or a report is the outbox worker's lease on the
   // row's effect (spec §6.5, DOR-5217): registered before any room or report is written.
   setOutboxLeases(createRoomOutboxLeases(getRunRecord()!.effects, runs.epoch));
+  // Mini apps reach watches through one port, set once here (one-wake §7).
+  wireExtensionWakes(getRunRecord()!);
   // The door a room's turns start through (T10): the space face, as rooms reach it.
   setRoomTurnDoor({
     handOver: (input, handOpts) =>
