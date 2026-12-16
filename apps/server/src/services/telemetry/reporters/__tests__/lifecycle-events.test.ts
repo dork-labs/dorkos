@@ -12,11 +12,10 @@ import { TELEMETRY_CLI_CHOICE_FILENAME } from '@dorkos/shared/telemetry-product-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DeliverTelemetry } from '../../sink/telemetry-kinds.js';
-import {
-  DESKTOP_RESTART_NOTE,
-  FUNNEL_STATE_FILENAME,
-  noteRestartRequested,
-} from '../funnel-state.js';
+import { FUNNEL_STATE_FILENAME, noteRestartRequested } from '../funnel-state.js';
+
+/** Where `funnel-state.ts` leaves its restart note for the desktop entry. */
+const DESKTOP_RESTART_NOTE = Symbol.for('dorkos.desktop.noteRestartRequested');
 import { startInstallFunnel, type FunnelConfig } from '../install-funnel.js';
 import {
   flushUsageEvents,

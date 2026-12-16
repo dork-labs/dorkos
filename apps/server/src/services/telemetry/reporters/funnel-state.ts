@@ -142,7 +142,7 @@ export function noteRestartRequested(): void {
  * import because the desktop bundles the server separately (as
  * `DESKTOP_SIGN_IN_MINT` does).
  */
-export const DESKTOP_RESTART_NOTE = Symbol.for('dorkos.desktop.noteRestartRequested');
+const DESKTOP_RESTART_NOTE = Symbol.for('dorkos.desktop.noteRestartRequested');
 
 (globalThis as Record<symbol, unknown>)[DESKTOP_RESTART_NOTE] = noteRestartRequested;
 
