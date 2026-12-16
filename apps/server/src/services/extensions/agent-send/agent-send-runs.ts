@@ -39,6 +39,17 @@ export function messageOfRun(run: Pick<TurnRun, 'sourceRef'>): string | undefine
   return run.sourceRef?.startsWith(prefix) ? run.sourceRef.slice(prefix.length) : undefined;
 }
 
+/**
+ * Whether a message's row still holds exactly these words: until its turn
+ * starts or its words move to a queue row, both of which cut them.
+ *
+ * @param row - The message.
+ * @param words - The words its run was admitted with.
+ */
+export function messageHoldsWords(row: Pick<AgentSendRecord, 'content'>, words: string): boolean {
+  return row.content === words;
+}
+
 /** What one change of a message's run means for it. */
 export type SendStep =
   /** The turn started: the ack. */

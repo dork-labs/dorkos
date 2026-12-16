@@ -80,7 +80,6 @@ import {
 } from '@dorkos/extension-api/server';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { logError, logger } from '../../../lib/logger.js';
-import { RunIdSchema } from '@dorkos/shared/turn-port';
 import {
   RUN_ENDS,
   TurnStartRefusedError,
@@ -107,14 +106,7 @@ import {
   resumeChatQueueFor,
   type SessionFacts,
 } from './agent-send-defaults.js';
-import {
-  messageOfRun,
-  runOfRow,
-  SEND_SOURCE,
-  sendSourceRef,
-  stepOf,
-  waitOf,
-} from './agent-send-runs.js';
+import { messageOfRun, runOfRow, SEND_SOURCE, stepOf, waitOf } from './agent-send-runs.js';
 import { DeliveryListeners } from './agent-send-listeners.js';
 import { mayAppReachChat, type ChatReachFacts, type ChatReachRefusal } from './chat-reach.js';
 
@@ -122,8 +114,6 @@ export type { SessionFacts } from './agent-send-defaults.js';
 
 /** How often held messages are tried again. */
 export const HELD_RETRY_MS = 5_000;
-
-export { UNHEARD_EVENTS_MAX } from './agent-send-listeners.js';
 
 /** What the agent-send seam needs. Everything after `store` has a production default. */
 export interface AgentSendDeps {
@@ -583,13 +573,12 @@ export class AgentSendService {
       reservation?.cancel();
       throw new Error('The turn port is not wired yet');
     }
-    // On the row before the start, so nothing that happens after it can
-    // report a chat id this message never had.
-    this.deps.store.update(row.id, { sessionId });
     const name = sanitizeIdentity(this.deps.extensionName(row.extensionId)) ?? row.extensionId;
     let runId: string;
     try {
-      ({ runId } = door.start(
+      ({ runId } = this.deps.store.startMessage(
+        door,
+        row,
         {
           origin: { kind: 'extension-message' },
           sessionId,
@@ -599,15 +588,13 @@ export class AgentSendService {
           ...(row.cwd ? { cwd: row.cwd } : target.agent ? { cwd: target.agent.path } : {}),
           content: row.content ?? '',
           tier: 'owner',
-          sourceRef: sendSourceRef(row.id),
           ...(reservation
             ? {
                 seedContext: `This chat was opened by the ${name} app so it can send this agent messages.`,
               }
             : {}),
         },
-        // A message from before runs were named by it (a UUID) gets a run id of its own.
-        RunIdSchema.safeParse(row.id).success ? { runId: row.id } : {}
+        reservation !== undefined
       ));
     } catch (err) {
       reservation?.cancel();

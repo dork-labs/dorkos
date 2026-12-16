@@ -9,7 +9,7 @@ import type { AgentDeliveryEvent } from '@dorkos/extension-api/server';
 import { logError, logger } from '../../../lib/logger.js';
 
 /** How many delivery events are kept for an extension nobody is listening for. */
-export const UNHEARD_EVENTS_MAX = 200;
+const UNHEARD_EVENTS_MAX = 200;
 
 /** Each extension's listeners, and what it has not heard yet. */
 export class DeliveryListeners {
