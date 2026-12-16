@@ -2,7 +2,8 @@
 # Fixture suite for scripts/ci/community-pg-green.sh: is a Spaces image published only from code
 # where test.yml's community-pg passed on main? Covers the tagged commit's own run (unchanged) and
 # the daily release commit T, whose parent P's run counts only when T has one parent, changes only
-# release files, and P is on main's first-parent history (v0.154.0, run 49690395707). A stubbed
+# release files, and P is on main's first-parent history (v0.154.0, run 49690395707), and a
+# release branch whose cherry-picks lie between T and P, each passing its first run on main. A stubbed
 # gh (GH=...) answers each GitHub read from a file named after its path, and fails a read that
 # has none. Needs bash and jq.
 #
@@ -101,6 +102,7 @@ fx() {
   content docs/api/openapi.json "$P" '{"openapi":"3.1.0","info":{"title":"t","version":"0.153.3"},"paths":{}}'
   content docs/api/openapi.json "$T" '{"openapi":"3.1.0","info":{"title":"t","version":"0.154.0"},"paths":{}}'
   put "repos/$R/commits/main" "{\"sha\":\"$H\"}"
+  put "repos/$R/compare/$P...$H?per_page=1" '{"status":"ahead"}'
   put "repos/$R/compare/$P...$H?per_page=100" \
     "{\"status\":\"ahead\",\"ahead_by\":2,\"behind_by\":0,\"commits\":[{\"sha\":\"$M\",\"parents\":[{\"sha\":\"$P\"}]},{\"sha\":\"$H\",\"parents\":[{\"sha\":\"$M\"}]}]}"
 }
@@ -131,6 +133,7 @@ contains 'release commit: says it is P run' "PASS 101 (on $P, the parent of rele
 check 'release commit: every read is GET (no method, no fields)' '' "$(grep -E -- '(^| )(--method|-X|-f|-F|--field|--raw-field|--input)( |$)' "$GH_LOG")"
 fx
 put "repos/$R/commits/main" "{\"sha\":\"$P\"}"
+put "repos/$R/compare/$P...$P?per_page=1" '{"status":"identical"}'
 put "repos/$R/compare/$P...$P?per_page=100" '{"status":"identical","ahead_by":0,"behind_by":0,"commits":[]}'
 run
 check 'release commit: P is main head itself: passes' '0' "$code"
@@ -189,6 +192,7 @@ contains '300 files: says why' 'GitHub lists 300 files' "$out"
 # --- 3. P on main's first-parent history ---
 fx
 put "repos/$R/commits/main" "{\"sha\":\"$H2\"}"
+put "repos/$R/compare/$P...$H2?per_page=1" '{"status":"ahead"}'
 # Main went H2 -> M -> O (older than P); P came in only as H2's second parent.
 put "repos/$R/compare/$P...$H2?per_page=100" \
   "{\"status\":\"ahead\",\"ahead_by\":2,\"behind_by\":0,\"commits\":[{\"sha\":\"$M\",\"parents\":[{\"sha\":\"$O\"}]},{\"sha\":\"$H2\",\"parents\":[{\"sha\":\"$M\"},{\"sha\":\"$P\"}]}]}"
@@ -228,6 +232,111 @@ fx
 runs "$P" 101 push release/v0.154.0 success
 run
 check 'P run on another branch: refuses' '1' "$code"
+
+# --- 2b and 5. a release branch with cherry-picks: T -> C (a pick of X) -> P on main ---
+C=8888888888888888888888888888888888888888 # a cherry-pick on the release branch
+X=9999999999999999999999999999999999999999 # the main commit C was picked from
+Q=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # main's head at the first run that held X
+F=cccccccccccccccccccccccccccccccccccccccc # a later main head (a fix X did not carry)
+# pickc <sha> <parents JSON> <message>: a commit as GitHub's commits/<sha> returns it.
+pickc() { put "repos/$R/commits/$1" "$(jq -cn --argjson p "$2" --arg m "$3" '{parents: $p, commit: {message: $m}}')"; }
+# mainruns <id head conclusion title holds-X>...: test.yml's latest completed runs on main,
+# newest first; holds-X is the status compare X...<head> reads.
+mainruns() {
+  local list='[]' id head concl title holds
+  while [ $# -gt 0 ]; do
+    id=$1 head=$2 concl=$3 title=$4 holds=$5 && shift 5
+    list=$(jq -c --argjson id "$id" --arg h "$head" --arg c "$concl" --arg t "$title" \
+      '. + [{id: $id, event: "push", status: "completed", conclusion: $c, head_branch: "main", head_sha: $h, display_title: $t}]' <<<"$list")
+    put "repos/$R/actions/runs/$id/jobs?per_page=100" \
+      "{\"jobs\":[{\"name\":\"community-pg\",\"status\":\"completed\",\"conclusion\":\"$concl\"}]}"
+    put "repos/$R/compare/$X...$head?per_page=1" "{\"status\":\"$holds\"}"
+  done
+  put "repos/$R/actions/workflows/test.yml/runs?branch=main&status=completed&per_page=100" "{\"workflow_runs\":$list}"
+}
+fx_picks() {
+  fx
+  commit "$T" "[{\"sha\":\"$C\"}]" "$RELEASE_FILES"
+  for f in package.json packages/cli/package.json packages/cloud-api/package.json \
+    packages/connector-providers/package.json apps/desktop/package.json; do
+    content "$f" "$C" '{"name":"x","version":"0.153.3","dependencies":{"a":"1"}}'
+  done
+  content docs/api/openapi.json "$C" '{"openapi":"3.1.0","info":{"title":"t","version":"0.153.3"},"paths":{}}'
+  put "repos/$R/compare/$C...$H?per_page=1" '{"status":"diverged"}'
+  pickc "$C" "[{\"sha\":\"$P\"}]" "fix: a thing (#1)
+
+(cherry picked from commit $X)"
+  # The run at Q is the first to hold X; the run at O before it did not.
+  mainruns 201 "$Q" success x ahead 200 "$O" success x behind
+}
+fx_picks
+run
+check 'picks: passes when the first run that held the pick passed' '0' "$code"
+contains 'picks: P is the release point under the pick' "PASS 101 (on $P, the release point under 1 cherry-pick(s)" "$out"
+contains 'picks: names the first run' "PASS cherry-pick of $X: test.yml run 201, the first on main that tested it" "$out"
+check 'picks: every read is GET' '' "$(grep -E -- '(^| )(--method|-X|-f|-F|--field|--raw-field|--input)( |$)' "$GH_LOG")"
+# Security's case: X broke community-pg, a later fix F passed, but the branch did not pick F.
+fx_picks
+mainruns 203 "$F" success x ahead 202 "$Q" failure x ahead 200 "$O" success x behind
+run
+check 'picks: a pick whose first run failed refuses, even when a later run passed' '1' "$code"
+contains 'picks: names the first run' "community-pg did not pass in test.yml run 202, the first on main that tested it" "$out"
+fx_picks
+mainruns 203 "$F" success x ahead 202 "$M" cancelled x ahead 204 "$H" success 'bisect 1234567 for run 9' ahead \
+  201 "$Q" success x ahead 200 "$O" success x behind
+run
+check 'picks: cancelled and bisect runs are not the first test' '0' "$code"
+contains 'picks: skips to the real first run' 'test.yml run 201, the first' "$out"
+fx_picks
+mainruns 201 "$Q" success x behind
+run
+check 'picks: no run has tested the pick yet refuses' '1' "$code"
+contains 'picks: says not yet tested' "no run of test.yml on main has tested yet" "$out"
+fx_picks
+mainruns 201 "$Q" success x ahead
+run
+check 'picks: first run out of sight refuses' '1' "$code"
+contains 'picks: says it cannot see the first run' 'so the first run that tested it cannot be read' "$out"
+fx_picks
+runs "$P" 101 push main failure
+run
+check 'picks: P own run still decides first' '1' "$code"
+for msg in 'fix: a thing (#1)' "fix (#1)
+(cherry picked from commit $X)
+(cherry picked from commit $Q)"; do
+  fx_picks
+  pickc "$C" "[{\"sha\":\"$P\"}]" "$msg"
+  run
+  check "picks: a branch commit with no or two pick lines refuses ($(head -n1 <<<"$msg"))" '1' "$code"
+  contains 'picks: names the commit' "$C is neither on main nor a cherry-pick of one main commit with one parent" "$out"
+done
+fx_picks
+pickc "$C" "[{\"sha\":\"$P\"},{\"sha\":\"$S\"}]" "x
+(cherry picked from commit $X)"
+run
+check 'picks: a branch commit with two parents refuses' '1' "$code"
+# 21 picks: T -> C -> b1 -> ... -> b20 -> ...
+fx_picks
+prev=$C
+for i in $(seq 1 21); do
+  next=$(printf 'b%039d' "$i")
+  put "repos/$R/compare/$prev...$H?per_page=1" '{"status":"diverged"}'
+  pickc "$prev" "[{\"sha\":\"$next\"}]" "x
+(cherry picked from commit $X)"
+  prev=$next
+done
+run
+check 'picks: more than 20 commits off main refuses' '1' "$code"
+contains 'picks: says how many' 'more than 20 commits between' "$out"
+for path in "repos/$R/compare/$C...$H?per_page=1" "repos/$R/commits/$C" \
+  "repos/$R/actions/workflows/test.yml/runs?branch=main&status=completed&per_page=100" \
+  "repos/$R/actions/runs/201/jobs?per_page=100" "repos/$R/compare/$X...$Q?per_page=1"; do
+  fx_picks
+  rm -f "$FX/${path//\//%}"
+  run
+  check "picks: unreadable $path refuses" '1' "$code"
+  contains "picks: unreadable $path says it cannot read" 'FAIL cannot read' "$out"
+done
 
 # --- a read that fails refuses ---
 for path in "repos/$R/actions/workflows/test.yml/runs?head_sha=$T&per_page=100" "repos/$R/commits/$T" \

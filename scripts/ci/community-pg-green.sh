@@ -20,10 +20,23 @@
 #      files must equal P's apart from `version`, and docs/api/openapi.json apart from
 #      `info.version`. GitHub lists at most 300 files on a commit; 300 or more is refused.
 #      scripts/test-community-pg-green.sh checks the list against both;
+#   2b. a release branch may carry cherry-picks of main between P and T (release-publish.yml,
+#      DOR-4636). From T's parent, each commit not on main (compare <commit>...main does not read
+#      ahead or identical) must have one parent and exactly one `(cherry picked from commit
+#      <sha>)` line; it is stepped over and its source kept, at most 20 of them. The first commit
+#      on main is the P the rest checks. A pick's bytes are not compared here: tag-is-on-main,
+#      which this job needs, ran main's release-branch check, which refuses any commit after P
+#      that is not a byte-exact cherry-pick of main or the metadata-only release commit;
 #   3. P is on main's first-parent history, read as scripts/release-gate.sh reads it: compare
 #      P...main reads ahead or identical, behind by 0, every commit listed, and following first
 #      parents back from main's head reaches P;
-#   4. P passes exactly the check above (community-pg-green.jq at P).
+#   4. P passes exactly the check above (community-pg-green.jq at P);
+#   5. with picks, community-pg ran after merge, so a pick's own merge may never have passed it,
+#      and a later run passing may be a later fix the branch did not pick: for each pick's
+#      source, the FIRST completed push or canary run of test.yml on main that held it (newest
+#      first among the latest 100, not a bisect, not cancelled or skipped; held means compare
+#      <source>...<run head> reads ahead or identical) must have passed community-pg. No such run
+#      yet, or every one of the 100 holding it (so the first is out of sight), refuses.
 # Anything else refuses, naming the commit and the condition. A read that fails refuses.
 #
 # GH overrides the gh binary (the fixture suite's stub).
@@ -122,6 +135,27 @@ done < <(tail -n +3 <<<"$raw")
 # 3. P on main's first-parent history (as scripts/release-gate.sh reads it).
 head=$("$GH" api "repos/$REPO/commits/main" --jq .sha) || refuse "cannot read main's head"
 [[ "$head" =~ $SHA_RE ]] || refuse "cannot read main's head"
+
+# 2b. Step over the release branch's cherry-picks to the first commit on main.
+picks=()
+while :; do
+  on=$("$GH" api "repos/$REPO/compare/$P...$head?per_page=1" --jq .status) ||
+    refuse "cannot read whether $P is on main"
+  # P...main reads ahead (main holds P) or identical (P is main's head) only when P is on main.
+  case $on in ahead | identical) break ;; esac
+  [ "${#picks[@]}" -lt 20 ] || refuse "$not: more than 20 commits between $SHA and main"
+  pick=$("$GH" api "repos/$REPO/commits/$P" --jq '([.parents[].sha] | join(" ")),
+    ([.commit.message | split("\n")[] | (capture("^\\s*\\(cherry picked from commit (?<s>[0-9a-f]{40})\\)\\s*$") | .s)?] | join(" "))') ||
+    refuse "cannot read commit $P"
+  # No pick line leaves the second line empty, and $(...) drops it: read it as empty.
+  { IFS= read -r parent && { IFS= read -r source || source=''; }; } <<<"$pick"
+  [[ "$parent" =~ $SHA_RE && "$source" =~ $SHA_RE ]] ||
+    refuse "$not: $P is neither on main nor a cherry-pick of one main commit with one parent"
+  picks+=("$source")
+  P=$parent
+done
+[ "${#picks[@]}" -eq 0 ] || echo "$SHA is on ${#picks[@]} cherry-pick(s) of main; P is $P"
+
 raw=$("$GH" api --paginate "repos/$REPO/compare/$P...$head?per_page=100" \
   --jq '{status, ahead_by, behind_by, commits: [.commits[] | {sha, parents: [.parents[].sha]}]}') ||
   refuse "cannot read main's history from P $P"
@@ -146,4 +180,38 @@ pv=$VERDICT
 if [[ "$pv" != PASS* ]]; then
   refuse "$SHA is a release commit on $P, but $P has no passing run: ${pv#FAIL }"
 fi
-echo "$pv (on $P, the parent of release commit $SHA, which changes only release files)"
+if [ "${#picks[@]}" -eq 0 ]; then
+  echo "$pv (on $P, the parent of release commit $SHA, which changes only release files)"
+  exit 0
+fi
+
+# 5. The picks: the first run on main that tested each pick's source must have passed.
+echo "$pv (on $P, the release point under ${#picks[@]} cherry-pick(s) and release commit $SHA)"
+cand=$("$GH" api "repos/$REPO/actions/workflows/test.yml/runs?branch=main&status=completed&per_page=100" \
+  --jq '.workflow_runs[] | select((.event == "push" or .event == "schedule") and .head_branch == "main")
+    | select((.display_title // "") | startswith("bisect ") | not)
+    | select(.conclusion != "cancelled" and .conclusion != "skipped") | "\(.id) \(.head_sha)"') ||
+  refuse "cannot read the latest test.yml runs on main"
+for s in "${picks[@]}"; do
+  # Newest first: the runs that hold s run back to the first one that tested it.
+  first='' seen_out=''
+  while read -r id hsha; do
+    [[ "$id" =~ ^[0-9]+$ && "$hsha" =~ $SHA_RE ]] || continue
+    st=$("$GH" api "repos/$REPO/compare/$s...$hsha?per_page=1" --jq .status) ||
+      refuse "cannot read whether test.yml run $id on main holds cherry-picked $s"
+    case $st in
+      ahead | identical) first=$id ;;
+      *) seen_out=1 && break ;;
+    esac
+  done <<<"$cand"
+  [ -n "$first" ] ||
+    refuse "$SHA carries a cherry-pick of $s, which no run of test.yml on main has tested yet; run this job again once one has passed"
+  [ -n "$seen_out" ] ||
+    refuse "$SHA carries a cherry-pick of $s, older than the latest 100 runs of test.yml on main, so the first run that tested it cannot be read"
+  ok=$("$GH" api --paginate "repos/$REPO/actions/runs/$first/jobs?per_page=100" \
+    --jq '.jobs[] | select(.name == "community-pg") | "\(.status) \(.conclusion)"') ||
+    refuse "cannot read the jobs of test.yml run $first"
+  grep -qx 'completed success' <<<"$ok" ||
+    refuse "$SHA carries a cherry-pick of $s, but community-pg did not pass in test.yml run $first, the first on main that tested it; if that was a flake, re-run it, then this job"
+  echo "PASS cherry-pick of $s: test.yml run $first, the first on main that tested it, passed community-pg"
+done
