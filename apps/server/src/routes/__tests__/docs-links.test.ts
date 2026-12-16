@@ -1,48 +1,71 @@
 /**
  * @vitest-environment node
  *
- * `GET /api/documents/index` (DOR-2982): the docs in one space while the Docs
- * experiment is on, the `/api` 404 while it is off, and the files routes'
- * directory boundary on `cwd`. The space is a real temporary folder.
+ * The docs in one space on the capability mount (DOR-2982, DOR-4978):
+ * `GET /api/documents/index` and `GET /api/documents/lookup` while the Docs
+ * experiment is on, and the `/api` 404 on both doors, the REST path and
+ * `POST /api/capabilities/{id}/invoke`, while it is off (`http.experiment`),
+ * before the query is read. The space is a real temporary folder.
  */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Hono } from 'hono';
-
-const config = vi.hoisted(() => ({ docs: undefined as { enabled: boolean } | undefined }));
-vi.mock('../../services/core/config-manager.js', () => ({
-  configManager: { get: (key: string) => (key === 'docs' ? config.docs : undefined) },
-}));
-vi.mock('../../lib/logger.js', () => ({
-  logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
-
-import type { ApiEnv } from '../../http/api-chain.js';
-import { initBoundary } from '../../lib/boundary.js';
-import { resetDocIndexCacheForTests } from '../../services/docs/links/doc-index.js';
-import { createDocLinkRoutes, type DocLinkRouteDeps } from '../docs-links.js';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import request from '@dorkos/test-utils/supertest';
+import { listeningServer } from '@dorkos/test-utils/listening-server';
+import { noopLogger } from '@dorkos/shared/logger';
 import { problemBody } from '@dorkos/http-kit';
+
+import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { initBoundary } from '../../lib/boundary.js';
+import { configManager, initConfigManager } from '../../services/core/config-manager.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { findRequestedAction } from '../../services/core/permissions/permission-capabilities.js';
+import { experimentOn } from '../../services/core/config/describe-experiments.js';
+import { createDocumentsDomain } from '../../services/docs/doors/doc-link-capabilities.js';
+import { docReads } from '../../services/docs/doc-reads.js';
+import { resetDocIndexCacheForTests } from '../../services/docs/links/doc-index.js';
+import { createCapabilityHttpRoutes } from '../capability-http.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+
+const documentsDomain = createDocumentsDomain(docReads);
+const registry = composeRegistry([documentsDomain], { logger: noopLogger });
+const server = listeningServer(
+  honoGroupListener([
+    {
+      path: '/',
+      routes: createCapabilityHttpRoutes({
+        registry: () => registry,
+        capabilities: documentsDomain.capabilities,
+      }),
+    },
+    { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
+  ])
+);
+
+/** The answer a path no route serves gets, which the experiment's 404 must match. */
+const API_404 = problemBody('not_found', { detail: 'This server has no API route at that path.' });
 
 let base: string;
 let space: string;
 
-/** The routes mounted where the app mounts them. */
-function app(deps?: DocLinkRouteDeps): Hono<ApiEnv> {
-  return new Hono<ApiEnv>().route('/api/documents', createDocLinkRoutes(deps));
+/** Turn the Docs experiment on or off, as the Settings switch does. */
+function docs(enabled: boolean): void {
+  configManager.set('docs', { enabled });
 }
 
-/** `GET /api/documents/index` for one working directory. */
-function getIndex(target: Hono<ApiEnv>, cwd: string | null): Promise<Response> {
-  const query = cwd === null ? '' : `?cwd=${encodeURIComponent(cwd)}`;
-  return Promise.resolve(target.request(`/api/documents/index${query}`));
-}
-
-beforeEach(async () => {
-  resetDocIndexCacheForTests();
-  config.docs = { enabled: true };
+beforeAll(async () => {
   base = realpathSync(mkdtempSync(path.join(tmpdir(), 'docs-links-route-')));
+  initConfigManager(path.join(base, 'home'));
   space = path.join(base, 'space');
   mkdirSync(path.join(space, 'notes'), { recursive: true });
   writeFileSync(path.join(space, 'README.md'), '# Welcome\n');
@@ -50,59 +73,75 @@ beforeEach(async () => {
   await initBoundary(space);
 });
 
-afterEach(() => {
+afterAll(() => {
   rmSync(base, { recursive: true, force: true });
 });
 
+beforeEach(() => {
+  resetDocIndexCacheForTests();
+  docs(true);
+});
+
+const LISTED = {
+  root: '',
+  docs: [
+    { path: 'README.md', title: 'Welcome', slug: 'readme' },
+    { path: 'notes/plan.md', title: 'Launch plan', slug: 'plan' },
+  ],
+  truncated: false,
+};
+
 describe('GET /api/documents/index', () => {
-  it('lists the space’s docs while Docs is on', async () => {
-    const res = await getIndex(app(), space);
+  it('lists the space’s docs while Docs is on, never cached', async () => {
+    const res = await request(server).get('/api/documents/index').query({ cwd: space });
     expect(res.status).toBe(200);
-    expect(res.headers.get('cache-control')).toBe('no-store');
-    await expect(res.json()).resolves.toEqual({
-      root: space,
-      docs: [
-        { path: 'README.md', title: 'Welcome', slug: 'readme' },
-        { path: 'notes/plan.md', title: 'Launch plan', slug: 'plan' },
-      ],
-      truncated: false,
-    });
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.body).toEqual({ ...LISTED, root: space });
   });
 
-  it('answers the /api 404 while Docs is off, read on every request', async () => {
-    const live = app();
-    config.docs = { enabled: false };
-    const off = await getIndex(live, space);
-    expect(off.status).toBe(404);
-    await expect(off.json()).resolves.toEqual(
-      problemBody('not_found', { detail: 'This server has no API route at that path.' })
-    );
+  it('answers the /api 404 on both doors while Docs is off, read on every request', async () => {
+    docs(false);
+    const rest = await request(server).get('/api/documents/index').query({ cwd: space });
+    expect(rest.status).toBe(404);
+    expect(rest.body).toEqual(API_404);
+    const invoke = await request(server)
+      .post('/api/capabilities/documents.list_docs/invoke')
+      .send({ cwd: space });
+    expect(invoke.status).toBe(404);
+    expect(invoke.body).toEqual(API_404);
 
-    config.docs = undefined;
-    expect((await getIndex(live, space)).status).toBe(404);
-
-    config.docs = { enabled: true };
-    expect((await getIndex(live, space)).status).toBe(200);
+    docs(true);
+    const on = await request(server)
+      .post('/api/capabilities/documents.list_docs/invoke')
+      .send({ cwd: space });
+    expect(on.status).toBe(200);
+    expect(on.body).toEqual({ ...LISTED, root: space });
   });
 
-  it('never reads the disk while Docs is off', async () => {
-    const index = vi.fn();
-    const res = await getIndex(app({ enabled: () => false, index, resolve: vi.fn() }), space);
-    expect(res.status).toBe(404);
-    expect(index).not.toHaveBeenCalled();
+  it('answers the 404, not a validation error, for a malformed query while Docs is off', async () => {
+    docs(false);
+    for (const res of [
+      await request(server).get('/api/documents/index'),
+      await request(server).get('/api/documents/lookup').query({ cwd: space }),
+      await request(server).post('/api/capabilities/documents.find_doc/invoke').send({}),
+    ]) {
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual(API_404);
+    }
   });
 
   it('refuses a request with no cwd', async () => {
-    const res = await getIndex(app(), null);
+    const res = await request(server).get('/api/documents/index');
     expect(res.status).toBe(400);
-    await expect(res.json()).resolves.toMatchObject({ code: 'invalid_request' });
+    expect(res.body).toMatchObject({ code: 'invalid_request' });
   });
 
-  it('refuses a cwd that is relative or not an existing folder', async () => {
+  it('refuses a cwd that is relative or not an existing folder, in the hand route’s words', async () => {
     for (const cwd of ['space', path.join(space, 'missing'), path.join(space, 'README.md')]) {
-      const res = await getIndex(app(), cwd);
+      const res = await request(server).get('/api/documents/index').query({ cwd });
       expect(res.status).toBe(400);
-      await expect(res.json()).resolves.toMatchObject({
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toMatchObject({
         code: 'invalid_request',
         detail: 'Docs need an existing folder. Pick another one.',
       });
@@ -110,80 +149,76 @@ describe('GET /api/documents/index', () => {
   });
 
   it('refuses a cwd outside the directory boundary', async () => {
-    const res = await getIndex(app(), base);
+    const res = await request(server).get('/api/documents/index').query({ cwd: base });
     expect(res.status).toBe(403);
-    await expect(res.json()).resolves.toMatchObject({
+    expect(res.body).toMatchObject({
       code: 'outside_boundary',
       detail: 'Pick a folder inside the ones DorkOS may use.',
     });
   });
-
-  it('answers 500 in plain words when the listing fails', async () => {
-    const index = vi.fn().mockRejectedValue(new Error('disk gone'));
-    const res = await getIndex(app({ enabled: () => true, index, resolve: vi.fn() }), space);
-    expect(res.status).toBe(500);
-    expect(res.headers.get('content-type')).toMatch(/^application\/problem\+json/);
-    await expect(res.json()).resolves.toMatchObject({
-      code: 'internal_error',
-      detail: 'Couldn’t list the docs here.',
-    });
-  });
-
-  it('gates only its own paths, so another /api/documents group still answers', async () => {
-    const shared = app({ enabled: () => false, index: vi.fn(), resolve: vi.fn() });
-    shared.get('/api/documents/other', (c) => c.text('other group'));
-    const res = await shared.request('/api/documents/other');
-    expect(res.status).toBe(200);
-    await expect(res.text()).resolves.toBe('other group');
-  });
 });
-
-/** `GET /api/documents/lookup` for one target. */
-function getResolve(target: Hono<ApiEnv>, query: Record<string, string>): Promise<Response> {
-  return Promise.resolve(target.request(`/api/documents/lookup?${new URLSearchParams(query)}`));
-}
 
 describe('GET /api/documents/lookup', () => {
   it('finds one target through the whole space, nearest first', async () => {
-    const res = await getResolve(app(), { cwd: space, target: 'launch plan', from: 'README.md' });
+    const res = await request(server)
+      .get('/api/documents/lookup')
+      .query({ cwd: space, target: 'launch plan', from: 'README.md' });
     expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toEqual({
+    expect(res.body).toEqual({
       doc: { path: 'notes/plan.md', title: 'Launch plan', slug: 'plan' },
       complete: true,
     });
   });
 
   it('answers a null doc, and whether the look was complete, for a missing target', async () => {
-    const res = await getResolve(app(), { cwd: space, target: 'Nowhere' });
-    await expect(res.json()).resolves.toEqual({ doc: null, complete: true });
-  });
-
-  it('answers the /api 404 while Docs is off, and reads nothing', async () => {
-    const resolve = vi.fn();
-    const res = await getResolve(app({ enabled: () => false, index: vi.fn(), resolve }), {
-      cwd: space,
-      target: 'plan',
-    });
-    expect(res.status).toBe(404);
-    expect(resolve).not.toHaveBeenCalled();
+    const res = await request(server)
+      .get('/api/documents/lookup')
+      .query({ cwd: space, target: 'Nowhere' });
+    expect(res.body).toEqual({ doc: null, complete: true });
   });
 
   it('refuses a missing target, a bad space and a cwd outside the boundary', async () => {
-    expect((await getResolve(app(), { cwd: space })).status).toBe(400);
-    expect((await getResolve(app(), { cwd: 'space', target: 'plan' })).status).toBe(400);
-    expect((await getResolve(app(), { cwd: base, target: 'plan' })).status).toBe(403);
+    const lookup = (query: Record<string, string>) =>
+      request(server).get('/api/documents/lookup').query(query);
+    expect((await lookup({ cwd: space })).status).toBe(400);
+    expect((await lookup({ cwd: 'space', target: 'plan' })).status).toBe(400);
+    expect((await lookup({ cwd: base, target: 'plan' })).status).toBe(403);
   });
 });
 
-describe('the Docs switch comes before the query', () => {
-  it('answers the /api 404, not a validation error, for a malformed query while Docs is off', async () => {
-    config.docs = { enabled: false };
-    const off = app();
-    for (const res of [await getIndex(off, null), await getResolve(off, { cwd: space })]) {
-      expect(res.status).toBe(404);
-      await expect(res.json()).resolves.toEqual(
-        problemBody('not_found', { detail: 'This server has no API route at that path.' })
+// The side map places docs/doors on the space side (architect, DOR-4978), and
+// computer-wall checks only computer-side files, so this holds the folder to
+// definitions only: nothing from the computer-side rest of services/docs.
+describe('the docs doors folder', () => {
+  it('imports nothing from the rest of services/docs', () => {
+    const docs = fileURLToPath(new URL('../../services/docs/', import.meta.url));
+    const doors = path.join(docs, 'doors');
+    const reaches = readdirSync(doors)
+      .filter((file) => file.endsWith('.ts'))
+      .flatMap((file) =>
+        [...readFileSync(path.join(doors, file), 'utf8').matchAll(/from '(\.[^']+)'/g)]
+          .map((match) => match[1]!)
+          .filter((specifier) => {
+            const target = path.resolve(doors, specifier);
+            return target.startsWith(docs) && !target.startsWith(`${doors}${path.sep}`);
+          })
+          .map((specifier) => `${file}: ${specifier}`)
       );
-    }
+    expect(reaches).toEqual([]);
+  });
+});
+
+// Security review (DOR-4978): a permission request runs its action in-process, past the doors,
+// so it must not find a capability whose experiment is off.
+describe('a permission request for a docs read', () => {
+  it('finds the read only while the Docs experiment is on', () => {
+    docs(false);
+    expect(
+      findRequestedAction(registry, 'documents.list_docs', null, experimentOn)
+    ).toBeUndefined();
+    docs(true);
+    expect(findRequestedAction(registry, 'documents.list_docs', null, experimentOn)?.id).toBe(
+      'documents.list_docs'
+    );
   });
 });

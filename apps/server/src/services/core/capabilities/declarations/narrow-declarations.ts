@@ -11,6 +11,7 @@ import type { CapabilityDefinition, CapabilityNetworkMode } from '../capability-
 import type { ConfirmFirstBar } from './confirm-first.js';
 import { assertGateActionId } from './gate-action.js';
 import { assertRequires } from './requires.js';
+import { assertExperiment } from './experiment-gate.js';
 
 /**
  * The only capabilities that may declare `cancelWindow`, the 60-second hold
@@ -171,6 +172,7 @@ export function assertNarrowDeclarations(
   assertCallerBar(capability);
   assertGateActionId(capability);
   assertRequires(capability);
+  assertExperiment(capability);
   assertRaisedHintsOnly(capability);
   if (capability.cancelWindow && !CANCEL_WINDOW_CAPABILITY_IDS.has(id)) {
     throw new Error(`Capability registry: "${id}" may not declare a cancel window.`);

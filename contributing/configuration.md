@@ -2066,7 +2066,7 @@ It is a new top-level section, so conf writes its default before migrations run;
 
 `docs.enabled` defaults to `false` (DOR-2993). Settings → Advanced → Experiments lists **Docs**. People can change it in Settings; agents can read it but cannot change it.
 
-One leaf gates every Docs feature (DOR-2981 to DOR-2984). On the server, `docsEnabled()` (`services/docs/docs-enabled.ts`) is read per request, and each `/api/documents` group answers the `/api` 404 while it is off (wiki links: `routes/docs-links.ts`). The prefix is `/api/documents` because `/api/docs` is the API reference page, which answers every path beneath it. In the client, `useExperimentEnabledState(DOCS_EXPERIMENT)` gates every Docs prop the canvas editor gets, so with it off the editor receives none and no doc index is read (`useDocWikiLinks` in `features/docs`).
+One leaf gates every Docs feature (DOR-2981 to DOR-2984). On the server, each `/api/documents` capability declares `http.experiment: 'docs.enabled'`, so both HTTP doors answer the `/api` 404 while it is off, read per request (wiki links: `services/docs/doors/doc-link-capabilities.ts`; the gate: `services/core/capabilities/declarations/experiment-gate.ts`). The prefix is `/api/documents` because `/api/docs` is the API reference page, which answers every path beneath it. In the client, `useExperimentEnabledState(DOCS_EXPERIMENT)` gates every Docs prop the canvas editor gets, so with it off the editor receives none and no doc index is read (`useDocWikiLinks` in `features/docs`).
 
 It is a new top-level section, so conf writes its default before migrations run and no migration key is needed. Graduation is tracked in DOR-2993.
 

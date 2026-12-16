@@ -119,7 +119,6 @@ import { createRelayPasskeyPageRoutes } from '../routes/relay-passkey-page.js';
 import { MAC_HOME_PATHS, createMacHomePathsRoutes } from '../routes/mac-home-paths.js';
 import { createDevicesRoutes } from '../routes/devices.js';
 import { createOwnerFactorRoutes } from '../routes/owner-factors.js';
-import { createDocLinkRoutes } from '../routes/docs-links.js';
 import { createRemoteCommunitiesRoutes } from '../routes/remote-communities.js';
 import { createSearchRoutes, type SearchRouterDeps } from '../routes/search.js';
 import { createSessionLocationsRoutes } from '../routes/session-locations.js';
@@ -560,8 +559,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // A person's own signed-in devices, and signing them out (DOR-2969).
   app.route('/api/devices', createDevicesRoutes());
   app.route('/api/owner-factors', createOwnerFactorRoutes());
-  // The docs in one space, for wiki links; the `/api` 404 while Docs is off.
-  app.route('/api/documents', createDocLinkRoutes());
   if (deps.terminal) app.route('/api/terminal', createTerminalRoutes(deps.terminal));
   if (deps.localBrowser) {
     const viewerInput = () => env.DORKOS_AGENT_BROWSER_STREAM && env.DORKOS_AGENT_BROWSER_INPUT;
