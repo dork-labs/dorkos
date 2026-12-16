@@ -191,6 +191,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'mcp.check_global_tools': 'outside',
   // A person's Heartbeat page: each beat's summary can quote what the beat read (agents are refused).
   'heartbeat.view_page': 'outside',
+  // A person's list of memory tidies: a failed run's summary can quote the model's plan, which
+  // read the notes (person-only, DOR-4308).
+  'memory.tidy_runs': 'outside',
   mesh_discover: 'outside',
   test_extension: 'outside',
   // ── What other turns read or said ──────────────────────────────────────────
@@ -472,6 +475,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'local_browser.state': 'local',
   'local_browser.ask_person': 'local',
   'memory.write': 'local',
+  // A person's memory tidy doors (DOR-4308): a mode, counts, a time and yes-or-no answers.
+  'memory.tidy_status': 'local',
+  'memory.tidy_now': 'local',
+  'memory.tidy_undo': 'local',
+  'memory.tidy_mode': 'local',
   'ui.configure_doc_channel': 'local',
   'ui.approve_doc_route': 'local',
   'ui.revoke_doc_route': 'local',
