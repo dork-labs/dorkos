@@ -117,8 +117,9 @@ const AREA_NOTE =
   'a person’s own to-do writes; agents use todo_add, todo_update and the promise tools';
 
 /**
- * The person writing. Only the mount's answers decide it: proven by the owner's own session
- * (`ownerProven`, which a held network device never is), else unproven, with the no-owner allowance
+ * The person writing. Only the mount's answers decide it: proven by the owner's own session, or,
+ * with no owner account, by being the person at this computer (`ownerProven`, which a held network
+ * device never is), else unproven, with the no-owner allowance
  * when the install has no owner account or the request is the owner's held network sign-in. A call
  * with no HTTP request gets the allowance only on an install with no owner.
  */

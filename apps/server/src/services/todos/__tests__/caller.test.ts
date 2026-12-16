@@ -25,6 +25,7 @@ import type { RequestFacts } from '../../../http/request-facts.js';
 import type { RequestUser } from '../../core/auth/session-gate.js';
 import { APPROVAL_TOKEN_HEADER } from '../../core/capabilities/index.js';
 import { requestFactsFor } from '../../../http/__tests__/described-request.js';
+import { personSessionWasMissing } from '../../../lib/person-without-session.js';
 import { callerAgentId, heldNetworkOwner, personProof } from '../caller.js';
 
 const OWNER_COOKIE: RequestUser = { userId: 'user_owner', credential: 'cookie' };
@@ -70,9 +71,62 @@ describe('personProof', () => {
     ).toBe(false);
   });
 
-  it('is never proven when no owner account exists', async () => {
+  it('is never proven by a sign-in that is not the owner, when no owner account exists', async () => {
     state.ownerId = null;
     expect(personProof(await here({ user: OWNER_COOKIE }))).toBe(false);
+  });
+});
+
+describe('personProof with no owner account (sign-in off)', () => {
+  it('is proven by the person at this computer: no sign-in, nothing a program sends', async () => {
+    state.ownerId = null;
+    expect(personProof(await here())).toBe(true);
+    expect(personProof(await here({ headers: { origin: 'http://localhost:4242' } }))).toBe(true);
+  });
+
+  it('is never an agent, an approval token, or a program key', async () => {
+    state.ownerId = null;
+    expect(personProof(await here({ headers: { 'x-dorkos-agent': 'token' } }))).toBe(false);
+    expect(personProof(await here({ headers: { [APPROVAL_TOKEN_HEADER]: 'tok' } }))).toBe(false);
+    expect(personProof(await here({ headers: { authorization: 'Bearer key' } }))).toBe(false);
+    expect(personProof(await here({ headers: { 'x-api-key': 'key' } }))).toBe(false);
+  });
+
+  it("is never another site's page", async () => {
+    state.ownerId = null;
+    expect(personProof(await here({ headers: { origin: 'http://evil.example' } }))).toBe(false);
+    expect(personProof(await here({ headers: { 'sec-fetch-site': 'cross-site' } }))).toBe(false);
+  });
+
+  it('is never another device on the network', () => {
+    state.ownerId = null;
+    const fromNetwork: RequestFacts = {
+      headers: { host: '192.168.1.20:4243' },
+      peerAddress: '192.168.1.31',
+      forwardedAddress: undefined,
+      connectionEncrypted: false,
+      ingress: 'lan',
+      user: undefined,
+      agentIdentity: undefined,
+    };
+    expect(personProof(fromNetwork)).toBe(false);
+  });
+
+  it('leaves no step-up note on the request it only answers about', async () => {
+    const facts = { ...(await here()), method: 'GET' };
+    expect(personProof(facts)).toBe(false);
+    expect(personSessionWasMissing(facts)).toBe(false);
+  });
+
+  it('answers the same for a read as for a change', async () => {
+    state.ownerId = null;
+    expect(personProof({ ...(await here()), method: 'GET' })).toBe(true);
+    state.ownerId = 'user_owner';
+    expect(personProof({ ...(await here()), method: 'GET' })).toBe(false);
+  });
+
+  it('stops the moment an owner account exists', async () => {
+    expect(personProof(await here())).toBe(false);
   });
 });
 
