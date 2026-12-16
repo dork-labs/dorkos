@@ -203,6 +203,8 @@ describe('a marketplace card the agent raised can be withdrawn by the id it was 
         packagePath: mkdtempSync(join(tmpdir(), 'withdraw-card-staged-')),
       }),
       install: vi.fn(),
+      previewRevert: vi.fn(),
+      revert: vi.fn(),
       update: vi.fn(),
       resolveLatest: vi.fn(),
     };

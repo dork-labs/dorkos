@@ -34,7 +34,8 @@ export interface PackageVersionFacts {
 /** What happened to a package. */
 export type PackageChange =
   | {
-      kind: 'installed' | 'updated';
+      /** `reverted`: an undo put back the version an approved update replaced (DOR-4852). */
+      kind: 'installed' | 'updated' | 'reverted';
       name: string;
       source?: string;
       projectPath?: string;
@@ -50,6 +51,15 @@ export type PackageChange =
       /** Whether the package is gone now (the removal half ran, the install did not). */
       removed: boolean;
       error: string;
+    }
+  | {
+      /** An undo DorkOS refused before changing anything (DOR-4852). */
+      kind: 'revert_refused';
+      name: string;
+      projectPath?: string;
+      /** The hash the undo's card bound, when it had one. */
+      contentHash?: string;
+      reason: string;
     };
 
 /** A short commit id: a full one is long hex, which redaction hides. */
@@ -130,6 +140,20 @@ export function recordPackageChange(change: PackageChange): void {
     });
     return;
   }
+  if (change.kind === 'revert_refused') {
+    recordAudit({
+      action: 'marketplace.revert_refused',
+      operation: 'modify',
+      target,
+      outcome: 'refused',
+      error: change.reason,
+      ...(change.contentHash
+        ? { change: [{ field: 'contentHash', after: auditHash(change.contentHash) }] }
+        : {}),
+      summary: `Refused to undo the update of ${change.name}${where}; nothing changed`,
+    });
+    return;
+  }
   const change_ = versionChanges(change.before, change.after);
   if (change.source) change_.push({ field: 'source', after: change.source });
   recordAudit({
@@ -138,8 +162,10 @@ export function recordPackageChange(change: PackageChange): void {
     target,
     outcome: 'ok',
     ...(change_.length ? { change: change_ } : {}),
-    summary: `${change.kind === 'installed' ? 'Installed' : 'Updated'} ${change.name}${
-      change.after.version ? ` ${change.after.version}` : ''
+    summary: `${{ installed: 'Installed', updated: 'Updated', reverted: 'Undid the update of' }[change.kind]} ${change.name}${
+      change.after.version
+        ? `${change.kind === 'reverted' ? ', back to' : ''} ${change.after.version}`
+        : ''
     }${where}`,
   });
 }

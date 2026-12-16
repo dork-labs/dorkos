@@ -752,6 +752,10 @@ function summaryOf(req: ConfirmationRequest): string {
     }
     case 'update': {
       const count = req.updates?.length ?? 0;
+      // An undo (DOR-4852) goes back, never to a newer version.
+      if (req.updates?.length === 1 && req.updates[0]!.revert) {
+        return `Undo the last update of ${name}: put back the version you approved before it. What that version runs is listed below. This can’t be undone.`;
+      }
       return `Update ${count} installed ${count === 1 ? 'package' : 'packages'} to a newer version, each where it is installed. What each new version runs is listed below.`;
     }
     case 'create-package':
