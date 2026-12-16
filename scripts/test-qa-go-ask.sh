@@ -82,6 +82,8 @@ check '... titled for this version and full P' "title=$title" "$(grep -F 'title=
 check '... labelled release-ok, where the gate reads GOs' 'labels[]=release-ok' "$(grep -F 'labels[]=' "$fx/posted")"
 check '... naming the full P in the body' yes "$(grep -qF -- "- P: \`$P\`" "$fx/posted" && echo yes || echo no)"
 check '... never holding the GO line itself' no "$(grep -q 'dorkos-qa-go' "$fx/posted" && echo yes || echo no)"
+check '... listing what also needs the PM GO (PM, Dec 16)' yesyes \
+  "$(grep -qF 'database or config migration' "$fx/posted" && echo yes || echo no)$(grep -qF 'public claim (pricing, sharing, privacy)' "$fx/posted" && echo yes || echo no)"
 check '... reading only open issues of that label' yes \
   "$(grep -qF 'issues?labels=release-ok&state=open&per_page=100' "$GH_LOG" && echo yes || echo no)"
 check 'every call names github.com' 0 "$(grep -cv -- '--hostname github.com ' "$GH_LOG" | tr -d ' ')"
