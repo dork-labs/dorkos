@@ -291,7 +291,18 @@ describe('a hand-off from a chat started with only its folder (DOR-5035)', () =>
         .listEntries(room.id, { limit: 100 })
         .filter((entry) => entry.kind === 'post' && entry.authorId === junoId)
         .map((entry) => entry.body.text)
-    ).toEqual([`${DRAFT}\n\n_Shared from another chat._`]);
+    ).toEqual([DRAFT]);
+    // The posting agent reads its own chat back through the rooms tools (DOR-4065).
+    const read = (await registry.invoke(
+      'rooms.read_history',
+      { roomId: room.id, limit: 5 },
+      { identity: juno, sessionId: SESSION, retryChannel: 'mcp-argument' }
+    )) as { entries: Array<{ text: string; sharedFrom?: Record<string, unknown> }> };
+    expect(read.entries.find((entry) => entry.text === DRAFT)?.sharedFrom).toMatchObject({
+      chatId: SESSION,
+      link: `/r/dork:chat:${SESSION}`,
+      runtime: 'fake-live',
+    });
     await expect(
       registry.invoke(
         'rooms.handoff_status',

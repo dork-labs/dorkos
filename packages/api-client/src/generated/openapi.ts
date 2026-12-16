@@ -18362,6 +18362,7 @@ export interface components {
             handedOff?: {
                 sessionId: string;
             };
+            sharedFrom?: components["schemas"]["RoomSharedFrom"];
             /**
              * @description Set on an agent's scripted greeting DorkOS wrote for it, such as DorkBot's first-run welcome in #team. It woke nobody, and it stays in the app: a chat bridge never delivers it.
              * @enum {string}
@@ -18436,6 +18437,19 @@ export interface components {
         };
         /** @enum {string} */
         RoomWaitingKind: "approval" | "question" | "elicitation";
+        /** @description Set on a post an agent's room chat made from a draft another of that agent's chats handed it (DOR-4065). The app never shows it; agents read it in room history and their turn context. It names no chat: a chat id opens nothing without that chat's own access. Only the server writes it. */
+        RoomSharedFrom: {
+            /** @description The chat that wrote the draft. */
+            sessionId: string;
+            /** @enum {string} */
+            kind: "direct" | "spin-off" | "scheduled-task" | "heartbeat" | "room" | "other";
+            /** @description The runtime that chat runs on, when known. */
+            runtime?: string;
+            /** @description When that chat handed the draft over (ISO 8601). */
+            draftedAt: string;
+            /** @description Whether a chat message reaches that chat, so a reply can be passed on to it. */
+            replies: boolean;
+        };
         MentionSpan: {
             /** @description UTF-16 code-unit offset of the `@` in the raw body text. */
             offset: number;

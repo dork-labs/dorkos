@@ -12,7 +12,7 @@ import type { DbTransaction } from '@dorkos/db';
 import { postLevelFor, unknownLevelMarks } from '../../core/turn-power/turn-levels.js';
 import { mergeMarks, type TurnMarks } from '../../core/turn-power/turn-marks.js';
 import { directChatHoldApplies } from '../limits/direct-chat-hold.js';
-import type { RoomAttachment, RoomMoment } from '@dorkos/shared/room-schemas';
+import type { RoomAttachment, RoomMoment, RoomSharedFrom } from '@dorkos/shared/room-schemas';
 import type { ForwardVia } from '@dorkos/shared/chat-messages';
 import { logger } from '../../../lib/logger.js';
 import type { AttachmentRowStore } from '../attachments/attachment-row-store.js';
@@ -84,6 +84,8 @@ export interface RoomPostInput {
    * live turn's provenance is read. No request body or tool argument carries one.
    */
   standInDispatchId?: string;
+  /** Set only for a hand-off's post: the agent's own chat that wrote it (DOR-4065). */
+  sharedFrom?: RoomSharedFrom;
 }
 
 /** The two doors a message comes through, and the files it may bring. */
@@ -256,6 +258,8 @@ export class RoomPosting {
        * identity even when it has no verified chat (DOR-3107).
        */
       callerAgentVerified?: boolean;
+      /** A hand-off's source, set only by the rooms capability for the seat's own post. */
+      sharedFrom?: RoomSharedFrom;
     },
     postBind?: (entryId: string, tx: DbTransaction, seq: number) => void
   ): PostedEntry {
@@ -363,7 +367,8 @@ export class RoomPosting {
    * @param roomId - The room the draft was for.
    * @param viewer - Whose sight of the room decides whether it is visible (the agent's, today).
    * @param input.authorId - The agent whose room chat it was handed to.
-   * @param input.text - The draft, with the line that says where it came from.
+   * @param input.text - The draft, as written.
+   * @param input.sharedFrom - Where the draft came from, kept on the post for agents (DOR-4065).
    * @param input.replyTo - The thread the sender named, if any.
    * @param input.vouching - The chat that wrote the draft, and the room chat.
    * @param input.carriedMarks - The marks the hand-off saved from the drafting chat.
@@ -381,6 +386,7 @@ export class RoomPosting {
       vouching: readonly string[];
       carriedMarks: TurnMarks;
       dispatchId: string;
+      sharedFrom: RoomSharedFrom;
     },
     postBind: (entryId: string, tx: DbTransaction, seq: number) => void
   ): PostedEntry {
@@ -403,6 +409,7 @@ export class RoomPosting {
         text: input.text,
         ...(replyTo !== undefined ? { replyTo } : {}),
         standInDispatchId: input.dispatchId,
+        sharedFrom: input.sharedFrom,
       },
       authorLevel,
       input.vouching,

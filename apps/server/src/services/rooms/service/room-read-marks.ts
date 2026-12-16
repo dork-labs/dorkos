@@ -87,7 +87,7 @@ export function projectRead(
     caller,
     entries.map((entry) => ({ roomId, entry }))
   );
-  return entries.map((entry) => projectEntry(rooms, entry));
+  return entries.map((entry) => projectEntry(rooms, entry, caller.identity?.agentPath));
 }
 
 /**
@@ -107,7 +107,7 @@ export function projectMemberMatches(
   return matches.map((match) => ({
     roomId: match.roomId,
     room: sanitizeIdentity(match.name),
-    ...projectEntry(rooms, match.entry),
+    ...projectEntry(rooms, match.entry, caller.identity?.agentPath),
   }));
 }
 
