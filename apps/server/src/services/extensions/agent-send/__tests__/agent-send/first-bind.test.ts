@@ -18,7 +18,7 @@ import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../../../
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../../../session/origin/session-started-by-store.js';
+} from '../../../../conversations/chat-origin/session-started-by-store.js';
 import { createComputerTurnPort } from '../../../../session/turn-port/computer-turn-port.js';
 import { setRunAgentResolver } from '../../../../session/turn-port/index.js';
 import { setStartWorkService, StartWorkService } from '../../../start-work.js';
