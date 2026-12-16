@@ -7,9 +7,8 @@
  * of the computer in its context, so the gate applies the wire table and every
  * row the call writes names the computer (`source: { via: 'computer', hostId }`).
  *
- * A call that needs a person's yes waits for it, when the caller brings a hold:
- * the card is on the person's Needs you list, since the chat has no stream on
- * the home yet. A call from an ended run's background work is
+ * A call that needs a person's yes gets today's check-back answer: no hold yet
+ * (W12's held calls come next). A call from an ended run's background work is
  * refused over the wire for now: its frozen level and marks are applied to the
  * in-session facts locally, which a remote run does not have on the home.
  *
@@ -63,8 +62,7 @@ export function invokeWireToolCall(
           mcpServer: 'in-session',
           wireComputer: caller.proof,
         },
-        // No live chat on the home: a held call's card is on the person's Needs you list.
-        caller.hold ? { ...caller.hold, ...(signal ? { signal } : {}) } : undefined,
+        undefined,
         signal
       ),
     { viaComputer }

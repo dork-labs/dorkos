@@ -15,8 +15,6 @@
 import type { RelayCall } from '@dorkos/shared/session-relay-agent-computer';
 import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
 
-export { CallAbandoned } from '../computer-status/computer-calls.js';
-
 /** A `tools.list` or `tools.call` as its frame carried it. */
 export type WireToolsCall = Extract<RelayCall, { op: 'tools.list' | 'tools.call' }>;
 
@@ -26,12 +24,8 @@ interface WireToolsCaller {
   readonly hostId: string;
   /** The boot the connection's first status named. */
   readonly bootId: string;
-  /** The call's own id, made on the computer. */
-  readonly callId: string;
   /** The features both sides named on this connection. */
   readonly agreed: readonly AgentComputerFeature[];
-  /** Take one of the computer's held places while the call waits on a person; `false` when all are taken. */
-  readonly hold: () => boolean;
 }
 
 /** What serves the two calls: startup's composition over the tools port. */
@@ -72,9 +66,7 @@ export function serveTools(
   caller: {
     hostId: string | undefined;
     bootId: string | null;
-    callId: string;
     agreed: readonly AgentComputerFeature[];
-    hold: () => boolean;
   }
 ): Promise<unknown> {
   if (!server) throw new Error('No tools server is registered yet.');
@@ -85,8 +77,6 @@ export function serveTools(
   return server.serve(call, signal, {
     hostId: caller.hostId,
     bootId: caller.bootId,
-    callId: caller.callId,
     agreed: caller.agreed,
-    hold: caller.hold,
   });
 }
