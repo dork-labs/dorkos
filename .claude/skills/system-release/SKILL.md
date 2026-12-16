@@ -434,7 +434,7 @@ gh workflow run daily-release.yml -R dork-labs/dorkos --ref main -f action=cut -
 
 - `version` and `p` are each optional; left out, the workflow picks them. `p` must be one the gate can cut.
 - Add `-f confirm=true` only for a new major.
-- A manual cut takes the day's slot, so no daily cut follows it that day.
+- A manual cut takes the day's slot, so no daily cut follows it that day. The day is the UTC day: a cut started by hand after 18:00 Chicago time (00:00 UTC) uses up the next day's 15:07 UTC slot. 0.154.0, cut by hand at 00:56 UTC on Dec 16, meant no daily cut ran that day.
 - It is refused while anything is in flight, or while the hold is set. Lifting the hold is the PM's call; only the PM lifts it.
 
 **A rehearsal** writes nothing and shows the next cut's plan, then replays the steps after npm for the newest version on npm:
