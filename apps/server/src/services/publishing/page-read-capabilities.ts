@@ -7,7 +7,7 @@
  * | `page.preview` | `POST /api/page-previews` | `page_preview` | `page preview`| `local`    |
  * | `page.list`    | `GET /api/pages`          | `page_list`    | `page list`   | `self`     |
  * | `page.get`     | `GET /api/pages/{pageId}` | `page_get`     | `page show`   | `self`     |
- * | `page.opens`   | `GET /api/pages/{pageId}/opens` | (none)   | (none)        | `self`     |
+ * | `page.opens`   | `GET /api/pages/{pageId}/opens` | (none)   | (none)        | `local`    |
  *
  * `page.list` and `page.get` mark the calling turn as one that read outside
  * words when an answer holds a version a turn that read outside words saved,
@@ -35,7 +35,7 @@ import {
 import { defineCapability } from '../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
 import { withPublishClient } from './page-access.js';
-import { copyPageSource } from './page-copy.js';
+import { copyPageSource, isAgentCaller, isPersonCalling } from './page-copy.js';
 import { holdsOutsideWords, pageRowOf, versionOf } from './page-view.js';
 import type { PublishClient } from './publish-client.js';
 import { publishingDepsOf, type PublishingDeps } from './publishing-deps.js';
@@ -203,6 +203,8 @@ export const pageGetCapability = defineCapability({
         contentType: file.contentType,
       })),
       source: record?.source ?? null,
+      // The list names other people's addresses: the owner reads it in the app, no agent does.
+      ...(isPersonCalling(context) && !isAgentCaller(context) ? { list: detail.page.list } : {}),
     };
   },
 });

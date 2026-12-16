@@ -19117,16 +19117,6 @@ export interface components {
                 /** @description True when anyone with the link may open it. Turning it on clears the password; the list is kept and ignored while it is on. */
                 link: boolean;
             };
-            /** @description The addresses and domains on the page`s list, kept while its link is on. */
-            list: {
-                /**
-                 * @description A single mailbox, or every mailbox at a domain.
-                 * @enum {string}
-                 */
-                kind: "address" | "domain";
-                /** @description The address, or the domain written without `@`. A domain matches exactly; each subdomain is its own entry. */
-                value: string;
-            }[];
             newestVersion: number;
             pinnedVersion: number | null;
             shownVersion: number;
@@ -53001,6 +52991,16 @@ export interface operations {
                             contentType: string;
                         }[];
                         source: components["schemas"]["PageSource"] & unknown;
+                        /** @description The addresses and domains on the page`s list. Only to a person in the app, never an agent. */
+                        list?: {
+                            /**
+                             * @description A single mailbox, or every mailbox at a domain.
+                             * @enum {string}
+                             */
+                            kind: "address" | "domain";
+                            /** @description The address, or the domain written without `@`. A domain matches exactly; each subdomain is its own entry. */
+                            value: string;
+                        }[];
                     };
                 };
             };

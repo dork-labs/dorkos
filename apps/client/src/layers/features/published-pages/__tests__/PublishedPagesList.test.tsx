@@ -66,11 +66,7 @@ describe('PublishedPagesList', () => {
 
   it('shows a page`s list, versions and who opened it, never naming a link or password opener', async () => {
     const user = userEvent.setup();
-    const page = createMockPage({
-      ...Q3,
-      waysIn: { list: false, password: false, link: true },
-      list: [{ kind: 'domain', value: 'example.org' }],
-    });
+    const page = createMockPage({ ...Q3, waysIn: { list: false, password: false, link: true } });
     const version = { files: 1, bytes: 10, publishedBy: 'laptop', savedBy: null, chat: null };
     setup([page], {
       getPage: vi.fn().mockResolvedValue({
@@ -86,6 +82,7 @@ describe('PublishedPagesList', () => {
         ].map((v) => ({ ...v, readOutsideWords: false })),
         shownFiles: [],
         source: null,
+        list: [{ kind: 'domain', value: 'example.org' }],
       }),
       pageOpens: vi.fn().mockResolvedValue({
         items: [

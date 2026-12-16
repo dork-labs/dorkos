@@ -43,6 +43,7 @@ function When({ at }: { at: string }) {
 export function PageDetailsDialog({ page, open, onOpenChange }: PageDetailsDialogProps) {
   const detail = usePublishedPage(page.pageId, open);
   const opens = usePageOpens(page.pageId, open);
+  const list = detail.data?.list ?? [];
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
       <ResponsiveDialogContent className="!min-h-0 sm:max-w-lg">
@@ -52,18 +53,18 @@ export function PageDetailsDialog({ page, open, onOpenChange }: PageDetailsDialo
         </ResponsiveDialogHeader>
         <ResponsiveDialogBody alignWithHeader className="space-y-5">
           <p className="text-muted-foreground font-mono text-xs break-all">{page.link}</p>
-          {page.list.length > 0 && (
+          {list.length > 0 && (
             <section className="space-y-1.5">
               <h3 className="text-sm font-medium">On its list</h3>
               <ul className="text-muted-foreground space-y-0.5 text-sm">
-                {page.list.map((entry) => (
+                {list.map((entry) => (
                   <li key={`${entry.kind}:${entry.value}`} className="break-all">
                     {entry.kind === 'domain' ? `Anyone at ${entry.value}` : entry.value}
                   </li>
                 ))}
               </ul>
               {page.waysIn.link && (
-                <p className="text-muted-foreground text-xs">Kept while the link is on.</p>
+                <p className="text-muted-foreground text-xs">Not used while the link is on.</p>
               )}
             </section>
           )}
@@ -80,7 +81,9 @@ export function PageDetailsDialog({ page, open, onOpenChange }: PageDetailsDialo
                 {detail.data.versions.map((version) => (
                   <li key={version.version} className="flex items-center gap-2 text-sm">
                     <span>Version {version.version}</span>
-                    {version.version === page.shownVersion && <Badge tone="neutral">Shown</Badge>}
+                    {version.version === detail.data.page.shownVersion && (
+                      <Badge tone="neutral">Shown</Badge>
+                    )}
                     <When at={version.publishedAt} />
                   </li>
                 ))}

@@ -97,6 +97,8 @@ export function useLinkUnavailable(): boolean {
       queryFn: () => false,
       initialData: false,
       staleTime: Infinity,
+      // Kept for the session, so a closed screen doesn't forget it and offer it again.
+      gcTime: Infinity,
     }).data ?? false
   );
 }

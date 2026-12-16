@@ -175,9 +175,6 @@ export const PageRowSchema = z
     title: PageTitleSchema,
     link: z.string().url().describe('The page`s link. A private page opens for its owner alone.'),
     waysIn: PublishWaysInSchema,
-    list: z
-      .array(PublishListEntrySchema)
-      .describe('The addresses and domains on the page`s list, kept while its link is on.'),
     newestVersion: z.number().int().min(1),
     pinnedVersion: z.number().int().min(1).nullable(),
     shownVersion: z.number().int().min(1),
@@ -318,6 +315,12 @@ export const PageDetailSchema = z.object({
   source: PageSourceSchema.nullable().describe(
     'What it was copied from, when this app recorded it.'
   ),
+  list: z
+    .array(PublishListEntrySchema)
+    .optional()
+    .describe(
+      'The addresses and domains on the page`s list. Only to a person in the app, never an agent.'
+    ),
 });
 
 /** `page.get`'s answer. */

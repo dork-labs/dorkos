@@ -168,7 +168,7 @@ describe('the refusals, in a person`s words', () => {
     const payload = refused(await h.call('page.share_link', { pageId }, AS_MAYA));
     expect(payload).toMatchObject({
       reason: 'key_lacks_ability',
-      error: 'Your DorkOS Publish key can’t share pages. Nothing was shared.',
+      error: 'Your DorkOS Publish key can’t share pages, or update one that’s shared.',
     });
   });
 });
@@ -197,6 +197,44 @@ describe('updating a shared page', () => {
     });
     const { page } = ran(await h.call('page.get', { pageId }, AS_MAYA));
     expect(page.newestVersion).toBe(1);
+  });
+});
+
+describe('who may update a shared page', () => {
+  it('holds an update from a turn that read outside words, and from the remote MCP', async () => {
+    const pageId = await aPage();
+    ran(await h.call('page.share_link', { pageId }, AS_MAYA));
+    deckText = '<h1>Q3 deck, swapped</h1>';
+    h.readOutside = true;
+    expect(refused(await h.update(pageId as unknown as Fields, AS_JUNIPER))).toMatchObject({
+      code: 'PAGE_SHARED_UPDATE_HELD',
+    });
+    h.readOutside = false;
+    const remote = { ...AS_JUNIPER, mcpServer: 'external' };
+    expect(refused(await h.update(pageId as unknown as Fields, remote))).toMatchObject({
+      code: 'PAGE_SHARED_UPDATE_HELD',
+    });
+    const { page } = ran(await h.call('page.get', { pageId }, AS_MAYA));
+    expect(page.newestVersion).toBe(1);
+  });
+
+  it('still lets that turn update a page only its owner can open', async () => {
+    const pageId = await aPage();
+    deckText = '<h1>Q3 deck, take 2</h1>';
+    h.readOutside = true;
+    expect(ran(await h.update(pageId as unknown as Fields, AS_JUNIPER))).toMatchObject({
+      version: 2,
+    });
+  });
+});
+
+describe('a page`s list', () => {
+  it('goes to Maya in the app, never to Juniper', async () => {
+    const pageId = await aPage();
+    expect(ran(await h.call('page.get', { pageId }, AS_MAYA)).list).toEqual([]);
+    expect(ran(await h.call('page.get', { pageId }, AS_JUNIPER)).list).toBeUndefined();
+    const listed = ran(await h.call('page.list', {}, AS_MAYA)).items as unknown as Fields[];
+    expect(listed.every((row) => row.list === undefined)).toBe(true);
   });
 });
 

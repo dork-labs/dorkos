@@ -34,7 +34,6 @@ export function createMockPage(overrides: Partial<PageRow> = {}): PageRow {
     title: 'Q3 deck',
     link: 'https://pages.example.test/p/page-q3',
     waysIn: { list: false, password: false, link: false },
-    list: [],
     newestVersion: 1,
     pinnedVersion: null,
     shownVersion: 1,

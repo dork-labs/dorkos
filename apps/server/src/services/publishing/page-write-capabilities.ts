@@ -13,8 +13,9 @@
  * (`expectDigest`), so nothing is saved. A new page is private: no input sets
  * who may open it. An update that shows new content to people other than the
  * owner (`publishNeedsShare`) is sharing, so it is refused while Published
- * pages is off, and DorkOS Publish's own `sharing_off` or `scope_required` is
- * passed on in a person's words.
+ * pages is off, from the remote `/mcp` and from a turn that read outside words
+ * (the share tools' own rules), and DorkOS Publish's own `sharing_off` or
+ * `scope_required` is passed on in a person's words.
  *
  * Once DorkOS Publish has saved a change, the change is done: the audit row is
  * written first, and a failure to save the app's own record of it is logged,
@@ -54,6 +55,7 @@ import {
   pageChanged,
   programCannotPublish,
   serviceRefusal,
+  sharedUpdateHeld,
   sharingOff,
   sourceChanged,
 } from './publishing-refusals.js';
@@ -246,6 +248,10 @@ export const pageUpdateCapability = defineCapability({
         // commit, so nothing is refused here before trying.
         if (publishNeedsShare(page.waysIn, page.shownDigest, nextShown)) {
           if (publishing.sharingOn?.() !== true) throw sharingOff();
+          // The share tools' rules hold here too: never from the remote `/mcp`, and never
+          // from a turn that read outside words, which has no card for this yet.
+          const outside = provenanceOf(publishing, context).readOutsideWords;
+          if (context.mcpServer === 'external' || outside) throw sharedUpdateHeld();
         }
         const done = await againstLivePage(client, input.pageId, () =>
           client.publish(copy.files, { pageId: input.pageId, expect: input.expect })
