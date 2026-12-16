@@ -11,9 +11,9 @@
 #          VERSION on main the proven back-merge of a published release?
 # Runs in: the required `release-window` check, and release-window-refresh.yml.
 # To fix:  a freeze: nothing on your PR; wait for it to lift, and it re-runs by
-#          itself. A change to VERSION: only the merge-tail app's back-merge,
-#          or a hand release RELEASE_HAND_PR names at its head, changes it on
-#          main (.claude/skills/system-release/SKILL.md). The WAIT line says which.
+#          itself. A change to VERSION: only the merge-tail app's back-merge
+#          changes it on main; a release is cut by the daily release
+#          (.claude/skills/system-release/SKILL.md). The WAIT line says which.
 # Usage:   scripts/release-window-check.sh pr <pr> | group <pr> <base> <head> | open
 #          scripts/release-window-check.sh rerun-list <runs.json> <open-heads.txt>
 # --help end
@@ -67,15 +67,9 @@
 #      into another branch (release/v*) passes this rule
 #      (release-branch-contents judges it). In the queue, a PR that changes
 #      VERSION is alone and VERSION at the base is on npm.
-#      TRANSITIONAL hand release (Security, #4966 and Dec 8; its removal is
-#      DOR-5612): any other author's PR that changes VERSION on main passes
-#      only while the repository variable RELEASE_HAND_PR is exactly
-#      "<pr-number>@<40-hex head SHA>" naming this PR at this head, and only
-#      when it changes nothing but (b)'s release files by name and status.
-#      Anything else in the variable counts as unset. RELEASE_HAND_PR freezes
-#      nothing; each pass prints a ::notice and a job summary line, and a
-#      value naming a PR that is no longer open prints a ::warning so it gets
-#      cleared. MERGE_FREEZE no longer lets a release through.
+#      No other author's PR may change VERSION on main, whatever MERGE_FREEZE
+#      says: the transitional hand release (RELEASE_HAND_PR, #4966) is gone
+#      (DOR-5612), and the variable is no longer read.
 #   Every other PR passes. Releases never hold main (Dec 2026, ledger
 #   261206-013548): the old rule 3 ("no PR merges until main's VERSION is on
 #   npm") is gone. What ships is the tag's commit P, which the ship gate
@@ -182,36 +176,6 @@ freeze_names() {
   allowed=${freeze%%[[:space:]]*}
   allowed=${allowed#\#}
   [[ "$allowed" =~ ^[1-9][0-9]*$ ]] && [ "$allowed" = "$1" ]
-}
-
-# Rule 2's hand release. RELEASE_HAND_PR is only ever the repository variable
-# (`vars.RELEASE_HAND_PR`, passed as env by main's copy of release-window.yml),
-# exactly "<pr-number>@<40-hex head SHA>" after trimming; anything else counts
-# as unset. hand_release <pr> <head-sha>: 0 when it names that PR at that head.
-HAND_PR='' HAND_SHA=''
-hand_release_parse() {
-  local v
-  v=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' <<<"${RELEASE_HAND_PR:-}")
-  HAND_PR='' HAND_SHA=''
-  [[ "$v" =~ ^([1-9][0-9]*)@([0-9a-f]{40})$ ]] || return 1
-  HAND_PR=${BASH_REMATCH[1]} HAND_SHA=${BASH_REMATCH[2]}
-}
-hand_release() {
-  hand_release_parse && [ "$HAND_PR" = "$1" ] && [ "$HAND_SHA" = "$2" ]
-}
-
-# A RELEASE_HAND_PR left behind names a PR that is no longer open: say so, so
-# whoever cut the release clears it. A warning only; a failed read is ignored.
-warn_stale_hand_release() {
-  local state
-  [ -n "${RELEASE_HAND_PR:-}" ] || return 0
-  if ! hand_release_parse; then
-    echo "::warning title=release-window::RELEASE_HAND_PR is set but is not '<pr>@<head sha>'; it counts as unset. Clear it."
-    return 0
-  fi
-  state=$("$GH" api "repos/$REPO/pulls/$HAND_PR" --jq .state 2>/dev/null) || return 0
-  [ "$state" = open ] ||
-    echo "::warning title=release-window::RELEASE_HAND_PR names #$HAND_PR, which is $state. Clear it: gh variable delete RELEASE_HAND_PR"
 }
 
 # Rule 1. Prints nothing and returns when the PR may pass the freeze.
@@ -353,9 +317,8 @@ release_names_only() {
 }
 
 # Rule 2 for PR $1 into main that changes VERSION, after release_files.
-# Returns when the PR is the merge-tail app's proven back-merge, or a hand
-# release RELEASE_HAND_PR names at its head that changes only release files;
-# refuses otherwise, whatever MERGE_FREEZE says. $2 is pr or group.
+# Returns when the PR is the merge-tail app's proven back-merge; refuses
+# otherwise, whatever MERGE_FREEZE says. $2 is pr or group.
 check_release() {
   local pr=$1 mode=$2 status file prev kind kind_sha raw rc=0
   # The event's facts (pr mode); the queue's are pulls/<pr>'s.
@@ -368,24 +331,9 @@ check_release() {
   [[ "$head_sha" =~ $SHA_RE ]] || err "#$pr has no head SHA"
   [ "${FACTS[4]}" = "$head_sha" ] || no "#$pr's head moved after this run started; the run for its new head decides."
 
-  # (a) The author and the head. A hand release is any other author's PR.
-  if [ "$author" != "$MERGE_TAIL_APP" ] || [ "$type" != Bot ]; then
-    hand_release "$pr" "$head_sha" ||
-      no "(a) #$pr changes VERSION, and only the merge-tail app's back-merge may (its author is not $MERGE_TAIL_APP). A release by hand needs RELEASE_HAND_PR to be '$pr@<its head sha>' (release.md)."
-    [ "$head_repo" = "$REPO" ] || no "(a) #$pr changes VERSION from another repository's branch; a hand release's head is in $REPO."
-    release_names_only "$pr"
-    if [ "$mode" = group ]; then
-      # shellcheck source=release/release-window-proof.sh
-      . "$(dirname "${BASH_SOURCE[0]}")/release/release-window-proof.sh" || err "could not load rule 2's proof"
-      group_files_listed
-    fi
-    # The record of each use (Security, #4966): the PR number and head only.
-    echo "::notice title=release-window::#$pr passed rule 2 as a hand release RELEASE_HAND_PR names at ${head_sha:0:12}."
-    [ -z "${GITHUB_STEP_SUMMARY:-}" ] ||
-      echo "- release-window: #$pr passed rule 2 as a hand release RELEASE_HAND_PR names at ${head_sha:0:12}." >>"$GITHUB_STEP_SUMMARY"
-    echo "OK: #$pr changes VERSION as a hand release: RELEASE_HAND_PR names it at this head, and it changes only release files."
-    return 0
-  fi
+  # (a) The author and the head.
+  [ "$author" = "$MERGE_TAIL_APP" ] && [ "$type" = Bot ] ||
+    no "(a) #$pr changes VERSION, and only the merge-tail app's back-merge may (its author is not $MERGE_TAIL_APP). Cut a release with the daily release instead (.claude/skills/system-release/SKILL.md)."
   [ "$head_repo" = "$REPO" ] || no "(a) #$pr changes VERSION from another repository's branch; a back-merge's head is in $REPO."
   [[ "$head_ref" =~ $BACKMERGE_REF_RE ]] || no "(a) #$pr changes VERSION, and its head branch is not release-backmerge/vX.Y.Z."
   V=${head_ref#release-backmerge/v}
@@ -437,7 +385,6 @@ case "$mode" in
     [ $# -eq 2 ] || usage
     check_pr_number "$2"
     pr=$2
-    warn_stale_hand_release
     check_freeze "$pr"
     [ -n "${PR_BASE_REF:-}" ] || err "PR_BASE_REF is not set, so #$pr's base is not known"
     [[ "$PR_BASE_REF" =~ ^[A-Za-z0-9._/-]+$ && "$PR_BASE_REF" != *..* ]] ||
@@ -461,7 +408,6 @@ case "$mode" in
     check_sha "$3"
     check_sha "$4"
     pr=$2 base=$3 head=$4
-    warn_stale_hand_release
     check_freeze "$pr"
     check_grouping
     read_pull "$pr"

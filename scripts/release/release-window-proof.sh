@@ -157,7 +157,7 @@ only_stamped_notes() {
 # from group_commit) changes only the files #$pr lists in $work/files, so a
 # group built from another head cannot carry a file the list never named. The
 # commits API lists up to 300 files on its first page, so a list that long may
-# be cut short and is refused. Used by group_took and by the hand release.
+# be cut short and is refused. Used by group_took.
 group_files_listed() {
   jq -e '.files | type == "array"' "$work/commit.json" >/dev/null 2>&1 ||
     err "could not read the files of the merge group's head (commits API)"
