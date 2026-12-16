@@ -5,6 +5,7 @@ covers:
   - "fix(publishing): hold a shared page's update from outside words and the remote MCP, and keep the list from agents"
   - 'fix(publishing): the API docs carry the two new routes, and linkNotAvailable stays module-private'
   - "fix(publishing): the open log answers a person only (Security's Should on #5769)"
+  - "fix(publishing): a network sign-in can't share a page by link, and the route censuses know page.share_link"
 ---
 
 ### Added
