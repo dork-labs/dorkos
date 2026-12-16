@@ -17,7 +17,7 @@ const description =
   'What DorkOS Cloud keeps about you, why, for how long, who else handles it, and what you can do about it.';
 
 /** The date shown at the top; each version carries its own. Set to the publish day at merge. */
-const LAST_UPDATED = 'December 12, 2026';
+const LAST_UPDATED = 'December 16, 2026';
 
 export const metadata: Metadata = {
   title: 'Privacy notice for DorkOS Cloud',
