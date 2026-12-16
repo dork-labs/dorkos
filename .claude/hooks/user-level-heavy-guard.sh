@@ -28,7 +28,7 @@
 #
 # User-level settings.json entry (absolute path to the MAIN checkout's copy):
 #   "PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command",
-#     "command": "/Users/doriancollier/Keep/dork-os/dorkos/.claude/hooks/user-level-heavy-guard.sh" }] }]
+#     "command": "<absolute path to this checkout>/.claude/hooks/user-level-heavy-guard.sh" }] }]
 #
 # Fixtures: scripts/test-user-level-heavy-guard.sh.
 set -u
