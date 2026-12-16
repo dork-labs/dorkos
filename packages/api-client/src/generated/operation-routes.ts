@@ -405,6 +405,7 @@ export const OPERATION_ROUTES = {
   "marketplace.previewPackages": { method: "POST", path: "/marketplace/packages/{name}/previews" },
   "marketplace.prune_cache": { method: "POST", path: "/marketplace/cache/prune" },
   "marketplace.read_installed": { method: "GET", path: "/marketplace/installed/{name}" },
+  "marketplace.revert_update": { method: "POST", path: "/marketplace/packages/{name}/reversal" },
   "marketplace.review_held_back": { method: "POST", path: "/marketplace/held-back/{name}/review" },
   "marketplace.skip_security_update": { method: "POST", path: "/marketplace/update-notices/skip" },
   "mcp.add": { method: "POST", path: "/agents/{agentId}/mcp-servers" },

@@ -13,6 +13,7 @@ import { disclosedEffectsOf } from '../preview/disclosed-effects.js';
 import type { InstallResult } from '../types.js';
 import { recordPackageChange } from '../lib/record-package-change.js';
 import { RevertRefusedError } from '../previous/revert-checks.js';
+import { PackageNotInstalledError } from './uninstall/support.js';
 import {
   callerSpelling,
   scanUpdateView,
@@ -32,7 +33,8 @@ export interface RevertDeps extends InstalledUpdatesDeps {
  * a yes put the earlier version back.
  *
  * @param deps - The update dependencies and the installer.
- * @param req - The project and the one installation to undo.
+ * @param req - The project and the one installation to undo; `name`, when
+ *   given, must be the package installed there.
  * @param gate - The surface's way of asking a person.
  * @param settle - Called with the undo once it landed (consent is recorded here).
  * @returns The refusal, or what the reinstall answered.
@@ -41,14 +43,16 @@ export interface RevertDeps extends InstalledUpdatesDeps {
  */
 export async function applyApprovedRevert<R>(
   deps: RevertDeps,
-  req: RequestedProject & { installPath: string },
+  req: RequestedProject & { installPath: string; name?: string },
   gate: ApprovalGate<R>,
   settle?: (landed: ApprovableUpdate[]) => Promise<void>
 ): Promise<{ refused: R } | { result: InstallResult }> {
   const record = (await scanUpdateView(deps, req.projectPath)).find(
     (r) => r.package.installPath === req.installPath
   );
-  if (!record) throw new Error(`Nothing is installed at ${req.installPath}.`);
+  if (!record || (req.name !== undefined && record.package.name !== req.name)) {
+    throw new PackageNotInstalledError(req.name ?? req.installPath);
+  }
   const pkg = record.package;
   // As an update never reinstalls one: it would replace the link, and the
   // person's working copy behind it.

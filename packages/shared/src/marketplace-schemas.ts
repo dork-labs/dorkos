@@ -1590,10 +1590,44 @@ export interface InstalledPackage {
    */
   heldBack?: HeldBackState;
   /**
+   * The version a person approved before the last update, when DorkOS kept it
+   * (DOR-4852). Present only then: the row offers "Undo update".
+   */
+  undo?: UndoOffer;
+  /**
    * Whether the installed files still match what was installed (DOR-2197).
    * Present only when the caller asked for verification (`?verify=true`).
    */
   integrity?: InstallIntegrity;
+}
+
+/** The earlier version an undo would put back (DOR-4852). */
+export interface UndoOffer {
+  /** Its version. */
+  version: string;
+  /** The content hash a person approved it at; the undo is held to it. */
+  contentHash: string;
+}
+
+/**
+ * Options for `POST /api/marketplace/packages/{name}/reversal`: one
+ * installation, and the earlier version exactly as the installed list gave it.
+ */
+export interface RevertUpdateOptions {
+  /** The installation, as the installed list gave it. */
+  installPath: string;
+  /** `undo.contentHash` from the installed list. */
+  contentHash: string;
+  /** The project whose view the row came from; omit for the every-scope view. */
+  projectPath?: string;
+}
+
+/** What an undo that landed answers. */
+export interface RevertUpdateResult {
+  packageName: string;
+  /** The version now installed: the earlier one. */
+  version: string;
+  warnings: string[];
 }
 
 /** Why a global package is held back from sessions. */

@@ -31,6 +31,8 @@ import type {
   UninstallResult,
   ApplyUpdatesOptions,
   InstallationUpdatesResult,
+  RevertUpdateOptions,
+  RevertUpdateResult,
   InstalledPackage,
   AddSourceInput,
   AddedMarketplaceSource,
@@ -207,6 +209,17 @@ export function createMarketplaceMethods(baseUrl: string) {
         path: { name },
         body: opts ?? {},
       })) as CheckFilesResult;
+    },
+
+    async revertMarketplaceUpdate(
+      name: string,
+      opts: RevertUpdateOptions
+    ): Promise<RevertUpdateResult> {
+      // The document also lists the hold's 428, which the window's `fetch` waits through.
+      return (await api.call('marketplace.revert_update', {
+        path: { name },
+        body: opts,
+      })) as RevertUpdateResult;
     },
 
     async keepPackageFiles(name: string, opts: KeepFilesOptions): Promise<KeepFilesResult> {

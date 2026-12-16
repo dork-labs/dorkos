@@ -261,7 +261,7 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     surface: 'host',
     methods: 'writes',
     pattern:
-      /^\/api\/marketplace\/(?:packages\/[^/]+\/(?:install|uninstall|update-checks|keep-files)|held-back\/[^/]+\/decision|updates|dev-links)(?:\/|$)/,
+      /^\/api\/marketplace\/(?:packages\/[^/]+\/(?:install|uninstall|update-checks|keep-files|reversal)|held-back\/[^/]+\/decision|updates|dev-links)(?:\/|$)/,
     reason: `Install and remove packages ${ON_THE_COMPUTER}`,
   },
   {

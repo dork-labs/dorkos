@@ -1,11 +1,12 @@
 /**
  * Parts of an Installed row, kept out of `InstalledPackagesView` so that file
- * stays readable: the held-back notice (DOR-2306), the Update button, and the
- * notes a package keeps about its npm libraries (DOR-1341, DOR-2395).
+ * stays readable: the held-back notice (DOR-2306), the Update and Undo update
+ * buttons, and the notes a package keeps about its npm libraries (DOR-1341,
+ * DOR-2395).
  *
  * @module features/marketplace/ui/InstalledRowParts
  */
-import { AlertTriangle, RefreshCw, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, RefreshCw, ShieldAlert, Undo2 } from 'lucide-react';
 import type { InstalledPackage } from '@dorkos/shared/marketplace-schemas';
 import { Button } from '@/layers/shared/ui';
 import type { FocusRescue } from '../model/use-focus-rescue';
@@ -96,6 +97,44 @@ export function UpdateButton({
         aria-hidden
       />
       {applying ? 'Updating…' : skipped ? 'Update anyway' : `Update to ${to}`}
+    </Button>
+  );
+}
+
+/**
+ * The row's Undo update button (DOR-4852). It exists only when DorkOS kept
+ * the version a person approved before the last update, and names that
+ * version, so the person knows what comes back. Like Update, it stays the
+ * same element while it runs, marked `aria-disabled`, so focus stays on it.
+ */
+export function UndoUpdateButton({
+  undo,
+  undoing,
+  label,
+  onClick,
+}: {
+  undo: NonNullable<InstalledPackage['undo']>;
+  undoing: boolean;
+  /** "Reviewer" or "Reviewer on Alpha", for the accessible name. */
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      aria-disabled={undoing || undefined}
+      className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+      onClick={undoing ? undefined : onClick}
+      title={`Go back to ${undo.version}`}
+      aria-label={
+        undoing
+          ? `Undoing the update of ${label}`
+          : `Undo the update of ${label}, back to ${undo.version}`
+      }
+    >
+      <Undo2 className="mr-1 size-(--size-icon-xs)" aria-hidden />
+      {undoing ? 'Undoing…' : 'Undo update'}
     </Button>
   );
 }

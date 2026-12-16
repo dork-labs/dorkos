@@ -40,6 +40,7 @@ import { locateInstallRoot } from '../lib/locate-install.js';
 import { assertPackageName } from '../lib/package-paths.js';
 import { marketplaceFailure, marketplaceRefusal } from './marketplace-refusals.js';
 import { skipSecurityUpdate } from '../update-notices/update-notices.js';
+import { marketplaceRevertUpdateCapability } from './marketplace-revert-capability.js';
 
 /**
  * The marketplace's services, or a throw when the marketplace did not start.
@@ -307,5 +308,6 @@ export const marketplaceDoorsDomain: CapabilityDomain = {
     marketplaceReviewHeldBackCapability,
     marketplaceCheckFilesCapability,
     marketplaceSkipSecurityUpdateCapability,
+    marketplaceRevertUpdateCapability,
   ],
 };

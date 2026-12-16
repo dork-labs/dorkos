@@ -42,11 +42,8 @@ let heldBackQuery: { data?: unknown[]; isPending: boolean } = { data: [], isPend
 vi.mock('@/layers/entities/marketplace', () => ({
   useInstalledPackages: vi.fn(),
   useApplyingInstallPaths: vi.fn(),
-  useReviewHeldBackPackage: () => ({
-    mutate: reviewMutate,
-    isPending: false,
-    variables: undefined,
-  }),
+  useReviewHeldBackPackage: () => ({ mutate: reviewMutate, isPending: false }),
+  useRevertUpdate: () => ({ mutate: vi.fn(), isPending: false }),
   useInstalledIntegrity: vi.fn(),
   useHeldBackPackages: () => heldBackQuery,
   useMarketplacePackages: () => ({ data: [] }),

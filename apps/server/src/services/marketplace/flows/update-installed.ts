@@ -57,6 +57,7 @@ export { recordUpdateCardStep } from '../lib/record-package-change.js';
 /** Undo an installation's last approved update, for the surface that raises its card (DOR-4852). */
 export { applyApprovedRevert } from './revert-installed.js';
 export { RevertRefusedError } from '../previous/revert-checks.js';
+export { withUndoOffers } from '../previous/undo-offer.js';
 
 /** What the all-packages door needs from the server. */
 export interface InstalledUpdatesDeps {

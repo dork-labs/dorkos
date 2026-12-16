@@ -137,6 +137,8 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
   // Making a program, and giving one more (DOR-5313, Security t1j round 2).
   ['program.create', 'front-door'],
   ['program.update', 'front-door'],
+  // A person's undo of a package update: it changes which code runs here (DOR-4852).
+  ['marketplace.revert_update', 'front-door'],
   // Removing a chat connection, and widening a chat route (A1 ruling R6, DOR-4978).
   ['relay.remove_connection', 'front-door'],
   ['relay.widen_binding', 'front-door'],

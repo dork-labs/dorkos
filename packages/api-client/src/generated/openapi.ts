@@ -4745,6 +4745,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/marketplace/packages/{name}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a package update
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Put back the version a person approved before the last update of one installation, from the copy DorkOS kept. Send `contentHash` as the installed list’s `undo` gave it. The person only, once they confirm it’s them. An agent asks with `marketplace_update` and `revert: true`. 412 when the earlier version changed since it was listed.
+         */
+        post: operations["marketplace.revert_update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shell/connections/{connectionId}/operations": {
         parameters: {
             query?: never;
@@ -47808,6 +47830,11 @@ export interface operations {
                                 state: "active" | "folder-missing" | "link-missing" | "link-replaced";
                                 parked: boolean;
                             };
+                            /** @description Present only when DorkOS kept the version a person approved before the last update (DOR-4852). A person undoes it with `POST /api/marketplace/packages/{name}/reversal`; an agent asks with `marketplace_update` and `revert: true`. */
+                            undo?: {
+                                version: string;
+                                contentHash: string;
+                            };
                             /** @description Present only with verify=true: whether the installed files still match what was installed (DOR-2197). */
                             integrity?: {
                                 /** @enum {string} */
@@ -47982,6 +48009,11 @@ export interface operations {
                                 /** @enum {string} */
                                 state: "active" | "folder-missing" | "link-missing" | "link-replaced";
                                 parked: boolean;
+                            };
+                            /** @description Present only when DorkOS kept the version a person approved before the last update (DOR-4852). A person undoes it with `POST /api/marketplace/packages/{name}/reversal`; an agent asks with `marketplace_update` and `revert: true`. */
+                            undo?: {
+                                version: string;
+                                contentHash: string;
                             };
                             /** @description Present only with verify=true: whether the installed files still match what was installed (DOR-2197). */
                             integrity?: {
@@ -48866,6 +48898,135 @@ export interface operations {
                 };
             };
             /** @description `precondition_failed`: the last check did not offer that version. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.revert_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The package, as the installed list named it. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The installation, as the installed list gave it. */
+                    installPath: string;
+                    /** @description `undo.contentHash` from the installed list: the earlier version to put back. */
+                    contentHash: string;
+                    /** @description The project whose view the row came from. */
+                    projectPath?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Undo a package update result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        packageName: string;
+                        /** @description The version now installed: the earlier one. */
+                        version: string;
+                        warnings: string[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: there is no earlier version DorkOS can put back. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the earlier version changed since it was listed. */
             412: {
                 headers: {
                     [name: string]: unknown;
