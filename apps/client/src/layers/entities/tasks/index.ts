@@ -17,6 +17,10 @@ export {
 } from './model/use-tasks';
 export { useTasksSync } from './model/use-tasks-sync';
 export {
+  useTaskConnectorReads,
+  useApproveTaskConnectorReads,
+} from './model/use-task-connector-reads';
+export {
   useTaskRuns,
   useInfiniteTaskRuns,
   useTaskRun,

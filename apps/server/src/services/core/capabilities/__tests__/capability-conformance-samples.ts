@@ -247,6 +247,7 @@ export function conformanceSampleInputs(
     'sessions.get_continue_options': { sessionId: 'conformance-not-a-chat-id' },
     // No Tasks running in conformance, so the handler answers its own `TASKS_UNAVAILABLE`.
     'tasks.view_run': { id: 'conformance-no-such-run' },
+    'tasks.view_connector_reads': { id: 'conformance-no-such-task' },
     // A person's writes, valid input for each; the person-only door refuses the anonymous call.
     'todos.add_as_person': { what: 'Conformance', assignee: { kind: 'person', account: 'owner' } },
     'todos.change_as_person': { id: 'conformance-no-such-todo', state: 'kept' },

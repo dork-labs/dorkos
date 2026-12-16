@@ -391,6 +391,7 @@
   "tasks.list_tasks tier=observe area=tasks audience=- mcp=in-session,external",
   "tasks.list_templates tier=observe area=- audience=- mcp=-",
   "tasks.update_task tier=act area=tasks audience=- mcp=in-session,external",
+  "tasks.view_connector_reads tier=observe area=tasks audience=person mcp=-",
   "tasks.view_list tier=observe area=tasks audience=- mcp=-",
   "tasks.view_run tier=observe area=tasks audience=- mcp=-",
   "tasks.view_runs tier=observe area=tasks audience=- mcp=-",

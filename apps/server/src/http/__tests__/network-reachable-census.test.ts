@@ -75,7 +75,7 @@ function networkApp() {
 }
 
 describe('network-reachable hand routes', () => {
-  it('are exactly the fifteen Security ruled on (DOR-5267)', () => {
+  it('are exactly the sixteen Security ruled on (DOR-5267, DOR-4832)', () => {
     const reachable = HAND_ROUTE_ALLOWLIST.filter(
       (entry) => entry.category === 'network-reachable'
     ).map((entry) => `${entry.method} ${entry.path}`);
@@ -94,6 +94,9 @@ describe('network-reachable hand routes', () => {
         'POST /api/tasks/:id/trigger',
         'POST /api/tasks/:id/undo-agent-mode',
         'PATCH /api/tasks/runs/:id',
+        // Approving a schedule's connected-app reads, refused by the route from the network
+        // like approve-file (DOR-4832; Security reads it at the PR's head).
+        'POST /api/tasks/:id/connector-reads',
         // A person's review of a document's routes and unfinished work (Security, t1j).
         'POST /api/canvas/docs/:id/routes/:routeId/review',
         'DELETE /api/canvas/docs/:id/routes/:routeId/grant',

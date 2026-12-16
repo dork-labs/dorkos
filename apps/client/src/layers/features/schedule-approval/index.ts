@@ -39,3 +39,4 @@ export { formatCadence, formatFirstRuns, formatRunMoment } from './lib/format-sc
 export type { FirstRuns } from './lib/format-schedule-times';
 
 export { ScheduleRunPermissions } from './ui/ScheduleRunPermissions';
+export { ScheduleConnectorReads } from './ui/ScheduleConnectorReads';

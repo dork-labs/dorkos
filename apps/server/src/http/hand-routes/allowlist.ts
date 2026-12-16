@@ -512,6 +512,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   networkReachable('POST', '/api/tasks/:id/trigger'),
   networkReachable('PATCH', '/api/tasks/runs/:id'),
   networkReachable('POST', '/api/tasks/:id/approve-file'),
+  networkReachable('POST', '/api/tasks/:id/connector-reads'),
   networkReachable('POST', '/api/tasks/:id/undo-agent-mode'),
 
   // Confirm-first connector writes, until a confirm can run what was asked (DOR-5540).

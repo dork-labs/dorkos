@@ -35,6 +35,22 @@ import { parseOriginMarks } from './approvals/marked-schedules.js';
 import { withAgentModeRecord } from './agent-mode/agent-mode-record-field.js';
 import { fileCapNextOf } from './agent-mode/file-cap/file-cap-rule.js';
 import { taskReadsOutsideText } from '../core/turn-power/declared-readers.js';
+import {
+  readApprovedConnectorReads,
+  readRequestedConnectorReads,
+} from './connector-reads/connector-read-columns.js';
+
+/** A schedule's connector reads (DOR-4832), present only when its file asks for some or a person approved some. */
+function connectorReadsOf(
+  row: typeof pulseSchedules.$inferSelect
+): Pick<Task, 'requestedConnectorReads' | 'approvedConnectorReads'> {
+  const requested = readRequestedConnectorReads(row.requestedConnectorReads);
+  const approved = readApprovedConnectorReads(row.approvedConnectorReads);
+  return {
+    ...(requested.length > 0 ? { requestedConnectorReads: requested } : {}),
+    ...(approved.length > 0 ? { approvedConnectorReads: approved } : {}),
+  };
+}
 
 /** The parts of the approved work, in the order the card lists them. */
 const WORK_FIELDS = [
@@ -166,6 +182,7 @@ export function mapTaskRow(row: typeof pulseSchedules.$inferSelect): Task {
       PermissionModeSchema.safeParse(row.requestedPermissionMode).data ?? null,
     requestedAllow: readPermissionRules(row.requestedAllow),
     approvedAllow: readPermissionRules(row.approvedAllow),
+    ...connectorReadsOf(row),
     runtime: row.runtime ?? null,
     model: row.model ?? null,
     // The one column parsed rather than cast, for the reason `rowToSettings`
