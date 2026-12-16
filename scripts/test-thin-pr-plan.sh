@@ -211,7 +211,11 @@ fi
 # A plan with no unit files runs nothing and still writes a record.
 echo '{"ok":true,"unit":{"files":[],"packages":[],"dirs":[],"shards":0}}' >"$work/empty-plan.json"
 (cd "$work" && THIN_RUNNER="false" bash "$unit" "$work/empty-plan.json" 1/1 "$work/unit-empty" >/dev/null 2>&1)
-expect 'empty plan: nothing ran' "$(cat "$work/unit-empty/unit-timing.json" 2>/dev/null)" '.exit_code == 0 and .seconds == 0'
+expect 'empty plan: nothing ran' "$(cat "$work/unit-empty/unit-timing.json" 2>/dev/null)" '.exit_code == null and .seconds == 0'
+
+# A missing plan (a failed download) is recorded the same way, never as green.
+(cd "$work" && THIN_RUNNER="false" bash "$unit" "$work/no-such-plan.json" 1/1 "$work/unit-missing" >/dev/null 2>&1)
+expect 'missing plan: nothing ran' "$(cat "$work/unit-missing/unit-timing.json" 2>/dev/null)" '.exit_code == null and .packages == []'
 
 echo "thin-pr-plan: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

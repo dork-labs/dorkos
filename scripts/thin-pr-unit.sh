@@ -11,7 +11,8 @@
 # exit code itself.
 #
 # WHAT IT RECORDS, in <out>/unit-timing.json:
-#   exit_code   the runner's exit code (124 when the time limit stopped it)
+#   exit_code   the runner's exit code (124 when the time limit stopped it;
+#               null when nothing ran: no plan, or nothing in it to run)
 #   timed_out   true when THIN_TIMEOUT stopped it, so a slow plan still has a
 #               time on record instead of a cancelled job with none
 #   seconds     wall time of the run, the build of what the suites import
@@ -66,16 +67,18 @@ record() {
     note 'could not write unit-timing.json'
 }
 
+# Nothing ran: exit_code null, so a reader leaves these runs out of the time
+# measure instead of counting them as fast green ones.
 now=$(date -u +%s)
 if ! files=$(jq -ce '.unit.files | select(type == "array" and length > 0)' "$planfile" 2>/dev/null); then
-  echo 'the plan has no unit files; nothing ran' >"$out/unit.log"
-  record 0 false "$now" "$now"
+  echo 'no plan, or the plan has no unit files; nothing ran' >"$out/unit.log"
+  record null false "$now" "$now"
   exit 0
 fi
 # One argument holds the whole list, and Linux caps one at 128 KiB.
 if [ ${#files} -gt 100000 ]; then
   echo "the plan's file list is ${#files} bytes, over what one argument can carry; nothing ran" >"$out/unit.log"
-  record 0 false "$now" "$now"
+  record null false "$now" "$now"
   exit 0
 fi
 PACKAGES=$(jq -r '.unit.packages | join(" ")' "$planfile")
