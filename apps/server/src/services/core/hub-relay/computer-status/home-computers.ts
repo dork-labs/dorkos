@@ -116,6 +116,8 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
     this.reports = new ComputerReports();
     registry.onDuplicate((id) => this.toRecord((port) => port.duplicate(id)));
     registry.readHeardFrom((id) => this.present(id));
+    // An unlinked computer's calls end with it (W12).
+    registry.onDrop((id) => this.calls.endAll(id));
   }
 
   /**
@@ -182,6 +184,8 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
       if (this.registry.claim(end, boot) === 'refused') return { kind: 'refused' };
       link.bootId = runs.bootId;
       link.bootKeyDigest = bootKeyDigest;
+      // A new boot is live: an earlier boot's calls can never be answered to it (W12).
+      this.calls.endEarlierBoots(computerId, runs.bootId);
       this.toRecord((port) => port.hello(computerId, link.hello));
     } else if (link.bootId !== runs.bootId || link.bootKeyDigest !== bootKeyDigest) {
       return { kind: 'refused' };

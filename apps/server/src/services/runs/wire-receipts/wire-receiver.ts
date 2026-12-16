@@ -44,7 +44,7 @@ import { isOwnedBy, remoteRunOwner } from './remote-owner.js';
 import type { RunStore } from '../run-store.js';
 
 /** How long a receipt is kept: 7 days after its run settles, or after it was made. */
-const WIRE_RECEIPT_KEEP_MS = 7 * 24 * 60 * 60 * 1_000;
+export const WIRE_RECEIPT_KEEP_MS = 7 * 24 * 60 * 60 * 1_000;
 
 /** How long a tool call's receipt is kept after its run settles (W12). */
 const TOOL_CALL_RECEIPT_KEEP_MS = 10 * 60 * 1_000;
@@ -59,7 +59,7 @@ const WIRE_ASK_ABANDONED_MS = 11 * 60 * 1_000;
 const ASK_EXPIRED = { outcome: 'expired' } as const;
 
 /** How far ahead of the home's clock a report's id may be; one further ahead is dropped. */
-const WIRE_REPORT_SKEW_MS = 5 * 60 * 1_000;
+export const WIRE_REPORT_SKEW_MS = 5 * 60 * 1_000;
 
 /**
  * Most UTF-8 bytes of an answer a receipt keeps: the largest answer one call may return.
