@@ -700,7 +700,7 @@ test.describe('Stopping a room @smoke', () => {
     // **Sandbox caveat, same as the room-wide case above.**
     // `TestModeRuntime.interruptQuery` returns `false`, so what this observes is
     // the claim being dropped and the notice being written, not a killed
-    // generation. `.claude/commands/chat/rooms-test.md` records the same limit.
+    // generation. `.claude/skills/chat-rooms-test/SKILL.md` records the same limit.
     const tag = roomsApi.runId;
     const first = `Onea${tag}`;
     const second = `Oneb${tag}`;

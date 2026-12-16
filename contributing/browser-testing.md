@@ -40,7 +40,7 @@ cd apps/e2e && PWDEBUG=1 npx playwright test tests/chat/send-message.spec.ts
 
 **Layer 1: Standard Playwright Test suite** — Deterministic `.spec.ts` files that run via `npx playwright test`. CI-friendly, no AI needed. Lives in `apps/e2e/tests/`.
 
-**Layer 2: AI orchestration layer** — Claude Code commands (`.claude/commands/browsertest.md`) and skills (`.claude/skills/browser-testing/`) that use the Playwright MCP server to write, debug, and maintain tests.
+**Layer 2: AI orchestration layer** — the Claude-only skills `/browsertest` and `/browsertest-maintain` (`.claude/skills/`), plus the shared `browser-testing` method skill (`.agents/skills/`), that use the Playwright MCP server to write, debug, and maintain tests.
 
 ### Directory Structure
 
@@ -240,7 +240,7 @@ Smart routing based on arguments:
 | `/browsertest report`                  | Show test health dashboard                            |
 | `/browsertest create chat file-upload` | Explore feature, write test, iterate until 3/3 stable |
 
-### `/browsertest:maintain` — Suite Health Audit
+### `/browsertest-maintain` — Suite Health Audit
 
 Audits all tests, categorizes them as healthy/stale/broken/orphaned, and auto-fixes test-side issues.
 
@@ -333,7 +333,7 @@ Use `/browsertest debug <test-name>` which:
 
 ### Stale Test Detection
 
-The `/browsertest:maintain` command compares `relatedCode` modification dates against `lastRun` dates in the manifest to identify tests that may need updating.
+The `/browsertest-maintain` skill compares `relatedCode` modification dates against `lastRun` dates in the manifest to identify tests that may need updating.
 
 ### Auto-Update Flow
 
@@ -435,7 +435,7 @@ await request.post(`${API_URL}/api/test/scenario`, {
 });
 ```
 
-To start a room hand-off, set `rooms-post-to` on one direct chat with an agent (`{ name: 'rooms-post-to', sessionId }`) and send that chat `<roomId> <text>`. It posts as the agent from that chat, so the room hands the words to the agent's seat there, and it answers `HANDED-OFF: <handoff id>`. Start the chat with the agent's folder as `cwd`; no `agentPath` is needed (DOR-5035). Details are in the `/chat:rooms-test` command (DOR-5032).
+To start a room hand-off, set `rooms-post-to` on one direct chat with an agent (`{ name: 'rooms-post-to', sessionId }`) and send that chat `<roomId> <text>`. It posts as the agent from that chat, so the room hands the words to the agent's seat there, and it answers `HANDED-OFF: <handoff id>`. Start the chat with the agent's folder as `cwd`; no `agentPath` is needed (DOR-5035). Details are in the `/chat-rooms-test` skill (DOR-5032).
 
 The `seed-agent` endpoint creates a temporary `.dork/agent.json` under the mock DORK_HOME, registers that agent with the mesh, and returns `{ agentDir, agentId }`. Without it, the chat input's send button stays disabled because no agent is registered for the working directory.
 

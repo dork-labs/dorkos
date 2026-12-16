@@ -8,7 +8,8 @@
  * capture, so a person who ran it before starting the server after an upgrade
  * lost every history line the upgrade owed them. This scan holds every caller
  * to the rule: capture in the same file, or an entry below saying why that
- * database can never hold a standing permission.
+ * database can never hold a standing permission. `runDataUpdate` migrates too
+ * (in a worker), and a file that migrates for its callers passes the rule up to them.
  */
 import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -34,6 +35,51 @@ const EXEMPT: Record<string, string> = {
   'packages/relay/src/lib/relay-database.ts':
     "relay's own legacy index.db, a separate file no standing permission was ever written to",
 };
+
+/**
+ * Files that migrate on their callers' behalf, by the function that does it. Such a file
+ * holds no connection of its own to capture from, so the rule moves up one file: every
+ * file that calls that function captures before the call, the same way a direct caller
+ * captures before `runMigrations`. Paths relative to the root.
+ */
+const DELEGATES: Record<string, string> = {
+  // The boot's data update: the snapshot, then `runDataUpdate` in a worker, or
+  // `runMigrations` on this thread for an empty database. `index.ts` calls it.
+  'apps/server/src/startup/boot-watch/migration-phase.ts': 'updateDataOnBoot',
+};
+
+/** Whether a file imports `name` from `@dorkos/db`, the real database's migrations. */
+const importsFromDb = (text: string, name: string) =>
+  new RegExp(String.raw`import\s*\{[^}]*\b${name}\b[^}]*\}\s*from\s*'@dorkos\/db'`).test(text);
+
+/** Whether a file imports `name` from the module at `rel` (by its file name). */
+const importsFrom = (text: string, name: string, rel: string) =>
+  new RegExp(
+    String.raw`import\s*\{[^}]*\b${name}\b[^}]*\}\s*from\s*'[^']*\/${path.basename(rel, '.ts')}(\.js)?'`
+  ).test(text);
+
+/**
+ * Where a file first migrates the real database, or -1: a call to `runMigrations` or
+ * `runDataUpdate` from `@dorkos/db` (the extension store has its own `runMigrations(dbPath,
+ * migrations)` over a different file), or to a {@link DELEGATES} function from its file.
+ */
+function firstMigration(file: string, rel: string, text: string, code: string): number {
+  const at: number[] = [];
+  for (const name of ['runMigrations', 'runDataUpdate']) {
+    const defined =
+      name === 'runMigrations' && file.endsWith(path.join('packages', 'db', 'src', 'index.ts'));
+    if (defined || importsFromDb(text, name)) {
+      const match = new RegExp(String.raw`\b${name}\(`).exec(code);
+      if (match) at.push(match.index);
+    }
+  }
+  for (const [delegate, name] of Object.entries(DELEGATES)) {
+    if (delegate === rel || !importsFrom(text, name, delegate)) continue;
+    const match = new RegExp(String.raw`\b${name}\(`).exec(code);
+    if (match) at.push(match.index);
+  }
+  return at.length ? Math.min(...at) : -1;
+}
 
 /** Every `.ts` file under a directory, skipping tests, builds and dependencies. */
 async function sources(dir: string): Promise<string[]> {
@@ -86,18 +132,15 @@ async function migrationCallers(
 }> {
   const rows = await readSourcesInOrder(files, async (file) => {
     const text = await readFile(file, 'utf-8');
-    // Only the `@dorkos/db` migration: the extension store has its own
-    // `runMigrations(dbPath, migrations)` over a different file.
-    const importsDbMigrations =
-      /import\s*\{[^}]*\brunMigrations\b[^}]*\}\s*from\s*'@dorkos\/db'/.test(text) ||
-      file.endsWith(path.join('packages', 'db', 'src', 'index.ts'));
-    if (!importsDbMigrations) return undefined;
+    const names = ['runMigrations', 'runDataUpdate', ...Object.values(DELEGATES)];
+    if (!names.some((name) => text.includes(name))) return undefined;
     const code = codeOnly(text);
-    if (!/\brunMigrations\(/.test(code)) return undefined;
     const rel = path.relative(root, file);
-    if (EXEMPT[rel]) return { caller: rel, missing: false };
+    const migrate = firstMigration(file, rel, text, code);
+    if (migrate === -1) return undefined;
+    // A delegate's callers are held to the capture instead (above).
+    if (EXEMPT[rel] || DELEGATES[rel]) return { caller: rel, missing: false };
     const capture = code.indexOf('captureLiveStandingGrants(');
-    const migrate = code.indexOf('runMigrations(');
     return { caller: rel, missing: capture === -1 || capture > migrate };
   });
   const callers: string[] = [];
@@ -123,8 +166,9 @@ describe('migrating the database captures standing permissions first', () => {
       ])
     );
     expect(missing).toEqual([]);
-    // An exemption for a file that no longer calls it is a stale reason.
-    expect(Object.keys(EXEMPT).filter((rel) => !callers.includes(rel))).toEqual([]);
+    // An exemption or a delegate for a file that no longer migrates is a stale reason.
+    const listed = [...Object.keys(EXEMPT), ...Object.keys(DELEGATES)];
+    expect(listed.filter((rel) => !callers.includes(rel))).toEqual([]);
   });
 
   it('removes the retired settings at boot, and only after the capture has read them', async () => {
@@ -318,6 +362,30 @@ describe('independent migration source fixtures', () => {
         code: 'ENOENT',
       });
       await expect(sources(path.join(root, 'absent'))).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('holds the callers of a delegate, and runDataUpdate, to the capture', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'standing-source-guard-'));
+    const [delegate] = Object.keys(DELEGATES);
+    const call = `import { updateDataOnBoot } from './startup/boot-watch/migration-phase.js';`;
+    const fixtures: Record<string, string> = {
+      [delegate!]: "import { runDataUpdate } from '@dorkos/db'; await runDataUpdate(r);",
+      'apps/server/src/first.ts': `${call} captureLiveStandingGrants(db); await updateDataOnBoot(i);`,
+      'apps/server/src/late.ts': `${call} await updateDataOnBoot(i); captureLiveStandingGrants(db);`,
+      'apps/server/src/worker.ts': "import { runDataUpdate } from '@dorkos/db'; runDataUpdate(r);",
+    };
+    try {
+      for (const [file, text] of Object.entries(fixtures)) {
+        await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+        await writeFile(path.join(root, file), text);
+      }
+      const files = Object.keys(fixtures).map((file) => path.join(root, file));
+      const result = await migrationCallers(files, root);
+      expect(result.callers).toEqual(Object.keys(fixtures));
+      expect(result.missing).toEqual(['apps/server/src/late.ts', 'apps/server/src/worker.ts']);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

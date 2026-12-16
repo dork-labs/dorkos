@@ -47,6 +47,8 @@ function baseOptions(overrides: Record<string, unknown> = {}) {
     dorkHome: DORK_HOME,
     dorkosVersion: VERSION,
     deliver,
+    // These cases are about the generation alone; traces have their own file.
+    traceSampleRate: 0,
     ...overrides,
   };
 }
@@ -58,7 +60,14 @@ const TURN: AiTurnMetadata = {
   outputTokens: 340,
   costUsd: 0.51,
   latencyMs: 4200,
+  failed: false,
+  toolCalls: [],
 };
+
+/** A turn that reported only what every turn reports. */
+function bareTurn(runtime: string): AiTurnMetadata {
+  return { runtime, latencyMs: 900, failed: false, toolCalls: [] };
+}
 
 /** The events of the single batch handed to the dispatcher. */
 function sentEvents(): Array<Record<string, unknown>> {
@@ -142,7 +151,7 @@ describe('ai-metadata reporter wire shape', () => {
 
   it('omits optional props the turn did not report', async () => {
     registerAiMetadataReporter(baseOptions());
-    reportAiTurn({ runtime: 'opencode', latencyMs: 900 });
+    reportAiTurn(bareTurn('opencode'));
     await flushAiMetadata();
     const props = sentEvents()[0].properties as Record<string, unknown>;
     expect(props.$ai_provider).toBe('opencode');
@@ -153,7 +162,7 @@ describe('ai-metadata reporter wire shape', () => {
 
   it('reports a computer turn as OpenCode, the runtime that ran the model', async () => {
     registerAiMetadataReporter(baseOptions());
-    reportAiTurn({ runtime: 'computer-local', latencyMs: 900 });
+    reportAiTurn(bareTurn('computer-local'));
     await flushAiMetadata();
     expect((sentEvents()[0].properties as Record<string, unknown>).$ai_provider).toBe('opencode');
   });
@@ -161,7 +170,7 @@ describe('ai-metadata reporter wire shape', () => {
   it('drops and counts a turn from a runtime the registry does not list', async () => {
     const before = telemetryDropCounts().$ai_generation ?? 0;
     registerAiMetadataReporter(baseOptions());
-    reportAiTurn({ runtime: 'test-mode', latencyMs: 900 });
+    reportAiTurn(bareTurn('test-mode'));
     await flushAiMetadata();
     expect(deliver).not.toHaveBeenCalled();
     expect(telemetryDropCounts().$ai_generation).toBe(before + 1);

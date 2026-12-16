@@ -10,7 +10,7 @@
 # WHAT THIS DELIBERATELY DOES NOT COVER:
 #
 #   * MAJOR versions — excluded below. Majors change behavior and need the
-#     strategic pass /app:upgrade exists for (changelog categorization, impact
+#     strategic pass /app-upgrade exists for (changelog categorization, impact
 #     assessment, adoption decisions), not a blind bump.
 #   * The agent-runtime SDK FAMILIES — excluded by wildcard, parent and
 #     per-platform siblings together. Each sits behind an adapter boundary
@@ -40,7 +40,7 @@
 # js-yaml, hono, fflate) the security job ends with "The latest possible
 # version of <pkg> that can be installed is <current>" and opens nothing,
 # because the fix is a pnpm override and Dependabot cannot write one. Those
-# alerts are closed by /app:upgrade (its security lane), not by this file.
+# alerts are closed by /app-upgrade (its security lane), not by this file.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -106,7 +106,7 @@ updates:
     # partly ignored, if a new per-platform sibling appears that no family
     # claims, or if a family's members drift apart in version.
     ignore:
-      # Majors go through /app:upgrade, quarterly and deliberately.
+      # Majors go through /app-upgrade, quarterly and deliberately.
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
       # Runtime SDKs go through the upgrading-runtime-dependencies skill, which

@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { BrowserHandover, type OutsideTurnReason } from '../handover.js';
+import { BrowserHandover } from '../handover.js';
+import type { OutsideTurnReason } from '../handoff-guards/outside-turn-reason.js';
 import { LocalBrowserError } from '../errors.js';
 import { SignInWindow } from '../sign-in-window.js';
 import { heldProtocolCall, leaseFixture } from './page-leases-fixture.js';

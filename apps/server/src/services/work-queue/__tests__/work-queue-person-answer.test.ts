@@ -68,12 +68,12 @@ it.each(['agent', 'schedule', 'heartbeat', 'lan'] as const)(
 
 it('a person can answer once, and a remote Always allow saves no standing grant', async () => {
   const binding = {
-    capabilityId: 'work-queue.add',
-    inputHash: hashApprovalInput({ title: 'Read' }),
+    capabilityId: 'work-queue.configure',
+    inputHash: hashApprovalInput({ target: 2 }),
   };
   const ticket = approvals.request({
     ...binding,
-    summary: 'Scout wants Atlas to read',
+    summary: 'Scout wants Atlas to run two to-dos at once',
     requestedByPath: '/agents/scout',
     area: 'agents',
     raisesPermissions: true,

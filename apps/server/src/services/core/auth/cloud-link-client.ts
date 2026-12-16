@@ -63,7 +63,7 @@ import {
 import {
   ManagedConnectorEventDefinitionPageSchema,
   ManagedConnectorEventPullResponseSchema,
-  ManagedConnectorEventPullRequestSchema,
+  managedEventPullRequest,
   ManagedConnectorEventAckRequestSchema,
   ManagedConnectorEventAckResponseSchema,
 } from '@dorkos/shared/connector-event-schemas';
@@ -1101,7 +1101,7 @@ export function requestManagedConnectorEventPull(opts: {
     kind: 'event_pull',
     path: '/api/instances/connectors/events/pull',
     method: 'POST',
-    body: ManagedConnectorEventPullRequestSchema.parse({ limit: opts.limit }),
+    body: managedEventPullRequest(opts.limit),
     schema: ManagedConnectorEventPullResponseSchema,
   });
 }

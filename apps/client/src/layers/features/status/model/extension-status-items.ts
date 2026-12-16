@@ -17,7 +17,7 @@ import { useSlotContributions, type StatusBarContribution } from '@/layers/share
 import type { ExtensionItemPromotion } from './status-bar-registry';
 
 /** What {@link evaluateExtensionStatusItems} works out for one chat. */
-export interface EvaluatedExtensionStatusItems {
+interface EvaluatedExtensionStatusItems {
   /** Every item's answer, for the promotion context. */
   promotion: ExtensionItemPromotion[];
   /** The items to draw, lowest `priority` first. */
@@ -106,6 +106,7 @@ function describe(value: unknown): string {
  *
  * @param items - Every registered extension status item.
  * @param ctx - The chat the status bar belongs to.
+ * @internal Exported for testing.
  */
 export function evaluateExtensionStatusItems(
   items: readonly StatusBarContribution[],

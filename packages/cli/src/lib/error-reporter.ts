@@ -99,7 +99,7 @@ function readInstanceId(dorkHome: string): string {
  *
  * @param raw - `DORKOS_TELEMETRY_SINK` as set.
  */
-export function cliSinkAllowsDorkos(raw: string | undefined): boolean {
+function cliSinkAllowsDorkos(raw: string | undefined): boolean {
   const sink = raw?.trim().toLowerCase();
   return !sink || sink === 'dorkos';
 }

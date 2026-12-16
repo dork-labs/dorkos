@@ -31,7 +31,8 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { isRoomCanvasMediaUrl } from '@dorkos/shared/canvas-media-url';
-import { registerClaudeCapabilityTools } from '../capability-mcp-tools.js';
+import { inSessionCapabilityTools } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
+import { registerInSessionTools } from '../index.js';
 import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { initBoundary } from '../../../../../lib/boundary.js';
 import { uiDomain } from '../../../../session/browser-seat/ui-capabilities.js';
@@ -102,10 +103,12 @@ describe('control_ui putting a local file on a room', () => {
       name: 'dorkos',
       version: '1.0.0',
     });
-    registerClaudeCapabilityTools(server.instance, registry, 'in-session', async () => ({
-      sessionId: SESSION_ID,
-      cwd: anaPath,
-    }));
+    registerInSessionTools(
+      server.instance,
+      inSessionCapabilityTools(registry, {
+        facts: async () => ({ sessionId: SESSION_ID, cwd: anaPath }),
+      })
+    );
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     client = new Client({ name: 'media-probe', version: '0.0.0' });
     await Promise.all([server.instance.connect(serverTransport), client.connect(clientTransport)]);

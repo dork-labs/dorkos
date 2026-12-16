@@ -19,7 +19,7 @@ import { ProfileSheet } from './ProfileSheet';
 import { useLatest } from '@/layers/shared/lib';
 
 /** Open state, as `DialogHost` hands it to every registered dialog. */
-export interface ProfileSheetContainerProps {
+interface ProfileSheetContainerProps {
   /** Whether either half of the profile signal is holding the sheet open. */
   open: boolean;
   /** Called when the sheet closes — clears both halves via `DialogHost`. */

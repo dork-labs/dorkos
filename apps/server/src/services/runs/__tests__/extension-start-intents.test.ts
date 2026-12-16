@@ -12,7 +12,7 @@ import {
   type Db,
 } from '@dorkos/db';
 import { bindSessionWrite } from '../../core/runtime-seam/bind-session-write.js';
-import { SessionStartedByStore } from '../../session/origin/session-started-by-store.js';
+import { SessionStartedByStore } from '../../conversations/chat-origin/session-started-by-store.js';
 import type { ComputerTurnPort } from '../../session/turn-port/index.js';
 import { holdRunStopper } from '../../session/turn-port/run-events.js';
 import { extensionComputer, extensionHome } from './extension-start-computer.fixture.js';

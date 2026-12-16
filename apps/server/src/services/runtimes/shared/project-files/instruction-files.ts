@@ -21,10 +21,18 @@
  */
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from 'node:fs';
 
-/** How much project instruction text one prompt carries, headers included. */
+/**
+ * How much project instruction text one prompt carries, headers included.
+ *
+ * @internal Exported for testing.
+ */
 export const INSTRUCTION_BUDGET_CHARS = 32 * 1024;
 
-/** Said once, at the end, when the budget cut something. */
+/**
+ * Said once, at the end, when the budget cut something.
+ *
+ * @internal Exported for testing.
+ */
 export const TRIMMED_MARKER =
   `[DorkOS trimmed the project's instructions here: together they are longer than ` +
   `${INSTRUCTION_BUDGET_CHARS} characters.]`;
@@ -38,6 +46,7 @@ const OPEN_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants
  *
  * @param file - The path to read.
  * @param maxChars - The most text to return.
+ * @internal Exported for testing.
  */
 export function readInstructionFile(
   file: string,

@@ -1,10 +1,8 @@
 import { z } from 'zod';
 import {
   CAPABILITY_TIERS,
-  EXTENSION_MCP_TOOL_NAME_MAX,
   EXTENSION_TOOL_NAME_PATTERN,
   EXTENSION_TOOL_TITLE_MAX,
-  extensionMcpToolName,
 } from '@dorkos/shared/capabilities';
 import { EXTENSION_ID_REGEX } from '@dorkos/shared/extension-id';
 import {
@@ -21,6 +19,7 @@ import {
   ConnectionDeclarationsSchema,
   ExtensionLimitsSchema,
 } from './connections-declaration.js';
+import { checkToolDeclarations } from './manifest-tool-checks.js';
 
 /**
  * Declares which host events an extension may subscribe to via
@@ -187,6 +186,8 @@ const ExtensionAllowSchema = z
       .default(() => []),
     /** Whether it may message agents and start agent sessions. */
     agents: z.boolean().default(false),
+    /** Whether it may wake a chat that asked it to watch something (`ctx.wakes`). */
+    wakes: z.boolean().optional(),
   })
   .strict();
 
@@ -390,6 +391,8 @@ export const ExtensionToolDeclarationSchema = z.object({
    * Required for `act` and `destructive` tools.
    */
   approvalDisplayFields: z.array(z.string()).optional(),
+  /** Only a call to this tool may ask `ctx.wakes.register` to wake its chat; `act` or higher. */
+  registersWatches: z.boolean().optional(),
   /**
    * How long one call may run before DorkOS stops waiting, in seconds
    * (1 to {@link EXTENSION_TOOL_TIMEOUT_MAX_SECONDS}, default
@@ -484,69 +487,6 @@ const ExtensionManifestObjectSchema = z.object({
   /** Skills this extension ships, by folder name under `<extension>/skills/`. */
   skills: z.array(ExtensionSkillDeclarationSchema).optional(),
 });
-
-/**
- * Check the rules that span fields: tool names are unique, tools need a server
- * entry, every approval display field is a top-level input property, and every
- * tool's full MCP name fits the model API's limit.
- */
-function checkToolDeclarations(
-  manifest: z.infer<typeof ExtensionManifestObjectSchema>,
-  ctx: z.RefinementCtx
-): void {
-  const tools = manifest.tools ?? [];
-  if (tools.length > 0 && !manifest.serverCapabilities) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['tools'],
-      message: 'Tools need a server entry: add "serverCapabilities" and handle them in server.ts',
-    });
-  }
-  const seen = new Set<string>();
-  tools.forEach((tool, index) => {
-    if (seen.has(tool.name)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['tools', index, 'name'],
-        message: `Tool "${tool.name}" is declared more than once`,
-      });
-    }
-    seen.add(tool.name);
-    const properties = tool.inputSchema.properties;
-    const keys =
-      properties && typeof properties === 'object' && !Array.isArray(properties)
-        ? Object.keys(properties)
-        : [];
-    (tool.approvalDisplayFields ?? []).forEach((field, fieldIndex) => {
-      if (!keys.includes(field)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['tools', index, 'approvalDisplayFields', fieldIndex],
-          message: `Tool "${tool.name}" shows "${field}" on its approval card, but its input has no such property`,
-        });
-      }
-    });
-    const mcpName = extensionMcpToolName(manifest.id, tool.name);
-    if (mcpName.length > EXTENSION_MCP_TOOL_NAME_MAX) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['tools', index, 'name'],
-        message: `Tool "${tool.name}" makes the name ${mcpName} (${mcpName.length} characters); agents allow at most ${EXTENSION_MCP_TOOL_NAME_MAX}`,
-      });
-    }
-  });
-  const skills = new Set<string>();
-  (manifest.skills ?? []).forEach((skill, index) => {
-    if (skills.has(skill)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['skills', index],
-        message: `Skill "${skill}" is listed more than once`,
-      });
-    }
-    skills.add(skill);
-  });
-}
 
 /** Zod schema for `extension.json` manifest files. */
 export const ExtensionManifestSchema =

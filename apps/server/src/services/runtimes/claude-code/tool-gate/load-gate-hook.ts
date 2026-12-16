@@ -75,7 +75,11 @@ import { loadGateSettings, machineLoadGate } from '../../../core/load-gate/machi
 import { loadWaitEvent, readSettingsOrNull } from '../../../core/load-gate/runtime-wait.js';
 import type { AgentSession } from '../agent-types.js';
 
-/** The one tool the gate holds: the CLI reads a word-only matcher as an exact tool name. */
+/**
+ * The one tool the gate holds: the CLI reads a word-only matcher as an exact tool name.
+ *
+ * @internal Exported for testing.
+ */
 export const LOAD_GATE_MATCHER = 'Bash';
 
 /** How far past the hard cap the hook's own time limit is set, so the cap always ends a wait first. */
@@ -182,7 +186,7 @@ export function startHeavyJobsProcess(options: Pick<Options, 'hooks'>): () => vo
  * @param chatId - The chat the call is in.
  * @param agentId - The helper the call came from, absent on the main thread.
  */
-export function shareKeyOf(chatId: string, agentId: string | undefined): string {
+function shareKeyOf(chatId: string, agentId: string | undefined): string {
   return `claude-code:${chatId}:${agentId ?? 'main'}`;
 }
 
@@ -197,7 +201,7 @@ function noAnswer(): HookJSONOutput {
  *
  * @param settings - The settings in force when the hooks are built, or `null` when unreadable.
  */
-export function loadGateHookTimeoutSeconds(settings: LoadGateSettings | null): number {
+function loadGateHookTimeoutSeconds(settings: LoadGateSettings | null): number {
   const pastCap = Math.ceil(hardCapMs(settings ?? SHIPPED) / MS_PER_SECOND) + HOOK_TIMEOUT_MARGIN_S;
   return Math.min(pastCap, MAX_TIMER_S);
 }

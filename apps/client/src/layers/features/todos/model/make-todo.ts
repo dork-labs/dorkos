@@ -9,7 +9,6 @@
  * @module features/todos/model/make-todo
  */
 import { useCallback } from 'react';
-import { useTodosEnabled } from '@/layers/entities/todo';
 import type { DialogOpenState } from '@/layers/shared/model';
 import type { TodoMessageSource } from '../ui/NewTodoDialog';
 
@@ -64,14 +63,12 @@ export function makeTodoSource(): TodoMessageSource | null {
 }
 
 /**
- * The "Make a to-do" action for one message, or undefined while to-dos are off.
+ * The "Make a to-do" action for one message.
  *
  * @param entryId - The message's id.
  * @param text - The message's text.
- * @returns A stable callback, or undefined.
+ * @returns A stable callback.
  */
-export function useMakeTodoAction(entryId: string, text: string): (() => void) | undefined {
-  const enabled = useTodosEnabled();
-  const run = useCallback(() => openMakeTodo({ entryId, text }), [entryId, text]);
-  return enabled ? run : undefined;
+export function useMakeTodoAction(entryId: string, text: string): () => void {
+  return useCallback(() => openMakeTodo({ entryId, text }), [entryId, text]);
 }

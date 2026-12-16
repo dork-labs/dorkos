@@ -1,19 +1,51 @@
 /**
- * Giving up a call or request (spec `space-computer-contract` §5 and §5.3,
- * step W7, DOR-5288): the `cancel` frame, under the feature `call.cancel`.
+ * DorkOS tools over the wire (spec `space-computer-contract` §5 and §5.3,
+ * steps W7 and W12): the `cancel` frame, and the fields `tools.list` and
+ * `tools.call` carry beyond their base shapes.
  *
- * The side that made a call or request sends `cancel { id }` when it gives it
- * up: the computer when its runtime gives up a tool call, the home when it
- * gives up a `kit.call`. The side running it aborts the work's signal. Nothing
- * is undone: a call that already ran keeps its effect, and its answer is still
- * sent, which is what frees its place in the channel's limits. A `cancel` for
- * an id that is not running is ignored. Neither side sends one unless both
- * named `call.cancel`.
+ * **Giving up a call (W7, `call.cancel`).** The side that made a call or
+ * request sends `cancel { id }` when it gives it up: the computer when its
+ * runtime gives up a tool call, the home when it gives up a `kit.call`. The
+ * side running it aborts the work's signal. Nothing is undone: a call that
+ * already ran keeps its effect, and its answer is still sent, which is what
+ * frees its place in the channel's limits. A `cancel` for an id that is not
+ * running is ignored. Neither side sends one unless both named `call.cancel`.
+ *
+ * **The tools fields (W12).** Each optional field rides only under the feature
+ * that brings it in ({@link WIRE_TOOLS_FEATURE_FIELDS}); a frame carrying a
+ * field whose feature was not agreed is refused like any frame outside the
+ * agreed set ({@link wireToolsFieldOutsideAgreed}).
+ *
+ * - `runId`, `backgroundWorkId` (`tools.call.run`): the run the list or call
+ *   belongs to. A computer always knows its turn, so over the wire no run is
+ *   ever inferred: a call without `runId` is refused by the home.
+ * - `marks` (`tools.call.marks`): the computer's outsider mark for the run
+ *   now. The home only ever adds it to the run's own marks, never takes one
+ *   away.
+ * - `turnFacts` (`tools.call.facts`): live facts of the turn, which the home
+ *   may use only to make a call stricter, never looser (signed by Security).
+ * - `exposure` on each listed tool (`tools.list.exposure`) and `toolsVersion`
+ *   on the list (`tools.list`): how a tool is listed, and which list it was.
+ * - `images` on an `ok` answer (`tools.call.images`), inside the one output
+ *   bound together with the output.
+ *
+ * {@link wireToolsFieldOutsideAgreed} checks what a computer sends (the call
+ * side). The answer-side fields go only from the home, which leaves out a
+ * feature's fields for a computer that did not name it.
+ *
+ * Nothing here can carry a token, a bearer, a header, an address or a folder
+ * of the home: every object is strict, and every string a computer sends is a
+ * bounded id of word characters, dots, colons and dashes.
+ *
+ * This file imports only `session-relay.ts` and `dork-ref.ts`, so the
+ * agent-computer schemas and the tools port can both import it.
  *
  * @module shared/wire/tools
  */
 import { z } from 'zod';
+import { AGENT_ID_PATTERN } from '../dork-ref.js';
 import { RelayRequestIdSchema } from '../session-relay.js';
+import type { AgentComputerFeature } from './features.js';
 
 /** Give up the call or request with this id. Never answered. */
 export const RelayCancelFrameSchema = z.strictObject({
@@ -21,5 +53,165 @@ export const RelayCancelFrameSchema = z.strictObject({
   id: RelayRequestIdSchema,
 });
 
-/** See {@link RelayCancelFrameSchema}. */
-export type RelayCancelFrame = z.infer<typeof RelayCancelFrameSchema>;
+/**
+ * One piece of background work, by the id its runtime gave it when it started
+ * (`BackgroundTaskStartedEventSchema.taskId`). Registered with its run before
+ * any call may name it (`computer-side-starts-alone` §5.1, condition 1).
+ */
+export const BackgroundWorkIdSchema = z
+  .string()
+  .min(1)
+  .max(200)
+  .regex(/^[\w.:-]+$/);
+
+/**
+ * A run, by its ULID. The same rule as `RunIdSchema` in `turn-port.ts`, spelled
+ * here so this file stays out of `turn-port.ts`'s import graph (which imports
+ * the agent-computer schemas, which import this file).
+ */
+const WireRunIdSchema = z.string().regex(AGENT_ID_PATTERN);
+
+/**
+ * The computer's marks for the run now (`tools.call.marks`). Only the outsider
+ * mark crosses, and only as `true`: a computer has no way to say "not marked".
+ * A teammate mark never crosses. It names rooms whose spaces a turn is counted
+ * against, so a computer naming one could spend another space's limits; the
+ * home keeps the run's teammate chain from the run's own origin.
+ *
+ * @public DOR-5291 (W12 PR 2 calls it)
+ */
+export const WireToolMarksSchema = z.strictObject({
+  outsider: z.literal(true).optional(),
+});
+
+/**
+ * See {@link WireToolMarksSchema}.
+ *
+ * @public DOR-5291 (W12 PR 2 calls it)
+ */
+export type WireToolMarks = z.infer<typeof WireToolMarksSchema>;
+
+/**
+ * Live facts of the turn a call comes from (`tools.call.facts`). The home uses
+ * each only to make the call stricter: `unattended: true` means nobody can
+ * answer a card now, so a call that would ask gets the check-back answer at
+ * once; `mode` is the runtime's permission mode, read only when it is a mode
+ * that lets less through than the run's level.
+ *
+ * @public DOR-5291 (W12 PR 2 calls it)
+ */
+export const WireTurnFactsSchema = z.strictObject({
+  unattended: z.boolean(),
+  holdsConnection: z.boolean(),
+  mode: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[\w.:-]+$/),
+});
+
+/**
+ * See {@link WireTurnFactsSchema}.
+ *
+ * @public DOR-5291 (W12 PR 2 calls it)
+ */
+export type WireTurnFacts = z.infer<typeof WireTurnFactsSchema>;
+
+/** The fields `tools.call.run` adds to `tools.list` and `tools.call`. */
+export const wireToolsRunFields = {
+  runId: WireRunIdSchema.optional(),
+  backgroundWorkId: BackgroundWorkIdSchema.optional(),
+};
+
+/** The fields `tools.call.marks` and `tools.call.facts` add to `tools.call`. */
+export const wireToolsCallFields = {
+  marks: WireToolMarksSchema.optional(),
+  turnFacts: WireTurnFactsSchema.optional(),
+};
+
+/**
+ * The MCP hints a tool is listed with. Advisory to the model's client; the
+ * gate never reads them.
+ */
+const ToolAnnotationsSchema = z.strictObject({
+  title: z.string().min(1).max(200).optional(),
+  readOnlyHint: z.boolean().optional(),
+  destructiveHint: z.boolean().optional(),
+  idempotentHint: z.boolean().optional(),
+  openWorldHint: z.boolean().optional(),
+});
+
+/**
+ * How a tool is listed beyond its name, words and input (feature
+ * `tools.list.exposure`): whether a client loads it eagerly, the hint a
+ * deferred client searches by, and its MCP annotations.
+ */
+export const ToolExposureSchema = z.strictObject({
+  alwaysLoad: z.boolean().optional(),
+  searchHint: z.string().min(1).max(1_000).optional(),
+  annotations: ToolAnnotationsSchema.optional(),
+});
+
+/** See {@link ToolExposureSchema}. */
+export type ToolExposure = z.infer<typeof ToolExposureSchema>;
+
+/**
+ * Which list a `tools.list` answer is: a digest the home makes of the listed
+ * names and inputs, the same value a rules copy names.
+ */
+export const ToolsVersionSchema = z
+  .string()
+  .min(1)
+  .max(128)
+  .regex(/^[\w.:-]+$/);
+
+/** One picture a tool answered with (feature `tools.call.images`), as base64 bytes. */
+export const ToolImageSchema = z.strictObject({
+  mimeType: z.enum(['image/png', 'image/jpeg', 'image/gif', 'image/webp']),
+  data: z.string().min(1).base64(),
+});
+
+/** See {@link ToolImageSchema}. */
+export type ToolImage = z.infer<typeof ToolImageSchema>;
+
+/** At most this many pictures in one answer. */
+export const WIRE_TOOL_MAX_IMAGES = 8;
+
+/**
+ * The optional fields each tools feature adds, beyond the wire's base shapes,
+ * by where they ride. A sender drops a feature's fields for a peer that did not
+ * name it; a receiver refuses a frame that carries one.
+ *
+ * @public DOR-5291 (W12 PR 2 calls it)
+ */
+export const WIRE_TOOLS_FEATURE_FIELDS = {
+  'tools.call.run': { call: ['runId', 'backgroundWorkId'], list: ['runId', 'backgroundWorkId'] },
+  'tools.call.marks': { call: ['marks'] },
+  'tools.call.facts': { call: ['turnFacts'] },
+} as const;
+
+/**
+ * The first feature a `tools.list` or `tools.call` names a field of without
+ * both sides having agreed it, or `null` when every field it carries is agreed.
+ *
+ * @param call - The decoded call: its `op` and its fields.
+ * @param agreed - The features both sides named.
+ *
+ * @public DOR-5291 (W12 PR 2 calls it)
+ */
+export function wireToolsFieldOutsideAgreed(
+  call: { readonly op: string } & Readonly<Record<string, unknown>>,
+  agreed: readonly AgentComputerFeature[]
+): keyof typeof WIRE_TOOLS_FEATURE_FIELDS | null {
+  const where = call.op === 'tools.call' ? 'call' : call.op === 'tools.list' ? 'list' : null;
+  if (where === null) return null;
+  for (const [feature, fields] of Object.entries(WIRE_TOOLS_FEATURE_FIELDS)) {
+    const named: readonly string[] =
+      (fields as Partial<Record<string, readonly string[]>>)[where] ?? [];
+    if (agreed.includes(feature as AgentComputerFeature)) continue;
+    if (named.some((field) => call[field] !== undefined)) {
+      return feature as keyof typeof WIRE_TOOLS_FEATURE_FIELDS;
+    }
+  }
+  return null;
+}

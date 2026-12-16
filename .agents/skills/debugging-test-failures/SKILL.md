@@ -7,7 +7,7 @@ description: Systematically investigates failing tests, distinguishes between te
 
 ## Overview
 
-This is the shared-skill replacement for the legacy Claude Code `/debug:test` workflow.
+This is the portable twin of the Claude-only `/debug-test` skill, which carries the project-specific entry points.
 
 Use it when tests are failing and the goal is to identify the real root cause instead of making blind changes.
 
@@ -69,7 +69,7 @@ Before acting, read:
 
 ## Cross-Agent Rules
 
-- Treat this skill as the portable replacement for `/debug:test`.
+- Treat this skill as the portable method behind `/debug-test`.
 - Keep a short execution plan, but do not depend on a tool-specific todo API.
 - Ask bounded clarification only if multiple failure scopes or fix strategies are materially different.
 - Always end with real verification, not reasoning alone.

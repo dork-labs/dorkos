@@ -37,7 +37,6 @@ const AMBIENT_FLAGS = [
   'DORKOS_TASKS_ENABLED',
   'DORKOS_RELAY_ENABLED',
   'DORKOS_A2A_ENABLED',
-  'DORKOS_TODOS_ENABLED',
 ] as const;
 const ambient = Object.fromEntries(AMBIENT_FLAGS.map((k) => [k, process.env[k]]));
 for (const key of AMBIENT_FLAGS) delete process.env[key];

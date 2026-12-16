@@ -29,7 +29,7 @@ import { CONTEXT_TAG } from '@dorkos/shared/additional-context';
 import type { HistoryMessage } from '@dorkos/shared/types';
 
 /** The two ids a room turn answered. */
-export interface RoomTurnRef {
+interface RoomTurnRef {
   /** The room the turn was in. */
   roomId: string;
   /** The entry the turn answered. */
@@ -60,6 +60,7 @@ const LEADING_TAGS: ReadonlySet<string> = new Set([
  * a room turn (or is one that answered no message, like a welcome-back offer).
  *
  * @param text - A user record's raw text, context blocks included.
+ * @internal Exported for testing.
  */
 export function readRoomTurnRef(text: string): RoomTurnRef | null {
   let pos = skipSpace(text, 0);

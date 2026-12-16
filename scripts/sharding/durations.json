@@ -1709,7 +1709,6 @@
     "apps/client/src/layers/widgets/team/__tests__/team-roster-freshness.test.tsx": 554,
     "apps/client/src/layers/widgets/team/__tests__/TeamPage.test.tsx": 3670,
     "apps/client/src/layers/widgets/team/__tests__/TeamRoute.test.tsx": 346,
-    "apps/client/src/layers/widgets/todos/__tests__/TodosPage.test.tsx": 61,
     "apps/client/src/layers/widgets/workspaces/__tests__/WorkspacesPage.test.tsx": 611,
     "apps/client/src/space/__tests__/ban-dialogs.test.tsx": 279,
     "apps/client/src/space/__tests__/channel-nav-item.test.tsx": 156,

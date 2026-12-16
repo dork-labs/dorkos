@@ -86,7 +86,7 @@ declare module '../../core/capabilities/capability-definition.js' {
  *
  * @param deps - The registry's deps.
  */
-export function relaySetupReadDepsOf(deps: CapabilityDeps): RelaySetupReadDeps {
+function relaySetupReadDepsOf(deps: CapabilityDeps): RelaySetupReadDeps {
   if (!deps.relaySetupReadDeps) throw new Error('Chat connection reads are unavailable.');
   return deps.relaySetupReadDeps;
 }
@@ -157,7 +157,7 @@ const ROUTES_STARTING = {
 const PathId = (what: string) => z.string().describe(`The ${what}’s id.`);
 
 /** `relay.list_connections`: the chat connections set up on this computer. */
-export const listConnectionsCapability = defineCapability({
+const listConnectionsCapability = defineCapability({
   id: 'relay.list_connections',
   title: 'List the chat connections',
   description:
@@ -186,7 +186,7 @@ export const listConnectionsCapability = defineCapability({
 });
 
 /** `relay.list_connection_kinds`: the kinds of chat connection that can be set up. */
-export const listConnectionKindsCapability = defineCapability({
+const listConnectionKindsCapability = defineCapability({
   id: 'relay.list_connection_kinds',
   title: 'List the kinds of chat connection',
   description:
@@ -221,7 +221,7 @@ export const listConnectionKindsCapability = defineCapability({
 });
 
 /** `relay.get_connection`: one chat connection. */
-export const getConnectionCapability = defineCapability({
+const getConnectionCapability = defineCapability({
   id: 'relay.get_connection',
   title: 'Read a chat connection',
   description:
@@ -242,7 +242,7 @@ export const getConnectionCapability = defineCapability({
 });
 
 /** `relay.list_chat_routes`: which agent answers each chat. */
-export const listChatRoutesCapability = defineCapability({
+const listChatRoutesCapability = defineCapability({
   id: 'relay.list_chat_routes',
   title: 'List the chat routes',
   description:
@@ -270,7 +270,7 @@ export const listChatRoutesCapability = defineCapability({
 });
 
 /** `relay.get_chat_route`: one chat route. */
-export const getChatRouteCapability = defineCapability({
+const getChatRouteCapability = defineCapability({
   id: 'relay.get_chat_route',
   title: 'Read a chat route',
   description:

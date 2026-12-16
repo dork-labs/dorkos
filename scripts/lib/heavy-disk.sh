@@ -164,6 +164,44 @@ disk_growers() {
   done
 }
 
+# Causes `du` can't name, one line each. Both filled this Mac before:
+#   * a running buildx CONTAINER builder (image moby/buildkit). Its build cache
+#     lives in a Docker volume, so `docker builder prune` never sees it; on
+#     2026-12-10 that was about 28 GB inside Docker's disk image;
+#   * a worktree installed with every platform's binaries (`pnpm install
+#     --force`: `.modules.yaml` skipped nothing), about 3.5 GB each on macOS.
+# DORKOS_HEAVY_DOCKER_PS_CMD (prints "<image> <name>" lines) and
+# DORKOS_HEAVY_WORKTREES (a colon-separated list) are test hooks.
+disk_causes() {
+  local ps='' img name wt f
+  if [ -n "${DORKOS_HEAVY_DOCKER_PS_CMD:-}" ]; then
+    ps=$(sh -c "$DORKOS_HEAVY_DOCKER_PS_CMD" 2>/dev/null)
+  elif command -v docker >/dev/null 2>&1; then
+    # Bounded like `du`: a stuck daemon must not hold a heavy job.
+    ps=$("${PERL:-perl}" -e 'alarm shift; exec @ARGV' 10 docker ps --format '{{.Image}} {{.Names}}' 2>/dev/null)
+  fi
+  printf '%s\n' "$ps" | while read -r img name; do
+    case $img in moby/buildkit*)
+      echo "a buildx container builder is running ($(disk_clean "$name")): its build cache is in a Docker volume that \`docker builder prune\` never sees. If it is yours, when done: docker buildx rm <builder>." ;;
+    esac
+  done
+  [ "$(uname -s 2>/dev/null)" = Darwin ] || [ -n "${DORKOS_HEAVY_WORKTREES:-}" ] || return 0
+  {
+    if [ -n "${DORKOS_HEAVY_WORKTREES:-}" ]; then
+      printf '%s\n' "$DORKOS_HEAVY_WORKTREES" | tr ':' '\n'
+    else
+      git -C "$repo_root" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p'
+    fi
+  } | while IFS= read -r wt; do
+    f="$wt/node_modules/.modules.yaml"
+    # Only a regular file of ours, read at most 1 MB: a FIFO or a link to
+    # /dev/zero planted at a stale path must not hang a heavy job.
+    [ -n "$wt" ] && [ -f "$f" ] && [ ! -L "$f" ] && [ -O "$f" ] &&
+      head -c 1048576 "$f" 2>/dev/null | grep -q '"skipped": \[\]' &&
+      echo "$(disk_clean "$wt") has every platform's binaries (installed with --force): delete its node_modules and run pnpm install --frozen-lockfile."
+  done
+}
+
 # Exit 75 under the floor, a warning under the alert line, nothing otherwise.
 # Arguments: the lock folder (for the kept reading). Returns 75 to refuse.
 disk_check() {
@@ -178,6 +216,7 @@ disk_check() {
   fi
   echo "[heavy] Top growers (growth since the last reading, path, owner):" >&2
   disk_growers "$dir" | sed 's/^/[heavy]   /' >&2
+  disk_causes | head -n 5 | sed 's/^/[heavy] Cause: /' >&2
   if [ "$free" -lt "$DISK_FLOOR_GB" ]; then
     echo "[heavy] Free space first: merged worktrees (scripts/worktree-janitor.sh), your own temp folders, Docker you built. Then try again (exit 75), or DORKOS_HEAVY_LOCK=0 to run anyway." >&2
     ci_steward_note disk_refused "$free"

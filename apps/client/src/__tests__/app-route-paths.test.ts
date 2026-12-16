@@ -6,12 +6,8 @@ import { QueryClient } from '@tanstack/react-query';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import type { Transport } from '@dorkos/shared/transport';
 import { createAppRouter } from '../router';
-import {
-  APP_ROUTE_PATHS,
-  DORK_LINK_ROUTE_PATHS,
-  EXTENSION_PAGE_ROUTE_PATHS,
-  classifyLink,
-} from '@/layers/shared/lib';
+import { APP_ROUTE_PATHS, EXTENSION_PAGE_ROUTE_PATHS, classifyLink } from '@/layers/shared/lib';
+import { DORK_LINK_ROUTE_PATHS } from '@/layers/shared/lib/link-navigation';
 
 /** The paths the real router serves, sorted. */
 function routerPaths(): string[] {

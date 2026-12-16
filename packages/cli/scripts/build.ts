@@ -6,6 +6,10 @@ import { builtinModules } from 'node:module';
 import { buildNativeObserver } from '../../browser/scripts/build-native-observer.ts';
 import { communityMigrationCompatibilityId } from '../../../scripts/lib/community-migration-id.mjs';
 import { importBrowserNativeArtifact } from './browser-native-artifact.ts';
+import {
+  assertNoGetHashesUnder,
+  undiciSriNoGetHashesPlugin,
+} from './bundle-guards/undici-sri-plugin.ts';
 import { windowsOwnerBuildDefines } from './release-gate/windows-owner-artifact.mjs';
 import fs from 'fs/promises';
 import { cpSync, readFileSync, readdirSync } from 'fs';
@@ -435,7 +439,7 @@ async function buildCLI() {
       'zod',
       '@inquirer/prompts',
     ],
-    plugins: [dorkosSourcePlugin()],
+    plugins: [dorkosSourcePlugin(), undiciSriNoGetHashesPlugin()],
     define: {
       __CLI_VERSION__: JSON.stringify(version),
       __COMMUNITY_MIGRATION_COMPATIBILITY_ID__: JSON.stringify(communityMigrationId),
@@ -544,7 +548,7 @@ async function buildCLI() {
       // it at runtime from the CLI's node_modules, mirroring better-sqlite3.
       'node-pty',
     ],
-    plugins: [dorkosSourcePlugin(), serverServicesRedirectPlugin()],
+    plugins: [dorkosSourcePlugin(), serverServicesRedirectPlugin(), undiciSriNoGetHashesPlugin()],
     define: {
       __CLI_VERSION__: JSON.stringify(version),
       __COMMUNITY_MIGRATION_COMPATIBILITY_ID__: JSON.stringify(communityMigrationId),
@@ -555,6 +559,13 @@ async function buildCLI() {
   await assertNoUnexpectedWarnings('CLI', cliBundle.warnings);
   await buildBrowserRuntimeAssets();
   await buildBrowserNativeAssets();
+  // No Node bundle may call crypto.getHashes(): at import it can hang startup
+  // forever (startup freeze, item 66; see bundle-guards/undici-sri-plugin.ts).
+  await assertNoGetHashesUnder([
+    path.join(OUT, 'bin'),
+    path.join(OUT, 'server'),
+    path.join(OUT, 'browser'),
+  ]);
 
   // Make executable
   await fs.chmod(path.join(OUT, 'bin/cli.js'), 0o755);

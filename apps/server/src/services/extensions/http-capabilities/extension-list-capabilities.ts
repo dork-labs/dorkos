@@ -79,7 +79,7 @@ async function readOrRefuse<T>(code: string, what: string, read: () => T | Promi
 }
 
 /** `extensions.list`: every mini app this computer found. */
-export const listExtensionsCapability = defineCapability({
+const listExtensionsCapability = defineCapability({
   id: 'extensions.list',
   title: 'List the installed mini apps',
   description:
@@ -111,7 +111,7 @@ export const listExtensionsCapability = defineCapability({
 });
 
 /** `extensions.list_approval_sets`: the plugins whose mini apps wait together. */
-export const listApprovalSetsCapability = defineCapability({
+const listApprovalSetsCapability = defineCapability({
   id: 'extensions.list_approval_sets',
   title: 'List the mini apps waiting together',
   description:
@@ -146,7 +146,7 @@ export const listApprovalSetsCapability = defineCapability({
  * only, so any caller reads it. Trusting and stopping stay hand routes
  * (`routes/extensions-trusted-sources.ts`).
  */
-export const listTrustedSourcesCapability = defineCapability({
+const listTrustedSourcesCapability = defineCapability({
   id: 'extensions.list_trusted_sources',
   title: 'List the code sources a person trusts',
   description:

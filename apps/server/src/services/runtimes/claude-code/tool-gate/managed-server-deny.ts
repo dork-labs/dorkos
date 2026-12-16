@@ -19,7 +19,11 @@
  */
 import type { HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 
-/** What the agent is told when it calls one. */
+/**
+ * What the agent is told when it calls one.
+ *
+ * @internal Exported for testing.
+ */
 export const REMOVED_SERVER_MESSAGE =
   'This MCP server was removed or turned off for you, so its tools no longer run.';
 

@@ -41,7 +41,11 @@ export const systemLoadSource: LoadSource = {
   },
 };
 
-/** A load source a test sets by hand. */
+/**
+ * A load source a test sets by hand.
+ *
+ * @internal Exported for testing.
+ */
 export interface FixedLoadSource extends LoadSource {
   /**
    * Change the load every later reading returns.
@@ -63,6 +67,7 @@ export interface FixedLoadSource extends LoadSource {
  * by itself.
  *
  * @param initial - The load it reports until {@link FixedLoadSource.set} changes it.
+ * @internal Exported for testing.
  */
 export function fixedLoadSource(initial: number): FixedLoadSource {
   let load = initial;

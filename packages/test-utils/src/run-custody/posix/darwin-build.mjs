@@ -115,7 +115,11 @@ function pathValue(value, subject) {
   return value;
 }
 
-/** Build only on explicit invocation, in a new private artifact directory. */
+/**
+ * Build only on explicit invocation, in a new private artifact directory.
+ *
+ * @internal Exported for testing.
+ */
 export async function buildDarwinObserver({
   parent,
   signal,

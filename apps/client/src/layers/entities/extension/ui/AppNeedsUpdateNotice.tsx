@@ -2,7 +2,7 @@ import { cn } from '@/layers/shared/lib';
 import { APP_NEEDS_UPDATE_COPY } from '../lib/needs-update-copy';
 
 /** Props for {@link AppNeedsUpdateNotice}. */
-export interface AppNeedsUpdateNoticeProps {
+interface AppNeedsUpdateNoticeProps {
   /** The app's name, as the person reads it. */
   name: string;
   /** Extra classes for the wrapper, for the surface's own spacing. */

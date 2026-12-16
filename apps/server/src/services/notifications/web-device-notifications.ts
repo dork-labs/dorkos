@@ -28,6 +28,11 @@ export interface WebDevicePayloads {
         deviceRef: string;
         /** What the hub calls it, e.g. `Safari on iPhone`. */
         label: string;
+        /**
+         * Whose label it is: `computer` when a computer reported it, capped and
+         * cleaned (`computer-records/notice-port.ts`), rather than the space's own device record.
+         */
+        labelFrom?: 'computer';
       }
     | {
         /** When the hour this notice speaks for began (ISO 8601). The subject. */

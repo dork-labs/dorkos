@@ -33,6 +33,8 @@ async function bounded<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 /**
  * Private Windows eval adapter. The owning composition must validate its helper before launch.
  * Not selected by the ordinary launcher until workspace and emitted artifact ownership is proved.
+ *
+ * @internal Exported for testing.
  */
 export async function launchOwnedWindowsServer(
   request: Omit<Request, 'deadline'>,

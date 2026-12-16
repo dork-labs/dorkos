@@ -4,7 +4,7 @@ changelog-populator.py - Git post-commit hook for auto-creating changelog fragme
 
 Writes one changelog *fragment* per commit under `changelog/unreleased/`, derived
 from the conventional-commit subject. Fragments are compiled into CHANGELOG.md only
-at release time (`/system:release`) — this hook NEVER edits CHANGELOG.md.
+at release time (`/system-release`) — this hook NEVER edits CHANGELOG.md.
 
 Why fragments: a shared `[Unreleased]` block in CHANGELOG.md was edited by nearly
 every branch, so parallel worktrees collided there constantly. One uniquely-named

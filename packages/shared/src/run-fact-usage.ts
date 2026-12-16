@@ -104,6 +104,70 @@ export interface TurnUsageRow extends Omit<UsageRunFact, 'kind'> {
  */
 export type TurnUsageRecordResult = 'recorded' | 'invalid' | 'no_run' | 'not_owner' | 'duplicate';
 
+/** How the ledger's read groups turns. */
+export const TURN_USAGE_GROUPINGS = ['agent', 'chat', 'model', 'runtime', 'day'] as const;
+
+/** One of {@link TURN_USAGE_GROUPINGS}. */
+export const TurnUsageGroupingSchema = z.enum(TURN_USAGE_GROUPINGS);
+
+/** One of {@link TURN_USAGE_GROUPINGS}. */
+export type TurnUsageGrouping = z.infer<typeof TurnUsageGroupingSchema>;
+
+const total = z.number().nonnegative();
+
+/**
+ * One group of turns: its key (the agent or chat id, the model id, the
+ * runtime, or the UTC day), a name joined at read time where there is one,
+ * and the group's totals. A count no turn reported adds nothing.
+ */
+export const TurnUsageGroupSchema = z.strictObject({
+  /** The agent or chat id, model id, runtime or `YYYY-MM-DD`; `null` when the turn named none. */
+  key: z.string().nullable(),
+  /** The agent's name today, for an agent group; `null` otherwise or when unknown. */
+  name: z.string().nullable(),
+  /** The agent this group names was removed, so it has no name any more. */
+  removed: z.boolean(),
+  turns: total,
+  inputTokens: total,
+  outputTokens: total,
+  cacheReadTokens: total,
+  cacheCreationTokens: total,
+  costUsd: total,
+  durationMs: total,
+  toolCalls: total,
+});
+
+/** One group of turns. See {@link TurnUsageGroupSchema}. */
+export type TurnUsageGroup = z.infer<typeof TurnUsageGroupSchema>;
+
+/**
+ * What the ledger's read answers: the grouping, the window, and one page of
+ * its groups, biggest cost first; `nextCursor` reads the next page, `null` on
+ * the last.
+ */
+export const TurnUsageReportSchema = z.strictObject({
+  groupBy: TurnUsageGroupingSchema,
+  from: z.string(),
+  to: z.string(),
+  groups: z.array(TurnUsageGroupSchema),
+  nextCursor: z.string().nullable(),
+});
+
+/** What the ledger's read answers. See {@link TurnUsageReportSchema}. */
+export type TurnUsageReport = z.infer<typeof TurnUsageReportSchema>;
+
+/** What one read of the ledger asks for. */
+export interface TurnUsageQuery {
+  /** How to group the turns. */
+  groupBy: TurnUsageGrouping;
+  /** Turns kept at or after this time, ISO 8601. */
+  from: string;
+  /** Turns kept before this time, ISO 8601. */
+  to: string;
+  /** When given, only turns of these chats count: what an agent caller may read. */
+  onlyChats?: ReadonlySet<string>;
+}
+
 /**
  * The space's turn usage ledger (DOR-5015). The local store
  * (`services/runs/turn-usage/turn-usage-store.ts`) passes `turnUsageConformance` in
@@ -139,4 +203,18 @@ export interface TurnUsageStore {
    * @returns How many rows went.
    */
   clear(): number;
+  /**
+   * The chats with turns in a window, for a caller's visibility check.
+   *
+   * @param from - ISO 8601, inclusive.
+   * @param to - ISO 8601, exclusive.
+   */
+  chatsIn(from: string, to: string): string[];
+  /**
+   * The turns in a window, grouped and totalled, biggest cost first. An agent
+   * group's name is joined from the agents the space knows today.
+   *
+   * @param query - The grouping, the window and, for an agent caller, its chats.
+   */
+  summarize(query: TurnUsageQuery): TurnUsageGroup[];
 }

@@ -19,6 +19,8 @@ import {
   SERVER_RESTARTED_DAILY_CAP,
   TELEMETRY_CHOICE_DAILY_CAP,
   USAGE_DAILY_CAP,
+} from '../usage-allowances.js';
+import {
   flushUsageEvents,
   registerUsageReporter,
   reportUsageEvent,
@@ -130,6 +132,30 @@ const EXEMPT: TelemetryEventInput[] = [
   { event: 'app_updated', properties: { from: '0.146.0', to: '0.147.0', channel: 'npm' } },
   { event: 'onboarding_step_completed', properties: { step: 'power' } },
   { event: 'onboarding_completed', properties: {} },
+  {
+    event: 'workspace_snapshot',
+    properties: {
+      agents: '6-20',
+      agentsCreated7d: '1',
+      rooms: '2-5',
+      directChats: '2-5',
+      roomPeople: '1',
+      chatConnections: '1',
+      connectedApps: '2-5',
+      schedules: '2-5',
+      beatsOn: '1',
+      workQueues: '0',
+      miniApps: '1',
+      packages: '2-5',
+      workspaces: '1',
+      runtimesConfigured: ['claude-code', 'codex'],
+      cloudLinked: true,
+      tunnelRunning: false,
+      pushOn: true,
+      onboardingFinished: true,
+      autonomyPreset: 'autonomy',
+    },
+  },
 ];
 
 /** Report `n` restarts. */

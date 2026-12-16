@@ -180,11 +180,6 @@ describe('the network level', () => {
     [undefined, 'POST /api/sessions/s/continue/cancel', 'DELETE /api/sessions/s/continue'],
     [undefined, 'POST /api/todo-promises/p/confirm', 'PUT /api/todo-promises/p/confirmation'],
     [undefined, 'POST /api/workbench/probe', 'POST /api/workbench/port-checks'],
-    [
-      'work-queue',
-      'POST /api/agents/a/work-queue/items/i/requeue',
-      'PATCH /api/agents/a/work-queue/items/i',
-    ],
     ['work-queue', 'PUT /api/work-queues/stop', 'PUT /api/work-queues/stopped'],
     // Batch 3. Approvals, canvas routes and permission reversals keep their own
     // the network checks in the route; the central list answers them as it did before.

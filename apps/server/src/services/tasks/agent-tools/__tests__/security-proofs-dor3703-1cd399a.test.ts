@@ -378,7 +378,7 @@ describe('tasks_* and an agent’s mode or approval', () => {
     it('[PR, fixed MUST-F] a RUN carried to another account mid-run: the carried chat counts as the run, and its raise waits', async () => {
       const { createTestDb: mk } = await import('@dorkos/test-utils/db');
       const { SessionStartedByStore, setSessionStartedByStore } =
-        await import('../../../session/origin/session-started-by-store.js');
+        await import('../../../conversations/chat-origin/session-started-by-store.js');
       const { noteRunSession, endRunSessions, resetActiveRunSessions } =
         await import('../../session/active-run-sessions.js');
       const startedBy = new SessionStartedByStore(mk());
@@ -412,7 +412,7 @@ describe('tasks_* and an agent’s mode or approval', () => {
     it('[PR, fixed MUST-F] a BEAT carried to another account mid-turn counts as a beat, and its raise waits', async () => {
       const { createTestDb: mk } = await import('@dorkos/test-utils/db');
       const { SessionStartedByStore, setSessionStartedByStore } =
-        await import('../../../session/origin/session-started-by-store.js');
+        await import('../../../conversations/chat-origin/session-started-by-store.js');
       const { HeartbeatStore } = await import('../../../heartbeats/heartbeat-store.js');
       const { registerBeatTurn, resetBeatTurns } =
         await import('../../../heartbeats/beat-turns.js');
@@ -448,7 +448,7 @@ describe('tasks_* and an agent’s mode or approval', () => {
     it('a person’s own chat carried to another account stays theirs: no row, no stamp', async () => {
       const { createTestDb: mk } = await import('@dorkos/test-utils/db');
       const { SessionStartedByStore, setSessionStartedByStore } =
-        await import('../../../session/origin/session-started-by-store.js');
+        await import('../../../conversations/chat-origin/session-started-by-store.js');
       const startedBy = new SessionStartedByStore(mk());
       setSessionStartedByStore(startedBy);
       try {
@@ -506,7 +506,7 @@ describe('tasks_* and an agent’s mode or approval', () => {
     it('[PR, fixed MUST-E] no restart needed: once run retention prunes the run row, the run’s spin-off still cannot raise a sibling', async () => {
       const { createTestDb: mk } = await import('@dorkos/test-utils/db');
       const { SessionStartedByStore, setSessionStartedByStore } =
-        await import('../../../session/origin/session-started-by-store.js');
+        await import('../../../conversations/chat-origin/session-started-by-store.js');
       const { noteRunSession, endRunSessions, resetActiveRunSessions } =
         await import('../../session/active-run-sessions.js');
       const { scheduledOriginStamp } = await import('../../agent-mode/agent-mode-run-origin.js');

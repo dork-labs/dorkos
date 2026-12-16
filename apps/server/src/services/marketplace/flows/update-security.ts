@@ -50,6 +50,8 @@ export function securityFixesFor(
  * what a person reads), control characters and runs of whitespace folded to
  * one space, and the schema's cap kept. Still the
  * marketplace's words, so whoever shows it labels it as theirs.
+ *
+ * @internal Exported for testing.
  */
 export function plainSummary(summary: string): string {
   // Line separators become line breaks, which the fold below turns to spaces.

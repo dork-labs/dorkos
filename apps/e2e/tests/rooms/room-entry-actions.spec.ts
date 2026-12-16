@@ -74,8 +74,8 @@ test.describe('Rooms — every message gets a menu', () => {
     // same way the mention picker leaves the reader out. It DOES offer their
     // profile: a person's roster row is their author row, so the id is always
     // resolvable for a human, including the reader (DOR-1251). It also offers
-    // to make a to-do from the message, since to-dos are on by default
-    // (DOR-5071).
+    // to make a to-do from the message, since to-dos are always on
+    // (DOR-5071, DOR-5704).
     await expect(toolbar.getByRole('button')).toHaveCount(8);
     // Three quick reactions, counted rather than named: which three they are is
     // the reader's own history across every room on this shared server, so a

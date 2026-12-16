@@ -129,9 +129,5 @@ export const REFUSED: readonly [NetworkRefusedSurface, string, string][] = [
   ['spending', 'PUT', '/api/connectors/spending/limit'],
   ['spending', 'PUT', '/api/connectors/spending/prices/tavily'],
   ['work-queue', 'PATCH', '/api/agents/a_123/work-queue'],
-  ['work-queue', 'POST', '/api/agents/a_123/work-queue/items'],
-  ['work-queue', 'PUT', '/api/agents/a_123/work-queue/order'],
-  ['work-queue', 'DELETE', '/api/agents/a_123/work-queue/items/i_1'],
-  ['work-queue', 'PATCH', '/api/agents/a_123/work-queue/items/i_1'],
   ['work-queue', 'PUT', '/api/work-queues/stopped'],
 ];

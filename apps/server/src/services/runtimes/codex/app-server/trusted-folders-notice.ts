@@ -36,6 +36,7 @@ const TRUSTED = /^trust_level\s*=\s*(?:"trusted"|'trusted')\s*(?:#.*)?$/;
  * it cannot follow names nothing rather than a wrong folder.
  *
  * @param text - The file's text.
+ * @internal Exported for testing.
  */
 export function trustedProjectsIn(text: string): string[] {
   const found: string[] = [];

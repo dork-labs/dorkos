@@ -307,7 +307,7 @@ describe('manifest-reporter', () => {
     // The seeded entry claims the file still lives under chat/, but this run
     // saw it at streams/ — no full-suite gate should block correcting that,
     // because it is a fact about THIS run's own file, not an aggregate over
-    // titles this run didn't see. Left stale, /browsertest:maintain would
+    // titles this run didn't see. Left stale, /browsertest-maintain would
     // glob the OLD specFile, find nothing, and offer to delete the live test.
     seedManifest();
     const reporter = new ManifestReporter({ manifestPath });

@@ -11,6 +11,7 @@ import type { CapabilityDeps } from '../core/capabilities/capability-definition.
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
 import type { CloudPublishKeySource } from './cloud-publish-key.js';
 import type { PublishCopyLimits, PublishCopyPort } from './copy-port.js';
+import type { DocRenderThread } from './doc-render-thread.js';
 import type { PageRecordStore } from './page-records.js';
 import type { PublishingKeyStore } from './publishing-key.js';
 
@@ -38,6 +39,8 @@ export interface PublishingDeps {
   readonly cloudKey?: CloudPublishKeySource;
   /** The copy maker's own limits, from `publishing.limits`. */
   readonly copyLimits: () => PublishCopyLimits;
+  /** Where a doc is rendered, off the server's thread and against the clock. */
+  readonly docThread: DocRenderThread;
   /** An agent's folder, by its id; `undefined` for no such agent. */
   readonly agentFolderOf: (agentId: string) => string | undefined;
   /** An agent's id, by its folder; `undefined` for none registered there. */
@@ -48,6 +51,12 @@ export interface PublishingDeps {
   readonly markOutside: (context: CapabilityHandlerContext) => void;
   /** Record one audit row as the caller (`runAsAgent` for an agent's turn). */
   readonly audit: (context: CapabilityHandlerContext, input: RecordAuditInput) => void;
+  /**
+   * Whether sharing a page is on: the Published pages setting
+   * (`publishedPages.enabled`, on by default). Absent is off, so no share call
+   * reaches DorkOS Publish, nor asks Cloud for a new key, while it is off.
+   */
+  readonly sharingOn?: () => boolean;
   /** The fetch the contract client calls with; the global one by default. */
   readonly fetch?: typeof fetch;
   /** The clock, for the app's records. */

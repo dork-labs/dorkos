@@ -191,6 +191,16 @@ export interface InstallationUpdateCheck extends UpdateCheckResult {
    * not customized, not kept unproven); absent means every library is New.
    */
   installedNpmDependencies?: NpmDependency[];
+  /**
+   * Whether the new version changes which exact library versions npm fetches
+   * for the same names and ranges, planned with `disclose` (DOR-2393): it
+   * ships a root `package-lock.json`, `npm-shrinkwrap.json`, `overrides` or
+   * `node_modules` whose fingerprint differs from the one the install
+   * recorded, or none was recorded, or the install did not check clean
+   * (`lib/npm-resolution.ts`). Shown, never bound: `contentHash` already
+   * covers those files.
+   */
+  npmResolutionChanged?: boolean;
 }
 
 /** A request to check a set of scanned installations. */

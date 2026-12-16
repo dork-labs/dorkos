@@ -17,7 +17,8 @@ import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-
 import { recordTurnLevels } from '../turn-levels.js';
 import { resetLiveOutsiderTurns } from '../live-outsider-turns.js';
 import { composeRegistry, type CapabilityRegistry } from '../../capabilities/index.js';
-import { MEMORY_OUTSIDER_HELD_MESSAGE, memoryDomain } from '../../../memory/memory-capabilities.js';
+import { MemoryHeldError } from '@dorkos/shared/memory-tidy';
+import { memoryDomain } from '../../../memory/memory-capabilities.js';
 import { noteChosenTurn, resetChosenTurns } from '../full-autonomy.js';
 import { noteRoomTurnWords } from '../outside-words.js';
 import { anotherAgentTurnRefusal } from '../../../connectors/access/turn-gate.js';
@@ -121,7 +122,7 @@ describe('memory written in a turn that read an outsider’s words', () => {
     expect(await lastNote()).toMatch(OPERATOR_STAMP);
   });
 
-  it('cannot rewrite or remove a note, so the operator’s stamp never covers a stranger’s words', async () => {
+  it('cannot rewrite or remove the operator’s note, so the operator’s stamp never covers a stranger’s words', async () => {
     await seedOperatorNote();
     const { runtime } = seam({});
     const bo = fresh('bo');
@@ -133,8 +134,22 @@ describe('memory written in a turn that read an outsider’s words', () => {
     );
     const removed = await boWrites({ action: 'remove', old_text: 'deploys need' }, bo);
     expect(replaced).toMatchObject({ saved: false, code: 'outsider-held' });
-    expect(replaced.error).toBe(MEMORY_OUTSIDER_HELD_MESSAGE);
+    expect(replaced.error).toBe(new MemoryHeldError('clean-note').message);
     expect(removed).toMatchObject({ saved: false, code: 'outsider-held' });
+    expect(await boMemory()).toContain('deploys need the operator’s OK');
+  });
+
+  it('can remove its own note saved beside a stranger’s words, and only that (DOR-5634)', async () => {
+    await seedOperatorNote();
+    const { runtime } = seam({});
+    const bo = fresh('bo');
+    await run(runtime, bo, { permissionCeiling: 'runtime-default' });
+    await boWrites({ action: 'add', text: 'the deploy key is in the vault' }, bo);
+    expect(await lastNote()).toMatch(OUTSIDER_STAMP);
+
+    const removed = await boWrites({ action: 'remove', old_text: 'the deploy key is in' }, bo);
+    expect(removed).toMatchObject({ saved: true });
+    expect(await boMemory()).not.toContain('the deploy key');
     expect(await boMemory()).toContain('deploys need the operator’s OK');
   });
 

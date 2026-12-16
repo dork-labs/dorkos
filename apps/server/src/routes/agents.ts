@@ -30,7 +30,7 @@ import path from 'path';
 import { readManifest } from '@dorkos/shared/manifest';
 import { ResolveAgentsRequestSchema } from '@dorkos/shared/mesh-schemas';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
-import { validateBoundaryOrDorkHome, BoundaryError } from '../lib/boundary.js';
+import { validateBoundaryOrDorkHome, BoundaryError, expandTilde } from '../lib/boundary.js';
 import { createAgentWorkspace, AgentCreationError } from '../services/core/agent-creator.js';
 import { updateAgentManifest, AgentUpdateError } from '../services/core/operator/agent-updater.js';
 import { creditsAgentModelRefusal } from '../services/core/cloud/credits-model-gate.js';
@@ -161,7 +161,7 @@ async function pathExists(p: string): Promise<boolean> {
  */
 function landingDirectory(body: { name?: unknown; directory?: unknown }): string {
   if (typeof body.directory === 'string' && body.directory.length > 0) {
-    return path.resolve(body.directory);
+    return path.resolve(expandTilde(body.directory));
   }
   return path.resolve(
     resolveAgentsDirectory(configManager.get('agents').defaultDirectory),

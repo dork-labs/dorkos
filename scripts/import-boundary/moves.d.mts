@@ -5,12 +5,6 @@
  * @module scripts/import-boundary/moves
  */
 
-/** Where moves are declared, relative to the root. */
-export const MOVES_PATH: string;
-
-/** The role that owns what a move means, named in a stale entry's warning. */
-export const MOVES_OWNER: string;
-
 /** One declared move. */
 export interface Move {
   /** The old folder, as a path under `services/` (`session/private-messages`). */
@@ -54,33 +48,12 @@ export type Edges = Record<string, number>;
 export type SpecifiersOf = (fileName: string, text: string) => string[];
 
 /**
- * The declared moves, or none when the file is absent.
- *
- * @param root - The tree to read.
- */
-export function readMoves(root: string): Move[];
-
-/**
- * The moves a moves file declares.
- *
- * @param text - The file's text.
- */
-export function parseMoves(text: string): Move[];
-
-/**
- * The domain of a path with each move applied.
- *
- * @param path - An absolute path.
- * @param moves - The moves to apply.
- */
-export function movedDomainOf(path: string, moves: readonly Move[]): string | null;
-
-/**
  * The pair one import makes with the moves applied.
  *
  * @param file - The importing file, absolute.
  * @param specifier - The import's specifier, as written.
  * @param moves - The moves to apply.
+ * @internal Exported for testing.
  */
 export function movedEdgeOf(file: string, specifier: string, moves: readonly Move[]): string | null;
 
@@ -91,6 +64,7 @@ export function movedEdgeOf(file: string, specifier: string, moves: readonly Mov
  * @param files - The tree's non-test files under `services/`.
  * @param moves - The moves to apply.
  * @param specifiersOf - The statements of a file that carry code.
+ * @internal Exported for testing.
  */
 export function countBoth(
   root: string,
@@ -107,6 +81,7 @@ export function countBoth(
  * @param basePaths - The base's files, as paths under `services/`.
  * @param baseDomains - The domains the base's files are in.
  * @param herePaths - This tree's files, as paths under `services/`.
+ * @internal Exported for testing.
  */
 export function judgeMoves(
   moves: readonly Move[],
@@ -122,6 +97,7 @@ export function judgeMoves(
  * @param before - The base's baseline.
  * @param plain - The base tree's pairs as written.
  * @param moved - The base tree's pairs with the moves applied.
+ * @internal Exported for testing.
  */
 export function relabel(before: Edges, plain: Edges, moved: Edges): Edges;
 

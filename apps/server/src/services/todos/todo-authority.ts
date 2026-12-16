@@ -205,10 +205,11 @@ export function agentWordsMarks(
 export type TodoActor =
   /**
    * The person who owns this DorkOS, through the app. `proven` only for a request that carries the
-   * owner's own session cookie and is not held by the network hold (`personProof`); anything less
-   * writes no `person` authority. `ownerless` grants the no-owner allowance (`todo-policy`): when
-   * the install has no owner account, so no request can ever be proven, or, on `/api/todos` only,
-   * when it is the owner's own sign-in on a network device not let run agents (DOR-5070). `held`
+   * owner's own session cookie and is not held by the network hold, or, with no owner account, the
+   * person at this computer (`personProof`); anything less writes no `person` authority. `ownerless`
+   * grants the no-owner allowance (`todo-policy`) to a request that does not prove the person: when
+   * the install has no owner account, or, on `/api/todos` only, when it is the owner's own sign-in
+   * on a network device not let run agents (DOR-5070). `held`
    * marks that sign-in: it may not give an agent work (`mayGiveAgentWork`).
    */
   | {
@@ -289,6 +290,31 @@ export function chargeOf(actor: TodoActor): string | null {
   if (actor.kind === 'agent') return actor.agentId;
   if (actor.kind === 'outsider') return `outsider:${actor.id}`;
   return actor.proven ? null : 'unproven-person';
+}
+
+/**
+ * Whether a maker may name the folder a new to-do's turn works in: the proven person, or an agent
+ * whose turn has a known level and no mark, and never for a to-do made from a marked message. Its
+ * to-do then carries no mark and a known power, so a folder never reaches a turn on words DorkOS
+ * can't vouch for (DOR-5704).
+ *
+ * @param actor - Who is making it.
+ * @param sourceMarks - The marks of the message it is made from, if any.
+ */
+export function mayNameFolder(actor: TodoActor, sourceMarks: TurnMarks = NO_MARKS): boolean {
+  if (hasMarks(sourceMarks)) return false;
+  if (actor.kind === 'person') return actor.proven;
+  return isVouchedAgent(actor);
+}
+
+/**
+ * Whether an actor is an agent in a turn DorkOS can vouch for: its level is known and nothing
+ * marks it.
+ *
+ * @param actor - Who is acting.
+ */
+export function isVouchedAgent(actor: TodoActor): boolean {
+  return actor.kind === 'agent' && actor.level !== undefined && !hasMarks(actor.marks);
 }
 
 /**

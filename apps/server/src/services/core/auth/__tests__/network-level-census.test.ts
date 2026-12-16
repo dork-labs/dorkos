@@ -20,7 +20,10 @@ import { matchNetworkRefusedRoute } from '../sessions/network-level.js';
 const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   // Security's PS5 ruling (item 3): a take-down only takes a page off the web, so a device the
   // owner let run agents keeps it; publishing a page, and the key, happen on the computer.
-  'Published pages: taking a page down, which lets nobody new in': ['DELETE /api/pages/:pageId'],
+  'Published pages: taking a page down or stopping sharing it, which lets nobody new in': [
+    'DELETE /api/pages/:pageId',
+    'POST /api/pages/:pageId/unshare',
+  ],
   'Chat: sending, steering and answering inside a chat, at the chat’s own level': [
     'POST /api/direct-chats',
     'POST /api/sessions/:id/opened',
@@ -190,7 +193,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   // 261125-114705): pausing lowers power (`lowers-power`), and a person's own
   // to-do writes are held to the network hold (`person-held`, DOR-5070); so does
   // stopping a chat or one of its tasks (`lowers-power`, DOR-4978).
-  'Capability paths: the dispatcher refuses act and destructive tiers; pausing and a person’s to-do writes declare a network mode':
+  'Capability paths: the dispatcher refuses act and destructive tiers; pausing and a person’s to-do and memory tidy writes declare a network mode':
     [
       'POST /api/agents/:agentId/pause',
       'POST /api/sessions/:sessionId/interrupt',
@@ -198,6 +201,11 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'POST /api/sessions/:sessionId/background-stops',
       'POST /api/todos',
       'PATCH /api/todos/:id',
+      'POST /api/todos/:id/runs',
+      // A person's memory tidy writes (DOR-4308): `person-held`, as the to-do writes are.
+      'POST /api/agents/:agentId/memory-tidy/runs',
+      'POST /api/agents/:agentId/memory-tidy/restores',
+      'POST /api/agents/:agentId/memory-tidy/mode',
       'PATCH /api/todo-promises/:id',
       'PUT /api/todo-promises/:id/confirmation',
       'POST /api/agents/:agentId/resume',
@@ -327,11 +335,11 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'POST /api/browser-viewers/:viewerId/paste',
     'POST /api/browser-viewers/:viewerId/files',
     'DELETE /api/browser-viewers/:viewerId',
+    // A person's switches at this computer, behind the `this-computer` bar (DOR-4209, DOR-4978).
     'POST /api/system/shell-check/continue',
-    // The load gate's waiting line: let one job through, or move it up (DOR-4209).
-    'POST /api/system/load-gate/jobs/:id/let-through',
-    'POST /api/system/load-gate/jobs/:id/urgent',
-    'POST /api/system/load-gate/jobs/:id/front',
+    'POST /api/system/load-gate/jobs/:jobId/let-through',
+    'POST /api/system/load-gate/jobs/:jobId/urgent',
+    'POST /api/system/load-gate/jobs/:jobId/front',
     'POST /api/desktop/sign-in',
     'POST /api/person-session',
     'POST /api/onboarding/first-run',

@@ -20,7 +20,7 @@ import { RuntimeRegistry } from '../../../runtime-registry.js';
 import { isFullLevel } from '../../../turn-power/full-autonomy.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
-import { createDorkOsToolServer } from '../../../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
 import { createExternalMcpServer } from '../../../mcp-server.js';
 import {
   GUARDED_READ_ONLY_TOOL_NAMES,
@@ -112,7 +112,7 @@ const call = (context: Record<string, unknown>, args: Record<string, unknown> = 
     { identity: AGENT, ...context }
   );
 
-const inSession = registered(createDorkOsToolServer(deps()).instance);
+const inSession = registered(composeDorkOsToolServer(deps()).instance);
 const external = registered(createExternalMcpServer(deps()));
 
 beforeEach(() => startSpinOff.mockClear());

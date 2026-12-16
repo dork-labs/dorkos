@@ -151,7 +151,11 @@ async function browseDirectory(input: z.infer<typeof BrowseDirectoryPageQuerySch
   };
 }
 
-/** `directory.browse`: the folders in one folder inside the boundary. */
+/**
+ * `directory.browse`: the folders in one folder inside the boundary.
+ *
+ * @internal Exported for testing.
+ */
 export const directoryBrowseCapability = defineCapability({
   id: 'directory.browse',
   title: 'Browse folders',
@@ -171,7 +175,7 @@ export const directoryBrowseCapability = defineCapability({
 });
 
 /** `directory.default`: the server's default working directory. */
-export const directoryDefaultCapability = defineCapability({
+const directoryDefaultCapability = defineCapability({
   id: 'directory.default',
   title: 'Get the default folder',
   description:
@@ -256,7 +260,7 @@ async function createDirectory({
 }
 
 /** `directory.create`: make a folder inside the boundary. A person's only. */
-export const directoryCreateCapability = defineCapability({
+const directoryCreateCapability = defineCapability({
   id: 'directory.create',
   title: 'Make a folder',
   description:

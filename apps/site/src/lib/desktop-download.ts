@@ -27,6 +27,8 @@ import { links } from '@dorkos/shared/links';
  * promise the unauthenticated limit (60 an hour per IP, and Vercel's outbound
  * IPs are shared), which is why a refusal falls back to the last good list,
  * then to {@link RELEASES_PAGE_URL}.
+ *
+ * @internal Exported for testing.
  */
 export const RELEASE_LIST_TTL_MS = 60_000;
 
@@ -35,6 +37,8 @@ export const RELEASE_LIST_TTL_MS = 60_000;
  * is no earlier list to fall back on (a cold instance hitting the rate limit).
  * The human release page always lists the newest installers, which beats an
  * error page on the download button.
+ *
+ * @internal Exported for testing.
  */
 export const RELEASES_PAGE_URL = `https://github.com/${links.repoSlug}/releases/latest`;
 

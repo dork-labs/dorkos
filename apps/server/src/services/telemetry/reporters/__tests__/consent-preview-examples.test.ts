@@ -171,6 +171,8 @@ describe('consent preview examples match the real senders', () => {
         readConsent: () => true,
         fetchImpl: fetchImpl as unknown as typeof fetch,
       }),
+      // The example is an unsampled turn: its one `$ai_generation`.
+      traceSampleRate: 0,
     });
 
     reportAiTurn({
@@ -180,6 +182,8 @@ describe('consent preview examples match the real senders', () => {
       outputTokens: 2,
       latencyMs: 900,
       costUsd: 0.01,
+      failed: false,
+      toolCalls: [],
     });
     await flushAiMetadata();
     await shutdownAiMetadataReporter();

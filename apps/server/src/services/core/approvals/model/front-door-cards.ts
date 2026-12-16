@@ -94,7 +94,11 @@ export function configPatchCardTouchesFrontDoor(approvalId: string): boolean {
   return paths === undefined || paths.length > 0;
 }
 
-/** Forget every note. Tests only. */
+/**
+ * Forget every note. Tests only.
+ *
+ * @internal Exported for testing.
+ */
 export function resetFrontDoorCardsForTests(): void {
   noted.clear();
 }

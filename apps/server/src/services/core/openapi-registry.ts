@@ -102,11 +102,7 @@ import {
   HarnessSyncBodySchema,
   HarnessSyncResponseSchema,
 } from '@dorkos/shared/harness-schemas';
-import {
-  AgentManifestSchema,
-  AgentPathEntrySchema,
-  UpdateAgentRequestSchema,
-} from '@dorkos/shared/mesh-schemas';
+import { AgentManifestSchema, UpdateAgentRequestSchema } from '@dorkos/shared/mesh-schemas';
 import {
   AddRoomMemberRequestSchema,
   AuthorRefSchema,
@@ -169,14 +165,7 @@ import {
   RoomFilesQuerySchema,
 } from '@dorkos/shared/room-files';
 import { RoomMainRepairRequestSchema, RoomMainRepairResultSchema } from '@dorkos/shared/room-repo';
-import {
-  ReadCursorParamsSchema,
-  ReadCursorResponseSchema,
-} from '@dorkos/shared/read-cursor-schemas';
-import {
-  MemberRoomsResponseSchema,
-  ProfileAvatarResponseSchema,
-} from '@dorkos/shared/team-schemas';
+import { ProfileAvatarResponseSchema } from '@dorkos/shared/team-schemas';
 import {
   SearchQuerySchema,
   SearchResponseSchema,
@@ -342,6 +331,13 @@ const NpmLibrarySchema = z.object({
   name: z.string(),
   range: z.string(),
   optional: z.boolean().optional(),
+  locked: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
+    ),
 });
 
 /**
@@ -388,6 +384,12 @@ const LocalInstallationUpdateCheckSchema = UpdateCheckResultSchema.extend({
     .optional()
     .describe(
       "The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new."
+    ),
+  npmResolutionChanged: z
+    .boolean()
+    .optional()
+    .describe(
+      'On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the install did not check clean. Shown, not sent back: the content hash binds them.'
     ),
   appsLeftOut: z
     .object({
@@ -1843,53 +1845,6 @@ registry.registerPath({
 });
 
 // --- Mesh ---
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/mesh/agents/paths',
-  tags: ['Mesh'],
-  summary: 'List agent folders',
-  description:
-    'Every registered agent with the folder it lives in, in one list. Another agent reads ' +
-    'them without `projectPath`, except its own.',
-  responses: {
-    200: {
-      description: 'Every agent, with its folder',
-      content: {
-        'application/json': {
-          schema: z.object({
-            agents: z.array(
-              AgentPathEntrySchema.partial({ projectPath: true }).extend({
-                effectiveRuntimeId: z
-                  .string()
-                  .optional()
-                  .describe('The runtime its turns run on, when its folder is bound to one.'),
-              })
-            ),
-          }),
-        },
-      },
-    },
-    500: problemResponse('`internal_error`: the registry could not be read'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/mesh/agents/{id}',
-  tags: ['Mesh'],
-  summary: 'Get mesh agent',
-  request: {
-    params: z.object({ id: z.string() }),
-  },
-  responses: {
-    200: {
-      description: 'Agent details; another agent reads them without its private fields',
-      content: { 'application/json': { schema: AgentManifestSchema } },
-    },
-    400: problemResponse('Validation error'),
-  },
-});
 
 registry.registerPath({
   method: 'patch',
@@ -5042,74 +4997,12 @@ registry.registerPath({
 });
 
 // --- Read state (spec `team-room-home` §D4, ADR 260808-140956) ---
-// Moving a cursor is `read-cursors.advance` on the capability mount (DOR-4978).
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/read-cursors/{kind}/{id}',
-  tags: ['Read state'],
-  summary: "Read the caller's own position in one thread",
-  description:
-    'Where this person left off in one thread — the read half of the PUT, and the way a screen ' +
-    'that has just opened knows where to draw the unread rule before any event arrives. A thread ' +
-    'the caller has never read answers `{ "cursor": null }` with a 200, because never-read is ' +
-    'the state every thread starts in rather than a missing resource; `null` is also distinct ' +
-    'from a stored `0`, which is a thread read up to its own beginning. As with the write, the ' +
-    "cursor is always the caller's own — there is no way to name a user — and an agent caller is " +
-    'refused with 403 `person_only`, or with 401 when its token does not verify.',
-  request: { params: ReadCursorParamsSchema },
-  responses: {
-    200: {
-      description: "The caller's cursor, or null when they have never read this thread",
-      content: { 'application/json': { schema: ReadCursorResponseSchema } },
-    },
-    400: problemResponse('Unknown `kind` or empty `id`'),
-    401: roomAgentUnverified,
-    403: problemResponse(
-      'The caller resolved to an agent, which has no read state here (`person_only`)'
-    ),
-  },
-});
+// Reading and moving a cursor are `read-cursors.get` and `read-cursors.advance` on the
+// capability mount (DOR-4978).
 
 // --- Team (spec `identity-consistency` §W2.2, ADR 260806-222535) ---
-// The roster (`GET /api/team`) is `team.list`, a capability the mount serves (DOR-4978).
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/team/{memberId}/rooms',
-  tags: ['Team'],
-  summary: 'List the rooms one roster member is in',
-  description:
-    'Where a member can be found, for their profile (spec `profile-unification` §3.2). ' +
-    '`memberId` is a ROSTER id, which is why this lives under `/api/team` rather than ' +
-    '`/api/rooms`: for a person it is their `authors` row id, and for an agent — a system ' +
-    'agent included — it is the mesh manifest ULID, whose author row is found by the ' +
-    'generation stamp `minted_for_manifest_id`. An agent’s own author id is deliberately ' +
-    'NOT accepted; the roster never hands one out. Archived rooms are left out, and rooms come ' +
-    'back newest activity first. Each room carries the three fields a renderer needs to name it — ' +
-    '`kind`, `slug` and `name` (the title) — rather than a pre-rendered `#general`: a channel ' +
-    'reads as its slug and a direct message as its title, and the client owns that rule in one ' +
-    'place. `slug` is null on a DM. A member who is in no rooms answers 200 with an empty list — ' +
-    'only an id this install has never heard of is a 404, so a client can tell "nobody by that ' +
-    'name" from "nowhere yet". A newly registered agent has no author row until it is first in ' +
-    'a room, and is answered as the empty list rather than as unknown. ' +
-    '**People only.** The path takes any member’s id, so an agent that could call it would read ' +
-    'the title of every direct message the operator has — the membership scope the rooms domain ' +
-    'imposes, walked around by asking about somebody else. An agent presenting `X-DorkOS-Agent` ' +
-    'is refused (403 `person_only`), the same way read state is.',
-  request: {
-    params: z.object({ memberId: z.string().min(1) }),
-  },
-  responses: {
-    200: {
-      description: 'The member’s rooms, newest activity first',
-      content: { 'application/json': { schema: MemberRoomsResponseSchema } },
-    },
-    403: problemResponse('The caller is an agent — a profile is read by people (`person_only`)'),
-    404: problemResponse('No member on this install carries that id (`not_found`)'),
-    500: problemResponse('The membership read failed (`internal_error`)'),
-  },
-});
+// The roster (`GET /api/team`) and a member's rooms (`GET /api/team/{memberId}/rooms`) are
+// `team.list` and `team.member_rooms`, capabilities the mount serves (DOR-4978).
 
 // --- Message search (spec `message-search` §6.1, §7, ADR 260728-214214) ---
 

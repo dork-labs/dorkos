@@ -109,6 +109,44 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
       expect(files['/probe/data/browser/storage-state.json']).toBe('deny');
     });
 
+    // DOR-5023: a held turn may not change a folder whose code runs with no click, at any level.
+    it('lists a held turn’s held-only folders as read-only, and an unheld turn’s not at all', async () => {
+      const held = ['/probe/desk/.dork/extensions', '/probe/work/sample-plugin'];
+      const filesOf = async (policy: typeof filePolicy & { held?: string[] }) => {
+        const config = await codexProtectedConfig(roots.cwd, policy, { permissionMode });
+        const profiles = config.permissions as Record<
+          string,
+          { filesystem: Record<string, string> }
+        >;
+        return profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
+      };
+      const files = await filesOf({ ...filePolicy, held });
+      for (const folder of held) expect(files[folder], folder).toBe('read');
+      const open = await filesOf(filePolicy);
+      for (const folder of held) expect(open, folder).not.toHaveProperty([folder]);
+    });
+
+    // A grant on a held folder or inside it is at least as specific as its read-only entry.
+    it('grants no workspace writes on or inside a held folder, and keeps one that contains it', async () => {
+      const profileOf = async (policy: typeof filePolicy & { held?: string[] }) => {
+        const config = await codexProtectedConfig(roots.cwd, policy, { permissionMode });
+        return (config.permissions as Record<string, Record<string, unknown>>)[
+          codexPermissionProfile({ permissionMode })
+        ]!;
+      };
+      const standing = await profileOf({ ...filePolicy, held: ['/probe'] });
+      expect(standing).not.toHaveProperty('workspace_roots');
+      if (permissionMode !== 'bypassPermissions') expect(standing.extends).toBe(':read-only');
+      const granted = await profileOf({ ...filePolicy, held: ['/probe/extra'] });
+      const containing = await profileOf({ ...filePolicy, held: ['/probe/extra/sub'] });
+      if (permissionMode === 'acceptEdits') {
+        expect(granted.extends).toBe(':workspace');
+        expect(granted.workspace_roots).toEqual({});
+        expect(containing.extends).toBe(':workspace');
+        expect(containing.workspace_roots).toEqual({ '/probe/extra': true });
+      }
+    });
+
     it('renders every glob with a ripgrep suffix that survives an absolute search root', async () => {
       const config = await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
       const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;

@@ -22,7 +22,11 @@ import { carriedOverPrograms } from './program-store.js';
 /** The most names the notice carries. */
 const CARRIED_OVER_NAMED = 3;
 
-/** What the notice carries: when it began, the names left, and when it closed. */
+/**
+ * What the notice carries: when it began, the names left, and when it closed.
+ *
+ * @internal Exported for testing.
+ */
 export interface CarriedOverNotice {
   /** When this episode began. */
   since: string;

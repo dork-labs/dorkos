@@ -20,7 +20,11 @@ import {
   toolReadsOutsideText,
 } from '../../shared/tools/outside-text-tools.js';
 
-/** What the model is told when the turn could not be marked, so the read did not run. */
+/**
+ * What the model is told when the turn could not be marked, so the read did not run.
+ *
+ * @internal Exported for testing.
+ */
 export const UNMARKED_REFUSAL =
   'DorkOS could not record that this turn reads outside text, so this tool did not run.';
 

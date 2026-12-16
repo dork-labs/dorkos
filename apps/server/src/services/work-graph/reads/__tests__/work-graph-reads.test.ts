@@ -6,7 +6,8 @@
  * private chat's links scrubbed to their relation and day.
  */
 import { describe, expect, it } from 'vitest';
-import { LINEAGE_MAX_CHATS, recordChatRekey } from '../../index.js';
+import { recordChatRekey } from '../../index.js';
+import { LINEAGE_MAX_CHATS } from '../../chat-lineage.js';
 import { AGENT_CHATS_SCAN_LIMIT } from '../agent-chats.js';
 import {
   bind,

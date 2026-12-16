@@ -286,7 +286,7 @@ const listAccessChanges = defineCapability({
  * Said up front in both descriptions, so an agent learns it before trying
  * (DOR-4049): a person's Undo of an agent's approval can't be redone by an agent.
  */
-export const UNDO_IS_FINAL =
+const UNDO_IS_FINAL =
   'If the person undoes an approval, it’s final: you can’t approve that request again.';
 
 const approveRequest = defineCapability({

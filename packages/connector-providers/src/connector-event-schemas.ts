@@ -61,16 +61,72 @@ export const ConnectorReceiveScopeSchema = z
 /** Explicit event reception proposal, independent of operation grants. */
 export type ConnectorReceiveScope = z.infer<typeof ConnectorReceiveScopeSchema>;
 
-/** Supported normalized content, encrypted at rest and treated as untrusted text. */
-export const ConnectorEventContentSchema = z
+/** The most leaves version 2 content keeps from an outside payload. */
+export const CONNECTOR_EVENT_MAX_FIELDS = 200;
+/** The longest string a version 2 field keeps, in characters. */
+export const CONNECTOR_EVENT_MAX_FIELD_CHARS = 2_000;
+/** The longest single key a version 2 path keeps, in characters. */
+export const CONNECTOR_EVENT_MAX_KEY_CHARS = 128;
+/** The longest dotted path: four keys, three dots. */
+const MAX_FIELD_PATH_CHARS = CONNECTOR_EVENT_MAX_KEY_CHARS * 4 + 3;
+/** C0 and C1 controls, DEL, and the line and paragraph separators: none may stay in a field. */
+// eslint-disable-next-line no-control-regex -- matching control characters is the point
+export const CONNECTOR_EVENT_CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+/** Characters a person cannot see: bidi controls, zero-width characters, the BOM and the tag block. */
+export const CONNECTOR_EVENT_INVISIBLE =
+  /[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff\u{E0000}-\u{E007F}]/u;
+/** A key or value with nothing to hide and no way to add a line. */
+const isPlainText = (text: string) =>
+  !CONNECTOR_EVENT_CONTROL.test(text) && !CONNECTOR_EVENT_INVISIBLE.test(text);
+
+/** Normalized content an install has always read: a title and the allowlisted text fields. */
+export const ConnectorEventContentV1Schema = z
   .object({
     version: z.literal(1),
     title: z.string().min(1).max(512),
     text: z.string().max(48_000),
   })
   .strict();
+
+/**
+ * Version 2 adds an outside payload's nested leaves under dotted paths
+ * (`pull_request.title`), bounded and stripped of hidden characters. Only
+ * leaves are kept, never an object. `fieldsCut` says leaves were left out to
+ * stay under the count or size cap.
+ */
+export const ConnectorEventContentV2Schema = ConnectorEventContentV1Schema.extend({
+  version: z.literal(2),
+  fields: z
+    .record(
+      z.string().min(1).max(MAX_FIELD_PATH_CHARS),
+      z.union([z.string().max(CONNECTOR_EVENT_MAX_FIELD_CHARS), z.number().finite(), z.boolean()])
+    )
+    .refine(
+      (fields) => Object.keys(fields).length <= CONNECTOR_EVENT_MAX_FIELDS,
+      'Too many fields.'
+    )
+    // Checked on every read too, so an install never relies on the sender to have stripped them.
+    .refine(
+      (fields) =>
+        Object.entries(fields).every(
+          ([key, value]) => isPlainText(key) && (typeof value !== 'string' || isPlainText(value))
+        ),
+      'Fields are plain text on one line.'
+    ),
+  fieldsCut: z.literal(true).optional(),
+}).strict();
+
+/** Supported normalized content, encrypted at rest and treated as untrusted text. */
+export const ConnectorEventContentSchema = z.discriminatedUnion('version', [
+  ConnectorEventContentV1Schema,
+  ConnectorEventContentV2Schema,
+]);
 /** Supported event content resolved in memory at the destination boundary. */
 export type ConnectorEventContent = z.infer<typeof ConnectorEventContentSchema>;
+/** One event content version. */
+export type ConnectorEventContentVersion = ConnectorEventContent['version'];
+/** Every content version this build reads, sent with each managed pull. */
+export const CONNECTOR_EVENT_CONTENT_VERSIONS: readonly ConnectorEventContentVersion[] = [1, 2];
 
 /** Exact instance-to-hosted request for a bounded event lease batch. */
 export const ManagedConnectorEventPullRequestSchema = z
@@ -89,6 +145,13 @@ export const ManagedConnectorEventPullRequestSchema = z
       .optional(),
   })
   .strict();
+/** The pull this build sends: up to `limit` events, in every content version it reads. */
+export function managedEventPullRequest(limit: number) {
+  return ManagedConnectorEventPullRequestSchema.parse({
+    limit,
+    contentVersions: [...CONNECTOR_EVENT_CONTENT_VERSIONS],
+  });
+}
 /** Authorized event handoff; content is transferred only over the authenticated server boundary. */
 export const ManagedConnectorEventDeliverySchema = z
   .object({

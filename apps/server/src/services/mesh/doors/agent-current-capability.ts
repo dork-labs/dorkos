@@ -38,7 +38,7 @@ const SEND_THE_FOLDER = 'Send the agent’s folder as `path`.';
  * folder. The registry's reads leave out the same, and so does `get_agent`
  * (`core/operator/agent-tools/core-tools.ts`, handed these through its reach).
  */
-export const PRIVATE_TO_THE_AGENT = [
+const PRIVATE_TO_THE_AGENT = [
   'persona',
   'conventions',
   'permissions',

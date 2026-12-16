@@ -27,6 +27,7 @@ function promise(over: Partial<TodoPromise> = {}): TodoPromise {
     moveCount: 1,
     confirmState: null,
     delivered: null,
+    rank: null,
     state: 'open',
     overdue: false,
     sourceSessionId: null,

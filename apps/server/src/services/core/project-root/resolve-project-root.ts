@@ -56,18 +56,32 @@ import { canonicalDirectory } from '../../../lib/fs/canonical-directory.js';
 import { Slots } from '../../../lib/concurrency/slots.js';
 import { GitRepoConfigUnsafeError, runSafeGit } from '@dorkos/shared/safe-git';
 
-/** How long a folder in no repository first stays "no project" before git is asked again. */
+/**
+ * How long a folder in no repository first stays "no project" before git is asked again.
+ *
+ * @internal Exported for testing.
+ */
 export const NEGATIVE_ROOT_TTL_MS = 60_000;
 
-/** The longest a folder in no repository stays "no project", after repeated misses. */
+/**
+ * The longest a folder in no repository stays "no project", after repeated misses.
+ *
+ * @internal Exported for testing.
+ */
 export const MAX_NEGATIVE_ROOT_TTL_MS = 10 * 60_000;
 
-/** The most cached lookups that run `git` at once, per resolver. */
+/**
+ * The most cached lookups that run `git` at once, per resolver.
+ *
+ * @internal Exported for testing.
+ */
 export const MAX_CONCURRENT_ROOT_LOOKUPS = 4;
 
 /**
  * The locale every root lookup runs git in, so git's messages read the same
  * on a translated git. {@link isNotARepository} no longer reads them.
+ *
+ * @internal Exported for testing.
  */
 export const ROOT_LOOKUP_GIT_ENV: Readonly<Record<string, string>> = { LC_ALL: 'C', LANG: 'C' };
 
@@ -82,6 +96,7 @@ const GIT_TIMEOUT_MS = 5_000;
  *
  * @param commonDir - Absolute path printed by `git rev-parse --git-common-dir`.
  * @returns The root, or `null` for empty output.
+ * @internal Exported for testing.
  */
 export function projectRootFromCommonDir(commonDir: string): string | null {
   const trimmed = commonDir.trim();
@@ -90,7 +105,7 @@ export function projectRootFromCommonDir(commonDir: string): string | null {
 }
 
 /** The collaborators a {@link ProjectRootResolver} uses; tests replace them. */
-export interface ProjectRootDeps {
+interface ProjectRootDeps {
   /** The audited git runner (`@dorkos/shared/safe-git`, DOR-3343). */
   runGit: typeof runSafeGit;
   /** The clock, in epoch ms. */
@@ -100,7 +115,7 @@ export interface ProjectRootDeps {
 }
 
 /** A resolver with its own cache. */
-export interface ProjectRootResolver {
+interface ProjectRootResolver {
   /**
    * The main checkout `cwd` belongs to, or `null` when it is in no repository.
    * Positive answers are cached for the process; git's "not a git repository"
@@ -147,6 +162,7 @@ export interface ProjectRootResolver {
  * third. A process git ran but that was killed for its timeout has no code.
  *
  * @param err - What the git runner threw.
+ * @internal Exported for testing.
  */
 export function isNotARepository(err: unknown): boolean {
   if (typeof err !== 'object' || err === null) return false;
@@ -184,6 +200,7 @@ interface RootLookup {
  * doubled per further miss, never past {@link MAX_NEGATIVE_ROOT_TTL_MS}.
  *
  * @param misses - Consecutive "no project" answers, at least 1.
+ * @internal Exported for testing.
  */
 export function negativeTtl(misses: number): number {
   return Math.min(NEGATIVE_ROOT_TTL_MS * 2 ** Math.max(0, misses - 1), MAX_NEGATIVE_ROOT_TTL_MS);
@@ -200,6 +217,7 @@ const defaultDeps: ProjectRootDeps = {
  * instance ({@link resolveProjectRoot}); a fresh one is what a restart looks like.
  *
  * @param overrides - Collaborators to replace (tests).
+ * @internal Exported for testing.
  */
 export function createProjectRootResolver(
   overrides: Partial<ProjectRootDeps> = {}

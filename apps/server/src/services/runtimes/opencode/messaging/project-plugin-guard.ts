@@ -42,11 +42,15 @@ const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/i;
 /** The config files OpenCode reads in a folder, and in its `.opencode/`. */
 const CONFIG_NAMES = ['opencode.json', 'opencode.jsonc'];
 
-/** The stable code the chat keys the refusal on. */
+/**
+ * The stable code the chat keys the refusal on.
+ *
+ * @internal Exported for testing.
+ */
 export const PROJECT_PLUGINS_CODE = OPENCODE_PROJECT_PLUGINS_ERROR_CODE;
 
 /** What the chat says. Frozen copy; no project text. The app draws the same two lines. */
-export const PROJECT_PLUGINS_MESSAGE =
+const PROJECT_PLUGINS_MESSAGE =
   'OpenCode can’t run in this project. It has its own plugins. DorkOS won’t run a project’s code without your yes. Allowing your own projects comes next.';
 
 /** Whether an error just means "nothing here". */
@@ -60,6 +64,7 @@ function isAbsent(err: unknown): boolean {
  * where OpenCode would stop is never a reason to look less.
  *
  * @param dir - The session's folder.
+ * @internal Exported for testing.
  */
 export function pluginLookupChain(dir: string): string[] {
   const chain: string[] = [];

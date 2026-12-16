@@ -30,17 +30,17 @@ export function updateNoticeMode(): UpdateNoticeMode {
 }
 
 /** The average time between checks. */
-export const UPDATE_NOTICE_PERIOD_MS = 6 * 60 * 60 * 1000;
+const UPDATE_NOTICE_PERIOD_MS = 6 * 60 * 60 * 1000;
 
 /** The average wait before the first check, so boot is never slowed by it. */
-export const FIRST_UPDATE_NOTICE_MS = 10 * 60 * 1000;
+const FIRST_UPDATE_NOTICE_MS = 10 * 60 * 1000;
 
 /**
  * The deps every notices caller shares, from the marketplace's own.
  *
  * @param marketplace - The marketplace deps the server built.
  */
-export function updateNoticeDeps(marketplace: MarketplaceMcpDeps): UpdateNoticeDeps {
+function updateNoticeDeps(marketplace: MarketplaceMcpDeps): UpdateNoticeDeps {
   return {
     dorkHome: marketplace.dorkHome,
     ...(marketplace.listAgentScopes && { listAgentScopes: marketplace.listAgentScopes }),

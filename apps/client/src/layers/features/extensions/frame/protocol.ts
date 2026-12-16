@@ -127,9 +127,6 @@ export const FrameCanvasContentSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('browser'), url: httpUrl, title }).strict(),
 ]);
 
-/** A canvas document an app opened, after {@link FrameCanvasContentSchema} checked it. */
-export type FrameCanvasContent = z.infer<typeof FrameCanvasContentSchema>;
-
 // Zod overloads empty and nonempty tuples separately; this preserves the inferred tuple for both.
 /** A fixed-length argument list, each checked by its own schema. */
 export const args = <const T extends [] | [z.ZodType, ...z.ZodType[]]>(

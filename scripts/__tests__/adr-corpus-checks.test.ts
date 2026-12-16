@@ -7,7 +7,7 @@
  * WHY THIS EXISTS. Both scripts gate the trustworthiness of `decisions/`
  * metadata: the drift check runs on every SessionStart and must stay silent
  * on a clean corpus (a false positive teaches everyone to ignore it), while
- * the staleness scanner builds the /adr:audit worklist (a matcher drifting
+ * the staleness scanner builds the /adr-audit worklist (a matcher drifting
  * loose stops catching stale citations; drifting strict floods the audit
  * with noise). Both directions are pinned, mirroring the hermetic-fixture
  * pattern of `check-vocab-gate.test.ts` — synthetic corpora in temp dirs, so

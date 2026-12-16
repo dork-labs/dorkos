@@ -24,7 +24,7 @@ import { spacesEnabled } from '../services/communities/spaces-config.js';
 import { SPACES_DISABLED_CODE, SPACES_DISABLED_DETAIL } from '../middleware/spaces-enabled.js';
 
 /** What a hub says to a link write: Cloud manages its account link. */
-export const HUB_LINKED_BY_CLOUD =
+const HUB_LINKED_BY_CLOUD =
   'DorkOS Cloud manages this DorkOS. It can’t be linked or unlinked here.';
 
 /**
@@ -39,7 +39,7 @@ export function hubAccountLinkRefusal(): Problem | undefined {
 }
 
 /** The two `/api/cloud` prechecks, by name. */
-export const CLOUD_PRECHECKS = {
+const CLOUD_PRECHECKS = {
   'hosted-spaces': () =>
     spacesEnabled()
       ? undefined

@@ -18,14 +18,18 @@ import { extensionApiUrl } from '../model/extension-api-url';
 import { readAppResponse } from './app-request';
 import { readErrorBody } from '@dorkos/shared/problem';
 
-/** The largest picture or video an app may bring into its frame: 32 MB. */
+/**
+ * The largest picture or video an app may bring into its frame: 32 MB.
+ *
+ * @internal Exported for testing.
+ */
 export const APP_MEDIA_MAX_BYTES = 32 * 1024 * 1024;
 
 /**
  * The types an app may show. SVG is left out on purpose: it is a document
  * that can carry script, not a picture.
  */
-export const APP_MEDIA_TYPES: ReadonlySet<string> = new Set([
+const APP_MEDIA_TYPES: ReadonlySet<string> = new Set([
   'image/png',
   'image/jpeg',
   'image/webp',

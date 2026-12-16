@@ -402,6 +402,9 @@ export const CONFIG_WRITE_POLICY = {
   // Whether the Docs experiment is on (DOR-2993). Like every experiment, a
   // person tries it, never an agent.
   'docs.enabled': 'operator-only',
+  // Whether the Published pages experiment is on (DOR-5302). Like every
+  // experiment, a person tries it, never an agent.
+  'publishedPages.enabled': 'operator-only',
   // Whether agents may set a scheduled task's mode or approve one (DOR-3703).
   // It widens what an agent may arm, so a person turns it on, never an agent.
   'tasks.agentModeControl': 'operator-only',

@@ -1,65 +1,56 @@
 /**
- * Starting the agent turns to-dos ask for (DOR-3088, Security's Musts 1, 2, 4 and 5), with caps
- * that hold on their own, whatever the rooms' limits are set to:
+ * The one runner for the agent turns to-dos ask for (ADR `261214-165920`, DOR-5701, DOR-5702).
  *
- * - **Depth 2.** A to-do deeper than {@link TODO_TURN_MAX_DEPTH} starts nothing; it waits for the
- *   person.
- * - **10 a day per charge.** Every turn is charged to whoever made the change that asked for it:
- *   the agent that assigned or reassigned the to-do, or an outsider (`outsider:<id>`). Only the
- *   person who owns this DorkOS is never charged. Past 10 in a UTC day the turn is queued for the
- *   next one. Counted from `todo_turns`, never from the room settings.
- * - **No self-assigned turns.** A note to self never starts one.
- * - **Shares the rooms' limits.** A charged turn also asks the rooms' turn budget, keyed by its
- *   charge, so it counts in the install's wallet when that is on. With the rooms' limits off
- *   (`rooms.turnLimitsEnabled: false`) the budget answers yes without counting, and the caps above
- *   still hold. A budget refusal is hourly, so the turn waits to retry rather than being dropped.
+ * An agent's queue is its open to-dos that someone else assigned it. Assigning one queues it: it
+ * waits in the ledger (`todo_turns`) and starts when the agent has a free slot, in the To-dos
+ * list's own order (`todos.rank` first). It waits and is never dropped. What governs a start:
  *
- * A paused agent's to-do is held, and resuming the agent wakes nothing: the person reassigns or
- * reopens it (Security's Should).
+ * - **The agent's queue settings:** on or off, and how many at once (one by default).
+ * - **The install stop** (`work_queue_control`): while set, nothing starts.
+ * - **A paused agent:** its to-dos are held, and tried again when it resumes.
+ * - **Security's loop guard** (DOR-3088, Must 5), unchanged: a chain deeper than
+ *   two (`TODO_TURN_MAX_DEPTH`) waits for the person, no self-assigned turn, and 10 a day per
+ *   charge (the agent or outsider whose change asked for it). The owner is never charged, so the
+ *   owner's to-dos are never capped. Past 10 the turn waits for the next UTC day.
+ * - **The rooms' shared budget**, asked by a charged turn so it counts in the install's wallet.
  *
- * **A started turn is a wake** (spec `turns-survive-restarts` §6.3, T7). Its chat, card and level
- * are settled first; then the `todo_turns` row that counts it and the wake that starts it are
- * written in one transaction, keyed by the row's id. A restart after that write loses nothing, and
- * one row never starts two turns.
+ * Every one of these is read again at the moment a waiting turn is tried, never carried from when
+ * it was held (Security's condition 3). The turn's power is read from the stored to-do at its start
+ * (`todoTurnPower`), so a to-do from an outsider starts marked and under its ceiling however long
+ * it waited (condition 1).
+ *
+ * **A started turn is a wake** (spec `turns-survive-restarts` §6.3). Its chat, card and level are
+ * settled first; then the `started` row, the dropping of its waiting row, and the wake that starts
+ * it are written in one transaction, keyed by the row's id. A restart after that write loses
+ * nothing, and one row never starts two turns. A started turn holds its slot until its run ends.
  *
  * @module services/todos/todo-turns
  */
-import { ulid } from 'ulidx';
-import {
-  and,
-  chatMessages,
-  eq,
-  inArray,
-  sessionStartedBy,
-  todoTurns,
-  type TodoRow,
-  type Db,
-  type DbTransaction,
-  type TodoTurnRow,
-} from '@dorkos/db';
+import type { Db, DbTransaction, TodoRow, TodoTurnRow } from '@dorkos/db';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import type { WakeRequest } from '@dorkos/shared/turn-port';
+import type { TodoRun } from '@dorkos/shared/todo-promise-schemas';
 import { logger } from '../../lib/logger.js';
-import {
-  todoRunsInDirectChat,
-  todoTurnDecision,
-  todoTurnPower,
-  TODO_TURN_MAX_DEPTH,
-} from './todo-turn-power.js';
+import { todoRunsInDirectChat, todoTurnDecision, todoTurnPower } from './todo-turn-power.js';
 import { buildTodoTurnPrompt, type TodoSourceText } from './todo-turn-prompt.js';
+import { todoParentOf } from './turns/todo-turn-chain.js';
+import {
+  DAILY_GUARD,
+  HELD_DEPTH,
+  LAST_RUN_LIVE,
+  LAUNCH_FAILED,
+  ROOMS_BUDGET,
+  TodoTurnLedger,
+  WAITING_FOR_A_SLOT,
+} from './turns/todo-turn-ledger.js';
+import { todoRunsOf } from './turns/todo-turn-states.js';
 import type { TodoParent } from './todo-service.js';
 
-/**
- * How many hops back `parentOf` looks for the to-do a chat descends from. A chain longer than this
- * through spin-offs and messages is deeper than any cap lets a to-do go.
- */
-const TODO_CHAIN_HOPS = 8;
-
-/** How many chats `parentOf` reads in all, so a chat many others messaged stays cheap to check. */
-const TODO_CHAIN_CHATS = 64;
-
-/** How many to-do turns one charge may start in a UTC day. */
+/** How many to-do turns one charge may start in a UTC day: Security's loop guard. */
 export const TODO_TURNS_PER_ASSIGNER_PER_DAY = 10;
+
+/** How long settling a turn's chat and level may take before it counts as a failed launch. */
+const PREPARE_TIMEOUT_MS = 60_000;
 
 /** What launching a to-do turn is given. */
 export interface TodoTurnLaunch {
@@ -69,6 +60,8 @@ export interface TodoTurnLaunch {
   readonly agentId: string;
   /** The message it starts with. */
   readonly content: string;
+  /** The folder it works in, or absent for the agent's own. */
+  readonly folder?: string;
   /** Every bound that holds, or undefined for the agent's own level. */
   readonly permissionCeiling: TurnPermissionCeiling | undefined;
   /** The outsider mark, carried on. */
@@ -91,10 +84,20 @@ export type PreparedTodo = Omit<WakeRequest['start'], 'origin'> & {
   reserveChat?: (tx: DbTransaction, turn: TodoTurnRow) => void;
 };
 
+/** An agent's queue settings and the install stop, as the runner reads them. */
+interface TodoQueueLimits {
+  /** Whether a person stopped every queue on this install. */
+  allStopped(): boolean;
+  /** One agent's settings: on or off, and how many of its to-do turns may run at once. */
+  settings(agentId: string): { enabled: boolean; target: number };
+}
+
 /** What the turns are built from. */
 export interface TodoTurnsDeps {
   /** The DorkOS database (`todo_turns`). */
   readonly db: Db;
+  /** Read a to-do's current row. */
+  readTodo(id: string): TodoRow | undefined;
   /**
    * Settle where and how the turn runs (its chat, its card, its level); resolves with the turn to
    * start, or rejects.
@@ -102,6 +105,10 @@ export interface TodoTurnsDeps {
   prepare(request: TodoTurnLaunch): Promise<PreparedTodo>;
   /** Save the turn's wake (the run record's `wakeChat`), inside the write that counts the turn. */
   wake(request: WakeRequest): boolean;
+  /** Whether a started turn's run is still live (the run record), by its ledger row's id. */
+  turnLive(turnId: string): boolean;
+  /** The agent's queue settings and the install stop. */
+  readonly limits: TodoQueueLimits;
   /** Whether an agent is paused. */
   isPaused(agentId: string): boolean;
   /**
@@ -126,14 +133,65 @@ export type TodoTurnOutcome =
   | { readonly status: 'held'; readonly reason: string }
   | { readonly status: 'none'; readonly reason: string };
 
-/** `YYYY-MM-DD` in UTC. */
-function utcDay(at: Date): string {
-  return at.toISOString().slice(0, 10);
+/** A hold on every to-do of one agent. */
+type AgentHold = 'stopped' | 'paused' | 'off';
+
+/** One waiting row the runner may try, with its to-do as it read it to order them. */
+interface Candidate {
+  readonly todo: TodoRow;
+  readonly turn: TodoTurnRow;
+}
+
+/**
+ * The To-dos list's order for one agent (`listTodoRows`, sorted by rank): its own order first
+ * (unranked last), then soonest due (no date last), then newest.
+ */
+function byListOrder(a: TodoRow, b: TodoRow): number {
+  return (
+    (a.rank ?? '￿').localeCompare(b.rank ?? '￿') ||
+    (a.dueAt ?? '￿').localeCompare(b.dueAt ?? '￿') ||
+    b.createdAt.localeCompare(a.createdAt)
+  );
+}
+
+/** An error's message, for a log line. */
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** Whether a to-do still reads the same in everything its turn's words and bounds come from. */
+function samePrompt(a: TodoRow, b: TodoRow): boolean {
+  return (
+    a.what === b.what &&
+    a.notes === b.notes &&
+    a.brief === b.brief &&
+    a.folder === b.folder &&
+    a.authority === b.authority &&
+    a.authorityMarks === b.authorityMarks &&
+    a.sourceRoomEntryId === b.sourceRoomEntryId &&
+    a.titleFromSource === b.titleFromSource &&
+    a.chainDepth === b.chainDepth
+  );
+}
+
+/** Settle within `ms`, or reject: one stuck launch must not stop every agent's to-dos. */
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`no answer in ${ms / 1000}s`)), ms);
+    timer.unref?.();
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
 /** Starts, queues and holds to-do turns. */
 export class TodoTurns {
   private readonly now: () => Date;
+  private readonly ledger: TodoTurnLedger;
+  /** Each to-do's waiting requests, each told what the pass that tried it came to. */
+  private readonly outcomes = new Map<string, Set<{ outcome?: TodoTurnOutcome }>>();
+  private running: Promise<void> | null = null;
+  private next: Promise<void> | null = null;
 
   /**
    * Build the turns.
@@ -142,10 +200,11 @@ export class TodoTurns {
    */
   constructor(private readonly deps: TodoTurnsDeps) {
     this.now = deps.now ?? (() => new Date());
+    this.ledger = new TodoTurnLedger({ db: deps.db, now: this.now, turnLive: deps.turnLive });
   }
 
   /**
-   * A to-do now asks an agent to act: start its turn, or say why not.
+   * A to-do now asks an agent to act: queue its turn, run a pass, and say what became of it.
    *
    * @param row - The stored to-do, as it now stands.
    * @param chargedTo - Whose spend the turn counts against: the acting agent, `outsider:<id>`, or
@@ -156,70 +215,44 @@ export class TodoTurns {
     if (decision.kind === 'none') return { status: 'none', reason: decision.reason };
     const agentId = row.agentId!;
     if (decision.kind === 'hold') {
-      this.record(row, agentId, chargedTo, 'held', `depth over ${TODO_TURN_MAX_DEPTH}`);
+      this.ledger.wait(row, agentId, chargedTo, { status: 'held', reason: HELD_DEPTH });
       return { status: 'held', reason: 'depth' };
     }
-    if (this.deps.isPaused(agentId)) {
-      this.record(row, agentId, chargedTo, 'held', 'paused');
-      return { status: 'held', reason: 'paused' };
+    const asked: { outcome?: TodoTurnOutcome } = {};
+    const waiting = this.outcomes.get(row.id) ?? new Set();
+    this.outcomes.set(row.id, waiting.add(asked));
+    try {
+      this.ledger.wait(row, agentId, chargedTo, { status: 'retry', reason: WAITING_FOR_A_SLOT });
+      await this.pump();
+    } finally {
+      waiting.delete(asked);
+      if (waiting.size === 0) this.outcomes.delete(row.id);
     }
-    if (chargedTo !== null) {
-      if (this.startedToday(chargedTo) >= TODO_TURNS_PER_ASSIGNER_PER_DAY) {
-        this.record(row, agentId, chargedTo, 'queued', 'daily cap');
-        return { status: 'queued' };
-      }
-      if (!this.deps.sharedBudget(chargedTo)) {
-        this.record(row, agentId, chargedTo, 'retry', 'rooms budget');
-        return { status: 'retry', reason: 'rooms budget' };
-      }
-    }
-    return this.start(row, agentId, chargedTo);
+    return asked.outcome ?? { status: 'retry', reason: WAITING_FOR_A_SLOT };
   }
 
   /**
-   * Try again every turn that is waiting: those queued on an earlier day, and those a passing
-   * refusal left to retry. Oldest first, under the same caps. Each waiting row is claimed by
-   * deleting it, so two overlapping checks never start the same one twice; a to-do closed or
-   * reassigned since is dropped.
-   *
-   * @param readTodo - Read a to-do's current row.
+   * Run a pass: start each agent's next waiting to-dos while it has free slots. Passes never
+   * overlap, and one asked for during another runs right after it, so nothing asked is lost.
+   * Called on every request, when a run ends, when an agent resumes, when queue settings or the
+   * install stop change, and on a timer.
    */
-  async drainQueued(readTodo: (id: string) => TodoRow | undefined): Promise<void> {
-    const today = utcDay(this.now());
-    const waiting = this.deps.db
-      .select()
-      .from(todoTurns)
-      .where(inArray(todoTurns.status, ['queued', 'retry']))
-      .all()
-      .filter((turn) => turn.status === 'retry' || turn.day < today)
-      .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
-    const seen = new Set<string>();
-    for (const turn of waiting) {
-      const claimed = this.deps.db.delete(todoTurns).where(eq(todoTurns.id, turn.id)).run();
-      if (claimed.changes === 0) continue;
-      // One to-do reopened while capped can be waiting more than once: it runs once.
-      if (seen.has(turn.todoId)) continue;
-      seen.add(turn.todoId);
-      const row = readTodo(turn.todoId);
-      if (!row || row.agentId !== turn.agentId) continue;
-      await this.request(row, turn.chargedTo);
+  pump(): Promise<void> {
+    if (!this.running) {
+      this.running = this.pass().finally(() => {
+        this.running = null;
+      });
+      return this.running;
     }
+    this.next ??= this.running.then(() => {
+      this.next = null;
+      return this.pump();
+    });
+    return this.next;
   }
 
   /**
-   * The chain a to-do made from a chat continues (Must 5, Security's PR 4 G1): the to-do turns that
-   * chat descends from, read from the server's own records, never from the caller. It walks back
-   * through every hop a chain can take to reach another agent: a spin-off (`session_start`, via
-   * `session_started_by`) and a message one chat sent another (`chat_send`, via `chat_messages`).
-   *
-   * Every to-do turn found contributes its depth and chain. An agent that sent a message on the way
-   * joins the chain only when the chat it sent from itself descends from a to-do turn, so
-   * A → B → (a chat B messaged) → A is refused like A → B → A, while an unrelated message into the
-   * same chat adds nobody. Undefined for a chat no to-do turn led to.
-   *
-   * At most {@link TODO_CHAIN_HOPS} hops back and {@link TODO_CHAIN_CHATS} chats in all. A walk
-   * cut short by either limit answers the deepest chain, capped, so nothing past the limit can
-   * start a fresh one.
+   * The chain a to-do made from a chat continues (`todoParentOf`).
    *
    * @param sessionId - The calling chat.
    * @param readTodo - Read a to-do's current row.
@@ -228,104 +261,7 @@ export class TodoTurns {
     sessionId: string,
     readTodo: (id: string) => TodoRow | undefined
   ): TodoParent | undefined {
-    const graph = this.ancestry(sessionId, readTodo);
-    if (graph.cut) {
-      // The walk ran out before it saw every chat this one descends from, so a to-do turn may lie
-      // beyond it. Fail closed (Security's #3460 M1): the deepest chain, and capped.
-      const agents = new Set<string>();
-      for (const { row, agentId } of graph.turns.values()) {
-        for (const id of JSON.parse(row.chainAgents) as string[]) agents.add(id);
-        agents.add(agentId);
-      }
-      return { depth: TODO_TURN_MAX_DEPTH, agents: [...agents], capped: true };
-    }
-    if (graph.turns.size === 0) return undefined;
-    const reaches = new Map<string, boolean>();
-    const reachesTurn = (chat: string, path: Set<string>): boolean => {
-      const known = reaches.get(chat);
-      if (known !== undefined) return known;
-      if (graph.turns.has(chat)) return reaches.set(chat, true).get(chat)!;
-      if (path.has(chat)) return false;
-      path.add(chat);
-      const found = (graph.parents.get(chat) ?? []).some((edge) => reachesTurn(edge.from, path));
-      path.delete(chat);
-      reaches.set(chat, found);
-      return found;
-    };
-    let depth = -1;
-    let capped = false;
-    const agents = new Set<string>();
-    for (const { row, agentId } of graph.turns.values()) {
-      depth = Math.max(depth, row.chainDepth);
-      for (const id of JSON.parse(row.chainAgents) as string[]) agents.add(id);
-      agents.add(agentId);
-      const power = todoTurnPower(row);
-      if (power.ceiling !== undefined || power.carriedMarks !== undefined) capped = true;
-    }
-    for (const edges of graph.parents.values()) {
-      for (const edge of edges) {
-        if (edge.agentId && reachesTurn(edge.from, new Set())) agents.add(edge.agentId);
-      }
-    }
-    return { depth, agents: [...agents], capped };
-  }
-
-  /** The chats a chat descends from, with the to-do turns among them, read from the ledger. */
-  private ancestry(
-    sessionId: string,
-    readTodo: (id: string) => TodoRow | undefined
-  ): {
-    turns: Map<string, { row: TodoRow; agentId: string }>;
-    parents: Map<string, { from: string; agentId: string | null }[]>;
-    /** True when a limit stopped the walk with chats still unread. */
-    cut: boolean;
-  } {
-    const db = this.deps.db;
-    const turns = new Map<string, { row: TodoRow; agentId: string }>();
-    const parents = new Map<string, { from: string; agentId: string | null }[]>();
-    const seen = new Set<string>([sessionId]);
-    let frontier = [sessionId];
-    let cut = false;
-    for (let hop = 0; hop < TODO_CHAIN_HOPS && frontier.length > 0; hop++) {
-      const next: string[] = [];
-      for (const chat of frontier) {
-        const turn = db
-          .select({ todoId: todoTurns.todoId, agentId: todoTurns.agentId })
-          .from(todoTurns)
-          .where(and(eq(todoTurns.sessionId, chat), eq(todoTurns.status, 'started')))
-          .get();
-        const row = turn ? readTodo(turn.todoId) : undefined;
-        if (turn && row) turns.set(chat, { row, agentId: turn.agentId });
-        const spawner = db
-          .select({ from: sessionStartedBy.startedBySessionId })
-          .from(sessionStartedBy)
-          .where(eq(sessionStartedBy.sessionId, chat))
-          .get();
-        const senders = db
-          .select({ from: chatMessages.fromSessionId, agentId: chatMessages.fromAgentId })
-          .from(chatMessages)
-          .where(eq(chatMessages.toSessionId, chat))
-          .all();
-        const edges = [
-          ...(spawner?.from ? [{ from: spawner.from, agentId: null }] : []),
-          ...senders.flatMap((sender) =>
-            sender.from ? [{ from: sender.from, agentId: sender.agentId ?? null }] : []
-          ),
-        ];
-        parents.set(chat, edges);
-        for (const edge of edges) {
-          if (seen.has(edge.from)) continue;
-          if (seen.size >= TODO_CHAIN_CHATS) {
-            cut = true;
-            continue;
-          }
-          seen.add(edge.from);
-          next.push(edge.from);
-        }
-      }
-      frontier = next;
-    }
-    return { turns, parents, cut: cut || frontier.length > 0 };
+    return todoParentOf(this.deps.db, sessionId, readTodo);
   }
 
   /**
@@ -334,102 +270,223 @@ export class TodoTurns {
    * @param todoId - The to-do.
    */
   lastSessionOf(todoId: string): string | null {
-    const started = this.deps.db
-      .select({ sessionId: todoTurns.sessionId, startedAt: todoTurns.startedAt })
-      .from(todoTurns)
-      .where(and(eq(todoTurns.todoId, todoId), eq(todoTurns.status, 'started')))
-      .all()
-      .filter((turn) => turn.sessionId !== null)
-      .sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''));
-    return started[0]?.sessionId ?? null;
+    return this.ledger.lastSessionOf(todoId);
   }
 
-  /** How many turns a charge started today. */
-  private startedToday(chargedTo: string): number {
-    return this.deps.db
-      .select({ id: todoTurns.id })
-      .from(todoTurns)
-      .where(
-        and(
-          eq(todoTurns.chargedTo, chargedTo),
-          eq(todoTurns.day, utcDay(this.now())),
-          eq(todoTurns.status, 'started')
-        )
-      )
-      .all().length;
+  /**
+   * Where each open to-do's run stands, for its list row: every hold read now, never carried
+   * from when its row was written.
+   *
+   * @param todos - The stored to-dos a list page holds.
+   * @returns Each to-do's run, by id; a closed one or a person's own is left out.
+   */
+  runsOf(todos: readonly TodoRow[]): Map<string, TodoRun> {
+    const facts = this.ledger.factsOf(todos.map((todo) => todo.id));
+    return todoRunsOf(todos, facts, (agentId) => this.holdOf(agentId), this.now());
+  }
+
+  /**
+   * What holds every to-do of an agent right now, read at the moment it is asked.
+   *
+   * @param agentId - The agent.
+   */
+  holdOf(agentId: string): AgentHold | undefined {
+    if (this.deps.limits.allStopped()) return 'stopped';
+    if (this.deps.isPaused(agentId)) return 'paused';
+    if (!this.deps.limits.settings(agentId).enabled) return 'off';
+    return undefined;
+  }
+
+  /** One pass. It never rejects: a failure leaves every to-do waiting for the next. */
+  private async pass(): Promise<void> {
+    const byAgent = new Map<string, TodoTurnRow[]>();
+    try {
+      for (const turn of this.ledger.tryable()) {
+        byAgent.set(turn.agentId, [...(byAgent.get(turn.agentId) ?? []), turn]);
+      }
+    } catch (err) {
+      logger.warn('[todos] the to-do turn ledger could not be read', { error: errorText(err) });
+      return;
+    }
+    for (const [agentId, rows] of byAgent) {
+      try {
+        await this.passAgent(agentId, rows);
+      } catch (err) {
+        // Its to-dos keep waiting: whatever failed rolled back with the write that would start one.
+        logger.warn('[todos] a to-do turn pass failed for an agent', {
+          agentId,
+          error: errorText(err),
+        });
+      }
+    }
+  }
+
+  /** Start one agent's next to-dos, in list order, while it has a free slot. */
+  private async passAgent(agentId: string, rows: readonly TodoTurnRow[]): Promise<void> {
+    const candidates = this.candidates(agentId, rows);
+    const hold = this.holdOf(agentId);
+    if (hold) {
+      for (const { todo, turn } of candidates) this.hold(todo, turn.chargedTo, hold);
+      return;
+    }
+    for (const candidate of candidates) {
+      // Counted afresh each time: a turn just started is live until its run ends.
+      if (this.ledger.liveOf(agentId) >= this.deps.limits.settings(agentId).target) break;
+      const outcome = await this.attempt(candidate.turn);
+      this.tell(candidate.todo.id, outcome);
+    }
+  }
+
+  /**
+   * One agent's waiting to-dos, in the To-dos list's order. A to-do closed, gone or given to
+   * someone else since no longer asks for a turn, so its waiting row goes.
+   */
+  private candidates(agentId: string, rows: readonly TodoTurnRow[]): Candidate[] {
+    const candidates: Candidate[] = [];
+    for (const turn of rows) {
+      const todo = this.deps.readTodo(turn.todoId);
+      if (!todo || todo.agentId !== agentId || todo.state !== 'open') {
+        this.ledger.take(turn.id);
+        continue;
+      }
+      candidates.push({ todo, turn });
+    }
+    return candidates.sort((a, b) => byListOrder(a.todo, b.todo));
+  }
+
+  /**
+   * Try one waiting row, the to-do and every rule read again now: whatever held it before decides
+   * nothing. A row a newer request replaced meanwhile is that request's to try.
+   */
+  private async attempt(turn: TodoTurnRow): Promise<TodoTurnOutcome> {
+    if (!this.ledger.stillWaiting(turn.id)) return { status: 'none', reason: 'superseded' };
+    const todo = this.deps.readTodo(turn.todoId);
+    const decision = todo ? todoTurnDecision(todo) : undefined;
+    if (!todo || !decision || decision.kind === 'none' || todo.agentId !== turn.agentId) {
+      this.ledger.take(turn.id);
+      return { status: 'none', reason: decision?.kind === 'none' ? decision.reason : 'gone' };
+    }
+    const { agentId, chargedTo } = turn;
+    if (decision.kind === 'hold') {
+      this.ledger.wait(todo, agentId, chargedTo, { status: 'held', reason: HELD_DEPTH });
+      return { status: 'held', reason: 'depth' };
+    }
+    if (this.ledger.todoLive(todo.id)) {
+      this.ledger.wait(todo, agentId, chargedTo, { status: 'retry', reason: LAST_RUN_LIVE });
+      return { status: 'retry', reason: LAST_RUN_LIVE };
+    }
+    return this.blocked(todo, turn) ?? this.start(todo, turn);
+  }
+
+  /**
+   * What stops a to-do starting right now, written on its row, or undefined: a hold on its agent,
+   * then Security's daily guard for a charged turn. Asked before the launch and again in the write
+   * that starts it, so a stop set while the launch was settled still holds.
+   */
+  private blocked(todo: TodoRow, turn: TodoTurnRow): TodoTurnOutcome | undefined {
+    const hold = this.holdOf(turn.agentId);
+    if (hold) return this.hold(todo, turn.chargedTo, hold);
+    if (
+      turn.chargedTo !== null &&
+      this.ledger.startedToday(turn.chargedTo) >= TODO_TURNS_PER_ASSIGNER_PER_DAY
+    ) {
+      this.ledger.wait(todo, turn.agentId, turn.chargedTo, {
+        status: 'queued',
+        reason: DAILY_GUARD,
+      });
+      return { status: 'queued' };
+    }
+    return undefined;
+  }
+
+  /** Hold one to-do for a reason that holds its whole agent, kept visible on its row. */
+  private hold(todo: TodoRow, chargedTo: string | null, reason: AgentHold): TodoTurnOutcome {
+    this.ledger.wait(todo, todo.agentId!, chargedTo, { status: 'held', reason });
+    const outcome = { status: 'held', reason } as const;
+    this.tell(todo.id, outcome);
+    return outcome;
+  }
+
+  /** Keep what a pass came to for a to-do a request waits on; nobody else asks. */
+  private tell(todoId: string, outcome: TodoTurnOutcome): void {
+    for (const asked of this.outcomes.get(todoId) ?? []) asked.outcome = outcome;
   }
 
   /** Start the turn at the to-do's stored power, counted against its charge. */
-  private async start(
-    row: TodoRow,
-    agentId: string,
-    chargedTo: string | null
-  ): Promise<TodoTurnOutcome> {
+  private async start(row: TodoRow, turn: TodoTurnRow): Promise<TodoTurnOutcome> {
+    const { agentId, chargedTo } = turn;
     const power = todoTurnPower(row);
     const source = row.sourceRoomEntryId
       ? this.deps.readSource(row.sourceRoomEntryId, agentId)
       : undefined;
     let prepared: PreparedTodo;
     try {
-      prepared = await this.deps.prepare({
-        todoId: row.id,
-        agentId,
-        content: buildTodoTurnPrompt(row, source),
-        permissionCeiling: power.ceiling,
-        carriedMarks: power.carriedMarks,
-        inDirectChat: todoRunsInDirectChat(row),
-        cardForPerson: row.assignedByKind === 'person',
-      });
+      prepared = await withTimeout(
+        this.deps.prepare({
+          todoId: row.id,
+          agentId,
+          content: buildTodoTurnPrompt(row, source),
+          ...(row.folder ? { folder: row.folder } : {}),
+          permissionCeiling: power.ceiling,
+          carriedMarks: power.carriedMarks,
+          inDirectChat: todoRunsInDirectChat(row),
+          cardForPerson: row.assignedByKind === 'person',
+        }),
+        PREPARE_TIMEOUT_MS
+      );
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      // Not started, so not counted: it waits to be tried again on the next check.
-      this.record(row, agentId, chargedTo, 'retry', `launch failed: ${message}`.slice(0, 300));
+      const message = errorText(err);
       logger.warn('[todos] a to-do turn did not start', { todoId: row.id, error: message });
-      return { status: 'retry', reason: 'launch failed' };
+      // Not started, so not counted: it waits, and is tried again after a while.
+      if (!this.ledger.stillWaiting(turn.id)) return { status: 'none', reason: 'superseded' };
+      const reason = `${LAUNCH_FAILED}: ${message}`.slice(0, 300);
+      this.ledger.wait(row, agentId, chargedTo, { status: 'retry', reason });
+      return { status: 'retry', reason: LAUNCH_FAILED };
     }
-    // Counted again in the write that starts it: another to-do may have spent the last turn while
-    // this one's chat was found. The row and its wake commit together, keyed by the row's id.
+    return this.commitStart(row, turn, prepared);
+  }
+
+  /**
+   * Take the waiting row, write the started row and its wake, in one transaction. Every rule is
+   * read again here: the to-do, a hold and the daily guard may have changed while the launch was
+   * settled. The rooms' budget is spent only here, for a turn that starts.
+   */
+  private commitStart(row: TodoRow, turn: TodoTurnRow, prepared: PreparedTodo): TodoTurnOutcome {
+    const { agentId, chargedTo } = turn;
     const { reserveChat, ...start } = prepared;
     return this.deps.db.transaction((tx) => {
-      if (chargedTo !== null && this.startedToday(chargedTo) >= TODO_TURNS_PER_ASSIGNER_PER_DAY) {
-        this.record(row, agentId, chargedTo, 'queued', 'daily cap');
-        return { status: 'queued' as const };
+      // Its waiting row is its claim: gone means a newer request replaced it, and that one runs.
+      if (!this.ledger.stillWaiting(turn.id))
+        return { status: 'none' as const, reason: 'superseded' };
+      const current = this.deps.readTodo(row.id);
+      if (current?.state !== 'open' || current.agentId !== agentId) {
+        this.ledger.take(turn.id);
+        return { status: 'none' as const, reason: 'changed' };
       }
-      const turn = this.record(row, agentId, chargedTo, 'started', null, start.sessionId);
+      // Its words or bounds changed while the launch was settled: the next pass builds it again.
+      if (!samePrompt(current, row)) return { status: 'retry' as const, reason: 'changed' };
+      const blocked = this.blocked(current, turn);
+      if (blocked) return blocked;
+      if (chargedTo !== null && !this.deps.sharedBudget(chargedTo)) {
+        this.ledger.wait(row, agentId, chargedTo, { status: 'retry', reason: ROOMS_BUDGET });
+        return { status: 'retry' as const, reason: ROOMS_BUDGET };
+      }
+      if (!this.ledger.take(turn.id)) return { status: 'none' as const, reason: 'superseded' };
+      const started = this.ledger.record(row.id, agentId, chargedTo, {
+        status: 'started',
+        reason: null,
+        sessionId: start.sessionId,
+      });
       // `chat-message` is the origin whose turns a ceiling read at launch holds (DOR-3088).
       const saved = this.deps.wake({
         sourceKind: 'todo',
-        eventId: turn.id,
+        eventId: started.id,
         start: { ...start, origin: { kind: 'chat-message' } },
       });
-      if (saved) reserveChat?.(tx, turn);
+      // No wake, no turn: roll back, so the to-do keeps waiting rather than counting as started.
+      if (!saved) throw new Error('the to-do turn’s wake was not saved');
+      reserveChat?.(tx, started);
       return { status: 'started' as const, sessionId: start.sessionId };
     });
-  }
-
-  /** Write one ledger row. */
-  private record(
-    row: TodoRow,
-    agentId: string,
-    chargedTo: string | null,
-    status: TodoTurnRow['status'],
-    reason: string | null,
-    sessionId: string | null = null
-  ): TodoTurnRow {
-    const at = this.now();
-    const turn: TodoTurnRow = {
-      id: ulid(),
-      todoId: row.id,
-      agentId,
-      chargedTo,
-      status,
-      reason,
-      day: utcDay(at),
-      sessionId,
-      createdAt: at.toISOString(),
-      startedAt: sessionId !== null ? at.toISOString() : null,
-    };
-    this.deps.db.insert(todoTurns).values(turn).run();
-    return turn;
   }
 }

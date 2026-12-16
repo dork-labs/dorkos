@@ -167,7 +167,7 @@ export function isReportedFailure(event: StreamEvent): boolean {
  *
  * @param event - A mapped stream event, before it leaves the server.
  */
-export function isVisibleContent(event: StreamEvent): boolean {
+function isVisibleContent(event: StreamEvent): boolean {
   if (event.type !== 'text_delta') return isContentEvent(event);
   const text = (event.data as { text?: unknown } | undefined)?.text;
   return typeof text === 'string' && text.trim() !== '';
@@ -183,7 +183,7 @@ export function isVisibleContent(event: StreamEvent): boolean {
  *
  * @param event - A mapped stream event, before it leaves the server.
  */
-export function isStopEvent(event: StreamEvent): boolean {
+function isStopEvent(event: StreamEvent): boolean {
   const data = event.data as { terminalReason?: unknown; stopWasRequested?: unknown } | undefined;
   if (data?.stopWasRequested === true) return true;
   if (data?.stopWasRequested === false) return false;

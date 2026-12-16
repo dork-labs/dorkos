@@ -60,14 +60,12 @@ import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
 // The pure parts both sides read live in the shared contract (spec
 // `computer-side-starts-alone` §5.3); this module keeps the resolver.
 export {
-  canonicalDir,
   homeOf,
   readHomeManifest,
   turnAgentOf,
   type AgentHome,
   type DeskBinding,
   type HomeResolution,
-  type HomeVia,
 } from '@dorkos/shared/agent-facts';
 
 /**

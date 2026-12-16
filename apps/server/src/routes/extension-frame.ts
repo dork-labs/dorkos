@@ -31,6 +31,7 @@ import { MEDIA_URL_PREFIX } from '../services/extensions/http/media-tickets.js';
  * script element carrying the nonce, never through `eval`.
  *
  * @param parentOrigins - The exact origins DorkOS serves the app from.
+ * @internal Exported for testing.
  */
 export function frameBootstrap(parentOrigins: readonly string[]): string {
   // `<` escaped so an origin can never close the script element.
@@ -69,6 +70,7 @@ export function frameBootstrap(parentOrigins: readonly string[]): string {
  *
  * @param nonce - This response's nonce.
  * @param origins - The exact origins DorkOS serves the app from.
+ * @internal Exported for testing.
  */
 export function extensionFrameCsp(nonce: string, origins: readonly string[] = []): string {
   const media = origins

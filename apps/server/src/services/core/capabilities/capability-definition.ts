@@ -49,6 +49,7 @@ import type { ToolCallEscalation, ToolCallEscalatorCall } from './tool-call-esca
 import type { LegacyGateActionId } from './declarations/gate-action.js';
 import type { CapabilityService } from './declarations/requires.js';
 import type { RoomAuthorAccess } from './context/room-author.js';
+import type { CapabilityHttpError } from './declarations/refusal-sentences.js';
 
 /**
  * The service-dependency bag threaded into every capability's `invoke` at boot,
@@ -99,14 +100,6 @@ export type CapabilityNetworkMode = 'lowers-power' | 'person-held' | 'handler-ru
 
 /** A refusal status a capability's HTTP route may document on its own. */
 export type CapabilityHttpErrorStatus = 400 | 403 | 404 | 409 | 412 | 413 | 415 | 500 | 503;
-
-/** One documented refusal: what it means, and the problem's schema when it carries more. */
-export interface CapabilityHttpError {
-  /** Which problem codes answer with this status, and when. */
-  readonly description: string;
-  /** The problem document's schema, when it has members beyond the standard ones. */
-  readonly schema?: z.ZodType;
-}
 
 /**
  * A capability declared by a service domain: the single source of truth every
@@ -466,7 +459,9 @@ export interface CapabilityDefinition<
    * The refusals this capability's HTTP route documents beyond the dispatcher's
    * standard ones, by status: what each means and, when the problem carries more
    * than the standard members, its schema (a stale save's file as it is now).
-   * Only the OpenAPI document reads it (`openapi-projection.ts`).
+   * The OpenAPI document reads it (`openapi-projection.ts`), and so does the
+   * mount for a status that declares the sentence a refusal says (`says`, which
+   * may name a field of the validated input; `declarations/refusal-sentences.ts`).
    */
   httpErrors?: Readonly<Partial<Record<CapabilityHttpErrorStatus, CapabilityHttpError>>>;
   /**
@@ -657,6 +652,6 @@ export function isInvalidCursor(error: unknown): boolean {
 export { sealHeldState } from './declarations/held-state.js';
 /** The calling chat, from its verified agent token: the one check `chat-turn` and record-pr run. */
 export { callerChatOf } from './context/caller-chat.js';
-export type { RoomAuthor, RoomAuthorAccess } from './context/room-author.js';
+export type { RoomAuthor } from './context/room-author.js';
 /** The one-way digest an agent token is stored under: a verified agent's binding (amendment 16). */
 export { agentCredentialDigest } from './context/caller-binding.js';

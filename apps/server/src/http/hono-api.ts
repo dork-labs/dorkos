@@ -68,7 +68,6 @@ import { createCommunityConnectionsRoutes } from '../routes/community-connection
 import configRoutes from '../routes/config.js';
 import { createConfigBackupsRoutes } from '../routes/config-backups.js';
 import { mountComputerRoutes, type ComputerRoutesService } from '../routes/computers.js';
-import { createDebugRoutes, type DebugDeps } from '../routes/debug.js';
 import diffRoutes from '../routes/diff.js';
 import { createDiscoveryRoutes } from '../routes/discovery.js';
 import { createExtensionApiRoutes } from '../routes/extension-api.js';
@@ -94,7 +93,6 @@ import {
   type MarketplaceOff,
 } from '../routes/marketplace-off.js';
 import { createMcpRoutes, type McpServerFactory } from '../routes/mcp.js';
-import mcpConfigRoutes from '../routes/mcp-config.js';
 import { createMcpOAuthRoutes } from '../routes/mcp-oauth.js';
 import { createSignInLandingRoutes } from '../routes/sign-in-landings.js';
 import { createMeshRoutes, type MeshRouterDeps } from '../routes/mesh.js';
@@ -107,7 +105,6 @@ import { createRuntimesRoutes } from '../routes/runtimes.js';
 import type { PushDoorDeps } from '../services/notifications/doors/push-door-capabilities.js';
 import { createRelayRoutes, type RelayRouteDeps } from '../routes/relay.js';
 import { relayWebhookBodyRule } from '../routes/relay-webhooks.js';
-import readCursorRoutes from '../routes/read-cursors.js';
 import roomRoutes from '../routes/rooms.js';
 import { setHandleRenameActivity } from '../services/rooms/handles/rename-author-handle.js';
 import { createDirectChatRoutes } from '../routes/direct-chats.js';
@@ -129,9 +126,6 @@ import { createSessionLocationsRoutes } from '../routes/session-locations.js';
 import { createSessionRoutes, type SessionRouteDeps } from '../routes/sessions.js';
 import { createShapesRoutes, type ShapesRouterDeps } from '../routes/shapes.js';
 import { createTasksRoutes, type TasksRouterDeps } from '../routes/tasks.js';
-import { createSystemRoutes } from '../routes/system.js';
-import { createTeamRoutes, type TeamRouterDeps } from '../routes/team.js';
-import { createTemplateRoutes } from '../routes/templates.js';
 import { createTerminalRoutes } from '../routes/terminal.js';
 import type { TerminalManager } from '../services/terminal/index.js';
 import { gateCommunityConnections, gateRemoteCommunities } from '../middleware/spaces-enabled.js';
@@ -158,8 +152,6 @@ import { isAgentComputer } from '../services/core/server-role/role-checks.js';
  * answer the `/api` 404.
  */
 export interface ComposedGroupDeps {
-  /** The team roster's reads (`/api/team`). */
-  team?: TeamRouterDeps;
   /** The message index (`/api/search`). */
   search?: SearchRouterDeps;
   /** The activity feed, for the routes that record to it; the capability mount serves `/api/activity`. */
@@ -272,8 +264,6 @@ export interface ComposedGroupDeps {
    * is still written, with no registry sync.
    */
   onboarding?: { meshCore: () => MeshCore | undefined };
-  /** The live reads behind `GET /api/debug/*`, which is always mounted. */
-  debug?: DebugDeps;
   /** Reset and restart (`/api/admin`), which end this process. */
   admin?: AdminDeps;
   /**
@@ -391,10 +381,9 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // The global event stream over SSE. Its WebSocket twin on the same path is an
   // upgrade, answered before any route (`routes/events-socket.ts`).
   app.route('/api/events', eventsRoutes);
-  app.route('/api/system', createSystemRoutes());
   app.route('/api/workspaces', workspaceRoutes);
   app.route('/api/projects', projectRoutes);
-  app.route('/api/read-cursors', readCursorRoutes);
+  // `/api/read-cursors` is `read-cursors.get` and `read-cursors.advance` on the mount (DOR-4978).
   // A person renaming an agent writes one Activity row (DOR-3156).
   setHandleRenameActivity(deps.activity);
   app.route('/api/rooms', roomRoutes);
@@ -427,7 +416,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // Settings → Backups: its own group, beside config (DOR-4253).
   app.route('/api/config/backups', createConfigBackupsRoutes());
   app.route('/api/config', configRoutes);
-  app.route('/api/mcp-config', mcpConfigRoutes);
   app.route(
     '/api/onboarding',
     createOnboardingRoutes(
@@ -444,15 +432,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
       () => deps.activity
     )
   );
-  // Diagnostic reads. ALWAYS mounted and read-only: an env gate would make them
-  // unavailable in the one situation they exist for, because enabling one needs
-  // a restart and a restart destroys the in-memory state you wanted to read.
-  // They carry only what a span may carry, behind the chain's host guard and
-  // session gate with no carve-out (`routes/debug.ts`).
-  app.route(
-    '/api/debug',
-    createDebugRoutes(() => deps.debug)
-  );
+  // The diagnostic reads (`GET /api/debug/*`) are capabilities the mount serves (DOR-4978).
   if (deps.admin) app.route('/api/admin', createAdminRoutes(deps.admin));
   // Test-only surfaces, imported always (no vitest or SDK deps) but mounted only
   // in test mode, so none of their paths exist in production.
@@ -472,13 +452,11 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
       createSessionLocationsRoutes(deps.sessionLocations, { ...(meshCore && { meshCore }) })
     );
   }
-  if (deps.templates) app.route('/api/templates', createTemplateRoutes(deps.templates.dorkHome));
   if (deps.harness) app.route('/api/harness', createHarnessRoutes(deps.harness));
   if (deps.shapes) app.route('/api/shapes', createShapesRoutes(deps.shapes));
   if (deps.marketplace) {
     app.route('/api/marketplace', createMarketplaceRoutes(deps.marketplace));
   }
-  if (deps.team) app.route('/api/team', createTeamRoutes(deps.team));
   if (deps.profile) app.route('/api/profile', createProfileRouter(deps.profile));
   if (deps.search) app.route('/api/search', createSearchRoutes(deps.search));
   if (deps.tasks) {

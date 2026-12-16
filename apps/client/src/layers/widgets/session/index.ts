@@ -14,12 +14,23 @@
 export { SessionPage } from './ui/SessionPage';
 export { PendingStartPage } from './ui/PendingStartPage';
 export { SessionTranscript } from './ui/SessionTranscript';
+/**
+ * The session composer and the target it sends to, for the composer contract
+ * tests in `src/test-helpers/`.
+ *
+ * @internal Exported for testing.
+ */
 export { SessionComposer } from './ui/SessionComposer';
 /**
  * One row of a session transcript. Exported for the Dev Playground, which
  * benches the real row; the transcript itself reaches it directly.
  */
 export { SessionMessage } from './ui/SessionMessage';
+/**
+ * The target a session's composer sends to, for the composer contract tests.
+ *
+ * @internal Exported for testing.
+ */
 export { useSessionTarget } from './model/session-target';
 /**
  * What an agent session's conversation can do — the one table that says how

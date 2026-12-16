@@ -26,7 +26,6 @@ import {
   eq,
   gte,
   inArray,
-  lt,
   sql,
   turnContextBodies,
   turnContextParts,
@@ -38,6 +37,9 @@ import { sweepContextBody } from './turn-context-redaction.js';
 
 /** How long a body's full text is kept: 30 days (Security, Nov 8). */
 export const TURN_CONTEXT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Rows the age sweep reads per page, between which the event loop runs. */
+const SWEEP_BATCH = 200;
 
 /** Where a turn happened. */
 export type TurnContextPlace = 'chat' | 'room' | 'dm' | 'task' | 'heartbeat';
@@ -366,18 +368,40 @@ export class TurnContextStore {
    * Delete the full text of every body that no record from the last 30 days
    * still names. Hashes, sizes and token estimates on the records stay.
    *
+   * Walks the table {@link SWEEP_BATCH} rows at a time in rowid order, one
+   * transaction per page, and hands the event loop back between pages, so a
+   * big backlog never stops the server answering (DOR-5687). Finding the
+   * expired rows still reads every row, text included, because `created_at`
+   * has no index: an index would be a migration, and any migration makes an
+   * upgrade take the full pre-migration snapshot first.
+   *
    * @returns How many bodies went.
    */
-  sweepExpired(): number {
+  async sweepExpired(): Promise<number> {
     const cutoff = this.cutoff();
-    const stale = this.db
-      .select({ hash: turnContextBodies.hash })
-      .from(turnContextBodies)
-      .where(lt(turnContextBodies.createdAt, cutoff))
-      .all()
-      .map((row) => row.hash);
-    if (stale.length === 0) return 0;
-    return this.db.transaction((tx) => this.deleteUnreferenced(tx, stale));
+    let after = 0;
+    let removed = 0;
+    for (;;) {
+      const page = this.db
+        .select({
+          rowid: sql<number>`rowid`,
+          hash: turnContextBodies.hash,
+          createdAt: turnContextBodies.createdAt,
+        })
+        .from(turnContextBodies)
+        .where(sql`rowid > ${after}`)
+        .orderBy(sql`rowid`)
+        .limit(SWEEP_BATCH)
+        .all();
+      if (page.length === 0) return removed;
+      after = page[page.length - 1]!.rowid;
+      const stale = page.filter((row) => row.createdAt < cutoff).map((row) => row.hash);
+      if (stale.length > 0) {
+        removed += this.db.transaction((tx) => this.deleteUnreferenced(tx, stale));
+      }
+      if (page.length < SWEEP_BATCH) return removed;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
   }
 
   /** The oldest creation time whose text is still kept. */

@@ -62,7 +62,7 @@ Use the Agent tool with `subagent_type: "code-reviewer"`. Supply the following c
 
 - **Critical** — Fix immediately. Bugs, security issues, data loss risks.
 - **Important** — Fix before proceeding. Architecture problems, missing tests, error handling gaps.
-- **Minor** — Note for later. Code style, optimization opportunities.
+- **Minor** — Fix it if cheap; otherwise one line under `## Left out` in the PR body. Never a Linear issue ([prioritization.md](../../../contributing/prioritization.md#review-findings-fix-note-or-file-a-must)).
 - **Push back** if the reviewer is wrong — provide technical reasoning, show code or tests that prove correctness.
 
 ### 4. Clean up the review workspace
@@ -73,8 +73,8 @@ it once you have reported. Review checkouts are disposable by construction: they
 duplicate a branch that already lives on origin, so nothing is lost.
 
 ```bash
-/worktree:prune          # what would go, and why
-/worktree:prune --fix    # remove it
+/worktree-prune          # what would go, and why
+/worktree-prune --fix    # remove it
 ```
 
 Do it in the same turn you report the review. This is the step whose absence

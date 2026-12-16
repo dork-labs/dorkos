@@ -426,6 +426,7 @@ export function createSessionRoomTurnRunner(
  * @param bound - Whether that chat is already bound to a runtime.
  * @param turnId - The canvas turn id the computer side marks the turn's edits with.
  * @param conventions - The room's conventions block, or `null`.
+ * @internal Exported for testing.
  */
 export function turnInputOf(
   request: RoomTurnRequest,

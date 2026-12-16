@@ -32,6 +32,9 @@ import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import type { ExtensionManager } from '../../services/extensions/extension-manager.js';
 import { setWorkspaceManager, type GatedWorkspaceManager } from '../../services/workspace/index.js';
+import { workspacesDomain } from '../../services/workspace/workspace-capabilities.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { noopLogger } from '@dorkos/shared/logger';
 import { env } from '../../env.js';
 import { RENAMED_HAND_ROUTES } from './renamed-hand-routes.js';
 import '../../__tests__/wire-member-directory.js';
@@ -93,8 +96,10 @@ beforeAll(async () => {
   } as unknown as GatedWorkspaceManager);
   // Admin and Relay need running services and are not mounted: the central list
   // answers a network device on each of their renamed paths before any route.
+  // The workspace path lookup is `workspaces.lookup` on the capability mount (DOR-4978).
   const app: RequestListener = frontDoorListener(
     composeFrontDoor(new MainRequestAdmission(), {
+      capabilities: composeRegistry([workspacesDomain], { logger: noopLogger }),
       extensions: {
         manager: { get: () => undefined } as unknown as ExtensionManager,
         dorkHome: home,

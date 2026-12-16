@@ -1,0 +1,275 @@
+/**
+ * A watcher's wake delivered (spec `one-wake-and-watchers` §5.3; O7b): the
+ * `wake_chat` handler's watcher branch over the real space face, outbox
+ * worker, computer face, launch path, dispatcher and SQLite. Only the runtime
+ * is a double and the clock is injected. Covers P1 and P2 (one run across a
+ * kill and a repeat), P5 and P6 (marked from acceptance, fenced words), P11
+ * (a paused agent), P13 and P34 (a chat not here), P28 (a room's chat, and a
+ * launch origin that may not be woken) and the order of one registration's fires.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { eq, turnEffects, turnRuns, wakeFires } from '@dorkos/db';
+import { runtimeRegistry } from '../../core/runtime-registry.js';
+import { EFFECT_LEASE_MS } from '../effects/worker.js';
+import { wakeChatHandler } from '../effects/handlers/wake-chat.js';
+import { TurnStartRefusedError } from '../turn-port.js';
+import { wakeHarness, type WakeHarness } from './wake-harness.js';
+
+const EPOCH = '01BOOTEPOCHWATCHERWAKE0000';
+const NEXT_EPOCH = '01BOOTEPOCHWATCHERWAKE0001';
+const APP = 'pr-watcher-demo';
+
+let h: WakeHarness;
+
+afterEach(async () => {
+  await h.dispose();
+});
+
+/** A harness whose chat a watcher may wake, unless a case says otherwise. */
+function boot(over: Parameters<typeof wakeHarness>[0] = { epoch: EPOCH }): WakeHarness {
+  return wakeHarness({
+    launchOrigin: 'interactive',
+    computer: { registry: runtimeRegistry },
+    ...over,
+  });
+}
+
+/** One registration on `sessionId` (the harness's chat by default). */
+const register = (sessionId = h.sessionId) =>
+  h.record().wakes.create({ sessionId, extensionId: APP, label: 'PR #123 in acme/site' });
+
+/** Fire one event for a registration. */
+async function fire(registrationId: string, eventId = 'pr-123:merged') {
+  const answer = await h.record().wakes.fire({
+    registrationId,
+    extensionId: APP,
+    appName: 'PR Watcher',
+    eventId,
+    text: `PR #123 in acme/site: ${eventId}.`,
+  });
+  return h.record().wakes.fireById(answer.fireId)!;
+}
+
+/** Every run made under one fire's key, read straight from the table. */
+const runsOf = (registrationId: string, eventId = 'pr-123:merged') =>
+  h.db
+    .select()
+    .from(turnRuns)
+    .where(eq(turnRuns.startKey, `wake:watcher:${registrationId}/${eventId}`))
+    .all();
+
+/** The fire's `wake_chat` effect, read straight from the table. */
+const effectOf = (registrationId: string, eventId = 'pr-123:merged') =>
+  h.db
+    .select()
+    .from(turnEffects)
+    .where(eq(turnEffects.key, `wake:watcher:${registrationId}/${eventId}`))
+    .get();
+
+async function drain(times = 4): Promise<void> {
+  for (let i = 0; i < times; i++) await h.pass();
+}
+
+describe('a watcher’s wake makes one marked turn (§5.3)', () => {
+  it('runs the fire’s fenced words byte for byte, marked from acceptance (P5, P6)', async () => {
+    h = boot();
+    const reg = register();
+    const saved = await fire(reg.id);
+    await drain();
+
+    expect(h.answered).toEqual([saved.content]);
+    const [run] = runsOf(reg.id);
+    expect(run).toMatchObject({
+      sourceRef: `wake-fire:${saved.id}`,
+      // Its words wait in the composer, as a mini app's message does (§5.4).
+      queueMessageId: expect.any(String),
+      ending: 'completed',
+    });
+    expect(JSON.parse(run!.originJson!)).toEqual({ kind: 'watcher-wake' });
+    expect(JSON.parse(run!.marks!)).toEqual({ outsider: true });
+    expect(h.record().wakes.fireById(saved.id)).toMatchObject({ runId: run!.id, outcome: null });
+    expect(effectOf(reg.id)?.state).toBe('done');
+  });
+
+  it('answers a later fire of the same event as a repeat that runs nothing (P2, P7)', async () => {
+    h = boot();
+    const reg = register();
+    const saved = await fire(reg.id);
+    await drain();
+    await expect(
+      h.record().wakes.fire({
+        registrationId: reg.id,
+        extensionId: APP,
+        appName: 'PR Watcher',
+        eventId: 'pr-123:merged',
+        text: 'again',
+      })
+    ).resolves.toEqual({ status: 'repeat', fireId: saved.id });
+    await drain();
+    expect(h.answered).toHaveLength(1);
+    expect(runsOf(reg.id)).toHaveLength(1);
+  });
+
+  it.each([
+    ['after the fire is saved, before the worker takes it', async () => {}],
+    [
+      'after the worker took the wake, before its run was made',
+      async () => {
+        expect(h.record().effects.leaseNext(EPOCH, EFFECT_LEASE_MS)?.kind).toBe('wake_chat');
+      },
+    ],
+  ])('loses nothing and doubles nothing across a kill %s (P1)', async (_point, killHere) => {
+    h = boot();
+    const reg = register();
+    const saved = await fire(reg.id);
+    await killHere();
+    h.kill();
+    h.boot(NEXT_EPOCH);
+    await drain();
+    expect(h.answered).toEqual([saved.content]);
+    expect(runsOf(reg.id)).toHaveLength(1);
+  });
+
+  it('delivers one registration’s fires in the order they were saved', async () => {
+    h = boot();
+    const reg = register();
+    const first = await fire(reg.id, 'event-1');
+    const second = await fire(reg.id, 'event-2');
+    // The later fire is handled first: it waits while the earlier one has no run.
+    const later = h.record().effects.get(effectOf(reg.id, 'event-2')!.id)!;
+    const handler = wakeChatHandler({
+      runs: h.record().store,
+      effects: h.record().effects,
+      port: h.record().port,
+      wakes: h.record().wakes,
+    });
+    const ctx = { now: h.now, markDone: vi.fn(), release: vi.fn() };
+    expect(await handler.handle(later, ctx)).toMatchObject({ kind: 'wait' });
+    expect(runsOf(reg.id, 'event-2')).toEqual([]);
+
+    await drain(8);
+    expect(h.answered).toEqual([first.content, second.content]);
+  });
+
+  it('lets a later fire go once an earlier one expired or failed for good with no run (§5.3 step 2)', async () => {
+    h = boot();
+    const reg = h.record().wakes.create({
+      sessionId: h.sessionId,
+      extensionId: APP,
+      label: 'PR #123 in acme/site',
+      notAfter: h.now() + 20 * 24 * 60 * 60_000,
+    });
+    const lost = await fire(reg.id, 'event-1');
+    h.advance(6 * 24 * 60 * 60_000);
+    const failed = await fire(reg.id, 'event-2');
+    const kept = await fire(reg.id, 'event-3');
+    // The first fire's wake passes its seven days unhandled; the second is dropped for good.
+    h.advance(1.5 * 24 * 60 * 60_000);
+    const handler = wakeChatHandler({
+      runs: h.record().store,
+      effects: h.record().effects,
+      port: h.record().port,
+      wakes: h.record().wakes,
+    });
+    handler.onEnded!(h.record().effects.get(effectOf(reg.id, 'event-2')!.id)!);
+    for (let i = 0; i < 4 && h.answered.length === 0; i++) {
+      h.advance(2_000);
+      await drain();
+    }
+
+    expect(h.record().wakes.fireById(lost.id)).toMatchObject({ runId: null, outcome: 'expired' });
+    expect(h.record().wakes.fireById(failed.id)).toMatchObject({ runId: null, outcome: 'dropped' });
+    expect(h.answered).toEqual([kept.content]);
+  });
+
+  it('waits while the agent is paused and runs once the pause lifts (P11)', async () => {
+    let paused = true;
+    h = boot({
+      epoch: EPOCH,
+      record: {
+        admission: {
+          admission: {
+            pausedAgent: () => (paused ? { name: 'Demo agent' } : undefined),
+            machineFull: () => false,
+          },
+        },
+      },
+    });
+    const reg = register();
+    const saved = await fire(reg.id);
+    await drain();
+    expect(h.answered).toEqual([]);
+    expect(runsOf(reg.id)[0]).toMatchObject({ status: 'queued', waitReason: 'paused' });
+
+    paused = false;
+    for (let i = 0; i < 3 && h.answered.length === 0; i++) {
+      h.advance(10 * 60_000);
+      await drain();
+    }
+    expect(h.answered).toEqual([saved.content]);
+  });
+});
+
+describe('a chat a watcher may not wake (§4.6, §5.3)', () => {
+  it('drops a fire for a room’s chat on the space side and ends its watch (P28)', async () => {
+    h = boot({
+      epoch: EPOCH,
+      record: {
+        handlers: { roomForSession: (id) => (id === h.sessionId ? 'room-demo' : undefined) },
+      },
+    });
+    const reg = register();
+    const saved = await fire(reg.id);
+    await drain();
+
+    expect(runsOf(reg.id)).toEqual([]);
+    expect(h.record().wakes.fireById(saved.id)).toMatchObject({ runId: null, outcome: 'dropped' });
+    expect(h.record().wakes.get(reg.id)).toMatchObject({ state: 'ended', endedBy: 'chat_gone' });
+    expect(effectOf(reg.id)?.state).toBe('done');
+  });
+
+  it.each([
+    ['a chat no runtime holds', 'chat_not_found', 'chat-gone-demo', 'interactive'],
+    ['a scheduled run’s chat', 'chat_not_reachable', undefined, 'schedule'],
+  ])(
+    'lets the computer refuse %s and ends the watch from the run (P13, P28, P34)',
+    async (_name, reason, chat, launchOrigin) => {
+      h = boot({ epoch: EPOCH, launchOrigin, computer: { registry: runtimeRegistry } });
+      const reg = register(chat ?? h.sessionId);
+      const saved = await fire(reg.id);
+      await drain();
+
+      expect(h.answered).toEqual([]);
+      const [run] = runsOf(reg.id);
+      expect(run).toMatchObject({ status: 'cancelled' });
+      expect(JSON.parse(run!.endingDetail ?? '{}')).toMatchObject({ cancelledBecause: reason });
+      expect(h.record().wakes.fireById(saved.id)?.runId).toBe(run!.id);
+      await vi.waitFor(() =>
+        expect(h.record().wakes.get(reg.id)).toMatchObject({ state: 'ended', endedBy: 'chat_gone' })
+      );
+    }
+  );
+
+  it('drops a fire the space face refuses, and never retries it (§5.3 step 5)', async () => {
+    h = boot();
+    const reg = register();
+    const saved = await fire(reg.id);
+    const effect = h.record().effects.leaseNext(EPOCH, EFFECT_LEASE_MS)!;
+    const start = vi.fn(() => {
+      throw new TurnStartRefusedError('invalid_agent_path', 'No agent answers there.');
+    });
+    const handler = wakeChatHandler({
+      runs: h.record().store,
+      effects: h.record().effects,
+      port: { start },
+      wakes: h.record().wakes,
+    });
+    const ctx = { now: h.now, markDone: vi.fn(), release: vi.fn() };
+    expect(await handler.handle(effect, ctx)).toEqual({ kind: 'done' });
+    expect(ctx.markDone).toHaveBeenCalledWith({ dropped: 'invalid_agent_path' });
+    expect(h.db.select().from(wakeFires).where(eq(wakeFires.id, saved.id)).get()?.outcome).toBe(
+      'dropped'
+    );
+    expect(h.record().wakes.get(reg.id)?.state).toBe('active');
+  });
+});

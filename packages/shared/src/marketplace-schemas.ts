@@ -620,6 +620,13 @@ export interface PreviewNpmDependency {
    * to fail without failing the install.
    */
   optional?: boolean;
+  /**
+   * What the package's own npm lockfile does to this library (DOR-2394): the
+   * exact version it pins, `null` when nothing pins it (no npm lockfile, or
+   * one that leaves this library to npm), or absent when DorkOS could not
+   * tell (a lockfile it could not read, or a list from an older server).
+   */
+  locked?: string | null;
 }
 
 /**
@@ -715,8 +722,10 @@ export interface NpmLibraryWas {
 /**
  * `"zod" (version "^4.3.6")`: one library as every text surface writes it
  * (the approval cards and the CLI). The parentheses name the version and,
- * where they apply, `optional`, what it was (`was "^4.0.0"`), and a flip
- * between required and optional (`now optional` / `now required`).
+ * where they apply, `optional`, what it was (`was "^4.0.0"`), a flip
+ * between required and optional (`now optional` / `now required`), and
+ * whether the package's lockfile pins the exact version (DOR-2394). When
+ * nobody could tell, nothing is said about pinning.
  *
  * @param library - The library, as its package declares it.
  * @param change - For a changed library: what the installed copy declared.
@@ -727,7 +736,48 @@ export function describeNpmLibrary(library: PreviewNpmDependency, change?: NpmLi
   if (library.optional && !flipped) parts.push('optional');
   if (change) parts.push(`was ${quotedLibraryText(change.was, NPM_LIBRARY_RANGE_SHOWN_MAX)}`);
   if (flipped) parts.push(library.optional ? 'now optional' : 'now required');
+  const pin = describeNpmLibraryPin(library.locked, (version) =>
+    quotedLibraryText(version, NPM_LIBRARY_RANGE_SHOWN_MAX)
+  );
+  if (pin) parts.push(pin);
   return `${quotedLibraryText(library.name, NPM_LIBRARY_NAME_SHOWN_MAX)} (${parts.join(', ')})`;
+}
+
+/**
+ * What the package's own npm lockfile does to one library (DOR-2394), in the
+ * one wording every surface uses: `pinned to X by the package`, or `not
+ * pinned: npm picks one in that range at install`. `undefined` when nobody
+ * could tell, so the surface says nothing about pinning.
+ *
+ * @param locked - {@link PreviewNpmDependency.locked}.
+ * @param showVersion - How the surface writes the pinned version (quoted on
+ *   the text cards, capped plain text elsewhere).
+ */
+export function describeNpmLibraryPin(
+  locked: string | null | undefined,
+  showVersion: (version: string) => string
+): string | undefined {
+  if (typeof locked === 'string') return `pinned to ${showVersion(locked)} by the package`;
+  if (locked === null) return 'not pinned: npm picks one in that range at install';
+  return undefined;
+}
+
+/**
+ * `zod@^4.3.6 (optional, pinned to 4.3.7 by the package)`: one library as the
+ * install dialog's npm row and the CLI install preview write it. The
+ * parentheses appear only when there is something to put in them.
+ *
+ * @param library - The library, as its package declares it.
+ */
+export function describeNpmLibraryInline(library: PreviewNpmDependency): string {
+  const parts: string[] = [];
+  if (library.optional) parts.push('optional');
+  const pin = describeNpmLibraryPin(library.locked, (version) =>
+    capLibraryText(version, NPM_LIBRARY_RANGE_SHOWN_MAX)
+  );
+  if (pin) parts.push(pin);
+  const notes = parts.length > 0 ? ` (${parts.join(', ')})` : '';
+  return `${library.name}@${library.range}${notes}`;
 }
 
 /**
@@ -1393,7 +1443,25 @@ export interface InstallationUpdateCheck extends UpdateCheckResult {
    * ({@link vouchesForFile}); absent means every library counts as New.
    */
   installedNpmDependencies?: PreviewNpmDependency[];
+  /**
+   * Whether the new version changes which exact library versions npm fetches
+   * for the same names and ranges (DOR-2393): it ships a root
+   * `package-lock.json`, `npm-shrinkwrap.json`, `overrides` entry or
+   * `node_modules`, and they differ from what the install recorded when it
+   * arrived, or nothing was recorded, or the install did not check clean
+   * ({@link vouchesForFile}). Shown, never bound:
+   * {@link contentHash} already covers those files. Absent on older servers,
+   * which a row's Update treats as changed when the new version has libraries.
+   */
+  npmResolutionChanged?: boolean;
 }
+
+/**
+ * The one line every update confirm shows when an update check's
+ * `npmResolutionChanged` is true (DOR-2393).
+ */
+export const NPM_RESOLUTION_CHANGED_LINE =
+  'The new version changes which exact library versions npm fetches.';
 
 /**
  * One installation an apply is asked to update, exactly as a check reported

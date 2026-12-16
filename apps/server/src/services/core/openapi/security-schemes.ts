@@ -74,7 +74,7 @@ const API_KEY = {
 } as const;
 
 /** Every security scheme the document declares, by the name operations refer to. */
-export const SECURITY_SCHEMES = {
+const SECURITY_SCHEMES = {
   sessionCookie: SESSION_COOKIE,
   apiKey: API_KEY,
 } as const;
@@ -86,13 +86,13 @@ type SecurityRequirements = Array<Record<string, string[]>>;
 export const DOCUMENT_SECURITY: SecurityRequirements = [{ sessionCookie: [] }, { apiKey: [] }];
 
 /** No credential: the session gate lets the path through. */
-export const OPEN_SECURITY: SecurityRequirements = [];
+const OPEN_SECURITY: SecurityRequirements = [];
 
 /** The sign-in cookie only: Better Auth's own account endpoints. */
-export const COOKIE_ONLY_SECURITY: SecurityRequirements = [{ sessionCookie: [] }];
+const COOKIE_ONLY_SECURITY: SecurityRequirements = [{ sessionCookie: [] }];
 
 /** A personal API key only: the connector routes in `PROGRAM_KEY_ROUTES`. */
-export const API_KEY_ONLY_SECURITY: SecurityRequirements = [{ apiKey: [] }];
+const API_KEY_ONLY_SECURITY: SecurityRequirements = [{ apiKey: [] }];
 
 /** The HTTP methods an OpenAPI path item can hold an operation under. */
 const OPERATION_METHODS = ['get', 'put', 'post', 'delete', 'patch', 'head', 'options', 'trace'];
@@ -102,6 +102,7 @@ const OPERATION_METHODS = ['get', 'put', 'post', 'delete', 'patch', 'head', 'opt
  * gate pattern accepts (43 URL-safe characters, a media ticket's length).
  *
  * @param path - The OpenAPI path.
+ * @internal Exported for testing.
  */
 export function samplePath(path: string): string {
   return path.replace(/\{[^}]+\}/g, 'a'.repeat(43));
@@ -114,6 +115,7 @@ export function samplePath(path: string): string {
  * @param method - The HTTP method, any case.
  * @param path - The OpenAPI path.
  * @param programKeyKeys - The API-key-only operations, as `programKeyOperationKeys` lists them.
+ * @internal Exported for testing.
  */
 export function operationSecurity(
   method: string,

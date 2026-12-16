@@ -27,20 +27,40 @@ import { ProjectPluginsRefusedError } from '../messaging/project-plugin-guard.js
 import { TURN_NOT_STARTED_CODE } from '@dorkos/shared/constants';
 import type { TurnRefusal } from '../../../session/launch/turn-not-started.js';
 
-/** How long setup may run before the chat says OpenCode is getting ready. */
+/**
+ * How long setup may run before the chat says OpenCode is getting ready.
+ *
+ * @internal Exported for testing.
+ */
 export const SETUP_NOTICE_DELAY_MS = 5_000;
 
-/** How often the getting-ready line is said again: the cadence of the model-wait signal. */
+/**
+ * How often the getting-ready line is said again: the cadence of the model-wait signal.
+ *
+ * @internal Exported for testing.
+ */
 export const SETUP_NOTICE_INTERVAL_MS = MODEL_WAIT_LIVENESS_INTERVAL_MS;
 
-/** How long setup may run in all before the turn ends unsent. */
+/**
+ * How long setup may run in all before the turn ends unsent.
+ *
+ * @internal Exported for testing.
+ */
 export const SETUP_CAP_MS = 10 * 60_000;
 
-/** What the chat says while setup is slow. */
+/**
+ * What the chat says while setup is slow.
+ *
+ * @internal Exported for testing.
+ */
 export const SETUP_SLOW_MESSAGE =
   'OpenCode is getting ready. The first message can take a few minutes.';
 
-/** What the person reads when setup ran past {@link SETUP_CAP_MS}. */
+/**
+ * What the person reads when setup ran past {@link SETUP_CAP_MS}.
+ *
+ * @internal Exported for testing.
+ */
 export const SETUP_TIMED_OUT_MESSAGE =
   'OpenCode didn’t finish getting ready. Check your connection, then send it again.';
 

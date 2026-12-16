@@ -40,6 +40,7 @@ const run = (cmd: string, args: readonly string[], opts: { cwd?: string; input?:
  * @param root - Main's copy of the repository.
  * @param repo - `owner/name`.
  * @param cwd - The checkout whose `HEAD^1..HEAD` is this entry's change.
+ * @internal Exported for testing.
  */
 export function realDeps(root: string, repo: string, cwd: string): KnownDeps {
   return {
@@ -87,7 +88,7 @@ export function realDeps(root: string, repo: string, cwd: string): KnownDeps {
 }
 
 /** The Markdown the planner prints, naming every listed test. */
-export function renderKnownList(list: KnownList): string {
+function renderKnownList(list: KnownList): string {
   const out = [`### Main's known failures (${list.workflow})`, ''];
   if (list.entries.length === 0) out.push('None: every failure blocks as normal.');
   else {

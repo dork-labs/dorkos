@@ -15,9 +15,9 @@ import { createTurnUsageStore, TURN_USAGE_PRUNE_BATCH } from '../turn-usage/turn
 let chats = 0;
 
 /** A run of a fresh chat, ended, owned by `owner`. */
-function addRun(db: Db, store: RunStore, owner: string): string {
+function addRun(db: Db, store: RunStore, owner: string, chat?: string): string {
   const run = store.create({
-    chatKey: `chat-demo-${++chats}`,
+    chatKey: chat ?? `chat-demo-${++chats}`,
     status: 'queued',
     openedBy: 'caller',
     origin: null,
@@ -38,7 +38,7 @@ function makeLedger(epoch = 'computer-a') {
     db,
     runs: store,
     store: createTurnUsageStore(db, store),
-    addRun: (owner: string) => addRun(db, store, owner),
+    addRun: (owner: string, chat?: string) => addRun(db, store, owner, chat),
     setNow: (iso: string) => void (now = Date.parse(iso)),
   };
 }

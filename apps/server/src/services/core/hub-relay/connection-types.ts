@@ -51,8 +51,8 @@ export type RelayStreamFrame = Extract<RelayComputerFrame, { type: 'stream.frame
 export interface HubComputerConnectionOptions extends AgentComputerHomeOptions {
   /** The upgraded socket. */
   socket: HubRelaySocket;
-  /** The linked computer the dial's secret belongs to. */
-  computer: Pick<LinkedComputer, 'computerId' | 'computerKey'>;
+  /** The linked computer the dial's secret belongs to, with its record's id when it has one. */
+  computer: Pick<LinkedComputer, 'computerId' | 'computerKey' | 'hostId'>;
   /** The hub's signing key and origin. */
   signer: HubRelaySigner;
   /** Called once, when the computer's `finish` verifies. */

@@ -30,7 +30,7 @@ import { PinnedOriginError } from '../services/communities/remote/pinned-origin.
 import { resolveCaller } from './room-caller.js';
 
 /** A connection ref that is not path-safe, or names no connection. */
-export const CONNECTION_NOT_FOUND = 'That space connection doesn’t exist.';
+const CONNECTION_NOT_FOUND = 'That space connection doesn’t exist.';
 
 /**
  * The `404 not_found` for a connection ref that is not path-safe or names no

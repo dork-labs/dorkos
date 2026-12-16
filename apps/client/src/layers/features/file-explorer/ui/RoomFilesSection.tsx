@@ -52,7 +52,7 @@ import { errorCodeOf } from '../lib/error-code';
 const TOUCH_REACH = 'pointer-coarse:size-11';
 
 /** What {@link RoomFilesSection} browses. */
-export interface RoomFilesSectionProps {
+interface RoomFilesSectionProps {
   /** The room whose files to show. */
   roomId: string;
   /**

@@ -6,7 +6,10 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { NPM_LIBRARY_NAME_SHOWN_MAX } from '@dorkos/shared/marketplace-schemas';
+import {
+  NPM_LIBRARY_NAME_SHOWN_MAX,
+  NPM_RESOLUTION_CHANGED_LINE,
+} from '@dorkos/shared/marketplace-schemas';
 import { TokenConfirmationProvider } from '../confirmation-provider.js';
 import { ApprovalService } from '../../core/approvals/index.js';
 import type { ApprovableUpdate } from '../../marketplace/flows/update-installed.js';
@@ -112,6 +115,15 @@ describe('update card text names npm libraries (DOR-2393)', () => {
     expect(back).toContain('(version "^2.3.0", was "^2.3.0", now required)');
   });
 
+  it('says when the new version changes which exact library versions npm fetches', () => {
+    expect(describeUpdatesInFull([update({ npmResolutionChanged: true })])).toContain(
+      `  ${NPM_RESOLUTION_CHANGED_LINE}`
+    );
+    expect(describeUpdatesInFull([update({ npmResolutionChanged: false })])).not.toContain(
+      NPM_RESOLUTION_CHANGED_LINE
+    );
+  });
+
   it('escapes and caps a library name the package author wrote', () => {
     const forged = `evil"\n  runs nothing on its own‮${'x'.repeat(400)}`;
     const text = describeUpdatesInFull([
@@ -170,6 +182,30 @@ describe('cards stored with an approval name npm libraries (DOR-2393)', () => {
     expect(pending().detail).toContain('  1 npm library it already downloads stays the same');
   });
 
+  it('a summary update card says when npm would fetch other exact versions', async () => {
+    await provider.requestInstallConfirmation({
+      packageName: 'sample',
+      operation: 'update',
+      updates: [
+        update({
+          disclosed: bulkyUnchanged(),
+          installedDisclosed: bulkyUnchanged(),
+          npmResolutionChanged: true,
+        }),
+      ],
+    });
+
+    const [pkg] = pending().marketplaceSummary!.packages;
+    expect(pkg!.risks).toContainEqual(
+      expect.objectContaining({
+        kind: 'dependency',
+        change: 'broader',
+        text: NPM_RESOLUTION_CHANGED_LINE,
+      })
+    );
+    expect(pending().detail).toContain(NPM_RESOLUTION_CHANGED_LINE);
+  });
+
   it('an install card names every library the package downloads', async () => {
     await provider.requestInstallConfirmation({
       packageName: 'sample',
@@ -185,5 +221,29 @@ describe('cards stored with an approval name npm libraries (DOR-2393)', () => {
     const detail = approvals.fullDetail(card.approvalId) ?? card.detail!;
     expect(detail).toContain('  downloads the npm library "zod" (version "^4.3.6")');
     expect(detail).toContain('  downloads the npm library "fsevents" (version "^2.3.0", optional)');
+  });
+
+  it("an install card says whether the package's lockfile pins each library (DOR-2394)", async () => {
+    await provider.requestInstallConfirmation({
+      packageName: 'sample',
+      marketplace: 'sample-market',
+      operation: 'install',
+      preview: preview([
+        { name: 'zod', range: '^4.3.6', locked: '4.3.9' },
+        { name: 'chalk', range: '^5.0.0', locked: null },
+        { name: 'ms', range: '^2.1.0' },
+      ]),
+    });
+
+    const card = pending();
+    const detail = approvals.fullDetail(card.approvalId) ?? card.detail!;
+    expect(detail).toContain(
+      `  downloads the npm library "zod" (version "^4.3.6", pinned to "4.3.9" by the package)`
+    );
+    expect(detail).toContain(
+      '  downloads the npm library "chalk" (version "^5.0.0", not pinned: npm picks one in that range at install)'
+    );
+    // Unknown says nothing about pinning, rather than guess either way.
+    expect(detail.split('\n')).toContain('  downloads the npm library "ms" (version "^2.1.0")');
   });
 });

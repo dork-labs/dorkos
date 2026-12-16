@@ -17,7 +17,7 @@ import {
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
 import { IN_SESSION_TOOL_PREFIX } from '../../../core/tool-names/tool-names.js';
 import { WORKBENCH } from '../../../../config/constants.js';
-import { TASKS_TOOLS_CONTEXT } from '../mcp-tools/tasks/tasks-tools-context.js';
+import { tasksToolsContext } from './turn-context/tasks-tools-context.js';
 
 /** Dependencies for building the <relay_connections> context block. */
 export interface RelayContextDeps {
@@ -490,7 +490,7 @@ function buildAdapterToolsBlock(toolConfig?: ToolDocGates): string {
  */
 function buildTasksToolsBlock(toolConfig?: ToolDocGates): string {
   if (!(toolConfig ? toolConfig.tasks : runtimeFacts().promptFacts().tasksEnabled)) return '';
-  return TASKS_TOOLS_CONTEXT;
+  return tasksToolsContext();
 }
 
 /**
@@ -781,7 +781,7 @@ export {
   buildUiToolsBlock as _buildUiToolsBlock,
   dorkosToolsContext as _dorkosToolsContext,
   ADAPTER_TOOLS_CONTEXT as _ADAPTER_TOOLS_CONTEXT,
-  TASKS_TOOLS_CONTEXT as _TASKS_TOOLS_CONTEXT,
+  tasksToolsContext as _tasksToolsContext,
   MARKETPLACE_TOOLS_CONTEXT as _MARKETPLACE_TOOLS_CONTEXT,
   UI_TOOLS_CONTEXT as _UI_TOOLS_CONTEXT,
 };

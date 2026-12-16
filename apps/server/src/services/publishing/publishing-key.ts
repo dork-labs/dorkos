@@ -17,10 +17,18 @@
  */
 import type { CredentialStore } from '../core/credential-provider.js';
 
-/** The one name a person's key is stored under. */
+/**
+ * The one name a person's key is stored under.
+ *
+ * @internal Exported for testing.
+ */
 export const PUBLISHING_KEY_NAME = 'dorkos-publish-key';
 
-/** The one name a key from DorkOS Cloud is stored under, with its origin. */
+/**
+ * The one name a key from DorkOS Cloud is stored under, with its origin.
+ *
+ * @internal Exported for testing.
+ */
 export const PUBLISHING_CLOUD_KEY_NAME = 'dorkos-publish-cloud-key';
 
 /** A key this install holds, and where it came from. */

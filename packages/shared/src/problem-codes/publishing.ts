@@ -14,8 +14,8 @@ import type { ProblemCodeDefinition } from './definition.js';
 export const PUBLISHING_PROBLEM_CODES = [
   /**
    * This install has no working key for DorkOS Publish: none is set, it was
-   * refused, or it lacks an ability the call needs. Carries `reason` and, for
-   * no key at all, `offer`.
+   * refused, it lacks an ability the call needs, or the account has no active
+   * plan now. Carries `reason` and, for no key at all, `offer`.
    */
   {
     code: 'publishing_unavailable',
@@ -30,4 +30,6 @@ export const PUBLISHING_PROBLEM_CODES = [
   { code: 'not_publishable', status: 422, title: 'This can’t be published as a page.' },
   /** Over a stated limit. Carries `limit` and its `max`. */
   { code: 'publish_limit', status: 422, title: 'This is over a publishing limit.' },
+  /** The Published pages experiment is off, so no page shares. Nothing reached DorkOS Publish. */
+  { code: 'sharing_off', status: 501, title: 'Sharing pages is off.' },
 ] as const satisfies readonly ProblemCodeDefinition[];

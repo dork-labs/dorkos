@@ -45,6 +45,11 @@ import { runRoomFilesStep } from '../turn-door/room-files.js';
 import { RoomTurnAnswers } from '../turn-answers/turn-answers.js';
 import { AuthorRegistry } from '../author-registry.js';
 import { RoomStore } from '../room-store.js';
+import { NotificationStore } from '../../notifications/notification-store.js';
+import {
+  NotificationService,
+  setNotificationService,
+} from '../../notifications/notification-service.js';
 import { roomSessionPlace } from '../repo/room-turn-place.js';
 
 // What startup registers (DOR-4928): unregistered, the place rule refuses every folder.
@@ -94,6 +99,8 @@ export function useRealRoomTurnDoor(): RealDoor {
   beforeEach(async () => {
     await initBoundary(REAL_ROOT);
     world.db = createTestDb();
+    // A run whose turn finished owes its person "finished", and settles once it is told (C13-3).
+    setNotificationService(new NotificationService(new NotificationStore(world.db)));
     world.inputs = [];
     const now = new Date().toISOString();
     for (const [agent, name] of [
@@ -212,6 +219,7 @@ export function useRealRoomTurnDoor(): RealDoor {
     uninstallRunRecord();
     setRoomSlotSeat(undefined);
     setMessageQueueStore(undefined);
+    setNotificationService(null);
     clearTestHomes();
   });
   return world;

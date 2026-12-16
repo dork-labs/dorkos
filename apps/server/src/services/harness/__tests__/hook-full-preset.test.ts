@@ -389,7 +389,7 @@ describe('on Full, a package DorkOS did not install is held back (DOR-3422)', ()
     const summary = String(rows[0]?.summary);
     expect(summary).toContain('name no file DorkOS can check');
     expect(summary).toContain('install the package through DorkOS');
-    expect(summary).toContain('dev link');
+    expect(summary).toContain("if it's a package you're developing, link its folder as a dev link");
     expect(JSON.stringify(rows[0])).not.toContain(COMMAND);
   });
 

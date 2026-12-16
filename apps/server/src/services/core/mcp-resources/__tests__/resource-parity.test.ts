@@ -22,7 +22,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { noopLogger } from '@dorkos/shared/logger';
 
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
-import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../startup/agent-tool-reach/in-session-tools.js';
 import { createExternalMcpServer } from '../../mcp-server.js';
 import { composeDorkOsCapabilityRegistry } from '../../self-description/dorkos-registry.js';
 import { DORKOS_RESOURCE_URIS } from '../index.js';
@@ -72,14 +72,14 @@ const registry = composeDorkOsCapabilityRegistry({ logger: noopLogger, operatorD
 describe('dorkos:// resources on the in-session server', () => {
   it('lists all four state-of-the-world resources', async () => {
     const uris = await listedUris(
-      createDorkOsToolServer(deps, undefined, undefined, undefined, registry).instance
+      composeDorkOsToolServer(deps, undefined, undefined, undefined, registry).instance
     );
     expect(uris.sort()).toEqual([...DORKOS_RESOURCE_URIS].sort());
   });
 
   it('serves dorkos://capabilities: the full catalog the tool and route project from', async () => {
     const client = await connect(
-      createDorkOsToolServer(deps, undefined, undefined, undefined, registry).instance
+      composeDorkOsToolServer(deps, undefined, undefined, undefined, registry).instance
     );
     try {
       const result = await client.readResource({ uri: 'dorkos://capabilities' });
@@ -98,7 +98,7 @@ describe('dorkos:// resources on the in-session server', () => {
 
   it('serves dorkos://sessions: the answer no in-session agent could get before', async () => {
     const client = await connect(
-      createDorkOsToolServer(deps, undefined, undefined, undefined, registry).instance
+      composeDorkOsToolServer(deps, undefined, undefined, undefined, registry).instance
     );
     try {
       const result = await client.readResource({ uri: 'dorkos://sessions' });
@@ -111,7 +111,7 @@ describe('dorkos:// resources on the in-session server', () => {
 
   it('does not advertise a resources/list_changed push channel it never sends', async () => {
     const client = await connect(
-      createDorkOsToolServer(deps, undefined, undefined, undefined, registry).instance
+      composeDorkOsToolServer(deps, undefined, undefined, undefined, registry).instance
     );
     try {
       expect(client.getServerCapabilities()?.resources).toEqual({ listChanged: false });
@@ -124,7 +124,7 @@ describe('dorkos:// resources on the in-session server', () => {
 describe('parity between the two servers', () => {
   it('both expose exactly the same resource URIs', async () => {
     const inSession = await listedUris(
-      createDorkOsToolServer(deps, undefined, undefined, undefined, registry).instance
+      composeDorkOsToolServer(deps, undefined, undefined, undefined, registry).instance
     );
     const external = await listedUris(createExternalMcpServer(deps, undefined, registry));
     expect(inSession.sort()).toEqual(external.sort());
