@@ -88,11 +88,10 @@ export function requireAgentCwd(context: CapabilityHandlerContext): string {
  * as the wider fact. Measured with real tokens before the test landed: a revoked
  * token read room history `200`, and an expired one posted `200`.
  *
- * **Exported, and the export is the point** (DOR-2055). The sidebar-section
- * capabilities have to resolve a room reference as the CALLER, and a second
- * copy of this ladder is the copy that gets it wrong — so `index.ts` wires their
- * lookup through this function rather than restating any part of it.
+ * Callers outside this file go through {@link callerViewer}, which asks this
+ * ladder once; a second copy of it is the copy that gets it wrong (DOR-2055).
  *
+ * @internal Exported for testing.
  * @param rooms - The rooms service, for its author registry.
  * @param context - What the registry resolved about this call.
  * @returns The author these verbs act as.
