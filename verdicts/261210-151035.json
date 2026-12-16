@@ -3,7 +3,7 @@
  "id": "261210-151035",
  "verdict": "pending",
  "reason": "The after-window runs to 2027-01-07T15:56:48Z; the verdict is computed on 2027-01-08.",
- "computed_at": "2026-12-14T22:14:14.231Z",
+ "computed_at": "2026-12-16T00:59:56.447Z",
  "hypothesis_hash": "e9d874f1079bcfa0",
  "metric": "gate.wf.desktop-release.build-windows.failure_rate",
  "anchor": "2026-12-10T15:56:48Z",
@@ -25,8 +25,8 @@
  "after": {
   "from": "2026-12-10T15:56:48Z",
   "to": "2027-01-07T15:56:48Z",
-  "n": 9,
-  "value": 0.2222
+  "n": 10,
+  "value": 0.2
  },
  "confounders": [
   "261211-162915"

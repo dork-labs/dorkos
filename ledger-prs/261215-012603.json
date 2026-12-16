@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261215-012603",
+ "file": "ci/ledger/261215-012603-daily-sweep-no-issue-per-finding.md",
+ "pr": 5698,
+ "merged_at": "2026-12-15T02:20:27Z",
+ "sha": "9843fd1262d92908110aeed3a3856e24b6f7f5ab",
+ "resolved_at": "2026-12-16T00:59:56.447Z"
+}

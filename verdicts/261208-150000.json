@@ -3,7 +3,7 @@
  "id": "261208-150000",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-23T11:35:39Z; the verdict is computed on 2026-12-24.",
- "computed_at": "2026-12-14T22:14:14.231Z",
+ "computed_at": "2026-12-16T00:59:56.447Z",
  "hypothesis_hash": "a8590911d1265e93",
  "metric": "tracked.dependabot-repair-runs",
  "anchor": "2026-12-09T11:35:39Z",

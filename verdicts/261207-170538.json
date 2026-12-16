@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "id": "261207-170538",
- "verdict": "pending",
- "reason": "The after-window runs to 2026-12-14T18:45:49Z; the verdict is computed on 2026-12-15.",
- "computed_at": "2026-12-14T22:14:14.231Z",
+ "verdict": "inconclusive",
+ "reason": "Too little data: n=0 in the after-window (2026-12-07T18:45:49Z to 2026-12-14T18:45:49Z), below the minimum of 10.",
+ "computed_at": "2026-12-16T00:59:56.447Z",
  "hypothesis_hash": "078f931a84401017",
  "metric": "tracked.dependabot-npm-shards-finished",
  "anchor": "2026-12-07T18:45:49Z",

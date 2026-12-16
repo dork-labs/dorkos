@@ -1,0 +1,9118 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "collected_at": "2026-12-16T00:59:56.447Z",
+ "complete": true,
+ "partial_day": false,
+ "truncated": false,
+ "healthy": false,
+ "health": {
+  "ok": false,
+  "failures": [
+   "Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
+  ],
+  "warnings": [
+   "Required workflow live comparison failed: Command failed: gh api orgs/dork-labs/rulesets?per_page=100&page=1\ngh: Resource not accessible by integration (HTTP 403)\n. Org rule and bypass-list read access is required; no extra credential is requested or installed by CI.",
+   "Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, HOMEBREW_TAP_TOKEN, DOCKERHUB_TOKEN, DOCKERHUB_USERNAME, MERGE_TAIL_APP_CLIENT_ID, MERGE_TAIL_APP_PRIVATE_KEY, NEON_API_KEY stay out of repository level. That needs Secrets: read, which the collector is not given; Security owns this check (DOR-4030). The environment settings are checked on their own.",
+   "The local export from clone clone-71ebf1f648 is 14 days old (last 2026-12-02) and no clone exported in the last 3 days; local-commit and local-push are going stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy)."
+  ],
+  "api_calls": 152,
+  "api_budget": 700,
+  "runs": {
+   "windows": [
+    {
+     "created": "2026-12-14T00:00:00Z..2026-12-14T11:59:59Z",
+     "total_count": 469,
+     "fetched": 469
+    },
+    {
+     "created": "2026-12-14T12:00:00Z..2026-12-14T14:59:59Z",
+     "total_count": 695,
+     "fetched": 695
+    },
+    {
+     "created": "2026-12-14T15:00:00Z..2026-12-14T17:59:59Z",
+     "total_count": 503,
+     "fetched": 503
+    },
+    {
+     "created": "2026-12-14T18:00:00Z..2026-12-14T23:59:59Z",
+     "total_count": 394,
+     "fetched": 394
+    }
+   ],
+   "total_count": 2061,
+   "fetched": 2061
+  },
+  "shas": {
+   "total": 27,
+   "done": 27
+  },
+  "min_n": {},
+  "series_gaps": [],
+  "local_exports": {
+   "clone-040654d45a": {
+    "last": "2026-10-26",
+    "age_days": 51,
+    "state": "retired"
+   },
+   "clone-2c3dde293a": {
+    "last": "2026-10-25",
+    "age_days": 52,
+    "state": "retired"
+   },
+   "clone-71ebf1f648": {
+    "last": "2026-12-02",
+    "age_days": 14,
+    "state": "stale"
+   },
+   "clone-b07d4e241e": {
+    "last": "2026-10-31",
+    "age_days": 46,
+    "state": "retired"
+   },
+   "clone-f76554a380": {
+    "last": "2026-11-17",
+    "age_days": 29,
+    "state": "retired"
+   }
+  },
+  "ruleset": {
+   "id": 19893973,
+   "ok": false,
+   "problems": [
+    "required in ci/required-checks.json but not in the ruleset: policy"
+   ]
+  },
+  "data_rulesets": [
+   {
+    "id": 23704437,
+    "ok": true,
+    "problems": []
+   },
+   {
+    "id": 23705388,
+    "ok": true,
+    "problems": []
+   }
+  ]
+ },
+ "shas_done": [
+  "70838145470b",
+  "2273ae7224c1",
+  "7474e524750f",
+  "0c246eeae7e3",
+  "7e5317ed8d0c",
+  "64156b9a0749",
+  "c98fc9a92977",
+  "8f8a3b23d38f",
+  "00d3fe9e8ab3",
+  "9fb595018bc4",
+  "2a5ba1ca23d2",
+  "7b18cbc6b4e1",
+  "90e1e66cbea3",
+  "959907632289",
+  "561da98d891a",
+  "bf8e95b71b13",
+  "7daef82853b0",
+  "5a958599a131",
+  "4001b7d6a37b",
+  "a8623e197934",
+  "4a576debc501",
+  "dc84f3214107",
+  "52fc2346966e",
+  "3fcf136c3160",
+  "5b78e3f50009",
+  "b5e152693b15",
+  "f51ee0e56c44"
+ ],
+ "gates": {
+  "wf.main-red-alarm.poll@workflow_run": {
+   "durations": [
+    [
+     257,
+     25
+    ],
+    [
+     125,
+     28
+    ],
+    [
+     2050,
+     22
+    ],
+    [
+     1847,
+     31
+    ],
+    [
+     1397,
+     23
+    ],
+    [
+     1027,
+     27
+    ],
+    [
+     875,
+     25
+    ],
+    [
+     782,
+     26
+    ],
+    [
+     503,
+     23
+    ],
+    [
+     466,
+     25
+    ],
+    [
+     6261,
+     25
+    ],
+    [
+     6015,
+     23
+    ],
+    [
+     5644,
+     26
+    ],
+    [
+     5488,
+     24
+    ],
+    [
+     5188,
+     26
+    ],
+    [
+     5031,
+     25
+    ],
+    [
+     4877,
+     23
+    ],
+    [
+     4688,
+     25
+    ],
+    [
+     56129,
+     48
+    ],
+    [
+     55616,
+     59
+    ],
+    [
+     54797,
+     25
+    ],
+    [
+     54425,
+     25
+    ],
+    [
+     53890,
+     23
+    ],
+    [
+     53861,
+     23
+    ],
+    [
+     53628,
+     47
+    ],
+    [
+     53564,
+     23
+    ],
+    [
+     53528,
+     24
+    ],
+    [
+     53346,
+     22
+    ],
+    [
+     53319,
+     25
+    ],
+    [
+     60229,
+     24
+    ],
+    [
+     59829,
+     24
+    ],
+    [
+     59661,
+     29
+    ],
+    [
+     59266,
+     28
+    ],
+    [
+     59020,
+     26
+    ],
+    [
+     58950,
+     24
+    ],
+    [
+     58752,
+     23
+    ],
+    [
+     58726,
+     26
+    ],
+    [
+     67355,
+     25
+    ],
+    [
+     67078,
+     24
+    ],
+    [
+     66547,
+     27
+    ],
+    [
+     66453,
+     25
+    ],
+    [
+     66252,
+     27
+    ],
+    [
+     66130,
+     22
+    ],
+    [
+     65956,
+     23
+    ],
+    [
+     65930,
+     33
+    ],
+    [
+     78772,
+     26
+    ],
+    [
+     78438,
+     25
+    ],
+    [
+     77984,
+     21
+    ],
+    [
+     77765,
+     26
+    ],
+    [
+     77610,
+     22
+    ],
+    [
+     77476,
+     23
+    ],
+    [
+     77360,
+     25
+    ],
+    [
+     77326,
+     25
+    ],
+    [
+     80421,
+     26
+    ],
+    [
+     80020,
+     25
+    ],
+    [
+     79588,
+     24
+    ],
+    [
+     79455,
+     25
+    ],
+    [
+     79188,
+     25
+    ],
+    [
+     79150,
+     25
+    ],
+    [
+     78963,
+     23
+    ],
+    [
+     78926,
+     25
+    ]
+   ],
+   "conclusions": {
+    "skipped": 236,
+    "success": 61
+   },
+   "retried": 0,
+   "runs": 297
+  },
+  "wf.rolling-bisect.find@workflow_run": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 69
+   },
+   "retried": 0,
+   "runs": 69
+  },
+  "wf.rolling-bisect.report@workflow_run": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 69
+   },
+   "retried": 0,
+   "runs": 69
+  },
+  "wf.after-merge-alert.alert@workflow_run": {
+   "durations": [
+    [
+     304,
+     4
+    ],
+    [
+     239,
+     7
+    ],
+    [
+     102,
+     5
+    ],
+    [
+     2033,
+     4
+    ],
+    [
+     2024,
+     8
+    ],
+    [
+     1822,
+     6
+    ],
+    [
+     1383,
+     9
+    ],
+    [
+     1006,
+     6
+    ],
+    [
+     973,
+     4
+    ],
+    [
+     856,
+     6
+    ],
+    [
+     803,
+     5
+    ],
+    [
+     766,
+     5
+    ],
+    [
+     713,
+     5
+    ],
+    [
+     487,
+     7
+    ],
+    [
+     449,
+     7
+    ],
+    [
+     6243,
+     7
+    ],
+    [
+     5999,
+     7
+    ],
+    [
+     5693,
+     6
+    ],
+    [
+     5627,
+     8
+    ],
+    [
+     5470,
+     6
+    ],
+    [
+     5237,
+     6
+    ],
+    [
+     5168,
+     6
+    ],
+    [
+     5075,
+     8
+    ],
+    [
+     5012,
+     6
+    ],
+    [
+     4938,
+     6
+    ],
+    [
+     4862,
+     8
+    ],
+    [
+     4667,
+     5
+    ],
+    [
+     54781,
+     8
+    ],
+    [
+     54407,
+     7
+    ],
+    [
+     53872,
+     5
+    ],
+    [
+     53845,
+     7
+    ],
+    [
+     53635,
+     5
+    ],
+    [
+     53565,
+     5
+    ],
+    [
+     53549,
+     7
+    ],
+    [
+     53511,
+     7
+    ],
+    [
+     53329,
+     5
+    ],
+    [
+     53301,
+     7
+    ],
+    [
+     60212,
+     7
+    ],
+    [
+     59810,
+     6
+    ],
+    [
+     59638,
+     7
+    ],
+    [
+     59252,
+     14
+    ],
+    [
+     59004,
+     10
+    ],
+    [
+     58980,
+     6
+    ],
+    [
+     58934,
+     7
+    ],
+    [
+     58733,
+     6
+    ],
+    [
+     58707,
+     7
+    ],
+    [
+     67337,
+     7
+    ],
+    [
+     67060,
+     6
+    ],
+    [
+     66527,
+     7
+    ],
+    [
+     66438,
+     10
+    ],
+    [
+     66231,
+     7
+    ],
+    [
+     66137,
+     6
+    ],
+    [
+     66114,
+     6
+    ],
+    [
+     65935,
+     12
+    ],
+    [
+     65902,
+     6
+    ],
+    [
+     78751,
+     5
+    ],
+    [
+     78419,
+     6
+    ],
+    [
+     77967,
+     5
+    ],
+    [
+     77745,
+     6
+    ],
+    [
+     77593,
+     5
+    ],
+    [
+     77555,
+     6
+    ],
+    [
+     77460,
+     6
+    ],
+    [
+     77341,
+     6
+    ],
+    [
+     77307,
+     6
+    ],
+    [
+     80401,
+     6
+    ],
+    [
+     80003,
+     8
+    ],
+    [
+     79575,
+     11
+    ],
+    [
+     79438,
+     8
+    ],
+    [
+     79172,
+     5
+    ],
+    [
+     79169,
+     6
+    ],
+    [
+     79133,
+     7
+    ],
+    [
+     78947,
+     6
+    ],
+    [
+     78906,
+     6
+    ]
+   ],
+   "conclusions": {
+    "skipped": 221,
+    "success": 73
+   },
+   "retried": 0,
+   "runs": 294
+  },
+  "wf.rolling-bisect.revert@workflow_run": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 69
+   },
+   "retried": 0,
+   "runs": 69
+  },
+  "wf.rolling-bisect.next@workflow_run": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 69
+   },
+   "retried": 0,
+   "runs": 69
+  },
+  "wf.queue-reentry.sweep@workflow_run": {
+   "durations": [
+    [
+     426,
+     20
+    ],
+    [
+     4612,
+     13
+    ],
+    [
+     3298,
+     16
+    ],
+    [
+     3242,
+     16
+    ],
+    [
+     3175,
+     21
+    ],
+    [
+     2620,
+     17
+    ],
+    [
+     2517,
+     16
+    ],
+    [
+     2176,
+     20
+    ],
+    [
+     1927,
+     18
+    ],
+    [
+     53277,
+     20
+    ],
+    [
+     52124,
+     18
+    ],
+    [
+     52056,
+     22
+    ],
+    [
+     51984,
+     22
+    ],
+    [
+     51839,
+     19
+    ],
+    [
+     51360,
+     20
+    ],
+    [
+     51257,
+     18
+    ],
+    [
+     51193,
+     18
+    ],
+    [
+     50715,
+     24
+    ],
+    [
+     50146,
+     19
+    ],
+    [
+     50121,
+     16
+    ],
+    [
+     50086,
+     18
+    ],
+    [
+     50060,
+     23
+    ],
+    [
+     50034,
+     17
+    ],
+    [
+     49924,
+     17
+    ],
+    [
+     49438,
+     19
+    ],
+    [
+     49355,
+     18
+    ],
+    [
+     48912,
+     23
+    ],
+    [
+     5075,
+     22
+    ],
+    [
+     57445,
+     21
+    ],
+    [
+     57406,
+     20
+    ],
+    [
+     56960,
+     20
+    ],
+    [
+     56181,
+     24
+    ],
+    [
+     54363,
+     21
+    ],
+    [
+     54314,
+     24
+    ],
+    [
+     65875,
+     16
+    ],
+    [
+     64581,
+     19
+    ],
+    [
+     63714,
+     20
+    ],
+    [
+     63457,
+     23
+    ],
+    [
+     58713,
+     23
+    ],
+    [
+     58687,
+     17
+    ],
+    [
+     77285,
+     19
+    ],
+    [
+     77178,
+     19
+    ],
+    [
+     76113,
+     19
+    ],
+    [
+     75544,
+     19
+    ],
+    [
+     75390,
+     22
+    ],
+    [
+     78905,
+     42
+    ],
+    [
+     77738,
+     21
+    ],
+    [
+     77417,
+     20
+    ]
+   ],
+   "conclusions": {
+    "success": 48,
+    "skipped": 30
+   },
+   "retried": 0,
+   "runs": 78
+  },
+  "wf.auto-revert.revert@workflow_run": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 198
+   },
+   "retried": 0,
+   "runs": 198
+  },
+  "wf.auto-revert.decide@workflow_run": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 198
+   },
+   "retried": 0,
+   "runs": 198
+  },
+  "wf.queue-supersede.sweep@workflow_run": {
+   "durations": [
+    [
+     3267,
+     11
+    ],
+    [
+     2192,
+     10
+    ],
+    [
+     52078,
+     15
+    ],
+    [
+     51378,
+     10
+    ],
+    [
+     57477,
+     10
+    ],
+    [
+     64599,
+     10
+    ],
+    [
+     76138,
+     12
+    ],
+    [
+     77751,
+     11
+    ]
+   ],
+   "conclusions": {
+    "success": 8,
+    "skipped": 48
+   },
+   "retried": 0,
+   "runs": 56
+  },
+  "wf.queue-repeat-guard.door@workflow_run": {
+   "durations": [
+    [
+     3280,
+     23
+    ],
+    [
+     2205,
+     22
+    ],
+    [
+     52086,
+     21
+    ],
+    [
+     51393,
+     23
+    ],
+    [
+     57490,
+     22
+    ],
+    [
+     64611,
+     21
+    ],
+    [
+     76150,
+     23
+    ],
+    [
+     77762,
+     21
+    ]
+   ],
+   "conclusions": {
+    "success": 8,
+    "skipped": 48
+   },
+   "retried": 0,
+   "runs": 56
+  },
+  "wf.security-verdict.security-verdict@workflow_run": {
+   "durations": [
+    [
+     3264,
+     8
+    ],
+    [
+     1889,
+     9
+    ],
+    [
+     50006,
+     9
+    ],
+    [
+     49997,
+     6
+    ],
+    [
+     49885,
+     8
+    ],
+    [
+     49396,
+     7
+    ],
+    [
+     49356,
+     7
+    ],
+    [
+     49318,
+     10
+    ],
+    [
+     48868,
+     8
+    ],
+    [
+     56919,
+     9
+    ],
+    [
+     54312,
+     7
+    ],
+    [
+     54308,
+     7
+    ],
+    [
+     54264,
+     11
+    ],
+    [
+     63410,
+     8
+    ],
+    [
+     77129,
+     9
+    ],
+    [
+     75348,
+     6
+    ]
+   ],
+   "conclusions": {
+    "success": 16,
+    "skipped": 27
+   },
+   "retried": 0,
+   "runs": 43
+  },
+  "wf.claude.claude@issue_comment": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 40
+   },
+   "retried": 0,
+   "runs": 40
+  },
+  "wf.hold-reason.hold-reason@issue_comment": {
+   "durations": [
+    [
+     3253,
+     6
+    ],
+    [
+     3251,
+     6
+    ],
+    [
+     3166,
+     7
+    ],
+    [
+     1881,
+     7
+    ],
+    [
+     1877,
+     5
+    ],
+    [
+     1810,
+     6
+    ],
+    [
+     51806,
+     7
+    ],
+    [
+     49995,
+     5
+    ],
+    [
+     49994,
+     7
+    ],
+    [
+     49875,
+     5
+    ],
+    [
+     49872,
+     7
+    ],
+    [
+     49802,
+     6
+    ],
+    [
+     49389,
+     6
+    ],
+    [
+     49385,
+     7
+    ],
+    [
+     49346,
+     7
+    ],
+    [
+     49342,
+     5
+    ],
+    [
+     49305,
+     5
+    ],
+    [
+     49300,
+     8
+    ],
+    [
+     49257,
+     6
+    ],
+    [
+     48860,
+     7
+    ],
+    [
+     48857,
+     8
+    ],
+    [
+     56906,
+     6
+    ],
+    [
+     56892,
+     5
+    ],
+    [
+     54306,
+     7
+    ],
+    [
+     54306,
+     8
+    ],
+    [
+     54298,
+     6
+    ],
+    [
+     54299,
+     8
+    ],
+    [
+     54206,
+     7
+    ]
+   ],
+   "conclusions": {
+    "success": 28,
+    "skipped": 12
+   },
+   "retried": 0,
+   "runs": 40
+  },
+  "wf.release-window-refresh.refresh@workflow_run": {
+   "durations": [
+    [
+     1853,
+     20
+    ]
+   ],
+   "conclusions": {
+    "skipped": 24,
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 25
+  },
+  "wf.security-review-initialize.merge-group@workflow_run": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 49
+   },
+   "retried": 0,
+   "runs": 49
+  },
+  "wf.security-review-initialize.initialize@workflow_run": {
+   "durations": [
+    [
+     3237,
+     29
+    ],
+    [
+     3206,
+     43
+    ],
+    [
+     3164,
+     27
+    ],
+    [
+     1863,
+     22
+    ],
+    [
+     1839,
+     30
+    ],
+    [
+     51965,
+     27
+    ],
+    [
+     51832,
+     32
+    ],
+    [
+     50078,
+     31
+    ],
+    [
+     49976,
+     30
+    ],
+    [
+     49958,
+     35
+    ],
+    [
+     49869,
+     26
+    ],
+    [
+     49841,
+     40
+    ],
+    [
+     49361,
+     25
+    ],
+    [
+     49334,
+     38
+    ],
+    [
+     49294,
+     37
+    ],
+    [
+     49275,
+     28
+    ],
+    [
+     49183,
+     32
+    ],
+    [
+     48828,
+     27
+    ],
+    [
+     56860,
+     26
+    ],
+    [
+     54265,
+     19
+    ],
+    [
+     54244,
+     38
+    ],
+    [
+     54241,
+     27
+    ],
+    [
+     54213,
+     35
+    ],
+    [
+     63398,
+     29
+    ],
+    [
+     63367,
+     29
+    ],
+    [
+     77102,
+     25
+    ],
+    [
+     77075,
+     26
+    ],
+    [
+     75344,
+     26
+    ],
+    [
+     75316,
+     31
+    ]
+   ],
+   "conclusions": {
+    "success": 29,
+    "cancelled": 20
+   },
+   "retried": 0,
+   "runs": 49
+  },
+  "wf.browser-test.browser-test@push": {
+   "durations": [
+    [
+     2024,
+     20
+    ],
+    [
+     6231,
+     21
+    ],
+    [
+     54765,
+     24
+    ],
+    [
+     60198,
+     21
+    ],
+    [
+     67324,
+     22
+    ],
+    [
+     78740,
+     22
+    ],
+    [
+     80390,
+     28
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.dependabot-lockfile-repair.find-pr@workflow_run": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.release-window-refresh.refresh@workflow_dispatch": {
+   "durations": [
+    [
+     1831,
+     21
+    ],
+    [
+     49823,
+     23
+    ]
+   ],
+   "conclusions": {
+    "success": 2
+   },
+   "retried": 0,
+   "runs": 2
+  },
+  "wf.dependabot-lockfile-repair.repair-lockfile@workflow_run": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.test.test@push": {
+   "durations": [
+    [
+     1811,
+     20
+    ],
+    [
+     5987,
+     23
+    ],
+    [
+     54393,
+     22
+    ],
+    [
+     59799,
+     24
+    ],
+    [
+     67047,
+     25
+    ],
+    [
+     78407,
+     20
+    ],
+    [
+     79987,
+     21
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.scripts-test.harness@push": {
+   "durations": [
+    [
+     5459,
+     399
+    ],
+    [
+     59623,
+     393
+    ]
+   ],
+   "conclusions": {
+    "skipped": 5,
+    "success": 2
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.release-watch.report@workflow_run": {
+   "durations": [
+    [
+     772,
+     10
+    ],
+    [
+     5004,
+     9
+    ],
+    [
+     53651,
+     10
+    ],
+    [
+     59046,
+     18
+    ],
+    [
+     66209,
+     13
+    ],
+    [
+     77629,
+     12
+    ]
+   ],
+   "conclusions": {
+    "success": 6,
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.release-watch.npx@workflow_run": {
+   "durations": [
+    [
+     754,
+     37
+    ],
+    [
+     750,
+     34
+    ],
+    [
+     760,
+     44
+    ],
+    [
+     4990,
+     44
+    ],
+    [
+     4984,
+     38
+    ],
+    [
+     4987,
+     40
+    ],
+    [
+     53628,
+     47
+    ],
+    [
+     53622,
+     40
+    ],
+    [
+     53639,
+     58
+    ],
+    [
+     59024,
+     39
+    ],
+    [
+     59024,
+     40
+    ],
+    [
+     59012,
+     28
+    ],
+    [
+     66194,
+     52
+    ],
+    [
+     66190,
+     47
+    ],
+    [
+     66175,
+     33
+    ],
+    [
+     77614,
+     52
+    ],
+    [
+     77605,
+     43
+    ],
+    [
+     77594,
+     32
+    ]
+   ],
+   "conclusions": {
+    "success": 18,
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 19
+  },
+  "wf.release-watch.surfaces@workflow_run": {
+   "durations": [
+    [
+     760,
+     43
+    ],
+    [
+     4994,
+     48
+    ],
+    [
+     53632,
+     50
+    ],
+    [
+     59025,
+     41
+    ],
+    [
+     66191,
+     49
+    ],
+    [
+     77599,
+     37
+    ]
+   ],
+   "conclusions": {
+    "success": 6,
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.daily-sweep.sweep@workflow_run": {
+   "durations": [
+    [
+     66162,
+     22
+    ]
+   ],
+   "conclusions": {
+    "skipped": 6,
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.daily-release.cut@workflow_run": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.daily-release.slot-done@workflow_run": {
+   "durations": [
+    [
+     59003,
+     4
+    ]
+   ],
+   "conclusions": {
+    "skipped": 6,
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.daily-release.advance@workflow_run": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.daily-release.rehearse@workflow_run": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.daily-release.hold@workflow_run": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.daily-release.plan@workflow_run": {
+   "durations": [
+    [
+     58997,
+     14
+    ]
+   ],
+   "conclusions": {
+    "skipped": 6,
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.review-redispatch.redispatch@workflow_run": {
+   "durations": [
+    [
+     748,
+     38
+    ],
+    [
+     4981,
+     47
+    ],
+    [
+     53645,
+     82
+    ],
+    [
+     59030,
+     54
+    ],
+    [
+     66176,
+     44
+    ],
+    [
+     77610,
+     56
+    ],
+    [
+     79211,
+     41
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.release-watch.due@workflow_run": {
+   "durations": [
+    [
+     714,
+     6
+    ],
+    [
+     4944,
+     12
+    ],
+    [
+     53579,
+     18
+    ],
+    [
+     58982,
+     8
+    ],
+    [
+     66140,
+     9
+    ],
+    [
+     77560,
+     10
+    ],
+    [
+     79174,
+     6
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.daily-release.due@workflow_run": {
+   "durations": [
+    [
+     713,
+     5
+    ],
+    [
+     4938,
+     6
+    ],
+    [
+     53565,
+     5
+    ],
+    [
+     58981,
+     7
+    ],
+    [
+     66138,
+     7
+    ],
+    [
+     77557,
+     7
+    ],
+    [
+     79173,
+     6
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.daily-sweep.due@workflow_run": {
+   "durations": [
+    [
+     713,
+     5
+    ],
+    [
+     4940,
+     7
+    ],
+    [
+     53567,
+     6
+    ],
+    [
+     58982,
+     8
+    ],
+    [
+     66138,
+     7
+    ],
+    [
+     77556,
+     6
+    ],
+    [
+     79174,
+     7
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.build-cache.prune@push": {
+   "durations": [
+    [
+     696,
+     11
+    ],
+    [
+     4867,
+     11
+    ],
+    [
+     53341,
+     12
+    ],
+    [
+     58747,
+     22
+    ],
+    [
+     65947,
+     11
+    ],
+    [
+     77343,
+     12
+    ],
+    [
+     78944,
+     10
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.cli-smoke-test.codex-docker-sandbox@push": {
+   "durations": [
+    [
+     690,
+     108
+    ],
+    [
+     4865,
+     111
+    ],
+    [
+     53546,
+     111
+    ],
+    [
+     58951,
+     116
+    ],
+    [
+     66125,
+     109
+    ],
+    [
+     77513,
+     101
+    ],
+    [
+     79155,
+     115
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.cli-smoke-test.integration-test@push": {
+   "durations": [
+    [
+     703,
+     122
+    ],
+    [
+     4853,
+     99
+    ],
+    [
+     53550,
+     115
+    ],
+    [
+     58966,
+     131
+    ],
+    [
+     66121,
+     106
+    ],
+    [
+     77529,
+     117
+    ],
+    [
+     79162,
+     122
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.cli-smoke-test.smoke-test-bare@push": {
+   "durations": [
+    [
+     624,
+     43
+    ],
+    [
+     612,
+     30
+    ],
+    [
+     4786,
+     32
+    ],
+    [
+     4786,
+     32
+    ],
+    [
+     53469,
+     34
+    ],
+    [
+     53471,
+     36
+    ],
+    [
+     58870,
+     34
+    ],
+    [
+     58867,
+     32
+    ],
+    [
+     66049,
+     33
+    ],
+    [
+     66048,
+     32
+    ],
+    [
+     77449,
+     37
+    ],
+    [
+     77448,
+     36
+    ],
+    [
+     79077,
+     37
+    ],
+    [
+     79077,
+     37
+    ]
+   ],
+   "conclusions": {
+    "success": 14
+   },
+   "retried": 0,
+   "runs": 14
+  },
+  "wf.cli-smoke-test.hub-smoke-test@push": {
+   "durations": [
+    [
+     700,
+     119
+    ],
+    [
+     4927,
+     173
+    ],
+    [
+     53554,
+     119
+    ],
+    [
+     58958,
+     122
+    ],
+    [
+     66119,
+     103
+    ],
+    [
+     77543,
+     131
+    ],
+    [
+     79147,
+     108
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.cli-smoke-test.smoke-test-docker@push": {
+   "durations": [
+    [
+     669,
+     88
+    ],
+    [
+     4845,
+     91
+    ],
+    [
+     53544,
+     109
+    ],
+    [
+     58934,
+     99
+    ],
+    [
+     66110,
+     95
+    ],
+    [
+     77500,
+     88
+    ],
+    [
+     79154,
+     114
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.test.test-shard@push": {
+   "durations": [
+    [
+     1789,
+     1355
+    ],
+    [
+     1306,
+     872
+    ],
+    [
+     1479,
+     1045
+    ],
+    [
+     1412,
+     978
+    ],
+    [
+     1436,
+     1002
+    ],
+    [
+     1425,
+     991
+    ],
+    [
+     1184,
+     750
+    ],
+    [
+     1674,
+     1240
+    ],
+    [
+     1772,
+     1338
+    ],
+    [
+     1696,
+     1262
+    ],
+    [
+     5643,
+     1013
+    ],
+    [
+     5464,
+     834
+    ],
+    [
+     5962,
+     1332
+    ],
+    [
+     5755,
+     1125
+    ],
+    [
+     5563,
+     933
+    ],
+    [
+     5725,
+     1094
+    ],
+    [
+     5464,
+     834
+    ],
+    [
+     5644,
+     1014
+    ],
+    [
+     5607,
+     977
+    ],
+    [
+     5936,
+     1305
+    ],
+    [
+     54345,
+     1065
+    ],
+    [
+     54206,
+     926
+    ],
+    [
+     54178,
+     898
+    ],
+    [
+     54369,
+     1089
+    ],
+    [
+     54339,
+     1059
+    ],
+    [
+     54134,
+     854
+    ],
+    [
+     54277,
+     997
+    ],
+    [
+     54164,
+     884
+    ],
+    [
+     53998,
+     718
+    ],
+    [
+     54014,
+     735
+    ],
+    [
+     59593,
+     899
+    ],
+    [
+     59349,
+     655
+    ],
+    [
+     59526,
+     832
+    ],
+    [
+     59737,
+     1043
+    ],
+    [
+     59706,
+     1012
+    ],
+    [
+     59756,
+     1062
+    ],
+    [
+     59772,
+     1078
+    ],
+    [
+     59388,
+     694
+    ],
+    [
+     59511,
+     817
+    ],
+    [
+     59767,
+     1073
+    ],
+    [
+     67019,
+     1106
+    ],
+    [
+     66857,
+     943
+    ],
+    [
+     66944,
+     1031
+    ],
+    [
+     66666,
+     752
+    ],
+    [
+     66837,
+     923
+    ],
+    [
+     66601,
+     687
+    ],
+    [
+     66824,
+     910
+    ],
+    [
+     66981,
+     1067
+    ],
+    [
+     66953,
+     1039
+    ],
+    [
+     66835,
+     921
+    ],
+    [
+     78385,
+     1085
+    ],
+    [
+     78360,
+     1061
+    ],
+    [
+     78373,
+     1073
+    ],
+    [
+     78265,
+     966
+    ],
+    [
+     78138,
+     839
+    ],
+    [
+     78053,
+     751
+    ],
+    [
+     78038,
+     739
+    ],
+    [
+     78281,
+     981
+    ],
+    [
+     77982,
+     683
+    ],
+    [
+     78117,
+     817
+    ],
+    [
+     79964,
+     1064
+    ],
+    [
+     79737,
+     837
+    ],
+    [
+     79912,
+     1012
+    ],
+    [
+     79957,
+     1057
+    ],
+    [
+     79648,
+     749
+    ],
+    [
+     79869,
+     969
+    ],
+    [
+     79774,
+     874
+    ],
+    [
+     79825,
+     925
+    ],
+    [
+     79956,
+     1056
+    ],
+    [
+     79946,
+     1046
+    ]
+   ],
+   "conclusions": {
+    "success": 70
+   },
+   "retried": 0,
+   "runs": 70
+  },
+  "wf.test.test-binary@push": {
+   "durations": [
+    [
+     753,
+     319
+    ],
+    [
+     4965,
+     335
+    ],
+    [
+     53593,
+     314
+    ],
+    [
+     58976,
+     282
+    ],
+    [
+     66216,
+     302
+    ],
+    [
+     77591,
+     291
+    ],
+    [
+     79217,
+     317
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.codex-binary-macos.codex-binary-macos@push": {
+   "durations": [
+    [
+     4997,
+     372
+    ]
+   ],
+   "conclusions": {
+    "skipped": 6,
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.codex-binary-macos.attest@push": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.codex-binary-macos.codex-sandbox-macos@push": {
+   "durations": [
+    [
+     437,
+     4
+    ],
+    [
+     5001,
+     2
+    ],
+    [
+     53287,
+     2
+    ],
+    [
+     58694,
+     2
+    ],
+    [
+     65890,
+     3
+    ],
+    [
+     77293,
+     2
+    ],
+    [
+     78895,
+     4
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.browser-test.browser-smoke@push": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.scripts-test.attest@push": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.site-build.site-build@push": {
+   "durations": [
+    [
+     964,
+     550
+    ],
+    [
+     5062,
+     457
+    ],
+    [
+     53624,
+     366
+    ]
+   ],
+   "conclusions": {
+    "success": 3
+   },
+   "retried": 0,
+   "runs": 3
+  },
+  "wf.docs-openapi-check.attest@push": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.lint.attest@push": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.credential-free-build.attest@push": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.scripts-test.fixtures@push": {
+   "durations": [
+    [
+     845,
+     432
+    ],
+    [
+     5058,
+     453
+    ],
+    [
+     53832,
+     573
+    ],
+    [
+     59228,
+     561
+    ],
+    [
+     66421,
+     554
+    ],
+    [
+     77733,
+     462
+    ],
+    [
+     79424,
+     541
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.docs-openapi-check.openapi-fresh@push": {
+   "durations": [
+    [
+     752,
+     339
+    ],
+    [
+     4847,
+     242
+    ],
+    [
+     53535,
+     277
+    ],
+    [
+     58987,
+     321
+    ],
+    [
+     66218,
+     351
+    ],
+    [
+     77582,
+     310
+    ],
+    [
+     79157,
+     284
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.release-window-refresh.refresh@push": {
+   "durations": [
+    [
+     433,
+     20
+    ],
+    [
+     4630,
+     24
+    ],
+    [
+     53280,
+     22
+    ],
+    [
+     58686,
+     20
+    ],
+    [
+     65893,
+     26
+    ],
+    [
+     77295,
+     24
+    ],
+    [
+     78893,
+     20
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.test.community-pg@push": {
+   "durations": [
+    [
+     1455,
+     1042
+    ],
+    [
+     5364,
+     758
+    ],
+    [
+     54038,
+     780
+    ],
+    [
+     59708,
+     1042
+    ],
+    [
+     66846,
+     979
+    ],
+    [
+     78208,
+     937
+    ],
+    [
+     79569,
+     696
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.test.community-packaged@push": {
+   "durations": [
+    [
+     1187,
+     774
+    ],
+    [
+     5379,
+     773
+    ],
+    [
+     54049,
+     791
+    ],
+    [
+     59449,
+     782
+    ],
+    [
+     66529,
+     663
+    ],
+    [
+     77958,
+     687
+    ],
+    [
+     79466,
+     593
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.lint.lint@push": {
+   "durations": [
+    [
+     995,
+     582
+    ],
+    [
+     5157,
+     551
+    ],
+    [
+     53860,
+     601
+    ],
+    [
+     59231,
+     565
+    ],
+    [
+     66513,
+     646
+    ],
+    [
+     77956,
+     685
+    ],
+    [
+     79558,
+     685
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.browser-test.browser-shard@push": {
+   "durations": [
+    [
+     1690,
+     1277
+    ],
+    [
+     1867,
+     1454
+    ],
+    [
+     1566,
+     1154
+    ],
+    [
+     1622,
+     1209
+    ],
+    [
+     1666,
+     1252
+    ],
+    [
+     2002,
+     1589
+    ],
+    [
+     5729,
+     1124
+    ],
+    [
+     5702,
+     1096
+    ],
+    [
+     6150,
+     1544
+    ],
+    [
+     6208,
+     1602
+    ],
+    [
+     6051,
+     1446
+    ],
+    [
+     6133,
+     1527
+    ],
+    [
+     54334,
+     1074
+    ],
+    [
+     54313,
+     1052
+    ],
+    [
+     54540,
+     1278
+    ],
+    [
+     54551,
+     1289
+    ],
+    [
+     54739,
+     1479
+    ],
+    [
+     54536,
+     1276
+    ],
+    [
+     60078,
+     1411
+    ],
+    [
+     59711,
+     1044
+    ],
+    [
+     59929,
+     1263
+    ],
+    [
+     60174,
+     1507
+    ],
+    [
+     59718,
+     1046
+    ],
+    [
+     60170,
+     1503
+    ],
+    [
+     67119,
+     1252
+    ],
+    [
+     67295,
+     1428
+    ],
+    [
+     66733,
+     867
+    ],
+    [
+     67300,
+     1433
+    ],
+    [
+     66918,
+     1051
+    ],
+    [
+     67254,
+     1387
+    ],
+    [
+     78610,
+     1339
+    ],
+    [
+     78716,
+     1444
+    ],
+    [
+     78594,
+     1322
+    ],
+    [
+     78640,
+     1369
+    ],
+    [
+     78266,
+     995
+    ],
+    [
+     78316,
+     1044
+    ],
+    [
+     79862,
+     989
+    ],
+    [
+     79753,
+     880
+    ],
+    [
+     80359,
+     1485
+    ],
+    [
+     80158,
+     1284
+    ],
+    [
+     80059,
+     1186
+    ],
+    [
+     80024,
+     1150
+    ]
+   ],
+   "conclusions": {
+    "success": 42
+   },
+   "retried": 0,
+   "runs": 42
+  },
+  "wf.test.test-shard-count@push": {
+   "durations": [
+    [
+     432,
+     19
+    ],
+    [
+     4629,
+     23
+    ],
+    [
+     53278,
+     20
+    ],
+    [
+     58692,
+     25
+    ],
+    [
+     65912,
+     45
+    ],
+    [
+     77298,
+     26
+    ],
+    [
+     78898,
+     25
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.browser-test.first-run@push": {
+   "durations": [
+    [
+     632,
+     219
+    ],
+    [
+     4895,
+     289
+    ],
+    [
+     53423,
+     164
+    ],
+    [
+     58833,
+     166
+    ],
+    [
+     66031,
+     164
+    ],
+    [
+     77450,
+     178
+    ],
+    [
+     79023,
+     150
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.test.codex-sandbox@push": {
+   "durations": [
+    [
+     686,
+     273
+    ],
+    [
+     4859,
+     253
+    ],
+    [
+     53562,
+     304
+    ],
+    [
+     58973,
+     306
+    ],
+    [
+     66182,
+     315
+    ],
+    [
+     77585,
+     313
+    ],
+    [
+     79190,
+     317
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.cli-smoke-test.build-tarball@push": {
+   "durations": [
+    [
+     579,
+     166
+    ],
+    [
+     4752,
+     147
+    ],
+    [
+     53433,
+     174
+    ],
+    [
+     58833,
+     166
+    ],
+    [
+     66014,
+     147
+    ],
+    [
+     77410,
+     133
+    ],
+    [
+     79037,
+     164
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.credential-free-build.credential-free-build@push": {
+   "durations": [
+    [
+     1369,
+     956
+    ],
+    [
+     5614,
+     1009
+    ],
+    [
+     53498,
+     239
+    ],
+    [
+     58918,
+     251
+    ],
+    [
+     66102,
+     235
+    ],
+    [
+     77447,
+     176
+    ],
+    [
+     79119,
+     246
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.browser-test.text-only-scope@push": {
+   "durations": [
+    [
+     430,
+     17
+    ],
+    [
+     4624,
+     19
+    ],
+    [
+     53280,
+     20
+    ],
+    [
+     58685,
+     19
+    ],
+    [
+     65884,
+     18
+    ],
+    [
+     77290,
+     19
+    ],
+    [
+     78892,
+     19
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.db-check.db-check@push": {
+   "durations": [
+    [
+     475,
+     62
+    ],
+    [
+     4658,
+     53
+    ],
+    [
+     53317,
+     58
+    ],
+    [
+     58720,
+     54
+    ],
+    [
+     65917,
+     51
+    ],
+    [
+     77328,
+     54
+    ],
+    [
+     78935,
+     62
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.harness-windows.harness-windows@push": {
+   "durations": [
+    [
+     793,
+     380
+    ],
+    [
+     5226,
+     621
+    ]
+   ],
+   "conclusions": {
+    "success": 2
+   },
+   "retried": 0,
+   "runs": 2
+  },
+  "wf.build-cache.browser-builds@push": {
+   "durations": [
+    [
+     585,
+     172
+    ],
+    [
+     4811,
+     205
+    ],
+    [
+     53314,
+     56
+    ],
+    [
+     58722,
+     56
+    ],
+    [
+     65926,
+     60
+    ],
+    [
+     77327,
+     55
+    ],
+    [
+     78929,
+     56
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.desktop-smoke.packaged-runtime@push": {
+   "durations": [
+    [
+     2011,
+     1597
+    ],
+    [
+     5682,
+     1076
+    ]
+   ],
+   "conclusions": {
+    "success": 2
+   },
+   "retried": 0,
+   "runs": 2
+  },
+  "wf.build-cache.test-builds@push": {
+   "durations": [
+    [
+     683,
+     270
+    ],
+    [
+     4854,
+     248
+    ],
+    [
+     53327,
+     68
+    ],
+    [
+     58723,
+     56
+    ],
+    [
+     65934,
+     67
+    ],
+    [
+     77329,
+     57
+    ],
+    [
+     78932,
+     59
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.codex-binary-macos.scope@push": {
+   "durations": [
+    [
+     431,
+     18
+    ],
+    [
+     4623,
+     18
+    ],
+    [
+     53282,
+     23
+    ],
+    [
+     58690,
+     23
+    ],
+    [
+     65885,
+     19
+    ],
+    [
+     77289,
+     18
+    ],
+    [
+     78889,
+     16
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.cache-cleanup.cache-cleanup@pull_request": {
+   "durations": [
+    [
+     416,
+     3
+    ],
+    [
+     4611,
+     4
+    ],
+    [
+     53264,
+     3
+    ],
+    [
+     58674,
+     4
+    ],
+    [
+     65871,
+     3
+    ],
+    [
+     77276,
+     3
+    ],
+    [
+     78879,
+     4
+    ]
+   ],
+   "conclusions": {
+    "success": 7
+   },
+   "retried": 0,
+   "runs": 7
+  },
+  "wf.pr-gates.pr-gates@pull_request": {
+   "durations": [
+    [
+     3148,
+     10
+    ],
+    [
+     1904,
+     14
+    ],
+    [
+     1815,
+     12
+    ],
+    [
+     3277,
+     11
+    ],
+    [
+     3167,
+     10
+    ],
+    [
+     147109,
+     14
+    ],
+    [
+     48882,
+     11
+    ],
+    [
+     48803,
+     10
+    ],
+    [
+     49330,
+     11
+    ],
+    [
+     49253,
+     13
+    ],
+    [
+     49261,
+     12
+    ],
+    [
+     49411,
+     12
+    ],
+    [
+     49336,
+     10
+    ],
+    [
+     51954,
+     15
+    ],
+    [
+     50119,
+     12
+    ],
+    [
+     49899,
+     12
+    ],
+    [
+     49805,
+     11
+    ],
+    [
+     50009,
+     9
+    ],
+    [
+     49925,
+     11
+    ],
+    [
+     162198,
+     10
+    ],
+    [
+     162090,
+     10
+    ],
+    [
+     51811,
+     11
+    ],
+    [
+     50061,
+     13
+    ],
+    [
+     50022,
+     13
+    ],
+    [
+     49946,
+     11
+    ],
+    [
+     54282,
+     14
+    ],
+    [
+     54183,
+     14
+    ],
+    [
+     54210,
+     13
+    ],
+    [
+     54333,
+     13
+    ],
+    [
+     54226,
+     11
+    ],
+    [
+     162073,
+     9
+    ],
+    [
+     56932,
+     10
+    ],
+    [
+     56841,
+     17
+    ],
+    [
+     63426,
+     11
+    ],
+    [
+     63342,
+     12
+    ],
+    [
+     75361,
+     10
+    ],
+    [
+     75287,
+     12
+    ],
+    [
+     77149,
+     16
+    ],
+    [
+     77052,
+     12
+    ]
+   ],
+   "conclusions": {
+    "success": 23,
+    "failure": 16
+   },
+   "retried": 23,
+   "runs": 39
+  },
+  "wf.not-held.not-held@pull_request": {
+   "durations": [
+    [
+     3142,
+     6
+    ],
+    [
+     1810,
+     7
+    ],
+    [
+     3162,
+     6
+    ],
+    [
+     147100,
+     6
+    ],
+    [
+     48802,
+     8
+    ],
+    [
+     49245,
+     5
+    ],
+    [
+     49255,
+     7
+    ],
+    [
+     49336,
+     10
+    ],
+    [
+     51942,
+     5
+    ],
+    [
+     50113,
+     7
+    ],
+    [
+     49802,
+     7
+    ],
+    [
+     49931,
+     15
+    ],
+    [
+     162194,
+     7
+    ],
+    [
+     162086,
+     6
+    ],
+    [
+     51809,
+     9
+    ],
+    [
+     50052,
+     6
+    ],
+    [
+     49941,
+     6
+    ],
+    [
+     54175,
+     6
+    ],
+    [
+     54204,
+     7
+    ],
+    [
+     54223,
+     8
+    ],
+    [
+     162067,
+     6
+    ],
+    [
+     56830,
+     6
+    ],
+    [
+     63337,
+     7
+    ],
+    [
+     75282,
+     7
+    ],
+    [
+     77045,
+     5
+    ]
+   ],
+   "conclusions": {
+    "success": 11,
+    "failure": 14
+   },
+   "retried": 9,
+   "runs": 25
+  },
+  "wf.changelog-fragment-check.fragment-present@pull_request": {
+   "durations": [
+    [
+     3183,
+     52
+    ],
+    [
+     1849,
+     45
+    ],
+    [
+     1844,
+     41
+    ],
+    [
+     1887,
+     84
+    ],
+    [
+     1848,
+     45
+    ],
+    [
+     1853,
+     51
+    ],
+    [
+     49180,
+     39
+    ],
+    [
+     3198,
+     41
+    ],
+    [
+     3198,
+     41
+    ],
+    [
+     3201,
+     44
+    ],
+    [
+     3199,
+     43
+    ],
+    [
+     48838,
+     45
+    ],
+    [
+     49288,
+     48
+    ],
+    [
+     49316,
+     66
+    ],
+    [
+     49284,
+     35
+    ],
+    [
+     49297,
+     48
+    ],
+    [
+     49370,
+     44
+    ],
+    [
+     51986,
+     57
+    ],
+    [
+     49843,
+     47
+    ],
+    [
+     49835,
+     39
+    ],
+    [
+     49846,
+     51
+    ],
+    [
+     49836,
+     41
+    ],
+    [
+     49839,
+     45
+    ],
+    [
+     49952,
+     37
+    ],
+    [
+     51834,
+     43
+    ],
+    [
+     50087,
+     48
+    ],
+    [
+     49993,
+     58
+    ],
+    [
+     54227,
+     56
+    ],
+    [
+     54217,
+     48
+    ],
+    [
+     54241,
+     44
+    ],
+    [
+     54247,
+     50
+    ],
+    [
+     54253,
+     56
+    ],
+    [
+     54266,
+     48
+    ],
+    [
+     56874,
+     50
+    ],
+    [
+     63375,
+     45
+    ],
+    [
+     63374,
+     44
+    ],
+    [
+     75322,
+     44
+    ],
+    [
+     75328,
+     52
+    ],
+    [
+     77082,
+     40
+    ],
+    [
+     77091,
+     49
+    ]
+   ],
+   "conclusions": {
+    "success": 33,
+    "cancelled": 6,
+    "failure": 7
+   },
+   "retried": 0,
+   "runs": 46
+  },
+  "wf.hold-reason.hold-reason@pull_request": {
+   "durations": [
+    [
+     3136,
+     6
+    ],
+    [
+     1807,
+     4
+    ],
+    [
+     1809,
+     6
+    ],
+    [
+     1809,
+     6
+    ],
+    [
+     1808,
+     6
+    ],
+    [
+     1808,
+     6
+    ],
+    [
+     1814,
+     11
+    ],
+    [
+     49147,
+     6
+    ],
+    [
+     3163,
+     6
+    ],
+    [
+     3163,
+     6
+    ],
+    [
+     3164,
+     7
+    ],
+    [
+     49255,
+     6
+    ],
+    [
+     49257,
+     8
+    ],
+    [
+     51934,
+     6
+    ],
+    [
+     49805,
+     9
+    ],
+    [
+     49802,
+     6
+    ],
+    [
+     49801,
+     6
+    ],
+    [
+     49802,
+     7
+    ],
+    [
+     49804,
+     9
+    ],
+    [
+     49800,
+     6
+    ],
+    [
+     51799,
+     9
+    ],
+    [
+     50044,
+     5
+    ],
+    [
+     54203,
+     6
+    ],
+    [
+     54204,
+     8
+    ],
+    [
+     54206,
+     10
+    ]
+   ],
+   "conclusions": {
+    "success": 25,
+    "skipped": 7
+   },
+   "retried": 0,
+   "runs": 32
+  },
+  "wf.changelog-fragment-check.no-fragment-under-skip-label@pull_request": {
+   "durations": [
+    [
+     3163,
+     33
+    ],
+    [
+     1836,
+     33
+    ],
+    [
+     1841,
+     37
+    ],
+    [
+     1835,
+     32
+    ],
+    [
+     1839,
+     36
+    ],
+    [
+     1835,
+     33
+    ],
+    [
+     51956,
+     28
+    ],
+    [
+     49830,
+     34
+    ],
+    [
+     49846,
+     50
+    ],
+    [
+     49832,
+     37
+    ],
+    [
+     49829,
+     34
+    ],
+    [
+     49825,
+     31
+    ],
+    [
+     54205,
+     35
+    ],
+    [
+     54218,
+     49
+    ],
+    [
+     75313,
+     35
+    ],
+    [
+     75344,
+     68
+    ],
+    [
+     77077,
+     35
+    ],
+    [
+     77078,
+     36
+    ]
+   ],
+   "conclusions": {
+    "success": 18,
+    "cancelled": 5,
+    "skipped": 23
+   },
+   "retried": 0,
+   "runs": 46
+  },
+  "wf.security-gate.security-gate@pull_request": {
+   "durations": [
+    [
+     3156,
+     26
+    ],
+    [
+     1830,
+     26
+    ],
+    [
+     49168,
+     26
+    ],
+    [
+     3195,
+     24
+    ],
+    [
+     48819,
+     26
+    ],
+    [
+     49265,
+     25
+    ],
+    [
+     49277,
+     27
+    ],
+    [
+     49357,
+     26
+    ],
+    [
+     51956,
+     25
+    ],
+    [
+     49825,
+     28
+    ],
+    [
+     49987,
+     27
+    ],
+    [
+     49943,
+     29
+    ],
+    [
+     51820,
+     29
+    ],
+    [
+     50064,
+     25
+    ],
+    [
+     49960,
+     25
+    ],
+    [
+     54200,
+     29
+    ],
+    [
+     54238,
+     21
+    ],
+    [
+     56856,
+     32
+    ],
+    [
+     63361,
+     29
+    ],
+    [
+     75302,
+     24
+    ],
+    [
+     77065,
+     24
+    ]
+   ],
+   "conclusions": {
+    "success": 19,
+    "cancelled": 15,
+    "failure": 2
+   },
+   "retried": 1,
+   "runs": 36
+  },
+  "wf.required-workflows-on-label-pr.rerun@pull_request": {
+   "durations": [
+    [
+     3134,
+     4
+    ],
+    [
+     1807,
+     4
+    ],
+    [
+     3161,
+     4
+    ],
+    [
+     49253,
+     3
+    ],
+    [
+     51933,
+     5
+    ],
+    [
+     50103,
+     5
+    ],
+    [
+     51797,
+     7
+    ],
+    [
+     50044,
+     5
+    ],
+    [
+     54202,
+     5
+    ]
+   ],
+   "conclusions": {
+    "success": 9,
+    "skipped": 21,
+    "cancelled": 2
+   },
+   "retried": 0,
+   "runs": 32
+  },
+  "wf.security-review-request.request@pull_request": {
+   "durations": [
+    [
+     3132,
+     2
+    ],
+    [
+     1808,
+     4
+    ],
+    [
+     1805,
+     3
+    ],
+    [
+     1805,
+     2
+    ],
+    [
+     1805,
+     3
+    ],
+    [
+     1805,
+     3
+    ],
+    [
+     1812,
+     10
+    ],
+    [
+     1805,
+     3
+    ],
+    [
+     49144,
+     2
+    ],
+    [
+     3172,
+     3
+    ],
+    [
+     3160,
+     3
+    ],
+    [
+     3160,
+     3
+    ],
+    [
+     3159,
+     2
+    ],
+    [
+     3160,
+     4
+    ],
+    [
+     48796,
+     3
+    ],
+    [
+     49242,
+     2
+    ],
+    [
+     49254,
+     4
+    ],
+    [
+     49253,
+     4
+    ],
+    [
+     49252,
+     3
+    ],
+    [
+     49330,
+     4
+    ],
+    [
+     51932,
+     4
+    ],
+    [
+     49800,
+     4
+    ],
+    [
+     49797,
+     2
+    ],
+    [
+     49797,
+     2
+    ],
+    [
+     49797,
+     2
+    ],
+    [
+     49797,
+     2
+    ],
+    [
+     49799,
+     4
+    ],
+    [
+     49797,
+     3
+    ],
+    [
+     49917,
+     3
+    ],
+    [
+     51793,
+     3
+    ],
+    [
+     50041,
+     2
+    ],
+    [
+     49938,
+     3
+    ],
+    [
+     54174,
+     3
+    ],
+    [
+     54172,
+     3
+    ],
+    [
+     54172,
+     3
+    ],
+    [
+     54201,
+     4
+    ],
+    [
+     54200,
+     3
+    ],
+    [
+     54201,
+     4
+    ],
+    [
+     54200,
+     4
+    ],
+    [
+     54218,
+     3
+    ],
+    [
+     56827,
+     3
+    ],
+    [
+     63335,
+     4
+    ],
+    [
+     63332,
+     2
+    ],
+    [
+     75282,
+     3
+    ],
+    [
+     75278,
+     2
+    ],
+    [
+     75277,
+     2
+    ],
+    [
+     77044,
+     3
+    ],
+    [
+     77044,
+     3
+    ],
+    [
+     77044,
+     3
+    ]
+   ],
+   "conclusions": {
+    "success": 49
+   },
+   "retried": 0,
+   "runs": 49
+  },
+  "wf.browser-test.browser-test@pull_request": {
+   "durations": [
+    [
+     3084,
+     4
+    ],
+    [
+     4391,
+     4
+    ],
+    [
+     49953,
+     3
+    ],
+    [
+     50546,
+     6
+    ],
+    [
+     49346,
+     5
+    ],
+    [
+     49958,
+     4
+    ],
+    [
+     49824,
+     4
+    ],
+    [
+     51063,
+     4
+    ],
+    [
+     51294,
+     5
+    ],
+    [
+     55211,
+     4
+    ],
+    [
+     54228,
+     4
+    ],
+    [
+     55493,
+     4
+    ],
+    [
+     58157,
+     4
+    ],
+    [
+     64516,
+     4
+    ],
+    [
+     75309,
+     4
+    ],
+    [
+     77067,
+     2
+    ]
+   ],
+   "conclusions": {
+    "success": 13,
+    "failure": 3
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.test.test@pull_request": {
+   "durations": [
+    [
+     2596,
+     6
+    ],
+    [
+     5047,
+     3
+    ],
+    [
+     50529,
+     3
+    ],
+    [
+     51231,
+     4
+    ],
+    [
+     49346,
+     3
+    ],
+    [
+     49958,
+     5
+    ],
+    [
+     50098,
+     3
+    ],
+    [
+     51167,
+     6
+    ],
+    [
+     50683,
+     7
+    ],
+    [
+     57378,
+     5
+    ],
+    [
+     55975,
+     4
+    ],
+    [
+     54225,
+     5
+    ],
+    [
+     56144,
+     4
+    ],
+    [
+     58672,
+     5
+    ],
+    [
+     63687,
+     6
+    ],
+    [
+     75518,
+     4
+    ],
+    [
+     77388,
+     6
+    ]
+   ],
+   "conclusions": {
+    "success": 12,
+    "failure": 5
+   },
+   "retried": 1,
+   "runs": 17
+  },
+  "wf.scripts-test.harness@pull_request": {
+   "durations": [
+    [
+     2709,
+     403
+    ],
+    [
+     4043,
+     395
+    ],
+    [
+     49804,
+     464
+    ],
+    [
+     50027,
+     342
+    ],
+    [
+     55034,
+     360
+    ],
+    [
+     55124,
+     425
+    ],
+    [
+     57771,
+     470
+    ]
+   ],
+   "conclusions": {
+    "success": 7,
+    "cancelled": 2,
+    "skipped": 7
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.codex-binary-macos.codex-sandbox-macos@pull_request": {
+   "durations": [
+    [
+     1995,
+     2
+    ],
+    [
+     3182,
+     3
+    ],
+    [
+     48816,
+     2
+    ],
+    [
+     49266,
+     3
+    ],
+    [
+     49275,
+     3
+    ],
+    [
+     49349,
+     3
+    ],
+    [
+     49818,
+     4
+    ],
+    [
+     50309,
+     3
+    ],
+    [
+     49959,
+     4
+    ],
+    [
+     54191,
+     3
+    ],
+    [
+     54220,
+     3
+    ],
+    [
+     54247,
+     4
+    ],
+    [
+     56850,
+     3
+    ],
+    [
+     63358,
+     3
+    ],
+    [
+     75297,
+     2
+    ],
+    [
+     77063,
+     3
+    ]
+   ],
+   "conclusions": {
+    "success": 15,
+    "failure": 1
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.release-window.release-window@pull_request": {
+   "durations": [
+    [
+     1841,
+     8
+    ],
+    [
+     1810,
+     8
+    ],
+    [
+     3163,
+     7
+    ],
+    [
+     48802,
+     8
+    ],
+    [
+     49246,
+     6
+    ],
+    [
+     49255,
+     7
+    ],
+    [
+     49335,
+     9
+    ],
+    [
+     49804,
+     9
+    ],
+    [
+     49922,
+     8
+    ],
+    [
+     49941,
+     6
+    ],
+    [
+     54178,
+     9
+    ],
+    [
+     54204,
+     7
+    ],
+    [
+     54221,
+     6
+    ],
+    [
+     56834,
+     10
+    ],
+    [
+     63339,
+     9
+    ],
+    [
+     75284,
+     8
+    ],
+    [
+     77048,
+     7
+    ]
+   ],
+   "conclusions": {
+    "success": 16,
+    "failure": 1
+   },
+   "retried": 1,
+   "runs": 17
+  },
+  "wf.test.test-shard@pull_request": {
+   "durations": [
+    [
+     1866,
+     41
+    ],
+    [
+     1869,
+     44
+    ],
+    [
+     1875,
+     51
+    ],
+    [
+     1868,
+     43
+    ],
+    [
+     1874,
+     50
+    ],
+    [
+     1883,
+     58
+    ],
+    [
+     4965,
+     1780
+    ],
+    [
+     5042,
+     1857
+    ],
+    [
+     4998,
+     1813
+    ],
+    [
+     4999,
+     1814
+    ],
+    [
+     4256,
+     1071
+    ],
+    [
+     4420,
+     1235
+    ],
+    [
+     50037,
+     1221
+    ],
+    [
+     50524,
+     1707
+    ],
+    [
+     50141,
+     1325
+    ],
+    [
+     49977,
+     1161
+    ],
+    [
+     50114,
+     1298
+    ],
+    [
+     50493,
+     1676
+    ],
+    [
+     51168,
+     1899
+    ],
+    [
+     51225,
+     1956
+    ],
+    [
+     50715,
+     1446
+    ],
+    [
+     50459,
+     1190
+    ],
+    [
+     51110,
+     1841
+    ],
+    [
+     51109,
+     1840
+    ],
+    [
+     49835,
+     458
+    ],
+    [
+     49921,
+     544
+    ],
+    [
+     49889,
+     63
+    ],
+    [
+     49879,
+     54
+    ],
+    [
+     49867,
+     42
+    ],
+    [
+     49887,
+     62
+    ],
+    [
+     49882,
+     57
+    ],
+    [
+     49871,
+     46
+    ],
+    [
+     50898,
+     957
+    ],
+    [
+     51125,
+     1183
+    ],
+    [
+     51159,
+     1217
+    ],
+    [
+     51044,
+     1102
+    ],
+    [
+     50806,
+     865
+    ],
+    [
+     50948,
+     1006
+    ],
+    [
+     50493,
+     504
+    ],
+    [
+     50373,
+     383
+    ],
+    [
+     50468,
+     478
+    ],
+    [
+     50649,
+     659
+    ],
+    [
+     50674,
+     684
+    ],
+    [
+     50555,
+     566
+    ],
+    [
+     55318,
+     1123
+    ],
+    [
+     55333,
+     1138
+    ],
+    [
+     55334,
+     1139
+    ],
+    [
+     55499,
+     1304
+    ],
+    [
+     57371,
+     1361
+    ],
+    [
+     57371,
+     1361
+    ],
+    [
+     55499,
+     1304
+    ],
+    [
+     55318,
+     1123
+    ],
+    [
+     55334,
+     1139
+    ],
+    [
+     55333,
+     1138
+    ],
+    [
+     55969,
+     1774
+    ],
+    [
+     55955,
+     1760
+    ],
+    [
+     56138,
+     1887
+    ],
+    [
+     55975,
+     1724
+    ],
+    [
+     56087,
+     1836
+    ],
+    [
+     56074,
+     1823
+    ],
+    [
+     56125,
+     1874
+    ],
+    [
+     55458,
+     1207
+    ],
+    [
+     57919,
+     1062
+    ],
+    [
+     58557,
+     1700
+    ],
+    [
+     58311,
+     1454
+    ],
+    [
+     58303,
+     1446
+    ],
+    [
+     58206,
+     1349
+    ],
+    [
+     58665,
+     1807
+    ],
+    [
+     63510,
+     149
+    ],
+    [
+     63545,
+     184
+    ],
+    [
+     63584,
+     223
+    ],
+    [
+     63574,
+     213
+    ],
+    [
+     63560,
+     198
+    ],
+    [
+     63536,
+     175
+    ],
+    [
+     75372,
+     54
+    ],
+    [
+     77117,
+     43
+    ]
+   ],
+   "conclusions": {
+    "success": 73,
+    "failure": 3,
+    "cancelled": 11
+   },
+   "retried": 6,
+   "runs": 87
+  },
+  "wf.test.test-binary@pull_request": {
+   "durations": [
+    [
+     1882,
+     57
+    ],
+    [
+     3587,
+     401
+    ],
+    [
+     49147,
+     330
+    ],
+    [
+     49617,
+     349
+    ],
+    [
+     49772,
+     395
+    ],
+    [
+     49867,
+     42
+    ],
+    [
+     50189,
+     248
+    ],
+    [
+     50347,
+     358
+    ],
+    [
+     54522,
+     327
+    ],
+    [
+     54522,
+     327
+    ],
+    [
+     54612,
+     362
+    ],
+    [
+     57177,
+     320
+    ],
+    [
+     63679,
+     318
+    ],
+    [
+     75379,
+     60
+    ],
+    [
+     77119,
+     45
+    ]
+   ],
+   "conclusions": {
+    "success": 14,
+    "failure": 1,
+    "cancelled": 2
+   },
+   "retried": 1,
+   "runs": 17
+  },
+  "wf.browser-test.browser-smoke@pull_request": {
+   "durations": [
+    [
+     2710,
+     886
+    ],
+    [
+     3078,
+     1254
+    ],
+    [
+     2982,
+     1158
+    ],
+    [
+     2687,
+     864
+    ],
+    [
+     4022,
+     844
+    ],
+    [
+     4190,
+     1012
+    ],
+    [
+     4179,
+     1002
+    ],
+    [
+     4385,
+     1208
+    ],
+    [
+     49599,
+     784
+    ],
+    [
+     49829,
+     1014
+    ],
+    [
+     49518,
+     697
+    ],
+    [
+     49948,
+     1132
+    ],
+    [
+     50230,
+     961
+    ],
+    [
+     50180,
+     912
+    ],
+    [
+     50462,
+     1193
+    ],
+    [
+     50537,
+     1268
+    ],
+    [
+     50668,
+     731
+    ],
+    [
+     50966,
+     1029
+    ],
+    [
+     50674,
+     733
+    ],
+    [
+     51056,
+     1118
+    ],
+    [
+     50869,
+     884
+    ],
+    [
+     51271,
+     1287
+    ],
+    [
+     51202,
+     1219
+    ],
+    [
+     51287,
+     1304
+    ],
+    [
+     55204,
+     1014
+    ],
+    [
+     55191,
+     1000
+    ],
+    [
+     55124,
+     933
+    ],
+    [
+     54902,
+     712
+    ],
+    [
+     55487,
+     1242
+    ],
+    [
+     55405,
+     1160
+    ],
+    [
+     55359,
+     1113
+    ],
+    [
+     55201,
+     956
+    ],
+    [
+     58151,
+     1295
+    ],
+    [
+     57794,
+     941
+    ],
+    [
+     57719,
+     866
+    ],
+    [
+     57847,
+     994
+    ],
+    [
+     64346,
+     991
+    ],
+    [
+     64144,
+     792
+    ],
+    [
+     64510,
+     1158
+    ],
+    [
+     64184,
+     832
+    ]
+   ],
+   "conclusions": {
+    "success": 40,
+    "cancelled": 9,
+    "skipped": 3
+   },
+   "retried": 0,
+   "runs": 52
+  },
+  "wf.codex-binary-macos.attest@pull_request": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 15,
+    "cancelled": 1
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.codex-binary-macos.codex-binary-macos@pull_request": {
+   "durations": [
+    [
+     1991,
+     169
+    ],
+    [
+     50304,
+     363
+    ]
+   ],
+   "conclusions": {
+    "success": 2,
+    "skipped": 13,
+    "cancelled": 1
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.evals.structural@pull_request": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 38
+   },
+   "retried": 0,
+   "runs": 38
+  },
+  "wf.claude-code-review.review@pull_request": {
+   "durations": [
+    [
+     1875,
+     72
+    ],
+    [
+     3251,
+     94
+    ],
+    [
+     48855,
+     61
+    ],
+    [
+     49301,
+     61
+    ],
+    [
+     49343,
+     94
+    ],
+    [
+     49383,
+     57
+    ],
+    [
+     49871,
+     76
+    ],
+    [
+     49984,
+     69
+    ],
+    [
+     49992,
+     57
+    ],
+    [
+     54247,
+     76
+    ],
+    [
+     54295,
+     98
+    ],
+    [
+     54299,
+     84
+    ],
+    [
+     56903,
+     79
+    ],
+    [
+     63394,
+     64
+    ],
+    [
+     75336,
+     61
+    ],
+    [
+     77114,
+     74
+    ]
+   ],
+   "conclusions": {
+    "skipped": 29,
+    "success": 15,
+    "failure": 1
+   },
+   "retried": 0,
+   "runs": 45
+  },
+  "wf.evals.credentialed@pull_request": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 38
+   },
+   "retried": 0,
+   "runs": 38
+  },
+  "wf.credential-free-build.attest@pull_request": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 16
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.dependabot-lockfile-repair-request.request@pull_request": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.browser-test.first-run@pull_request": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 16
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.browser-test.browser-shard@pull_request": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 16
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.test.community-pg@pull_request": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 17
+   },
+   "retried": 1,
+   "runs": 17
+  },
+  "wf.docs-openapi-check.openapi-fresh@pull_request": {
+   "durations": [
+    [
+     2113,
+     310
+    ],
+    [
+     3436,
+     280
+    ],
+    [
+     48815,
+     21
+    ],
+    [
+     49574,
+     334
+    ],
+    [
+     49266,
+     18
+    ],
+    [
+     49347,
+     21
+    ],
+    [
+     49813,
+     18
+    ],
+    [
+     50185,
+     270
+    ],
+    [
+     49956,
+     21
+    ],
+    [
+     54188,
+     19
+    ],
+    [
+     54484,
+     267
+    ],
+    [
+     57073,
+     249
+    ],
+    [
+     63354,
+     22
+    ],
+    [
+     75292,
+     17
+    ],
+    [
+     77058,
+     18
+    ]
+   ],
+   "conclusions": {
+    "success": 15,
+    "cancelled": 1
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.docs-openapi-check.attest@pull_request": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 16
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.lint.attest@pull_request": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 16
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.credential-free-build.credential-free-build@pull_request": {
+   "durations": [
+    [
+     2632,
+     829
+    ],
+    [
+     4360,
+     1204
+    ],
+    [
+     50010,
+     1216
+    ],
+    [
+     50523,
+     1283
+    ],
+    [
+     49975,
+     181
+    ],
+    [
+     51055,
+     1140
+    ],
+    [
+     51171,
+     1218
+    ],
+    [
+     54360,
+     191
+    ],
+    [
+     55424,
+     1205
+    ],
+    [
+     57677,
+     853
+    ],
+    [
+     63531,
+     201
+    ],
+    [
+     75515,
+     240
+    ],
+    [
+     77263,
+     223
+    ]
+   ],
+   "conclusions": {
+    "success": 12,
+    "failure": 1,
+    "cancelled": 3
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.typecheck.typecheck@pull_request": {
+   "durations": [
+    [
+     2361,
+     558
+    ],
+    [
+     3675,
+     518
+    ],
+    [
+     49332,
+     538
+    ],
+    [
+     49948,
+     708
+    ],
+    [
+     50463,
+     668
+    ],
+    [
+     50567,
+     652
+    ],
+    [
+     50754,
+     799
+    ],
+    [
+     54936,
+     765
+    ],
+    [
+     54863,
+     644
+    ],
+    [
+     57586,
+     762
+    ],
+    [
+     64118,
+     788
+    ],
+    [
+     76050,
+     774
+    ],
+    [
+     77669,
+     628
+    ]
+   ],
+   "conclusions": {
+    "success": 11,
+    "failure": 2,
+    "cancelled": 3
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.scripts-test.attest@pull_request": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 16
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.browser-test.text-only-scope@pull_request": {
+   "durations": [
+    [
+     1822,
+     19
+    ],
+    [
+     3176,
+     19
+    ],
+    [
+     48813,
+     19
+    ],
+    [
+     49267,
+     27
+    ],
+    [
+     49268,
+     20
+    ],
+    [
+     49367,
+     19
+    ],
+    [
+     49818,
+     23
+    ],
+    [
+     49935,
+     16
+    ],
+    [
+     49981,
+     20
+    ],
+    [
+     54188,
+     19
+    ],
+    [
+     54243,
+     13
+    ],
+    [
+     56850,
+     25
+    ],
+    [
+     63350,
+     19
+    ],
+    [
+     75303,
+     27
+    ],
+    [
+     77062,
+     22
+    ]
+   ],
+   "conclusions": {
+    "success": 15,
+    "cancelled": 1
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.typecheck.policy@pull_request": {
+   "durations": [
+    [
+     1932,
+     129
+    ],
+    [
+     3264,
+     107
+    ],
+    [
+     48928,
+     135
+    ],
+    [
+     49380,
+     140
+    ],
+    [
+     49492,
+     149
+    ],
+    [
+     49941,
+     146
+    ],
+    [
+     50042,
+     128
+    ],
+    [
+     50108,
+     153
+    ],
+    [
+     54289,
+     119
+    ],
+    [
+     54382,
+     163
+    ],
+    [
+     56964,
+     140
+    ],
+    [
+     63481,
+     151
+    ],
+    [
+     75423,
+     148
+    ],
+    [
+     77160,
+     119
+    ]
+   ],
+   "conclusions": {
+    "success": 14,
+    "cancelled": 2
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.test.community-packaged@pull_request": {
+   "durations": [
+    [
+     2588,
+     785
+    ],
+    [
+     3176,
+     19
+    ],
+    [
+     49446,
+     653
+    ],
+    [
+     49262,
+     22
+    ],
+    [
+     49813,
+     19
+    ],
+    [
+     49934,
+     19
+    ],
+    [
+     50641,
+     681
+    ],
+    [
+     54186,
+     16
+    ],
+    [
+     54186,
+     16
+    ],
+    [
+     54250,
+     22
+    ],
+    [
+     56844,
+     20
+    ],
+    [
+     63358,
+     28
+    ],
+    [
+     75293,
+     17
+    ],
+    [
+     77059,
+     18
+    ]
+   ],
+   "conclusions": {
+    "success": 14,
+    "cancelled": 3
+   },
+   "retried": 1,
+   "runs": 17
+  },
+  "wf.test.codex-sandbox@pull_request": {
+   "durations": [
+    [
+     2069,
+     266
+    ],
+    [
+     3430,
+     273
+    ],
+    [
+     49101,
+     305
+    ],
+    [
+     49575,
+     335
+    ],
+    [
+     49603,
+     255
+    ],
+    [
+     50093,
+     298
+    ],
+    [
+     50175,
+     261
+    ],
+    [
+     50225,
+     265
+    ],
+    [
+     54485,
+     316
+    ],
+    [
+     54485,
+     316
+    ],
+    [
+     54589,
+     360
+    ],
+    [
+     57085,
+     260
+    ],
+    [
+     63658,
+     327
+    ],
+    [
+     75512,
+     236
+    ],
+    [
+     77380,
+     339
+    ]
+   ],
+   "conclusions": {
+    "success": 15,
+    "cancelled": 2
+   },
+   "retried": 1,
+   "runs": 17
+  },
+  "wf.codex-binary-macos.scope@pull_request": {
+   "durations": [
+    [
+     1820,
+     17
+    ],
+    [
+     3176,
+     19
+    ],
+    [
+     48812,
+     18
+    ],
+    [
+     49260,
+     20
+    ],
+    [
+     49270,
+     21
+    ],
+    [
+     49344,
+     18
+    ],
+    [
+     49812,
+     18
+    ],
+    [
+     49938,
+     22
+    ],
+    [
+     49953,
+     18
+    ],
+    [
+     54186,
+     17
+    ],
+    [
+     54241,
+     19
+    ],
+    [
+     56845,
+     21
+    ],
+    [
+     63353,
+     23
+    ],
+    [
+     75293,
+     18
+    ],
+    [
+     77058,
+     17
+    ]
+   ],
+   "conclusions": {
+    "success": 15,
+    "cancelled": 1
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.test.test-shard-count@pull_request": {
+   "durations": [
+    [
+     1823,
+     20
+    ],
+    [
+     3183,
+     26
+    ],
+    [
+     48814,
+     21
+    ],
+    [
+     49267,
+     27
+    ],
+    [
+     49274,
+     25
+    ],
+    [
+     49375,
+     27
+    ],
+    [
+     49823,
+     28
+    ],
+    [
+     49940,
+     25
+    ],
+    [
+     49987,
+     26
+    ],
+    [
+     54193,
+     24
+    ],
+    [
+     54193,
+     24
+    ],
+    [
+     54249,
+     21
+    ],
+    [
+     56855,
+     31
+    ],
+    [
+     63359,
+     29
+    ],
+    [
+     75316,
+     40
+    ],
+    [
+     77072,
+     31
+    ]
+   ],
+   "conclusions": {
+    "success": 16,
+    "cancelled": 1
+   },
+   "retried": 1,
+   "runs": 17
+  },
+  "wf.lint.lint@pull_request": {
+   "durations": [
+    [
+     2443,
+     640
+    ],
+    [
+     3715,
+     559
+    ],
+    [
+     49451,
+     658
+    ],
+    [
+     49808,
+     568
+    ],
+    [
+     50481,
+     686
+    ],
+    [
+     50555,
+     640
+    ],
+    [
+     50635,
+     683
+    ],
+    [
+     54784,
+     615
+    ],
+    [
+     54906,
+     687
+    ],
+    [
+     57319,
+     495
+    ],
+    [
+     63846,
+     516
+    ],
+    [
+     75867,
+     591
+    ],
+    [
+     77634,
+     593
+    ]
+   ],
+   "conclusions": {
+    "success": 12,
+    "cancelled": 3,
+    "failure": 1
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.operating-skills-version-check.version-outranks-base@pull_request": {
+   "durations": [
+    [
+     1862,
+     59
+    ],
+    [
+     3184,
+     28
+    ],
+    [
+     48828,
+     35
+    ],
+    [
+     49276,
+     36
+    ],
+    [
+     49283,
+     34
+    ],
+    [
+     49375,
+     49
+    ],
+    [
+     49827,
+     33
+    ],
+    [
+     49949,
+     34
+    ],
+    [
+     49970,
+     35
+    ],
+    [
+     54203,
+     34
+    ],
+    [
+     54251,
+     33
+    ],
+    [
+     56858,
+     34
+    ],
+    [
+     63376,
+     46
+    ],
+    [
+     75308,
+     33
+    ],
+    [
+     77077,
+     36
+    ]
+   ],
+   "conclusions": {
+    "success": 15,
+    "cancelled": 1
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.site-build.site-build@pull_request": {
+   "durations": [
+    [
+     2243,
+     440
+    ],
+    [
+     3691,
+     534
+    ],
+    [
+     49723,
+     483
+    ],
+    [
+     49755,
+     413
+    ],
+    [
+     50348,
+     553
+    ],
+    [
+     50444,
+     509
+    ],
+    [
+     54691,
+     473
+    ],
+    [
+     57191,
+     367
+    ]
+   ],
+   "conclusions": {
+    "success": 8,
+    "cancelled": 2
+   },
+   "retried": 0,
+   "runs": 10
+  },
+  "wf.db-check.db-check@pull_request": {
+   "durations": [
+    [
+     1869,
+     66
+    ],
+    [
+     3208,
+     51
+    ],
+    [
+     48845,
+     52
+    ],
+    [
+     49315,
+     75
+    ],
+    [
+     49308,
+     60
+    ],
+    [
+     49386,
+     60
+    ],
+    [
+     49843,
+     49
+    ],
+    [
+     49964,
+     49
+    ],
+    [
+     49987,
+     52
+    ],
+    [
+     54221,
+     52
+    ],
+    [
+     54275,
+     57
+    ],
+    [
+     56881,
+     57
+    ],
+    [
+     63397,
+     67
+    ],
+    [
+     75341,
+     65
+    ],
+    [
+     77096,
+     55
+    ]
+   ],
+   "conclusions": {
+    "success": 15,
+    "cancelled": 1
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.desktop-renderer.renderer-defines@pull_request": {
+   "durations": [
+    [
+     2041,
+     239
+    ],
+    [
+     3440,
+     283
+    ],
+    [
+     49051,
+     258
+    ],
+    [
+     49486,
+     246
+    ]
+   ],
+   "conclusions": {
+    "success": 4
+   },
+   "retried": 0,
+   "runs": 4
+  },
+  "wf.scripts-test.fixtures@pull_request": {
+   "durations": [
+    [
+     2304,
+     501
+    ],
+    [
+     3646,
+     489
+    ],
+    [
+     49337,
+     544
+    ],
+    [
+     49683,
+     443
+    ],
+    [
+     49841,
+     499
+    ],
+    [
+     50348,
+     553
+    ],
+    [
+     50361,
+     447
+    ],
+    [
+     50490,
+     554
+    ],
+    [
+     54671,
+     502
+    ],
+    [
+     54698,
+     480
+    ],
+    [
+     57299,
+     474
+    ],
+    [
+     63811,
+     481
+    ],
+    [
+     75780,
+     505
+    ],
+    [
+     77470,
+     429
+    ]
+   ],
+   "conclusions": {
+    "success": 14,
+    "cancelled": 2
+   },
+   "retried": 0,
+   "runs": 16
+  },
+  "wf.harness-windows.harness-windows@pull_request": {
+   "durations": [
+    [
+     2425,
+     622
+    ],
+    [
+     3643,
+     487
+    ],
+    [
+     49303,
+     510
+    ],
+    [
+     49726,
+     485
+    ],
+    [
+     49919,
+     585
+    ],
+    [
+     50491,
+     576
+    ],
+    [
+     50315,
+     380
+    ],
+    [
+     54866,
+     647
+    ],
+    [
+     57391,
+     567
+    ]
+   ],
+   "conclusions": {
+    "success": 9,
+    "cancelled": 2
+   },
+   "retried": 0,
+   "runs": 11
+  },
+  "wf.scripts-test.harness@merge_group": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.test.test@merge_group": {
+   "durations": [
+    [
+     2495,
+     3
+    ],
+    [
+     4593,
+     22
+    ],
+    [
+     52098,
+     3
+    ],
+    [
+     53247,
+     24
+    ],
+    [
+     58653,
+     22
+    ],
+    [
+     65850,
+     20
+    ],
+    [
+     77259,
+     19
+    ],
+    [
+     78855,
+     18
+    ]
+   ],
+   "conclusions": {
+    "failure": 2,
+    "success": 6
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.browser-test.browser-test@merge_group": {
+   "durations": [
+    [
+     2335,
+     5
+    ],
+    [
+     4489,
+     4
+    ],
+    [
+     52102,
+     6
+    ],
+    [
+     52039,
+     4
+    ],
+    [
+     58528,
+     3
+    ],
+    [
+     65453,
+     4
+    ],
+    [
+     77238,
+     3
+    ],
+    [
+     77722,
+     5
+    ]
+   ],
+   "conclusions": {
+    "failure": 2,
+    "success": 6
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.codex-binary-macos.codex-binary-macos@merge_group": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.codex-binary-macos.codex-sandbox-macos@merge_group": {
+   "durations": [
+    [
+     2178,
+     2
+    ],
+    [
+     3241,
+     4
+    ],
+    [
+     51342,
+     3
+    ],
+    [
+     52036,
+     2
+    ],
+    [
+     57436,
+     3
+    ],
+    [
+     64565,
+     2
+    ],
+    [
+     76100,
+     3
+    ],
+    [
+     77723,
+     3
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.test.test-shard@merge_group": {
+   "durations": [
+    [
+     2254,
+     85
+    ],
+    [
+     2283,
+     113
+    ],
+    [
+     2286,
+     116
+    ],
+    [
+     2275,
+     106
+    ],
+    [
+     2294,
+     124
+    ],
+    [
+     2285,
+     115
+    ],
+    [
+     4569,
+     1341
+    ],
+    [
+     4117,
+     889
+    ],
+    [
+     4019,
+     791
+    ],
+    [
+     4122,
+     894
+    ],
+    [
+     4091,
+     863
+    ],
+    [
+     4207,
+     979
+    ],
+    [
+     4340,
+     1111
+    ],
+    [
+     4272,
+     1044
+    ],
+    [
+     4395,
+     1167
+    ],
+    [
+     4532,
+     1303
+    ],
+    [
+     53220,
+     1173
+    ],
+    [
+     53199,
+     1152
+    ],
+    [
+     52939,
+     893
+    ],
+    [
+     53111,
+     1064
+    ],
+    [
+     53149,
+     1103
+    ],
+    [
+     53213,
+     1167
+    ],
+    [
+     58184,
+     751
+    ],
+    [
+     58265,
+     832
+    ],
+    [
+     58424,
+     991
+    ],
+    [
+     58526,
+     1093
+    ],
+    [
+     58529,
+     1096
+    ],
+    [
+     58488,
+     1055
+    ],
+    [
+     58486,
+     1053
+    ],
+    [
+     58349,
+     916
+    ],
+    [
+     58629,
+     1196
+    ],
+    [
+     58469,
+     1036
+    ],
+    [
+     65424,
+     851
+    ],
+    [
+     65484,
+     910
+    ],
+    [
+     65581,
+     1007
+    ],
+    [
+     65688,
+     1115
+    ],
+    [
+     65828,
+     1255
+    ],
+    [
+     65376,
+     803
+    ],
+    [
+     77218,
+     1112
+    ],
+    [
+     77019,
+     913
+    ],
+    [
+     77015,
+     909
+    ],
+    [
+     77239,
+     1133
+    ],
+    [
+     76911,
+     805
+    ],
+    [
+     77069,
+     963
+    ],
+    [
+     78795,
+     1059
+    ],
+    [
+     78438,
+     702
+    ],
+    [
+     78835,
+     1099
+    ],
+    [
+     78609,
+     873
+    ],
+    [
+     78658,
+     922
+    ],
+    [
+     78818,
+     1082
+    ]
+   ],
+   "conclusions": {
+    "failure": 6,
+    "success": 44,
+    "cancelled": 10
+   },
+   "retried": 0,
+   "runs": 60
+  },
+  "wf.test.test-binary@merge_group": {
+   "durations": [
+    [
+     2490,
+     320
+    ],
+    [
+     3614,
+     386
+    ],
+    [
+     51773,
+     422
+    ],
+    [
+     52399,
+     352
+    ],
+    [
+     57785,
+     352
+    ],
+    [
+     64898,
+     324
+    ],
+    [
+     76399,
+     293
+    ],
+    [
+     78035,
+     299
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.codex-binary-macos.attest@merge_group": {
+   "durations": [
+    [
+     2173,
+     14
+    ],
+    [
+     3235,
+     6
+    ]
+   ],
+   "conclusions": {
+    "success": 2,
+    "skipped": 6
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.browser-test.browser-smoke@merge_group": {
+   "durations": [
+    [
+     2320,
+     163
+    ],
+    [
+     2327,
+     170
+    ],
+    [
+     2291,
+     134
+    ],
+    [
+     2319,
+     162
+    ],
+    [
+     4266,
+     1040
+    ],
+    [
+     4483,
+     1257
+    ],
+    [
+     4348,
+     1122
+    ],
+    [
+     4426,
+     1200
+    ],
+    [
+     58462,
+     1035
+    ],
+    [
+     58522,
+     1095
+    ],
+    [
+     58373,
+     946
+    ],
+    [
+     58202,
+     775
+    ],
+    [
+     65447,
+     881
+    ],
+    [
+     65318,
+     753
+    ],
+    [
+     65309,
+     744
+    ],
+    [
+     65384,
+     819
+    ],
+    [
+     77173,
+     1075
+    ],
+    [
+     77233,
+     1136
+    ],
+    [
+     76929,
+     832
+    ],
+    [
+     77180,
+     1083
+    ]
+   ],
+   "conclusions": {
+    "failure": 4,
+    "success": 16,
+    "cancelled": 4,
+    "skipped": 2
+   },
+   "retried": 0,
+   "runs": 26
+  },
+  "wf.scripts-test.fixtures@merge_group": {
+   "durations": [
+    [
+     2687,
+     538
+    ],
+    [
+     65097,
+     544
+    ]
+   ],
+   "conclusions": {
+    "success": 2,
+    "skipped": 6
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.browser-test.first-run@merge_group": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.credential-free-build.credential-free-build@merge_group": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.docs-openapi-check.openapi-fresh@merge_group": {
+   "durations": [
+    [
+     2396,
+     249
+    ]
+   ],
+   "conclusions": {
+    "failure": 1,
+    "skipped": 7
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.lint.lint@merge_group": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.test.community-pg@merge_group": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.browser-test.browser-shard@merge_group": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.security-review-initialize.initialize@merge_group": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.changelog-fragment-check.no-fragment-under-skip-label@merge_group": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.test.test-shard-count@merge_group": {
+   "durations": [
+    [
+     2168,
+     30
+    ],
+    [
+     3226,
+     20
+    ],
+    [
+     51349,
+     28
+    ],
+    [
+     52044,
+     30
+    ],
+    [
+     57431,
+     23
+    ],
+    [
+     64571,
+     28
+    ],
+    [
+     76104,
+     28
+    ],
+    [
+     77734,
+     38
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.test.community-packaged@merge_group": {
+   "durations": [
+    [
+     2158,
+     19
+    ],
+    [
+     3225,
+     19
+    ],
+    [
+     51341,
+     20
+    ],
+    [
+     52032,
+     18
+    ],
+    [
+     57424,
+     17
+    ],
+    [
+     64561,
+     18
+    ],
+    [
+     76094,
+     18
+    ],
+    [
+     77717,
+     21
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.security-gate.security-gate@merge_group": {
+   "durations": [
+    [
+     2164,
+     26
+    ],
+    [
+     3232,
+     26
+    ],
+    [
+     51347,
+     26
+    ],
+    [
+     52036,
+     23
+    ],
+    [
+     57440,
+     33
+    ],
+    [
+     64576,
+     33
+    ],
+    [
+     76105,
+     29
+    ],
+    [
+     77720,
+     24
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.scripts-test.attest@merge_group": {
+   "durations": [
+    [
+     2147,
+     8
+    ],
+    [
+     3213,
+     7
+    ],
+    [
+     51327,
+     7
+    ],
+    [
+     52022,
+     8
+    ],
+    [
+     57416,
+     10
+    ],
+    [
+     64551,
+     8
+    ],
+    [
+     76083,
+     7
+    ],
+    [
+     77704,
+     8
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.test.codex-sandbox@merge_group": {
+   "durations": [
+    [
+     2378,
+     240
+    ],
+    [
+     3515,
+     309
+    ],
+    [
+     51636,
+     315
+    ],
+    [
+     52298,
+     284
+    ],
+    [
+     57667,
+     259
+    ],
+    [
+     64778,
+     235
+    ],
+    [
+     76403,
+     326
+    ],
+    [
+     78003,
+     307
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.browser-test.text-only-scope@merge_group": {
+   "durations": [
+    [
+     2155,
+     17
+    ],
+    [
+     3224,
+     18
+    ],
+    [
+     51339,
+     16
+    ],
+    [
+     52032,
+     18
+    ],
+    [
+     57425,
+     18
+    ],
+    [
+     64563,
+     20
+    ],
+    [
+     76095,
+     18
+    ],
+    [
+     77715,
+     20
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.credential-free-build.attest@merge_group": {
+   "durations": [
+    [
+     2145,
+     7
+    ],
+    [
+     3215,
+     9
+    ],
+    [
+     51327,
+     7
+    ],
+    [
+     52023,
+     9
+    ],
+    [
+     57413,
+     7
+    ],
+    [
+     64548,
+     6
+    ],
+    [
+     76085,
+     8
+    ],
+    [
+     77701,
+     6
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.typecheck.typecheck@merge_group": {
+   "durations": [
+    [
+     2866,
+     728
+    ],
+    [
+     3902,
+     696
+    ],
+    [
+     52789,
+     775
+    ],
+    [
+     58197,
+     791
+    ],
+    [
+     65306,
+     763
+    ],
+    [
+     76758,
+     681
+    ],
+    [
+     78235,
+     539
+    ]
+   ],
+   "conclusions": {
+    "failure": 1,
+    "success": 6,
+    "cancelled": 1
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.operating-skills-version-check.version-outranks-base@merge_group": {
+   "durations": [
+    [
+     2165,
+     27
+    ],
+    [
+     3237,
+     31
+    ],
+    [
+     51355,
+     35
+    ],
+    [
+     52045,
+     32
+    ],
+    [
+     57437,
+     31
+    ],
+    [
+     64580,
+     37
+    ],
+    [
+     76128,
+     50
+    ],
+    [
+     77728,
+     32
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.db-check.db-check@merge_group": {
+   "durations": [
+    [
+     2212,
+     74
+    ],
+    [
+     3257,
+     51
+    ],
+    [
+     51376,
+     56
+    ],
+    [
+     52071,
+     58
+    ],
+    [
+     57458,
+     51
+    ],
+    [
+     64594,
+     51
+    ],
+    [
+     76136,
+     59
+    ],
+    [
+     77748,
+     53
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.codex-binary-macos.scope@merge_group": {
+   "durations": [
+    [
+     2157,
+     19
+    ],
+    [
+     3227,
+     20
+    ],
+    [
+     51337,
+     17
+    ],
+    [
+     52030,
+     17
+    ],
+    [
+     57431,
+     25
+    ],
+    [
+     64561,
+     18
+    ],
+    [
+     76095,
+     18
+    ],
+    [
+     77718,
+     22
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.typecheck.policy@merge_group": {
+   "durations": [
+    [
+     2292,
+     154
+    ],
+    [
+     3353,
+     147
+    ],
+    [
+     51474,
+     154
+    ],
+    [
+     52148,
+     134
+    ],
+    [
+     57545,
+     139
+    ],
+    [
+     64698,
+     155
+    ],
+    [
+     76234,
+     157
+    ],
+    [
+     77849,
+     153
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.lint.attest@merge_group": {
+   "durations": [
+    [
+     2144,
+     6
+    ],
+    [
+     3214,
+     8
+    ],
+    [
+     51327,
+     7
+    ],
+    [
+     52020,
+     7
+    ],
+    [
+     57414,
+     7
+    ],
+    [
+     64549,
+     6
+    ],
+    [
+     76085,
+     8
+    ],
+    [
+     77702,
+     6
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.security-review-initialize.merge-group@merge_group": {
+   "durations": [
+    [
+     2165,
+     27
+    ],
+    [
+     3230,
+     24
+    ],
+    [
+     51345,
+     25
+    ],
+    [
+     52038,
+     22
+    ],
+    [
+     57435,
+     28
+    ],
+    [
+     64563,
+     20
+    ],
+    [
+     76098,
+     21
+    ],
+    [
+     77720,
+     24
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.docs-openapi-check.attest@merge_group": {
+   "durations": [
+    [
+     2145,
+     7
+    ],
+    [
+     3215,
+     9
+    ],
+    [
+     51331,
+     10
+    ],
+    [
+     52022,
+     7
+    ],
+    [
+     57415,
+     9
+    ],
+    [
+     64552,
+     9
+    ],
+    [
+     76087,
+     10
+    ],
+    [
+     77706,
+     10
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.changelog-fragment-check.fragment-present@merge_group": {
+   "durations": [
+    [
+     2178,
+     40
+    ],
+    [
+     3251,
+     45
+    ],
+    [
+     51362,
+     42
+    ],
+    [
+     52056,
+     42
+    ],
+    [
+     57459,
+     53
+    ],
+    [
+     64582,
+     39
+    ],
+    [
+     76119,
+     43
+    ],
+    [
+     77734,
+     38
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.not-held.not-held@merge_group": {
+   "durations": [
+    [
+     2144,
+     6
+    ],
+    [
+     3211,
+     5
+    ],
+    [
+     51328,
+     8
+    ],
+    [
+     52019,
+     5
+    ],
+    [
+     57410,
+     4
+    ],
+    [
+     64550,
+     7
+    ],
+    [
+     76081,
+     5
+    ],
+    [
+     77701,
+     6
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.release-window.release-window@merge_group": {
+   "durations": [
+    [
+     2145,
+     7
+    ],
+    [
+     3216,
+     10
+    ],
+    [
+     51330,
+     10
+    ],
+    [
+     52025,
+     12
+    ],
+    [
+     57418,
+     12
+    ],
+    [
+     64550,
+     7
+    ],
+    [
+     76084,
+     8
+    ],
+    [
+     77702,
+     7
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.pr-gates.pr-gates@merge_group": {
+   "durations": [
+    [
+     2151,
+     13
+    ],
+    [
+     3219,
+     13
+    ],
+    [
+     51332,
+     12
+    ],
+    [
+     52027,
+     12
+    ],
+    [
+     57416,
+     10
+    ],
+    [
+     64551,
+     8
+    ],
+    [
+     76086,
+     9
+    ],
+    [
+     77709,
+     13
+    ]
+   ],
+   "conclusions": {
+    "success": 8
+   },
+   "retried": 0,
+   "runs": 8
+  },
+  "wf.lint.attest@schedule": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.lint.lint@schedule": {
+   "durations": [
+    [
+     53576,
+     713
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.typecheck.policy@schedule": {
+   "durations": [
+    [
+     52841,
+     114
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.typecheck.typecheck@schedule": {
+   "durations": [
+    [
+     53450,
+     724
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.cli-smoke-test.smoke-test-bare@workflow_dispatch": {
+   "durations": [
+    [
+     49335,
+     28
+    ],
+    [
+     49332,
+     26
+    ]
+   ],
+   "conclusions": {
+    "success": 2
+   },
+   "retried": 0,
+   "runs": 2
+  },
+  "wf.cli-smoke-test.integration-test@workflow_dispatch": {
+   "durations": [
+    [
+     49413,
+     106
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.cli-smoke-test.hub-smoke-test@workflow_dispatch": {
+   "durations": [
+    [
+     49421,
+     114
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.cli-smoke-test.codex-docker-sandbox@workflow_dispatch": {
+   "durations": [
+    [
+     49415,
+     108
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.cli-smoke-test.smoke-test-docker@workflow_dispatch": {
+   "durations": [
+    [
+     49414,
+     107
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.cli-smoke-test.build-tarball@workflow_dispatch": {
+   "durations": [
+    [
+     49305,
+     147
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.main-red-alarm.poll@schedule": {
+   "durations": [
+    [
+     48779,
+     60
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.rolling-bisect.report@schedule": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.rolling-bisect.revert@schedule": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.rolling-bisect.next@schedule": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.rolling-bisect.find@schedule": {
+   "durations": [
+    [
+     39733,
+     11
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.queue-reentry.sweep@schedule": {
+   "durations": [
+    [
+     38961,
+     23
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.release-watch.report@schedule": {
+   "durations": [
+    [
+     29591,
+     9
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.release-watch.npx@schedule": {
+   "durations": [
+    [
+     29578,
+     54
+    ],
+    [
+     29580,
+     58
+    ],
+    [
+     29556,
+     34
+    ]
+   ],
+   "conclusions": {
+    "success": 3
+   },
+   "retried": 0,
+   "runs": 3
+  },
+  "wf.release-watch.surfaces@schedule": {
+   "durations": [
+    [
+     29560,
+     38
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.release-watch.due@schedule": {
+   "durations": [
+    [
+     29520,
+     9
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.daily-sweep.sweep@schedule": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.daily-sweep.due@schedule": {
+   "durations": [
+    [
+     25390,
+     9
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.review-redispatch.redispatch@schedule": {
+   "durations": [
+    [
+     24076,
+     41
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.daily-release.cut@schedule": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.daily-release.slot-done@schedule": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.daily-release.advance@schedule": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.daily-release.hold@schedule": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.daily-release.plan@schedule": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.daily-release.rehearse@schedule": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.daily-release.due@schedule": {
+   "durations": [
+    [
+     19890,
+     5
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.release-window-refresh.refresh@schedule": {
+   "durations": [
+    [
+     17970,
+     21
+    ],
+    [
+     80602,
+     19
+    ]
+   ],
+   "conclusions": {
+    "success": 2
+   },
+   "retried": 0,
+   "runs": 2
+  },
+  "wf.red-budget.measure@schedule": {
+   "durations": [
+    [
+     16725,
+     7
+    ],
+    [
+     78184,
+     7
+    ]
+   ],
+   "conclusions": {
+    "success": 2
+   },
+   "retried": 0,
+   "runs": 2
+  },
+  "wf.windows-package-dry-run.alert@push": {
+   "durations": [
+    [
+     5282,
+     2
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.windows-package-dry-run.package@push": {
+   "durations": [
+    [
+     5278,
+     672
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.browser-test.browser-test@schedule": {
+   "durations": [
+    [
+     56074,
+     20
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.test.test@schedule": {
+   "durations": [
+    [
+     55549,
+     25
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.browser-test.browser-smoke@schedule": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.browser-test.browser-shard@schedule": {
+   "durations": [
+    [
+     55883,
+     1115
+    ],
+    [
+     55826,
+     1058
+    ],
+    [
+     55995,
+     1227
+    ],
+    [
+     56050,
+     1283
+    ],
+    [
+     55770,
+     1002
+    ],
+    [
+     55792,
+     1024
+    ]
+   ],
+   "conclusions": {
+    "success": 6
+   },
+   "retried": 0,
+   "runs": 6
+  },
+  "wf.browser-test.first-run@schedule": {
+   "durations": [
+    [
+     54925,
+     157
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.browser-test.text-only-scope@schedule": {
+   "durations": [
+    [
+     54788,
+     20
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.test.test-shard@schedule": {
+   "durations": [
+    [
+     55521,
+     1096
+    ],
+    [
+     55318,
+     893
+    ],
+    [
+     55496,
+     1070
+    ],
+    [
+     55399,
+     973
+    ],
+    [
+     55424,
+     998
+    ],
+    [
+     55116,
+     691
+    ],
+    [
+     55293,
+     867
+    ],
+    [
+     55162,
+     737
+    ],
+    [
+     55377,
+     952
+    ],
+    [
+     55182,
+     757
+    ]
+   ],
+   "conclusions": {
+    "success": 10
+   },
+   "retried": 0,
+   "runs": 10
+  },
+  "wf.test.test-binary@schedule": {
+   "durations": [
+    [
+     54746,
+     320
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.test.test-shard-count@schedule": {
+   "durations": [
+    [
+     54423,
+     27
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.test.community-pg@schedule": {
+   "durations": [
+    [
+     55347,
+     951
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.test.codex-sandbox@schedule": {
+   "durations": [
+    [
+     54676,
+     280
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.test.community-packaged@schedule": {
+   "durations": [
+    [
+     55183,
+     787
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.harness-windows.harness-windows@schedule": {
+   "durations": [
+    [
+     65398,
+     608
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.windows-package-dry-run.alert@schedule": {
+   "durations": [
+    [
+     70979,
+     2
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.windows-package-dry-run.package@schedule": {
+   "durations": [
+    [
+     70975,
+     607
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.cache-cleanup.cache-cleanup@schedule": {
+   "durations": [
+    [
+     77376,
+     3
+    ]
+   ],
+   "conclusions": {
+    "success": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.claude.claude@pull_request_review_comment": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.claude.claude@pull_request_review": {
+   "durations": [],
+   "conclusions": {
+    "skipped": 1
+   },
+   "retried": 0,
+   "runs": 1
+  },
+  "wf.ci-steward.collect@schedule": {
+   "durations": [
+    [
+     80925,
+     935
+    ]
+   ],
+   "conclusions": {
+    "failure": 1
+   },
+   "retried": 0,
+   "runs": 1
+  }
+ },
+ "series": {
+  "pr_feedback_min": [],
+  "queue_build_min": [
+   [
+    78868,
+    19.9
+   ],
+   [
+    77267,
+    20.3
+   ],
+   [
+    65861,
+    22.4
+   ],
+   [
+    58662,
+    21.3
+   ],
+   [
+    53254,
+    21.1
+   ],
+   [
+    4601,
+    23.6
+   ],
+   [
+    409,
+    23.9
+   ]
+  ],
+  "queue_wait_min": [
+   [
+    78868,
+    19.9
+   ],
+   [
+    77267,
+    20.3
+   ],
+   [
+    65861,
+    22.4
+   ],
+   [
+    58662,
+    21.3
+   ],
+   [
+    53254,
+    21.1
+   ],
+   [
+    4601,
+    23.6
+   ],
+   [
+    409,
+    23.9
+   ]
+  ],
+  "queue_wait_ejected_min": [],
+  "lead_time_min": [
+   [
+    78868,
+    30.6
+   ],
+   [
+    77267,
+    33.3
+   ],
+   [
+    65861,
+    42.3
+   ],
+   [
+    58662,
+    75
+   ],
+   [
+    53254,
+    57.8
+   ],
+   [
+    4601,
+    46.8
+   ],
+   [
+    409,
+    59.9
+   ]
+  ],
+  "review_recovery_min": []
+ },
+ "counts": {
+  "merged_prs": 7,
+  "queue_builds": 8,
+  "queue_builds_green": 6,
+  "queue_builds_cancelled": 1,
+  "ejections_failed_checks": 0,
+  "wasted_ejections": 0,
+  "review_shas": 16,
+  "review_first_ok": 15,
+  "review_cancelled": 0,
+  "review_runs": 16,
+  "test_executions": 433521,
+  "test_flaky": 2,
+  "flaky_builds_sampled": 7,
+  "job_minutes": 7623.9,
+  "canary_minutes": 331.4,
+  "repeat_ejections": 0
+ },
+ "flaky_tests": [
+  {
+   "runner": "vitest",
+   "file": "apps/server/src/services/runtimes/opencode/__tests__/project-plugin-recheck.binary.test.ts",
+   "title": "a plugin that appears during an OpenCode turn (DOR-4412, DOR-5258) > ends the process that imported it before the next chat is sent",
+   "sha": "bf8e95b71b13"
+  },
+  {
+   "runner": "vitest",
+   "file": "apps/server/src/services/runtimes/opencode/__tests__/project-plugin-recheck.binary.test.ts",
+   "title": "a plugin that appears during an OpenCode turn (DOR-4412, DOR-5258) > ends the process that imported it before the next chat is sent",
+   "sha": "4a576debc501"
+  }
+ ],
+ "flaky_builds": [
+  {
+   "sha": "7e5317ed8d0c",
+   "runner": "vitest"
+  },
+  {
+   "sha": "c98fc9a92977",
+   "runner": "vitest"
+  },
+  {
+   "sha": "bf8e95b71b13",
+   "runner": "vitest"
+  },
+  {
+   "sha": "4a576debc501",
+   "runner": "vitest"
+  },
+  {
+   "sha": "52fc2346966e",
+   "runner": "vitest"
+  },
+  {
+   "sha": "5b78e3f50009",
+   "runner": "vitest"
+  },
+  {
+   "sha": "f51ee0e56c44",
+   "runner": "vitest"
+  }
+ ],
+ "real_catches": {},
+ "ejections_caused": {},
+ "queue_builds": [
+  {
+   "sha": "7e5317ed8d0c",
+   "pr": 5670,
+   "created_at": "2026-12-14T00:35:36Z",
+   "outcome": "red",
+   "failed_gates": [
+    "wf.browser-test.browser-smoke",
+    "wf.browser-test.browser-test",
+    "wf.docs-openapi-check.openapi-fresh",
+    "wf.test.test",
+    "wf.test.test-shard",
+    "wf.typecheck.typecheck"
+   ]
+  },
+  {
+   "sha": "c98fc9a92977",
+   "pr": 5688,
+   "created_at": "2026-12-14T00:53:24Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "561da98d891a",
+   "pr": 5690,
+   "created_at": "2026-12-14T14:15:18Z",
+   "outcome": "cancelled",
+   "failed_gates": [
+    "wf.browser-test.browser-test",
+    "wf.test.test"
+   ]
+  },
+  {
+   "sha": "bf8e95b71b13",
+   "pr": 5691,
+   "created_at": "2026-12-14T14:26:51Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "4a576debc501",
+   "pr": 5692,
+   "created_at": "2026-12-14T15:56:44Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "52fc2346966e",
+   "pr": 5694,
+   "created_at": "2026-12-14T17:55:40Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "5b78e3f50009",
+   "pr": 5696,
+   "created_at": "2026-12-14T21:07:54Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "f51ee0e56c44",
+   "pr": 5697,
+   "created_at": "2026-12-14T21:34:53Z",
+   "outcome": "green",
+   "failed_gates": [
+    "wf.ci-steward.collect"
+   ]
+  }
+ ],
+ "main": [
+  {
+   "sha": "2273ae7224c1",
+   "at": "2026-12-14T00:06:50Z",
+   "done": "2026-12-14T00:33:45Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "c98fc9a92977",
+   "at": "2026-12-14T01:16:43Z",
+   "done": "2026-12-14T01:43:52Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false,
+    "windows-package-dry-run.yml": false
+   }
+  },
+  {
+   "sha": "bf8e95b71b13",
+   "at": "2026-12-14T14:47:36Z",
+   "done": "2026-12-14T15:12:45Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "4a576debc501",
+   "at": "2026-12-14T16:17:44Z",
+   "done": "2026-12-14T16:43:19Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "52fc2346966e",
+   "at": "2026-12-14T18:17:44Z",
+   "done": "2026-12-14T18:42:04Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "5b78e3f50009",
+   "at": "2026-12-14T21:27:49Z",
+   "done": "2026-12-14T21:52:21Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "f51ee0e56c44",
+   "at": "2026-12-14T21:54:30Z",
+   "done": "2026-12-14T22:19:50Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  }
+ ],
+ "canary": [
+  {
+   "workflow": "typecheck.yml",
+   "sha": "c98fc9a92977",
+   "event": "schedule",
+   "started": "2026-12-14T14:38:44Z",
+   "done": "2026-12-14T14:50:50Z",
+   "red": false
+  },
+  {
+   "workflow": "lint.yml",
+   "sha": "c98fc9a92977",
+   "event": "schedule",
+   "started": "2026-12-14T14:41:00Z",
+   "done": "2026-12-14T14:52:57Z",
+   "red": false
+  },
+  {
+   "workflow": "test.yml",
+   "sha": "bf8e95b71b13",
+   "event": "schedule",
+   "started": "2026-12-14T14:52:14Z",
+   "done": "2026-12-14T15:25:50Z",
+   "red": false
+  },
+  {
+   "workflow": "browser-test.yml",
+   "sha": "bf8e95b71b13",
+   "event": "schedule",
+   "started": "2026-12-14T14:50:51Z",
+   "done": "2026-12-14T15:34:35Z",
+   "red": false
+  }
+ ],
+ "releases": [],
+ "cache": {
+  "bytes": 10234252080,
+  "count": 24
+ },
+ "timeouts": {
+  "wf.after-merge-alert.alert": 5,
+  "wf.app-frame-browser.gesture-spec": 30,
+  "wf.auto-revert.decide": 5,
+  "wf.auto-revert.revert": 10,
+  "wf.browser-native-release-artifact.build-darwin": 56,
+  "wf.browser-native-release-artifact.build-windows-owner": 20,
+  "wf.browser-native-release-artifact.verify-linux-handoff": 56,
+  "wf.browser-test.text-only-scope": 5,
+  "wf.browser-test.browser-smoke": 35,
+  "wf.browser-test.browser-shard": 37.5,
+  "wf.browser-test.first-run": 25,
+  "wf.browser-test.browser-test": 10,
+  "wf.build-cache.test-builds": 20,
+  "wf.build-cache.browser-builds": 20,
+  "wf.build-cache.prune": 10,
+  "wf.cache-cleanup.cache-cleanup": 10,
+  "wf.changelog-fragment-check.fragment-present": 10,
+  "wf.changelog-fragment-check.no-fragment-under-skip-label": 10,
+  "wf.ci-steward.collect": 36,
+  "wf.claude-code-review.review": 45,
+  "wf.claude.claude": 30,
+  "wf.cli-smoke-test.build-tarball": 15,
+  "wf.cli-smoke-test.smoke-test-bare": 10,
+  "wf.cli-smoke-test.smoke-test-docker": 15,
+  "wf.cli-smoke-test.integration-test": 10,
+  "wf.cli-smoke-test.codex-docker-sandbox": 15,
+  "wf.cli-smoke-test.hub-smoke-test": 10,
+  "wf.codeql.analyze": 90,
+  "wf.codex-binary-macos.scope": 5,
+  "wf.codex-binary-macos.attest": 3,
+  "wf.codex-binary-macos.codex-binary-macos": 30,
+  "wf.codex-binary-macos.codex-sandbox-macos": 3,
+  "wf.community-two-desktop.journey": 60,
+  "wf.coverage-unique.cover": 120,
+  "wf.coverage-unique.combine": 15,
+  "wf.credential-free-build.attest": 3,
+  "wf.credential-free-build.credential-free-build": 110,
+  "wf.daily-release.due": 5,
+  "wf.daily-release.plan": 15,
+  "wf.daily-release.hold": 5,
+  "wf.daily-release.cut": 15,
+  "wf.daily-release.advance": 20,
+  "wf.daily-release.rehearse": 20,
+  "wf.daily-release.slot-done": 5,
+  "wf.daily-sweep.due": 5,
+  "wf.daily-sweep.sweep": 15,
+  "wf.db-check.db-check": 10,
+  "wf.dependabot-lockfile-repair-request.request": 2,
+  "wf.dependabot-lockfile-repair.find-pr": 2,
+  "wf.dependabot-lockfile-repair.repair-lockfile": 5,
+  "wf.desktop-release.tag-is-on-main": 10,
+  "wf.desktop-release.build-macos": 56,
+  "wf.desktop-release.build-windows": 39,
+  "wf.desktop-release.publish": 60,
+  "wf.desktop-renderer.renderer-defines": 20,
+  "wf.desktop-smoke.packaged-runtime": 45,
+  "wf.docs-openapi-check.attest": 3,
+  "wf.docs-openapi-check.openapi-fresh": 10,
+  "wf.evals.structural": 20,
+  "wf.evals.credentialed": 45,
+  "wf.harness-windows.harness-windows": 30,
+  "wf.hold-reason.hold-reason": 5,
+  "wf.lint.attest": 3,
+  "wf.lint.lint": 15,
+  "wf.mac-browser-reading.read": 25,
+  "wf.main-red-alarm.poll": 5,
+  "wf.mutation-pilot.shared": 300,
+  "wf.neon-preview-sweep.sweep": 5,
+  "wf.not-held.not-held": 5,
+  "wf.operating-skills-version-check.version-outranks-base": 10,
+  "wf.pr-gates.pr-gates": 5,
+  "wf.publish-community.tag-is-on-main": 10,
+  "wf.publish-community.community-pg-green": 10,
+  "wf.publish-community.build-and-publish": 75,
+  "wf.publish-docker.tag-is-on-main": 10,
+  "wf.publish-docker.build-and-push": 75,
+  "wf.publish-docker.build-and-push-hub": 75,
+  "wf.publish-docker.mirror-docker-hub": 15,
+  "wf.queue-reentry.sweep": 5,
+  "wf.queue-repeat-guard.door": 5,
+  "wf.queue-supersede.sweep": 5,
+  "wf.red-budget.measure": 5,
+  "wf.release-branch-contents.release-branch-contents": 10,
+  "wf.release-publish.prove": 10,
+  "wf.release-publish.prepare": 45,
+  "wf.release-publish.gate": 10,
+  "wf.release-publish.smoke": 25,
+  "wf.release-publish.publish": 20,
+  "wf.release-publish.record": 5,
+  "wf.release-watch.due": 5,
+  "wf.release-watch.npx": 20,
+  "wf.release-watch.surfaces": 20,
+  "wf.release-watch.report": 5,
+  "wf.release-window-refresh.refresh": 10,
+  "wf.release-window.release-window": 5,
+  "wf.required-workflows-on-label-pr.rerun": 5,
+  "wf.review-redispatch.redispatch": 10,
+  "wf.rolling-bisect.find": 5,
+  "wf.rolling-bisect.next": 285,
+  "wf.rolling-bisect.report": 5,
+  "wf.rolling-bisect.revert": 10,
+  "wf.scripts-test.attest": 3,
+  "wf.scripts-test.fixtures": 10,
+  "wf.scripts-test.harness": 13,
+  "wf.security-approve-tests.acl": 10,
+  "wf.security-gate.security-gate": 5,
+  "wf.security-review-initialize.initialize": 5,
+  "wf.security-review-initialize.merge-group": 5,
+  "wf.security-review-request.request": 2,
+  "wf.security-verdict.security-verdict": 5,
+  "wf.site-build.site-build": 30,
+  "wf.test.community-pg": 25,
+  "wf.test.community-packaged": 30,
+  "wf.test.test-shard-count": 10,
+  "wf.test.test-shard": 45,
+  "wf.test.test-binary": 20,
+  "wf.test.codex-sandbox": 20,
+  "wf.test.test": 10,
+  "wf.typecheck.typecheck": 20,
+  "wf.typecheck.policy": 15,
+  "wf.update-homebrew.tag-is-on-main": 10,
+  "wf.update-homebrew.update-formula": 92,
+  "wf.windows-custody-witness.x64-producer": 20,
+  "wf.windows-custody-witness.native-arm64": 12,
+  "wf.windows-custody-witness.stock-vitest": 25,
+  "wf.windows-custody-witness.eval-x64": 25,
+  "wf.windows-custody-witness.desktop-x64": 39,
+  "wf.windows-custody-witness.cli-pack": 39,
+  "wf.windows-custody-witness.cli-exit": 20,
+  "wf.windows-ordinary-smoke-witness.producer": 20,
+  "wf.windows-ordinary-smoke-witness.native": 25,
+  "wf.windows-package-dry-run.package": 39,
+  "wf.windows-package-dry-run.alert": 5
+ },
+ "desktop_release_runs": [],
+ "merges": [
+  {
+   "pr": 5697,
+   "sha": "f51ee0e56c44",
+   "at": "2026-12-14T21:54:28Z"
+  },
+  {
+   "pr": 5696,
+   "sha": "5b78e3f50009",
+   "at": "2026-12-14T21:27:47Z"
+  },
+  {
+   "pr": 5694,
+   "sha": "52fc2346966e",
+   "at": "2026-12-14T18:17:41Z"
+  },
+  {
+   "pr": 5692,
+   "sha": "4a576debc501",
+   "at": "2026-12-14T16:17:42Z"
+  },
+  {
+   "pr": 5691,
+   "sha": "bf8e95b71b13",
+   "at": "2026-12-14T14:47:34Z"
+  },
+  {
+   "pr": 5688,
+   "sha": "c98fc9a92977",
+   "at": "2026-12-14T01:16:41Z"
+  },
+  {
+   "pr": 5686,
+   "sha": "2273ae7224c1",
+   "at": "2026-12-14T00:06:49Z"
+  }
+ ],
+ "release_contents": []
+}

@@ -2,8 +2,8 @@
  "schema": 1,
  "id": "261201-140129",
  "verdict": "pending",
- "reason": "The after-window runs to 2026-12-15T15:26:37Z; the verdict is computed on 2026-12-16.",
- "computed_at": "2026-12-14T22:14:14.231Z",
+ "reason": "Waiting: 1 of 15 after-window days not collected (2026-12-01); backfill reaches them first.",
+ "computed_at": "2026-12-16T00:59:56.447Z",
  "hypothesis_hash": "2c549bbaaf53fe85",
  "metric": "tracked.time-to-detect",
  "anchor": "2026-12-01T15:26:37Z",
@@ -25,8 +25,8 @@
  "after": {
   "from": "2026-12-01T15:26:37Z",
   "to": "2026-12-15T15:26:37Z",
-  "n": 40,
-  "value": 1691.5
+  "n": 44,
+  "value": 1670.1
  },
  "confounders": [],
  "slo": null
