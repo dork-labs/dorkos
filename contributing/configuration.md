@@ -2028,13 +2028,7 @@ pnpm smoke:docker        # CLI install smoke test only
 
 ### Publishing
 
-Publish the CLI to npm:
-
-```bash
-pnpm publish:cli
-```
-
-It refuses unless the ship gate (`scripts/release-gate.sh`) answers `SHIP` for the release tag's exact commit: on main, its full runs green, its required checks green in the merge queue, Security's checks passed, and QA's GO naming that version and commit. Then it builds the CLI bundle and publishes it. The full procedure, tag first, is `/system-release` 6.9 and 6.10.
+Nobody publishes to npm from a computer. The `daily-release.yml` workflow cuts the release, and `release-publish.yml` publishes all three packages from GitHub with npm's Trusted Publisher; npm refuses tokens on them. It publishes only when the ship gate (`scripts/release-gate.sh`) answers `SHIP` for the release point: on main, its full runs green, its required checks green in the merge queue, Security's checks passed, and QA's GO naming that version and commit. The full procedure is `/system-release`.
 
 ### Shared browser experiment
 
