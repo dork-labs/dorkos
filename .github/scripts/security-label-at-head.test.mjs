@@ -160,9 +160,9 @@ test('push then label passes the PR run; the queue takes the sign-off, not the l
 });
 
 const WAITING =
-  /^security-review is waiting: no security-reviewed label yet on head1\. This record is not success yet; pr-gates decides the merge/;
+  /^security-review \(not required; pr-gates decides\): no security-reviewed label on head1\. Not an approval; nobody needs to wait for a label$/;
 const HELD =
-  /^security-review is waiting: the hold label is on .* on head1\. This record is not success yet; pr-gates decides the merge/;
+  /^security-review \(not required; pr-gates decides\): the hold label is on .* on head1\. Not an approval; nobody needs to wait for a label$/;
 
 test('label and hold waits in the PR run, and fails in the queue', async () => {
   const api = gate({
@@ -302,7 +302,7 @@ describe('security-deep-reviewed on a P0 identity path (#dorkos, 2026-11-02)', (
     const api = gate({ files: [DEEP], timeline: [labelled(LATE)], activity: [push(EARLY)] });
     assert.match(
       await check(api),
-      /^security-review is waiting: no security-deep-reviewed label yet/
+      /^security-review \(not required; pr-gates decides\): no security-deep-reviewed label /
     );
     await assert.rejects(queued(api), /no Security sign-off/);
     assert.match(await queued(api, '0', SIGNED), /Security sign-off verified/);
@@ -381,7 +381,7 @@ describe('security-deep-reviewed on a P0 identity path (#dorkos, 2026-11-02)', (
     });
     assert.match(
       await check(api),
-      /^security-review is waiting: no security-deep-reviewed label yet/
+      /^security-review \(not required; pr-gates decides\): no security-deep-reviewed label /
     );
     await assert.rejects(queued(api), /no Security sign-off/);
   });

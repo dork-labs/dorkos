@@ -215,10 +215,10 @@ function hasApproval(review, sensitive, botUserId) {
   );
 }
 
-/** How a PR run's result starts when the PR is only waiting; the job still succeeds. */
-// Not "Waiting for Security": no PR waits for Security unless the lens can't
+/** How a PR run's result starts when the PR has no Security label to judge; the job still succeeds. */
+// Never "waiting" (Dec 16): no PR waits for Security unless the lens can't
 // settle it, and `pr-gates`, not this status, decides the merge (Nov 30).
-export const WAITING_PREFIX = 'security-review is waiting:';
+export const WAITING_PREFIX = 'security-review (not required; pr-gates decides):';
 
 /**
  * How every non-success `security-review` status on a PR head opens (Dec 16).
@@ -270,8 +270,8 @@ export function awaitingReview(pr, input, deep) {
     return [REVIEW_LABEL, DEEP_LABEL].every((name) => deferrableUnderHold(input, name))
       ? `the ${HOLD_LABEL} label is on (judged in full when it comes off)`
       : null;
-  if (!has(REVIEW_LABEL)) return `no ${REVIEW_LABEL} label yet`;
-  if (deep && !has(DEEP_LABEL) && labelAtHead(input).passed) return `no ${DEEP_LABEL} label yet`;
+  if (!has(REVIEW_LABEL)) return `no ${REVIEW_LABEL} label`;
+  if (deep && !has(DEEP_LABEL) && labelAtHead(input).passed) return `no ${DEEP_LABEL} label`;
   return null;
 }
 
@@ -648,11 +648,11 @@ async function checkPullRequestOnce(
     return { baseMoved: true };
   if (!verdict.passed)
     throw new Error(
-      `PR #${number}: ${verdict.reason} on ${sha}; Security must approve, then rerun security-gate`
+      `PR #${number}: ${verdict.reason} on ${sha}; security-review is not required (pr-gates decides the merge), so this refuses only the label state`
     );
   if (verdict.waiting)
     return {
-      said: `${WAITING_PREFIX} ${verdict.waiting} on ${sha}. This record is not success yet; pr-gates decides the merge`,
+      said: `${WAITING_PREFIX} ${verdict.waiting} on ${sha}. Not an approval; nobody needs to wait for a label`,
     };
   return { said: computed ? 'no security paths (computed)' : 'Security status verified' };
 }
@@ -926,8 +926,7 @@ export function githubApi(repository, token, apiUrl = 'https://api.github.com') 
       return data.check_suites;
     },
     activity: (ref) => pages(`/activity?ref=${encodeURIComponent(ref)}`),
-    comments: (number) => pages(`/issues/${number}/comments`),
-    comment: (number, body) => request(`${root}/issues/${number}/comments`, { body }),
+    // No comment reads or writes (Dec 16): the gate posts nothing on a PR.
     async queue(baseRef) {
       const [owner, name] = repository.split('/');
       const entries = [];
@@ -1003,7 +1002,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       throw new Error('Unsupported security gate event');
     }
     console.log(
-      waiting ? 'Security gate is waiting; this is not an approval' : 'Security gate passed'
+      waiting
+        ? 'Security gate: not required, pr-gates decides; this is not an approval'
+        : 'Security gate passed'
     );
   } catch (error) {
     console.error(error.message);

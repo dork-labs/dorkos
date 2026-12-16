@@ -82,7 +82,9 @@ jobs:
     permissions:
       contents: read
       statuses: write
-      pull-requests: write
+      # Read only (Dec 16): the per-head PR comment it once wrote is gone; the verdict
+      # is the commit status alone.
+      pull-requests: read
       # Only to re-run this head's security-gate run after the verdict (last step).
       actions: write
     runs-on: ubuntu-latest

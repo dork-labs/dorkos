@@ -505,7 +505,7 @@ test('a PR still waiting for its label does not read required checks', async () 
   });
   assert.match(
     await runPullRequest(f.api, prEvent, pattern, { botUserId: '0', deepPattern }),
-    /^security-review is waiting:/
+    /^security-review \(not required; pr-gates decides\):/
   );
   assert.deepEqual(f.requiredReads, []);
 });
@@ -1097,6 +1097,15 @@ test('fork verifier passes docs-only status written by trusted initializer', asy
   assert.equal(f.comments.length, 0);
 });
 
+test('the initializer cannot write to a PR or an issue, only the status (Dec 16)', () => {
+  assert.doesNotMatch(initializerWorkflow, /(pull-requests|issues): write/);
+  assert.match(
+    initializerWorkflow,
+    /^ {6}statuses: write\n(?: {6}#.*\n)* {6}pull-requests: read\n/m
+  );
+  assert.equal(typeof githubApi('o/r', 't').comment, 'undefined');
+});
+
 test('privileged initializer is confined to main, never the fork head or a base branch', () => {
   const initializer = initializerWorkflow;
   const request = readFileSync(
@@ -1202,6 +1211,11 @@ test('label-at-head: the initializer posts no PR comment either', async () => {
   );
   assert.deepEqual(f.comments, []);
   assert.equal(audits.length, 1);
+  // Dec 16: nothing this job logs or notices may read as a wait.
+  assert.doesNotMatch(
+    readFileSync(new URL('./security-gate.mjs', import.meta.url), 'utf8'),
+    /is waiting|label yet|not success yet|Security must approve/
+  );
   assert.doesNotMatch(
     readFileSync(new URL('./security-gate.mjs', import.meta.url), 'utf8'),
     /api\.comment\(/

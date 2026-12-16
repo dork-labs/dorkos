@@ -24,7 +24,10 @@ Three changes, no ruleset, required check or state change:
 1. `security-gate.mjs` posts no PR comment; who set the status goes to the job log. Every
    non-success `security-review` description on a PR head opens "Not required: pr-gates decides",
    and drops "remove it and add it again". The states (`pending`, `failure`, `success`) are
-   unchanged, so the merge-group leg and arm.sh judge as before.
+   unchanged, so the merge-group leg and arm.sh judge as before. The gate job's log and notice
+   say "security-review (not required; pr-gates decides):" instead of "is waiting", and
+   `security-review-initialize.yml`'s `initialize` job drops `pull-requests: write` (to `read`),
+   which only the comment used; the client's `comment` method is gone with it.
 2. `hold-reason-check.sh` fails a hold whose newest reason only waits on Security (a reason that
    also names ordering, a release, an outside dependency or a decision passes), and its `--reason`
    mode is what `open-pr.sh --hold` runs, so the rule has one home (AGENTS principle 5). The
