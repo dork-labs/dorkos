@@ -41,6 +41,8 @@ type ShutdownFactory = (
   services: () => Promise<void>,
   deps: { exit: (code: number) => void }
 ) => () => Promise<void>;
+/** Where the desktop app's server leaves its restart note (`funnel-state.ts`). */
+const RESTART_NOTE = Symbol.for('dorkos.desktop.noteRestartRequested');
 const originalParentPort = Object.getOwnPropertyDescriptor(process, 'parentPort');
 let receive: (event: { data: unknown }) => void;
 let signals: EventEmitter;
@@ -151,6 +153,28 @@ describe('desktop shutdown IPC joins the server runtime cleanup', () => {
     // Settle the first call so the test leaves no pending cleanup behind.
     finishComputer();
     await firstShutdown;
+  });
+
+  it('notes a restart before the server starts shutting down, and only for a restart', async () => {
+    const note = vi.fn(() => cleanup.order.push('restart-noted'));
+    (globalThis as Record<symbol, unknown>)[RESTART_NOTE] = note;
+    receive({ data: { type: 'shutdown', restart: true } });
+    receive({ data: { type: 'shutdown', restart: true } });
+    expect(cleanup.order).toEqual(['restart-noted', 'computer-start']);
+    finishComputer();
+    await completed;
+    expect(note).toHaveBeenCalledTimes(1);
+    Reflect.deleteProperty(globalThis, RESTART_NOTE);
+  });
+
+  it('notes no restart for a plain shutdown', async () => {
+    const note = vi.fn();
+    (globalThis as Record<symbol, unknown>)[RESTART_NOTE] = note;
+    receive({ data: { type: 'shutdown' } });
+    finishComputer();
+    await completed;
+    expect(note).not.toHaveBeenCalled();
+    Reflect.deleteProperty(globalThis, RESTART_NOTE);
   });
 
   it('ignores unrelated parent messages', () => {

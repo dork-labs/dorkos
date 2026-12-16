@@ -136,6 +136,17 @@ export function noteRestartRequested(): void {
 }
 
 /**
+ * Where the desktop entry finds {@link noteRestartRequested}, in the same
+ * process: its supervisor restarts the server and installs updates through a
+ * shutdown message, never through `/api/admin/restart`. A global rather than an
+ * import because the desktop bundles the server separately (as
+ * `DESKTOP_SIGN_IN_MINT` does).
+ */
+export const DESKTOP_RESTART_NOTE = Symbol.for('dorkos.desktop.noteRestartRequested');
+
+(globalThis as Record<symbol, unknown>)[DESKTOP_RESTART_NOTE] = noteRestartRequested;
+
+/**
  * Record how this run ended, at a graceful shutdown: `restarting` after
  * {@link noteRestartRequested}, otherwise `stopped`. Only a record this run
  * marked `running` is changed, so an install that never started the funnel
