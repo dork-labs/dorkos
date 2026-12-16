@@ -1,7 +1,36 @@
-# Changelog archive: v0.1.0 – v0.146.0
+# Changelog archive: v0.1.0 – v0.147.0
 
 Released versions aged out of the top-level [CHANGELOG.md](../../CHANGELOG.md).
 See [changelog/README.md](../README.md) for the fragment workflow.
+
+## [0.147.0] - 2026-12-07
+
+### Added
+
+- The owner can now add up to five places of their own that receive usage data once a channel is on: a PostHog project, an OpenTelemetry logs endpoint, or another DorkOS-format ingest. They can also stop sending to dorkos.ai. The server's HTTP API (`/api/telemetry-destinations`) has the same controls (DOR-5000)
+- Once you have an owner account, adding a place, giving one a new address or key, and sending to dorkos.ai again each ask you to confirm it's you. Keys are kept in DorkOS's encrypted store and never shown again. Agents can't see or change where usage data goes. With no owner account and login off, any program on your computer that isn't an agent can change it, as with other owner-only settings (DOR-5000)
+- **Send test event** sends one test event to a place you added, even one that's turned off, and says whether it arrived, never what the place answered. The event has no usage data, only your install's anonymous id (DOR-5000)
+- Settings → Privacy & Data has an **Advanced sharing** section. There the owner sees where shared usage data goes, adds a PostHog project, an OpenTelemetry logs endpoint or another DorkOS-format ingest, sends each a test event, and turns sending to dorkos.ai off or on. Keys are typed once and never shown again. A setting your server's environment decides shows locked and names the variable (DOR-5000)
+- `@dork-labs/cloud-api` can now carry a request from DorkOS Cloud asking your DorkOS in the cloud to sign everyone out. Its reply can list the kinds of keys you saved after the problem may have started, by kind and service only and never the key itself, so you know what to change. Nothing in the app acts on it yet, so nothing you see changes.
+
+### Changed
+
+- When an agent asks to move an agent to another account, the card names the agent being moved and its folder, and the account the default uses now. A yes applies only to that agent, and the record names who approved it in its own field. (DOR-5626)
+
+### Fixed
+
+- Keep the model you choose while the DorkOS engine prepares your first message. If you change models, DorkOS asks you to resend.
+- When a connection starts a fresh chat for a message, DorkOS saves the chat before handing the message to the agent.
+- Update a Codex helper’s original card when it finishes after the main reply.
+- The first-run usage data card gives "Don't share" and "Share anonymously" the same look, so neither answer is pushed. If saving your choice fails, the "Try again" line reads as a calm notice, not a red error (DOR-4999)
+- Settings → Privacy & Data shows a "See what's sent" sample under each of its five switches, crash reports and AI run data included. Each sample opens to its full height, with no scrolling inside it (DOR-4999)
+- The app, the `dorkos telemetry` command, the first-run terminal notice and the telemetry pages call the once-a-day message the "daily ping" instead of the "heartbeat" (DOR-4999)
+- The Mac and Windows apps stop checking GitHub for updates on their own when `DORKOS_UPDATE_CHECK_DISABLED=1`, `DO_NOT_TRACK=1` or `DORKOS_TELEMETRY_DISABLED=1` is set, including in your shell profile on the Mac. Check for Updates in the app menu still works (DOR-5052)
+- When telemetry is turned off, a DorkOS terminal now also gets `DISABLE_TELEMETRY=1` and `DISABLE_ERROR_REPORTING=1`, so `claude` run there by hand sends nothing, the same as the agents DorkOS starts (DOR-5052)
+- The Mac app reads your shell profile's settings one variable at a time, so a setting whose value spans several lines can no longer be mistaken for another one (DOR-5052)
+- An install that fails before DorkOS finds the package now reports its type as unknown instead of plugin (DOR-5052)
+- The "See what's sent" and "Full contract" links on the first-run usage data card are easier to tap (DOR-5052)
+- The install counts on dorkos.ai's marketplace pages now include only packages the DorkOS marketplace lists, so the name of a private package never shows up there (DOR-5052)
 
 ## [0.146.0] - 2026-12-06
 
@@ -9959,6 +9988,7 @@ save also made DorkOS reload that file. Now it writes only when something actual
 - Keyboard shortcuts for navigation
 - Directory picker for working directory selection
 
+[0.147.0]: https://github.com/dork-labs/dorkos/compare/v0.146.0...v0.147.0
 [0.146.0]: https://github.com/dork-labs/dorkos/compare/v0.144.1...v0.146.0
 [0.144.1]: https://github.com/dork-labs/dorkos/compare/v0.144.0...v0.144.1
 [0.144.0]: https://github.com/dork-labs/dorkos/compare/v0.143.0...v0.144.0
