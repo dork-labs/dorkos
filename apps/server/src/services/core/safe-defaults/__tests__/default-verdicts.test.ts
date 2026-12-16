@@ -183,7 +183,11 @@ describe('config default verdicts cover the whole schema', () => {
     // for every way in from another device ships ON so an upgrade closes no door
     // a person opened. Each way in still starts off on its own, and the switch
     // carries a reason and a carryover rule, so a wipe never lets devices back in.
-    expect(Object.keys(PERMISSIVE_DEFAULTS).length).toBeLessThanOrEqual(24);
+    //
+    // Raised 24 -> 25 for `publishedPages.enabled` (DOR-5302): sharing pages
+    // ships ON from 0.153.2 by the PM's ruling. On shares nothing by itself; it
+    // carries a reason and a carryover rule, so a wipe never turns sharing back on.
+    expect(Object.keys(PERMISSIVE_DEFAULTS).length).toBeLessThanOrEqual(25);
   });
 });
 

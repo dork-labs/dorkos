@@ -61,7 +61,7 @@ export interface BootProgress {
 }
 
 /** What {@link createBootProgress} may be given instead of the real thing. */
-export interface BootProgressOptions {
+interface BootProgressOptions {
   /** Where the desktop hook lives; `globalThis` by default. */
   scope?: Record<symbol, unknown>;
   /** Where the one ready line goes; the server logger's `info` by default. */

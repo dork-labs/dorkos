@@ -95,14 +95,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
   ],
   [
     'a work queue’s routes are a person’s; agents use their own tools, over /mcp',
-    [
-      'DELETE /api/agents/:agentId/work-queue/items/:itemId',
-      'PATCH /api/agents/:agentId/work-queue',
-      'POST /api/agents/:agentId/work-queue/items',
-      'PATCH /api/agents/:agentId/work-queue/items/:itemId',
-      'PUT /api/agents/:agentId/work-queue/order',
-      'PUT /api/work-queues/stopped',
-    ],
+    ['PATCH /api/agents/:agentId/work-queue', 'PUT /api/work-queues/stopped'],
   ],
   [
     'whether a promise was kept is the answer of the person it was made to (DOR-3034)',
@@ -115,7 +108,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
   ],
   [
     'an agent makes and changes to-dos with its own tools, which carry its turn’s power; the mount refuses an agent’s write (DOR-3088)',
-    ['POST /api/todos', 'PATCH /api/todos/:id'],
+    ['POST /api/todos', 'PATCH /api/todos/:id', 'POST /api/todos/:id/runs'],
   ],
   ['no person signs in or up here', ['ALL /api/auth/*']],
   ['middleware in front of the routes it guards', ['ALL /api/canvas/docs/*']],

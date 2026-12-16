@@ -51,7 +51,7 @@ function unpackedTwin(file: string): string {
  * @param moduleUrl - The module to look beside; this one by default.
  * @returns The worker, or null when this build has none.
  */
-export function resolveDataUpdateWorker(moduleUrl: string = import.meta.url): WorkerEntry | null {
+function resolveDataUpdateWorker(moduleUrl: string = import.meta.url): WorkerEntry | null {
   const here = path.dirname(fileURLToPath(moduleUrl));
   const shipped = unpackedTwin(path.join(here, DATA_UPDATE_WORKER_FILE));
   if (fs.existsSync(shipped)) return { file: shipped };

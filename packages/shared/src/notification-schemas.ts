@@ -137,6 +137,11 @@ export const NOTIFICATION_KINDS = [
    */
   'turn.restarted',
   /**
+   * A watcher's wake waited past its seven days and never reached its chat (spec
+   * `one-wake-and-watchers` §5.4, DOR-3563). One row per fire; notable; relay never.
+   */
+  'wake.expired',
+  /**
    * Someone asked the host to make someone else the owner of a community this person owns, or
    * that request completed (DOR-2543). One per request and phase.
    */
@@ -236,7 +241,7 @@ export const NOTIFICATION_KINDS = [
   'shell.check_down',
   /** A spin-off report never reached the chat that started it (DOR-3561). */
   'report.undelivered',
-  /** An agent moved or dropped a promise it made to a person, with its reason (DOR-3034). */
+  /** A promise to a person moved or dropped (DOR-3034), or a to-do's run ended open (DOR-5703). */
   'todo.changed',
   /**
    * This install's id file is missing or can't be read after agents were folded from it

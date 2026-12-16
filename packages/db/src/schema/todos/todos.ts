@@ -140,6 +140,18 @@ export const todos = sqliteTable(
     notes: text('notes'),
     /** The assignee's own sort key, or NULL when unranked. Compared as a string, never shown. */
     rank: text('rank'),
+    /**
+     * The folder its turn works in, an absolute path, or NULL for the agent's own (ADR
+     * 261214-165920). Set today only by the move of a waiting work-queue item into a to-do.
+     */
+    folder: text('folder'),
+    /**
+     * The full brief its turn starts from, longer than notes allow, or NULL. Set today only by the
+     * move of a waiting work-queue item, whose prompt is kept whole. Its length is held by the code
+     * that writes it, not a CHECK: one would make the generator rebuild this table and lose its
+     * triggers.
+     */
+    brief: text('brief'),
   },
   (table) => [
     index('todos_agent_state_idx').on(table.agentId, table.state),

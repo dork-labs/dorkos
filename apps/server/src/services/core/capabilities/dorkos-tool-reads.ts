@@ -191,6 +191,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'mcp.check_global_tools': 'outside',
   // A person's Heartbeat page: each beat's summary can quote what the beat read (agents are refused).
   'heartbeat.view_page': 'outside',
+  // A person's list of memory tidies: a failed run's summary can quote the model's plan, which
+  // read the notes (person-only, DOR-4308).
+  'memory.tidy_runs': 'outside',
   mesh_discover: 'outside',
   test_extension: 'outside',
   // ── What other turns read or said ──────────────────────────────────────────
@@ -222,11 +225,12 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // An opened note marks when a line of it was saved while reading outside words.
   'memory.read': 'self',
   // Every to-do tool marks when a to-do it hands back carries a stranger's words, never for the
-  // team's own, through one check (DOR-4666, `todos/todo-word-marks.ts`). `todos.*` are behind
-  // `DORKOS_TODOS_ENABLED`.
+  // team's own, through one check (DOR-4666, `todos/todo-word-marks.ts`).
   'todos.add': 'self',
   'todos.update': 'self',
   'todos.list': 'self',
+  // "Run it again", the answer when a to-do's run ended with it open (DOR-5703).
+  'todos.run_again': 'self',
   'todo_promises.add': 'self',
   'todo_promises.update': 'self',
   'todo_promises.list': 'self',
@@ -237,6 +241,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'todos.add_promise_for_agent': 'self',
   'todos.add_as_person': 'self',
   'todos.change_as_person': 'self',
+  'todos.run_again_as_person': 'self',
   'todos.change_promise': 'self',
   'todos.confirm_promise': 'self',
   'connectors.execute_read': 'self',
@@ -430,21 +435,13 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'link.resolve': 'local',
   'chat.send': 'local',
   'chat.stop': 'local',
-  'work-queue.add': 'local',
-  'work-queue.remove': 'local',
   'work-queue.list': 'local',
   'work-queue.read_agent': 'local',
   'work-queue.configure': 'local',
-  'work-queue.reorder': 'local',
-  'work-queue.requeue': 'local',
   // A person's own queue doors: agents are refused, and the queue is the team's own words.
   'work-queue.view_queue': 'local',
   'work-queue.change_settings': 'local',
   'work-queue.stop_all': 'local',
-  'work-queue.set_order': 'local',
-  'work-queue.add_item': 'local',
-  'work-queue.remove_item': 'local',
-  'work-queue.requeue_item': 'local',
   'work-claims.claim': 'local',
   'work-claims.check': 'local',
   'work-claims.release': 'local',
@@ -476,6 +473,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'local_browser.state': 'local',
   'local_browser.ask_person': 'local',
   'memory.write': 'local',
+  // A person's memory tidy doors (DOR-4308): a mode, counts, a time and yes-or-no answers.
+  'memory.tidy_status': 'local',
+  'memory.tidy_now': 'local',
+  'memory.tidy_undo': 'local',
+  'memory.tidy_mode': 'local',
   'ui.configure_doc_channel': 'local',
   'ui.approve_doc_route': 'local',
   'ui.revoke_doc_route': 'local',

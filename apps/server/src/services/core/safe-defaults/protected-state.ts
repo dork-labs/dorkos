@@ -82,6 +82,7 @@ import { z } from 'zod';
 import { UserConfigSchema } from '@dorkos/shared/config-schema';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import { logger } from '../../../lib/logger.js';
+import { DOOR_CARRYOVERS } from './door-carryovers.js';
 import { TRUSTED_CARRYOVERS } from './trusted-carryovers.js';
 import {
   PROTECTIVE_TELEMETRY_VALUE,
@@ -365,13 +366,7 @@ export const PROTECTIVE_CARRYOVERS: readonly ProtectiveCarryover[] = [
     reason:
       'How many conversations one agent may work in at the same time. Lower is the tightened bound: fewer turns writing the same folder at once, and a person who set it to one did so because two turns collided.',
   },
-  {
-    path: 'remoteAccess.enabled',
-    direction: 'boolean',
-    protectiveValue: false,
-    reason:
-      'Remote access defaults ON so an upgrade closes nothing, and off is the one switch that shuts every way in from another device. Someone who switched it off should not have their devices let back in by a wipe (DOR-3650).',
-  },
+  ...DOOR_CARRYOVERS,
   {
     path: 'rooms.repo.enabled',
     direction: 'boolean',

@@ -75,6 +75,7 @@
       "core/approvals",
       "core/browser-registry/owner",
       "core/capabilities",
+      "core/capabilities/wire",
       "core/computer-reads",
       "core/directory",
       "core/external-mcp",
@@ -148,6 +149,7 @@
       "browserProfiles",
       "chatLinks",
       "codexThreads",
+      "computerOutbox",
       "extensionStartReceipts",
       "opencodeCommandInputs",
       "opencodeSessions",
@@ -175,7 +177,6 @@
       "agentDenials",
       "agentIdentityTokens",
       "agentPauses",
-      "agentWorkItems",
       "agentWorkQueues",
       "agents",
       "apikey",
@@ -310,11 +311,11 @@
       "verification",
       "wakeFires",
       "wakeRegistrations",
+      "wireReceipts",
       "workClaims",
       "workLinks",
       "workProgramClaims",
-      "workQueueControl",
-      "workQueueItemAuthority"
+      "workQueueControl"
     ]
   }
 }

@@ -23,7 +23,7 @@ import { STARTUP_TIMEOUT_MS } from './shared/boot-timeouts';
 import { serverOrigin } from './shared/server-address';
 
 /** Where the server finds the hook. Mirrors the server's own copy. */
-export const MIGRATION_PHASE_HOOK = Symbol.for('dorkos.desktop.migrationPhase');
+const MIGRATION_PHASE_HOOK = Symbol.for('dorkos.desktop.migrationPhase');
 
 /**
  * What the server tells the hook: a structural copy of its `MigrationPhaseEvent`.

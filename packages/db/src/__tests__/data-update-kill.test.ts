@@ -138,7 +138,10 @@ describe('a data update stopped part way', () => {
     const after = inspect(dbPath);
     expect(after).toMatchObject({ integrity: 'ok', foreignKeys: [], applied: 3, people: PEOPLE });
     expect(after.tables).toContain('filler');
-  }, 15_000);
+    // Two real child processes, each loading the package through tsx, a slow
+    // migration with a million rows, and a 1.1 s wait between them. 15 s ran out
+    // on loaded CI shards three times on Dec 15-16 while main stayed green.
+  }, 60_000);
 
   it('ends the process at the test stop hook with nothing applied', async () => {
     const dir = tempDir(dirs);

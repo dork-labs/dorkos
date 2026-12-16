@@ -50,6 +50,8 @@ let gatePathEntries = #"""
 ^packages/shared/src/(tools-port|computer-records)\.ts$
 ^packages/shared/src/computer-records/
 ^apps/server/src/services/runs/records/
+^apps/server/src/services/runs/wire-receipts/
+^apps/server/src/startup/wire-tools/
 ^apps/server/src/services/conversations/chat-origin/chat-rekey\.ts$
 ^apps/server/src/services/session/recovery/rekey-metadata\.ts$
 ^apps/server/src/services/notifications/emitters/run-lifecycle\.ts$
@@ -104,7 +106,8 @@ let gatePathEntries = #"""
 ^scripts/(arm-door|qa-real-data|design-ok|queue-repeat-guard|queue-reentry|queue-supersede|pr-gates-check|security-findings)\.sh$
 ^scripts/(daily-release|classify-review-failure|review-gh|review-mode|security-verdict-check)\.sh$
 ^scripts/test-daily-release(-rehearse|-rebackmerge|-cut|-inputs)?\.sh$
-^scripts/ci/(tag-is-on-main|release-branch-contents|exact-revert-check)\.sh$
+^scripts/ci/(tag-is-on-main|release-branch-contents|exact-revert-check|review-release-pr-trust|community-pg-green)\.sh$
+^scripts/ci/community-pg-green\.jq$
 ^ci/security/
 ^scripts/check-design-tokens\.ts$
 ^scripts/design-tokens/

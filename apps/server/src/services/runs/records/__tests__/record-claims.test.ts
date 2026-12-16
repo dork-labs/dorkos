@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
-import type { ComputerRecord } from '@dorkos/shared/computer-records';
+import type { ComputerRecord, ComputerRecordOf } from '@dorkos/shared/computer-records';
 import type { RunStatus } from '@dorkos/shared/turn-port';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
@@ -26,12 +26,12 @@ import { RunStore } from '../../run-store.js';
 import { mintLocalRecordFrom } from '../from.js';
 import {
   createRecordWriters,
-  RecordWriterNotReadyError,
   resetRecordPorts,
   setRecordPorts,
   type RecordFrom,
   type RecordWriters,
 } from '../index.js';
+import { RecordWriterNotReadyError } from '../ports.js';
 
 const EPOCH = '01BOOTEPOCH000000000000000';
 const OTHER_EPOCH = '01OTHERBOOT000000000000000';
@@ -57,7 +57,10 @@ function runOf(chat: string, status: RunStatus = 'running', agentId = AGENT, epo
 
 const agent = (agentId = AGENT) => ({ kind: 'agent', agentId }) as const;
 const runtime = { kind: 'runtime', runtime: 'codex' } as const;
-const beat = (chatId: string, actor: ComputerRecord['actor'] = agent()): ComputerRecord => ({
+const beat = (
+  chatId: string,
+  actor: ComputerRecord['actor'] = agent()
+): ComputerRecordOf<'beat_noted'> => ({
   kind: 'beat_noted',
   actor,
   at: AT,
@@ -286,7 +289,7 @@ describe('the local source has one minter (S-B)', () => {
   const specifiers = (text: string) =>
     [...text.matchAll(/\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/gu)].map((match) => match[1]!);
 
-  it('only the record writers and the in-process sink import the source module', () => {
+  it('only the writers, the in-process sink and the wire receiver import it', () => {
     const importers = fs
       .readdirSync(src, { recursive: true, encoding: 'utf8' })
       .filter((file) => /\.[cm]?[jt]sx?$/u.test(file) && !/(^|\/)__tests__\//u.test(file))
@@ -299,7 +302,21 @@ describe('the local source has one minter (S-B)', () => {
         )
       )
       .sort();
-    expect(importers).toEqual(['services/runs/records/index.ts', 'services/runs/run-bindings.ts']);
+    expect(importers).toEqual([
+      'services/runs/records/index.ts',
+      'services/runs/run-bindings.ts',
+      'services/runs/wire-receipts/wire-receiver.ts',
+    ]);
+  });
+
+  it('the wire receiver mints only another computer’s source, never the local one (W14)', () => {
+    const receiver = fs.readFileSync(
+      path.join(src, 'services/runs/wire-receipts/wire-receiver.ts'),
+      'utf8'
+    );
+    const [statement] = receiver.match(/^import[^;]*from '\.\.\/records\/from\.js';/mu) ?? [];
+    expect(statement).toMatch(/mintComputerRecordFrom/u);
+    expect(statement).not.toMatch(/mintLocalRecordFrom|\*/u);
   });
 
   it('the record writers neither take the minter nor pass it on', () => {
@@ -370,7 +387,10 @@ describe('a notice about an agentless chat, from its runtime (C11 K5, C13-3)', (
   // The chat's own session record positively names no agent (Security S-A).
   beforeEach(() => setRecordPorts({ chatAgent: () => 'none' }));
 
-  const reset = (chatId: string, actor: ComputerRecord['actor'] = runtime): ComputerRecord => ({
+  const reset = (
+    chatId: string,
+    actor: ComputerRecord['actor'] = runtime
+  ): ComputerRecordOf<'notice'> => ({
     kind: 'notice',
     actor,
     at: AT,

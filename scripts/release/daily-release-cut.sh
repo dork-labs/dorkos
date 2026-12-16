@@ -16,7 +16,7 @@
 #   version= when exit is 0. For ROLLBACK, previous is P's VERSION. For
 #   RESUME <X.Y.Z>, the plan must come to X.Y.Z, or exit is 1. Once the plan
 #   passes, main's scripts/release-checks/chromium-age.ts (Security's DOR-3876
-#   condition, `/system:release` Check 8) measures the fallback Chromium pinned
+#   condition, `/system-release` Check 8) measures the fallback Chromium pinned
 #   in P's playwright-backend.ts: its exit 1 with its `STOP.` verdict (over the
 #   limit) is exit 4, an exit 1 without it (a crash or a throw: the check
 #   failed) is exit 6, and its exit 2 or anything else (could not measure) is

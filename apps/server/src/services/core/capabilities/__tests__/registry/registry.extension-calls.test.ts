@@ -205,7 +205,7 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, the three chat stops, the owner’s three connection lowers, a person’s four to-do writes, the credits answer and twenty-six handler-rules doors', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the three chat stops, the owner’s three connection lowers, a person’s five to-do writes, a person’s three memory tidy writes, the credits answer and twenty-six handler-rules doors', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.network !== undefined)
       .map((capability) => [
@@ -311,6 +311,27 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
         '/api/marketplace/held-back/{name}/review',
         undefined,
       ],
+      [
+        'memory.tidy_mode',
+        'person-held',
+        'post',
+        '/api/agents/{agentId}/memory-tidy/mode',
+        'person',
+      ],
+      [
+        'memory.tidy_now',
+        'person-held',
+        'post',
+        '/api/agents/{agentId}/memory-tidy/runs',
+        'person',
+      ],
+      [
+        'memory.tidy_undo',
+        'person-held',
+        'post',
+        '/api/agents/{agentId}/memory-tidy/restores',
+        'person',
+      ],
       ['notifications.mark_all_read', 'handler-rules', 'patch', '/api/notifications', undefined],
       ['notifications.mark_read', 'handler-rules', 'patch', '/api/notifications/{id}', undefined],
       ['onboarding.post_welcome', 'handler-rules', 'post', '/api/onboarding/welcome', 'person'],
@@ -391,6 +412,7 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
         '/api/todo-promises/{id}/confirmation',
         'person',
       ],
+      ['todos.run_again_as_person', 'person-held', 'post', '/api/todos/{id}/runs', 'person'],
       ['workbench.check_port', 'handler-rules', 'post', '/api/workbench/port-checks', undefined],
       ['workspaces.read_ports', 'handler-rules', 'post', '/api/workspaces/ports', undefined],
     ]);

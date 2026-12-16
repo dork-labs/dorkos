@@ -10,8 +10,7 @@
  * @vitest-environment node
  */
 import { gateViewOf } from '../declarations/gate-action.js';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { env } from '../../../../env.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
@@ -60,18 +59,7 @@ async function ranAtFull(sessionId: string) {
 }
 
 describe('the census: every DorkOS tool is classed', () => {
-  // Flag-gated tools are counted too, so a to-do tool cannot land unclassed and ship that way when
-  // the flag flips (DOR-4666). The docs registry reads the flag each time it is composed.
-  const flags = env as { DORKOS_TODOS_ENABLED: boolean };
-  const ambientTodos = flags.DORKOS_TODOS_ENABLED;
-  beforeEach(() => {
-    flags.DORKOS_TODOS_ENABLED = true;
-  });
-  afterAll(() => {
-    flags.DORKOS_TODOS_ENABLED = ambientTodos;
-  });
-
-  it('counts the flag-gated to-do tools', () => {
+  it('counts the to-do tools', () => {
     const ids = composeCapabilityRegistryForDocs().capabilities.map(
       (capability) => gateViewOf(capability).id
     );

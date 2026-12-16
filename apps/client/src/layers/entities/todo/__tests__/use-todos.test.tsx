@@ -10,7 +10,6 @@ import { createMockTodo, createMockTransport } from '@dorkos/test-utils';
 import { TransportProvider } from '@/layers/shared/model';
 import { useTodoBadge, useTodos } from '../model/use-todos';
 import { useUpdateTodo } from '../model/use-todo-mutations';
-import { useTodosEnabled, useTodosEnabledState } from '../model/use-todos-config';
 
 function createWrapper(transport: Transport) {
   const queryClient = new QueryClient({
@@ -35,12 +34,6 @@ describe('useTodos', () => {
     expect(transport.listTodos).toHaveBeenCalledWith({ view: 'by-me', due: 'today' });
     expect(result.current.data).toEqual({ todos: [todo], doneCount: 2, badge: 1 });
   });
-
-  it('asks nothing while held', () => {
-    const transport = createMockTransport();
-    renderHook(() => useTodos({}, { enabled: false }), { wrapper: createWrapper(transport) });
-    expect(transport.listTodos).not.toHaveBeenCalled();
-  });
 });
 
 describe('useTodoBadge', () => {
@@ -50,29 +43,6 @@ describe('useTodoBadge', () => {
     const { result } = renderHook(() => useTodoBadge(), { wrapper: createWrapper(transport) });
     await waitFor(() => expect(result.current).toBe(4));
     expect(transport.listTodos).toHaveBeenCalledWith({ view: 'mine' });
-  });
-});
-
-describe('useTodosEnabled', () => {
-  it('is off for a server that does not report to-dos', async () => {
-    const transport = createMockTransport();
-    vi.mocked(transport.getConfig).mockResolvedValue(
-      {} as Awaited<ReturnType<Transport['getConfig']>>
-    );
-    const { result } = renderHook(() => useTodosEnabledState(), {
-      wrapper: createWrapper(transport),
-    });
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(result.current.enabled).toBe(false);
-  });
-
-  it('is on when the server says so', async () => {
-    const transport = createMockTransport();
-    vi.mocked(transport.getConfig).mockResolvedValue({ todos: { enabled: true } } as Awaited<
-      ReturnType<Transport['getConfig']>
-    >);
-    const { result } = renderHook(() => useTodosEnabled(), { wrapper: createWrapper(transport) });
-    await waitFor(() => expect(result.current).toBe(true));
   });
 });
 

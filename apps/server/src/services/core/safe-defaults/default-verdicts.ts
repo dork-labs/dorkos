@@ -393,8 +393,6 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   'remoteComputers.enabled': false,
   // Docs stay off until a person tries them (DOR-2993).
   'docs.enabled': false,
-  // The published pages screen stays hidden until a person tries it (DOR-5302).
-  'publishedPages.enabled': false,
   // Spaces stay hidden until a person opts in (DOR-2740).
   'spaces.enabled': false,
   // No account is open to agents' own picks until a person opens it
@@ -727,6 +725,11 @@ export const PERMISSIVE_DEFAULTS: Readonly<Record<string, PermissiveDefault>> = 
     value: true,
     reason:
       "Projecting `.agents/` and installed plugins into a project's harness directories is what makes an installed skill actually reach the agent; without it, every install would silently do nothing. Writes are confined to harness directories inside projects the person has already opened.",
+  },
+  'publishedPages.enabled': {
+    value: true,
+    reason:
+      'Sharing pages ships on from 0.153.2 (DOR-5302): the Published pages screen shows, and a person may share a page by password. On does nothing by itself: nothing is published, shared or sent to DorkOS Cloud until a person (or an agent, through the held share tools) acts on one page, and every share is audited. The three share tools stay off the remote /mcp, and a turn that read outside words asks first. Off is one switch, the Published pages row in the Control Center, closed to agent writes except to turn it off (operator-only).',
   },
   'runtimes.claudeCode.persistentSession': {
     value: true,

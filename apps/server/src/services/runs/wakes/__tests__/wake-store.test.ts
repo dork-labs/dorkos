@@ -3,7 +3,7 @@
  * every illegal pair, the limits of §4.4 (P14's store half), the fire rate
  * count, and the CHECKs that hold the same rules in the table. Real SQLite.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   eq,
   WAKE_END_CAUSES,
@@ -14,12 +14,14 @@ import {
   type Db,
 } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { EffectStore } from '../../effects/effect-store.js';
 import {
   canMoveWake,
   WAKE_LIMITS,
   WakeStore,
   WakeStoreError,
   type NewWakeRegistration,
+  type WakeAuditLine,
   type WakeEndCause,
   type WakeEndState,
   type WakeState,
@@ -69,7 +71,8 @@ const count = () => db.select().from(wakeRegistrations).all().length;
 beforeEach(() => {
   db = createTestDb();
   now = Date.parse('2026-12-08T12:00:00.000Z');
-  wakes = new WakeStore(db, { now: () => now });
+  // With its outbox: an end a chat is told of writes its notice there (§6.5).
+  wakes = new WakeStore(db, { now: () => now, effects: new EffectStore(db, { now: () => now }) });
 });
 
 describe('the store’s words', () => {
@@ -330,5 +333,37 @@ describe('the fire rate (§4.4)', () => {
         })
         .run()
     ).toThrow(/UNIQUE/);
+  });
+});
+
+describe('a watch that ends because its chat is gone (§4.5)', () => {
+  let recorded: Mock<(line: WakeAuditLine) => void>;
+
+  beforeEach(() => {
+    recorded = vi.fn<(line: WakeAuditLine) => void>();
+    wakes = new WakeStore(db, {
+      now: () => now,
+      effects: new EffectStore(db, { now: () => now }),
+      audit: recorded,
+    });
+  });
+
+  it.each([
+    ['its chat is gone', (id: string) => wakes.endForGoneChat(wakes.get(id)!.sessionId)],
+    ['its chat cannot be woken', (id: string) => wakes.endForUnreachableChat(id)],
+  ])('tells nobody, and the audit trail records it, when %s', (_why, endIt) => {
+    // Fails if a `chat_gone` end is only logged.
+    const { id } = wakes.create(ask());
+    endIt(id);
+    expect(wakes.get(id)).toMatchObject({ state: 'ended', endedBy: 'chat_gone' });
+    expect(recorded).toHaveBeenCalledTimes(1);
+    expect(recorded.mock.calls[0]![0]).toMatchObject({
+      action: 'wake.watch_ended',
+      target: { type: 'wake_registration', id },
+    });
+    expect(db.select().from(wakeFires).all()).toEqual([]);
+    // Already ended: nothing more is recorded.
+    endIt(id);
+    expect(recorded).toHaveBeenCalledTimes(1);
   });
 });

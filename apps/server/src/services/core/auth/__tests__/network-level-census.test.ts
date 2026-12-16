@@ -193,7 +193,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   // 261125-114705): pausing lowers power (`lowers-power`), and a person's own
   // to-do writes are held to the network hold (`person-held`, DOR-5070); so does
   // stopping a chat or one of its tasks (`lowers-power`, DOR-4978).
-  'Capability paths: the dispatcher refuses act and destructive tiers; pausing and a person’s to-do writes declare a network mode':
+  'Capability paths: the dispatcher refuses act and destructive tiers; pausing and a person’s to-do and memory tidy writes declare a network mode':
     [
       'POST /api/agents/:agentId/pause',
       'POST /api/sessions/:sessionId/interrupt',
@@ -201,6 +201,11 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'POST /api/sessions/:sessionId/background-stops',
       'POST /api/todos',
       'PATCH /api/todos/:id',
+      'POST /api/todos/:id/runs',
+      // A person's memory tidy writes (DOR-4308): `person-held`, as the to-do writes are.
+      'POST /api/agents/:agentId/memory-tidy/runs',
+      'POST /api/agents/:agentId/memory-tidy/restores',
+      'POST /api/agents/:agentId/memory-tidy/mode',
       'PATCH /api/todo-promises/:id',
       'PUT /api/todo-promises/:id/confirmation',
       'POST /api/agents/:agentId/resume',

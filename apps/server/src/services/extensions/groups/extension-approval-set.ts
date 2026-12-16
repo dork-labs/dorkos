@@ -135,6 +135,7 @@ function wasAllowedBefore(
 function combinedGrant(waiting: readonly WaitingMember[]): ApprovalSetGrant {
   const fullAccess: string[] = [];
   const agents: string[] = [];
+  const wakes: string[] = [];
   const programs = new Set<string>();
   const tools = new Set<string>();
   const hosts = new Set<string>();
@@ -143,6 +144,7 @@ function combinedGrant(waiting: readonly WaitingMember[]): ApprovalSetGrant {
     if (echo.permissions.runtime === 'in-process' && runsServer)
       fullAccess.push(record.manifest.name);
     if (echo.permissions.agents) agents.push(record.manifest.name);
+    if (echo.permissions.wakes) wakes.push(record.manifest.name);
     for (const program of echo.permissions.run) programs.add(program);
     for (const host of echo.permissions.net) hosts.add(host);
     for (const check of record.toolChecks ?? []) if (check.ok) tools.add(check.title || check.name);
@@ -153,6 +155,7 @@ function combinedGrant(waiting: readonly WaitingMember[]): ApprovalSetGrant {
     programs: sorted(programs),
     agentTools: sorted(tools),
     agents,
+    ...(wakes.length > 0 ? { wakes } : {}),
     network: { anything: fullAccess.length > 0, hosts: sorted(hosts) },
   };
 }

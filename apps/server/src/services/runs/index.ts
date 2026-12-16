@@ -355,6 +355,8 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     now,
     effects,
     chatLock: (chatKey, fn) => withDispatchMutex(chatKeyOf(chatKey), fn),
+    ...(handlerDeps?.appNameOf ? { appNameOf: handlerDeps.appNameOf } : {}),
+    ...(handlerDeps?.audit ? { audit: handlerDeps.audit } : {}),
   });
   // A watcher's run reads its words from its fire; a refused one ends its watch (one-wake §5.3).
   port.registerSource(WAKE_FIRE_SOURCE, wakeFireWords(wakes));
@@ -372,6 +374,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         effects,
         port,
         wakes,
+        now,
         ...(handlerDeps?.chatExists ? { chatExists: handlerDeps.chatExists } : {}),
         ...(handlerDeps?.roomForSession ? { roomForSession: handlerDeps.roomForSession } : {}),
       }),

@@ -26,9 +26,24 @@ import { noteNonBeatMessage } from '../../services/heartbeats/beat-turns.js';
 import { writeComputerNotice } from '../../services/notifications/computer-records/notice-port.js';
 import { markChatTurnOutsideText } from '../../services/record/audit/outside-text-stream.js';
 import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
-import { recordRuntimeToolCall } from '../../services/record/audit/record-tool-use.js';
+import {
+  isDorkosTool,
+  isFinished,
+  operationOf,
+  recordRuntimeToolCall,
+} from '../../services/record/audit/record-tool-use.js';
 import { recordFailedSeatTurn } from '../../services/rooms/reseat/failed-seat-record.js';
-import { setRecordPorts, type RecordPorts } from '../../services/runs/records/index.js';
+import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js';
+import { setLiveRunRead } from '../../services/core/record-producer/record-producer.js';
+import { getRunRecord } from '../../services/runs/index.js';
+import { liveRunReadOf } from './live-run-read.js';
+// declares the tool-call producer at boot so requireRecordSink covers it; W20 replaces this with the real install
+import '../../services/core/record-producer/tool-call-records.js';
+import {
+  setRecordPorts,
+  type RecordPorts,
+  type ToolCallPhase,
+} from '../../services/runs/records/index.js';
 import { requireRecordSink } from '../../services/session/turn-port/index.js';
 import { chatRekeyDeps } from '../space-views.js';
 
@@ -60,9 +75,11 @@ export function chatAgentOf(db: Db, chatId: string): 'agent' | 'none' | 'unknown
  * @param call - The call, with the checked agent's home when it has one.
  * @param outcome - How it came out.
  * @param error - What went wrong, when it failed.
+ * @public C13's tool-call record writer (specs/computer-side-starts-alone/02-specification.md
+ *   §5.5, DOR-5152). {@link wireRecordPorts} wires it here; its own test imports it.
  */
 export const writeRuntimeToolCall: NonNullable<RecordPorts['toolCall']> = (
-  { agentPath, ...call },
+  { agentPath, phase, ...call },
   outcome,
   error
 ) => {
@@ -72,7 +89,63 @@ export const writeRuntimeToolCall: NonNullable<RecordPorts['toolCall']> = (
     agentPath !== undefined
       ? accounts.agentAtHome(agentPath)
       : accounts.unidentified(`A ${call.runtime} session outside any agent's home`);
-  recordRuntimeToolCall({ ...call, actor }, outcome, error);
+  if (phase === undefined) {
+    recordRuntimeToolCall({ ...call, actor }, outcome, error);
+    return;
+  }
+  // Another computer's call still running, or its helper started (W14): one action, the
+  // summary from this table, never from the record's word (Security, W14-5 shapes). A call
+  // already recorded as finished is never said to be running after it, whatever the order.
+  if (isDorkosTool(call.runtime, call.name)) return;
+  const helper = phase === 'helper_started';
+  if (!helper && isFinished(call.sessionId, call.toolCallId)) return;
+  recordAudit({
+    actor,
+    source: {
+      surface: 'runtime-tool',
+      runtime: call.runtime,
+      sessionId: call.sessionId,
+      toolCallId: call.toolCallId,
+      ...call.reportedBy,
+    },
+    action: 'runtime.tool_used',
+    operation: helper ? 'execute' : operationOf(call.name),
+    // A helper's later calls name it (`causedBy: helper:<id>`), so its row is the helper.
+    target: helper ? { type: 'helper', id: call.toolCallId } : null,
+    outcome: 'ok',
+    summary: PHASE_SUMMARY[phase](call.name),
+  });
+};
+
+/** What a row in each phase says, around the tool's already-cleaned name. */
+const PHASE_SUMMARY: Record<ToolCallPhase, (name: string) => string> = {
+  still_running: (name) => `Began ${name}; no result before the reply ended`,
+  helper_started: () => 'Started a helper',
+};
+
+/**
+ * Another computer's relay event, as an audit row (W14, Security M2): acted
+ * by this home's system account, never the owner or a person; its source
+ * names the computer; only the owner reads it, named by the relay's own
+ * owner read, as the home's own relay rows are.
+ *
+ * @param row - The row in the home's own words.
+ * @param hostId - The computer that reported it.
+ * @returns Whether a row was written.
+ * @internal Exported for testing.
+ */
+export const writeComputerRelay: NonNullable<RecordPorts['computerRelay']> = (row, hostId) => {
+  const accounts = auditTrail()?.accounts;
+  if (!accounts) return false;
+  return (
+    recordAudit({
+      ...row,
+      actor: accounts.system(),
+      source: { surface: 'relay', via: 'computer', hostId },
+      visibility: 'participants',
+      participants: [relayOwnerActor().accountId],
+    }) !== undefined
+  );
 };
 
 /**
@@ -87,6 +160,8 @@ export const writeRuntimeToolCall: NonNullable<RecordPorts['toolCall']> = (
  * @param meshCore - Mesh, read when a record names an agent; absent until it is built.
  */
 export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): void {
+  // A computer-side record names its chat’s live run and that run’s own actor (W14).
+  setLiveRunRead(liveRunReadOf(() => getRunRecord()?.store));
   setRecordPorts({
     agentOf: (agentId) => {
       const mesh = meshCore();
@@ -99,6 +174,7 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     configWrite: logConfigWrite,
     audit: (input) => recordAudit(input) !== undefined,
     toolCall: writeRuntimeToolCall,
+    computerRelay: writeComputerRelay,
     fullAction: recordFullAction,
     advisor: accountAdvisorOwner,
     outsider: markRunningTurnOutsider,

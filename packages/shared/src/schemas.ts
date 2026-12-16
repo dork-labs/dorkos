@@ -5290,18 +5290,6 @@ export const ServerConfigSchema = z
       })
       .optional()
       .openapi({ description: 'Relay message bus feature state' }),
-    todos: z
-      .object({
-        enabled: z.boolean().openapi({
-          description:
-            'Whether the to-do routes are mounted (`DORKOS_TODOS_ENABLED`). Read once, at boot',
-        }),
-      })
-      .optional()
-      .openapi({
-        description:
-          'To-dos feature state. Absent from an older server, which a client reads as off',
-      }),
     yourBrowser: z
       .object({
         enabled: z.boolean().openapi({
@@ -5614,6 +5602,18 @@ export const ServerConfigSchema = z
       .openapi({
         description:
           'What agents may say when you come back after an absence (spec `team-room-home` D5.2). A server that does not report this block has no such setting, and a client must not offer the switch',
+      }),
+    publishedPages: z
+      .object({
+        enabled: z.boolean().openapi({
+          description:
+            'Whether the Published pages screen shows and pages may be shared by password (`publishedPages.enabled`, DOR-5302). On by default since 0.153.2; written through PATCH /api/config, and its switch is in the Control Center',
+        }),
+      })
+      .optional()
+      .openapi({
+        description:
+          'Published pages, read here because the setting graduated out of Settings → Experiments. A server too old to report it lists the setting as an experiment instead',
       }),
     workbench: z
       .object({

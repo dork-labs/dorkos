@@ -30,7 +30,13 @@ import { namesCookieStore } from '../../claude-code/shell-guard/cookie-store-wri
 import { namesProtectedWrite } from '../../claude-code/shell-guard/protected-writes.js';
 import { namesSetup } from '../../claude-code/shell-guard/shell-check.js';
 import { refusalWords } from '../../claude-code/shell-guard/refusal-words.js';
+import type { HeldFolders } from '../../claude-code/folder-settings/dev-link-deny.js';
+import type { HeldFolderKind } from '../../claude-code/folder-settings/held-folder-test.js';
+import { heldFolderWords } from '../../claude-code/folder-settings/held-folder-words.js';
 import { unreachableVerdict } from '../../claude-code/shell-guard/verdict.js';
+
+/** The held-only folder kinds a refused write can name. */
+const HELD_KINDS: readonly HeldFolderKind[] = ['dev-link', 'own-mini-apps', 'other-mini-apps'];
 
 /** What the model is told when a shell write to a protected file is refused. */
 const SHELL_PROTECTED_WRITE_REASON =
@@ -49,7 +55,14 @@ const SHELL_CHECK_DOWN_REASON =
   'DorkOS’s check on shell commands didn’t start in time, so this command did not run. Retry this exact command in a few seconds. Don’t reword it.';
 
 /** What {@link checkShellProtectedWrites} decided. */
-type ShellProtectedWriteVerdict = { allowed: true } | { allowed: false; reason: string };
+type ShellProtectedWriteVerdict =
+  | { allowed: true }
+  | {
+      allowed: false;
+      reason: string;
+      /** For a write into a folder a held turn may not write (DOR-5023): which one. */
+      held?: HeldFolderKind;
+    };
 
 /** One shell command about to run. */
 interface ShellProtectedWriteCheck {
@@ -71,6 +84,8 @@ interface ShellProtectedWriteCheck {
   full: boolean;
   /** Which runtime asked, for the log line. */
   runtime: 'opencode' | 'doe';
+  /** The folders this turn may not write because it is held (DOR-5023); left out when it isn't. */
+  heldFolders?: HeldFolders;
   /** The guard's check (tests); the server's own otherwise. */
   check?: ShellChecker;
 }
@@ -120,6 +135,7 @@ export async function checkShellProtectedWrites(
         // which shell OpenCode's `bash` tool runs isn't recorded, so its shell is unknown (Z1).
         unclearRefuses: true,
         shell: runtime === 'doe' ? 'sh' : 'unknown',
+        ...(call.heldFolders ? { heldFolders: call.heldFolders } : {}),
       },
       false
     );
@@ -137,8 +153,13 @@ export async function checkShellProtectedWrites(
   switch (result.write) {
     case 'none':
       return { allowed: true };
-    case 'writes':
-      return refuse(refusalWords(result) ?? SHELL_PROTECTED_WRITE_REASON, 'writes');
+    case 'writes': {
+      // A held-only folder gets the words the file tools give for it, and says which (DOR-5023).
+      const held = HELD_KINDS.find((kind) => kind === result.about);
+      const words = heldFolderWords(result.about) ?? refusalWords(result);
+      const refused = refuse(words ?? SHELL_PROTECTED_WRITE_REASON, 'writes');
+      return held && !refused.allowed ? { ...refused, held } : refused;
+    }
     case 'unreadable':
       return refuse(SHELL_UNCHECKED_WRITE_REASON, 'unreadable');
     case 'unclear':

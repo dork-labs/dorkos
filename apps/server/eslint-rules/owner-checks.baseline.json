@@ -69,24 +69,6 @@
         }
       ]
     },
-    "services/core/browser-registry/owner/owner-scope-resolver.ts": {
-      "readOwnerAccount": [
-        {
-          "class": "d",
-          "n": 2,
-          "step": "G11",
-          "reason": "this computer's own things: browser registry owner scope"
-        }
-      ],
-      "refuseUnlessAccountOwner": [
-        {
-          "class": "d",
-          "n": 2,
-          "step": "G11",
-          "reason": "this computer's own things: browser registry owner scope"
-        }
-      ]
-    },
     "services/rooms/handoff/seat-capabilities.ts": {
       "isOwnerCaller": [
         {

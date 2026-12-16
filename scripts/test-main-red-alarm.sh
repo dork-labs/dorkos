@@ -407,7 +407,8 @@ sched_fx() { # "name|file" per workflow: one schedule run each, as the list API 
   jq -n --argjson r "$json" '{workflow_runs: $r}' >"$FX/schedule-runs"
 }
 reset_act
-sched_fx 'ci-steward|ci-steward.yml' 'Evals|evals.yml' 'ci-steward|ci-steward.yml' 'bad`name|x.yml' 'odd|dynamic/thing'
+sched_fx 'ci-steward|ci-steward.yml' 'Evals|evals.yml' 'ci-steward|ci-steward.yml' 'bad`name|x.yml' 'odd|dynamic/thing' \
+  'Windows packaging dry run|windows-package-dry-run.yml'
 runs_fx ci-steward.yml '1 success 2026-11-25T05:00:00Z' '2 failure 2026-11-26T05:00:00Z'
 run_act
 check 'found workflow, one red run: no write' '0 ' "$rc $(writes)"
@@ -415,6 +416,8 @@ check 'found workflow: read by its schedule runs on main, once' 1 \
   "$(grep -c 'repos/made-up/repo/actions/workflows/ci-steward.yml/runs?branch=main&event=schedule&' "$FX/reads")"
 check 'a workflow WORKFLOWS reads by schedule is not read twice' 1 \
   "$(grep -c 'repos/made-up/repo/actions/workflows/evals.yml/runs' "$FX/reads")"
+check 'a SELF_ALERTING workflow is never read' 0 \
+  "$(grep -c 'workflows/windows-package-dry-run.yml' "$FX/reads")"
 check 'names or paths outside the safe shape are skipped' 0 \
   "$(grep -c 'workflows/x.yml\|workflows/thing' "$FX/reads")"
 check 'found workflow: polled with a streak' 'ci-steward: QUIET red-short' "$(grep '^ci-steward:' "$tmp/act.out")"
@@ -463,6 +466,13 @@ runs_fx ci-steward.yml '2 failure 2026-11-24T05:00:00Z' '3 failure 2026-11-25T05
 run_act
 check 'a main-is-red issue is not a schedule issue: a schedule issue opens' \
   'api --method POST repos/made-up/repo/issues -f title=main schedule is red: ci-steward -f body=@1 -f labels[]=main-red' "$(writes)"
+
+reset_act
+sched_fx 'nightly-new|nightly.yml' 'nightly-old|nightly.yml'
+runs_fx nightly.yml '1 failure 2026-11-25T05:00:00Z' '2 failure 2026-11-26T05:00:00Z'
+run_act
+check 'a renamed workflow is watched once, under its newest name' \
+  'api --method POST repos/made-up/repo/issues -f title=main schedule is red: nightly-new -f body=@1 -f labels[]=main-red' "$(writes)"
 
 reset_act
 jq -n '{workflow_runs: [range(100) | {name: "ci-steward", path: ".github/workflows/ci-steward.yml"}]}' >"$FX/schedule-runs"

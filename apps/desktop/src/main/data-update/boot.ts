@@ -28,7 +28,7 @@ import {
 import { hideDataUpdateWindow, nextTryAgain, showDataUpdate } from './window';
 
 /** How long a start runs before its window appears. */
-export const DATA_UPDATE_WINDOW_DELAY_MS = 800;
+const DATA_UPDATE_WINDOW_DELAY_MS = 800;
 
 /** What {@link startServerShowingUpdate} needs from the shell. */
 export interface DataUpdateBootDeps {

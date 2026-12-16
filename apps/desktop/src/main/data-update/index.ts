@@ -5,7 +5,6 @@
  *
  * @module main/data-update
  */
-export { startServerShowingUpdate, DATA_UPDATE_WINDOW_DELAY_MS } from './boot';
+export { startServerShowingUpdate } from './boot';
 export { confirmStoppingDataUpdate } from './confirm-quit';
-export { DataUpdateFailedError, isDataUpdateRunning } from './progress';
 export { focusDataUpdateWindow, handOffDataUpdateWindow } from './window';

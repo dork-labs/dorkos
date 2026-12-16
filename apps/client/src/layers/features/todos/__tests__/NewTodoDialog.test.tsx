@@ -3,19 +3,25 @@
  */
 /**
  * The New to-do dialog (DOR-3088): Enter adds the to-do for the person, a picked date goes as the
- * end of that local day, and nothing is sent without a title.
+ * end of that local day, nothing is sent without a title, and an agent's to-do can carry a folder
+ * and a brief under More (DOR-5704).
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { Transport } from '@dorkos/shared/transport';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import { TransportProvider } from '@/layers/shared/model';
 import { TODO_WHAT_MAX } from '@dorkos/shared/todo-promise-schemas';
 import { NewTodoDialog, titleFromMessage, type TodoMessageSource } from '../index';
 
 beforeAll(() => {
+  // The agent picker's listbox needs these to open in jsdom.
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.setPointerCapture = () => {};
+  Element.prototype.releasePointerCapture = () => {};
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: (query: string) => ({
@@ -33,8 +39,12 @@ beforeAll(() => {
 
 afterEach(cleanup);
 
+const AGENT = { id: '01JMADEUPAGENTULID0000000', name: 'Juniper', projectPath: '/agents/juniper' };
+
 function renderDialog(source?: TodoMessageSource) {
-  const transport = createMockTransport();
+  const transport = createMockTransport({
+    listMeshAgentPaths: vi.fn().mockResolvedValue({ agents: [AGENT] }),
+  } as Partial<Transport>);
   const onOpenChange = vi.fn();
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -99,6 +109,36 @@ describe('NewTodoDialog', () => {
         what: 'Renew the domain',
         assignee: { kind: 'person', account: 'owner' },
         sourceEntryId: 'entry-7',
+      })
+    );
+  });
+});
+
+describe('More, for an agent’s to-do (DOR-5704)', () => {
+  it('is not offered for your own to-do', () => {
+    renderDialog();
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+  });
+
+  it('sends a folder and a brief, trimmed, for an agent', async () => {
+    const user = userEvent.setup();
+    const { transport } = renderDialog();
+    await user.type(screen.getByLabelText('To-do'), 'Fix the build');
+    await waitFor(() => expect(transport.listMeshAgentPaths).toHaveBeenCalled());
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+    fireEvent.click(
+      await within(screen.getByRole('listbox')).findByRole('option', { name: 'Juniper' })
+    );
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    await user.type(screen.getByLabelText('Folder (optional)'), ' /work/site ');
+    await user.type(screen.getByLabelText('Brief (optional)'), '  Run the tests first.  ');
+    await user.click(screen.getByRole('button', { name: 'Add to-do' }));
+    await waitFor(() =>
+      expect(transport.createTodo).toHaveBeenCalledWith({
+        what: 'Fix the build',
+        assignee: { kind: 'agent', agentId: AGENT.id },
+        folder: '/work/site',
+        brief: 'Run the tests first.',
       })
     );
   });

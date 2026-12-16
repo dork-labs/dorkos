@@ -215,7 +215,8 @@ export const RATCHETS: readonly Ratchet[] = [
     // The dead-code lane of the codebase cleanup.
     owner: 'architecture',
     takenDownBy: 'DOR-4186',
-    advisory: 'reported, never failing, until DOR-4629 decides whether knip may fail CI',
+    // Fails CI since DOR-4191, once DOR-4629 brought it to its baseline. A stale
+    // allowance only prints a note (scripts/check-knip.ts).
     needsBuild:
       'knip loads every workspace config, and those import built package output; it then reads the whole monorepo',
     prePush: false,

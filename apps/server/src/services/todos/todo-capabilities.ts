@@ -1,5 +1,6 @@
 /**
- * The `todos` capability domain (DOR-3088): `todo_add`, `todo_update` and `todos_list`.
+ * The `todos` capability domain (DOR-3088): `todo_add`, `todo_update`, `todo_run_again`
+ * (DOR-5703) and `todos_list`.
  *
  * ## The server says who and how strong
  *
@@ -49,7 +50,14 @@ import {
   TODO_WHAT_MAX,
   type TodoPromise,
 } from '@dorkos/shared/todo-promise-schemas';
-import { TODO_NOTES_MAX, TODO_RANK_MAX, TodoSchema } from '@dorkos/shared/todo-schemas';
+import {
+  TODO_BRIEF_MAX,
+  TODO_FOLDER_MAX,
+  TODO_NOTES_MAX,
+  TODO_RANK_MAX,
+  TodoRunAgainStatusSchema,
+  TodoSchema,
+} from '@dorkos/shared/todo-schemas';
 import { marksOf, passedOnLevelOf } from '../core/turn-power/turn-levels.js';
 import { hasMarks } from '../core/turn-power/turn-marks.js';
 import { type CapabilityHandlerContext } from '../core/capabilities/index.js';
@@ -61,7 +69,9 @@ import {
 import { callerAgentId } from './caller.js';
 import { TodoPromiseError, PERSON_ASSIGNER } from './todo-promise-service.js';
 import type { TodoActor } from './todo-authority.js';
+import { earlyFolderRefusal } from './todo-policy.js';
 import type { TodoAssignee, TodoParent, TodoService, TodoSource } from './todo-service.js';
+import type { TodoRunEnded } from './turns/todo-run-ended.js';
 import { titleIsFromSource, type TodoSourceFacts } from './todo-source.js';
 import { markTurnIfOutside } from './todo-word-marks.js';
 import { announceTodoMadeInChat } from './links/todo-made-in-chat.js';
@@ -73,6 +83,8 @@ export const TODO_ADD_TOOL = 'todo_add';
 export const TODO_UPDATE_TOOL = 'todo_update';
 /** See {@link TODO_ADD_TOOL}. */
 export const TODOS_LIST_TOOL = 'todos_list';
+/** See {@link TODO_ADD_TOOL}. Only this file names it, so it isn't exported. */
+const TODO_RUN_AGAIN_TOOL = 'todo_run_again';
 
 declare module '../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {
@@ -94,6 +106,10 @@ declare module '../core/capabilities/capability-definition.js' {
       tellRecipient?: (notice: TodoChangeNotice) => Promise<void>;
       /** Whether a to-do's stored words came from outside the team (DOR-4666). */
       carriesOutsideWords?(id: string): boolean;
+      /** Why an agent can't work in a folder, as its start would say, or undefined (DOR-5704). */
+      checkFolder?(agentId: string, folder: string): Promise<string | undefined>;
+      /** Run a to-do again after its run ended with it still open (DOR-5703). */
+      runAgain?: TodoRunEnded['runAgain'];
     };
   }
 }
@@ -246,14 +262,16 @@ export const todosDomain: CapabilityDomain = {
       description:
         'Give a to-do to another agent on your team, to the person ("person"), or to yourself. ' +
         "Another agent's to-do starts its turn; yours is a note to self. You can give people at " +
-        'most 5 a day. Cite the room message it came from with `sourceEntryId`. Not available in a ' +
-        "turn that read words DorkOS can't vouch for, or one a capped to-do started: tell the " +
-        'person instead.',
+        'most 5 a day. Cite the room message it came from with `sourceEntryId`. `folder` (a full ' +
+        "path) is where an agent's turn works; `brief` is a longer prompt, shown to it as text " +
+        "to read. Not available in a turn that read words DorkOS can't vouch for, or one a " +
+        'capped to-do started: tell the person instead.',
       tier: 'act',
       area: 'todos',
       // What a card shows if a person sets this to Ask: who gets it first, since an agent's to-do
-      // starts its turn, named rather than shown as an id ("person" shows as it is).
-      approvalDisplayFields: ['assignee', 'what', 'dueAt'],
+      // starts its turn, named rather than shown as an id ("person" shows as it is), and where it
+      // works.
+      approvalDisplayFields: ['assignee', 'what', 'dueAt', 'folder'],
       approvalSubject: { field: 'assignee', kind: 'agent' },
       input: z.object({
         what: z.string().trim().min(1).max(TODO_WHAT_MAX).describe('One plain line.'),
@@ -267,6 +285,19 @@ export const todosDomain: CapabilityDomain = {
           .max(100)
           .optional()
           .describe('The room message it came from.'),
+        folder: z
+          .string()
+          .trim()
+          .min(1)
+          .max(TODO_FOLDER_MAX)
+          .optional()
+          .describe("A full path the agent's turn works in. Leave out for its own folder."),
+        brief: z
+          .string()
+          .trim()
+          .max(TODO_BRIEF_MAX)
+          .optional()
+          .describe('A longer prompt for the turn: context, steps, links.'),
       }),
       output: z.union([z.object({ ok: z.literal(true), todo: TodoSchema }), RefusalSchema]),
       surfaces: {
@@ -302,16 +333,32 @@ export const todosDomain: CapabilityDomain = {
           };
           roomId = facts.roomId;
         }
+        const assignee = assigneeOf(input.assignee);
+        // A bad folder is refused now, by the start's own check, not at every start (DOR-5704).
+        const folderRefused = await earlyFolderRefusal(todoDeps.checkFolder, call.actor, {
+          assignee,
+          ...(input.folder ? { folder: input.folder } : {}),
+          ...(source ? { source } : {}),
+        });
+        if (folderRefused) {
+          return {
+            ok: false as const,
+            code: 'FOLDER_REFUSED',
+            error: `That agent can't work in that folder: ${folderRefused}`,
+          };
+        }
         const made = answer(() => ({
           ok: true as const,
           todo: todoDeps.todos.create(
             call.actor,
             {
               what: input.what,
-              assignee: assigneeOf(input.assignee),
+              assignee,
               ...(input.to ? { to: input.to } : {}),
               ...(input.dueAt ? { dueAt: input.dueAt } : {}),
               ...(input.notes ? { notes: input.notes } : {}),
+              ...(input.folder ? { folder: input.folder } : {}),
+              ...(input.brief ? { brief: input.brief } : {}),
               ...(source ? { source } : {}),
               ...(roomId ? { roomId } : {}),
             },
@@ -332,9 +379,9 @@ export const todosDomain: CapabilityDomain = {
         'Change a to-do. `state: "kept"` when it is done (put the outcome in `note`), `"dropped"` ' +
         'to decline it (say why in `note`). The first due date is kept: a move after the date has ' +
         'passed still counts as late, and a dropped to-do counts as not kept on time. ' +
-        'You can change the state only of to-dos assigned to ' +
-        'you, and reassign only to-dos you made. In a marked or capped turn you can only close, ' +
-        'reopen or reorder your own; the rest waits for the person.',
+        'You can change the state only of to-dos assigned to you, or close (kept or dropped) ' +
+        'one you gave another agent, and reassign only to-dos you made. In a marked or capped ' +
+        'turn you can only close, reopen or reorder your own; the rest waits for the person.',
       tier: 'act',
       area: 'todos',
       // As `todo_promises.update` names its fields, plus a hand-on's new assignee.
@@ -388,6 +435,48 @@ export const todosDomain: CapabilityDomain = {
             ...(context.identity?.agentPath ? { agentPath: context.identity.agentPath } : {}),
           });
         }
+        return result;
+      },
+    }),
+    defineCapability({
+      id: 'todos.run_again',
+      title: 'Run a to-do again',
+      description:
+        'Run a to-do you gave another agent again, after its run ended with it still open ' +
+        '(DOR-5703). It waits its turn like any run; asked again while that run waits or works, ' +
+        'nothing more happens. Not in a marked or capped turn: tell the person instead.',
+      tier: 'act',
+      area: 'todos',
+      approvalDisplayFields: ['id'],
+      input: z.object({
+        id: z.string().min(1).max(100).describe('The to-do id, from todos_list.'),
+      }),
+      output: z.union([
+        z.object({
+          ok: z.literal(true),
+          todo: TodoSchema,
+          run: TodoRunAgainStatusSchema,
+        }),
+        RefusalSchema,
+      ]),
+      surfaces: {
+        mcp: {
+          toolName: TODO_RUN_AGAIN_TOOL,
+          servers: ['in-session'],
+          annotations: { idempotentHint: true },
+        },
+      },
+      invoke: async (deps, { id }, context) => {
+        const todoDeps = requireTodoDeps(deps);
+        const call = writingCall(todoDeps, context);
+        if ('ok' in call) return call;
+        // A run it asks for starts another agent's turn, as a hand-on does (Must 7).
+        if (call.marked) return MARKED_TURN;
+        if (call.parent?.capped) return CAPPED_TURN;
+        const runAgain = todoDeps.runAgain;
+        if (!runAgain) throw new Error('To-dos are unavailable.');
+        const result = answer(() => ({ ok: true as const, ...runAgain(call.actor, id) }));
+        if (result.ok) markIfOutside(todoDeps, context, [result.todo.id]);
         return result;
       },
     }),

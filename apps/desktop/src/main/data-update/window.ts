@@ -46,10 +46,18 @@ import {
 import { isQuitting } from '../quit-guard';
 import { shellBackgroundColor } from '../window-manager';
 
-/** The least time the window stays on screen, so it never flashes up and away. */
+/**
+ * The least time the window stays on screen, so it never flashes up and away.
+ *
+ * @internal Exported for testing.
+ */
 export const DATA_UPDATE_MIN_SHOW_MS = 400;
 
-/** How long the window fades out over the app's window as it appears. */
+/**
+ * How long the window fades out over the app's window as it appears.
+ *
+ * @internal Exported for testing.
+ */
 export const DATA_UPDATE_FADE_MS = 150;
 
 /** Opacity steps in the fade: about one a frame. */
@@ -85,7 +93,7 @@ function fromOwnPage(event: IpcMainInvokeEvent): boolean {
  *
  * @param view - The failed screen's view.
  */
-export function dataUpdateDetails(view: Extract<DataUpdateView, { state: 'failed' }>): string {
+function dataUpdateDetails(view: Extract<DataUpdateView, { state: 'failed' }>): string {
   const names: readonly string[] = DATA_UPDATE_STEP_NAMES;
   const name = view.step !== null ? names[view.step - 1] : undefined;
   // A start with no update names its step but has no count.

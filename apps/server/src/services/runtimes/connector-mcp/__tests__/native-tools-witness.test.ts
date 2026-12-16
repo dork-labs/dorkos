@@ -156,7 +156,7 @@ async function codexEntry(fixture: NativeToolsWitness): Promise<WitnessEntry> {
   const tools = await resolveCodexLaunchTools(
     fixture.home,
     fixture.home,
-    false,
+    { sessionId: fixture.chatId, full: false },
     undefined,
     fixture.mesh,
     fixture.injection,

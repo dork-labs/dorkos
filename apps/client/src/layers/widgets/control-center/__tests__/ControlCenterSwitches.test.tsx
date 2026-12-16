@@ -80,6 +80,30 @@ describe('ControlCenterSwitches', () => {
     );
   });
 
+  it('published pages reflects config and writes the publishedPages patch both ways', async () => {
+    // Purpose: fails if the graduated switch is missing, misreads the config, or writes elsewhere.
+    for (const [enabled, next] of [
+      [true, false],
+      [false, true],
+    ] as const) {
+      const transport = createMockTransport({
+        getConfig: vi.fn().mockResolvedValue(makeConfig({ publishedPages: { enabled } })),
+        getMeshTopology: vi.fn().mockResolvedValue(CLOSED_MESH),
+        updateConfig: vi.fn().mockResolvedValue(undefined),
+      });
+      render(<ControlCenterSwitches />, { wrapper: harness(transport) });
+
+      const row = await screen.findByRole('switch', { name: 'Published pages' });
+      await waitFor(() => expect(row).toBeEnabled());
+      expect(row).toHaveAttribute('aria-checked', String(enabled));
+      fireEvent.click(row);
+      await waitFor(() =>
+        expect(transport.updateConfig).toHaveBeenCalledWith({ publishedPages: { enabled: next } })
+      );
+      cleanup();
+    }
+  });
+
   it('on a hub, shows neither remote access nor warm agents, as Settings hides them', async () => {
     const transport = createMockTransport({
       getConfig: vi

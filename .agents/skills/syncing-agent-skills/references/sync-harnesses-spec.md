@@ -150,16 +150,16 @@ Policy:
 
 Slash commands are not portable across the three tools.
 
-Current official Anthropic docs still document custom slash commands in `.claude/commands/`. This repo is migrating command workflows into shared skills proactively for cross-agent compatibility, not because Anthropic already provides an official slash-command-to-skill migration format.
+Claude Code has merged custom commands into skills: `.claude/commands/` is the older format, a skill of the same name wins, and a skill is invoked as `/name` too. This repo moved its own commands into hyphen-named skills (`/adr:create` → `/adr-create`; DOR-2146, ADR-261213-003832), canonical in `.agents/skills/` wherever they don't depend on Claude Code.
 
-- **Claude Code:** keep `.claude/commands/` as the real implementation
+- **Claude Code:** `.claude/commands/` is retired here; write entry points as skills. Commands projected from installed plugins (`/flow:*`) stay commands
 - **Cursor:** Cursor reads `.cursor/commands/*.md`; nothing is projected there yet, and the drop line says so
 - **Codex:** Codex genuinely has no repo-local command format — its custom prompts were deprecated in favour of skills — so convert important commands into skills or `AGENTS.md` workflows
 
 Policy:
 
 - Do not sync `.claude/commands/` as if they were universal assets
-- Instead, maintain a command-to-skill mapping for workflows worth sharing
+- Move a command worth sharing into a skill instead; never keep both halves of a mapping
 
 ### 5. Hooks
 

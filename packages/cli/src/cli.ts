@@ -23,6 +23,7 @@ import { stampCliLaunch } from './lib/distribution.js';
 import { loadProjectEnv } from './lib/project-env.js';
 import { openInBrowser } from './lib/open-browser.js';
 import { installDataUpdateProgress } from './lib/data-update-progress.js';
+import { loadServerWatched } from './lib/startup-watchdog.js';
 import { printStartupBanner } from './lib/startup-banner.js';
 import { parseCliArgs } from './parse-cli-args.js';
 import { recordInstallRef } from '@dorkos/shared/install-ref';
@@ -724,9 +725,7 @@ if (tunnelAuthtoken && !process.env.NGROK_AUTHTOKEN) {
   process.env.NGROK_AUTHTOKEN = tunnelAuthtoken;
 }
 const tunnelAuth = cfgMgr.getDot('tunnel.auth') as string | null;
-if (tunnelAuth && !process.env.TUNNEL_AUTH) {
-  process.env.TUNNEL_AUTH = tunnelAuth;
-}
+if (tunnelAuth && !process.env.TUNNEL_AUTH) process.env.TUNNEL_AUTH = tunnelAuth;
 const tunnelDomain = cfgMgr.getDot('tunnel.domain') as string | null;
 if (tunnelDomain && !process.env.TUNNEL_DOMAIN) {
   process.env.TUNNEL_DOMAIN = tunnelDomain;
@@ -840,7 +839,8 @@ stampCliLaunch(process.env, fileURLToPath(import.meta.url), __CLI_VERSION__);
 installDataUpdateProgress();
 let server: typeof import('../server/index.js');
 try {
-  server = await import('../server/index.js');
+  // A watchdog thread retries a load that hangs (startup freeze, item 66).
+  server = await loadServerWatched(() => import('../server/index.js'), { dorkHome: DORK_HOME });
 } catch (err) {
   // The server never finished importing, so its reporter never initialized —
   // report the startup failure from the CLI side (no-op unless opted in). This

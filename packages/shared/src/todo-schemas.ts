@@ -26,6 +26,12 @@ export const TODO_NOTES_MAX = 2000;
 /** The longest a sort key may be. */
 export const TODO_RANK_MAX = 64;
 
+/** The longest a to-do's folder path may be. */
+export const TODO_FOLDER_MAX = 4096;
+
+/** The longest a to-do's brief may be, the same as a work-queue item's prompt was. */
+export const TODO_BRIEF_MAX = 20_000;
+
 /** Who a to-do is assigned to. */
 export const TodoAssigneeSchema = z
   .discriminatedUnion('kind', [
@@ -63,6 +69,8 @@ export const TodoSchema = z
     /** Whether the title is still the source's words, unedited. */
     titleFromSource: z.boolean(),
     notes: z.string().nullable(),
+    /** The folder its turn works in, or null for the agent's own. */
+    folder: z.string().nullable(),
     /** How it ended, or why it was declined. */
     note: z.string().nullable(),
     rank: z.string().nullable(),
@@ -74,6 +82,14 @@ export const TodoSchema = z
     strangerBound: z.boolean(),
     createdAt: z.string(),
     closedAt: z.string().nullable(),
+    /**
+     * True when its latest run ended and no new one is waiting or running, so it waits for someone
+     * to say what next: done, run it again, or drop it (DOR-5703). Only the app's list sets it.
+     */
+    awaitingRunAnswer: z
+      .boolean()
+      .optional()
+      .describe('Its latest run ended and nothing new is waiting or running.'),
   })
   .openapi('Todo');
 
@@ -105,6 +121,13 @@ export const CreateTodoRequestSchema = z
     notes: z.string().trim().max(TODO_NOTES_MAX).optional(),
     rank: z.string().max(TODO_RANK_MAX).optional(),
     /**
+     * The folder its turn works in, a full path; absent for the agent's own. Only for a to-do an
+     * agent works on, and only from the owner's own sign-in.
+     */
+    folder: z.string().trim().min(1).max(TODO_FOLDER_MAX).optional(),
+    /** A longer prompt for the turn. The person's own is an instruction; anyone else's is shown as text to read. */
+    brief: z.string().trim().max(TODO_BRIEF_MAX).optional(),
+    /**
      * The room message it is made from. The server reads its author, its marks, and whether the
      * title is still its words, itself.
      */
@@ -134,6 +157,25 @@ export const UpdateTodoRequestSchema = z
 
 /** An update-to-do request. */
 export type UpdateTodoRequest = z.infer<typeof UpdateTodoRequestSchema>;
+
+/**
+ * What became of "run it again" (DOR-5703): a new run asked for (`queued`), or one already
+ * waiting its turn (`waiting`) or working (`running`), so nothing more was asked.
+ */
+export const TodoRunAgainStatusSchema = z
+  .enum(['queued', 'waiting', 'running'])
+  .openapi('TodoRunAgainStatus');
+
+/** One of {@link TodoRunAgainStatusSchema}. */
+export type TodoRunAgainStatus = z.infer<typeof TodoRunAgainStatusSchema>;
+
+/** The answer to "run it again": the to-do as it now stands, and what became of the run. */
+export const TodoRunAgainResponseSchema = z
+  .object({ todo: TodoSchema, run: TodoRunAgainStatusSchema })
+  .openapi('TodoRunAgainResponse');
+
+/** One {@link TodoRunAgainResponseSchema}. */
+export type TodoRunAgainResponse = z.infer<typeof TodoRunAgainResponseSchema>;
 
 /** Which to-dos a list shows. */
 export const TodoViewSchema = z.enum(['mine', 'by-me', 'agents', 'everyone']).openapi('TodoView');
@@ -173,6 +215,16 @@ export const ListTodosResponseSchema = z
     doneCount: z.number().int(),
     /** The rail badge: the person's open to-dos due today or overdue. */
     badge: z.number().int(),
+    /**
+     * Whether this request may finish or run again an agent's to-do: only the owner's own sign-in
+     * proves the person (Security, #3460). False on an install with no owner account or from a
+     * held network device, so the app does not offer what would be refused. The HTTP list sets it;
+     * a call with no request reads false.
+     */
+    answersAgentTodos: z
+      .boolean()
+      .optional()
+      .describe("Whether this caller may finish or run again an agent's to-do."),
   })
   .openapi('ListTodosResponse');
 

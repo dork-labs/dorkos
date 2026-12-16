@@ -146,52 +146,6 @@ describe('PermissionPreviewSection', () => {
     expect(sectionTrigger('Secrets required').textContent).toContain('1');
   });
 
-  it('names every npm library the install will download, with its version', async () => {
-    // The person is consenting to a network fetch of third-party code before
-    // the package runs at all, so the row names each library rather than
-    // counting them (DOR-1341).
-    const preview = makePreview({
-      npmDependencies: [
-        { name: 'zod', range: '^4.3.6' },
-        { name: 'cronstrue', range: '~2.0.0' },
-      ],
-    });
-
-    render(<PermissionPreviewSection preview={preview} />);
-    await openSection(EFFECTS);
-
-    expect(
-      screen.getByText(/download 2 npm libraries and their dependencies/i)
-    ).toBeInTheDocument();
-    expect(screen.getByText(/zod@\^4\.3\.6, cronstrue@~2\.0\.0/)).toBeInTheDocument();
-  });
-
-  it('says "library", singular, when there is exactly one', async () => {
-    render(
-      <PermissionPreviewSection
-        preview={makePreview({ npmDependencies: [{ name: 'zod', range: '^4.3.6' }] })}
-      />
-    );
-    await openSection(EFFECTS);
-
-    expect(screen.getByText(/download 1 npm library and their dependencies/i)).toBeInTheDocument();
-  });
-
-  it('marks an optionalDependency as optional', async () => {
-    // npm installs these by default, so they are disclosed like any other; the
-    // marker only says this one is allowed to fail.
-    render(
-      <PermissionPreviewSection
-        preview={makePreview({
-          npmDependencies: [{ name: 'fsevents', range: '^2.3.3', optional: true }],
-        })}
-      />
-    );
-    await openSection(EFFECTS);
-
-    expect(screen.getByText(/fsevents@\^2\.3\.3 \(optional\)/)).toBeInTheDocument();
-  });
-
   it('shows the literal hook command, not a summary of it', () => {
     const preview = makePreview({
       hooks: [

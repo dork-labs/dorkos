@@ -2,16 +2,19 @@
  * Sharing a page by password (Security's ruling, Dec 12): only this install's
  * key shares, only a person in the app ever receives a password, every change
  * leaves an audit row with no password in it, nothing shares while the
- * experiment is off, and a Cloud key from before the account could share is
+ * setting is off, and a Cloud key from before the account could share is
  * replaced once, never in a loop. Against DorkOS Publish's own test service.
  * Made-up people: Maya owns the install, Juniper is her agent.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { publishExpectOf } from '@dork-labs/cloud-api';
+import { PUBLISH_SHARING_OFF, publishExpectOf } from '@dork-labs/cloud-api';
 
 import { logger } from '../../../lib/logger.js';
-import { createPublishClient } from '../publish-client.js';
+import { toolRefusalProblem } from '../../../routes/capability-refusals.js';
+import { CapabilityToolError } from '../../core/capabilities/capability-definition.js';
+import { PublishServiceRefusal, createPublishClient } from '../publish-client.js';
+import { serviceRefusal, sharingOff } from '../publishing-refusals.js';
 import type { TestPublishKey } from '../../../../../../packages/cloud-api/src/__tests__/support/publish-test-store.js';
 import type { PublishingKeyEntry } from '../publishing-key.js';
 import {
@@ -67,6 +70,26 @@ let asking: ReturnType<typeof askCloud> | undefined;
 let minted: string[] = [];
 /** When set, the service fails every call that takes an entry off a page's list. */
 let failListRemove = false;
+/**
+ * When set, DorkOS Cloud has switched sharing off server-side: the service
+ * answers `sharing_off` to every call that would widen who can open a page (a
+ * password on, a new password, an entry added to the list), and lets the rest
+ * through, as the switch must never stop a page from being unshared or taken down.
+ */
+let cloudSharingOff = false;
+/** The calls the service answered `sharing_off` to, as `METHOD /path-end`. */
+let sharingOffAnswers: string[] = [];
+
+/** Whether a call to the service would widen who can open a page. */
+async function widensSharing(request: Request): Promise<boolean> {
+  if (request.method !== 'POST') return false;
+  const path = new URL(request.url).pathname;
+  if (path.endsWith('/password') || path.endsWith('/list')) return true;
+  if (!path.endsWith('/ways')) return false;
+  // `{ password: true, expect }` turns a way on; `false` turns one off.
+  const body = (await request.clone().json()) as Record<string, unknown>;
+  return Object.values(body).some((on) => on === true);
+}
 
 /**
  * The test service's fetch, noting each password it answers.
@@ -78,7 +101,16 @@ function notingPasswords(harness: PageHarness): typeof fetch {
     if (failListRemove && String(input).endsWith('/list/remove')) {
       return new Response('{"code":"internal"}', { status: 500 });
     }
-    const response = await harness.service.fetch(new Request(input, init));
+    const request = new Request(input, init);
+    if (cloudSharingOff && (await widensSharing(request))) {
+      sharingOffAnswers.push(`POST ${new URL(request.url).pathname.split('/').pop()}`);
+      // The contract's answer, exactly: 501 `sharing_off` (PUBLISH_SHARING_OFF).
+      return new Response(JSON.stringify(PUBLISH_SHARING_OFF), {
+        status: PUBLISH_SHARING_OFF.status,
+        headers: { 'content-type': 'application/problem+json' },
+      });
+    }
+    const response = await harness.service.fetch(request);
     const body = await response.clone().text();
     for (const [, password] of body.matchAll(/"password":"([^"]+)"/g)) minted.push(password!);
     return response;
@@ -114,6 +146,8 @@ beforeEach(() => {
   cloudEntry = undefined;
   minted = [];
   failListRemove = false;
+  cloudSharingOff = false;
+  sharingOffAnswers = [];
   h.build();
 });
 
@@ -225,12 +259,56 @@ describe('sharing a page by password', () => {
     expect(row?.summary).toBe('Partly stopped sharing “Q3 deck”: list still on');
   });
 
-  it('shares nothing while the experiment is off, nor for a program', async () => {
+  it('stops sharing while Published pages is off: taking a share back always works', async () => {
+    const pageId = await aPage();
+    ran(await h.call('page.share_password', { pageId }, AS_MAYA));
+    sharing = false;
+    const answer = await h.call('page.unshare', { pageId }, AS_JUNIPER);
+    expect(answer).not.toMatchObject({ payload: { code: 'PAGE_SHARING_OFF' } });
+    expect(ran(answer).page.waysIn).toEqual({ list: false, password: false, link: false });
+    // DorkOS Publish itself has the password off, not only the answer.
+    const { page } = await createPublishClient({
+      baseUrl: PUBLISH_ORIGIN,
+      key: MAYA_KEY,
+      fetch: (input, init) => h.service.fetch(new Request(input, init)),
+    }).getPage(pageId);
+    expect(page.waysIn.password).toBe(false);
+    expect(h.audits.map((a) => a.input.action)).toEqual([
+      'page.published',
+      'page.shared',
+      'page.unshared',
+    ]);
+    // A program still stops nothing.
+    expect(refused(await h.call('page.unshare', { pageId }, AS_PROGRAM))).toMatchObject({
+      code: 'PAGE_PROGRAM_CANNOT_PUBLISH',
+    });
+  });
+
+  it('takes a page down while Published pages is off, as the refusal promises', async () => {
     const pageId = await aPage();
     sharing = false;
-    for (const id of ['page.share_password', 'page.new_password', 'page.unshare']) {
-      expect(refused(await h.call(id, { pageId }, AS_MAYA))).toMatchObject({
-        code: 'PAGE_SHARING_OFF',
+    const answer = await h.call('page.take_down', { pageId }, AS_MAYA);
+    expect(answer).not.toMatchObject({ payload: { code: 'PAGE_SHARING_OFF' } });
+    ran(answer);
+    expect(refused(await h.call('page.get', { pageId }, AS_MAYA))).toMatchObject({
+      code: 'PAGE_NOT_FOUND',
+    });
+    expect(h.audits.map((a) => a.input.action)).toEqual(['page.published', 'page.taken_down']);
+  });
+
+  it('shares nothing while Published pages is off, nor for a program', async () => {
+    const pageId = await aPage();
+    sharing = false;
+    for (const id of ['page.share_password', 'page.new_password']) {
+      const payload = refused(await h.call(id, { pageId }, AS_MAYA));
+      expect(payload).toMatchObject({ code: 'PAGE_SHARING_OFF' });
+      // Over HTTP the title names what is off, not the chat's program (QA, Dec 12).
+      expect(toolRefusalProblem(payload)).toMatchObject({
+        status: 501,
+        code: 'sharing_off',
+        title: 'Sharing pages is off.',
+        detail:
+          'Turn on Published pages in the Control Center. Unsharing and take-down still work.',
       });
     }
     sharing = true;
@@ -238,6 +316,77 @@ describe('sharing a page by password', () => {
       code: 'PAGE_PROGRAM_CANNOT_PUBLISH',
     });
     expect(h.audits.map((a) => a.input.action)).toEqual(['page.published']);
+  });
+});
+
+describe('DorkOS Cloud switches sharing off server-side, with no app release', () => {
+  /** The HTTP problem the app answers when DorkOS Publish switched sharing off. */
+  const SHARING_OFF_IN_PUBLISH = {
+    status: 501,
+    code: 'sharing_off',
+    title: 'Sharing pages is off.',
+    detail: 'Sharing is switched off in DorkOS Publish. Unsharing and take-down still work.',
+  } as const;
+
+  it('says "Sharing pages is off." for a password on and a new password', async () => {
+    // Purpose: fails if a Cloud switch-off reads as a broken key or a service error.
+    const shared = await aPage();
+    ran(await h.call('page.share_password', { pageId: shared }, AS_MAYA));
+    const fresh = await aPage();
+    cloudSharingOff = true;
+
+    for (const [id, pageId] of [
+      ['page.share_password', fresh],
+      ['page.new_password', shared],
+    ] as const) {
+      const payload = refused(await h.call(id, { pageId }, AS_MAYA));
+      expect(payload).toMatchObject({ code: 'PAGE_SHARING_OFF_IN_PUBLISH' });
+      expect(toolRefusalProblem(payload)).toMatchObject(SHARING_OFF_IN_PUBLISH);
+    }
+    expect(sharingOffAnswers).toEqual(['POST ways', 'POST password']);
+    // Nothing after the switch went into the record as shared.
+    expect(h.audits.map((a) => a.input.action)).toEqual([
+      'page.published',
+      'page.shared',
+      'page.published',
+    ]);
+  });
+
+  it('says the same for any share write Cloud refuses, adding to a list included', () => {
+    // Purpose: fails if the mapping depends on which share call Cloud refused.
+    const mapped = serviceRefusal(new PublishServiceRefusal(501, 'sharing_off', {}));
+    expect(mapped).toBeInstanceOf(CapabilityToolError);
+    const payload = (mapped as CapabilityToolError).payload;
+    expect(payload).toMatchObject({ code: 'PAGE_SHARING_OFF_IN_PUBLISH' });
+    expect(toolRefusalProblem(payload)).toMatchObject(SHARING_OFF_IN_PUBLISH);
+  });
+
+  it('keeps the two details apart: this install off and DorkOS Publish off', () => {
+    // Purpose: fails if one sharing-off detail is shown for the other case.
+    const local = toolRefusalProblem(sharingOff().payload);
+    const fromPublish = serviceRefusal(new PublishServiceRefusal(501, 'sharing_off', {}));
+    const publish = toolRefusalProblem((fromPublish as CapabilityToolError).payload);
+    expect(local).toMatchObject({ code: 'sharing_off', title: 'Sharing pages is off.' });
+    expect(publish).toMatchObject(SHARING_OFF_IN_PUBLISH);
+    expect(local.detail).not.toBe(publish.detail);
+  });
+
+  it('still lets a page stop sharing and come down, and never says sharing is off for either', async () => {
+    // Purpose: fails if the switch could trap a page shared, or unshare/take-down mapped to it.
+    const pageId = await aPage();
+    ran(await h.call('page.share_password', { pageId }, AS_MAYA));
+    cloudSharingOff = true;
+
+    const off = ran(await h.call('page.unshare', { pageId }, AS_MAYA));
+    expect(off.page.waysIn).toEqual({ list: false, password: false, link: false });
+    ran(await h.call('page.take_down', { pageId }, AS_MAYA));
+    expect(sharingOffAnswers).toEqual([]);
+    expect(h.audits.map((a) => a.input.action)).toEqual([
+      'page.published',
+      'page.shared',
+      'page.unshared',
+      'page.taken_down',
+    ]);
   });
 });
 

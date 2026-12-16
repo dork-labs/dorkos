@@ -56,9 +56,15 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['connectors.stop_agent_allowance', 'lowers-power'],
   ['todos.add_as_person', 'person-held'],
   ['todos.change_as_person', 'person-held'],
+  // As a reopen on `todos.change_as_person` asks for a run, so does this (DOR-5703).
+  ['todos.run_again_as_person', 'person-held'],
   ['todos.change_promise', 'person-held'],
   ['todos.confirm_promise', 'person-held'],
   ['heartbeat.choose_triage_credits', 'person-held'],
+  // A person's memory-tidy writes; a held device is refused in the handler (DOR-4308, Security S4).
+  ['memory.tidy_now', 'person-held'],
+  ['memory.tidy_undo', 'person-held'],
+  ['memory.tidy_mode', 'person-held'],
   // Network batch 1 (DOR-4978): each a `handler-rules` row whose handler keeps no rule.
   ['notifications.mark_all_read', 'handler-rules'],
   ['notifications.mark_read', 'handler-rules'],

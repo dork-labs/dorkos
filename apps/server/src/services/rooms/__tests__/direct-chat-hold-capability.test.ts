@@ -3,7 +3,7 @@
  * written against c355a51428). The capability is the REST post route's verb by another door:
  * `POST /api/capabilities/rooms.post/invoke` and the external `/mcp` `post_to_room`. A caller that
  * resolves to the owner's author there (an API key naming the owner, or any local program with
- * login off) never proves the person, so while to-dos are on and an owner account exists, its post
+ * login off) never proves the person, so while an owner account exists, its post
  * into a Direct chat is held to `runtime-default`, as the REST route holds the same caller.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -25,15 +25,6 @@ vi.mock('../../core/config-manager.js', async (importOriginal) => ({
     set: () => {},
   },
 }));
-vi.mock('../../../env.js', async (importOriginal) => {
-  const actual = await importOriginal<{ env: Record<string, unknown> }>();
-  return {
-    ...actual,
-    env: new Proxy(actual.env, {
-      get: (t, k) => (k === 'DORKOS_TODOS_ENABLED' ? true : t[k as string]),
-    }),
-  };
-});
 
 import { composeRegistry } from '../../core/capabilities/index.js';
 import { roomsDomain } from '../room-capabilities.js';

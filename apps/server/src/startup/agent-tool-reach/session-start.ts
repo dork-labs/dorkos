@@ -76,7 +76,7 @@ export const startServices: StartServices = {
 };
 
 /** Make the same handler with the caller and account check chosen by the existing entry point. */
-export const { createSessionStartHandler, chatlessCallerStop } = bindSessionStart(startServices);
+export const { createSessionStartHandler } = bindSessionStart(startServices);
 
 /** Keep the lease on the conversation side and read current computer facts synchronously. */
 export const preparedComputer: PreparedStartOwnerOptions['computer'] = {

@@ -76,10 +76,14 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // +1 each for `set_max_agent_chats` (DOR-3441 follow-up); it has no default.
         // +3 relevant/ordinary/inSession for the three page share tools (DOR-5302), in session
         // only, so not external; none has a default.
-        relevant: 188,
-        ordinary: 176,
-        inSession: 175,
-        external: 137,
+        // -4 relevant/ordinary/inSession/external for the four work-queue item tools, retired
+        // when the queue moved into to-dos (DOR-5704).
+        // +1 relevant/ordinary/inSession for `todo_run_again` (DOR-5703), in session only like
+        // the other to-do writes; it has no default.
+        relevant: 185,
+        ordinary: 173,
+        inSession: 172,
+        external: 133,
         private: 12,
         defaultNodes: 39,
         topDefaultFields: 25,

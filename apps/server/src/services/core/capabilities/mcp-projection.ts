@@ -418,6 +418,8 @@ function invokeThroughRegistry(
       : {}),
     ...(context?.serverPrincipal ? { serverPrincipal: context.serverPrincipal } : {}),
     ...(context?.mcpServer ? { mcpServer: context.mcpServer } : {}),
+    // The home's proof of an agent computer (W12): dropped here, the wire table never ran.
+    ...(context?.wireComputer ? { wireComputer: context.wireComputer } : {}),
     ...((signal ?? context?.signal) ? { signal: signal ?? context?.signal } : {}),
     ...(approvalToken ? { approvalToken } : {}),
     retryChannel: 'mcp-argument',

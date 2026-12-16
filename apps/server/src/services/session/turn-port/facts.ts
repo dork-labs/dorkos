@@ -354,7 +354,11 @@ export interface TurnFactsSink {
 
 let sink: TurnFactsSink | undefined;
 
-/** The boot's sink takes records, but not every kind a producer reports (R4 per kind). */
+/**
+ * The boot's sink takes records, but not every kind a producer reports (R4 per kind).
+ *
+ * @internal Exported for testing.
+ */
 export class RecordKindUntakenError extends Error {
   /**
    * Name each producer and kind no sink takes.

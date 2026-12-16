@@ -18,7 +18,9 @@
  * cards, sign-ins, elicitations, images the home would fetch, commands to the
  * home's screen or browser, run and dispatch ids, app references, and
  * everything the home's own records say (runs, the queue, the canvas,
- * activity) never come from a computer.
+ * activity) never come from a computer. One ask is read on its own: a
+ * runtime's approval ask, by {@link remoteNativeAsk}, so the home can build
+ * its own card; the event itself is never taken.
  *
  * @module shared/wire/read-answers
  */
@@ -38,7 +40,7 @@ import {
   SessionTodoCountsSchema,
   type SessionEvent,
 } from '../session-stream.js';
-import { RelaySessionIdSchema } from '../session-relay.js';
+import { RelayRequestIdSchema, RelaySessionIdSchema } from '../session-relay.js';
 import { ComputerFolderSchema, type AnsweredReadOp } from './reads.js';
 
 /** Most chats one list answer holds. */
@@ -253,6 +255,33 @@ export function remoteEvent(raw: unknown): SessionEvent | null {
   const fields = EVENT_FIELDS[type as keyof typeof EVENT_FIELDS];
   const parsed = SessionEventSchema.safeParse(plainError(only(raw, ['seq', 'type', ...fields])));
   return parsed.success ? parsed.data : null;
+}
+
+/** Most characters of a native ask's tool input the home reads. */
+const NATIVE_ASK_INPUT_MAX = 256 * 1024;
+
+/** A runtime's own approval ask, as the home reads it to build its own card. */
+const RemoteNativeAskSchema = z.object({
+  type: z.literal('approval_required'),
+  id: RelayRequestIdSchema,
+  toolName: z.string().max(256),
+  input: z.string().max(NATIVE_ASK_INPUT_MAX),
+});
+
+/**
+ * A runtime's own approval ask on a computer, or `null`: only its id, tool
+ * name and input. The event itself is never forwarded (it is not on
+ * {@link EVENT_FIELDS}); the home builds its own card from these three, keyed
+ * by the run its computer's status lists the ask under (step W14).
+ *
+ * @param raw - The event as the computer sent it.
+ */
+export function remoteNativeAsk(
+  raw: unknown
+): { askId: string; toolName: string; input: string } | null {
+  const parsed = RemoteNativeAskSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  return { askId: parsed.data.id, toolName: parsed.data.toolName, input: parsed.data.input };
 }
 
 /** A snapshot as the home takes it: the transcript and the turn in progress. */

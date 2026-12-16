@@ -96,7 +96,7 @@ import {
 } from './message-sender-shared.js';
 import type { MessageSenderOpts, ResolvedLaunch } from './message-sender-shared.js';
 import { neverAsks, turnPermissionMode } from '../turn-permission.js';
-import { auditToolHookMatchers } from '../audit-tool-hooks.js';
+import { auditToolHookMatchers, createFileRefusalRecorder } from '../audit-tool-hooks.js';
 import { createHeldTurnHook } from '../tool-gate/held-turn-hook.js';
 import { watchLaunchFolderAllows } from '../tool-gate/folder-file-allows.js';
 import { protectedFileMatcher } from '../tool-gate/protected-file-hook.js';
@@ -687,9 +687,9 @@ export async function resolveLaunch(args: {
   applyCreditsSettingsEnv(sdkOptions, creditsSettings);
   // Outside its home, its own skills load from it (DOR-5250); a marked turn's reach stays put.
   applyHomeSkillsFolder(sdkOptions, marked ? undefined : homeOutside(effectiveCwd, forAgent));
-  // The agent's own folder allow list (DOR-3039), as a person approved it; below Full the rest
-  // of the folder's settings allow only what a person approved (`folderAllows` below, DOR-5237).
+  // The agent's own folder allow list, as a person approved it (DOR-3039; below Full, DOR-5237).
   await applyFolderAllowsToLaunch({
+    chatId: sessionId,
     agent: meshAgent
       ? { id: meshAgent.id, name: agentDisplayName ?? meshAgent.name ?? meshAgent.id }
       : undefined,
@@ -801,7 +801,11 @@ export async function resolveLaunch(args: {
       }),
       // A held turn's own mini apps folder (DOR-4851) and every dev-linked folder (DOR-4896):
       // the deny rules' refusal, with the rule and, for mini apps, the route that works named.
-      ...heldFolderMatchers(session, { sessionId, cwd: effectiveCwd, agentHome: turnAgentPath }),
+      ...heldFolderMatchers(
+        session,
+        { sessionId, cwd: effectiveCwd, agentHome: turnAgentPath },
+        createFileRefusalRecorder(auditTurn)
+      ),
       // The shell's route to protected files (DOR-3300): reads ask below Full,
       // writes to any agent's setup files are refused at every level.
       shellGuardMatcher(session, {
@@ -810,6 +814,7 @@ export async function resolveLaunch(args: {
         env: sdkOptions.env ?? {},
         registry: opts.meshCore,
         ...(ownFolder.open && turnAgentPath ? { openHome: turnAgentPath } : {}),
+        ...(turnAgentPath ? { agentHome: turnAgentPath } : {}),
         audit: auditTurn,
       }),
       // A held turn (DOR-3204): the folder's allow rules become cards, its deny

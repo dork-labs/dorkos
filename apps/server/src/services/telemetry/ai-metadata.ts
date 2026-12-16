@@ -31,6 +31,7 @@ import {
   type StreamEnd,
 } from '../../lib/telemetry-events/turn-usage-fold.js';
 import { startSpan, isTracingEnabled } from './otel.js';
+import { createToolCallFold, type AiToolCall } from './ai-tool-calls.js';
 import { SPAN, ATTR, GEN_AI, GEN_AI_OPERATION, genAiProviderName } from './attributes.js';
 
 /**
@@ -51,6 +52,10 @@ export interface AiTurnMetadata {
   costUsd?: number;
   /** Wall-clock turn duration in milliseconds. Always known. */
   latencyMs: number;
+  /** Whether the turn failed or ran into a limit, as the run-level fold reads it. */
+  failed: boolean;
+  /** The turn's tool calls, each reduced to its kind, time and error flag. */
+  toolCalls: AiToolCall[];
 }
 
 /** The bridge sink installed by the AI-metadata reporter; null when the bridge is off. */
@@ -212,12 +217,15 @@ export async function* observeRuntimeTurn(
     isDorkosTool: () => false,
     costIsRunningTotal: reportsRunningCost(runtime),
   });
+  // Tool calls feed only the bridge's sampled trace, so the span-only path skips them.
+  const toolCalls = bridge ? createToolCallFold(runtimeType, Date.now) : null;
   let count = 0;
   let end: StreamEnd = 'abandoned';
   try {
     for await (const item of source) {
       count++;
       fold.see(item);
+      toolCalls?.see(item);
       yield item;
     }
     end = 'finished';
@@ -250,6 +258,8 @@ export async function* observeRuntimeTurn(
         ...(harvest.outputTokens !== undefined ? { outputTokens: harvest.outputTokens } : {}),
         ...(harvest.costUsd !== undefined ? { costUsd: harvest.costUsd } : {}),
         latencyMs,
+        failed: harvest.ending === 'failed' || harvest.ending === 'limited',
+        toolCalls: toolCalls?.calls() ?? [],
       });
     }
   }

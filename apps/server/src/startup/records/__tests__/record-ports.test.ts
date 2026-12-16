@@ -95,6 +95,7 @@ describe('the boot registers the record writers’ ports', () => {
       'beatNoted',
       'carryLevel',
       'chatAgent',
+      'computerRelay',
       'configWrite',
       'fullAction',
       'notice',

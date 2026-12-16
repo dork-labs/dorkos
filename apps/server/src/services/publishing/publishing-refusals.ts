@@ -9,6 +9,7 @@
  * @module services/publishing/publishing-refusals
  */
 import type { z } from 'zod';
+import { PUBLISH_SHARING_OFF } from '@dork-labs/cloud-api';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import {
   NotPublishableProblemSchema,
@@ -49,9 +50,11 @@ export const PUBLISHING_SENTENCES = {
   personOnly: 'Only a person can set the DorkOS Publish key, in Settings.',
   programCannotPublish: 'A program can’t publish or update a page. A person or an agent can.',
   serviceError: 'DorkOS Publish couldn’t read that call. Nothing was saved.',
-  sharingOff: 'Sharing pages is off. A person turns it on in Settings → Advanced → Experiments.',
+  sharingOff: 'Turn on Published pages in the Control Center. Unsharing and take-down still work.',
   passwordOn: 'This page’s password is already on. Ask for a new one instead.',
   passwordOff: 'This page’s password is off. Turn it on first.',
+  sharingOffInPublish:
+    'Sharing is switched off in DorkOS Publish. Unsharing and take-down still work.',
   linkOn: 'Anyone with the link can already open this page.',
 } as const;
 
@@ -132,7 +135,11 @@ export const PUBLISHING_TOOL_REFUSALS: Readonly<Record<string, PublishingToolRef
     detail: PUBLISHING_SENTENCES.programCannotPublish,
   },
   PUBLISHING_SERVICE_ERROR: { code: 'internal_error', detail: PUBLISHING_SENTENCES.serviceError },
-  PAGE_SHARING_OFF: { code: 'not_supported', detail: PUBLISHING_SENTENCES.sharingOff },
+  PAGE_SHARING_OFF: { code: 'sharing_off', detail: PUBLISHING_SENTENCES.sharingOff },
+  PAGE_SHARING_OFF_IN_PUBLISH: {
+    code: 'sharing_off',
+    detail: PUBLISHING_SENTENCES.sharingOffInPublish,
+  },
   PAGE_PASSWORD_STATE: {
     code: 'conflict',
     detail: PUBLISHING_SENTENCES.passwordOn,
@@ -212,9 +219,18 @@ export function programCannotPublish(): CapabilityToolError {
   return refuse('PAGE_PROGRAM_CANNOT_PUBLISH', PUBLISHING_SENTENCES.programCannotPublish);
 }
 
-/** Sharing is off: the Published pages experiment is off on this install. */
+/** Sharing is off: Published pages is off on this install. */
 export function sharingOff(): CapabilityToolError {
   return refuse('PAGE_SHARING_OFF', PUBLISHING_SENTENCES.sharingOff);
+}
+
+/**
+ * Sharing is off in DorkOS Publish itself: switched off server-side, with no app
+ * release. The same `sharing_off` problem and title as {@link sharingOff}, with
+ * its own detail, because the person has nothing to turn on here.
+ */
+function sharingOffInPublish(): CapabilityToolError {
+  return refuse('PAGE_SHARING_OFF_IN_PUBLISH', PUBLISHING_SENTENCES.sharingOffInPublish);
 }
 
 /**
@@ -275,6 +291,10 @@ export function serviceRefusal(error: unknown): unknown {
       return publishingUnavailable('key_lacks_ability');
     case 'plan_required':
       return publishingUnavailable('plan_required');
+    // Sharing is switched off in DorkOS Publish, server-side: the same title as
+    // this install's own off, and a detail of its own.
+    case PUBLISH_SHARING_OFF.code:
+      return sharingOffInPublish();
     case 'not_found':
       return pageNotFound();
     case 'page_changed':

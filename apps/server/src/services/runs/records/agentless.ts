@@ -29,7 +29,7 @@ export type ChatAgentAnswer = ChatAgentState | undefined;
  *
  * @param record - A parsed record.
  */
-export function isAccountNotice(record: ComputerRecord): boolean {
+function isAccountNotice(record: ComputerRecord): boolean {
   return (
     record.kind === 'notice' &&
     (record.notice.notificationKind === 'account.limited' ||

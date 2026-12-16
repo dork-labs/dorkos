@@ -139,11 +139,6 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     "One mini app's picked room ids: at most 50 (ROOM_ACCESS_MAX)."
   ),
   e(
-    '/api/agents/{agentId}/work-queue',
-    'small-fixed',
-    "One agent's queue: at most 200 waiting, what runs, and the last 20 ended."
-  ),
-  e(
     '/api/canvas/docs/{id}/channel',
     'small-fixed',
     "One document's channel: at most 200 events a read, read on from `since` (DOR-5595)."
