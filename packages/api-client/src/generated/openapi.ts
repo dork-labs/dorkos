@@ -5337,7 +5337,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/pages/{pageId}/link": {
+    "/api/pages/{pageId}/shared-link": {
         parameters: {
             query?: never;
             header?: never;

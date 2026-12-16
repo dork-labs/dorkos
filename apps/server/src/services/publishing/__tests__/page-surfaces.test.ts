@@ -24,7 +24,7 @@ const TABLE = {
 /** The share writes (Security, Dec 12): HTTP and the in-session server only, no command. */
 const SHARE_TABLE = {
   'page.share_password': ['post /api/pages/{pageId}/password', 'page_share_password'],
-  'page.share_link': ['post /api/pages/{pageId}/link', 'page_share_link'],
+  'page.share_link': ['post /api/pages/{pageId}/shared-link', 'page_share_link'],
   'page.new_password': ['post /api/pages/{pageId}/new-password', 'page_new_password'],
   'page.unshare': ['post /api/pages/{pageId}/unshare', 'page_unshare'],
 } as const;

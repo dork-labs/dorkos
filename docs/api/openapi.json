@@ -98643,7 +98643,7 @@
         }
       }
     },
-    "/api/pages/{pageId}/link": {
+    "/api/pages/{pageId}/shared-link": {
       "post": {
         "operationId": "page.share_link",
         "x-stability": "preview",

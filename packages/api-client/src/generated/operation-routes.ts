@@ -466,7 +466,7 @@ export const OPERATION_ROUTES = {
   "page.opens": { method: "GET", path: "/pages/{pageId}/opens" },
   "page.preview": { method: "POST", path: "/page-previews" },
   "page.publish": { method: "POST", path: "/pages" },
-  "page.share_link": { method: "POST", path: "/pages/{pageId}/link" },
+  "page.share_link": { method: "POST", path: "/pages/{pageId}/shared-link" },
   "page.share_password": { method: "POST", path: "/pages/{pageId}/password" },
   "page.take_down": { method: "DELETE", path: "/pages/{pageId}" },
   "page.unshare": { method: "POST", path: "/pages/{pageId}/unshare" },

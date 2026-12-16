@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(publishing): share a page by link, update shared pages, and see who opened each page'
+  - 'fix(publishing): the link share route is /shared-link, and the route census knows both new routes'
 ---
 
 ### Added

@@ -5,7 +5,7 @@
  * | Capability            | Path                                    | Tool                  |
  * | --------------------- | --------------------------------------- | --------------------- |
  * | `page.share_password` | `POST /api/pages/{pageId}/password`     | `page_share_password` |
- * | `page.share_link`     | `POST /api/pages/{pageId}/link`         | `page_share_link`     |
+ * | `page.share_link`     | `POST /api/pages/{pageId}/shared-link`  | `page_share_link`     |
  * | `page.new_password`   | `POST /api/pages/{pageId}/new-password` | `page_new_password`   |
  * | `page.unshare`        | `POST /api/pages/{pageId}/unshare`      | `page_unshare`        |
  *
@@ -250,7 +250,7 @@ export const pageShareLinkCapability = defineCapability({
   approvalSubject: { field: 'pageId', kind: 'page' },
   describeApprovalSubject: (deps, { pageId }) => shareSubject(deps, pageId),
   surfaces: {
-    http: pageDoor('post', '/api/pages/{pageId}/link'),
+    http: pageDoor('post', '/api/pages/{pageId}/shared-link'),
     mcp: shareTool('page_share_link'),
   },
   invoke: async (deps, { pageId }, context) => {
