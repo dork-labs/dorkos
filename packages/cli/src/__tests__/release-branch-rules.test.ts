@@ -149,9 +149,6 @@ const fullRelease = releaseCommit([
   { path: 'docs/changelog.mdx', status: 'M' },
   { path: 'packages/cli/package.json', status: 'M', before: pkg('1.2.2'), after: pkg('1.2.3') },
   { path: 'changelog/unreleased/261118-000000-fix.md', status: 'D' },
-  { path: 'blog/dorkos-1-2-3.mdx', status: 'A' },
-  { path: 'apps/site/public/product/archive/v1.2.3/hero.png', status: 'A' },
-  { path: 'apps/site/public/product/archive/v1.2.3/scripts/step.png', status: 'A' },
   { path: 'changelog/archive/CHANGELOG-v0.1.0-to-v1.2.1.md', status: 'D' },
   { path: 'changelog/archive/CHANGELOG-v0.1.0-to-v1.2.2.md', status: 'A' },
 ]);
@@ -282,8 +279,9 @@ describe('cherry-pick rule', () => {
   });
   it.each([
     ['an added fragment', 'changelog/unreleased/x.md', 'A'],
-    ['another release blog post', 'blog/dorkos-1-2-4.mdx', 'A'],
-    ['another release media archive', 'apps/site/public/product/archive/v1.2.4/x.png', 'A'],
+    // The notes PR ships these off main, never the release commit.
+    ['this release blog post', 'blog/dorkos-1-2-3.mdx', 'A'],
+    ['this release media archive', 'apps/site/public/product/archive/v1.2.3/x.png', 'A'],
     ['a deleted changelog', 'CHANGELOG.md', 'D'],
     ['a workflow', '.github/workflows/release-publish.yml', 'M'],
     ['a lockfile change', 'pnpm-lock.yaml', 'M'],
