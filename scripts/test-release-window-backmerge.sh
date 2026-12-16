@@ -354,5 +354,79 @@ fresh
 FAKE_FAIL=pull qrun
 check 'the queue fails closed on a pulls read' 2 "$rc"
 
+# --- backmerge: pr-gates' proof that a PR at a head is the app's back-merge ---
+# The facts come from pulls/<n> only (FAKE_*), never the event's PR_* env.
+brun() { PR_AUTHOR='' PR_AUTHOR_TYPE='' PR_HEAD_REPO='' PR_HEAD_REF='' PR_HEAD_SHA='' PR_BASE_REF='' run backmerge 31 "${1:-$HD}"; }
+last_line() { tail -n 1 <<<"$out"; }
+fresh
+brun
+check 'backmerge: the app'"'"'s proven back-merge passes' 0 "$rc"
+check 'backmerge: its last line names the version, PR and head' "backmerge v1.3.0 pr=31 head=$HD" "$(last_line)"
+check 'backmerge: it proves the files against the tag' yes "$(has "$(cat "$GH_LOG")" "git/trees/$TG")"
+check 'backmerge: it asks npm' yes "$(has "$(cat "$GH_LOG")" 'registry.npmjs.org/dorkos/1.3.0')"
+check 'backmerge: it makes no write call' no "$(grep -qE -- '-X|--method|-f |--field|--input' "$GH_LOG" && echo yes || echo no)"
+fresh
+FAKE_AUTHOR=someone FAKE_TYPE=User PR_AUTHOR='dorkos-merge-tail[bot]' PR_AUTHOR_TYPE=Bot \
+  run backmerge 31 "$HD"
+refused 'backmerge: a person'"'"'s PR on the release-backmerge branch' "author is not dorkos-merge-tail[bot]"
+check 'backmerge: ... and it never gets to the tag' no "$(has "$(cat "$GH_LOG")" 'git/ref/tags')"
+fresh
+FAKE_TYPE=User brun
+refused 'backmerge: a user named like the app' "author is not dorkos-merge-tail[bot]"
+fresh
+add_file $'modified\tapps/server/src/index.ts\t'
+brun
+refused 'backmerge: the app'"'"'s PR with one extra non-release file' 'apps/server/src/index.ts (modified), which is not a release file'
+check 'backmerge: ... prints no proof line' no "$(has "$out" 'backmerge v')"
+fresh
+FAKE_HEAD_REPO=someone/fork brun
+refused 'backmerge: a fork' "another repository's branch"
+fresh
+FAKE_HEAD_REPO='' brun
+check 'backmerge: a head repository that is gone fails closed' 2 "$rc"
+check 'backmerge: ... with no proof line' no "$(has "$out" 'backmerge v')"
+fresh
+FAKE_HEAD_REF=feat/x brun
+check 'backmerge: not a back-merge branch: exit 1' 1 "$rc"
+check 'backmerge: ... quietly' '' "$out"
+check 'backmerge: ... after one read' 1 "$(grep -c . "$GH_LOG")"
+fresh
+brun "$QH"
+refused 'backmerge: a head that moved' 'head is now bbbbbbbbbb, not ffffffffff'
+fresh
+FAKE_PR_STATE=closed brun
+refused 'backmerge: a closed PR' '#31 is not open'
+fresh
+FAKE_BASE_REF=release/v1.3.0 brun
+refused 'backmerge: a PR into another branch' '#31 is not into main'
+fresh
+put "$HD" VERSION $'1.2.3\n'
+brun
+refused 'backmerge: a back-merge branch that does not change VERSION' 'does not change VERSION'
+fresh
+FAKE_NPM=1.2.3 brun
+refused 'backmerge: a version not on npm' 'dorkos@1.3.0 is not on npm'
+fresh
+put "$HD" CHANGELOG.md $'# Changelog\n\n## [1.3.0]\n- something else\n'
+brun
+refused 'backmerge: a file that differs from the tag' "CHANGELOG.md at the PR head is not the file at tag v1.3.0's commit"
+fresh
+FAKE_AUTHOR=dorian FAKE_TYPE=User RELEASE_HAND_PR="31@$HD" brun
+refused 'backmerge: RELEASE_HAND_PR never makes a hand release a back-merge' "author is not dorkos-merge-tail[bot]"
+check 'backmerge: ... with no notice' no "$(has "$out" '::notice')"
+fresh
+MERGE_FREEZE='- incident' brun
+check 'backmerge: a freeze is release-window'"'"'s to judge, not this proof'"'"'s' 0 "$rc"
+fresh
+FAKE_FAIL=pull brun
+check 'backmerge: a failed pulls read is exit 2' 2 "$rc"
+fresh
+FAKE_NPM_CODE=503 brun
+check 'backmerge: an npm outage is exit 2' 2 "$rc"
+run backmerge 31
+check 'backmerge: no head is a usage error' 2 "$rc"
+run backmerge 31 abc
+check 'backmerge: a short head is a usage error' 2 "$rc"
+
 echo "release-window back-merge fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

@@ -810,6 +810,120 @@ check 'the real exact-revert check on a feat/ branch: the usual rule, quietly' n
 check 'pr-gates.yml sparse-checks-out scripts/ci/exact-revert-check.sh' yes \
   "$(grep -qE '^ +scripts/ci/exact-revert-check\.sh$' "$wf" && echo yes || echo no)"
 
+# --- a proven release back-merge needs no sign-off (release-window-check.sh
+# backmerge, whose proof cases are in scripts/test-release-window-backmerge.sh);
+# here a stub answers. The exact-revert stub says "not one" throughout. ---
+export BACKMERGE_LOG=$tmp/backmerge.log
+cat >"$tmp/backmerge" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$BACKMERGE_LOG"
+[ -z "${BM_ERR:-}" ] || echo "$BM_ERR" >&2
+[ -z "${BM_OUT:-}" ] || echo "$BM_OUT"
+exit "${BM_RC:-1}"
+EOF
+OK_LINE="OK: #12 is the merge-tail app's back-merge of v1.3.0: only release files, dorkos@1.3.0 is on npm, and each matches tag v1.3.0's commit cccccccccccc."
+bmrun() {
+  : >"$BACKMERGE_LOG"
+  : >"$EXACT_LOG"
+  STUB_RC=1 EXACT_REVERT_CHECK=$tmp/exact-revert BACKMERGE_CHECK=$tmp/backmerge run "$@"
+}
+SECURITY_SIGNOFF=backmerge BACKMERGE_OF="the merge-tail app's back-merge of v1.3.0" run decide 'PULL no-security-label,no-proof'
+check 'decide: a proven back-merge passes' 0 "$rc"
+check 'decide: and says which' yes "$(has "$out" "OK: the merge-tail app's back-merge of v1.3.0; no Security sign-off needed")"
+SECURITY_SIGNOFF=backmerge SIGNED_REVIEW_ONLY=yes run decide 'KEEP gates-met proof=ci-green stamp=yes'
+check 'decide: a back-merge never stands in for an outside contribution'"'"'s signed review' 1 "$rc"
+
+reset_fixtures
+comments
+BM_RC=0 BM_OUT="$OK_LINE
+backmerge v1.3.0 pr=12 head=$H" bmrun run 12
+check 'no sign-off, but the app'"'"'s proven back-merge at this head: passes' 0 "$rc"
+check 'it says what was proven' yes "$(has "$out" "is the merge-tail app's back-merge of v1.3.0, proven file by file against tag v1.3.0")"
+check 'it asks with the PR and its head' "backmerge 12 $H" "$(cat "$BACKMERGE_LOG")"
+check 'after the exact-revert check said no' "12 $H" "$(cat "$EXACT_LOG")"
+reset_fixtures
+comments
+BM_RC=1 BM_ERR="WAIT: (a) #12's author is not dorkos-merge-tail[bot]." bmrun run 12
+check 'a person'"'"'s PR on a release-backmerge branch: fails' 1 "$rc"
+check 'and says why it was not one' yes "$(has "$out" "Not a proven back-merge: (a) #12's author is not dorkos-merge-tail[bot]. The usual rule applies.")"
+check 'and names the missing sign-off' yes "$(has "$out" 'no-security-signoff')"
+reset_fixtures
+comments
+BM_RC=1 BM_ERR='WAIT: (b) #12 changes apps/server/src/index.ts (modified), which is not a release file.' bmrun run 12
+check 'the app'"'"'s PR with an extra non-release file: fails' 1 "$rc"
+check 'and names the file' yes "$(has "$out" 'apps/server/src/index.ts (modified), which is not a release file')"
+reset_fixtures
+comments
+pull_json someone/fork 1
+files_json VERSION
+BM_RC=1 BM_ERR="WAIT: (a) #12 changes VERSION from another repository's branch; a back-merge's head is in made-up/repo." bmrun run 12
+check 'a fork: fails' 1 "$rc"
+check 'and says it is from another repository' yes "$(has "$out" "another repository's branch")"
+reset_fixtures
+comments
+pull_json someone/fork 1
+files_json package.json
+BM_RC=0 BM_OUT="backmerge v1.3.0 pr=12 head=$H" bmrun run 12
+check 'a fork changing a manifest: even a back-merge answer does not count' 1 "$rc"
+check '... and it is not even asked' '' "$(cat "$BACKMERGE_LOG")"
+reset_fixtures
+comments
+BM_RC=0 BM_OUT="backmerge v1.3.0 pr=12 head=$H2" bmrun run 12
+check 'a back-merge line for another head: fails' 1 "$rc"
+check 'and says the answer was unexpected' yes "$(has "$out" 'back-merge check answered something unexpected')"
+reset_fixtures
+comments
+BM_RC=0 BM_OUT="backmerge v1.3.0 pr=13 head=$H" bmrun run 12
+check 'a back-merge line for another PR: fails' 1 "$rc"
+reset_fixtures
+comments
+BM_RC=0 BM_OUT="backmerge v1.3.0 pr=12 head=$H
+trailing" bmrun run 12
+check 'a back-merge line that is not the last: fails' 1 "$rc"
+reset_fixtures
+comments
+BM_RC=1 BM_OUT="backmerge v1.3.0 pr=12 head=$H" bmrun run 12
+check 'a proper line with exit 1: fails' 1 "$rc"
+reset_fixtures
+comments
+BM_RC=1 bmrun run 12
+check 'not a back-merge branch: fails as before' 1 "$rc"
+check 'with no word about back-merges' no "$(has "$out" 'back-merge')"
+reset_fixtures
+comments
+BM_RC=2 BM_ERR='release-window-check: npm answered 503 for dorkos@1.3.0' bmrun run 12
+check 'a back-merge check that cannot decide: fails, never passes' 1 "$rc"
+check 'and says it could not decide' yes "$(has "$out" 'could not decide (release-window-check: npm answered 503 for dorkos@1.3.0)')"
+reset_fixtures
+comments
+BM_RC=0 BM_OUT="backmerge v1.3.0 pr=12 head=$H" BACKMERGE_CHECK=$tmp/missing-check STUB_RC=1 \
+  EXACT_REVERT_CHECK=$tmp/exact-revert run run 12
+check 'no back-merge script (an older base): the usual rule' 1 "$rc"
+reset_fixtures
+BM_RC=0 BM_OUT="backmerge v1.3.0 pr=12 head=$H" bmrun run 12
+check 'a signed review at the head: passes' 0 "$rc"
+check 'without asking the back-merge check' '' "$(cat "$BACKMERGE_LOG")"
+reset_fixtures
+comments
+STUB_OUT="exact-revert $S pr=70 head=$H" BM_RC=0 BM_OUT="backmerge v1.3.0 pr=12 head=$H" \
+  BACKMERGE_CHECK=$tmp/backmerge STUB_RC=0 EXACT_REVERT_CHECK=$tmp/exact-revert run run 12
+check 'an exact revert: passes without asking the back-merge check' "0:" "$rc:$(cat "$BACKMERGE_LOG")"
+reset_fixtures
+comments
+BM_RC=0 BM_OUT="backmerge v1.3.0 pr=12 head=$H" bmrun signoff 12 "$H"
+check 'signoff: a proven back-merge passes the queue the same way' 0 "$rc"
+check 'signoff: and says so' yes "$(has "$out" "SIGNOFF pass: #12 at ${H:0:10} is the merge-tail app's back-merge of v1.3.0")"
+reset_fixtures
+comments
+BM_RC=2 bmrun signoff 12 "$H"
+check 'signoff: a back-merge check that cannot decide: none' 1 "$rc"
+reset_fixtures
+comments
+run run 12
+check 'the real back-merge check on a feat/ branch: the usual rule, quietly' no "$(has "$out" 'back-merge')"
+check 'pr-gates.yml sparse-checks-out the back-merge proof' yes \
+  "$(grep -qE '^ +scripts/release-window-check\.sh$' "$wf" && grep -qE '^ +scripts/release/release-window-proof\.sh$' "$wf" && echo yes || echo no)"
+
 run
 check 'no arguments is a usage error' 2 "$rc"
 run run 0

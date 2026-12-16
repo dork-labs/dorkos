@@ -5,6 +5,7 @@
 #   scripts/release-window-check.sh group <pr-number> <base-sha> <head-sha>
 #   scripts/release-window-check.sh open
 #   scripts/release-window-check.sh rerun-list <runs.json> <open-heads.txt>
+#   scripts/release-window-check.sh backmerge <pr-number> <head-sha>
 #
 # --help
 # Purpose: may this PR merge now, given a merge freeze, and is a change to
@@ -16,6 +17,7 @@
 #          main (.claude/skills/system-release/SKILL.md). The WAIT line says which.
 # Usage:   scripts/release-window-check.sh pr <pr> | group <pr> <base> <head> | open
 #          scripts/release-window-check.sh rerun-list <runs.json> <open-heads.txt>
+#          scripts/release-window-check.sh backmerge <pr> <head-sha>
 # --help end
 #
 # The decision behind .github/workflows/release-window.yml (DOR-5102, DOR-5098),
@@ -87,6 +89,19 @@
 # still an open PR's. release-window-refresh.yml uses both: nothing else
 # re-runs the check when a freeze lifts.
 #
+# `backmerge <pr> <head-sha>` answers one narrower question for
+# scripts/pr-gates-check.sh: is this open PR, at exactly this head, the
+# merge-tail app's back-merge into main, proven by rule 2? The cloud review
+# cannot review the app's PR (it treats an app author as untrusted and denies
+# its own helper), so pr-gates takes this proof in place of Security's
+# sign-off (ledger 261215-230000). It is rule 2's merge-tail path and nothing
+# else: the app as a Bot, release-backmerge/vX.Y.Z in this repository, into
+# main, open, the head unmoved, VERSION changing, (b) to (d). MERGE_FREEZE and
+# RELEASE_HAND_PR count for nothing here (release-window judges those). Exit
+# 0 prints `backmerge vX.Y.Z pr=<pr> head=<sha>` as its last stdout line; 1
+# is not one (silent when the branch is not release-backmerge/*, else the
+# WAIT reason on stderr); 2 a failed read.
+#
 # Reads only, through `gh api` (GH overrides the binary) and the public npm
 # registry (CURL overrides). REPO defaults to $GITHUB_REPOSITORY, then
 # dork-labs/dorkos; NPM_PACKAGE defaults to dorkos. In `pr` mode the workflow
@@ -128,7 +143,7 @@ work=$(mktemp -d -t release-window.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 
 usage() {
-  sed -n '4,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '4,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 err() {
@@ -493,6 +508,35 @@ case "$mode" in
       exit 1
     }
     echo "open: no freeze"
+    ;;
+  backmerge)
+    [ $# -eq 3 ] || usage
+    check_pr_number "$2"
+    check_sha "$3"
+    pr=$2 want=$3
+    # Not a back-merge branch: one read, then say nothing, so every other PR's
+    # pr-gates log stays as it was.
+    gh_read "$work/ref" "repos/$REPO/pulls/$pr" --jq .head.ref || err "could not read #$pr (pulls API)"
+    [[ "$(cat "$work/ref")" =~ $BACKMERGE_REF_RE ]] || exit 1
+    read_pull "$pr"
+    [ "${FACTS[3]}" = "$(cat "$work/ref")" ] || no "#$pr's head branch changed while this check read it."
+    gh_read "$work/state" "repos/$REPO/pulls/$pr" --jq '[.state, .base.ref] | @tsv' ||
+      err "could not read #$pr (pulls API)"
+    IFS=$'\t' read -r state base <"$work/state" || true
+    [ "$state" = open ] || no "#$pr is not open."
+    [ "$base" = main ] || no "#$pr is not into main."
+    # The merge-tail path only: never the hand release, whatever the variable says.
+    [ "${FACTS[0]}" = "$MERGE_TAIL_APP" ] && [ "${FACTS[1]}" = Bot ] ||
+      no "(a) #$pr's author is not $MERGE_TAIL_APP."
+    RELEASE_HAND_PR=''
+    [ "${FACTS[4]}" = "$want" ] || no "#$pr's head is now ${FACTS[4]:0:10}, not ${want:0:10}."
+    PR_AUTHOR=${FACTS[0]} PR_AUTHOR_TYPE=${FACTS[1]} PR_HEAD_REPO=${FACTS[2]}
+    PR_HEAD_REF=${FACTS[3]} PR_HEAD_SHA=$want
+    merge_base main "$want" "$pr"
+    version_changes "$MERGE_BASE" "$want" || no "#$pr does not change VERSION, so it is not a release."
+    release_files "$pr"
+    check_release "$pr" pr
+    echo "backmerge v$V pr=$pr head=$want"
     ;;
   rerun-list)
     [ $# -eq 3 ] || usage

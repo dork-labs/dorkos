@@ -82,6 +82,18 @@
 #     it can never turn a failed read into a pass. Reverting puts back code
 #     that already passed review on its way in; the revert of a later fix is
 #     auto-revert's own trade-off (DOR-5122), not this check's.
+#     A proven release back-merge needs neither either (Dec 15, PR #5732: the
+#     cloud review treats the merge-tail app as an untrusted author and denies
+#     its own helper, so it never posts a verdict). With no sign-off and no
+#     exact revert, the check asks `scripts/release-window-check.sh backmerge`
+#     (BACKMERGE_CHECK gives the path; pr-gates.yml sparse-checks-out main's
+#     copy) whether the PR is dorkos-merge-tail[bot]'s open
+#     `release-backmerge/vX.Y.Z` PR in this repository into main, at this head,
+#     changing only release files, each proven against tag vX.Y.Z's commit with
+#     dorkos@X.Y.Z on npm: release-window's rule 2, the same proof. Only its
+#     exit 0 with a last line naming this PR and head counts; anything else
+#     leaves the usual rule as it was. A back-merge carries only what the tag
+#     already shipped, which the ship gate proved before publishing.
 #     Outside contributions: a pull request from another repository that
 #     changes workflows, scripts, package manifests or lockfiles (the paths in
 #     OUTSIDE_REVIEW_PATHS) needs Security's signed review; the cloud verdict
@@ -97,11 +109,14 @@
 # (REQUIRED_CHECKS overrides the path), ci/security/signoff.sh (how Security's
 # sign-offs are counted, shared with scripts/release-gate.sh), ssh-keygen
 # when a marker is found, and scripts/ci/exact-revert-check.sh with git when
-# a head has no sign-off (without it, no exact-revert pass).
+# a head has no sign-off (without it, no exact-revert pass), and
+# scripts/release-window-check.sh with scripts/release/release-window-proof.sh
+# and curl (without them, no back-merge pass).
 #
 # Exit codes: 0 gates met; 1 a gate is missing (the reasons are printed);
 # 2 usage, or something could not be read or decided.
-# Fixtures: scripts/test-pr-gates-check.sh (and scripts/test-exact-revert-check.sh).
+# Fixtures: scripts/test-pr-gates-check.sh (and scripts/test-exact-revert-check.sh,
+# scripts/test-release-window-backmerge.sh).
 
 # --help (DOR-4950). A gate checked out alone, as the PR-side gates are, runs without it.
 gate_help="$(dirname "$0")/lib/gate-help.sh"
@@ -116,6 +131,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REQUIRED_CHECKS=${REQUIRED_CHECKS:-$here/../ci/required-checks.json}
 ALLOWED_SIGNERS=${ALLOWED_SIGNERS:-$here/../ci/security/allowed_signers}
 EXACT_REVERT_CHECK=${EXACT_REVERT_CHECK:-$here/ci/exact-revert-check.sh}
+BACKMERGE_CHECK=${BACKMERGE_CHECK:-$here/release-window-check.sh}
 SIG_NAMESPACE=dorkos-security-review
 
 usage() {
@@ -176,9 +192,10 @@ outside_review() {
     end' "$1" 2>/dev/null || return 2
 }
 
-# SECURITY_SIGNOFF (signed | cloud | revert | none) says whether Security signed
-# off at the head, or the head is an exact auto-revert that needs no sign-off
-# (REVERT_OF names it); anything else is none. SIGNED_REVIEW_ONLY=yes (an
+# SECURITY_SIGNOFF (signed | cloud | revert | backmerge | none) says whether
+# Security signed off at the head, or the head is an exact auto-revert
+# (REVERT_OF names it) or a proven release back-merge (BACKMERGE_OF) that needs
+# no sign-off; anything else is none. SIGNED_REVIEW_ONLY=yes (an
 # outside contribution, above) means only `signed` counts. arm-door's own
 # Security-label reasons never count either way.
 decide() {
@@ -195,6 +212,7 @@ decide() {
     signed:*) ;;
     cloud:no) ;;
     revert:no) ;;
+    backmerge:no) ;;
     *:no) out+=(no-security-signoff) ;;
     *) out+=(outside-contribution-needs-signed-review) ;;
   esac
@@ -215,6 +233,8 @@ decide() {
   if [ "${#out[@]}" -eq 0 ]; then
     [ "${SECURITY_SIGNOFF:-}" = revert ] &&
       echo "OK: ${REVERT_OF:-an exact revert}; no Security sign-off needed for a pure revert (DOR-5122)."
+    [ "${SECURITY_SIGNOFF:-}" = backmerge ] &&
+      echo "OK: ${BACKMERGE_OF:-a proven back-merge}; no Security sign-off needed for a release back-merge proven against its tag."
     echo "OK: every sign-off gate is met at this head (the other required checks are the proof)."
     exit 0
   fi
@@ -299,7 +319,7 @@ check_marker() {
 
 # security_signoff <pr> <head> <payload.json> <workdir>: Security's sign-off at
 # <head>, the one decision both `run` (pr-gates) and `signoff` (the merge queue's
-# security-gate, per queued PR) use. Sets SECURITY_SIGNOFF (signed | cloud | none)
+# security-gate, per queued PR) use. Sets SECURITY_SIGNOFF (signed | cloud | revert | backmerge | none)
 # and SIGNED_REVIEW_ONLY (yes | no) and prints why. The payload needs .statuses
 # for <head>, and .files, .changedFiles, .headRepo and .baseRepo for the PR.
 security_signoff() {
@@ -334,6 +354,40 @@ security_signoff() {
     echo "Note: the security-reviewed label is on this PR, but a label alone is not Security's sign-off. Security signs off with a signed review marker in a comment (or the cloud verdict passes)."
   fi
   [ "$SECURITY_SIGNOFF:$SIGNED_REVIEW_ONLY" = none:no ] && exact_revert "$pr" "$head" "$w"
+  [ "$SECURITY_SIGNOFF:$SIGNED_REVIEW_ONLY" = none:no ] && backmerge "$pr" "$head" "$w"
+  return 0
+}
+
+# backmerge <pr> <head> <workdir>: with no sign-off and no exact revert at
+# <head>, is the PR the merge-tail app's release back-merge, proven by
+# release-window's rule 2 (scripts/release-window-check.sh backmerge)? Sets
+# SECURITY_SIGNOFF=backmerge and BACKMERGE_OF only on that script's exit 0 with
+# a last line naming this PR and <head>; on anything else it prints why and
+# changes nothing.
+backmerge() {
+  local pr=$1 head=$2 w=$3 out rc last
+  BACKMERGE_OF=
+  [ -r "$BACKMERGE_CHECK" ] || return 0
+  out=$(REPO="$REPO" GH="$GH" bash "$BACKMERGE_CHECK" backmerge "$pr" "$head" 2>"$w/backmerge.err")
+  rc=$?
+  last=$(tail -n 1 <<<"$out")
+  case "$rc" in
+    0)
+      if [[ "$last" =~ ^backmerge\ v([0-9]+\.[0-9]+\.[0-9]+)\ pr=([1-9][0-9]{0,9})\ head=([0-9a-f]{40})$ ]] &&
+        [ "${BASH_REMATCH[2]}" = "$pr" ] && [ "${BASH_REMATCH[3]}" = "$head" ]; then
+        SECURITY_SIGNOFF=backmerge
+        BACKMERGE_OF="the merge-tail app's back-merge of v${BASH_REMATCH[1]}"
+        echo "This head is $BACKMERGE_OF, proven file by file against tag v${BASH_REMATCH[1]} with that version on npm (scripts/release-window-check.sh backmerge), so it needs no Security sign-off."
+      else
+        echo "The back-merge check answered something unexpected; the usual rule applies."
+      fi
+      ;;
+    1)
+      [ -s "$w/backmerge.err" ] &&
+        echo "Not a proven back-merge: $(tail -n 1 "$w/backmerge.err" | sed 's/^WAIT: //' | cut -c1-300) The usual rule applies."
+      ;;
+    *) echo "The back-merge check could not decide ($(tail -n 1 "$w/backmerge.err" | cut -c1-300)); the usual rule applies." ;;
+  esac
   return 0
 }
 
@@ -464,7 +518,7 @@ case "$mode" in
     echo "arm-door verdict for #$2: ${line:-<none>}"
     head=$(jq -r .head "$tmp/payload.json")
     security_signoff "$2" "$head" "$tmp/payload.json" "$tmp"
-    export SECURITY_SIGNOFF SIGNED_REVIEW_ONLY REVERT_OF
+    export SECURITY_SIGNOFF SIGNED_REVIEW_ONLY REVERT_OF BACKMERGE_OF
     decide "$line"
     ;;
   signoff)
@@ -479,6 +533,7 @@ case "$mode" in
       signed:*) echo "SIGNOFF pass: Security's signed review for #$2 at ${3:0:10}" ;;
       cloud:no) echo "SIGNOFF pass: the cloud Security lens passed #$2 at ${3:0:10}" ;;
       revert:no) echo "SIGNOFF pass: #$2 at ${3:0:10} is an $REVERT_OF, which needs no sign-off" ;;
+      backmerge:no) echo "SIGNOFF pass: #$2 at ${3:0:10} is $BACKMERGE_OF, proven against its tag, which needs no sign-off" ;;
       *:yes) echo "SIGNOFF none: #$2 at ${3:0:10} is an outside contribution and has no signed review"; exit 1 ;;
       *) echo "SIGNOFF none: #$2 at ${3:0:10} has no signed review and no passing cloud verdict"; exit 1 ;;
     esac

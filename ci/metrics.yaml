@@ -486,6 +486,15 @@ tracked:
       revert still open at the window's end counts until then, and one closed
       unmerged counts as missed. Read by hand from the PRs and their timelines
       (ledger 261209-180000); not computed by the daily collector.
+  - id: tracked.backmerge-hand-signs
+    unit: count
+    definition: >-
+      Release back-merge PRs (head `release-backmerge/vX.Y.Z`, author
+      dorkos-merge-tail[bot]) over the window whose `pr-gates` went green only
+      after a person's signed Security review, because neither the cloud
+      verdict nor the back-merge proof passed. Read by hand from the PRs and
+      their pr-gates logs (ledger 261215-230000); not computed by the daily
+      collector.
   - id: tracked.db-test-load-timeouts
     unit: count
     definition: >-
