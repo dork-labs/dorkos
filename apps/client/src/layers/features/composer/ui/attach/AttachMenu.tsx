@@ -134,7 +134,7 @@ export function AttachMenu({ onAttach }: AttachMenuProps) {
             className="focus-ring text-muted-foreground hover:text-foreground flex shrink-0 items-center justify-center rounded-md px-1.5 py-1 transition-colors disabled:opacity-50"
             aria-label="Attach file"
           >
-            <Paperclip className="size-4" />
+            <Paperclip className="size-(--size-icon-sm)" />
           </button>
         </ResponsiveDropdownMenuTrigger>
         <ResponsiveDropdownMenuContent

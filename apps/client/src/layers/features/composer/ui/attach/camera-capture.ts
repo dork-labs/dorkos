@@ -78,7 +78,7 @@ export function stopCamera(stream: MediaStream | null): void {
 }
 
 /** The file name a photo gets: `photo-2026-12-16-131500.jpg`, local time. */
-export function photoFileName(now: Date = new Date()): string {
+function photoFileName(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const time = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;

@@ -4,7 +4,11 @@ vi.mock('electron', () => import('../../__tests__/electron-mock'));
 
 import { ipcMain, session } from '../../__tests__/electron-mock';
 import { applyPermissionPolicy } from '../index';
-import { ARM_CAMERA_CHANNEL, CAMERA_ARM_WINDOW_MS, setupCameraArm } from '../camera-arm';
+import { setupCameraArm } from '../camera-arm';
+
+/** The arm channel and its window, as `camera-arm.ts` and the preload bridge name them. */
+const ARM_CAMERA_CHANNEL = 'camera:arm';
+const CAMERA_ARM_WINDOW_MS = 5_000;
 
 /**
  * One photo per click in the desktop app (DOR-4220, Security's conditions).

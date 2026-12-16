@@ -26,10 +26,10 @@ import { ipcMain, systemPreferences, type IpcMainInvokeEvent, type WebContents }
 import log from 'electron-log';
 
 /** IPC channel the Camera row arms on (mirrored in `preload/camera-bridge.ts`). */
-export const ARM_CAMERA_CHANNEL = 'camera:arm';
+const ARM_CAMERA_CHANNEL = 'camera:arm';
 
 /** How long an arm waits for its one `getUserMedia` call. */
-export const CAMERA_ARM_WINDOW_MS = 5_000;
+const CAMERA_ARM_WINDOW_MS = 5_000;
 
 /** When each page last armed the camera. Weak, so a closed page leaves nothing behind. */
 const armedAt = new WeakMap<WebContents, number>();
@@ -53,7 +53,7 @@ export function spendCameraArm(contents: WebContents): boolean {
 }
 
 /** The two facts about a frame that say whose it is. */
-export interface FrameIdentity {
+interface FrameIdentity {
   /** The last URL the frame loaded. */
   url: string;
   /** Its real security origin: `"null"` for a page served with a CSP `sandbox`. */

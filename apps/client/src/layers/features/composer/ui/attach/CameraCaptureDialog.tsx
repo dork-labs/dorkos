@@ -110,7 +110,7 @@ export function CameraCaptureDialog({ camera, onClose, onCapture }: CameraCaptur
           </Button>
           {camera?.status !== 'failed' && (
             <Button onClick={() => void take()} disabled={!stream || taking}>
-              <Camera className="size-4" aria-hidden />
+              <Camera className="size-(--size-icon-sm)" aria-hidden />
               Take photo
             </Button>
           )}
