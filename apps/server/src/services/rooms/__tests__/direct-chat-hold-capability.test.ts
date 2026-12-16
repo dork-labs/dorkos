@@ -37,7 +37,12 @@ const agents = agentLookupFor({
 
 /** Post through the capability into a fresh Direct chat; return the ceiling its turn gets. */
 async function postIntoDirectChat(ctx: { userId?: string }) {
-  const h = createRoomHarness({ agents, runner: scriptedRunner(() => null) });
+  const h = createRoomHarness({
+    agents,
+    runner: scriptedRunner(() => null),
+    // The owner the mocked auth store names, as one install has (member checks G8b).
+    ...(installState.ownerId ? { ownerUserId: installState.ownerId } : {}),
+  });
   const registry = composeRegistry([roomsDomain], {
     logger: { debug() {}, info() {}, warn() {}, error() {} },
     roomDeps: { rooms: h.service },

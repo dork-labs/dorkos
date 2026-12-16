@@ -13,7 +13,11 @@ import {
   type OwnerAccountWorld,
 } from '../../../../__tests__/owner-account-unreadable.js';
 import { OwnerAccountUnreadableError } from '../../../core/auth/index.js';
-import { authorRoomViewer, ownerRoomViewer } from '../../../core/member-checks/member-gate.js';
+import {
+  authorRoomViewer,
+  ownerRoomViewer,
+  type RoomViewer,
+} from '../../../core/member-checks/member-gate.js';
 import {
   agentLookupFor,
   createRoomHarness,
@@ -99,6 +103,17 @@ describe('ownerRoomViewerOrWait', () => {
   });
 });
 
+/** The named actions a viewer answers; a spread cannot see them, so each row asks. */
+const NAMED = [
+  'rooms.rename_system_room',
+  'rooms.rename_direct_message',
+  'rooms.seat_agents',
+  'rooms.write_roster',
+  'rooms.see_as_operator',
+  'rooms.export_whole_room',
+  'rooms.see_error_detail',
+] as const satisfies readonly Parameters<RoomViewer['may']>[0][];
+
 describe('the one changed cell: an owner account exists and its read throws (C4)', () => {
   it('pins what each maker and the helper answer', () => {
     // Purpose: fails if either maker or the helper answers this cell differently from G8a's
@@ -107,12 +122,14 @@ describe('the one changed cell: an owner account exists and its read throws (C4)
     const owner = roomAuthorFacts(harness.authors.getById(harness.human)!);
     world.breakRead();
     const space = roomWorkSpace();
-    expect({ ...authorRoomViewer(local, space) }).toEqual({
+    const viewer = authorRoomViewer(local, space);
+    expect({ ...viewer }).toEqual({
       authorId: local.authorId,
       person: true,
       seesEveryRoom: false,
       operates: false,
     });
+    expect(NAMED.map((name) => viewer.may(name))).toEqual(NAMED.map(() => false));
     expect(() => authorRoomViewer(owner, space)).toThrow(OwnerAccountUnreadableError);
     expect(() => ownerRoomViewer(space, local)).toThrow(/not the Owner member/);
     expect(() => ownerRoomViewer(space, owner)).toThrow(OwnerAccountUnreadableError);
@@ -124,12 +141,14 @@ describe('the one changed cell: an owner account exists and its read throws (C4)
     // an agent: that read throws here, so a throw or an owner's powers both turn this red.
     const agent = roomAuthorFacts(harness.authors.resolveAgent('/agents/example', 'Example'));
     world.breakRead();
-    expect({ ...authorRoomViewer(agent, roomWorkSpace()) }).toEqual({
+    const viewer = authorRoomViewer(agent, roomWorkSpace());
+    expect({ ...viewer }).toEqual({
       authorId: agent.authorId,
       person: false,
       seesEveryRoom: false,
       operates: false,
     });
+    expect(NAMED.map((name) => viewer.may(name))).toEqual(NAMED.map(() => false));
   });
 });
 

@@ -23,6 +23,7 @@ import type { AttachmentRowStore } from '../attachments/attachment-row-store.js'
 import type { RoomCore } from './room-core.js';
 import type { RoomRoster } from '../room-roster.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 
 /**
  * How many entry ids one reaction lookup binds at a time.
@@ -64,7 +65,6 @@ export class RoomProjection {
   private readonly roster: RoomRoster;
   private readonly bridges: BridgeStore;
   private readonly triggers: RoomTriggerDispatcher;
-  private readonly isOwnerAuthor: (authorId: string) => boolean;
 
   constructor(core: RoomCore) {
     this.reactions = core.reactions;
@@ -72,7 +72,6 @@ export class RoomProjection {
     this.roster = core.roster;
     this.bridges = core.bridges;
     this.triggers = core.triggers;
-    this.isOwnerAuthor = core.isOwnerAuthor;
   }
 
   /**
@@ -119,15 +118,16 @@ export class RoomProjection {
    * Attach the resolved roster to a room, and say which of its members the
    * reader is.
    *
-   * `viewerAuthorId` is the id this call was already scoped by, so it is the
-   * authoritative answer to "which one am I" rather than something a client can
-   * infer. It is not necessarily ON the roster: the owner sees rooms they have
-   * not joined, and a reader who is not a member has no membership to find.
+   * The viewer's author id is the id this call was already scoped by, so it is
+   * the authoritative answer to "which one am I" rather than something a client
+   * can infer. It is not necessarily ON the roster: the owner sees rooms they
+   * have not joined, and a reader who is not a member has no membership to find.
    *
    * @param room - The room.
-   * @param viewerAuthorId - The caller this room was resolved for.
+   * @param viewer - The caller this room was resolved for.
    */
-  withRoster(room: Room, viewerAuthorId: string): RoomWithRoster {
+  withRoster(room: Room, viewer: RoomViewer): RoomWithRoster {
+    const viewerAuthorId = viewer.authorId;
     // One indexed lookup per room open (spec §14 budgets exactly this): a bridged
     // room carries its `deliverNotices` override so the cockpit's bridge controls
     // read their state from the room they already fetch, rather than a route of
@@ -154,7 +154,7 @@ export class RoomProjection {
       // affordance had to be drawn for everybody and refused afterwards. The
       // server still refuses a non-operator; this only decides what is drawn
       // (spec `canvas-agent-seat` §8).
-      viewerIsOperator: this.isOwnerAuthor(viewerAuthorId),
+      viewerIsOperator: viewer.may('rooms.see_as_operator'),
       viewerCan: {
         // Seeing the room is what the setup itself asks (DOR-3468), so a reader
         // of this answer has already passed it.

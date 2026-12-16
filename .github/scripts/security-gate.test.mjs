@@ -964,7 +964,8 @@ test("Security's 07:13 paths are security paths, and their look-alikes are not",
     ...[
       'rooms/services/a.ts',
       'rooms/message/a.ts',
-      'rooms/manage/room-directories.ts',
+      // `rooms/manage/` is a security path whole since G8b PR 4, so its look-alike is a sibling folder.
+      'rooms/manages/room-directory.ts',
       'rooms/room-services.ts',
       'rooms/room-capability.ts',
       'rooms/visible-rooms-for-callers.ts',
@@ -985,7 +986,7 @@ test("Security's 07:13 paths are security paths, and their look-alikes are not",
     'apps/server/src/startup/steps/room.ts',
     'apps/server/src/startup/steps/connector-service.ts',
     // Look-alikes of the G8a PR 4 entries (member checks G8a, DOR-5150).
-    'apps/server/src/services/rooms/manage/room-turn-controls.ts',
+    'apps/server/src/services/rooms/manages/room-turn-control.ts',
     'apps/server/src/startup/steps/team-room-relay-adapter.ts',
     'apps/server/src/startup/steps/connector-events-approval.ts',
     'apps/server/src/startup/relay-adapter.ts',

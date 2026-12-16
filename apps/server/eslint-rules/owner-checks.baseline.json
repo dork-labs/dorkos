@@ -145,16 +145,6 @@
         }
       ]
     },
-    "services/rooms/messages/room-reads.ts": {
-      "isOwnerAuthor": [
-        {
-          "class": "a",
-          "n": 2,
-          "step": "G8b",
-          "reason": "a member check of space data: read whole room"
-        }
-      ]
-    },
     "services/rooms/repo/room-merge-service.ts": {
       "isOwnerAuthor": [
         {
@@ -202,34 +192,6 @@
           "n": 2,
           "step": "G8b",
           "reason": "a member check of space data: room capabilities: the error detail the owner sees"
-        }
-      ]
-    },
-    "services/rooms/service/room-authority.ts": {
-      "isOwnerAuthor": [
-        {
-          "class": "a",
-          "n": 4,
-          "step": "G8b",
-          "reason": "a member check of space data: room authority (view/post/seed)"
-        }
-      ],
-      "isOwnerRecord": [
-        {
-          "class": "a",
-          "n": 2,
-          "step": "G8b",
-          "reason": "a member check of space data: room authority (view/post/seed)"
-        }
-      ]
-    },
-    "services/rooms/service/room-projection.ts": {
-      "isOwnerAuthor": [
-        {
-          "class": "a",
-          "n": 2,
-          "step": "G8b",
-          "reason": "a member check of space data: viewerIsOperator"
         }
       ]
     }
