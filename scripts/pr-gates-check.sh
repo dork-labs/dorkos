@@ -394,7 +394,7 @@ security_read() {
     return 0
   fi
   jq -r .body <<<"$pull" >"$w/read-body" || err "could not read #$pr's body"
-  if ! tr -d '\r' <"$w/read-body" | grep -q '^dorkos-security-read v1 '; then
+  if ! tr -d '\r' <"$w/read-body" | grep '^dorkos-security-read v1 ' >/dev/null; then
     echo "Pre-open read not counted: the PR body has none. Security reads such a change before it opens (scripts/ci/security-read.sh sign; scripts/open-pr.sh --security-read)."
     return 0
   fi

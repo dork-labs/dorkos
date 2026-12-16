@@ -174,7 +174,7 @@ if [ -n "$read_file" ] && ! { [ -f "$read_file" ] && [ -r "$read_file" ]; }; the
   die 2 "cannot read --security-read $read_file"
 fi
 # A body carries at most one pre-open read marker, the one --security-read adds.
-if tr -d '\r' <"$body_file" | grep -q '^dorkos-security-read v1 '; then
+if tr -d '\r' <"$body_file" | grep '^dorkos-security-read v1 ' >/dev/null; then
   die 2 "--body-file already carries a pre-open read marker; pass it with --security-read <file> instead"
 fi
 if [ "$hold_given" = 1 ]; then
@@ -360,7 +360,7 @@ cat "$body_file" >"$body"
 # provenance line, which must stay the last non-blank line.
 if [ -n "$read_block" ]; then
   read_at=$(awk 'NF { n = NR; l = $0 } END { print n " " l }' "$body")
-  if tr -d '\r' <<<"${read_at#* }" | grep -qE "$SIGNATURE_RE"; then
+  if tr -d '\r' <<<"${read_at#* }" | grep -E "$SIGNATURE_RE" >/dev/null; then
     { head -n "$((${read_at%% *} - 1))" "$body"; printf '\n%s\n\n' "$read_block"; tail -n "+${read_at%% *}" "$body"; } >"$tmp/body.read"
   else
     { cat "$body"; [ -z "$(tail -c1 "$body")" ] || echo; printf '\n%s\n' "$read_block"; } >"$tmp/body.read"
