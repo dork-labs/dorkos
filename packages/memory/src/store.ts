@@ -23,7 +23,14 @@ import {
   type MemoryWriteResult,
 } from '@dorkos/shared/memory-provider';
 
-import { MEMORY_MAX_CHARS, MEMORY_NOTE_MAX_CHARS } from './constants.js';
+import { MEMORY_INBOX_NOTE, MemoryTidyConflictError } from '@dorkos/shared/memory-tidy';
+
+import {
+  MEMORY_FILE_NAME,
+  MEMORY_MAX_CHARS,
+  MEMORY_NOTE_MAX_CHARS,
+  MEMORY_NOTES_DIR_NAME,
+} from './constants.js';
 import { ensureNotesDir, noteTemplate, parseFrontmatter } from './notes.js';
 import { applyMemoryOp } from './ops.js';
 import { resolveMemoryFile, resolveNoteFile } from './paths.js';
@@ -250,6 +257,123 @@ export async function writeMemory(
 export async function forgetMemory(ref: AgentMemoryRef, selector: MemorySelector): Promise<void> {
   const { text, note } = MemorySelectorSchema.parse(selector);
   await writeMemory(ref, { action: 'remove', oldText: text, ...(note ? { note } : {}) });
+}
+
+/** What a tidy writes, and what it read before planning. */
+export interface TidyCommit {
+  /** `MEMORY.md` exactly as the tidy read it. */
+  expectedMemory: string;
+  /** The inbox exactly as the tidy read it, or `null` when there was none. */
+  expectedInbox: string | null;
+  /** `MEMORY.md` after the tidy. */
+  memory: string;
+  /** Lines to append to each notes file, and a description for one the move creates. */
+  moves: ReadonlyMap<string, { description?: string; lines: string[] }>;
+}
+
+/**
+ * Write a tidy.
+ *
+ * Takes the lock on `MEMORY.md`, the inbox and every notes file a move names,
+ * in that order, and writes only when each is still byte for byte what the tidy
+ * read. A note saved mid-tidy aborts the commit with
+ * {@link MemoryTidyConflictError}; the next tidy starts again from the new text.
+ * The inbox is emptied, because a checked plan placed every note in it.
+ *
+ * **Not all-or-nothing across files.** Every file is checked (unchanged, under
+ * its cap) before anything is written, so a refusal writes nothing. The writes
+ * then go in an order chosen so a failure part way loses no note: the notes
+ * files a move appends to first, then `MEMORY.md`, then the inbox's removal. If
+ * a later write fails, the worst case is a moved line present in both places,
+ * or inbox notes present twice; never a note gone. The snapshot the caller took
+ * before the tidy is the way back.
+ *
+ * @param ref - Whose memory.
+ * @param commit - What to write.
+ * @returns Each file written, by its `.dork/`-relative name, with its new text
+ *   (`null` for one removed), for the snapshot's record.
+ * @throws {MemoryTidyConflictError} When a file moved since the tidy read it.
+ * @throws {MemoryCapExceededError} When a file would end up past its cap.
+ */
+export async function commitTidy(
+  ref: AgentMemoryRef,
+  commit: TidyCommit
+): Promise<Map<string, string | null>> {
+  const { agentPath } = AgentMemoryRefSchema.parse(ref);
+  const memoryFile = resolveMemoryFile(agentPath);
+  const inboxFile = resolveNoteFile(agentPath, MEMORY_INBOX_NOTE);
+  if (commit.memory.length > MEMORY_MAX_CHARS) {
+    throw new MemoryCapExceededError(
+      commit.expectedMemory.length,
+      commit.memory.length,
+      MEMORY_MAX_CHARS
+    );
+  }
+  const noteFiles = [...commit.moves.keys()].map((name) => ({
+    name,
+    file: resolveNoteFile(agentPath, name),
+  }));
+  const files = [memoryFile, inboxFile, ...noteFiles.map((note) => note.file)];
+  return withLocks(files, async (writers) => {
+    if ((await readRawMemory(memoryFile)) !== commit.expectedMemory) {
+      throw new MemoryTidyConflictError('memory');
+    }
+    if ((await readRawMemory(inboxFile)) !== commit.expectedInbox) {
+      throw new MemoryTidyConflictError(MEMORY_INBOX_NOTE);
+    }
+    const writes = new Map<string, string | null>();
+    const noteTexts: Array<{ file: string; text: string }> = [];
+    for (const { name, file } of noteFiles) {
+      const move = commit.moves.get(name)!;
+      const before =
+        (await readRawMemory(file)) ??
+        noteTemplate(name, move.description ?? 'Notes a tidy moved out of MEMORY.md.');
+      const text = `${before.trimEnd()}\n${move.lines.join('\n')}\n`;
+      if (text.length > MEMORY_NOTE_MAX_CHARS) {
+        throw new MemoryCapExceededError(before.length, text.length, MEMORY_NOTE_MAX_CHARS);
+      }
+      noteTexts.push({ file, text });
+      writes.set(`${MEMORY_NOTES_DIR_NAME}/${name}.md`, text);
+    }
+    try {
+      if (noteTexts.length > 0) await ensureNotesDir(agentPath);
+      for (const { file, text } of noteTexts) await writers.get(file)!(text);
+      await writers.get(memoryFile)!(commit.memory);
+      if (commit.expectedInbox !== null) await rm(inboxFile, { force: true });
+    } catch (err) {
+      throw new MemoryIOError('write', err);
+    }
+    writes.set(MEMORY_FILE_NAME, commit.memory);
+    if (commit.expectedInbox !== null)
+      writes.set(`${MEMORY_NOTES_DIR_NAME}/${MEMORY_INBOX_NOTE}.md`, null);
+    return writes;
+  });
+}
+
+/**
+ * How many characters a notes file holds now, or 0 when there is none: what a
+ * caller checks a move's target against before it commits a tidy.
+ *
+ * @param agentPath - The agent's own directory.
+ * @param name - The notes file's name, as `memory_write` takes it.
+ * @throws {MemoryPathError} When the name could reach outside the notes folder.
+ */
+export async function noteFileChars(agentPath: string, name: string): Promise<number> {
+  return (await readRawMemory(resolveNoteFile(agentPath, name)))?.length ?? 0;
+}
+
+/** An atomic writer for one locked file. */
+type LockedWrite = (data: string) => Promise<void>;
+
+/** Hold the locks on `files`, in order, for the length of `fn`, handing it each file's writer. */
+function withLocks<T>(
+  files: readonly string[],
+  fn: (writers: Map<string, LockedWrite>) => Promise<T>,
+  writers = new Map<string, LockedWrite>()
+): Promise<T> {
+  const [first, ...rest] = files;
+  if (first === undefined) return fn(writers);
+  return withFileLock(first, (write) => withLocks(rest, fn, writers.set(first, write)));
 }
 
 /**

@@ -52,7 +52,7 @@ The file is yours to edit:
 - Delete a line to forget it.
 - Add a line to teach the agent something without having a chat about it.
 
-Deleting a line really is forgetting it. There is no second copy.
+Deleting a line by hand really is forgetting it. There is no second copy of your own edits. DorkOS keeps copies only of the changes it makes itself, so you can undo them (see below).
 
 One catch: a chat that is already open may keep using the notes it read when it started. Your edit reaches that chat the next time it restarts. Chats you start after the edit see it right away.
 
@@ -60,9 +60,28 @@ One catch: a chat that is already open may keep using the notes it read when it 
 
 About 8,000 characters, a couple of pages. It is small on purpose. The notes go to the model along with everything else in the chat, so a long file costs you on every turn.
 
-When the file fills up, the agent is asked to tidy it rather than grow it: combine notes that say the same thing, drop the ones that no longer matter. A save that would push the file over the limit is refused, and the refusal says how big the file is, what the limit is, and to tidy up first.
+The agent sees how full the file is on every turn, so it can write tighter as it fills.
+
+- **At 85% full**, a save still goes through, and the agent is told a tidy is queued.
+- **When a new note does not fit**, it is saved to a notes file called `inbox` instead, with its usual "noted in" line. Nothing is lost. The next tidy folds it in.
+- **A change to an existing note** that would push the file over the limit is refused, and the refusal says how big the file is, what the limit is, and to tidy up first.
 
 Editing past the limit by hand deletes nothing. The agent reads the first 8,000 characters, and it is told plainly that the file is longer than that, so it can ask you to trim it.
+
+## Tidying, done for you
+
+DorkOS can tidy an agent's memory for it: combine notes that say the same thing, shorten long ones, move detail to a notes file, and drop notes about finished work. Turn it on per agent on the agent's **Memory** page, under **Tidy memory automatically**. It is off unless you turn it on. **Dry run** shows what a tidy would change without changing anything.
+
+When it is on, a tidy runs overnight while the agent is idle, when the file reaches 85% full, and when you click **Tidy now**. It never runs while the agent is busy.
+
+What keeps it safe:
+
+- **A copy first.** Before every tidy, DorkOS copies the memory files somewhere the agent cannot change them. **Undo** on the Memory page puts back the last tidy, and keeps any note saved since.
+- **The model suggests, DorkOS writes.** The model sees only the notes, never where they came from, and returns a list of changes. DorkOS checks the list and writes the file itself. A list that breaks a rule is thrown away and nothing changes.
+- **Every "noted in" line is kept.** A note combined from two notes keeps both: `(noted in #product, 2026-08-24; noted in a direct chat, 2026-09-02)`.
+- **Outside words stay marked.** A note saved while the agent was reading a stranger's words is never combined with one that was not.
+- **Your own lines stay.** A line with no "noted in" was written by a person, and a tidy never changes it.
+- **Small steps.** One tidy drops at most a quarter of the notes.
 
 ## Notes files, for the longer stuff
 

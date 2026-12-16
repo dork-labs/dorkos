@@ -21,7 +21,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ChevronRight } from 'lucide-react';
-import type { Conventions } from '@dorkos/shared/mesh-schemas';
 import {
   HEARTBEAT_MAX_CHARS,
   MEMORY_MAX_CHARS,
@@ -31,9 +30,11 @@ import {
 } from '@dorkos/shared/convention-files';
 import { Button, MoreDetails, Skeleton } from '@/layers/shared/ui';
 import { ConventionFileEditor } from '@/layers/features/agent-settings';
+import { conventionsOf } from '../../lib/agent-conventions';
 import { soulFile } from '../../lib/soul-file';
 import { useProfileLeaveGuard } from '../../model/profile-leave-guard';
 import { useProfileAgent, type ProfileAgentManifest } from '../../model/use-profile-agent';
+import { MemoryTidyPanel } from '../MemoryTidyPanel';
 import type { ProfilePageContentProps } from './types';
 
 /** Advisory that has to stay wherever NOPE.md is edited: these are instructions, not walls. */
@@ -242,12 +243,7 @@ function ConventionPage({
   if (isPending) return <Skeleton className="h-40 w-full" />;
   if (!agent) return <p className="text-muted-foreground text-sm">Couldn’t read this file.</p>;
 
-  const conventions: Conventions = agent.conventions ?? {
-    soul: true,
-    nope: true,
-    memory: true,
-    dorkosKnowledge: true,
-  };
+  const conventions = conventionsOf(agent);
 
   // What the server measures is the WHOLE file. On SOUL.md that is the trait
   // block plus the prose, and the editor only bounds the prose — so a legal-
@@ -358,10 +354,16 @@ export function BoundariesPage(props: ProfilePageContentProps) {
  *
  * The one convention file the agent writes as well as reads, which is why it is
  * an editor and not a viewer: reading it is how you find out what your agent
- * believes, and deleting a line is how you make it forget.
+ * believes, and deleting a line is how you make it forget. Under it, the
+ * memory tidy's controls (DOR-4308).
  */
 export function MemoryPage(props: ProfilePageContentProps) {
-  return <ConventionPage {...props} file={FILES.memory} />;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <ConventionPage {...props} file={FILES.memory} />
+      <MemoryTidyPanel member={props.member} />
+    </div>
+  );
 }
 
 /**

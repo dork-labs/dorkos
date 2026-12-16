@@ -242,17 +242,24 @@ describe('every launch goes through launchQuery', () => {
       }
     };
     walk(root);
-    // The other three pass no servers: they ask what a binary supports, or a sign-in.
+    // The other four pass no servers: they ask what a binary supports, or a
+    // sign-in, or make one call with no tools.
     expect(importers.sort()).toEqual([
       'accounts/account-probe.ts',
       'claude-code-runtime.ts',
       'messaging/runtime-cache.ts',
+      // A server-owned one-shot call with no tools, no session, no MCP (DOR-4308).
+      'one-shot/one-shot-completion.ts',
       'sdk/launch-query.ts',
     ]);
+    // The one-shot names an empty server set under strict config, so no server
+    // loads from anywhere; only that exact pair is let past the check.
+    const emptyStrict = /\bmcpServers: \{\},\n\s*strictMcpConfig: true,/;
     for (const file of importers.filter((f) => !f.includes('launch-query'))) {
-      expect(readFileSync(path.join(root, file), 'utf8')).not.toMatch(
-        /\bmcpServers\s*[,:}]|\.\.\.sdkOptions/
-      );
+      expect(
+        readFileSync(path.join(root, file), 'utf8').replace(emptyStrict, ''),
+        file
+      ).not.toMatch(/\bmcpServers\s*[,:}]|\.\.\.sdkOptions/);
     }
   });
 });
