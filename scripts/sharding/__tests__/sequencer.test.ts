@@ -62,6 +62,34 @@ describe('duration snapshot fallback', () => {
   });
 });
 
+describe('mode.mjs warns before the snapshot expires', () => {
+  const day = 86_400_000;
+  const measured = Date.parse(
+    JSON.parse(readFileSync(resolve(root, 'scripts/sharding/durations.json'), 'utf8')).measuredAt
+  );
+  const mode = (ageDays: number) =>
+    spawnSync(
+      process.execPath,
+      [
+        resolve(root, 'scripts/sharding/mode.mjs'),
+        String(Math.ceil((measured + ageDays * day) / 1000)),
+      ],
+      { encoding: 'utf8' }
+    );
+
+  it.each([
+    [1, 'duration', null],
+    [26, 'duration', 'Shard timings ageing::scripts/sharding/durations.json is 26 days old'],
+    [31, 'default', 'Shard timings unused::scripts/sharding/durations.json is 31 days old'],
+  ])('at %i days: %s mode, warning %s', (age, expected, warning) => {
+    const result = mode(age);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toBe(`VITEST_SHARD_MODE=${expected}\n`);
+    if (warning) expect(result.stderr).toContain(`::warning title=${warning}`);
+    else expect(result.stderr).toBe('');
+  });
+});
+
 describe('duration partition', () => {
   const durations = {
     'apps/server/a': 9000,
