@@ -25,6 +25,7 @@
  *
  * @module services/core/turn-power/turn-levels
  */
+import { tellRunningTurnOutsider } from './running-turn-marks.js';
 import type {
   AgentRuntime,
   MessageOpts,
@@ -410,6 +411,7 @@ export function markRunningTurnOutsider(
   // Not the bridged-sender latch: that says a stranger spoke on a Telegram or Slack bridge, and
   // one inbox read in the owner's own linked chat must not make it a stranger's for good.
   noteTurnHold(sessionId, true);
+  tellRunningTurnOutsider([...new Set([sessionId, primaryOf(sessionId)])], primaryOf);
 }
 
 /**

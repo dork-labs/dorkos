@@ -302,6 +302,12 @@ export interface InitMessage {
    */
   connections?: boolean;
   /**
+   * Whether the host gave this extension `ctx.wakes` (`allow.wakes`, spec
+   * `one-wake-and-watchers` §7.4). When not, the child's ctx has no such
+   * member. The host enforces it on every call.
+   */
+  wakes?: boolean;
+  /**
    * Discovery's verdict on each tool the manifest declares, so the child's
    * `ctx.tools.handle` throws the in-process words. The host checks again.
    */

@@ -4,7 +4,7 @@
  * and no approval behind, so nothing put back at that path inherits an old
  * yes; and Remove never deletes a folder DorkOS did not put there.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -22,6 +22,7 @@ vi.mock('../../../core/config-manager.js', () => ({
 vi.mock('../../../core/operator/config-write.js', () => ({ logConfigWrite: vi.fn() }));
 vi.mock('../../../../lib/logger.js', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
+  logError: (err: unknown) => ({ error: String(err) }),
 }));
 
 import {
@@ -32,6 +33,7 @@ import {
 } from '../extension-removal.js';
 import { mayRunExtensionCode, type ExtensionApprovals } from '../../extension-load-policy.js';
 import { isEnabled, type ExtensionsConfig } from '../../extension-enable-resolution.js';
+import { extensionWakes, type ExtensionWakesPort } from '../../wakes/wake-port.js';
 
 let home: string;
 
@@ -252,5 +254,49 @@ describe('stale approvals', () => {
       reason: 'installed',
     });
     expect((stored.extensions as { approvedToRun: string[] }).approvedToRun).toEqual(['here']);
+  });
+});
+
+describe('removeExtension and its watches (one-wake §7.6)', () => {
+  const calls: string[] = [];
+  const port = {
+    endForRemovedApp: (id: string) => {
+      calls.push(`end:${id}`);
+      return 1;
+    },
+    liveRunOf: () => undefined,
+  } as unknown as ExtensionWakesPort;
+  beforeAll(() => extensionWakes.set(port));
+
+  // Purpose: a removed app's watches end, each chat told, before its approval is forgotten.
+  it('ends its watches before forgetting its approval', async () => {
+    calls.length = 0;
+    approve('ledger');
+    const manager = managerOf([await copyAt(path.join(home, 'extensions'), 'ledger')]);
+    manager.forgetRunApproval = vi.fn(async () => void calls.push('forget')) as never;
+    await expect(removeExtension(manager, 'ledger')).resolves.toMatchObject({ ok: true });
+    expect(calls).toEqual(['end:ledger', 'forget']);
+  });
+
+  // Purpose: when the other copies can't be read, the removed app's watches still end.
+  it('ends the watches when the other copies can’t be read', async () => {
+    calls.length = 0;
+    approve('ledger');
+    const manager = managerOf([await copyAt(path.join(home, 'extensions'), 'ledger')]);
+    manager.listShadowedPublic = (() => {
+      throw new Error('copies unreadable');
+    }) as never;
+    await expect(removeExtension(manager, 'ledger')).resolves.toMatchObject({ ok: true });
+    expect(calls).toContain('end:ledger');
+  });
+
+  // Purpose: another copy of the same id still runs and still holds those watches.
+  it('leaves the watches when another copy of the same id stays', async () => {
+    calls.length = 0;
+    approve('ledger');
+    const manager = managerOf([await copyAt(path.join(home, 'extensions'), 'ledger')]);
+    manager.listShadowedPublic = (() => [{ id: 'ledger' }]) as never;
+    await removeExtension(manager, 'ledger');
+    expect(calls).not.toContain('end:ledger');
   });
 });

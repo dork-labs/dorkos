@@ -11,11 +11,18 @@ import type { CreateContextDeps } from '../extension-server-api-factory.js';
 import type { ExtensionApprovals } from '../extension-load-policy.js';
 import { allowedPlacesOf } from '../isolation/place-grace.js';
 import { requireRunDir } from '../pin/run-dir.js';
+import { createExtensionWakes } from '../wakes/extension-wakes.js';
 
 /** What {@link recordContextDeps} decides from a record. */
 export type RecordContextDeps = Pick<
   CreateContextDeps,
-  'extensionId' | 'extensionDir' | 'dorkHome' | 'extensionName' | 'contributions' | 'allowedPlaces'
+  | 'extensionId'
+  | 'extensionDir'
+  | 'dorkHome'
+  | 'extensionName'
+  | 'contributions'
+  | 'allowedPlaces'
+  | 'wakes'
 > & {
   /** Discovery's verdict on each tool the manifest declares. */
   toolChecks: ExtensionToolCheck[];
@@ -53,5 +60,18 @@ export function recordContextDeps(
     contributions: record.manifest.contributions ?? {},
     // and only while the person's stored yes covers them.
     allowedPlaces: () => allowedPlacesOf(record, approvals()),
+    // `ctx.wakes` only for a copy that runs separately and declares `allow.wakes`
+    // (one-wake §7.3): the grant its card showed. Never in process.
+    ...wakesOf(id, record),
   };
+}
+
+/** The record's `ctx.wakes`, when it may wake chats. */
+function wakesOf(id: string, record: ExtensionRecord): Pick<RecordContextDeps, 'wakes'> {
+  const wakes = createExtensionWakes({
+    extensionId: id,
+    appName: record.manifest.name,
+    manifest: record.manifest,
+  });
+  return wakes ? { wakes } : {};
 }

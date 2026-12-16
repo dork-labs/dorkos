@@ -21,6 +21,8 @@
 import { roomTurnReadOutsideWords } from './outside-words.js';
 import { marksOf } from './turn-levels.js';
 
+export { onRunningTurnOutsider } from './running-turn-marks.js';
+
 /**
  * Whether the turn read words from outside the team: its outsider mark, or the outside-words
  * note on the chat's latest room turn.

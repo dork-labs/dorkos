@@ -60,7 +60,7 @@ import {
   OPENCODE_DORKOS_TOOL_PREFIX,
 } from '../../core/tool-names/tool-names.js';
 import { homeOf, resolveAgentHome, turnAgentOf } from '../../core/agent-identity/agent-home.js';
-import { auditTrail } from './audit-trail.js';
+import { auditTrail, recordAudit } from './audit-trail.js';
 import { writeToolCallRow } from './tool-call-report.js';
 import { redactAuditText } from './audit-redaction.js';
 import { outsideTextMarker } from './outside-text-stream.js';
@@ -365,6 +365,34 @@ export function recordRuntimeToolCall(
     summary: `${outcome === 'ok' ? 'Used' : 'Tried'} ${call.name}${
       call.helperId ? ' (in a helper)' : ''
     }${target?.name ? `: ${target.name}` : ''}`,
+  });
+}
+
+/**
+ * Record something DorkOS did to a runtime's turn as a whole rather than to one tool call: a held
+ * Codex turn's folders made read-only at launch, or its turn ended when a hold landed (DOR-5023).
+ *
+ * @param event - The runtime, session and actor, and what happened.
+ */
+export function recordRuntimeTurnEvent(event: {
+  runtime: string;
+  sessionId: string;
+  actor: AuditActor;
+  action: string;
+  operation: AuditOperation;
+  outcome: 'ok' | 'refused';
+  summary: string;
+  reason: string;
+}): void {
+  recordAudit({
+    actor: event.actor,
+    source: { surface: 'runtime-tool', runtime: event.runtime, sessionId: event.sessionId },
+    action: event.action,
+    operation: event.operation,
+    target: null,
+    outcome: event.outcome,
+    ...(event.outcome === 'refused' ? { error: event.reason } : { reason: event.reason }),
+    summary: event.summary,
   });
 }
 
