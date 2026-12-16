@@ -170,6 +170,26 @@ describe('ConnectionsPage', () => {
     expect(await screen.findByTestId('app-row-c-notion')).toBeInTheDocument();
   });
 
+  it('reads the list again a few seconds after opening, once the server’s check has recorded the account', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const transport = transportWith([]);
+      renderPage(transport);
+      await waitFor(() => expect(transport.getConnectorConnections).toHaveBeenCalledTimes(1));
+      vi.mocked(transport.getConnectorConnections).mockResolvedValue({
+        connections: [
+          summary({ authenticationStatus: 'active', readiness: createMockConnectionReadiness() }),
+        ],
+      } as never);
+
+      await vi.advanceTimersByTimeAsync(5_000);
+
+      expect(await screen.findByTestId('app-row-c-notion')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('floats a signed-out app to the top and starts its sign-in from the row', async () => {
     const user = userEvent.setup();
     const transport = transportWith([

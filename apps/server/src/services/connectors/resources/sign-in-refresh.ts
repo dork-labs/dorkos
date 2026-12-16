@@ -24,8 +24,16 @@
  *
  * @module services/connectors/resources/sign-in-refresh
  */
-import { and, connectorAuthenticationFlows, eq, gt, isNotNull, type Db } from '@dorkos/db';
-import { outsideAuditScope } from '../../record/audit/audit-context.js';
+import {
+  and,
+  connectorAuthenticationFlows,
+  connectorProviderInstances,
+  eq,
+  gt,
+  isNotNull,
+  type Db,
+} from '@dorkos/db';
+import { outsideAuditScope, runOutsideAuditScope } from '../../record/audit/audit-context.js';
 import { logger } from '../../../lib/logger.js';
 import type { ConnectorProviderBootstrapper } from '../bootstrap.js';
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
@@ -203,9 +211,17 @@ export interface PendingSignInCheckOptions {
  * in its address, and the page that finishes a sign-in links back to
  * Connections without it, so a sign-in finished there expired unrecorded.
  *
- * This asks about every sign-in still waiting at the service, through that
- * same poll: a sign-in past its time still ends as expired and is never
- * recorded, and one checked twice at once is recorded once.
+ * This asks about every sign-in still waiting through the DorkOS account
+ * (managed custody), through that same poll: a sign-in past its time still
+ * ends as expired and is never recorded, and one checked twice at once is
+ * recorded once. Only managed sign-ins: the managed service's client throws
+ * when it can't be reached, so an outage leaves the sign-in waiting. Some
+ * other ways report an outage as a failed sign-in, and a check nobody is
+ * watching must not end a sign-in the person is still finishing.
+ *
+ * While one is waiting, each Connections read waits up to
+ * {@link SIGN_IN_REFRESH_WAIT_MS} on this check, and the service is asked
+ * every {@link PENDING_SIGN_IN_CHECK_INTERVAL_MS} until it ends or expires.
  */
 export class PendingSignInCheck {
   private readonly _db: Db;
@@ -227,7 +243,9 @@ export class PendingSignInCheck {
   /** Check every waiting sign-in now, or join the check already running. Never rejects. */
   check(): Promise<void> {
     if (this._inFlight) return this._inFlight;
-    const run = this._run().finally(() => {
+    // Outside the asking request's audit scope: later callers join this run,
+    // and the timer starts it with no request at all.
+    const run = runOutsideAuditScope(() => this._run()).finally(() => {
       this._inFlight = undefined;
     });
     this._inFlight = run;
@@ -244,8 +262,13 @@ export class PendingSignInCheck {
           ownerId: connectorAuthenticationFlows.ownerId,
         })
         .from(connectorAuthenticationFlows)
+        .innerJoin(
+          connectorProviderInstances,
+          eq(connectorProviderInstances.id, connectorAuthenticationFlows.providerInstanceId)
+        )
         .where(
           and(
+            eq(connectorProviderInstances.custody, 'managed'),
             eq(connectorAuthenticationFlows.state, 'pending'),
             isNotNull(connectorAuthenticationFlows.providerFlowId),
             gt(connectorAuthenticationFlows.expiresAt, this._now().toISOString())
@@ -264,8 +287,8 @@ export class PendingSignInCheck {
       try {
         await this._flows.poll(owner, flow.id);
       } catch (err) {
-        // A service that does not answer leaves the sign-in waiting; the next
-        // check asks again until it expires.
+        // The managed service could not be reached: the sign-in stays
+        // waiting, and the next check asks again until it expires.
         logger.warn('[Connectors] Could not check a waiting sign-in', {
           flowId: flow.id,
           err: String(err),

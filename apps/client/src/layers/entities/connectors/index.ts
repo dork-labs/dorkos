@@ -24,6 +24,7 @@ export {
 export {
   useConnectorCatalog,
   useConnectorConnections,
+  useConnectionsReturnRefresh,
   useConnectorConnection,
   useConnectorAppActions,
   useConnectorDisconnectImpact,

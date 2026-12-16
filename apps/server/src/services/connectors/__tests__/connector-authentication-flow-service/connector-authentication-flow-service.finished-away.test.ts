@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { connectorAuthenticationFlows, connections } from '@dorkos/db';
+import {
+  connectorAuthenticationFlows,
+  connectorProviderInstances,
+  connections,
+  eq,
+} from '@dorkos/db';
 import { CONNECTOR_AUTHENTICATION_FLOW_TTL_MS } from '@dorkos/shared/connector-schemas';
 import { ConnectorAuthenticationFlowService } from '../../resources/authentication-flow-service.js';
 import { PendingSignInCheck, SignInRefresher } from '../../resources/sign-in-refresh.js';
@@ -7,6 +12,7 @@ import {
   GMAIL_START,
   NOW,
   OWNER,
+  PROVIDER_ID,
   useAuthenticationFlowHarness,
 } from './connector-authentication-flow-service.fixtures.js';
 
@@ -69,6 +75,23 @@ describe('a sign-in finished away from the app', () => {
 
     expect(h.service.status(OWNER, started.flowId)).toMatchObject({ state: 'pending' });
     expect(h.db.select().from(connections).all()).toHaveLength(0);
+  });
+
+  it('leaves sign-ins through a way other than the DorkOS account to the page that holds them', async () => {
+    // Some ways report an outage as a failed sign-in; a check nobody is
+    // watching must not end one the person is still finishing.
+    h.db
+      .update(connectorProviderInstances)
+      .set({ custody: 'external' })
+      .where(eq(connectorProviderInstances.id, PROVIDER_ID))
+      .run();
+    const poll = vi.spyOn(h.provider, 'pollConnect');
+    const started = await h.service.start(OWNER, { ...GMAIL_START, idempotencyKey: 'byo' });
+
+    await connectionsPageRead();
+
+    expect(poll).not.toHaveBeenCalled();
+    expect(h.service.status(OWNER, started.flowId)).toMatchObject({ state: 'pending' });
   });
 
   it('never records a sign-in past its time, even one the service says finished', async () => {
