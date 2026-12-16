@@ -80,9 +80,11 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // when the queue moved into to-dos (DOR-5704).
         // +1 relevant/ordinary/inSession for `todo_run_again` (DOR-5703), in session only like
         // the other to-do writes; it has no default.
-        relevant: 185,
-        ordinary: 173,
-        inSession: 172,
+        // +1 relevant/ordinary/inSession for `page_share_link` (DOR-4843), in session only like
+        // the other share tools; it has no default.
+        relevant: 186,
+        ordinary: 174,
+        inSession: 173,
         external: 133,
         private: 12,
         defaultNodes: 39,
