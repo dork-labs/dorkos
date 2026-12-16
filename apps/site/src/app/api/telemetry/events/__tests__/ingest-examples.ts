@@ -183,4 +183,27 @@ export const EXAMPLES: { [N in TelemetryIngestEventName]: TelemetryWirePayloads[
     },
     ...envelope,
   },
+  $ai_trace: {
+    event: '$ai_trace',
+    properties: {
+      $ai_trace_id: '3f3aa6bb-9f44-4f3a-bf67-7c6d2b9a1234',
+      $ai_latency: 3.1,
+      $ai_is_error: false,
+      $process_person_profile: false,
+    },
+    ...envelope,
+  },
+  $ai_span: {
+    event: '$ai_span',
+    properties: {
+      $ai_trace_id: '3f3aa6bb-9f44-4f3a-bf67-7c6d2b9a1234',
+      $ai_span_id: '9e6b7a52-6c1f-4c8e-9a43-2d4b1f0e8c11',
+      $ai_parent_id: '3f3aa6bb-9f44-4f3a-bf67-7c6d2b9a1234',
+      $ai_span_name: 'shell',
+      $ai_latency: 0.4,
+      $ai_is_error: false,
+      $process_person_profile: false,
+    },
+    ...envelope,
+  },
 };

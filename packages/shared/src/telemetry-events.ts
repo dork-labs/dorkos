@@ -1111,6 +1111,8 @@ export const AI_PROVIDER_RUNTIMES = ['claude-code', 'codex', 'opencode', 'doe'] 
  * built-in dashboards (Users / Traces / Costs) render without extra mapping:
  *   - `$ai_trace_id`: an ephemeral, random per-turn UUID (opaque correlation id,
  *     never derived from content). PostHog requires it on every AI event.
+ *   - `$ai_parent_id`: on a sampled turn only, the same UUID, so the generation
+ *     sits under that turn's `$ai_trace` (`./telemetry-ai-trace`).
  *   - `$ai_provider`: the DorkOS runtime id, one of {@link AI_PROVIDER_RUNTIMES}.
  *   - `$ai_model`: the answering model, when the runtime reports one.
  *   - `$ai_input_tokens` / `$ai_output_tokens`: turn totals, when known.
@@ -1122,6 +1124,8 @@ export const AI_PROVIDER_RUNTIMES = ['claude-code', 'codex', 'opencode', 'doe'] 
 export const AiGenerationEventPropertiesSchema = z
   .object({
     $ai_trace_id: z.string().uuid().max(MAX_STRING_LEN),
+    // On a sampled turn, the trace it hangs under (DOR-5005): the same UUID.
+    $ai_parent_id: z.string().uuid().max(MAX_STRING_LEN).optional(),
     $ai_provider: z.enum(AI_PROVIDER_RUNTIMES),
     // The one free string here: whatever model id the runtime reports, capped
     // at 64 characters. Allowed because AI run summaries are a separate opt-in.

@@ -134,6 +134,18 @@ async function main() {
       // The server's signal handler joins runtime/computer cleanup before exit.
       // Repeated IPC must not become the second signal that forces an early exit.
       shutdownRequested = true;
+      // A restart or an update install: the next start counts it as one
+      // someone asked for (`funnel-state.ts` leaves the note on a global).
+      if ((msg as { restart?: unknown }).restart === true) {
+        const note = (globalThis as Record<symbol, unknown>)[
+          Symbol.for('dorkos.desktop.noteRestartRequested')
+        ];
+        try {
+          if (typeof note === 'function') note();
+        } catch {
+          // Telemetry must never stand between the server and its shutdown.
+        }
+      }
       process.emit('SIGTERM');
     }
   });

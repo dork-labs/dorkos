@@ -644,7 +644,7 @@ export async function prepareUpdateRestart(): Promise<boolean> {
   recordUpdateInstallIntent();
 
   try {
-    await stopServer();
+    await stopServer({ restart: true });
     updaterLog.info('[updater] Server stopped; the quit that follows belongs to the installer.');
   } catch (err) {
     // A server that will not go down must not trap someone in an app they
