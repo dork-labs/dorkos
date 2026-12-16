@@ -35,10 +35,12 @@
 # (dorkos-security-review) or the other way round. So:
 #   - a rebase or force-push that changes no changed file's bytes or mode on
 #     either side keeps the read valid;
-#   - any change to a file's content or mode, a file added to or dropped from
-#     the change, or main changing a file the branch also changes, breaks it,
-#     and the check names each such file (from the unsigned `files:` copy of
-#     the listing, used only when its SHA-256 is the signed `set`).
+#   - any change to a file's content or mode, or a file added to or dropped
+#     from the change, breaks it, and the check names each such file (from the
+#     unsigned `files:` copy of the listing, used only when its SHA-256 is the
+#     signed `set`). Main moving on does not break it by itself: the listing is
+#     measured from the merge-base, so main changing a file the branch also
+#     changes breaks it only once the branch merges or rebases that main.
 # A copy on another PR counts only if that PR makes exactly the same change.
 #
 # THE MARKER, as `sign` prints it and open-pr.sh puts it in the PR body:
@@ -50,7 +52,9 @@
 #     files:
 #     <the listing>
 #     ```
-# A body carries at most one; two or more count as none.
+# A body carries at most one; two or more count as none. pr-gates does not run
+# on `edited`, so a marker pasted into the body after open counts only after a
+# push or a re-run of pr-gates; open-pr.sh --security-read adds it at open.
 #
 # MODES
 #   payload  prints the text to sign and the listing, for the local branch
