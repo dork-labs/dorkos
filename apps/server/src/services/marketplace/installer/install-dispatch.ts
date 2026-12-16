@@ -9,6 +9,7 @@ import path from 'node:path';
 import type { MarketplacePackageManifest, PackageType } from '@dorkos/marketplace';
 import type { ResolvedPackageSource } from '../package-resolver.js';
 import { rebuildInstalledFiles } from '../lib/records/legacy-record.js';
+import type { InstalledFiles } from '../lib/records/installed-files.js';
 import { reportInstallEvent } from '../telemetry/telemetry-hook.js';
 import { buildInstallEvent } from '../telemetry/install-event.js';
 import { materializePackageSchedules } from '../lib/schedules/materialize-schedules.js';
@@ -30,6 +31,7 @@ import { INSTALL_ROOT_DIR_BY_TYPE, projectScopeRoot } from '../lib/install-roots
 import { DevLinkError, packageIsDevLinked } from '../dev-links/errors.js';
 import { devLinkInSlot } from '../dev-links/registry.js';
 import { withInstallTargetLock } from '../transaction.js';
+import { anchorInstalledRecord } from '../lib/records/record-anchors.js';
 import type { PackageContentFile } from '../lib/content-hash.js';
 import { captureHomeSkillFiles } from '../lib/home-skill-receipt.js';
 import { recordLandedInstall } from './record-landed-install.js';
@@ -150,6 +152,7 @@ export class InstallDispatcher {
       // nothing and an uninstall removes it (DOR-2318). Warnings wait for the
       // result, and a rolled-back install says nothing.
       const stagedScheduleWarnings: string[] = [];
+      let recorded: InstalledFiles | undefined;
       const approvedSkills =
         publisherFiles &&
         confirmedContent &&
@@ -184,6 +187,9 @@ export class InstallDispatcher {
               stagedTree
             ),
           ...req.ownership,
+          onRecorded: (record: InstalledFiles) => {
+            recorded = record;
+          },
           ...(recordSourceOf(staged.sourceKey, resolved) && {
             source: recordSourceOf(staged.sourceKey, resolved),
           }),
@@ -205,7 +211,26 @@ export class InstallDispatcher {
           approvedSkills,
         });
       const recordUnderSlotLock = devLinkSlot !== null && req.projectPath !== undefined;
-      const runFlow = () => this.dispatchFlow(staged.packagePath, staged.manifest, flowRequest);
+      // The record the transaction staged is the one DorkOS stands behind
+      // (DOR-4015), anchored before anything else is written about the install.
+      // A failure only leaves it unanchored, which a reader treats as no
+      // record: the install itself has landed.
+      const runFlow = async () => {
+        const landed = await this.dispatchFlow(staged.packagePath, staged.manifest, flowRequest);
+        const stagedRecord = recorded;
+        if (stagedRecord) {
+          // Under the slot's lock, so two installs of one slot anchor in order.
+          await withInstallTargetLock(landed.installPath, () =>
+            anchorInstalledRecord(this.deps.dorkHome, landed.installPath, stagedRecord)
+          ).catch((err) =>
+            this.deps.logger.warn('[marketplace-installer] could not anchor the install record', {
+              installPath: landed.installPath,
+              error: err instanceof Error ? err.message : String(err),
+            })
+          );
+        }
+        return landed;
+      };
       const result = devLinkSlot
         ? await withInstallTargetLock(devLinkSlot, async () => {
             await this.refuseDevLinkedSlot(devLinkSlot, staged.manifest.name);

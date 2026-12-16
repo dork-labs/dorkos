@@ -2,14 +2,19 @@
  * `agents.sync` with facts, and remove (spec `space-computer-contract` §5.5,
  * W11): each shape round-trips through JSON, the put is an allow list a
  * receiver holds strictly (every never-field refused, and the home's own
- * folders), and the caps refuse rather than cut.
+ * folders), and the caps refuse rather than cut. Under `agents.sync.launch`
+ * (PR2) the answer names a known runtime or none, and only then.
  */
 import { describe, expect, it } from 'vitest';
+import { AgentRuntimeSchema } from '../../mesh-schemas.js';
+import { AGENT_COMPUTER_FEATURES, REMOTE_COMPUTER_MIN_FEATURES } from '../features.js';
 import { HomeToAgentComputerFrameSchema } from '../reads.js';
 import {
   AGENTS_SYNC_IDENTITY_FILES,
+  AGENTS_SYNC_LAUNCH_RUNTIMES,
   AGENTS_SYNC_NEVER_FIELDS,
   AgentsSyncFactsAnswerSchema,
+  AgentsSyncLaunchSchema,
   AgentsSyncFactsPutSchema,
   AgentsSyncRemoveAnswerSchema,
   AgentsSyncRemoveSchema,
@@ -127,11 +132,64 @@ describe('agents.sync shapes', () => {
     const long = { agentId: AGENT, homePath: `/${'a'.repeat(1_024)}`, deskPath: '/d' };
     expect(AgentsSyncFactsAnswerSchema.safeParse(long).success).toBe(false);
     const other = { agentId: '01KJXYKJYW4N8QGQ5W4GB6YA02', homePath: '/h', deskPath: '/d' };
-    expect(parseAgentsSyncAnswer(PUT, other)).toBeNull();
-    expect(parseAgentsSyncAnswer(PUT, { ...other, agentId: AGENT })).toEqual({
+    expect(parseAgentsSyncAnswer(PUT, other, [])).toBeNull();
+    expect(parseAgentsSyncAnswer(PUT, { ...other, agentId: AGENT }, [])).toEqual({
       ...other,
       agentId: AGENT,
     });
+  });
+});
+
+describe('agents.sync.launch', () => {
+  const ANSWER = { agentId: AGENT, homePath: '/d/home', deskPath: '/d/desk' };
+  const LAUNCH = ['agents.sync', 'agents.sync.facts', 'agents.sync.launch'];
+
+  it('is an optional feature: a computer without it is still ready for turns', () => {
+    expect(AGENT_COMPUTER_FEATURES).toContain('agents.sync.launch');
+    expect(REMOTE_COMPUTER_MIN_FEATURES as readonly string[]).not.toContain('agents.sync.launch');
+  });
+
+  it('keeps its runtime list fixed: a new runtime is a new feature name', () => {
+    expect(
+      AGENTS_SYNC_LAUNCH_RUNTIMES,
+      'Adding a runtime means a new feature name (for example agents.sync.launch.2), never an edit to this list, because an older home in the support window refuses an unknown value.'
+    ).toEqual(['claude-code', 'codex', 'opencode', 'doe']);
+  });
+
+  it('names only runtimes an agent’s manifest can name', () => {
+    for (const runtime of AGENTS_SYNC_LAUNCH_RUNTIMES) {
+      expect(AgentRuntimeSchema.safeParse(runtime).success, runtime).toBe(true);
+    }
+  });
+
+  it('names only a known runtime, or null for none', () => {
+    for (const runtime of AGENTS_SYNC_LAUNCH_RUNTIMES) {
+      expect(AgentsSyncLaunchSchema.safeParse({ runtime }).success).toBe(true);
+    }
+    expect(AgentsSyncLaunchSchema.parse({ runtime: null })).toEqual({ runtime: null });
+    for (const runtime of ['cursor', 'test', 'Claude-Code', '', undefined]) {
+      expect(AgentsSyncLaunchSchema.safeParse({ runtime }).success).toBe(false);
+    }
+    // Runtime only: a model or effort is a later field of its own.
+    expect(AgentsSyncLaunchSchema.safeParse({ runtime: 'codex', model: 'o5' }).success).toBe(false);
+  });
+
+  it('carries launch on a put’s answer exactly when the feature was agreed', () => {
+    const withLaunch = { ...ANSWER, launch: { runtime: 'codex' } };
+    expect(parseAgentsSyncAnswer(PUT, roundTrip(withLaunch), LAUNCH)).toEqual(withLaunch);
+    expect(parseAgentsSyncAnswer(PUT, { ...ANSWER, launch: { runtime: null } }, LAUNCH)).toEqual({
+      ...ANSWER,
+      launch: { runtime: null },
+    });
+    // Agreed, the field is not optional; not agreed, it is refused.
+    expect(parseAgentsSyncAnswer(PUT, ANSWER, LAUNCH)).toBeNull();
+    expect(parseAgentsSyncAnswer(PUT, withLaunch, LAUNCH.slice(0, 2))).toBeNull();
+    const unknown = { ...ANSWER, launch: { runtime: 'gemini' } };
+    expect(parseAgentsSyncAnswer(PUT, unknown, LAUNCH)).toBeNull();
+    // A remove's answer never carries it.
+    const remove = { op: 'agents.sync', agentId: AGENT, remove: true } as const;
+    const removed = { agentId: AGENT, launch: { runtime: null } };
+    expect(parseAgentsSyncAnswer(remove, removed, LAUNCH)).toBeNull();
   });
 
   it('says too large, before anything is sent, for a put past its caps', () => {

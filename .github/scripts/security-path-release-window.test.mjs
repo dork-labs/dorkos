@@ -1,5 +1,5 @@
 // Parity rows for the release-window suites on Security's path (#4966, M1): they pin
-// rule 2's back-merge proof and its transitional hand-release path, so a change to
+// rule 2's back-merge proof and its refusal of any other VERSION change, so a change to
 // them waits for Security like the gate script itself (scripts/release-window-check.sh,
 // already under ^scripts/(release|publish)). Kept apart from
 // security-path-parity.test.mjs, which is over 500 lines and may not grow; the same

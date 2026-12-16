@@ -53,6 +53,8 @@ describe('aliasInstanceToAccount', () => {
     expect(body.batch[0].event).toBe('$create_alias');
     expect(body.batch[0].distinct_id).toBe('acct-1');
     expect(body.batch[0].properties.alias).toBe('inst-abc');
+    expect(body.batch[0].properties.$ip).toBeNull();
+    expect(body.batch[0].properties.$geoip_disable).toBe(true);
   });
 
   it('no-ops when the project key is unset', async () => {

@@ -37,6 +37,12 @@ export interface AuditActorContext {
   /** The session the action belongs to, when there is one. */
   readonly sessionId?: string;
   /**
+   * The agent computer the action's call came from over its proven channel (W12): every row
+   * recorded under this scope names it in its source. Only the record's id; the computer's name
+   * is read from its record when a row is shown.
+   */
+  readonly viaComputer?: { readonly via: 'computer'; readonly hostId: string };
+  /**
    * Set when anything was recorded under this scope. The request fallback
    * (`middleware/audit-request-fallback.ts`) reads it to record a mutating
    * request that no choke point recorded, and only that.

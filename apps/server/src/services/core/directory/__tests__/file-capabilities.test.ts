@@ -98,9 +98,14 @@ describe('the file doors', () => {
     }
   });
 
-  it('are one of only two refusals that carry fields to the caller', () => {
-    // The other is a chat route's "another agent answers that chat" (A1 ruling R6).
-    expect(codesThatCarry()).toEqual(['FILE_CHANGED_SINCE_OPENED', 'CHAT_ALREADY_BOUND']);
+  it('are one of only three refusals that carry fields to the caller', () => {
+    // The others are a chat route's "another agent answers that chat" (A1 ruling R6) and the
+    // rule a shell's Linear query broke (DOR-5645).
+    expect(codesThatCarry()).toEqual([
+      'FILE_CHANGED_SINCE_OPENED',
+      'CHAT_ALREADY_BOUND',
+      'LINEAR_QUERY_REFUSED',
+    ]);
   });
 
   it('refuse a path out of the folder with the boundary’s code, never naming it', async () => {

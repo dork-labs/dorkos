@@ -29,6 +29,7 @@ import {
   type ConnectorLeaseLoss,
   type ConnectorTurnLeaseSupervisorHandle,
 } from './connector-turn-lease-supervisor.js';
+import { registerChatPrincipal } from './chat-principals.js';
 
 /** What one turn asks for when it opens its connected apps. */
 export interface OpenConnectorTurnRequest {
@@ -186,8 +187,20 @@ export async function openConnectorTurn(
   );
   if (!binding) return null;
   try {
-    const supervisor = startConnectorLease(tools, binding, request);
+    const lease = startConnectorLease(tools, binding, request);
     const injection = connectorInjectionForTurn(tools, binding, request);
+    const leave = offerTurnToShell(tools, binding, request);
+    // The runtime stops the lease when the turn ends: the shell's offer ends with it.
+    const supervisor: ConnectorTurnLeaseSupervisorHandle = {
+      get state() {
+        return lease.state;
+      },
+      stop: () => {
+        leave();
+        lease.stop();
+      },
+      assertUsable: () => lease.assertUsable(),
+    };
     return { binding, supervisor, injection };
   } catch (err) {
     // The runtime never saw this binding, so it cannot revoke it.
@@ -198,4 +211,38 @@ export async function openConnectorTurn(
     }
     throw err;
   }
+}
+
+/**
+ * Offer an opened turn's principal to a command in its shell (the agent-shell connector door,
+ * DOR-5645): the same resolve its listener's MCP tools make with this binding's bearer, which
+ * the bearer never leaves the server for. It leaves when the turn ends (its lease stops), when it
+ * is cancelled, and the first time the binding is refused (revoked, expired), so an ended turn
+ * gives nothing.
+ *
+ * @param tools - The server's connector runtime tools.
+ * @param binding - The opened binding.
+ * @param request - The turn's runtime, chat, directory and signal.
+ * @returns Leaves, for the lease's stop.
+ */
+function offerTurnToShell(
+  tools: ConnectorRuntimeTools,
+  binding: OpenConnectorTurnResult,
+  { runtime, sessionId, cwd, signal }: OpenConnectorTurnRequest
+): () => void {
+  const leave = registerChatPrincipal(sessionId, {
+    answersTo: (id) => id === sessionId,
+    resolve: async () => {
+      const resolved = await tools.principals.resolve({
+        bearer: binding.bearer,
+        expectedRuntime: runtime,
+        expectedCanonicalCwd: cwd,
+      });
+      if (resolved.status !== 'refused') return resolved.principal;
+      leave();
+      throw new Error('This turn’s connected apps have ended.');
+    },
+  });
+  signal.addEventListener('abort', leave, { once: true });
+  return leave;
 }

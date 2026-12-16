@@ -119,10 +119,15 @@ name: dependabot-lockfile-repair
 # same class of problem. If the app key is unset, the token step fails loudly
 # rather than this job pushing an inert commit that looks like a fix and isn't.
 #
-# IDEMPOTENT BY CONSTRUCTION: `--lockfile-only` against a lockfile that already
-# satisfies the manifests writes nothing, so the second run this job's own push
-# triggers (synchronize, same path filter) finds nothing to commit and exits at
-# the `git diff --quiet` check below. No self-trigger loop, no extra commit.
+# NO SELF-TRIGGER LOOP: this job's own push raises a `synchronize` whose actor
+# is the App's bot, not Dependabot, so that run stops at find-pr's actor gate.
+# And `--lockfile-only` against a lockfile that already satisfies the manifests
+# writes nothing, so a run that did reach the repair would exit at the
+# `git diff --quiet` check below with no extra commit.
+#
+# WHERE A FAILURE SHOWS: a `workflow_run` run is not one of the PR's checks. A
+# failed repair is a red run of this workflow in the Actions list (event
+# `workflow_run`, branch main), and the PR stays red on its own install jobs.
 #
 # WHY THE RESTORE STEP CANNOT SILENTLY WIDEN THE BUMP: `pnpm install` only
 # re-resolves what the manifests no longer satisfy; it does not move
@@ -144,22 +149,24 @@ name: dependabot-lockfile-repair
 # the edited manifest now asks for, and nothing else. The actor gate below is
 # unchanged, so the wider trigger reaches no new author.
 # scripts/__tests__/dependabot-lockfile-repair-paths.test.ts pins these paths
-# against pnpm-workspace.yaml.
+# (now in dependabot-lockfile-repair-request.yml) against pnpm-workspace.yaml.
+#
+# HOW IT STARTS NOW (Dec 8, 2026; ledger 261208-150000). Since Dec 2 GitHub
+# refuses to start `pull_request_target` on a public repository unless an
+# Actions policy allows it, and DorkOS keeps that off, so this workflow ended in
+# `startup_failure` on every Dependabot PR. Everything said above about
+# `pull_request_target` now holds for `workflow_run`: it also runs the DEFAULT
+# BRANCH's copy of this file, with normal token and secret access, and its ref
+# is main, so the `automation` environment still deploys. It starts when
+# dependabot-lockfile-repair-request.yml finishes; that file runs on
+# `pull_request` with the old paths and types, holds no permission, and does
+# nothing. The event only says which PR: the job reads the PR live and repairs
+# it only if Dependabot opened it into main from this repository, Dependabot
+# raised the event, and the PR's head is still the one the request ran on.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
-    paths:
-      - 'pnpm-lock.yaml'
-      - 'package.json'
-      - 'apps/*/package.json'
-      - 'packages/*/package.json'
-
-# One in flight per PR — if two events land in quick succession (e.g. a
-# force-push right after open), the later run's repair+push subsumes the
-# earlier one; no need for both to race a push at the same branch.
-concurrency:
-  group: dependabot-lockfile-repair-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  workflow_run:
+    workflows: [dependabot-lockfile-repair-request]
+    types: [completed]
 
 # Read-only for GITHUB_TOKEN: the one write, the push, uses the merge-tail
 # App token, minted only after pnpm has exited (DOR-4030).
@@ -170,18 +177,66 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 jobs:
-  repair-lockfile:
-    # Elevated-permission gate: only Dependabot's own PRs, pushed by
-    # Dependabot itself, reach a job that holds the merge-tail app key under
-    # `pull_request_target`. The author alone is not enough (DOR-4030): anyone
-    # who can push to the branch would otherwise run here as "Dependabot's PR".
+  find-pr:
+    # Elevated-permission gate: only runs raised by Dependabot itself, from this
+    # repository, reach the repair job, which holds the merge-tail app key. The PR's author
+    # is checked live in the first step. The author alone is not enough
+    # (DOR-4030): anyone who can push to the branch would otherwise run here as
+    # "Dependabot's PR", so both the actor who raised the PR event and whoever
+    # started the run must be Dependabot. A skipped request run judged nothing.
     # One line on purpose: scripts/__tests__/dependabot-lockfile-repair-paths.test.ts
-    # pins the author half of it as written.
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.sender.login == 'dependabot[bot]'
+    # pins it as written.
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.actor.login == 'dependabot[bot]' && github.event.workflow_run.triggering_actor.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: read
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+      sha: ${{ steps.pr.outputs.sha }}
+      ref: ${{ steps.pr.outputs.ref }}
+    steps:
+      # The event only names the run. Find the PR it ran for and read it live:
+      # Dependabot's own PR, into main, from this repository and branch, still at
+      # the head the request ran on. Anything else repairs nothing (exit 0).
+      # Every value reaches the shell through `env:`, never by interpolation.
+      - name: Find Dependabot's PR for this run
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          PRS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
+        run: |
+          set -euo pipefail
+          nothing() { echo "::notice::$1; nothing to repair."; exit 0; }
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || nothing "the run names no commit sha"
+          pr=$(jq -r --arg h "$HEAD_SHA" '[.[] | select(.head.sha == $h and .base.ref == "main") | .number] | first // empty' <<<"$PRS")
+          [[ "$pr" =~ ^[1-9][0-9]*$ ]] || nothing "no same-repository PR into main at ${HEAD_SHA:0:7}"
+          live=$(gh api "repos/$REPO/pulls/$pr" --jq '[.user.login, .head.sha, .head.ref, .head.repo.full_name, .base.ref, .state] | @tsv')
+          IFS=$'\t' read -r author sha ref repo base state <<<"$live"
+          [ "$author" = "dependabot[bot]" ] || nothing "PR #$pr was not opened by Dependabot"
+          [ "$repo" = "$REPO" ] && [ "$base" = "main" ] && [ "$state" = "open" ] || nothing "PR #$pr is not an open PR into main from this repository"
+          [ "$ref" = "$HEAD_BRANCH" ] || nothing "PR #$pr is no longer this run's branch"
+          [ "$sha" = "$HEAD_SHA" ] || nothing "PR #$pr moved past ${HEAD_SHA:0:7}; the newer run repairs it"
+          { echo "number=$pr"; echo "sha=$sha"; echo "ref=$ref"; } >> "$GITHUB_OUTPUT"
+
+  repair-lockfile:
+    needs: find-pr
+    # No secret is in reach until find-pr has named Dependabot's own PR.
+    if: needs.find-pr.outputs.number != ''
+    # One in flight per PR: if two events land in quick succession (e.g. a
+    # force-push right after open), the later run's repair+push subsumes the
+    # earlier one. At the job, after the gate, so only runs that passed it share
+    # a group: a fork PR on a branch named like Dependabot's cannot cancel one.
+    concurrency:
+      group: dependabot-lockfile-repair-${{ needs.find-pr.outputs.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     # The App key lives only in the `automation` environment (DOR-4030), which
-    # deploys only `main`. A `pull_request_target` run runs on the base branch,
-    # so its ref is main.
+    # deploys only `main`. A `workflow_run` run runs on the default branch, so
+    # its ref is main.
     environment: automation
     timeout-minutes: 5
     permissions:
@@ -197,7 +252,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
+          PR: ${{ needs.find-pr.outputs.number }}
         run: |
           set -euo pipefail
           files="$RUNNER_TEMP/changed-files.txt"
@@ -219,7 +274,7 @@ jobs:
       # Nothing from this checkout is ever executed; see the header comment.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ needs.find-pr.outputs.sha }}
           persist-credentials: false
 
       # Pinned here, not read from the PR's package.json `packageManager`
@@ -292,7 +347,7 @@ jobs:
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           # The client id is a secret, not a variable, on purpose: repo secrets
-          # are proven to reach Dependabot's pull_request_target runs; vars.* there is not.
+          # reached Dependabot's pull_request_target runs; vars.* there did not.
           client-id: ${{ secrets.MERGE_TAIL_APP_CLIENT_ID }}
           private-key: ${{ secrets.MERGE_TAIL_APP_PRIVATE_KEY }}
           permission-contents: write
@@ -306,7 +361,7 @@ jobs:
           # is a script-injection vector. `head.ref` is trustworthy here
           # (Dependabot branch names, and this job already gates on
           # `dependabot[bot]` authorship) but the indirection costs nothing.
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REF: ${{ needs.find-pr.outputs.ref }}
           APP_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           set -euo pipefail

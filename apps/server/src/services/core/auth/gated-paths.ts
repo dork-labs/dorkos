@@ -16,6 +16,7 @@ import {
   RELAY_LINK_PATH,
   SESSION_RELAY_PASSKEY_REGISTRATION_PATH,
 } from '@dorkos/shared/session-relay-link';
+import { RELAY_REKEY_CHALLENGE_PATH, RELAY_REKEY_PATH } from '@dorkos/shared/wire/rekey';
 import type { ServerRole } from '../../../lib/server-role.js';
 
 /**
@@ -74,9 +75,11 @@ function isGatedHealthPath(path: string): boolean {
  * A media URL with a whole ticket (43 base64url characters), matched on the
  * path exactly as the router sees it, case and all: the router is
  * case-sensitive, so this is the only spelling that reaches the media route,
- * and no other spelling (`/api/extensions/MEDIA/…`) is ever exempt.
+ * and no other spelling (`/api/extensions/MEDIA/…`) is ever exempt. The
+ * extensions' ready gate (`routes/extensions-ready-gate.ts`) lets the same
+ * paths through.
  */
-const MEDIA_TICKET_PATH = /^\/api\/extensions\/media\/[A-Za-z0-9_-]{43}$/;
+export const MEDIA_TICKET_PATH = /^\/api\/extensions\/media\/[A-Za-z0-9_-]{43}$/;
 
 /**
  * Whether the session gate lets a path through with no credential, whatever
@@ -101,6 +104,8 @@ export function isGateExemptPath(path: string, exactPath: string, role: ServerRo
     MEDIA_TICKET_PATH.test(exactPath) ||
     // A computer redeeming a link code, on a hub only (the session gate's module doc).
     (path === RELAY_LINK_PATH && role === 'hub') ||
+    // A computer re-keying with its pinned key, on a hub only (the session gate's module doc).
+    ((path === RELAY_REKEY_CHALLENGE_PATH || path === RELAY_REKEY_PATH) && role === 'hub') ||
     // A new approvals passkey coming back to this computer (the session gate's module doc).
     (path === SESSION_RELAY_PASSKEY_REGISTRATION_PATH && role !== 'hub')
   );

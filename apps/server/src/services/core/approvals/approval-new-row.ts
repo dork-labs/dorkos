@@ -1,6 +1,7 @@
 /** Construct a bounded approval row; persistence and publication belong to the service. */
 import { createHash, randomBytes } from 'node:crypto';
 import { monotonicFactory } from 'ulidx';
+import { approvalSubjectPlace, revealHiddenApprovalText } from '@dorkos/shared/approval-schemas';
 import type { ApprovalRequestInput } from './approval-request-input.js';
 import type { CapabilityDescriptorLookup } from './approval-card.js';
 import { storablePackageRequest, storablePackageDetail } from './approval-completeness.js';
@@ -71,8 +72,13 @@ export function newApprovalRow(
     subjectKind: input.subject?.kind ?? null,
     subjectId: input.subject ? renderRequesterLabel(input.subject.id) : null,
     subjectLabel: input.subject ? renderRequesterLabel(input.subject.label) : null,
-    // Already capped and swept where it was named (`namedSubject`).
-    subjectPlace: input.subject?.place ?? null,
+    // Display only. Its hidden characters shown as marks and its length capped
+    // here as well as in `namedSubject`, for the reason the id and label above
+    // are; both steps leave an already-clean folder as it is. The approval binds
+    // the real folder in `inputHash`, never this.
+    subjectPlace: input.subject?.place
+      ? approvalSubjectPlace(revealHiddenApprovalText(input.subject.place), undefined)
+      : null,
     otherArguments: input.otherArguments ? storableSummary(input.otherArguments) : null,
     serviceAction: input.serviceAction ? storableServiceAction(input.serviceAction) : null,
     ...storableMarketplaceCard(input.marketplace),

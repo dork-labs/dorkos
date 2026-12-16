@@ -47,7 +47,6 @@ import { registerExtensionAppOpenApi } from './extensions/extension-app-openapi.
 import { registerExtensionRoomsOpenApi } from './extensions/extension-rooms-openapi.js';
 import { registerRelayTracesOpenApi } from './relay/relay-traces-openapi.js';
 import { registerCloudOpenApi } from './host/cloud-openapi.js';
-import { registerDebugOpenApi } from './host/debug-openapi.js';
 import { registerAdminSystemOpenApi } from './host/admin-system-openapi.js';
 import { registerProblemOpenApi } from './problem-openapi.js';
 import { registerEventsOpenApi } from './events-openapi.js';
@@ -106,7 +105,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerExtensionRoomsOpenApi(registry);
   registerRelayTracesOpenApi(registry);
   registerCloudOpenApi(registry);
-  registerDebugOpenApi(registry);
   registerAdminSystemOpenApi(registry);
   registerEventsOpenApi(registry);
   // B12 of DOR-4978: hand routes described as they answer today.

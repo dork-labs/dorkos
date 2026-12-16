@@ -59,6 +59,8 @@ import { readQuery } from '../http/request-query.js';
  * reason. The mount skips them, so the hand route is the only claim on the path.
  * Each entry leaves this list in the change that deletes its hand route; none
  * may join it.
+ *
+ * @internal Exported for testing.
  */
 export const HAND_SERVED_CAPABILITIES: Readonly<Record<string, string>> = Object.freeze({
   'rooms.reseat_options': 'routes/room-reseat.ts; moves onto the mount with the rooms domain',
@@ -97,6 +99,8 @@ const EXTENSION_ID_BEFORE_MEDIA =
  * app ({@link assertNoCapabilityRouteCollisions}). Add one only when the
  * middleware could never act on the path; otherwise fold its check into the
  * capability.
+ *
+ * @internal Exported for testing.
  */
 export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.freeze({
   'GET /api/sessions/running skips ALL /api/sessions/:id/*':
@@ -163,8 +167,6 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/reviews skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/connections skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
-  'GET /api/connectors/connections/:connectionId skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
   'DELETE /api/connectors/connections/:connectionId skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
   'POST /api/connectors/connections/:connectionId/pause skips ALL /api/connectors/*':
@@ -184,6 +186,8 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'GET /api/connectors/connections/:connectionId/agent-allowances',
       'PUT /api/connectors/connections/:connectionId/agent-allowances/:agentId',
       'DELETE /api/connectors/connections/:connectionId/agent-allowances/:agentId',
+      'GET /api/connectors/connections/:connectionId/agent-allowances/:agentId/teams',
+      'GET /api/connectors/connections/:connectionId',
     ].map((door) => [`${door} skips ALL /api/connectors/*`, CONNECTOR_GATE_FOLDED_IN])
   ),
   // The providers group's own gate, and the one in front of every group, folded in the same way.
@@ -230,7 +234,11 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   ),
 });
 
-/** What a declared path answers when its capability did not start on this server. */
+/**
+ * What a declared path answers when its capability did not start on this server.
+ *
+ * @internal Exported for testing.
+ */
 export const NOT_ON_THIS_COMPUTER = "This isn't available on this computer.";
 
 /** A capability the mount serves: one that declares an `http` surface. */
@@ -247,6 +255,7 @@ function pathSegments(path: string): string[] {
  *
  * @param path - The surface's path.
  * @returns The Hono path.
+ * @internal Exported for testing.
  */
 export function honoPath(path: string): string {
   return path.replace(/\{([^}]+)\}/g, ':$1');
@@ -260,6 +269,7 @@ export function honoPath(path: string): string {
  * @param method - The route's method.
  * @param path - The route's Hono path.
  * @returns `METHOD /path/:/…`.
+ * @internal Exported for testing.
  */
 export function routeKey(method: string, path: string): string {
   const shape = path.replace(/:[^/{]+(\{[^}]*\})?/g, ':').replace(/(.)\/$/, '$1');
@@ -317,6 +327,24 @@ function requestInput(c: Context<ApiEnv>, surface: HttpSurface): unknown {
 }
 
 /**
+ * A body field the path also fills, sent with another value (spec
+ * `publish-and-share` §8.1, PP45): its name, so the call is refused rather
+ * than run on the path's value while the caller meant the body's.
+ */
+function bodyDisagreesWithPath(c: Context<ApiEnv>, surface: HttpSurface): string | undefined {
+  if (!surface.bodyMustMatchPath) return undefined;
+  if (surface.method !== 'post' && surface.method !== 'put' && surface.method !== 'patch') {
+    return undefined;
+  }
+  const body = readJsonBody(c, { emptyAs: {} });
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
+  const fields = body as Record<string, unknown>;
+  return pathSegments(surface.path)
+    .map((segment) => [surface.params?.[segment] ?? segment, c.req.param(segment)] as const)
+    .find(([field, value]) => field in fields && String(fields[field]) !== value)?.[0];
+}
+
+/**
  * Build the mount: one route per capability with an `http` surface, at its
  * full path, for `app.route('/', …)`.
  *
@@ -353,6 +381,10 @@ export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEn
       // started on this one (no mesh, say): not here, rather than "unknown".
       if (registry && !registry.get(served.id)) {
         return problem(c, 'unknown_capability', { detail: NOT_ON_THIS_COMPUTER });
+      }
+      const clash = bodyDisagreesWithPath(c, surface);
+      if (clash) {
+        return problem(c, 'invalid_request', { detail: `The body's ${clash} isn't the path's.` });
       }
       return dispatchCapability(c, {
         registry,
@@ -460,6 +492,7 @@ function segmentRank(segment: PatternSegment | undefined): number {
  * @param a - One path.
  * @param b - The other.
  * @returns Negative when `a` is more specific, positive when `b` is, else 0.
+ * @internal Exported for testing.
  */
 export function compareRouteSpecificity(a: string, b: string): number {
   const [x, y] = [patternSegments(a), patternSegments(b)];

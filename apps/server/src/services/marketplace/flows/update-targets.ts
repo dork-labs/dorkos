@@ -6,8 +6,9 @@
  *
  * @module services/marketplace/flows/update-targets
  */
-import type { MarketplaceJson, MarketplaceJsonEntry } from '@dorkos/marketplace';
+import type { MarketplaceJson, MarketplaceJsonEntry, SecurityRelease } from '@dorkos/marketplace';
 import type { MarketplaceSource } from '../types.js';
+import type { SidecarRead } from '../sources/read-sidecar.js';
 import type { InstallationRecord } from '../installed-scanner.js';
 import type { TtlMemo } from './update-memo.js';
 import type { UpdateFlowDeps } from './update-types.js';
@@ -22,22 +23,56 @@ export type UpdateTarget =
   | { kind: 'direct'; source: string; note?: string }
   | { kind: 'none'; note: string };
 
-/** Finds each package's reinstall source, reading each marketplace index once per memo window. */
+/**
+ * Finds each package's reinstall source, reading each marketplace index once
+ * per memo window, and the security releases its marketplace marks.
+ */
 export class UpdateTargets {
   /**
    * Build the finder.
    *
    * @param deps - The source list, the index fetcher and the logger.
    * @param indexMemo - The memo of marketplace indexes, one per source.
+   * @param sidecarMemo - The memo of `dorkos.json` sidecars, one per source.
    */
   constructor(
     private readonly deps: Pick<UpdateFlowDeps, 'sourceManager' | 'fetcher' | 'logger'>,
-    private readonly indexMemo: TtlMemo<MarketplaceJson>
+    private readonly indexMemo: TtlMemo<MarketplaceJson>,
+    private readonly sidecarMemo: TtlMemo<SidecarRead>
   ) {}
 
-  /** Forget every memoized index, so the next check reads it again. */
+  /** Forget every memoized index and sidecar, so the next check reads them again. */
   clearMemo(): void {
     this.indexMemo.clear();
+    this.sidecarMemo.clear();
+  }
+
+  /**
+   * The security releases one marketplace marks for a package (DOR-3069),
+   * read from that marketplace's own sidecar, so a mark in one marketplace
+   * never applies to a package another one supplies. A source that is gone,
+   * or a marketplace without a sidecar, marks nothing. A sidecar that could
+   * not be read this time is `unread`: it says nothing either way, and is not
+   * remembered, so the next check reads it again.
+   *
+   * @param marketplaceName - The marketplace the update would come from.
+   * @param packageName - The package, as that marketplace lists it.
+   */
+  async securityReleasesOf(
+    marketplaceName: string,
+    packageName: string
+  ): Promise<{ releases?: SecurityRelease[]; unread: boolean }> {
+    const source = await this.deps.sourceManager.get(marketplaceName);
+    if (!source?.enabled) return { unread: false };
+    const read = await this.sidecarMemo.get(
+      source.name,
+      () => this.deps.fetcher.readDorkosSidecar(source),
+      (value) => value.kind !== 'unreadable'
+    );
+    if (read.kind === 'unreadable') return { unread: true };
+    const releases =
+      read.kind === 'found' ? read.sidecar.plugins[packageName]?.securityReleases : undefined;
+    return { ...(releases && { releases }), unread: false };
   }
 
   /**

@@ -65,7 +65,7 @@ export function networkScheduleRefusal(
 ): ReturnType<typeof networkRaiseRefusal> | undefined {
   if (!isFromNetwork(caller) || typeof body !== 'object' || body === null) return undefined;
   const fields = body as Record<string, unknown>;
-  // Approval authorizes a later unattended run; a Wi-Fi-held request cannot grant it.
+  // Approval authorizes a later unattended run; a network-held request cannot grant it.
   if (existing && fields.status === 'active') return networkRaiseRefusal();
   // Applied task rules widen what an unattended run may do, like a raised mode (DOR-3637).
   if (Array.isArray(fields.approvedAllow) && fields.approvedAllow.length > 0)

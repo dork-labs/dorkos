@@ -27,7 +27,6 @@
 import { z } from 'zod';
 import { readManifest } from '@dorkos/shared/manifest';
 import { AgentRuntimeSchema } from '@dorkos/shared/mesh-schemas';
-import { approvalSubjectPlace } from '@dorkos/shared/approval-schemas';
 import { EFFORT_LEVELS } from '@dorkos/shared/constants';
 import {
   CapabilityToolError,
@@ -39,7 +38,7 @@ import {
   type CapabilityHandlerContext,
 } from '../../capabilities/index.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
-import { homeForShortFolders, validateBoundaryOrDorkHome } from '../../../../lib/boundary.js';
+import { validateBoundaryOrDorkHome } from '../../../../lib/boundary.js';
 import { agentSelectorSchema } from '../agent-file-inputs.js';
 import { describeExecutionChange, type AgentExecutionChange } from '../agent-execution.js';
 import type {
@@ -56,7 +55,7 @@ import {
 } from '../operator-tool-handlers.js';
 
 /** The agent selector plus the execution defaults `update_agent_execution` changes. */
-export interface UpdateAgentExecutionArgs extends AgentExecutionChange {
+interface UpdateAgentExecutionArgs extends AgentExecutionChange {
   agent_id?: string;
   cwd?: string;
 }
@@ -158,7 +157,7 @@ function proposedAccountWords(
  * @param args - The call's arguments.
  * @returns The card's lines, or `undefined` when the agent cannot be read.
  */
-export async function describeAgentExecutionApproval(
+async function describeAgentExecutionApproval(
   deps: AgentToolDeps,
   args: UpdateAgentExecutionArgs
 ): Promise<string | undefined> {
@@ -211,7 +210,7 @@ async function currentAccountWords(
  * @param args - The call's arguments.
  * @returns The agent, or `undefined` when it cannot be read.
  */
-export async function describeAgentExecutionSubject(
+async function describeAgentExecutionSubject(
   deps: AgentToolDeps,
   args: UpdateAgentExecutionArgs
 ): Promise<{ label: string; id: string; place: string } | undefined> {
@@ -235,6 +234,7 @@ export async function describeAgentExecutionSubject(
  *
  * @param deps - Tool deps (`meshCore` for `agent_id` resolution + DB sync).
  * @returns The bound handler.
+ * @internal Exported for testing.
  */
 export function createUpdateAgentExecutionHandler(deps: AgentToolDeps) {
   return async (
@@ -310,18 +310,22 @@ export function createUpdateAgentExecutionHandler(deps: AgentToolDeps) {
 
 /**
  * Whether the agent this write reached is the one the card named, by id and
- * folder (DOR-5626). A folder can point at another agent between the card and
- * the write; the approval is bound to the agent too, so this is the last check,
- * at the write itself. A call no card was answered for has nothing to compare.
+ * real folder, compared as they are (DOR-5626): the card's short form can be
+ * the same for two folders. A folder can point at another agent between the
+ * card and the write; the approval is bound to the agent too, so this is the
+ * last check, at the write itself. A call no card was answered for has nothing
+ * to compare. A card that found no agent there (`null`) fits no agent: one
+ * found now means the folder changed after the card.
  */
 function isTheAgentTheCardNamed(
   context: CapabilityHandlerContext,
   id: string,
   agentPath: string
 ): boolean {
-  const shown = context.approval?.via === 'approval' ? context.approval.subject : undefined;
-  if (!shown) return true;
-  return shown.id === id && shown.place === approvalSubjectPlace(agentPath, homeForShortFolders());
+  const bound = context.approval?.via === 'approval' ? context.approval.subjectBinding : undefined;
+  if (bound === undefined) return true;
+  if (bound === null) return false;
+  return bound.id === id && bound.place === agentPath;
 }
 
 /** Who approved (M5): the signed-in account, or `null` for the local operator with login off. */

@@ -14,6 +14,7 @@ import type { ConnectorUsageStore } from './usage-store.js';
 import type { ManagedConnectorExecutionContextBindingPort } from './managed-execution-context.js';
 import { DestructiveHoldService } from './destructive-hold.js';
 import type { ServerPrincipalProof } from '../../core/connections-lease/index.js';
+import { isOwnerReadPrincipal } from '../principal/owner-read-principals.js';
 
 /** What {@link createConnectorExecution} assembles from. */
 export interface ConnectorExecutionParts {
@@ -57,6 +58,8 @@ export function createConnectorExecution(parts: ConnectorExecutionParts): {
         if (principal.claims.kind === 'program') {
           return parts.programPrincipals.revalidate(principal);
         }
+        // Only the person-only teams door mints one; any other operator principal fails (DOR-5645).
+        if (principal.claims.kind === 'operator') return isOwnerReadPrincipal(principal);
         return false;
       },
     },

@@ -3,7 +3,9 @@
  * `computer-side-starts-alone` §5.1 and §11 question 2, step C10-3, proof D8).
  *
  * The list is the registry's in-session list in registry order, minus the
- * caller's hidden tools. Every tool must fit `tools.list`, the same schema the
+ * caller's hidden tools (an in-process caller's are only the ones its runtime
+ * is not shown yet; its connection tools are listed by the in-session server
+ * itself, not here). Every tool must fit `tools.list`, the same schema the
  * wire reads: a name the wire can carry, a description of at most 16,000
  * characters and an input schema of at most 16 KiB. One that does not is left
  * out. Past 256 tools the list is cut
@@ -17,7 +19,7 @@
  */
 import { AGENT_COMPUTER_MAX_TOOLS } from '@dorkos/shared/session-relay-agent-computer';
 import { ToolsPortToolSchema, type ToolsPortTool } from '@dorkos/shared/tools-port';
-import type { LoopbackCaller, ToolSource } from './types.js';
+import type { ToolSource, ToolsPortCaller } from './types.js';
 
 /** The tools left out of a list, and why. */
 export interface LeftOutTools {
@@ -28,7 +30,7 @@ export interface LeftOutTools {
 }
 
 /** Builds lists, and tells about tools left out once each. */
-export type ToolLister = (caller: LoopbackCaller) => readonly ToolsPortTool[];
+export type ToolLister = (caller: ToolsPortCaller) => readonly ToolsPortTool[];
 
 /**
  * Make a lister over the registry's tools.
@@ -45,8 +47,10 @@ export function createToolLister(
   return (caller) => {
     const fit: ToolsPortTool[] = [];
     const unfit: string[] = [];
+    const hidden =
+      caller.transport === 'in-process' ? caller.runtimeHiddenToolNames : caller.hiddenToolNames;
     for (const tool of source.tools()) {
-      if (caller.hiddenToolNames.has(tool.name)) continue;
+      if (hidden.has(tool.name)) continue;
       const listed = ToolsPortToolSchema.safeParse({
         name: tool.name,
         description: tool.description,

@@ -6,6 +6,7 @@ import { ShowcaseDemo } from '../ShowcaseDemo';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SidebarFooterStrip } from '@/layers/features/dashboard-sidebar';
 import { configKeys } from '@/layers/entities/config';
+import { marketplaceKeys } from '@/layers/entities/marketplace';
 import { RoomAvatar } from '@/layers/entities/room';
 import {
   SectionHeader,
@@ -369,12 +370,25 @@ function configFixture(latestVersion: string | null) {
  * to see. Nested inside the app's provider, so the real client — and the real
  * config the cockpit is running on — is untouched.
  */
-function StripWithConfig({ latestVersion }: { latestVersion: string | null }) {
+function StripWithConfig({
+  latestVersion,
+  marketplaceUpdates = 0,
+}: {
+  latestVersion: string | null;
+  /** Packages with an update, for the Marketplace count (DOR-3829). */
+  marketplaceUpdates?: number;
+}) {
   const [client] = useState(() => {
     const created = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } },
     });
     created.setQueryData(configKeys.current(), configFixture(latestVersion));
+    created.setQueryData(marketplaceKeys.updateNotices(), {
+      mode: 'all',
+      security: [],
+      skipped: [],
+      behindCount: marketplaceUpdates,
+    });
     return created;
   });
 
@@ -401,6 +415,16 @@ function SidebarFooterStripShowcase() {
       <ShowcaseLabel>Update ready — the transient pill (BC-44)</ShowcaseLabel>
       <ShowcaseDemo>
         <StripWithConfig latestVersion="0.59.0" />
+      </ShowcaseDemo>
+
+      <ShowcaseLabel>
+        Marketplace counts packages with an update (DOR-3829): 1, and 9+
+      </ShowcaseLabel>
+      <ShowcaseDemo>
+        <div className="flex gap-4">
+          <StripWithConfig latestVersion={null} marketplaceUpdates={1} />
+          <StripWithConfig latestVersion={null} marketplaceUpdates={12} />
+        </div>
       </ShowcaseDemo>
     </PlaygroundSection>
   );

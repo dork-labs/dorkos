@@ -88,6 +88,7 @@ export function inferWorkKey(brief: {
  *
  * @param brief - The start's title, reason and first message.
  * @returns The normalised key, or `null` when the brief names none or more than one.
+ * @internal Exported for testing.
  */
 export function inferClaimKey(brief: {
   title?: string;

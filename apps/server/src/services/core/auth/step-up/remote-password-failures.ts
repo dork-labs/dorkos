@@ -26,7 +26,11 @@ export function clearRemotePasswordFailures(sessionId: string): void {
   failures.delete(sessionId);
 }
 
-/** Forget the ledger between isolated tests. */
+/**
+ * Forget the ledger between isolated tests.
+ *
+ * @internal Exported for testing.
+ */
 export function resetRemotePasswordFailuresForTests(): void {
   failures.clear();
 }

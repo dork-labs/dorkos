@@ -90,6 +90,7 @@ export function restoreFromHostOnlyCookies(header: string): string {
  * it was.
  *
  * @param header - The raw `Cookie` header.
+ * @internal Exported for testing.
  */
 export function dropFrontDoorCookies(header: string): string {
   const parts = header.split(';').map((part) => part.trim());

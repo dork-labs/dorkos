@@ -103,25 +103,25 @@ Rules today:
 
 ## The `/flow` Workflow
 
-`/flow` is the workflow engine. It lives in the marketplace repo (`dork-labs/marketplace`, `plugins/flow/`) and works here only once installed from the DorkOS Marketplace at project scope; there is no in-repo copy. All tracker I/O goes through its `linear-adapter` skill. The Linear team key is `DOR`. Reach Linear with Linear MCP or `composio execute LINEAR_* --account personal`, not the `artblocks` work account. Reference: `contributing/flow-engine.md`.
+`/flow` is the workflow engine. It lives in the marketplace repo (`dork-labs/marketplace`, `plugins/flow/`) and works here only once installed from the DorkOS Marketplace at project scope; there is no in-repo copy. All tracker I/O goes through its `linear-adapter` skill. The Linear team key is `DOR`. Reach Linear by hand only through the DorkOS Linear connection: `connectors_list_granted_operations` lists the actions, and `connectors_execute_read` / `connectors_execute_write` run them, guarded and audited. Never through a shared `composio` command-line login: it skips that guard and its audit (DOR-5645; `scripts/no-composio-cli/check-no-composio-cli.ts` enforces it). Never the `artblocks` work account. Reference: `contributing/flow-engine.md`.
 
-**Filing an issue means triaging it** ([contributing/prioritization.md](contributing/prioritization.md)): a MoSCoW priority, a size, a project, proof, a "done when" and a duplicate check. Group small follow-ups from one PR in one parent issue.
+**Filing an issue means triaging it** ([contributing/prioritization.md](contributing/prioritization.md)): a MoSCoW priority, a size, a project, proof, a "done when" and a duplicate check. A review finding is fixed in its PR, noted as a `## Left out` line in the PR body, or, only if it is a Must the PR can't fix, filed and worked at once by the lead that found it ("Review findings" in that file).
 
 If compaction fires mid-`/flow`, keep verbatim: the work item id and title, stage and sub-step, gate state, spec dir, worktree path and branch, `flow-state.json`, open PR, and your assumptions.
 
 ## Worktrees
 
-**One checkout, one writer.** Several agents work in this repo at once, and two writers in one checkout corrupt each other's work. Make code changes in your own worktree (`working-in-worktrees` skill, `/worktree:create`). Stay in `main` only when you are surely the only writer and the change is non-code (research, specs, tracker). Don't create a worktree from inside one, and don't remove one with uncommitted or unpushed work.
+**One checkout, one writer.** Several agents work in this repo at once, and two writers in one checkout corrupt each other's work. Make code changes in your own worktree (`working-in-worktrees` skill, `/worktree-create`). Stay in `main` only when you are surely the only writer and the change is non-code (research, specs, tracker). Don't create a worktree from inside one, and don't remove one with uncommitted or unpushed work.
 
 **Pin the base once.** Worktrees share `origin/*` and the object store, so another session's `git fetch` can move `origin/main` between two of your commands. Run `git rev-parse origin/main` once and compare against that SHA, pasted literally (Claude Code can't check a `$VAR` before it runs and will ask a person).
 
 ## Pull Requests
 
-Everything lands through a PR and the merge queue; repository rules reject direct pushes to `main`. Open PRs with `scripts/open-pr.sh` from a worktree branch based on `origin/main`. It adds `skip-changelog` and the review label from the diff. Review labels and flow: `creating-pull-requests` skill; the reviewer rubric is `REVIEW.md`.
+Everything lands through a PR and the merge queue; repository rules reject direct pushes to `main`. Open PRs only with `scripts/open-pr.sh`, from a worktree branch based on `origin/main`: it sets the labels from the diff and turns on auto-merge. Review labels and flow: `creating-pull-requests` skill; the reviewer rubric is `REVIEW.md`; merging, holds and Security's part: [contributing/ci.md](contributing/ci.md), "Merging".
 
 - One topic, one PR. If an open PR must land first, stack on it with `gh stack` and merge the stack with `gh stack merge` from its top.
 - UI PRs: CI runs the affected browser smoke. Run a spec locally only to debug one, through `pnpm heavy`.
-- **A wait names an owner and a time** ("@x answers by 15:00"), never "someone should" (E31 in `meta/agent-etiquette.md`). Security's sign-off counts only for the head it names (`pr-gates` checks this); any push needs a new one. QA and design review what merged, once a day.
+- **A wait names an owner and a time** ("@x answers by 15:00"), never "someone should" (E31 in `meta/agent-etiquette.md`).
 
 ## Hard Rules
 
@@ -145,19 +145,17 @@ Vitest, with tests in `__tests__/` beside the source. Patterns: `.claude/rules/t
 
 The full guide is [contributing/ci.md](contributing/ci.md). What you must know:
 
-- **Change the pipeline as an experiment.** Every pipeline change carries a ledger entry in `ci/ledger/` with a hypothesis (`stewarding-ci-pipeline` skill).
-- **`main` merges through a merge queue, with no human approval.** Don't update a branch to satisfy a gate; being behind blocks nothing.
-- **Required checks** come from `ci/required-checks.json`. Each must report on both `pull_request` and `merge_group`, with no path filter that can skip it.
-- **Done means open the PR; CI judges.** Locally only the git hooks run; `pnpm check preopen`/`pnpm check verify` are optional, for debugging.
-- **Open PRs only with `scripts/open-pr.sh`.** It turns on auto-merge, so a PR merges once every required check is green, including `pr-gates` (Security's sign-off: the cloud review's Security lens or Security's signed review; a label alone is not one). Apart from Security's sign cases below, no PR waits for a local review: Security reads plans before the work and sweeps the day's merges after. Never merge directly or with admin rights (`.claude/hooks/merge-guard.mjs` refuses that). Use the `hold` label, with a `hold:` comment, to keep a green PR from merging.
-- **Only Security's `label-pr.sh` adds or removes `security-*` labels.** No PR needs one to merge. Security signs only where the cloud lens can't settle a PR: Dependabot and fork PRs, outside PRs changing workflows, scripts, manifests or lockfiles, edits to the review's own workflow, lens outages, and a lens false alarm Security confirms. Those PRs wait for Security's signed review.
-- **A red is not a reason to add load.** After a first queue ejection, read the failing job; once it's plainly not yours, re-queue it once with `gh pr merge --auto <n>`. The same check failing again at the same head is real: read the log and push a fix. Don't push empty commits.
-- **Heavy local runs** (full verify, full suites, builds, installs, Playwright, Docker) wait in the load gate: `pnpm heavy <command>` or `bash scripts/heavy-run-lock.sh`. Exit 75 means try again later. Start nothing heavy while free disk is under the floor in `contributing/ci.md`.
+- **`main` merges through a merge queue, with no human approval.** Done means open the PR; CI judges. Being behind `main` blocks nothing, so never update a branch to satisfy a gate. `pnpm check preopen`/`pnpm check verify` are optional, for debugging.
+- **`pr-gates` is Security's gate:** the cloud review's Security lens, or Security's signed review where the lens can't settle a PR (Dependabot and fork PRs, outside PRs changing workflows, scripts, manifests or lockfiles, edits to the review's own workflow, lens outages, a confirmed lens false alarm). No PR waits for a label or a local review. Security reads a project's plan once and reviews merges in batches afterwards, off the merge path. Only Security's `label-pr.sh` touches `security-*` labels.
+- **Never merge directly or with admin rights** (`.claude/hooks/merge-guard.mjs` refuses it). A hand arm is always `gh pr merge --auto --match-head-commit <sha> <n>`. Keep a green PR from merging with the `hold` label and a `hold:` comment naming a working owner and a time; a hold older than 24h goes to @dorkos-pm, who takes to Dorian only what needs him.
+- **A red is not a reason to add load.** After a first queue ejection, read the failing job; once it's plainly not yours, re-queue it once (the hand arm above). The same check failing again at the same head is real: read the log and push a fix. Don't push empty commits.
+- **Change the pipeline as an experiment:** a ledger entry in `ci/ledger/` with a hypothesis (`stewarding-ci-pipeline` skill). Every required check reports on both `pull_request` and `merge_group`, with no path filter.
+- **Heavy local runs** (builds, multi-file tests, typechecks, installs, Playwright, Docker) wait in the load gate, the one line for heavy jobs on this computer. A DorkOS chat joins it on its own; from a terminal, use `pnpm heavy <command>`. Exit 75 means try again later. `git commit` and `git push` are light. Start nothing heavy while free disk is under the floor in `contributing/ci.md`. The words for every limit on work at once (slot, fallback lock, agent chat limit, work queue, worker chat) are defined in `contributing/concurrency-and-load.md`.
 - **Don't print full process command lines** (`ps -ww`, `ps aux`, `pgrep -a`); they can show tokens.
 - **A throwaway test server gets a throwaway home:** a temp `DORK_HOME`, `DORKOS_TEST_RUNTIME=true`, and `HOME` and `CLAUDE_CONFIG_DIR` pointed inside the temp folder. Keep that folder outside the repo. The temp `HOME` is only for a server or a `claude` binary you start directly.
-- **Never run `pnpm`, `npx`, `yarn` or `corepack` with `HOME`, `XDG_*` or `PNPM_HOME` overridden**, not even through `pnpm heavy`. Under a fake home the package manager cannot find its pinned version and installs itself there; when that home is inside the repo it does so again without end, which took the Mac down twice on 2026-11-25. Inside a test, set a fake home with `vi.stubEnv`.
+- **Never run `pnpm`, `npx`, `yarn` or `corepack` with `HOME`, `XDG_*` or `PNPM_HOME` overridden**, not even through `pnpm heavy`. Under a fake home the package manager installs itself there, and inside the repo it does so without end and takes the Mac down. Inside a test, set a fake home with `vi.stubEnv`.
 - **Test data uses made-up names only**, not a real person, account or email.
-- **A release goes first.** The `release-window` check holds other merges until the new version is on npm; you add no `hold`. Heavy runs the release doesn't name wait too.
+- **A release never holds main.** `MERGE_FREEZE` is for incidents only.
 
 ## Signing outward writes
 
@@ -171,7 +169,7 @@ Build it, never by hand: `pnpm exec tsx scripts/provenance/provenance-line.ts --
 
 - **Research:** `research/YYYYMMDD_topic-slug.md`. Check `research/` before doing new research ([research/README.md](research/README.md)).
 - **Ids:** new ADRs and specs use timestamp ids from `.claude/scripts/id.ts` (ADR-0312).
-- **ADRs:** `decisions/<id>-<slug>.md` plus `manifest.json`; `/adr:*` commands.
+- **ADRs:** `decisions/<id>-<slug>.md` plus `manifest.json`; the `/adr-*` skills.
 - **Specs:** `specs/<slug>/` with `manifest.json` ([specs/README.md](specs/README.md)). **Plans:** `plans/`.
 - **Audits:** one charter per domain in `audits/<domain>.md` (`audits/README.md`).
 - **Changelog:** fragments in `changelog/unreleased/`, compiled at release. Don't edit `CHANGELOG.md` by hand (`changelog/README.md`).

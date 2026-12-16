@@ -8,7 +8,7 @@
 import type { RelaySocket } from './relay-dialer-types.js';
 
 /** How full a socket's send buffer may be before a read's next part waits. */
-export const RELAY_PART_BUFFER_BYTES = 2 * 1024 * 1024;
+const RELAY_PART_BUFFER_BYTES = 2 * 1024 * 1024;
 
 /** How often a waiting part looks at the send buffer again. */
 const DRAIN_POLL_MS = 20;

@@ -28,14 +28,18 @@ import { checkDestinationAddress } from './destination-address.js';
 import { addressOf, type TelemetryDestinationStore } from './destination-store.js';
 import { encodeForDestination } from './telemetry-dispatch.js';
 
-/** How long a test may wait for an answer. */
+/**
+ * How long a test may wait for an answer.
+ *
+ * @internal Exported for testing.
+ */
 export const DESTINATION_TEST_TIMEOUT_MS = 5_000;
 
 /** The shortest gap between two tests of one destination. */
-export const DESTINATION_TEST_GAP_MS = 5_000;
+const DESTINATION_TEST_GAP_MS = 5_000;
 
 /** The most tests in any minute, every destination together. */
-export const DESTINATION_TESTS_PER_MINUTE = 10;
+const DESTINATION_TESTS_PER_MINUTE = 10;
 
 /** What a test reads besides the destination. */
 export interface DestinationTestDeps {

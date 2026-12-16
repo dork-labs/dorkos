@@ -24,7 +24,6 @@ export type ProfilePageId =
   | 'pull-requests'
   | 'tasks'
   | 'todos'
-  | 'work-queue'
   | 'heartbeat'
   | 'notifications'
   | 'activity'
@@ -50,7 +49,6 @@ const PROFILE_PAGE_IDS: readonly ProfilePageId[] = [
   'pull-requests',
   'tasks',
   'todos',
-  'work-queue',
   'heartbeat',
   'notifications',
   'activity',
@@ -71,16 +69,25 @@ const PROFILE_PAGE_IDS: readonly ProfilePageId[] = [
 ];
 
 /**
+ * Pages folded into another, by their old id, so an old link opens the page that took them in.
+ * The Work queue became the To-dos page's switches and order (DOR-5705).
+ */
+const RENAMED_PAGES: Readonly<Record<string, ProfilePageId>> = { 'work-queue': 'todos' };
+
+/**
  * Read a `?profilePage=` value as a page id, or `null` when it names none.
  *
  * A link carrying a page this build has never heard of lands on the root rather
- * than on nothing — the same self-healing the stale `?profile=` link gets.
+ * than on nothing — the same self-healing the stale `?profile=` link gets. A
+ * page folded into another opens that one.
  *
  * @param raw - The raw search-param value.
  * @returns The page id, or `null`.
  */
 export function asProfilePageId(raw: string | null | undefined): ProfilePageId | null {
   if (!raw) return null;
+  const renamed = RENAMED_PAGES[raw];
+  if (renamed) return renamed;
   return PROFILE_PAGE_IDS.includes(raw as ProfilePageId) ? (raw as ProfilePageId) : null;
 }
 

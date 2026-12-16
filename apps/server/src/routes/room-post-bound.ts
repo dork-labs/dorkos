@@ -3,12 +3,11 @@
  * turns in the Direct chat).
  *
  * - A network sign-in's post is held to the runtime's default, as before (`networkTurnBound`).
- * - While to-dos are on (`DORKOS_TODOS_ENABLED`), on an install with an owner account, a post
- *   into a Direct chat that does not prove the owner (`personProof`: their own sign-in) is held to
- *   the stranger's bound too. A program at this computer can post as the person without their
- *   sign-in, and a Direct chat is where the person's own to-dos run at the person's power. With
- *   no owner account nobody can be proven, and with to-dos off no to-do runs there, so Direct
- *   chats work as they always have.
+ * - On an install with an owner account, a post into a Direct chat that does not prove the owner
+ *   (`personProof`: their own sign-in) is held to the stranger's bound too. A program at this
+ *   computer can post as the person without their sign-in, and a Direct chat is where the
+ *   person's own to-dos run at the person's power. With no owner account nobody can sign in,
+ *   so Direct chats work as they always have.
  * - An agent's own posts are never bound here: its turn carries its own power.
  *
  * @module routes/room-post-bound
@@ -18,7 +17,6 @@ import { ownerAccountExists } from '../services/core/auth/gate-policy.js';
 import { networkTurnBound } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { personProof } from '../services/todos/caller.js';
 import { directChatHoldApplies } from '../services/rooms/limits/direct-chat-hold.js';
-import { env } from '../env.js';
 
 /**
  * The bound a post's turn starts at, or undefined for none beyond the poster's own.
@@ -48,15 +46,13 @@ export function roomPostBound(
  * @param facts - The request's facts.
  * @param callerKind - Who is sending: an agent, or anyone else.
  * @param ownerExists - Whether the install has an owner account; fails closed by default.
- * @param todosOn - Whether to-dos are on; only then does a to-do run in a Direct chat.
  */
 export function unprovenDirectChatBound(
   facts: RequestFacts,
   callerKind: string,
-  ownerExists: () => boolean = ownerAccountExists,
-  todosOn: boolean = env.DORKOS_TODOS_ENABLED
+  ownerExists: () => boolean = ownerAccountExists
 ): 'runtime-default' | undefined {
-  return directChatHoldApplies(callerKind, ownerExists, todosOn) && !personProof(facts)
+  return directChatHoldApplies(callerKind, ownerExists) && !personProof(facts)
     ? 'runtime-default'
     : undefined;
 }

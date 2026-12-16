@@ -41,7 +41,7 @@ import { resolveBundledClaudeBinary } from '../../sdk/sdk-utils.js';
 import { ClaudeConnectorTurnContext } from '../../connector-turn-context.js';
 import { createCanUseTool } from '../../messaging/interactive-handlers.js';
 import type { PendingInteraction } from '../../messaging/interaction-wait.js';
-import { createDorkOsToolServer } from '../index.js';
+import { composeDorkOsToolServer } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
 import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
 
 vi.mock('../../../../../env.js', () => ({
@@ -211,7 +211,7 @@ async function runTurn(row: Row) {
       listSessions: async () => [],
     } as unknown as AgentToolDeps['transcriptReader'],
   };
-  const dorkos = createDorkOsToolServer(
+  const dorkos = composeDorkOsToolServer(
     deps,
     session,
     'request-id',

@@ -6,7 +6,7 @@ import { useCurrentAgent } from '@/layers/entities/agent';
 import { LocalBrowserPanel } from './LocalBrowserPanel';
 
 /** Props for {@link LocalBrowserContent}. */
-export interface LocalBrowserContentProps {
+interface LocalBrowserContentProps {
   /** Draws a direct chat's handoff card in the panel, the same card the chat shows. */
   renderHandoff?: (sessionId: string) => ReactNode;
 }

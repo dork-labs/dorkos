@@ -125,13 +125,13 @@ What is well done — be specific with file:line references.
 
 Bugs, security issues, data loss risks, broken functionality, Hard Rule violations (FSD layers, SDK confinement, os.homedir ban).
 
-#### Important (Should Fix)
+#### Important (Fix in this PR)
 
 Architecture problems, missing requirements, poor error handling, test gaps, missing TSDoc on exports.
 
-#### Minor (Nice to Have)
+#### Minor (Fix if cheap, else Left out)
 
-Code style improvements, optimization opportunities, documentation polish.
+Code style improvements, optimization opportunities, documentation polish. An unfixed one becomes a one-line `## Left out` entry in the PR body, never a Linear issue.
 
 **For each issue provide:**
 

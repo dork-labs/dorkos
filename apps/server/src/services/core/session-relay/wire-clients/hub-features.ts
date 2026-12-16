@@ -43,6 +43,8 @@
  * An agent's facts (`agents.sync`, step W11) go to the computer's copies
  * (`agent-sync/agent-sync-server.ts`): a remove once `agents.sync` is agreed, a put only
  * with `agents.sync.facts` agreed too. A put without facts is never served.
+ * Each one is handed over with whether `agents.sync.launch` was agreed, so a
+ * put's answer carries the launch facts only then (W11 PR2).
  *
  * @module services/core/session-relay/wire-clients/hub-features
  */
@@ -74,6 +76,7 @@ import type { ComputerRole } from '@dorkos/shared/wire/link';
 import { COMPUTER_STATUS_REFUSED, type ComputerStatusCall } from '@dorkos/shared/wire/status';
 import { HomeToAgentComputerFrameSchema, READ_FEATURES, isReadOp } from '@dorkos/shared/wire/reads';
 import {
+  AGENTS_SYNC_LAUNCH_FEATURE,
   AgentsSyncRequestFrameSchema,
   isAgentsSyncRemove,
   type AgentsSyncRequestFrame,
@@ -82,9 +85,10 @@ import type { AgentComputerReadFrame } from '../agent-computer-server.js';
 import { AGENT_COMPUTER_CAPPED_CALLS } from '@dorkos/shared/wire/limits';
 import { CallLanes } from './call-lanes.js';
 import { StatusReporter, type ComputerReportSource } from './status-reporter.js';
+import type { OutboxSender } from './outbox/outbox-sender.js';
 
 /** How long one call that the home answers at once waits for its `call.result`. */
-export const RELAY_CALL_TIMEOUT_MS = 30_000;
+const RELAY_CALL_TIMEOUT_MS = 30_000;
 
 /** The connection ended, or never opened, before the call was answered. */
 export const RELAY_HUB_OFFLINE: RelayError = {
@@ -132,7 +136,7 @@ const mintCallId = monotonicFactory();
  * server serves, only by an agent-computer pin with something to report. A
  * `computer` pin's hello is today's.
  */
-export const COMPUTER_REPORT_FEATURES = [
+const COMPUTER_REPORT_FEATURES = [
   'computer.status',
   'computer.status.runs',
   'computer.status.refusals',
@@ -173,8 +177,11 @@ export type HubFrameRead =
   | { kind: 'reply'; frame: RelayComputerFrame }
   /** A read, or a raw stream, for the computer's read server. */
   | { kind: 'read'; frame: AgentComputerReadFrame }
-  /** An agent's facts, or their removal, for the computer's copies (W11). */
-  | { kind: 'agents'; frame: AgentsSyncRequestFrame }
+  /**
+   * An agent's facts, or their removal, for the computer's copies (W11), and
+   * whether a put's answer carries the launch facts.
+   */
+  | { kind: 'agents'; frame: AgentsSyncRequestFrame; launch: boolean }
   /** Taken care of here. */
   | { kind: 'handled' }
   /** Close the connection. */
@@ -190,6 +197,8 @@ export interface HubFeatureLinkOptions {
   onAccepted?: () => void;
   /** How long a call the home answers at once waits; injectable for tests. */
   callTimeoutMs?: number;
+  /** This computer's outbox sender: sends once the home answered the first status (W14). */
+  outbox?: Pick<OutboxSender, 'attach' | 'detach'> | null;
 }
 
 interface PendingCall {
@@ -325,6 +334,7 @@ export class HubFeatureLink {
   /** The connection ended: every call still waiting fails, and reporting stops. */
   closeAll(): void {
     this.reporter?.stop();
+    this.options.outbox?.detach();
     this.lanes.closeAll();
     this.readyNow?.();
     const waiting = [...this.pending.values()];
@@ -400,8 +410,11 @@ export class HubFeatureLink {
   private async sendStatus(status: ComputerStatusCall): Promise<boolean> {
     const outcome = await this.call(status);
     if (outcome.ok) {
+      const first = this.ready !== null;
       this.readyNow?.();
       this.options.onAccepted?.();
+      // The status goes first after a connection, then the outbox drains (spec §7.4).
+      if (first) this.options.outbox?.attach((report) => this.call(report));
     }
     return outcome.ok;
   }
@@ -420,7 +433,8 @@ export class HubFeatureLink {
     if (!isAgentsSyncRemove(sync.data.request) && !this.agreedSet.includes('agents.sync.facts')) {
       return this.replyError(frame.id, wireFeatureRefusal('agents.sync.facts'));
     }
-    return { kind: 'agents', frame: sync.data };
+    const launch = this.agreedSet.includes(AGENTS_SYNC_LAUNCH_FEATURE);
+    return { kind: 'agents', frame: sync.data, launch };
   }
 
   private replyError(id: string, error: RelayError): HubFrameRead {

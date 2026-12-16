@@ -54,7 +54,7 @@ import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { logger } from '../../lib/logger.js';
 import { peekProjector } from '../session/index.js';
 import { WAKE_NOT_LATE_MS, type WakeRequest } from '@dorkos/shared/turn-port';
-import { ceilingForContinuation } from '../core/turn-power/continuation-hold.js';
+import { ceilingForCarryOn } from '../core/turn-power/carry-on-ceiling.js';
 
 /**
  * The `mcp_signin_resolved` event as an adapter produces it — the projector
@@ -173,8 +173,9 @@ export function resumeAfterMcpSignin(
         tier: 'owner',
         // Not late: worth sending only while the agent waits for it (see the module doc).
         notAfter: now + WAKE_NOT_LATE_MS,
-        // Held when the chat's latest turn was, as every turn nobody asked for is (DOR-3037).
-        ...ceilingForContinuation(sessionId),
+        // No stronger than the chat's latest turn, as every turn nobody asked for is: its hold
+        // (DOR-3037) and the limit of a teammate whose room turn started its chain.
+        ...ceilingForCarryOn(sessionId),
       },
       // A sign-in outlives a restart and an eviction; a chat stored nowhere is
       // gone for good, and there is nothing to resume.

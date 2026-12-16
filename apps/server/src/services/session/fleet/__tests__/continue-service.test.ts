@@ -12,8 +12,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
-import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
-import type { StreamEvent } from '@dorkos/shared/types';
 import { eq, sessionMetadata as chats, type Db } from '@dorkos/db';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
 import type { AccountAdvisor } from '@dorkos/extension-api/server';
@@ -29,8 +27,9 @@ vi.mock('../../launch/launch-session.js', () => ({
   isSessionLaunchRefusal: (r: object) => 'refused' in r,
   isAgentLaunchCapFull: vi.fn(() => false),
 }));
-vi.mock('../../../notifications/emitters/session-lifecycle.js', () => ({
-  notifyAutoMoveFailed: vi.fn(),
+// The "could not move it" notice goes out as a record; these cases count the reports.
+vi.mock('../notices/chat-notice-actor.js', () => ({
+  reportChatNotice: vi.fn(async () => undefined),
 }));
 /** Whether this computer reads as linked to a DorkOS account (credits cases). */
 const cloudLink = vi.hoisted(() => ({ linked: false }));
@@ -39,7 +38,7 @@ vi.mock('../../../core/cloud/credits-availability.js', () => ({
 }));
 
 import { dispatchSessionMessage, isAgentLaunchCapFull } from '../../launch/launch-session.js';
-import { notifyAutoMoveFailed } from '../../../notifications/emitters/session-lifecycle.js';
+import { reportChatNotice } from '../notices/chat-notice-actor.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import { CODEX_CAPABILITIES } from '../../../runtimes/codex/runtime-constants.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
@@ -55,7 +54,11 @@ import { disposeProjector, getOrCreateProjector } from '../../session-state-proj
 import { SessionLimitStore, setSessionLimitStore } from '../session-limit-store.js';
 import { planNewLimit, refreshLimitState, startLimitPlanning, writePlan } from '../limit-plans.js';
 import { fireAutoHandoff } from '../auto-handoff.js';
-import { lastTurnLevelOf, recordTurnLevels } from '../../../core/turn-power/turn-levels.js';
+import { lastTurnLevelOf } from '../../../core/turn-power/turn-levels.js';
+import {
+  TEAMMATE_LIMIT,
+  ranUnder,
+} from '../../../core/turn-power/__tests__/teammate-turn.fixture.js';
 import { setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
 import {
   cancelAutoContinue,
@@ -76,7 +79,7 @@ import {
   clearTestHomes,
   registerTestHomes,
 } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
-import { SessionStartedByStore } from '../../origin/session-started-by-store.js';
+import { SessionStartedByStore } from '../../../conversations/chat-origin/session-started-by-store.js';
 import { StartWorkService, setStartWorkService } from '../../../extensions/start-work.js';
 
 const NOW = new Date('2026-09-27T12:00:00.000Z');
@@ -827,7 +830,7 @@ describe('core’s automatic handoff', () => {
 
   beforeEach(() => {
     vi.mocked(isAgentLaunchCapFull).mockReturnValue(false);
-    vi.mocked(notifyAutoMoveFailed).mockClear();
+    vi.mocked(reportChatNotice).mockClear();
   });
 
   it('plans auto for an unclaimed session, and shows it handing off', async () => {
@@ -869,21 +872,7 @@ describe('core’s automatic handoff', () => {
 
   it('holds an automatic move to the runtime default when the turn that ran out was (DOR-3037)', async () => {
     adviseAuto();
-    const seam = recordTurnLevels(
-      {
-        type: 'claude-code',
-        getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
-        async *sendMessage() {
-          yield { type: 'done', data: {} } as StreamEvent;
-        },
-      } as unknown as AgentRuntime,
-      () => 'bypassPermissions'
-    );
-    for await (const _event of seam.sendMessage('src-1', 'hi', {
-      permissionCeiling: 'runtime-default',
-    })) {
-      // drain
-    }
+    await ranUnder('src-1', 'runtime-default');
     await limitedSession('src-1');
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.waitFor(() => expect(dispatchSessionMessage).toHaveBeenCalledTimes(1));
@@ -892,23 +881,22 @@ describe('core’s automatic handoff', () => {
     );
   });
 
+  it('keeps an automatic move inside a teammate’s limit when their room turn started the chain', async () => {
+    // Purpose (Security): fails if the advisor's move runs a teammate's chain at the owner's level.
+    adviseAuto();
+    await ranUnder('src-1', TEAMMATE_LIMIT);
+    await limitedSession('src-1');
+    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.waitFor(() => expect(dispatchSessionMessage).toHaveBeenCalledTimes(1));
+    const call = vi.mocked(dispatchSessionMessage).mock.calls[0]![0];
+    expect(call.permissionCeiling).toEqual(TEAMMATE_LIMIT);
+    // A plain hold: the new chat reads the old one's words in its seed.
+    expect(call).not.toHaveProperty('continuationHold');
+  });
+
   it('carries a stranger-reached chat’s marks to the chat that replaces it, held plainly (DOR-3204)', async () => {
     adviseAuto();
-    const seam = recordTurnLevels(
-      {
-        type: 'claude-code',
-        getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
-        async *sendMessage() {
-          yield { type: 'done', data: {} } as StreamEvent;
-        },
-      } as unknown as AgentRuntime,
-      () => 'bypassPermissions'
-    );
-    for await (const _event of seam.sendMessage('src-1', 'hi', {
-      permissionCeiling: 'runtime-default',
-    })) {
-      // drain
-    }
+    await ranUnder('src-1', 'runtime-default');
     await limitedSession('src-1');
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.waitFor(() => expect(dispatchSessionMessage).toHaveBeenCalledTimes(1));
@@ -934,8 +922,12 @@ describe('core’s automatic handoff', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.waitFor(() => expect(plan('src-1')).toEqual({ mode: 'ask' }));
     expect(dispatchSessionMessage).not.toHaveBeenCalled();
-    expect(notifyAutoMoveFailed).toHaveBeenCalledTimes(1);
-    expect(notifyAutoMoveFailed).toHaveBeenCalledWith('src-1', '/work/project', expect.anything());
+    expect(reportChatNotice).toHaveBeenCalledTimes(1);
+    expect(reportChatNotice).toHaveBeenCalledWith(
+      expect.any(Function),
+      'src-1',
+      expect.objectContaining({ notificationKind: 'account.limited' })
+    );
   });
 
   it('starts one session when a person’s continue is already running as the timer fires', async () => {
@@ -972,7 +964,7 @@ describe('core’s automatic handoff', () => {
     adviseAuto();
     await limitedSession('src-1');
     expect(plan('src-1')?.mode).toBe('auto');
-    expect(await cancelAutoContinue('src-1')).toEqual({ mode: 'ask' });
+    expect(await cancelAutoContinue('src-1')).toEqual({ mode: 'ask', kept: true });
     await vi.advanceTimersByTimeAsync(120_000);
     expect(dispatchSessionMessage).not.toHaveBeenCalled();
   });

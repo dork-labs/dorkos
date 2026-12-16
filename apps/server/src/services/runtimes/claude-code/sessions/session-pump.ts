@@ -199,6 +199,11 @@ export class SessionPump {
     return this.opts.sessionId;
   }
 
+  /** The account folder this session runs under, when its launcher said. */
+  get accountRoot(): string | undefined {
+    return this.opts.accountRoot?.();
+  }
+
   /** Where the machine is right now, including the two internal states. */
   get state(): PumpState {
     return this.currentState;

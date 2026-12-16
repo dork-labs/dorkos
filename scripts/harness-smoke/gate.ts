@@ -238,7 +238,7 @@ export function resolveFreeGate(
  * @param select - Check and, where needed, canonicalize a candidate.
  * @returns its absolute path, or `undefined` when `PATH` does not name it.
  */
-export function findOnPath(
+function findOnPath(
   binary: string,
   select: (candidate: string) => string | undefined = (candidate) =>
     isExecutable(candidate) ? candidate : undefined
@@ -261,7 +261,7 @@ export function findOnPath(
  * @param harness - the harness that was asked for.
  * @returns the refusal message.
  */
-export function optInMessage(harness: SmokeHarness): string {
+function optInMessage(harness: SmokeHarness): string {
   return (
     `This run would drive a real ${harness.label} and spend real money, so it needs you to say ` +
     `so: set ${HARNESS_SMOKE_OPT_IN_VAR}=1 alongside ${harness.keyVar}.\n` +
@@ -278,7 +278,7 @@ export function optInMessage(harness: SmokeHarness): string {
  * @param harness - the harness that was asked for.
  * @returns the refusal message.
  */
-export function noKeyMessage(harness: SmokeHarness): string {
+function noKeyMessage(harness: SmokeHarness): string {
   return (
     `This run was armed with ${HARNESS_SMOKE_OPT_IN_VAR}=1, but ${harness.keyVar} is not set, ` +
     `so there is nothing to reach a model with. ${harness.credentialContract}\n` +
@@ -293,6 +293,7 @@ export function noKeyMessage(harness: SmokeHarness): string {
  *
  * @param harness - the harness that was asked for.
  * @returns the skip message.
+ * @internal Exported for testing.
  */
 export function noBinaryMessage(harness: SmokeHarness, override?: string): string {
   if (override !== undefined) {

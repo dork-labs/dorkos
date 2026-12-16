@@ -1,5 +1,5 @@
 /**
- * The prompt-kind registry (DOR-4794): one kind today, every kind asks by default, and a floor
+ * The prompt-kind registry (DOR-4794, DOR-5645): two kinds today, every kind asks by default, and a floor
  * kind (one that always asks) carries no switch a setting could lower.
  */
 import { describe, expect, it } from 'vitest';
@@ -8,8 +8,11 @@ import { PROMPT_KINDS, PROMPT_KIND_KEYS, promptKind, type PromptKind } from '../
 const kinds: PromptKind[] = PROMPT_KIND_KEYS.map((key) => PROMPT_KINDS[key]);
 
 describe('the prompt-kind registry', () => {
-  it('holds the one kind, under its own key', () => {
-    expect(PROMPT_KIND_KEYS).toEqual(['connector.write.marked-same-source']);
+  it('holds the two kinds, each under its own key', () => {
+    expect(PROMPT_KIND_KEYS).toEqual([
+      'connector.write.marked-same-source',
+      'connector.write.agent-allowance',
+    ]);
     for (const key of PROMPT_KIND_KEYS) expect(promptKind(key).key).toBe(key);
   });
 
@@ -27,6 +30,14 @@ describe('the prompt-kind registry', () => {
       switch: { store: 'connection', field: 'writes_back_unasked' },
       auditKind: 'agent.same_source_write',
       settingsHome: { page: 'permissions', group: 'sending-outside' },
+    });
+  });
+
+  it('names the allowance kind’s switch and Activity line', () => {
+    expect(PROMPT_KINDS['connector.write.agent-allowance']).toMatchObject({
+      floor: false,
+      switch: { store: 'agent-allowance' },
+      auditKind: 'agent.allowance_write',
     });
   });
 });

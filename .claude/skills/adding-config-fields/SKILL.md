@@ -18,7 +18,7 @@ DorkOS uses the [`conf`](https://github.com/sindresorhus/conf) library (v15.1.0)
 - You're about to edit the `CONFIG_MIGRATIONS` table or a migration helper in `apps/server/src/services/core/config-migrations/`, or `projectVersion` in `apps/server/src/services/core/config-manager.ts`.
 - (Future) You're about to edit `MarketplacesFileSchema` once `apps/server/src/services/marketplace/sources/marketplace-source-manager.ts` is refactored onto `conf`.
 - A user asks "how do I add a setting to DorkOS?" or "how do config migrations work here?"
-- `/system:release` Phase 2 flags a config schema drift and you need to write the migration.
+- `/system-release` Phase 2 flags a config schema drift and you need to write the migration.
 
 ## Key concepts
 
@@ -130,7 +130,7 @@ const CONFIG_MIGRATIONS = {
 } as const;
 ```
 
-The target release version is the version of DorkOS that will first ship this change — ask the user, read `VERSION`, or let `/system:release`'s Phase 2 Check 6 detect and scaffold it for you.
+The target release version is the version of DorkOS that will first ship this change — ask the user, read `VERSION`, or let `/system-release`'s Phase 2 Check 6 detect and scaffold it for you.
 
 #### Does `conf` cover your new field on its own? Only if it is a whole top-level section
 
@@ -334,11 +334,11 @@ Also add the flag to the `dorkos config set` shell-completion list if one exists
 ## Best practices
 
 - **Append-only migrations, from the merge and not from the tag.** Never edit a migration body that has already merged. If you need to fix a broken migration, append a new one at a key above the newest tag that reverses the damage and applies the correct change. Editing in place leaves users in divergent states — including the untagged case, where the divergent user is whoever built and ran DorkOS that week.
-- **Semver keys matching real release versions.** If a migration ships in v0.35.0, key it `'0.35.0'`, not `'0.35'` or `'35'`. This makes the release-notes → migration mapping straightforward and lets `/system:release`'s drift check validate the pairing.
+- **Semver keys matching real release versions.** If a migration ships in v0.35.0, key it `'0.35.0'`, not `'0.35'` or `'35'`. This makes the release-notes → migration mapping straightforward and lets `/system-release`'s drift check validate the pairing.
 - **Idempotent migrations.** Always guard mutations. Corrupt-recovery or manual `__internal__.migrations.version` edits can cause a migration to re-run; non-idempotent bodies corrupt data.
 - **Flag data-loss changes loudly.** Any migration that deletes a user's data should have a comment explaining why and pointing at the ADR or spec that authorized it.
 - **Test the upgrade path, not just the new shape.** A test that only validates the post-migration schema misses the half of the test surface that's about "the migration actually ran."
-- **Coordinate with the release command.** `/system:release` Phase 2 detects drift between `config-schema.ts`/`config-manager.ts` and the existing migrations. When triggered, it offers to scaffold inline — accepting its draft is fine, but always review before applying.
+- **Coordinate with the release command.** `/system-release` Phase 2 detects drift between `config-schema.ts`/`config-manager.ts` and the existing migrations. When triggered, it offers to scaffold inline — accepting its draft is fine, but always review before applying.
 
 ## Common pitfalls
 
@@ -351,20 +351,20 @@ Also add the flag to the `dorkos config set` shell-completion list if one exists
 - **Updating the Zod schema without updating `contributing/configuration.md` or `docs/getting-started/configuration.mdx`.** Users read docs to discover settings; stale docs are worse than missing docs.
 - **Testing only with a fresh config.** A passing fresh-install test tells you nothing about the upgrade path — you need a stale-config fixture.
 
-## Interaction with `/system:release`
+## Interaction with `/system-release`
 
-When you run `/system:release`, its Phase 2 pre-flight runs a **config schema migration drift check**:
+When you run `/system-release`, its Phase 2 pre-flight runs a **config schema migration drift check**:
 
 1. Git-diffs `packages/shared/src/config-schema.ts`, `apps/server/src/services/core/config-manager.ts` and `apps/server/src/services/core/config-migrations/` against the last tag.
 2. If changes exist, analyzes them inline (no subagent) to classify: added-with-default (usually fine) vs removed/renamed/retyped (migration needed).
 3. Checks whether the existing `migrations` block already has an entry keyed to the target release version.
 4. If drift is detected without a matching migration, the release command offers four options:
    - **Scaffold inline** — drafts the migration, presents it for your review, applies it on approval, stages the file into the release commit.
-   - **Let me write it manually** — exits cleanly; you edit `config-migrations/` using this skill, commit, re-run `/system:release`.
+   - **Let me write it manually** — exits cleanly; you edit `config-migrations/` using this skill, commit, re-run `/system-release`.
    - **No migration needed** — for type-only/TSDoc changes. You take responsibility, release continues.
    - **Cancel release** — exits.
 
-See `.claude/commands/system/release.md` Phase 2 for the full flow. The scaffolder produces a best-guess draft; review it against this skill's guidance before accepting.
+See `.claude/skills/system-release/SKILL.md` Phase 2 for the full flow. The scaffolder produces a best-guess draft; review it against this skill's guidance before accepting.
 
 ## Marketplace follow-up note
 
@@ -379,6 +379,6 @@ A pending refactor will move `marketplaces.json` onto `conf` with the same wrapp
 - `packages/shared/src/config-schema.ts` — the Zod schema and defaults constant.
 - `contributing/configuration.md` — Schema Migrations section + Settings Reference table.
 - `docs/getting-started/configuration.mdx` — external Fumadocs mirror.
-- `.claude/commands/system/release.md` — Phase 2 drift detection and scaffolding offer.
+- `.claude/skills/system-release/SKILL.md` — Phase 2 drift detection and scaffolding offer.
 - `.claude/rules/agent-storage.md` — adjacent file-first write-through pattern (same philosophy, different domain).
 - [`conf` README](https://github.com/sindresorhus/conf) — library-level documentation.

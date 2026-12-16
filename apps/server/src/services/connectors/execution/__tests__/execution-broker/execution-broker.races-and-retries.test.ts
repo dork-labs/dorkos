@@ -160,12 +160,12 @@ describe('ConnectorExecutionBroker', () => {
   );
 
   describe('a destructive action held through its cancel window', () => {
-    /** Run the destructive target on a `hold` approval carrying `digest`. */
-    async function executeHeld(approval: {
-      via: 'hold';
-      holdId: string;
-      authorityBindingDigest: string;
-    }) {
+    /** Run the destructive target on a `hold` (or an allowance's) approval carrying `digest`. */
+    async function executeHeld(
+      approval:
+        | { via: 'hold'; holdId: string; authorityBindingDigest: string }
+        | { via: 'allowance'; authorityBindingDigest: string }
+    ) {
       const actor = h.principal();
       const authorized = await h.authorization.prepare({
         capabilityId: 'connectors.execute_destructive',
@@ -209,6 +209,19 @@ describe('ConnectorExecutionBroker', () => {
       ).rejects.toMatchObject({ payload: { code: 'CONNECTOR_APPROVAL_BINDING_MISMATCH' } });
       expect(h.db.select().from(connectorUsageAttempts).all()).toEqual([]);
       expect(h.provider.commands).toEqual([]);
+    });
+
+    // DOR-5645, A2c: a person's yes for one agent's Linear archives, bound the same way.
+    it('runs on an allowance bound to the exact authority, and refuses one for another', async () => {
+      const digest = await liveDigest();
+      await expect(
+        executeHeld({ via: 'allowance', authorityBindingDigest: `${digest}-other` })
+      ).rejects.toMatchObject({ payload: { code: 'CONNECTOR_APPROVAL_BINDING_MISMATCH' } });
+      expect(h.db.select().from(connectorUsageAttempts).all()).toEqual([]);
+      await expect(
+        executeHeld({ via: 'allowance', authorityBindingDigest: digest })
+      ).resolves.toMatchObject({ result: { status: 'success' } });
+      expect(h.provider.dispatchedCommands).toHaveLength(1);
     });
 
     it('refuses, at the final dispatch check, a hold whose binding no longer matches', async () => {

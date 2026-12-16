@@ -28,6 +28,7 @@ import {
 import { LevelFollower } from '../resources/level-follower.js';
 import type { EveryAgentChangeWriter } from '../every-agent-activity.js';
 import { ConnectorAgentAllowanceService } from './agent-allowances.js';
+import { setLiveAllowanceReader } from './allowance-preflight.js';
 import { ConnectorGrantExclusionService } from './grant-exclusions.js';
 import { upgradeComposioWriteLevels } from './composio-write-upgrade.js';
 import { TrustedConnectionSharing } from './trusted-sharing.js';
@@ -99,6 +100,8 @@ export function createConnectorAccess(deps: ConnectorAccessDeps): ConnectorAcces
     activity: deps.activity,
     writer,
   });
+  // What a write's preflight reads: the yes it may honour now (DOR-5645, read-only).
+  setLiveAllowanceReader((connectionId, agentId) => allowances.liveFor(connectionId, agentId));
   // Security's ruling 1 (DOR-5645): an agent that leaves takes no yes with it, so a later folder
   // under the same id starts with none. The sweep catches agents removed while the server was
   // off, or by the startup pass before this listener existed.

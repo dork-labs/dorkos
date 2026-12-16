@@ -28,7 +28,7 @@
  * @module services/record/audit/session-visibility
  */
 import type { ResolveTaskOrigins } from '../../session/origin/task-origin-overlay.js';
-import type { ResolveStartedBy } from '../../session/origin/started-by-origin-overlay.js';
+import type { ResolveStartedBy } from '@dorkos/shared/chat-origin';
 import { sessionVisibilityForOrigin } from '../../session/origin/turn-origin.js';
 import type { TurnOrigin } from '../../session/origin/turn-origin.js';
 import { chunked, SQL_IN_CHUNK } from '@dorkos/db';
@@ -78,6 +78,7 @@ const KNOWN_KINDS: Record<TurnOrigin['kind'], true> = {
   'account-handoff': true,
   'account-resume': true,
   resume: true,
+  'watcher-wake': true,
   'test-harness': true,
 };
 
@@ -91,6 +92,8 @@ function asKind(stored: string | null): TurnOrigin['kind'] | undefined {
 /**
  * How many ids one lookup binds at most: every lookup is one `IN (...)` query,
  * and SQLite caps the variables one statement may bind.
+ *
+ * @internal Exported for testing.
  */
 export const SESSION_LOOKUP_CHUNK = SQL_IN_CHUNK;
 
@@ -213,7 +216,11 @@ export function initSessionVisibility(
   resolver = { lookup, reserved };
 }
 
-/** Forget the process-wide lookup. For tests. */
+/**
+ * Forget the process-wide lookup. For tests.
+ *
+ * @internal Exported for testing.
+ */
 export function resetSessionVisibility(): void {
   resolver = undefined;
 }

@@ -43,6 +43,12 @@ export interface PlannedApproval {
   source: ExtensionApprovedSource;
   /** The folder of the copy in the updated plugin. */
   copyPath: string;
+  /**
+   * The manifest version of exactly the files the approval was pinned to,
+   * when the last scan saw them, so a carried yes keeps naming the version
+   * the person allowed (DOR-4984). Display only.
+   */
+  approvedVersion?: string;
 }
 
 /** What {@link UpdateApprovalsPort.land} did. */
@@ -61,6 +67,11 @@ export interface LandedCarry {
  * composition root (`extensions/pin/update-carry.ts`).
  */
 export interface UpdateApprovalsPort {
+  /**
+   * Settles once {@link plan} can read the copies: the extension system's
+   * first scan is done, or its bounded wait ended. Absent means at once.
+   */
+  ready?(): Promise<void>;
   /**
    * Which ids' approvals are pinned to exactly `priorDigest` for a copy in
    * `installRoot`, from the stored approvals.
@@ -167,6 +178,7 @@ export async function planApprovalCarry(
   if (ids.length === 0) return undefined;
   const before = await digestOf(installRoot);
   if (!before) return undefined;
+  await port.ready?.();
   const planned = port.plan(installRoot, before, ids);
   if (planned.size === 0) return undefined;
   const shipped = await shippedFiles(approved).catch(() => null);

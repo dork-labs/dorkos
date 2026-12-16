@@ -37,35 +37,53 @@
  */
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
-/** How long a device's request waits for approval: 5 minutes. */
+/**
+ * How long a device's request waits for approval: 5 minutes.
+ *
+ * @internal Exported for testing.
+ */
 export const NETWORK_SIGN_IN_REQUEST_TTL_MS = 5 * 60 * 1000;
 
-/** How long an approved code may be typed: 5 minutes from approval, never past the request. */
+/**
+ * How long an approved code may be typed: 5 minutes from approval, never past the request.
+ *
+ * @internal Exported for testing.
+ */
 export const NETWORK_SIGN_IN_CODE_TTL_MS = 5 * 60 * 1000;
 
-/** Most requests open at once on this computer. */
+/**
+ * Most requests open at once on this computer.
+ *
+ * @internal Exported for testing.
+ */
 export const MAX_OPEN_REQUESTS = 5;
 
 /**
- * Most requests one address may have open at once. A new one from the same
- * address ends the one before, so one device cannot fill every open slot.
+ * Most requests one address may start per window.
+ *
+ * @internal Exported for testing.
  */
-export const MAX_OPEN_PER_ADDRESS = 1;
-
-/** Most requests one address may start per window. */
 export const MAX_STARTS_PER_ADDRESS = 5;
 
 /** The window {@link MAX_STARTS_PER_ADDRESS} counts over. */
-export const START_WINDOW_MS = 15 * 60 * 1000;
+const START_WINDOW_MS = 15 * 60 * 1000;
 
-/** Wrong codes one request survives. */
+/**
+ * Wrong codes one request survives.
+ *
+ * @internal Exported for testing.
+ */
 export const MAX_MISSES_PER_REQUEST = 5;
 
-/** Wrong codes the network listener takes per window, across every request. */
+/**
+ * Wrong codes the network listener takes per window, across every request.
+ *
+ * @internal Exported for testing.
+ */
 export const MAX_MISSES_PER_WINDOW = 20;
 
 /** The window {@link MAX_MISSES_PER_WINDOW} counts over. */
-export const MISS_WINDOW_MS = 15 * 60 * 1000;
+const MISS_WINDOW_MS = 15 * 60 * 1000;
 
 /** Characters a code is made of: no 0/O, 1/I/L, so it reads aloud and types cleanly. */
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -74,10 +92,10 @@ const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
  * Code length: 6 characters, about 29 bits, shown as two groups of three. Short
  * enough to type, and the miss limits below leave a guesser nowhere near it.
  */
-export const NETWORK_SIGN_IN_CODE_LENGTH = 6;
+const NETWORK_SIGN_IN_CODE_LENGTH = 6;
 
 /** Match code length: 4 characters, enough to tell two requests apart by eye. */
-export const NETWORK_SIGN_IN_MATCH_LENGTH = 4;
+const NETWORK_SIGN_IN_MATCH_LENGTH = 4;
 
 /** What the app at this computer shows about one open request. Never its secret. */
 export interface NetworkSignInRequestView {
@@ -137,7 +155,7 @@ function newCode(length = NETWORK_SIGN_IN_CODE_LENGTH): string {
 }
 
 /** A code as typed, made comparable: case, spaces and dashes ignored. */
-export function normalizeNetworkSignInCode(typed: string): string {
+function normalizeNetworkSignInCode(typed: string): string {
   return typed.toUpperCase().replace(/[\s-]/g, '');
 }
 
@@ -189,7 +207,8 @@ export function startNetworkSignIn(
   if (recent.length >= MAX_STARTS_PER_ADDRESS) return null;
   const mine = [...open.values()].filter((request) => request.address === device.address);
   if (open.size - mine.length >= MAX_OPEN_REQUESTS) return null;
-  // Asking again from the same address replaces the request it had open.
+  // One address has at most one request open: asking again from the same address
+  // ends the one before, so one device cannot fill every open slot.
   for (const request of mine) open.delete(request.viewId);
   starts.set(device.address, [...recent, now]);
   // 256 bits for the device's secret, 128 for the id the app shows.

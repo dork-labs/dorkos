@@ -716,7 +716,7 @@ describe('boot order and naming', () => {
   it('attaches the store before extensions start (index.ts boot order)', () => {
     const index = compositionRootSource();
     const attach = index.indexOf('projectRegistry.attachStore(');
-    const extensions = index.indexOf('extensionManager = await startExtensions(');
+    const extensions = index.indexOf('extensionManager = startExtensions(');
     expect(attach).toBeGreaterThan(-1);
     expect(extensions).toBeGreaterThan(-1);
     expect(attach).toBeLessThan(extensions);

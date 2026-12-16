@@ -311,7 +311,7 @@ describe('CloudLinkPanel', () => {
     expect(writeOrder).toBeLessThan(linkOrder);
   });
 
-  it('defaults the opt-in off and writes false when the box is left unchecked', async () => {
+  it('leaves an untouched box unstored, so "not stored" keeps following the build default', async () => {
     const user = userEvent.setup();
     const transport = createMockTransport();
     vi.mocked(transport.getCloudLinkStatus).mockResolvedValue(IDLE);
@@ -324,11 +324,10 @@ describe('CloudLinkPanel', () => {
 
     await user.click(await screen.findByRole('button', { name: /link this computer/i }));
 
-    await waitFor(() =>
-      expect(transport.updateConfig).toHaveBeenCalledWith({
-        telemetry: { linkAnalyticsToAccount: false },
-      })
-    );
+    await waitFor(() => expect(transport.startCloudLink).toHaveBeenCalled());
+    // No explicit "no" is written for a box nobody touched (Security C3, DOR-4999).
+    expect(transport.updateConfig).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('fails closed when the consent write fails: no link starts and an error shows', async () => {
@@ -339,7 +338,8 @@ describe('CloudLinkPanel', () => {
     vi.mocked(transport.updateConfig).mockRejectedValue(new Error('write failed'));
     renderPanel(transport);
 
-    await user.click(await screen.findByRole('button', { name: /link this computer/i }));
+    await user.click(await screen.findByRole('checkbox', { name: /link usage counts/i }));
+    await user.click(screen.getByRole('button', { name: /link this computer/i }));
 
     // The failure surfaces honestly and the handshake NEVER fires — proceeding
     // would act on the stale persisted flag (worst case: a withdrawal that

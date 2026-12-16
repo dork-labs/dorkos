@@ -5,10 +5,8 @@
  * @module shared/lib/transport/work-queue-methods
  */
 import type {
-  AddWorkItemRequest,
   SetWorkQueuesStoppedRequest,
   UpdateWorkQueueRequest,
-  WorkItem,
   WorkQueue,
 } from '@dorkos/shared/work-queue-schemas';
 import { createTransportApiClient } from './api-client';
@@ -38,28 +36,6 @@ export function createWorkQueueMethods(baseUrl: string) {
       return (await api.call('work-queue.stop_all', {
         body: { stopped },
       })) as SetWorkQueuesStoppedRequest;
-    },
-
-    async reorderWorkQueue(agentId: string, itemIds: string[]): Promise<WorkQueue> {
-      return (await api.call('work-queue.set_order', {
-        path: { agentId },
-        body: { itemIds },
-      })) as WorkQueue;
-    },
-
-    async addWorkItem(agentId: string, body: AddWorkItemRequest): Promise<WorkItem> {
-      return (await api.call('work-queue.add_item', { path: { agentId }, body })) as WorkItem;
-    },
-
-    async removeWorkItem(agentId: string, itemId: string): Promise<void> {
-      await api.call('work-queue.remove_item', { path: { agentId, itemId } });
-    },
-
-    async requeueWorkItem(agentId: string, itemId: string): Promise<WorkItem> {
-      return (await api.call('work-queue.requeue_item', {
-        path: { agentId, itemId },
-        body: { status: 'queued' },
-      })) as WorkItem;
     },
   };
 }

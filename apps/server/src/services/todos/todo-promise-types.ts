@@ -60,14 +60,15 @@ export type TodoPromiseActor =
       kind: 'person';
       /**
        * True only for a request carrying the owner's own session cookie and not held by the network
-       * hold (`personProof`). A person who did not prove it writes the stranger bound, never
+       * hold, or, with no owner account, the person at this computer (`personProof`). A person who
+       * did not prove it writes the stranger bound, never
        * `person` authority, unless the install has no owner account (`ownerless`). The owner on a
        * held network device gets no allowance here: an agent's promise is its own ledger (DOR-5070).
        */
       proven?: boolean;
       /**
-       * True when the install has no owner account, so no request can ever be proven, and the
-       * request is at this computer (DOR-3832). Set by the server from its own account store and
+       * True when the install has no owner account, so nobody can sign in, and the request is at
+       * this computer (DOR-3832). Set by the server from its own account store and
        * request classifier, never from a request body.
        */
       ownerless?: boolean;
@@ -142,8 +143,8 @@ export interface TodoPromiseChange {
 
 /** What observers hear when a to-do comes due. */
 export interface TodoPromiseDueEvent {
-  /** Always `commitment.due`. */
-  type: 'commitment.due';
+  /** Always `todo.due`. */
+  type: 'todo.due';
   /** The start wake, or the check-in partway to the due time (DOR-3034). */
   phase: 'start' | 'checkin';
   /** The to-do, as read at that moment. */
@@ -165,7 +166,7 @@ export interface LastTodoWake {
 
 /** The audit action for a to-do arriving in each closed state. */
 export const CLOSE_ACTION: Record<Exclude<TodoState, 'open'>, string> = {
-  kept: 'commitment.kept',
-  missed: 'commitment.missed',
-  dropped: 'commitment.dropped',
+  kept: 'todo.kept',
+  missed: 'todo.missed',
+  dropped: 'todo.dropped',
 };

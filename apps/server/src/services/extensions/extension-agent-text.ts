@@ -90,10 +90,10 @@ export function extensionPartsForAgents(ext: ExtensionRecordPublic) {
 }
 
 /** The most hosts, programs or apps {@link waitingForAgents} names in one list. */
-export const WAITING_LIST_MAX = 10;
+const WAITING_LIST_MAX = 10;
 
 /** What an update asks for that its last approval did not cover, as an agent reads it. */
-export interface AgentAddsSinceApproval {
+interface AgentAddsSinceApproval {
   /** Hosts, each a label, at most {@link WAITING_LIST_MAX} then `+N more`. */
   net: string[];
   /** Programs, the same way. */
@@ -104,6 +104,10 @@ export interface AgentAddsSinceApproval {
   runtime: boolean;
   /** Apps it now calls, the same way, when the approval record names any. */
   apps?: string[];
+  /** Whether waking chats (`allow.wakes`) is new. */
+  wakes?: boolean;
+  /** Tools newly marked to register watches, the same way. */
+  watchTools?: string[];
 }
 
 /** {@link waitingForAgents}' answer: nothing for an extension that is not waiting. */
@@ -139,6 +143,8 @@ export function waitingForAgents(
       agents: added.agents,
       runtime: added.runtime,
       ...(added.apps && { apps: labels(added.apps) }),
+      ...(added.wakes && { wakes: true }),
+      ...(added.watchTools && { watchTools: labels(added.watchTools) }),
     },
   };
 }

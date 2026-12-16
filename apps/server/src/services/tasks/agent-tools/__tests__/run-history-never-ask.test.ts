@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../startup/agent-tool-reach/in-session-tools.js';
 import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
 import { RUN_SUMMARIES_LEFT_OUT } from '../task-tool-parts.js';
 import {
@@ -45,7 +45,7 @@ function runHistory(session: { permissionMode: string }) {
   } as unknown as AgentToolDeps;
   const live = { eventQueue: [], cwd: '/agents/ana', sdkSessionId: 'ses-1', ...session };
   // The real in-session server: the session it reads is what the capability's call is told.
-  const server = createDorkOsToolServer(deps, live);
+  const server = composeDorkOsToolServer(deps, live);
   const tool = (server.instance as unknown as { _registeredTools: Record<string, RegisteredTool> })
     ._registeredTools.tasks_get_run_history!;
   return { live, call: () => tool.handler({ schedule_id: 'sched-1' }, {}) };

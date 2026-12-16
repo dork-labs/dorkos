@@ -31,7 +31,7 @@ import { CapabilityToolError } from '../mcp-envelope.js';
 import { callerContext } from './caller.js';
 
 /** The refusal code every `program` refusal carries. */
-export const PROGRAM_KEY_REQUIRED_CODE = 'PROGRAM_KEY_REQUIRED';
+const PROGRAM_KEY_REQUIRED_CODE = 'PROGRAM_KEY_REQUIRED';
 
 /**
  * Pass a call only when the server named a program as its caller.

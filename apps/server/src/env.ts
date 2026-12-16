@@ -1,6 +1,7 @@
 import { links } from '@dorkos/shared/links';
 import { z } from 'zod';
 import { projectSetting } from './lib/process/project-env-store.js';
+import { publishUrlRefusal } from './services/publishing/publish-url.js';
 import { telemetrySinkEnvShape } from './services/telemetry/sink/sink-env.js';
 
 /** Reusable Zod type for 'true'/'false' env flags → boolean. */
@@ -187,11 +188,6 @@ export const serverEnvSchema = z.object({
   DORKOS_APPROVAL_TTL_MS: z.coerce.number().int().min(1000).optional(),
   // Feature flags (boolean after transform)
   DORKOS_A2A_ENABLED: boolFlag,
-  // To-dos v1 (DOR-3088): the to-do tools and routes. On by default since DOR-5071; 'false' turns
-  // them off. The record, its caps and its turns are built either way; nothing reaches them while
-  // this is off. The tools follow the To-dos permission area (DOR-3953), and a turn that reads a
-  // to-do holding a stranger's words is marked (DOR-4666).
-  DORKOS_TODOS_ENABLED: boolFlagDefaultOn,
   // DOR-3858: turns from someone other than the owner on Telegram, Slack or in a room carry the
   // outsider mark, so raises, grants, connector sends and destructive actions ask a person or are
   // refused. The turn keeps its level. On by default since DOR-4453; 'false' turns it off. The
@@ -381,6 +377,11 @@ export const serverEnvSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === 'true'),
+  // Test mode only — the boot's data update stops the whole process (SIGKILL, no
+  // rollback call) right after this step starts its work, so a test can prove a
+  // quit mid-update loses nothing. Ignored, with a warning, unless
+  // DORKOS_TEST_RUNTIME is also true (`boot-watch/migration-phase.ts`).
+  DORKOS_TEST_MIGRATION_STOP_AFTER_STEP: z.coerce.number().int().min(1).optional(),
   // Recorded-demo JSON, relative to the marked DORK_HOME. Never enables test mode itself.
   DORKOS_REPLAY_RECORDING: z.string().min(1).optional(),
   // Test mode only — registers a SECOND TestModeRuntime instance under the
@@ -462,6 +463,11 @@ export const serverEnvSchema = z.object({
   // checkout). Unset, it follows a non-default DORKOS_CLOUD_URL, else the
   // cloud's own origin (`resolveCloudApiBaseUrl` in services/core/cloud/cloud-api-origin.ts).
   DORKOS_CLOUD_API_URL: z.string().optional(),
+  // Origin of DorkOS Publish's contract (`/v1/publish`, spec publish-and-share §13),
+  // where published pages are kept. Unset, this install cannot publish and says so
+  // (`publishing_unavailable`); the account key is a credential set in Settings.
+  // https only, but for this computer and test runs (checked below, services/publishing/publish-url.ts).
+  DORKOS_PUBLISH_URL: z.string().url().optional(),
   // A force-off kill switch for DorkOS credits (ADR 261001-000811). Who pays for
   // a turn is a choice a person makes in a runtime's Runs on list, recorded in
   // config; this variable can only take that choice away. `0`, `false`, `no` or
@@ -545,6 +551,11 @@ const result = serverEnvSchema
         path: ['DORKOS_ALLOW_INSECURE_BIND'],
         message: `must not be set when DORKOS_SERVER_ROLE is ${parsed.DORKOS_SERVER_ROLE}`,
       });
+    }
+    // The account key rides every call to DorkOS Publish, so its origin is https.
+    const publishUrl = publishUrlRefusal(parsed.DORKOS_PUBLISH_URL, parsed.DORKOS_TEST_RUNTIME);
+    if (publishUrl) {
+      ctx.addIssue({ code: 'custom', path: ['DORKOS_PUBLISH_URL'], message: publishUrl });
     }
   })
   // An agent computer is reached only by the agents running on it (DOR-2940),

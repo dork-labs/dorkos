@@ -7,7 +7,7 @@ description: Systematically investigates TypeScript compiler errors, traces the 
 
 ## Overview
 
-This is the shared-skill replacement for the legacy Claude Code `/debug:types` workflow.
+This is the portable twin of the Claude-only `/debug-types` skill, which carries the project-specific entry points.
 
 Use it when TypeScript errors need real diagnosis rather than cargo-cult assertions or broad type loosening.
 
@@ -49,7 +49,7 @@ Before acting, read:
 
 ## Cross-Agent Rules
 
-- Treat this skill as the portable replacement for `/debug:types`.
+- Treat this skill as the portable method behind `/debug-types`.
 - Keep a short execution plan, but do not depend on a tool-specific todo API.
 - Ask bounded clarification only when the repair strategy changes system behavior or type contracts materially.
 - Prefer preserving strictness over silencing the compiler.

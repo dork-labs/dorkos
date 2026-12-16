@@ -91,13 +91,15 @@ export interface InstalledUpdateSummary {
   hasUpdate: boolean;
   /** Why the status is `unknown`, or a caveat on a known answer. */
   note?: string;
+  /** The security releases this update reaches, oldest first (DOR-3069); never empty. */
+  securityFixes?: InstallationUpdateCheck['securityFixes'];
 }
 
 /**
  * The part of one check a listed installation carries.
  *
  * @param check - The installation's update check.
- * @returns Its status, latest version and note.
+ * @returns Its status, latest version, note and any security fixes it reaches.
  */
 function summaryOf(check: InstallationUpdateCheck): InstalledUpdateSummary {
   return {
@@ -105,6 +107,7 @@ function summaryOf(check: InstallationUpdateCheck): InstalledUpdateSummary {
     latestVersion: check.latestVersion,
     hasUpdate: check.hasUpdate,
     ...(check.note !== undefined && { note: check.note }),
+    ...(check.securityFixes && { securityFixes: check.securityFixes }),
   };
 }
 

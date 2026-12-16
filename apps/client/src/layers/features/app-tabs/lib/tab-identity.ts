@@ -14,6 +14,7 @@ import {
   Activity,
   Cable,
   FolderGit2,
+  Globe,
   Hash,
   Inbox,
   KeyRound,
@@ -254,10 +255,9 @@ export interface RouteIdentity {
 }
 
 /**
- * Every route the router serves, and what a tab on it is called before any
- * live data arrives. One map, so a name and an icon cannot drift apart: each
- * once missed `/channels` (DOR-587) and the icons missed two more routes
- * (DOR-919) while they lived in separate maps. The drift guard in
+ * Every route the router serves, and what a tab on it is called before any live data
+ * arrives. One map, so a name and an icon cannot drift apart: each once missed `/channels`
+ * (DOR-587) and the icons two more routes (DOR-919) in separate maps. The drift guard in
  * `__tests__/tab-identity.test.ts` checks it against `APP_ROUTE_PATHS`.
  *
  * @internal Exported for the drift guard and the Dev Playground.
@@ -271,14 +271,14 @@ export const ROUTE_IDENTITY: Record<string, RouteIdentity> = {
   '/agents': { primary: 'Team', Icon: Users },
   // Matches the sidebar's Apps door, icon and all (DOR-3970).
   '/apps': { primary: 'Apps', Icon: LayoutGrid },
-  // Plural on purpose: a chat's single bubble is taken, and two tabs that
-  // read alike should at least not look alike (DOR-587 review).
+  // Plural on purpose: a chat's bubble is taken; tabs that read alike mustn't look alike (DOR-587).
   '/channels': { primary: 'Channels', Icon: MessagesSquare },
   '/connections': { primary: 'Connections', Icon: Cable },
   // What the help menu calls it: the person's own reports (DOR-2232).
   '/feedback-requests': { primary: 'Your reports', Icon: Inbox },
   '/marketplace': { primary: 'Marketplace', Icon: Store },
   '/marketplace/sources': { primary: 'Marketplace', secondary: 'Sources', Icon: Store },
+  '/published-pages': { primary: 'Published pages', Icon: Globe },
   // A chat is named after its agent once that resolves; this is the floor.
   '/session': { primary: 'Chat', Icon: MessageSquare },
   // The page a sign-in's browser tab lands on (DOR-2985); rarely a tab, but named.

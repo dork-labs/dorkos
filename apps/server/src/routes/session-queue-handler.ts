@@ -65,7 +65,7 @@ function parseMessageId(raw: string | undefined): string | undefined {
  *
  * @param meshCore - Mesh, which lists the registered homes.
  */
-export function sessionQueueUpdateHandler(meshCore: MeshCore | undefined) {
+function sessionQueueUpdateHandler(meshCore: MeshCore | undefined) {
   return async (c: Context<ApiEnv>): Promise<Response> => {
     const sessionId = parseSessionId(c.req.param('id'));
     if (!sessionId) return invalidSessionId(c);
@@ -117,7 +117,7 @@ export function sessionQueueUpdateHandler(meshCore: MeshCore | undefined) {
  *
  * @param meshCore - Mesh, which lists the registered homes.
  */
-export function sessionQueueRemoveHandler(meshCore: MeshCore | undefined) {
+function sessionQueueRemoveHandler(meshCore: MeshCore | undefined) {
   return async (c: Context<ApiEnv>): Promise<Response> => {
     const sessionId = parseSessionId(c.req.param('id'));
     if (!sessionId) return invalidSessionId(c);
@@ -148,7 +148,7 @@ export function sessionQueueRemoveHandler(meshCore: MeshCore | undefined) {
  *
  * @param meshCore - Mesh, which lists the registered homes.
  */
-export function sessionQueueSteerHandler(meshCore: MeshCore | undefined) {
+function sessionQueueSteerHandler(meshCore: MeshCore | undefined) {
   return async (c: Context<ApiEnv>): Promise<Response> => {
     const sessionId = parseSessionId(c.req.param('id'));
     if (!sessionId) return invalidSessionId(c);

@@ -57,7 +57,11 @@ import type { Problem } from '@dorkos/shared/problem';
 import { logger } from '../lib/logger.js';
 import { readQuery } from '../http/request-query.js';
 
-/** The slice of the agent registry the seeding routes use. */
+/**
+ * The slice of the agent registry the seeding routes use.
+ *
+ * @internal Exported for testing.
+ */
 export interface TestControlMesh {
   /** The registered agent at a project directory, if any. */
   getByPath(projectPath: string): { name: string; displayName?: string } | undefined;

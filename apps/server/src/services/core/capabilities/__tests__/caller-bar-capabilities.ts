@@ -32,6 +32,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.pause_connection': 'account-decision',
   // Which agents change an app without asking (DOR-5645): the person's yes, never an agent's.
   'connectors.list_agent_allowances': 'account-decision',
+  'connectors.list_allowance_teams': 'account-decision',
   'connectors.allow_agent_writes': 'account-decision',
   'connectors.stop_agent_allowance': 'account-decision',
   // The A1 train's account bucket (DOR-4978): behind the account-decision bar, as by hand.
@@ -43,6 +44,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.set_chat_connection': 'account-decision',
   // The owner's spend limit read, tightened on purpose (DOR-4978, Security t2d R13).
   'connectors.get_spending': 'account-decision',
+  // The document channels' metrics, the owner's alone as the hand route had it (DOR-4978).
+  'debug.doc_channel_metrics': 'account-decision',
   'extensions.dismiss_approval': 'person',
   'extensions.remove': 'person',
   'extensions.forget_approval': 'person',
@@ -58,10 +61,26 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'telemetry.set_built_in_destination': 'person',
   'telemetry.test_destination': 'person',
   'telemetry.update_destination': 'person',
+  // The DorkOS Publish key, a credential only a person sets (spec publish-and-share §13).
+  'publishing.key_status': 'person',
+  'publishing.set_key': 'person',
+  'publishing.clear_key': 'person',
   'space-computers.rename': 'person',
   'chat.view_received_message': 'chat-turn',
   'directory.create': 'person',
   'work-claims.create_program_claim': 'program',
   'work-claims.delete_program_claim': 'program',
   'work-claims.list_program_claims': 'program',
+  // The only three capabilities behind the agent-shell bar (DOR-5645).
+  'connectors.shell_list_granted_operations': 'agent-shell',
+  'connectors.shell_execute_read': 'agent-shell',
+  'connectors.shell_execute_write': 'agent-shell',
+  // A person at this computer: the load gate's waiting line and the shell check (DOR-4978).
+  'system.load_gate_waiting': 'this-computer',
+  'system.let_load_gate_job_through': 'this-computer',
+  'system.mark_load_gate_job_urgent': 'this-computer',
+  'system.move_load_gate_job_to_front': 'this-computer',
+  'system.continue_without_shell_check': 'this-computer',
+  // The install's owner, in the area's own words: DorkBot's first-run welcome (DOR-4978).
+  'onboarding.post_welcome': 'account-owner',
 };

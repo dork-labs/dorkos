@@ -12,7 +12,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { noopLogger } from '@dorkos/shared/logger';
-import { createDorkOsToolServer } from '../../../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
 import { createExternalMcpServer } from '../../../mcp-server.js';
 import {
   GUARDED_READ_ONLY_TOOL_NAMES,
@@ -62,7 +62,7 @@ function deps(): AgentToolDeps {
 const registered = (server: unknown) =>
   (server as { _registeredTools: Record<string, Registered> })._registeredTools;
 
-const inSession = registered(createDorkOsToolServer(deps()).instance);
+const inSession = registered(composeDorkOsToolServer(deps()).instance);
 const external = registered(createExternalMcpServer(deps()));
 const hand = Object.fromEntries(getCoreTools(deps()).map((t) => [t.name, t]));
 const payloadOf = (result: CallToolResult) =>

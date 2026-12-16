@@ -15,11 +15,13 @@ import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { env } from '../../env.js';
 import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { logger, logError } from '../../lib/logger.js';
+import { startUpdateNotices } from '../marketplace-notices/start-update-notices.js';
 import { sharedBackgroundWorkLedger } from '../../services/runtimes/claude-code/messaging/background-work-ledger.js';
 import { sweepOrphanedMessageQueues } from '../../services/session/index.js';
 import { resumeStrandedChatQueues } from '../../services/extensions/agent-send/agent-send-defaults.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
-import { recoverRuns, startRunEffects } from '../../services/runs/index.js';
+import { getRunRecord, recoverRuns, startRunEffects } from '../../services/runs/index.js';
+import { startTurnUsageRetention } from '../../services/runs/turn-usage/turn-usage-retention.js';
 import {
   getChatMessageService,
   getChatReportBack,
@@ -69,7 +71,11 @@ import { frontDoorReadAudience } from '../../lib/caller-principal.js';
 import { isAgentComputer } from '../../services/core/server-role/role-checks.js';
 import { runsSchedules } from '../../services/core/agent-computer/sealed.js';
 import { getLatestVersion } from '../../services/core/update-checker.js';
-import { startHubAssignmentSync } from '../../services/core/hub/hub-assignment-runner.js';
+import {
+  liveHubDeps,
+  startHubAssignmentSync,
+} from '../../services/core/hub/hub-assignment-runner.js';
+import { liveHubSessionsEndDeps, noteConfigSecretWrites } from '../hub/hub-sessions-end.js';
 import { hubSigningPublicKey, signWithHubKey } from '../../services/core/hub/hub-signing-key.js';
 import {
   setHubRelaySigner,
@@ -78,6 +84,8 @@ import {
 } from '../../services/core/hub-relay/index.js';
 import { hubRelayWake } from '../../services/core/hub/hub-relay-wake.js';
 import { keepSessionRelayUp } from '../../services/core/session-relay/index.js';
+import { readRelayPin } from '../../services/core/session-relay/pin-store.js';
+import { setEnvComputerName } from '../../services/runtimes/shared/source/agent-context-source.js';
 import { remoteComputersOn, startMacHome } from '../mac-home/mac-home.js';
 
 /** What {@link startAfterListen} reads from the startup steps before it. */
@@ -87,6 +95,7 @@ export interface StartAfterListenInput {
   recoverAcceptedPrivateSessions: WireDocDeliveryResult['recoverAcceptedPrivateSessions'];
   db: OpenConfigAndDatabaseResult['db'];
   backupsDir: OpenConfigAndDatabaseResult['backupsDir'];
+  firstBoot: OpenConfigAndDatabaseResult['firstBoot'];
   dorkHome: ClaimDataDirectoryResult['dorkHome'];
   connectorEventInbox: WireConnectorEventsAndApprovalsResult['connectorEventInbox'];
   connectorEventSessionSource: WireConnectorServicesResult['connectorEventSessionSource'];
@@ -115,6 +124,7 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     recoverAcceptedPrivateSessions,
     db,
     backupsDir,
+    firstBoot,
     dorkHome,
     connectorEventInbox,
     connectorEventSessionSource,
@@ -129,6 +139,10 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     PORT,
     docDeliveryRunner,
   } = built;
+
+  // An agent computer's agents' `<env>` block names this computer (W12): set before any turn can
+  // start or resume here, so the block is the same for every turn of this process.
+  if (isAgentComputer()) setEnvComputerName(readRelayPin()?.computerName);
 
   // Recovery, first (spec `turns-survive-restarts` §7.3): every run a restart
   // ended is decided, and what follows it saved, before the worker carries
@@ -166,6 +180,19 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
       logger.warn('[chat_send] could not adopt held messages', logError(error));
     });
 
+  // The daily safety net, under everything a migration cannot see coming: once
+  // per UTC day, now and on the hourly tick below. Here, not before listen(): its
+  // scrub of the copy is synchronous and holds the event loop for a minute or
+  // more on a big install, and before listen() that silence looked like a hung
+  // start to the desktop app (`boot-progress.ts`). Before any await, so nothing
+  // below can skip it. A failure is logged and survived: unlike the
+  // pre-migration snapshot, nothing irreversible follows it.
+  //
+  // Skipped on a first boot so a brand-new install is not handed a `backups`
+  // folder holding a copy of an empty database. The hourly tick picks the day up
+  // later, by which time there may be something in it worth copying.
+  if (!firstBoot) void takeDailySnapshot(db, backupsDir, logger);
+
   // Saved spin-off reports resume now, once the rooms link is wired (`mountCoreRoutes`): a report
   // into a room's old chat is refused before it (DOR-3753). The health tick asks again through
   // `recoverAcceptedPrivateSessions`, which finds nothing more to recover.
@@ -177,7 +204,13 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
   // (DOR-2934). The server is listening, so Cloud's health check answers
   // while the first read is in flight.
   if (currentServerRole() === 'hub') {
-    startHubAssignmentSync(dorkHome);
+    // Signing everyone out when Cloud asks, and noting each secret saved, so
+    // the hub can say which ones to rotate.
+    startHubAssignmentSync(
+      dorkHome,
+      liveHubDeps(dorkHome, undefined, liveHubSessionsEndDeps(dorkHome))
+    );
+    noteConfigSecretWrites(dorkHome);
     // The relay signs each computer's handshake with the hub's own key, which
     // signs relay transcripts only and only while the hub serves. Linking a
     // computer also hands it the key's public half, to pin.
@@ -233,7 +266,6 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
   const resumeChatQueues = (): void => {
     void resumeStrandedChatQueues({
       meshCore: () => refs.meshCore,
-      roomSessionPlace: () => refs.roomSessionPlacePort,
     }).catch((err: unknown) => {
       logger.warn('[DorkOS] could not resume chats’ queued messages', logError(err));
     });
@@ -270,8 +302,11 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     void takeDailySnapshot(db, backupsDir, logger);
     // Turn-context text is kept 30 days at most (Security, Nov 8); the hourly
     // tick is fine-grained enough for a limit counted in days.
-    sweepExpiredTurnContext();
+    void sweepExpiredTurnContext();
   }, INTERVALS.DAILY_SNAPSHOT_CHECK_MS);
+  // And once now, in batches, rather than before listen, where a cold page
+  // cache made it hold the boot for 50 s (DOR-5687).
+  void sweepExpiredTurnContext();
 
   // Somebody has to own the disk that session images sit on. Once at boot, so a
   // server that is restarted daily still collects, then daily for one that is
@@ -288,6 +323,13 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     sweepImages,
     SESSION_ATTACHMENT_SWEEP_INTERVAL_MS
   );
+
+  // The turn usage ledger keeps `turnUsage.retentionMonths` of history
+  // (DOR-5017): pruned now, then daily, a batch at a time. Never throws.
+  startTurnUsageRetention({
+    ledger: () => getRunRecord()?.usage,
+    retentionMonths: () => configManager.get('turnUsage').retentionMonths,
+  });
 
   const recoverManagedAuthority = () => {
     // All-state payload expiry also runs without a cloud link or live vendor.
@@ -372,6 +414,10 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
   docDeliveryRunner.start();
 
   if (isReplayIsolated()) return;
+
+  // The background marketplace update check (DOR-3069, DOR-3829): only where
+  // DorkOS's own update check runs, and never while the person turned it off.
+  refs.marketplaceUpdateNotices = startUpdateNotices(refs.marketplaceMcpDeps);
 
   // Cloud link (accounts-and-auth P2): if this instance is device-linked to a
   // DorkOS account, heartbeat now and every 15 minutes. Non-blocking and

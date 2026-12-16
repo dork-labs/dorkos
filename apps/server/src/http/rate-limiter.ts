@@ -35,6 +35,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { honoRequestFacts, type RequestFacts, type RequestFactsEnv } from './request-facts.js';
 import { edgeClientRateLimitKey, rateLimitKey } from '../middleware/rate-limit-key.js';
 import { isProblem, PROBLEM_CONTENT_TYPE } from '@dorkos/shared/problem';
+import { problemBody } from '@dorkos/http-kit';
 
 /** How much a limiter allows. */
 export interface RateLimitPolicy {
@@ -189,6 +190,11 @@ interface RateLimitAnswer extends RateLimitPolicy {
   readonly message: object;
 }
 
+/** The refusal for a request a hub cannot tell the client of. */
+const UNNAMED_CLIENT = problemBody('malformed_request', {
+  detail: 'This request does not say where it came from.',
+});
+
 /** Options for {@link honoRateLimit}. */
 export interface HonoRateLimitOptions extends RateLimitAnswer {
   /** Count nothing for this request. */
@@ -224,6 +230,10 @@ export function honoRateLimit(options: HonoRateLimitOptions): MiddlewareHandler<
     const now = Date.now();
     const facts = honoRequestFacts(c);
     const key = options.key === 'edge-client' ? edgeClientRateLimitKey(facts) : rateLimitKey(facts);
+    if (key === null) {
+      // A hub's request that names no client it can trust (`hubClientKey`).
+      return c.body(JSON.stringify(UNNAMED_CLIENT), 400, { 'Content-Type': PROBLEM_CONTENT_TYPE });
+    }
     const decision = limiter.hit(key, now);
     const headers = rateLimitHeaders(decision, limiter.policy, options.headers, now);
     for (const [name, value] of Object.entries(headers)) c.header(name, value);

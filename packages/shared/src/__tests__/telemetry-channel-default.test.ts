@@ -30,19 +30,19 @@ const INFORMED = { version: '0.150.0', informed: true, cardShown: false };
 const CHOICE_SHOWN = { version: '0.150.0', informed: false, cardShown: true };
 
 describe('the switch', () => {
-  it('is off on merge, so nothing changes for anyone until Security accepts the ADR', () => {
-    expect(CHANNEL_DEFAULTS_ACTIVE).toBe(false);
+  it('is on since Security accepted the ADR (DOR-4999)', () => {
+    expect(CHANNEL_DEFAULTS_ACTIVE).toBe(true);
+    // Production never passes the switch, so it is always the shipped constant.
+    expect(resolveChannelDefault(facts())).toBe(resolveChannelDefault(facts(), true));
   });
 
   it('leaves every build off when it is off, stamped or not', () => {
-    // Production never passes the switch, so it is always the shipped constant.
-    expect(resolveChannelDefault(facts())).toBe('off');
     expect(resolveChannelDefault(facts(), false)).toBe('off');
     const never = { userHasDecided: false, channelNotice: INFORMED };
     for (const channel of TIER1_CHANNELS) {
-      expect(resolveTier1ChannelConsent(never, channel, {}, resolveChannelDefault(facts()))).toBe(
-        false
-      );
+      expect(
+        resolveTier1ChannelConsent(never, channel, {}, resolveChannelDefault(facts(), false))
+      ).toBe(false);
     }
   });
 });
@@ -244,8 +244,19 @@ describe('resolveAccountLinkConsent', () => {
     expect(resolveAccountLinkConsent({ userHasDecided: true, usage: true }, {}, on())).toBe(true);
   });
 
+  it('stays unlinked where the region needs the choice and nobody answered', () => {
+    const choice = on({ serverNeedsChoice: true });
+    expect(choice).toBe('choice');
+    expect(resolveAccountLinkConsent({ userHasDecided: false }, {}, choice)).toBe(false);
+    expect(
+      resolveAccountLinkConsent({ userHasDecided: false, channelNotice: CHOICE_SHOWN }, {}, choice)
+    ).toBe(false);
+  });
+
   it('reads only a stored true with the switch off, as before', () => {
-    expect(resolveAccountLinkConsent(informed, {}, resolveChannelDefault(facts()))).toBe(false);
+    expect(resolveAccountLinkConsent(informed, {}, resolveChannelDefault(facts(), false))).toBe(
+      false
+    );
     expect(resolveAccountLinkConsent(informed, {})).toBe(false);
     expect(resolveAccountLinkConsent({ linkAnalyticsToAccount: true }, {})).toBe(true);
   });

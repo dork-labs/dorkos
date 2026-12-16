@@ -29,8 +29,9 @@ We will split each trust decision by **authority, not by effect**.
 - **The copy travels by `rules.put`**, before the turn starts and again on every change. A change is pushed, never polled; `rules.drop` ends it. No valid copy means no run.
 - **`agents.sync` is never read for trust.** The agent facts it carries are a display copy. Trust rides only the signed rules copy.
 - **The lease.** A copy lives at most five minutes, counted on the computer's own steady clock, and the space side renews it only while the channel is up. When the space side cannot be reached, the turn runs what the copy allows until the lease ends, then stops. A lowered level or a pause reaches a running turn by a new copy, or by the lease's end.
+- **The computer acknowledges a stricter change.** A pause or a lowered level needs the computer's acknowledgement. With none within a few seconds while the channel is up, the space side interrupts the turn; with none by the lease's end, it starts no new turn on that computer.
 - **Marks only tighten.** The computer may add a mark (its runtime read outside text); it can never clear one or raise a level.
-- **A separate operating system user.** On every computer that is not the person's own Mac, agent processes run as a different user from the computer side, so no agent tool can read the signing key, the pin store or the cached copy. On a Mac it is recommended.
+- **A separate operating system user.** On every computer that is not the person's own Mac, agent processes run as a different user from the computer side, so no agent tool can read the signing key, the pin store or the cached copy. On a Mac the separate user is recommended, not required; the rule it backs is required everywhere: no agent tool may read a signing key, at any level, Full included (design note §3, its requirements table).
 
 ## Consequences
 

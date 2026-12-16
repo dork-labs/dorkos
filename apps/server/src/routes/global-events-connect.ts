@@ -51,10 +51,10 @@ import { connectedFramePayload } from '../services/session/catalog/session-list-
 import { tunnelManager } from '../services/core/tunnel-manager.js';
 
 /** The first part of every frame id on the global stream. */
-export const GLOBAL_STREAM_RESOURCE_ID = 'events';
+const GLOBAL_STREAM_RESOURCE_ID = 'events';
 
 /** What `GET /api/events` says to a caller that is not a person, on SSE and the socket alike. */
-export const EVENTS_PERSON_BAR: PersonBarCopy = {
+const EVENTS_PERSON_BAR: PersonBarCopy = {
   code: 'person_only',
   subject: 'what the app shows live',
   agent: 'Only a person can open the app’s live updates. Agents use their own tools.',

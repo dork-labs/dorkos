@@ -166,7 +166,11 @@ function acceptEditsRunsIt(
   return rel !== '' && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 }
 
-/** What the model is told when only a folder rule nobody approved would have run a call. */
+/**
+ * What the model is told when only a folder rule nobody approved would have run a call.
+ *
+ * @internal Exported for testing.
+ */
 export const FOLDER_RULE_ASK_REASON =
   'A person has not approved the folder allow rule that would run this, so they decide.';
 

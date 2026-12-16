@@ -36,6 +36,10 @@
  * - {@link DEFER_MAX_MS} passes and the work runs on: it goes saying so, and the
  *   turn that finishes the work reports as usual.
  *
+ * Every chat whose turn ends holding work, a spin-off or not, is also watched on
+ * its own clock, and woken once if the work goes with no turn after it
+ * (`report-back/held-work-watch.ts`).
+ *
  * The report and a later turn's cannot both go for one ending: the wait lives in
  * one entry per chat, a turn's end takes it, and the send re-reads it after the
  * settle. A failed or stopped turn, or one at a limit, reports at once, because
@@ -44,7 +48,7 @@
  * ## What it says
  *
  * One plain status line and the spin-off's last message in that turn, trimmed
- * to {@link REPORT_TEXT_MAX}; the parent reads the rest with `chat_read`. It
+ * to `REPORT_TEXT_MAX` (`report-words.ts`); the parent reads the rest with `chat_read`. It
  * rides `chat_send`'s own rules (queue by default, the person first, drain joining,
  * the spin-off's level as the ceiling), so a parent busy with its person hears
  * the report when that turn ends, and an idle parent wakes.
@@ -95,18 +99,11 @@ import {
 } from './report-back/report-words.js';
 import { deliverReport } from './report-back/deliver-report.js';
 import { isBusy, isHolding, stoppedByParent } from './report-back/report-chat-state.js';
+import { HeldWorkWatch, type HeldWatchHooks } from './report-back/held-work-watch.js';
 
 export { lastTurnText } from './report-back/report-text.js';
-export { reasonOf } from './report-back/report-reason.js';
 export { spinOffBriefing } from './spin-off-briefing.js';
-export {
-  REPORT_DETAIL_MAX,
-  REPORT_TEXT_MAX,
-  composeReport,
-  cutReportDetail,
-  type ReportNotice,
-  type ReportReason,
-} from './report-back/report-words.js';
+export { composeReport, type ReportNotice, type ReportReason } from './report-back/report-words.js';
 
 /** How long after a turn ends the report reads the chat's words, so the runtime has written them. */
 export const REPORT_SETTLE_MS = 750;
@@ -189,6 +186,8 @@ export interface ChatReportBackDeps {
    * is a seat and the report did not reach it.
    */
   toRoomSeat?: (parentSessionId: string, report: RoomSeatReport) => Promise<boolean>;
+  /** Wakes a chat whose held work ended with no turn after it, once. Absent, nothing watches. */
+  held?: HeldWatchHooks;
   /** Wait (tests make it immediate). */
   delay?: (ms: number) => Promise<void>;
   /** Run something later, without holding the process open (tests run it by hand). */
@@ -239,11 +238,13 @@ export class ChatReportBack {
    * @param deps - What it needs.
    */
   private readonly durable: DurableReportBack;
+  private readonly held: HeldWorkWatch;
   private stopped = false;
   /** End this boot’s workers; durable rows remain for the next boot. */
   stop(): void {
     this.stopped = true;
     this.deferred.clear();
+    this.held.stop();
     // Waiting reports this boot holds go to the next boot (or the next producer) at once.
     this.deps.outbox?.reports.letGo();
   }
@@ -262,6 +263,13 @@ export class ChatReportBack {
       DELIVERY_RETRY_MS,
       DEFER_RECHECK_MS
     );
+    this.held = new HeldWorkWatch({
+      ...deps,
+      later: this.later,
+      delay: this.delay,
+      settleMs: REPORT_SETTLE_MS,
+      now: this.now,
+    });
   }
 
   /** Restore only waiting work. An ambiguous delivery is recorded and reported, never replayed. */
@@ -376,6 +384,8 @@ export class ChatReportBack {
     window: TurnWindow = { to: this.now() }
   ): Promise<ReportReason | null> {
     if (this.stopped) return null;
+    // Any chat, before the spin-off check: a turn that ends holding work is watched.
+    void this.held.turnEnded(sessionId, ended);
     const target = this.deps.reportTargetOf(sessionId);
     if (!target) return null;
     const reason = reasonOf(ended);

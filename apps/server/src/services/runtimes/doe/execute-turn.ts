@@ -382,7 +382,8 @@ export async function executeDoeTurn(
           controller.signal,
           opts?.unattended === true || opts?.unattendedApprovals === true,
           host.trustedHostToolNames,
-          host.protectedRoots
+          host.protectedRoots,
+          opts?.permissionCeiling
         ),
         onEvent: mapper.receive,
         extensions,

@@ -22,7 +22,11 @@ async function requireArmImage(file) {
   );
 }
 
-/** Supply the native SDK with only the fixture's profile and required system paths. */
+/**
+ * Supply the native SDK with only the fixture's profile and required system paths.
+ *
+ * @internal Exported for testing.
+ */
 export function armFixtureEnvironment(systemRoot, home, cwd) {
   return {
     SystemRoot: systemRoot,

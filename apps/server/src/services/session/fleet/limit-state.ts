@@ -39,6 +39,65 @@ export function carryOverAllowed(launchOrigin: string | null): boolean {
 }
 
 /**
+ * The launch origins whose chats are agents' work, which core moves to
+ * another account by itself when their account runs out and nobody decided
+ * otherwise (`auto-handoff.ts`): one an agent started and one a mini app
+ * started. A person's own chat (`interactive`, or from the web) is never moved
+ * without the person; it waits for their choice. A carry-over
+ * (`account-handoff`) is judged by the chat its chain began with
+ * ({@link chainRootOrigin}).
+ */
+const AGENT_WORK_ORIGINS: ReadonlySet<string> = new Set(['agent-launch', 'extension-start']);
+
+/** The launch origin every carry-over chat is born with, whoever moved it. */
+const CARRY_OVER_ORIGIN = 'account-handoff';
+
+/** How many carry-overs {@link chainRootOrigin} walks back before it gives up. */
+const MAX_CHAIN_HOPS = 10;
+
+/**
+ * Whether a limited chat with this launch origin moves to another account by
+ * itself. Pass the chain's root origin ({@link chainRootOrigin}), never a
+ * carry-over's own.
+ *
+ * @param launchOrigin - The first chat's `session_metadata.launch_origin`, or `null` when unknown.
+ */
+export function movesByItself(launchOrigin: string | null): boolean {
+  return launchOrigin !== null && AGENT_WORK_ORIGINS.has(launchOrigin);
+}
+
+/**
+ * The launch origin of the chat a chain of carry-overs began with: a chat's
+ * own origin, or, for a carry-over, the origin of the chat its work moved on
+ * from, walked back. `null` when a link is unknown (history past its
+ * retention, a pointer that never landed), the chain loops, or it runs past
+ * {@link MAX_CHAIN_HOPS}: then nothing moves by itself.
+ *
+ * @param sessionId - The chat.
+ * @param read.launchOrigin - A chat's recorded launch origin, or `null`.
+ * @param read.movedFrom - The chat whose work moved on into this one, or `undefined`.
+ */
+export function chainRootOrigin(
+  sessionId: string,
+  read: {
+    launchOrigin: (sessionId: string) => string | null;
+    movedFrom: (sessionId: string) => string | undefined;
+  }
+): string | null {
+  const seen = new Set<string>();
+  let id = sessionId;
+  for (let hops = 0; hops <= MAX_CHAIN_HOPS; hops++) {
+    const origin = read.launchOrigin(id);
+    if (origin !== CARRY_OVER_ORIGIN) return origin;
+    seen.add(id);
+    const from = read.movedFrom(id);
+    if (from === undefined || seen.has(from)) return null;
+    id = from;
+  }
+  return null;
+}
+
+/**
  * The model the same account can keep going on when only one model's window
  * ran out and no advisor said otherwise: `sonnet` when the stopped window is
  * `seven_day_opus` or a `model:*` bucket that is not Sonnet's, else none.

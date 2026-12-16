@@ -58,6 +58,7 @@ describe('an approval is for one copy of an extension (DOR-2383)', () => {
         grants: expect.any(String),
         digest: D1,
         personApprovedDigest: D1,
+        personApprovedVersion: '1.0.0',
       },
     });
     expect(approved).toMatchObject({ approvedToRun: true, sourcePlugin: 'flow' });
@@ -96,6 +97,7 @@ describe('an approval is for one copy of an extension (DOR-2383)', () => {
         grants: expect.any(String),
         digest: D1,
         personApprovedDigest: D1,
+        personApprovedVersion: '1.0.0',
       },
     });
     expect(manager.getServerHandler('flow')).not.toBeNull();

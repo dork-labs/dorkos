@@ -198,12 +198,12 @@ describe('proxy ctx members', () => {
 
   // Purpose: a tool binding is one expose naming the tool, and the host's
   // rcall reaches the handler with the in-process call shape: the input, an
-  // AbortSignal for this call, and the calling agent's id.
-  it('exposes a tool and runs it with a signal and the agent id', async () => {
+  // AbortSignal for this call, the calling agent's id and the call's id.
+  it('exposes a tool and runs it with a signal, the agent id and the call id', async () => {
     const t = setup();
-    let seen: { input: unknown; agentId: unknown; signal: unknown } | null = null;
+    let seen: { input: unknown; agentId: unknown; callId: unknown; signal: unknown } | null = null;
     t.ctx.tools.handle('echo', (input, call) => {
-      seen = { input, agentId: call.agentId, signal: call.signal };
+      seen = { input, agentId: call.agentId, callId: call.callId, signal: call.signal };
       return { got: input };
     });
     expect(t.sent).toEqual([{ type: 'expose', id: 1, path: 'tools.handle', name: 'echo' }]);
@@ -212,18 +212,21 @@ describe('proxy ctx members', () => {
       id: 7,
       handler: 1,
       method: 'tool',
-      args: [{ message: 'hi' }, { agentId: 'agent-9' }],
+      args: [{ message: 'hi' }, { agentId: 'agent-9', callId: 'call-ulid-9' }],
     });
     await vi.waitFor(() => expect(t.sent).toHaveLength(2));
     expect(t.sent[1]).toEqual({ type: 'rret', id: 7, ok: true, value: { got: { message: 'hi' } } });
     expect(seen!.input).toEqual({ message: 'hi' });
     expect(seen!.agentId).toBe('agent-9');
+    expect(seen!.callId).toBe('call-ulid-9');
     expect(seen!.signal).toBeInstanceOf(AbortSignal);
 
-    // An agent id that is not a string reads as unknown (null), as in-process.
+    // An agent id that is not a string reads as unknown (null), as in-process;
+    // a missing call id reads as '', which names no open call.
     t.receive({ type: 'rcall', id: 8, handler: 1, method: 'tool', args: [{}, { agentId: 5 }] });
     await vi.waitFor(() => expect(t.sent).toHaveLength(3));
     expect(seen!.agentId).toBeNull();
+    expect(seen!.callId).toBe('');
   });
 
   // Purpose: the host's cancel aborts the handler's call.signal (the

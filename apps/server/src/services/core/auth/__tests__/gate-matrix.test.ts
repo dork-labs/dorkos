@@ -115,7 +115,7 @@ const CALLERS: CallerKind[] = [
     expected: ({ ask }) => (ask ? 'credential' : 'open'),
   },
   {
-    name: 'Wi-Fi',
+    name: 'network',
     atThisComputer: false,
     facts: { headers: { host: '192.168.1.20:4243' }, peerAddress: '192.168.1.31', ingress: 'lan' },
     expected: () => 'credential',
@@ -470,7 +470,7 @@ describe('the network level: every refused surface × every caller kind', () => 
   it.each(rows)('%s', (_label, caller, method, path) => {
     posture.insecureBind = caller.insecureBind === true;
     const refusal = networkLevelRefusal({ method, paths: [path], facts: caller.facts });
-    if (caller.name === 'Wi-Fi')
+    if (caller.name === 'network')
       expect(refusal).toMatchObject({ status: 403, code: NOT_FROM_NETWORK });
     else expect(refusal).toBe(undefined);
   });
@@ -482,12 +482,12 @@ describe('the network level: every refused surface × every caller kind', () => 
       const req = upgradeRequest(caller.facts) as IncomingMessage & { url: string };
       req.url = '/api/terminal/t1/socket';
       const refusal = refuseUpgradeFromNetwork(req, '/api/terminal/t1/socket');
-      expect(refusal !== undefined).toBe(caller.name === 'Wi-Fi');
+      expect(refusal !== undefined).toBe(caller.name === 'network');
     }
   );
 
   it('keeps chat and its streams for a network sign-in', () => {
-    const network = CALLERS.find((caller) => caller.name === 'Wi-Fi')!.facts;
+    const network = CALLERS.find((caller) => caller.name === 'network')!.facts;
     for (const [method, path] of [
       ['POST', '/api/sessions/s1/messages'],
       ['GET', '/api/sessions/s1/events'],

@@ -41,7 +41,18 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
  * here, and a PR that raises this number needs the API lead's OK first.
  */
 // +10: existing /api/computers routes the census could not see before (conditional mount); not new routes.
-const PENDING_CEILING = 421;
+// 411 -> 404: the seven /api/debug reads moved to the capability mount (DOR-4978).
+// 404 -> 402: the read cursor and a member's rooms moved onto the capability mount (DOR-4978).
+// 402 -> 397: the load gate and the shell check moved onto the capability mount (DOR-4978).
+// 397 -> 393: four room-caller routes stay hand routes, allowlisted as caller-shape-held (DOR-4978).
+// 393 -> 392: DorkBot's first-run welcome moved onto the capability mount (DOR-4978).
+const PENDING_CEILING = 392;
+
+/** The gate that holds extension requests until the first extension scan is done. */
+const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';
+
+/** The gate that says the marketplace is off once the first extension scan failed. */
+const MARKETPLACE_OFF_LATER = 'middleware: the marketplace is off once the first scan failed';
 
 /**
  * The census's `ALL` entries that are neither allowlisted nor capabilities, each
@@ -66,12 +77,23 @@ const KNOWN_ALL: Readonly<Record<string, string>> = {
   'ALL /api/connectors/connections/:connectionId/events/*':
     'middleware (`use`) in front of the group',
   'ALL /api/connectors/providers/*': 'middleware (`use`) in front of the group',
+  'ALL /api/connectors/mini-app-access': WAITS_FOR_EXTENSIONS,
+  'ALL /api/connectors/mini-app-access/*': WAITS_FOR_EXTENSIONS,
   'ALL /api/devices/*': 'middleware (`use`) in front of the group',
+  'ALL /api/ext/*': WAITS_FOR_EXTENSIONS,
   'ALL /api/ext/:id': "an app's own server routes, which the app declares and serves",
   'ALL /api/ext/:id/*': "an app's own server routes, which the app declares and serves",
+  'ALL /api/extension-decisions': WAITS_FOR_EXTENSIONS,
+  'ALL /api/extension-decisions/*': WAITS_FOR_EXTENSIONS,
+  'ALL /api/extension-frame': WAITS_FOR_EXTENSIONS,
+  'ALL /api/extension-frame/*': WAITS_FOR_EXTENSIONS,
+  'ALL /api/extensions': WAITS_FOR_EXTENSIONS,
+  'ALL /api/extensions/*': WAITS_FOR_EXTENSIONS,
   'ALL /api/feedback/*': "the group's catch-all 404 (`all('*')`), plus its body rule",
   'ALL /api/hub/computers/*': 'middleware (`use`) in front of the group',
   'ALL /api/local-browser/*': 'middleware (`use`) in front of the group',
+  'ALL /api/marketplace': MARKETPLACE_OFF_LATER,
+  'ALL /api/marketplace/*': MARKETPLACE_OFF_LATER,
   'ALL /api/owner-factors/*': 'middleware (`use`) in front of the group',
   'ALL /api/person-session/*': 'middleware (`use`) in front of the group',
   'ALL /api/runtime-control/starts/*': 'middleware: the lease id must come from the path',

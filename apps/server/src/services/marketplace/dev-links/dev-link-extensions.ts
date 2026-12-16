@@ -28,6 +28,12 @@ export interface DevLinkExtensions {
    * @param folder - The linked folder's real path.
    */
   carriedBy(folder: string): Array<{ id: string; dir: string }>;
+  /**
+   * Settles once {@link carriedBy} reads what the extension system's first
+   * scan found (it runs behind the open port), or its bounded wait ended.
+   * Absent means at once.
+   */
+  ready?(): Promise<void>;
   /** Re-scan every extension, and wait for the scan to finish. */
   refresh(): Promise<void>;
   /**
@@ -52,12 +58,22 @@ export type DevLinkExtensionManager = Pick<
  * @param opts.config - Reads `config.extensions` (on/off lists and approvals).
  * @param opts.announce - Tells clients an extension rebuilt
  *   (`broadcastExtensionReloaded`), so they load the new bundle.
+ * @param opts.ready - The bounded wait for the first extension scan, from the
+ *   composition root; the records are read after it.
  */
 export function devLinkExtensionsOf(
   manager: DevLinkExtensionManager,
-  opts: { config: () => ExtensionsConfig; announce: (ids: string[]) => void }
+  opts: {
+    config: () => ExtensionsConfig;
+    announce: (ids: string[]) => void;
+    ready?: () => Promise<unknown>;
+  }
 ): DevLinkExtensions {
+  const ready = async () => {
+    await opts.ready?.();
+  };
   return {
+    ready,
     carriedBy: (folder) =>
       manager
         .listRecords()
@@ -68,6 +84,7 @@ export function devLinkExtensionsOf(
       await manager.whenIdle();
     },
     reload: async (id) => {
+      await ready();
       const record = manager.listRecords().find((candidate) => candidate.id === id);
       const config = opts.config();
       // A dev-linked copy is never a core extension, so no core table is needed

@@ -34,7 +34,11 @@ import {
 import { readMainCheckoutState } from './room-main-checkout.js';
 import { ROOM_MD_FILENAME } from './room-md.js';
 
-/** The subject of the commit that renames the heading. */
+/**
+ * The subject of the commit that renames the heading.
+ *
+ * @internal Exported for testing.
+ */
 export const BRIDGED_HEADING_COMMIT_MESSAGE = 'Take the chat’s own name out of this room’s notes';
 
 /**
@@ -45,6 +49,7 @@ export const BRIDGED_HEADING_COMMIT_MESSAGE = 'Take the chat’s own name out of
  * @param body - The `ROOM.md` contents.
  * @param staleTitle - The far-end chat's title the file was seeded under.
  * @param replacement - The title the heading should carry instead.
+ * @internal Exported for testing.
  */
 export function fencedRoomMdHeading(
   body: string,

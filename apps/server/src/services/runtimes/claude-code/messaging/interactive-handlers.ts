@@ -47,6 +47,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { ReadFolders } from '../tool-gate/held-turn-reads.js';
 import { FAIL_CLOSED_CHECKS, statusReadRunsUnasked } from '../tool-gate/never-ask-status-reads.js';
+import { allowanceSkipsClaudeCard, isAllowanceTool } from '../tool-gate/allowance-skips-card.js';
 import {
   autoAllowedByCall,
   DORKOS_AGENT_TOOLS,
@@ -447,28 +448,23 @@ export interface ToolApprovalContext {
  * safe-listed tool sets ({@link READ_ONLY_TOOLS}, {@link DORKOS_AGENT_TOOLS})
  * that {@link isAutoAllowedCall} also clears — and, for the owner-facing subset,
  * that this session has an agent identity ({@link IDENTITY_SCOPED_TOOLS}) —
- * allows the named status reads where {@link statusReadRunsUnasked} says so
- * (DOR-4601), and hands every remaining call to {@link resolveModeDecision},
- * which either allows it or raises an approval card.
+ * allows the named status reads where {@link statusReadRunsUnasked} says so (DOR-4601), and a
+ * Linear write an agent's allowance covers (DOR-5645), and hands every remaining call to
+ * {@link resolveModeDecision}, which either allows it or raises an approval card.
  *
- * Nothing reaches a person's machine on a fall-through: a tool that matches no
- * safe list and no permissive mode asks. `Bash` under `acceptEdits` asks, and so
- * does a rooms verb, or a proactive note, from a session that names nobody.
+ * Nothing reaches a person's machine on a fall-through: a tool that matches no safe list and no
+ * permissive mode asks, as does a rooms verb or a proactive note from a session that names nobody.
  *
  * @param session - The interactive session state (with its permission mode).
  * @param log - Where the gate reports its verdicts; see {@link ToolGateLogger}.
- * @param onToolPreflight - Optional hook fired for EVERY tool BEFORE it runs and
- *   before any approval wait — the synchronous pre-tool seam DorkOS uses to
- *   snapshot a file's pre-edit bytes for the diff base (DOR-212). Awaited so the
- *   snapshot is guaranteed captured before the SDK applies the edit; a rejection
- *   is swallowed by the caller's wiring so capture never blocks a tool.
- * @param resolveIdentity - Answers "whose identity does this session call as?",
- *   for {@link IDENTITY_SCOPED_TOOLS}. A launch hands in the resolver over the
- *   SAME identity anchor it hands `mcp-tools/index.ts`, so the gate and the
- *   caller the tool runs as cannot disagree; the default anchors the session's
- *   own `cwd`, for a caller with nothing better.
- *   Injectable so a test can state the identity instead of staging an agent on
- *   disk.
+ * @param onToolPreflight - Optional hook fired for EVERY tool BEFORE it runs and before any approval
+ *   wait: the synchronous pre-tool seam DorkOS uses to snapshot a file's pre-edit bytes for the
+ *   diff base (DOR-212). Awaited so the snapshot is captured before the SDK applies the edit; a
+ *   rejection is swallowed by the caller's wiring so capture never blocks a tool.
+ * @param resolveIdentity - Answers "whose identity does this session call as?", for
+ *   {@link IDENTITY_SCOPED_TOOLS}. A launch hands in the resolver over the SAME identity anchor it
+ *   hands `mcp-tools/index.ts`, so the gate and the caller the tool runs as cannot disagree; the
+ *   default anchors the session's own `cwd`. Injectable so a test can state the identity.
  * @param readFolders - The folders a file read skips the card inside (DOR-3300). A launch hands in
  *   the working folder, the agent's home and this turn's grants; the default is the session's own
  *   folder, and a session with none has no read that skips the card.
@@ -526,6 +522,10 @@ export function createCanUseTool(
       log.debug('[canUseTool] auto-allow safe tool', { toolName, toolUseID: context.toolUseID });
       return { behavior: 'allow', updatedInput: input };
     }
+    // A Linear write or archive an agent's yes covers (DOR-5645), asked only where a card shows.
+    const wouldCard = decision === 'ask' && !refusing && isAllowanceTool(toolName);
+    if (wouldCard && (await allowanceSkipsClaudeCard(session, toolName, input, resolveIdentity)))
+      return { behavior: 'allow', updatedInput: input };
 
     // "Never ask" refuses what any other mode would ask about, the question
     // included: in this mode nobody is asked and nothing extra runs. DorkOS's

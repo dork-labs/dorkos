@@ -13,6 +13,8 @@ import { LocalBrowserError } from '../errors.js';
 /**
  * What an agent is told while a person's sign-in window is open. Only the person can end
  * it, with Done signing in, so the agent is told to ask them, never to retry.
+ *
+ * @internal Exported for testing.
  */
 export const SIGNING_IN_REFUSAL = 'A sign-in window is still open. Ask the person to finish it.';
 
@@ -27,7 +29,7 @@ export function signingInRefusal(): LocalBrowserError {
  * @param signIn - The latest sign-in window, if any.
  * @param handoff - The open handoff.
  */
-export function isOwnSignIn(
+function isOwnSignIn(
   signIn: LocalBrowserSignIn | null,
   handoff: LocalBrowserHandoff
 ): signIn is LocalBrowserSignIn {

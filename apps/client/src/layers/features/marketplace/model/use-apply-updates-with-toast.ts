@@ -23,10 +23,11 @@ import {
   installationPlace,
   type StaleInstallation,
 } from '../lib/installed-updates';
+import { warningsToast } from '../lib/audit-findings';
 
 /** The toast a finished apply shows. */
 interface ApplyOutcomeToast {
-  kind: 'success' | 'warning' | 'error';
+  kind: 'success' | 'info' | 'warning' | 'error';
   message: string;
   /** What the update had to say, such as files it kept (DOR-2322), under the message. */
   description?: string;
@@ -49,11 +50,13 @@ function describeOne(label: string, check: InstallationUpdateCheck | undefined):
   if (check?.applied) {
     const settled = settleAppliedCheck(check);
     const version = formatCheckVersion(settled.installedVersion, settled.installedVersionSource);
-    const said = check.applied.warnings ?? [];
+    // Known problems in its libraries are a warning, said in short; an audit
+    // that couldn't check is neutral info (DOR-2395).
+    const { tone, description } = warningsToast(check.applied.warnings);
     return {
-      kind: 'success',
+      kind: tone,
       message: `Updated ${label} to ${version}`,
-      ...(said.length > 0 && { description: said.join(' ') }),
+      ...(description !== undefined && { description }),
     };
   }
   if (check?.applyError) {

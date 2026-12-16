@@ -48,7 +48,7 @@ export interface EntryActionsInput {
    */
   onViewProfile?: (() => void) | undefined;
   /**
-   * Make a to-do from this message, or `undefined` while to-dos are off. Resolved by the row,
+   * Make a to-do from this message, or `undefined` where the row offers none. Resolved by the row,
    * which may reach the to-dos slice; this one may not. Must be referentially stable.
    */
   onMakeTodo?: (() => void) | undefined;

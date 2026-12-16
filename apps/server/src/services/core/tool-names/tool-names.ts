@@ -71,6 +71,8 @@ export const CLAUDE_CODE_DORKOS_TOOL_PREFIX = `mcp__${DORKOS_MCP_SERVER_NAME}__`
  *
  * Prose that teaches a tool must render this in front of it; a bare name in a
  * system-prompt block is a name the model cannot call.
+ *
+ * @alias CLAUDE_CODE_DORKOS_TOOL_PREFIX
  */
 export const IN_SESSION_TOOL_PREFIX = CLAUDE_CODE_DORKOS_TOOL_PREFIX;
 

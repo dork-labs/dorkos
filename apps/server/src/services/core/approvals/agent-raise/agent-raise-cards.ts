@@ -36,11 +36,15 @@ import { marksHold } from '../../turn-power/turn-marks.js';
 import { chatReadOutsideWords } from '../../turn-power/chat-outside-words.js';
 
 /** Every agent-raise card's capability id starts with this. */
-export const AGENT_RAISE_PREFIX = 'agent-raise.';
-/** How long a card stays answerable before the agent has to ask again. */
+const AGENT_RAISE_PREFIX = 'agent-raise.';
+/**
+ * How long a card stays answerable before the agent has to ask again.
+ *
+ * @internal Exported for testing.
+ */
 export const AGENT_RAISE_TTL_MS = 10 * 60_000;
 /** How many cards one agent may have waiting at once. */
-export const MAX_PENDING_PER_AGENT = 3;
+const MAX_PENDING_PER_AGENT = 3;
 
 /** One thing the raise changes, as the server read it. */
 export interface AgentRaiseChange {
@@ -124,7 +128,11 @@ export function initAgentRaiseCards(
   approvalService = approvals;
 }
 
-/** Forget every waiting card and the store (tests only). */
+/**
+ * Forget every waiting card and the store (tests only).
+ *
+ * @internal Exported for testing.
+ */
 export function resetAgentRaiseCardsForTests(): void {
   for (const raise of pending.values()) clearTimeout(raise.timer);
   pending.clear();
@@ -242,7 +250,7 @@ export function raiseAgentCard(caller: AgentRaiseCaller, write: AgentRaiseWrite)
 }
 
 /** Why a card can't be raised or answered yes: a problem document, with its status. */
-export type AgentRaiseRefusal = { status: number; body: Problem; refused: true };
+type AgentRaiseRefusal = { status: number; body: Problem; refused: true };
 
 /** A refusal, as a route hands it back. */
 function raiseRefusal(code: ProblemCode, detail: string): AgentRaiseRefusal {
@@ -261,7 +269,7 @@ function raiseRefusal(code: ProblemCode, detail: string): AgentRaiseRefusal {
  * @param approvalId - The card.
  * @returns The refusal, or `undefined` when the yes may go ahead.
  */
-export function refuseAgentRaiseYes(approvalId: string): AgentRaiseRefusal | undefined {
+function refuseAgentRaiseYes(approvalId: string): AgentRaiseRefusal | undefined {
   const raise = pending.get(approvalId);
   if (!raise) {
     return raiseRefusal(
@@ -290,6 +298,7 @@ export function refuseAgentRaiseYes(approvalId: string): AgentRaiseRefusal | und
  * @param approvalId - The card the person said yes to.
  * @param approvedBy - The person, as the audit trail names them.
  * @returns The write's own answer, or a problem when the card is gone or the write threw.
+ * @internal Exported for testing.
  */
 export async function commitAgentRaise(
   approvalId: string,

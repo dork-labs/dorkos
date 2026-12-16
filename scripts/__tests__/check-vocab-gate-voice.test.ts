@@ -131,6 +131,7 @@ describe("the connection routes' API copy", () => {
       // capability mount (DOR-4978): its own refusals, and each area's owner_only.
       join(repoRoot, 'apps/server/src/lib/http/account-decision-bar.ts'),
       join(repoRoot, 'packages/shared/src/capabilities.ts'),
+      join(repoRoot, 'packages/shared/src/capability-caller-bars.ts'),
     ];
     const apiCopy: string[] = [];
 

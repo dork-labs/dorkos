@@ -42,7 +42,7 @@ import { explorerDirQueryOptions, type FileExplorerSource } from '../model/sourc
 import { baseName, joinPath, parentOf, ROOT_KEY } from '../model/tree';
 
 /** What {@link SaveToRoomFilesButton} needs. */
-export interface SaveToRoomFilesButtonProps {
+interface SaveToRoomFilesButtonProps {
   /** The room the message is in. */
   roomId: string;
   /** The file on the message. */

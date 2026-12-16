@@ -30,7 +30,7 @@ import { creditsPromptModel } from '../credits-mode.js';
 import { parseModelSelection } from './turn-input.js';
 
 /** The `{providerID, modelID}` pair `session.summarize` takes as its body. */
-export interface OpenCodeModelSelection {
+interface OpenCodeModelSelection {
   /** OpenCode provider id, e.g. `anthropic`, `ollama`, `openrouter`. */
   providerID: string;
   /** Model id within that provider, e.g. `claude-sonnet-4-5`. */
@@ -43,7 +43,7 @@ export interface OpenCodeModelSelection {
  * all strings: transposing two of them would type-check silently and compact on
  * the wrong thing.
  */
-export interface CompactionModelInput {
+interface CompactionModelInput {
   /** The OpenCode `ses_*` id being compacted. */
   ocSessionId: string;
   /**
@@ -83,6 +83,7 @@ export interface CompactionModelInput {
  * @returns The `{providerID, modelID}` body for `session.summarize`.
  * @throws When no rung names a model — the honest outcome, since the sidecar
  *   would answer a bare 400 that says nothing about how to fix it.
+ * @internal Exported for testing.
  */
 export async function resolveCompactionModel(
   client: OpencodeClient,

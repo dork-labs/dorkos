@@ -37,6 +37,8 @@ async function main(): Promise<void> {
           DORKOS_TEST_RUNTIME: 'true',
           CI: 'true',
           DORKOS_PUBLIC_CHROME_ARTIFACTS: evidence,
+          // '1' on scheduled and manual runs only: the live-site legs (desktop-smoke.yml).
+          DORKOS_PUBLIC_CHROME_LIVE_SITES: process.env.DORKOS_PUBLIC_CHROME_LIVE_SITES ?? '',
         },
       }
     );

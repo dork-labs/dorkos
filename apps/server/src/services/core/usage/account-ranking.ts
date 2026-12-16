@@ -135,6 +135,8 @@ export const NO_ADVISOR_REASON = 'A message can pick an account only when Flow a
 /**
  * Refusal of the runtime's main sign-in for an agent or a relay message: with no
  * advisor always (DOR-5033), with one unless the person lets agents use it.
+ *
+ * @internal Exported for testing.
  */
 export const MAIN_ACCOUNT_REASON = 'Agents can’t pick the main sign-in. Name another account.';
 
@@ -156,7 +158,11 @@ export const ACCOUNT_HIDDEN_REASON = 'The account policy does not offer this acc
 /** Why a Claude account DorkOS may not pick on its own is not offered first. */
 export const SIGNIN_NEEDS_REVIEW_REASON = 'Sign-in needs review';
 
-/** The hint beside an account a turn or a login last saw signed out (DOR-4439). */
+/**
+ * The hint beside an account a turn or a login last saw signed out (DOR-4439).
+ *
+ * @internal Exported for testing.
+ */
 export const SIGNED_OUT_REASON = 'Signed out';
 
 /** Whether a Claude folder's sign-in is confirmed, or known before the upgrade (DOR-3245). */

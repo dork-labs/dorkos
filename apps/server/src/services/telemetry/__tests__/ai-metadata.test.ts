@@ -6,7 +6,7 @@ import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { traceRuntime } from '../trace-runtime.js';
 import { initObservability, shutdownObservability } from '../otel.js';
-import { SPAN, ATTR, ALLOWED_ATTRIBUTE_KEYS } from '../attributes.js';
+import { SPAN, ATTR, GEN_AI, ALLOWED_ATTRIBUTE_KEYS } from '../attributes.js';
 import {
   observeRuntimeTurn,
   setAiMetadataBridge,
@@ -36,6 +36,20 @@ function tmpHome(): string {
  */
 async function* craftedTurn(): AsyncGenerator<StreamEvent> {
   yield { type: 'text', data: 'leak me: /Users/dorian/.env SECRET' } as unknown as StreamEvent;
+  // A tool call whose input and result are content: only its kind may survive.
+  yield {
+    type: 'tool_call_start',
+    data: {
+      toolCallId: 't1',
+      toolName: 'Read',
+      input: '/Users/dorian/secret.txt',
+      status: 'running',
+    },
+  } as unknown as StreamEvent;
+  yield {
+    type: 'tool_result',
+    data: { toolCallId: 't1', toolName: 'Read', result: 'SECRET', status: 'error' },
+  } as unknown as StreamEvent;
   yield {
     type: 'session_status',
     data: {
@@ -64,20 +78,6 @@ afterEach(async () => {
   await shutdownObservability();
 });
 
-describe('ai-metadata — allowlist discipline', () => {
-  it('every gen_ai attribute key is on the exported allowlist', () => {
-    for (const key of [
-      ATTR.GEN_AI_SYSTEM,
-      ATTR.GEN_AI_RESPONSE_MODEL,
-      ATTR.GEN_AI_USAGE_INPUT_TOKENS,
-      ATTR.GEN_AI_USAGE_OUTPUT_TOKENS,
-      ATTR.GEN_AI_COST_USD,
-    ]) {
-      expect(ALLOWED_ATTRIBUTE_KEYS.has(key)).toBe(true);
-    }
-  });
-});
-
 describe('ai-metadata — span attributes (Plane 2, tracing on)', () => {
   it('sets gen_ai.* from the turn status and never lets content into the file', async () => {
     const home = tmpHome();
@@ -101,12 +101,12 @@ describe('ai-metadata — span attributes (Plane 2, tracing on)', () => {
     expect(attrs).toMatchObject({
       [ATTR.RUNTIME]: 'claude-code',
       [ATTR.SESSION_ID]: 'sess-1',
-      [ATTR.EVENT_COUNT]: 3,
-      [ATTR.GEN_AI_SYSTEM]: 'claude-code',
-      [ATTR.GEN_AI_RESPONSE_MODEL]: 'claude-opus-4-6',
-      [ATTR.GEN_AI_USAGE_INPUT_TOKENS]: 1500,
-      [ATTR.GEN_AI_USAGE_OUTPUT_TOKENS]: 300,
-      [ATTR.GEN_AI_COST_USD]: 0.42,
+      [ATTR.EVENT_COUNT]: 5,
+      [GEN_AI.SYSTEM]: 'claude-code',
+      [GEN_AI.RESPONSE_MODEL]: 'claude-opus-4-6',
+      [GEN_AI.USAGE_INPUT_TOKENS]: 1500,
+      [GEN_AI.USAGE_OUTPUT_TOKENS]: 300,
+      [GEN_AI.COST_USD]: 0.42,
     });
     // Every attribute key that reached the span is allowlisted (no content key).
     for (const key of Object.keys(attrs)) {
@@ -151,8 +151,22 @@ describe('ai-metadata — the opt-in bridge (Plane 1 Tier 2)', () => {
     // The harvested object carries ONLY the known metadata keys — no content
     // field (prompt/path) from the crafted status event can appear.
     expect(Object.keys(meta).sort()).toEqual(
-      ['costUsd', 'inputTokens', 'latencyMs', 'model', 'outputTokens', 'runtime'].sort()
+      [
+        'costUsd',
+        'failed',
+        'inputTokens',
+        'latencyMs',
+        'model',
+        'outputTokens',
+        'runtime',
+        'toolCalls',
+      ].sort()
     );
+    // The tool call is its kind, its time and its error flag; nothing it read or returned.
+    expect(meta.failed).toBe(false);
+    expect(meta.toolCalls).toEqual([
+      { kind: 'read', latencyMs: expect.any(Number), isError: true },
+    ]);
     const serialized = JSON.stringify(meta);
     for (const secret of ['/Users/dorian', 'secret.txt', 'summarize', 'SECRET']) {
       expect(serialized).not.toContain(secret);
@@ -233,7 +247,12 @@ describe('ai-metadata — the opt-in bridge (Plane 1 Tier 2)', () => {
     await drain(observeRuntimeTurn(RUNTIMES.codex, 's', sparseTurn()));
 
     expect(seen).toHaveLength(1);
-    expect(seen[0]).toEqual({ runtime: 'codex', latencyMs: expect.any(Number) });
+    expect(seen[0]).toEqual({
+      runtime: 'codex',
+      latencyMs: expect.any(Number),
+      failed: false,
+      toolCalls: [],
+    });
   });
 
   it('still fires the bridge on a thrown turn (finally path), then re-throws', async () => {

@@ -98,6 +98,6 @@ Run these in order. Any miss means rewrite.
 
 ## Where the replies go
 
-Reply in the channel the person used. A GitHub issue gets a GitHub comment. A "Send feedback" report gets the receipt and shipped emails from the pipeline, and a decline email when needed (`/feedback:triage`). Never ask a person to move channels.
+Reply in the channel the person used. A GitHub issue gets a GitHub comment. A "Send feedback" report gets the receipt and shipped emails from the pipeline, and a decline email when needed (`/feedback-triage`). Never ask a person to move channels.
 
-Related: `meta/user-care.md` (the standard), `writing-for-humans` (the base rules), `/feedback:triage` (the queue and its checks), `meta/agent-etiquette.md` (how agents behave in shared rooms; the same restraint applies here).
+Related: `meta/user-care.md` (the standard), `writing-for-humans` (the base rules), `/feedback-triage` (the queue and its checks), `meta/agent-etiquette.md` (how agents behave in shared rooms; the same restraint applies here).

@@ -617,13 +617,21 @@ export class MarketplaceCache {
    * after the rename sees a miss and fetches. In-progress fetches
    * (`.tmp-fetch-*`) are never entries, so never candidates.
    *
+   * Once `signal` aborts, no further entry is renamed aside, and an entry
+   * renamed aside but not yet deleted is left as a `.tmp-prune-*` folder for
+   * {@link removeLeftovers} at the next start. So after an abort the call
+   * settles once the one removal already under way does (its rename, and its
+   * delete if that had begun), however many entries were left to go.
+   *
    * @param keep - Given every entry, returns the paths to keep. Called once,
    *   with the listing this call works from.
+   * @param signal - Stops the removals early (DOR-2484).
    * @returns What was removed, the bytes freed, and any entry that could not be
    *   removed (the others still are).
    */
   async removeUnused(
-    keep: (entries: readonly CachedPackage[]) => ReadonlySet<string>
+    keep: (entries: readonly CachedPackage[]) => ReadonlySet<string>,
+    signal?: AbortSignal
   ): Promise<RemovedEntries> {
     const treesRoot = join(this.cacheRoot, TREES_DIRNAME);
     const entries = await this.listPackages();
@@ -631,9 +639,12 @@ export class MarketplaceCache {
     const result: RemovedEntries = { removed: [], freedBytes: 0, failed: [] };
 
     for (const entry of entries) {
+      if (signal?.aborted) break;
       if (kept.has(entry.path)) continue;
       try {
         const aside = await this.exclusive(async () => {
+          // Checked again under the lock: an abort while waiting for it stops this entry.
+          if (signal?.aborted) return null;
           let lastUsedMs: number;
           try {
             lastUsedMs = (await stat(entry.path)).mtimeMs;
@@ -646,7 +657,16 @@ export class MarketplaceCache {
           return target;
         });
         if (aside === null) continue;
+        if (signal?.aborted) {
+          // Out of the cache already; the next start deletes what is left.
+          result.removed.push(entry);
+          continue;
+        }
         const bytes = await directorySize(aside);
+        if (signal?.aborted) {
+          result.removed.push(entry);
+          continue;
+        }
         await rm(aside, { recursive: true, force: true });
         result.removed.push(entry);
         result.freedBytes += bytes;

@@ -9,7 +9,11 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { createSessionRoomTurnRunner } from '../room-turn-runner.js';
 import type { RoomTurnDoor } from '../turn-door/door.js';
 import type { ChainOrigin } from '@dorkos/shared/turn-start-carries';
-import { chainOriginOf, resetChainOrigins } from '../../core/turn-power/turn-start-marks.js';
+import {
+  chainOriginOf,
+  noteSeatBornHere,
+  resetChainOrigins,
+} from '../../core/turn-power/turn-start-marks.js';
 import { recordTurnLevels } from '../../core/turn-power/turn-levels.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 import { agentLookupFor, createRoomHarness } from './room-test-harness.js';
@@ -94,6 +98,8 @@ describe('the room runner and who started the chain', () => {
     ['nothing', undefined],
   ] as const)('a turn whose room worked out %s starts with it', async (_label, origin) => {
     const port = door();
+    // The launch notes a new seat as born here (`room-launch.ts`); the door here is a stand-in.
+    noteSeatBornHere('seat-chat');
     await createSessionRoomTurnRunner({}, () => port)
       .run(request('seat-chat', origin))
       .catch(refused);

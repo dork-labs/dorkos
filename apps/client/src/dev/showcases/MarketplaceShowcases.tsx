@@ -17,10 +17,15 @@ import { ShowcaseLabel } from '../ShowcaseLabel';
 import { ShowcaseDemo } from '../ShowcaseDemo';
 import { IsolatedQueryProvider } from './marketplace-query-provider';
 import {
+  InstalledSecurityFixesShowcase,
+  SecurityUpdateListShowcase,
+} from './MarketplaceSecurityShowcases';
+import {
   InstalledPackagesViewShowcase,
   ConfirmUpdatesDialogShowcase,
   KeepFilesDialogShowcase,
 } from './MarketplaceUpdateShowcases';
+import { MarketplaceAuditShowcase } from './MarketplaceAuditShowcases';
 import { DevLinkShowcase } from './MarketplaceDevLinkShowcases';
 
 // The barrel first, then the leaves it does not carry — see the import rule in
@@ -41,6 +46,7 @@ import { FeaturedRail } from '@/layers/features/marketplace/ui/FeaturedRail';
 import { PackageDetailSheet } from '@/layers/features/marketplace/ui/PackageDetailSheet';
 import { InstallConfirmationDialog } from '@/layers/features/marketplace/ui/InstallConfirmationDialog';
 import { PermissionPreviewSection } from '@/layers/features/marketplace/ui/PermissionPreviewSection';
+import { SkillShellAllowsShowcase } from './SkillShellAllowsShowcase';
 import { MarketplaceToolbar } from '@/layers/features/marketplace/ui/MarketplaceToolbar';
 
 import { marketplaceKeys, PreviewRefusedNotice } from '@/layers/entities/marketplace';
@@ -567,7 +573,11 @@ export function MarketplaceShowcases() {
       <PackageDetailSheetShowcase />
       <InstallConfirmationDialogShowcase />
       <PermissionPreviewSectionShowcase />
+      <SkillShellAllowsShowcase />
       <InstalledPackagesViewShowcase />
+      <MarketplaceAuditShowcase />
+      <InstalledSecurityFixesShowcase />
+      <SecurityUpdateListShowcase />
       <ConfirmUpdatesDialogShowcase />
       <KeepFilesDialogShowcase />
       <DevLinkShowcase />

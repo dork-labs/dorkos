@@ -230,12 +230,29 @@ describe('the record of an approved change (M5)', () => {
     ]);
     expect(row.links?.approvalId).toEqual(expect.any(String));
     expect(row.summary).toBe('Deputy now runs on CLIENT. Approved by Local operator, login off.');
-    // Its own field, not only words in the summary (DOR-5626).
+    // Its own field, not only words in the summary (DOR-5626). With login off
+    // it names no person, so it carries the unidentified id, not the install's.
     expect(row.approver).toEqual({
-      accountId: 'install:inst-1',
+      accountId: 'unidentified',
       name: 'Local operator',
       signedIn: false,
     });
+  });
+
+  it('shows the agent’s own name in the record with hidden characters marked, capped', async () => {
+    const name = `Dep\u202Euty ${'x'.repeat(80)}`;
+    await writeManifest(world.agentPath, { ...SEED, displayName: name } as AgentManifest);
+
+    await createUpdateAgentExecutionHandler(DEPS)(
+      { cwd: world.agentPath, account: 'client' },
+      { approval: { via: 'approval', approvalId: 'a-1' } }
+    );
+
+    const row = world.recorded.find((event) => event.action === 'agent.account_changed')!;
+    // Fifteen characters of name and mark, then x's up to the 60-character cap.
+    const shown = `Dep<U+202E>uty ${'x'.repeat(44)}…`;
+    expect(row.summary).toBe(`${shown} now runs on CLIENT. Approved by Local operator, login off.`);
+    expect(row.target?.name).toBe(shown);
   });
 
   it('names a signed-in approver by account in the approver field (DOR-5626)', async () => {

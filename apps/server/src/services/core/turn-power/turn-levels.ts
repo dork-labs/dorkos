@@ -77,7 +77,11 @@ import {
   type DeclaredModes,
 } from '@dorkos/shared/permission-semantics';
 
-/** How many conversations and posts each map remembers. */
+/**
+ * How many conversations and posts each map remembers.
+ *
+ * @internal Exported for testing.
+ */
 export const TURN_LEVEL_MEMORY = 10_000;
 
 /** Claude Code's Auto id, read as Default unless a launch confirmed it. */
@@ -121,6 +125,23 @@ function remember<T>(map: Map<string, T>, key: string, level: T) {
  */
 export function lastTurnLevelOf(sessionId: string): TurnPermissionLevel | undefined {
   return turnLevels.get(sessionId)?.level;
+}
+
+/**
+ * The level of the latest turn among the ids one chat answers to, by the order turns were sent:
+ * a record a rename left under an older id never outranks a newer turn under another.
+ *
+ * @param ids - The chat's ids; on a tie the first wins.
+ */
+export function latestTurnLevelAmong(ids: readonly string[]): TurnPermissionLevel | undefined {
+  let latest: RecordedTurn | undefined;
+  for (const record of ids.map((id) => turnLevels.get(id))) {
+    if (record === undefined) continue;
+    if (latest === undefined || (record.capture.serial ?? -1) > (latest.capture.serial ?? -1)) {
+      latest = record;
+    }
+  }
+  return latest?.level;
 }
 
 /**
@@ -566,6 +587,7 @@ function noteCarriedOutsider(from: string, to: string, level: TurnPermissionLeve
  * The level a room post was written at, or `undefined` when nothing was kept.
  *
  * @param entryId - The post's id.
+ * @internal Exported for testing.
  */
 export function entryLevelOf(entryId: string): TurnPermissionLevel | undefined {
   return entryLevels.get(entryId);

@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useExtensionNames } from '@/layers/shared/lib/extension-names';
 
 /** The app a canvas document says opened it, in DorkOS's own words. */
-export interface AppOpener {
+interface AppOpener {
   /** The app's name from DorkOS's records, never from the app or the page. */
   name: string;
   /**

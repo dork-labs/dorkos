@@ -48,4 +48,6 @@ export interface ExtensionToolCall {
   readonly signal: AbortSignal;
   /** The Mesh id of the calling agent, when DorkOS knows which agent called; otherwise null. */
   readonly agentId: string | null;
+  /** This call's id, valid while the call runs. Names no chat. */
+  readonly callId: string;
 }

@@ -95,7 +95,7 @@ import { eventFanOut } from '../event-fan-out.js';
 import { peekProjector } from '../../session/index.js';
 import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
 import type { ApprovalService } from './approval-service.js';
-import { ceilingForContinuation } from '../turn-power/continuation-hold.js';
+import { ceilingForCarryOn } from '../turn-power/carry-on-ceiling.js';
 
 /** The approval primitive this module needs — no more of it than that. */
 type VerdictSource = Pick<ApprovalService, 'verdictDelivery' | 'claimVerdictDelivery'>;
@@ -210,8 +210,9 @@ export function deliverApprovalVerdict(
           tier: 'owner',
           // The structured verdict, rendered per adapter through the shared writer.
           approvalVerdict: verdict,
-          // Held when the chat's latest turn was, as every turn nobody asked for is (DOR-3037).
-          ...ceilingForContinuation(sessionId),
+          // No stronger than the chat's latest turn, as every turn nobody asked for is: its hold
+          // (DOR-3037) and the limit of a teammate whose room turn started its chain.
+          ...ceilingForCarryOn(sessionId),
           // No deadline: a busy chat waits rather than refusing. An answer that
           // arrives after the current turn is still the answer; one that is
           // dropped is the bug this module exists to fix.

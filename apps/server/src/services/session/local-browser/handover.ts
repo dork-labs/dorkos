@@ -27,16 +27,11 @@ import {
   reopenAgentWindow,
   type AgentWindowRestore,
 } from './handoff-guards/agent-window-restore.js';
-import {
-  outsideTurnRefusal,
-  type OutsideTurnCheck,
-  type OutsideTurnReason,
-} from './handoff-guards/outside-turn-reason.js';
+import { outsideTurnRefusal, type OutsideTurnCheck } from './handoff-guards/outside-turn-reason.js';
 import {
   doneStep,
   logHandBackFailure,
   PendingHandBack,
-  SIGNING_IN_REFUSAL,
   signingInRefusal,
 } from './handoff-guards/done-signing-in.js';
 import {
@@ -50,7 +45,7 @@ import {
   refuseDuringHandoff,
   refuseTaken,
 } from './handoff-guards/agent-custody.js';
-import { assertSignInUrl, siteOnly, trimPage } from './handoff-guards/page-address.js';
+import { assertSignInUrl, trimPage } from './handoff-guards/page-address.js';
 import { prepareProfileFolder } from './profile-folders.js';
 import type { SignInWindow } from './sign-in-window.js';
 import { handoffLaunchAdmission, launchHandoffSignIn } from './handoff-guards/launch-admission.js';
@@ -61,9 +56,9 @@ import {
   requireHandoffPage,
   requireRefusalIdentity,
 } from './handoff-guards/prepare-handoff.js';
-export type { OutsideTurnCheck, OutsideTurnReason, HandoverBrowser };
+export type { OutsideTurnCheck, HandoverBrowser };
 
-export { assertSignInUrl, siteOnly, SIGNING_IN_REFUSAL };
+export { assertSignInUrl };
 
 /** What the agent is told after it hands the browser over. */
 export const HANDED_OVER_NEXT =

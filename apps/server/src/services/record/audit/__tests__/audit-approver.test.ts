@@ -8,16 +8,18 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { auditEvents, eq, type Db } from '@dorkos/db';
-import { AuditLog, computeAuditHash, hashInput, type AuditInput } from '../audit-log.js';
+import { hashInput } from '../audit-append.js';
+import { AuditLog, computeAuditHash, type AuditInput } from '../audit-log.js';
 
-const OWNER = { accountId: 'install:example', kind: 'person', name: 'Owner' } as const;
+/** A signed-in person: only a signed-in approver names an account of their own. */
+const PERSON = { accountId: 'user-7', name: 'Person' } as const;
 const line = (over: Partial<AuditInput> = {}): AuditInput => ({
   actor: { accountId: '01AGENT', kind: 'agent', name: 'Atlas' },
   source: { surface: 'mcp' },
   action: 'agent.account_changed',
   operation: 'modify',
   outcome: 'ok',
-  summary: 'Scribe now runs on Spare. Approved by Owner, signed in.',
+  summary: 'Scribe now runs on Spare. Approved by Person, signed in.',
   ...over,
 });
 
@@ -31,7 +33,7 @@ describe('the approver in the chain', () => {
 
   it('1: is carried to readers and is inside the hashed bytes', () => {
     // Purpose: fails if the approver is dropped on read, or an edit to it could go unseen.
-    const approver = { accountId: OWNER.accountId, name: OWNER.name, signedIn: true };
+    const approver = { ...PERSON, signedIn: true };
     const written = log.record(line({ approver }))!;
     expect(written.approver).toEqual(approver);
     expect(log.query({ limit: 1 }, { kind: 'owner' }).events[0]!.approver).toEqual(approver);

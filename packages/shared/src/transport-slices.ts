@@ -6,7 +6,7 @@
  * devices, an account's automatic moves, the agents waiting on an account, a framed page's script decision, an
  * agent's level, undoing an agent's task mode, global MCP servers, the shell
  * check, sending another chat's queued message now, the load gate's waiting line, the database
- * backups, what a `dork:` link opens, the work graph's reads, a chat continued on another runtime), joined here so `transport.ts` extends one name. Nothing consuming
+ * backups, what a `dork:` link opens, the work graph's reads, a chat continued on another runtime, an agent's memory tidy), joined here so `transport.ts` extends one name. Nothing consuming
  * the port sees a difference.
  *
  * @module shared/transport-slices
@@ -23,6 +23,7 @@ import type { ActivityTransport } from './transport-activity.js';
 import type { AgentPauseTransport } from './transport-agent-pause.js';
 import type { HeartbeatTransport } from './transport-heartbeats.js';
 import type { FeedbackTransport } from './transport-feedback.js';
+import type { UpdateNoticesTransport } from './transport-update-notices.js';
 import type { RemoteAccessTransport } from './transport-remote-access.js';
 import type { ComputerTransport } from './transport-computers.js';
 import type { LocalBrowserTransport } from './transport-local-browser.js';
@@ -45,6 +46,7 @@ import type { AgentInstructionsTransport } from './transport-agent-instructions.
 import type { ApprovalTransport } from './transport-approvals.js';
 import type { TaskModeUndoTransport, TaskRunPageTransport } from './transport-task-mode.js';
 import type { GlobalMcpTransport } from './transport-global-mcp.js';
+import type { PagesTransport } from './transport-pages.js';
 import type { ProgramsTransport } from './transport-programs.js';
 import type { ShellCheckTransport } from './transport-shell-check.js';
 import type { TelemetryCardTransport } from './transport-telemetry-card.js';
@@ -53,12 +55,14 @@ import type { LoadGateTransport } from './transport-load-gate.js';
 import type { QueuedChatTransport } from './transport-queued-chat.js';
 import type { ConnectorSpendingTransport } from './transport-connector-spending.js';
 import type { ConnectorWritesBackTransport } from './transport-connector-writes-back.js';
+import type { ConnectorAgentAllowanceTransport } from './transport-connector-agent-allowances.js';
 import type { BackupsTransport } from './transport-backups.js';
 import type { SessionLocationTransport } from './transport-session-locations.js';
 import type { DorkLinkTransport } from './transport-dork-links.js';
 import type { WorkGraphTransport } from './transport-work-graph.js';
 import type { BackgroundTaskTransport } from './transport-background-tasks.js';
 import type { ChatLinkTransport } from './transport-chat-links.js';
+import type { MemoryTidyTransport } from './transport-memory-tidy.js';
 
 /** Every Transport slice declared outside `transport.ts`. */
 export interface TransportSlices
@@ -77,6 +81,7 @@ export interface TransportSlices
     AgentPauseTransport,
     HeartbeatTransport,
     FeedbackTransport,
+    UpdateNoticesTransport,
     RemoteAccessTransport,
     OnboardingTransport,
     ComputerTransport,
@@ -101,6 +106,7 @@ export interface TransportSlices
     TaskRunPageTransport,
     GlobalMcpTransport,
     ProgramsTransport,
+    PagesTransport,
     ShellCheckTransport,
     TelemetryCardTransport,
     TelemetryDestinationsTransport,
@@ -108,8 +114,10 @@ export interface TransportSlices
     QueuedChatTransport,
     ConnectorSpendingTransport,
     ConnectorWritesBackTransport,
+    ConnectorAgentAllowanceTransport,
     BackupsTransport,
     SessionLocationTransport,
     DorkLinkTransport,
     WorkGraphTransport,
-    ChatLinkTransport {}
+    ChatLinkTransport,
+    MemoryTidyTransport {}

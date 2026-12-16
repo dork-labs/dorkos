@@ -123,14 +123,22 @@ export type ReadMarkSource =
   | { readonly kind: 'connector'; readonly connectionId: string }
   | { readonly kind: 'room' | 'chat' | 'tool' | 'dorkos-tool' | 'memory' | 'unknown' };
 
-/** The source of a read that names none: never one connected account's, so it always asks. */
+/**
+ * The source of a read that names none: never one connected account's, so it always asks.
+ *
+ * @internal Exported for testing.
+ */
 export const UNKNOWN_READ_SOURCE: ReadMarkSource = Object.freeze({ kind: 'unknown' });
 
 /** Session (by its first id) → every distinct source its read record holds, oldest first. */
 const readSources = new Map<string, ReadMarkSource[]>();
 
-/** One key per distinct source, so a source read twice is kept once. */
-function sourceKey(source: ReadMarkSource): string {
+/**
+ * One key per distinct source, so a source read twice is kept once: `connector:<id>`, or the kind.
+ *
+ * @param source - The source.
+ */
+export function sourceKey(source: ReadMarkSource): string {
   return source.kind === 'connector' ? `connector:${source.connectionId}` : source.kind;
 }
 

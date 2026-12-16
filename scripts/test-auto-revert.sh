@@ -11,6 +11,15 @@ repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 SCRIPT=$repo_root/scripts/auto-revert.sh
 tmp=$(mktemp -d -t auto-revert-test.XXXXXX)
 trap 'rm -rf "$tmp"' EXIT
+
+# Run as an agent shell does (DOR-3456): DorkOS sets safe.bareRepository=explicit
+# for agent turns, which refuses `git -C <bare repo>`. Reading the bare origin
+# goes through `--git-dir` instead, and this setting is added here (appended, so
+# whatever the shell already sets stays) so CI fails the same way a local verify
+# did if a `git -C` on the bare origin comes back.
+n=${GIT_CONFIG_COUNT:-0}
+export "GIT_CONFIG_KEY_$n=safe.bareRepository" "GIT_CONFIG_VALUE_$n=explicit"
+export GIT_CONFIG_COUNT=$((n + 1))
 pass=0
 fail=0
 S=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

@@ -33,6 +33,8 @@ export interface ComputerReportFacts {
   refusals?: ComputerReportSource['refusals'];
   /** The version of each agent's facts this computer holds (W11); none, an empty list. */
   facts?: () => Pick<ComputerStatusRuns, 'facts' | 'factsMore'>;
+  /** The runs its outbox still owes facts for, and whether it is full (W14); none, empty. */
+  outbox?: () => Pick<ComputerStatusRuns, 'owed' | 'owedMore' | 'outboxFull'>;
 }
 
 /**
@@ -53,6 +55,7 @@ export function computerReport(facts: ComputerReportFacts): ComputerReportSource
     runs: () => ({
       ...EMPTY_REPORT,
       ...facts.facts?.(),
+      ...facts.outbox?.(),
       runtimes: facts
         .runtimeTypes()
         .filter((type) => RUNTIME_TYPE.test(type))

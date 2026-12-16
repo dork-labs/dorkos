@@ -4,6 +4,9 @@ import { CapabilityApprovalRequiredEventSchema } from '@dorkos/shared/schemas';
 import { expect, it, vi } from 'vitest';
 import { nativeToolsWitness, WITNESS_AGENT_ID } from './native-tools-witness.fixture.js';
 import { toolAnswer } from './relay-tool-answers.fixture.js';
+import { useRealComputerReads } from '../../../runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 it('manages one local schedule through the live chat and holds deletion for the person', async () => {
   const fixture = await nativeToolsWitness('opencode');

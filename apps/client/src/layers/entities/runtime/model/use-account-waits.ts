@@ -3,7 +3,7 @@ import type { AccountWaits } from '@dorkos/shared/run-schemas';
 import { useTransport } from '@/layers/shared/model';
 
 /** The query key of the agents waiting on each account. */
-export const ACCOUNT_WAITS_KEY = ['account-waits'] as const;
+const ACCOUNT_WAITS_KEY = ['account-waits'] as const;
 
 /** How often a mounted reader asks again: runs start waiting and stop on their own. */
 const ACCOUNT_WAITS_REFRESH_MS = 30_000;

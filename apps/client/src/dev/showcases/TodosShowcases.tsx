@@ -1,3 +1,4 @@
+import { GripVertical } from 'lucide-react';
 import type { Todo } from '@dorkos/shared/todo-schemas';
 import type { TodoPromise } from '@dorkos/shared/todo-promise-schemas';
 import type { AgentPathEntry } from '@dorkos/shared/mesh-schemas';
@@ -26,6 +27,7 @@ const BASE: Todo = {
   sourceAuthor: null,
   titleFromSource: false,
   notes: null,
+  folder: null,
   note: null,
   rank: null,
   chainDepth: 0,
@@ -67,6 +69,7 @@ const KEPT_PROMISE: TodoPromise = {
   note: null,
   confirmState: null,
   delivered: null,
+  rank: null,
 };
 
 const ROWS: { label: string; todo: Todo; agent?: AgentPathEntry; from: string; room?: string }[] = [
@@ -172,6 +175,9 @@ export function TodosShowcases() {
                 {...(row.agent ? { agent: row.agent } : {})}
                 {...(row.room ? { roomTitle: row.room } : {})}
                 {...(row.todo.state === 'open' ? { onComplete: () => {} } : {})}
+                {...(row.todo.state === 'open' && row.todo.assignee.kind === 'agent'
+                  ? { onRunAgain: () => {} }
+                  : {})}
               />
             </ul>
           </ShowcaseDemo>
@@ -192,6 +198,26 @@ export function TodosShowcases() {
         <ShowcaseDemo responsive>
           <ul>
             <TodoPromiseRow todoPromise={KEPT_PROMISE} agentName={SCOUT.displayName} />
+          </ul>
+        </ShowcaseDemo>
+      </div>
+      <div>
+        {/* On a phone the buttons wrap under the title, in line with it, not under the grip. */}
+        <ShowcaseLabel>An agent’s open to-do in a ranked list, with its grip</ShowcaseLabel>
+        <ShowcaseDemo responsive>
+          <ul>
+            <TodoPromiseRow
+              todoPromise={{ ...KEPT_PROMISE, id: 'todo-promise-open', state: 'open' }}
+              onClose={() => {}}
+              handle={
+                <span
+                  aria-hidden
+                  className="text-muted-foreground -my-2 flex size-11 shrink-0 items-center justify-center"
+                >
+                  <GripVertical className="size-(--size-icon-sm)" />
+                </span>
+              }
+            />
           </ul>
         </ShowcaseDemo>
       </div>

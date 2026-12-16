@@ -73,6 +73,14 @@
  *    (`lib/__tests__/npm-dependencies.test.ts`). A changed dependency is a changed
  *    library the package may later import — which is real, and is the residual
  *    this binding does not cover — but it is not code the install itself runs.
+ *    The binding still holds it another way: the approval's content hash
+ *    covers the package's `package.json`, so a library added after the yes is
+ *    refused. And every card SHOWS it (DOR-2393): the install card names each
+ *    library, and the update card, the summary card and the app's update
+ *    confirm name the new version's libraries marked New or Changed against
+ *    the installed copy (`marketplace-mcp/npm-library-lines.ts`), as does
+ *    `dorkos update --apply`; a library the installed copy does not have
+ *    also stops a row's Update from skipping the confirm.
  *
  * `unreadableHooks` is out for a fourth, narrower reason: a declaration that
  * became readable, or stopped being readable, changes the hook list itself, so the
@@ -97,6 +105,7 @@
  */
 import { z } from 'zod';
 import { stableStringify } from '@dorkos/shared/capabilities';
+import { broadCommandAllows } from '@dorkos/marketplace';
 import {
   describeHookEvent,
   describeProgramLine,
@@ -171,7 +180,14 @@ export const DisclosedEffectsSchema = z.object({
   monitors: z.array(DisclosedProgramSchema),
   executables: z.array(z.string()),
   skillTools: z.array(
-    z.object({ source: z.string(), skill: z.string(), tools: z.array(z.string()) })
+    z.object({
+      source: z.string(),
+      skill: z.string(),
+      tools: z.array(z.string()),
+      // Optional and only present when set: a package with no reason binds
+      // exactly what it bound before DOR-3059.
+      reason: z.string().optional(),
+    })
   ),
   // Defaulted, not required: a client older than DOR-2327 sends back what it
   // was shown without this field. Read as "none", it is compared like any
@@ -287,7 +303,12 @@ export function disclosedEffectsOf(preview: DisclosureSource | undefined): Discl
       .sort(comparePrograms),
     executables: [...preview.executables].sort(),
     skillTools: preview.skillTools
-      .map((entry) => ({ source: entry.source, skill: entry.skill, tools: entry.tools }))
+      .map((entry) => ({
+        source: entry.source,
+        skill: entry.skill,
+        tools: entry.tools,
+        ...(entry.reason !== undefined ? { reason: entry.reason } : {}),
+      }))
       .sort((a, b) => a.source.localeCompare(b.source)),
     // By file, and within one file in document order (a stable sort keeps
     // it): they run in that order when the skill loads.
@@ -397,10 +418,13 @@ export function describeDisclosedEffects(effects: DisclosedEffects | null): stri
     others === 0
       ? ''
       : `, and ${others} other ${others === 1 ? 'program' : 'programs'} (language servers, monitors, commands)`;
+  // An unscoped `Bash` runs anything, so it is named on its own (DOR-3059).
+  const anyCommand = effects.skillTools.filter((e) => broadCommandAllows(e.tools).length > 0);
+  const broad = anyCommand.length === 0 ? '' : ` (${anyCommand.length} may run any command)`;
   const tools =
     effects.skillTools.length === 0
       ? ''
-      : `, and ${effects.skillTools.length} ${effects.skillTools.length === 1 ? 'skill that uses' : 'skills that use'} tools without asking`;
+      : `, and ${effects.skillTools.length} ${effects.skillTools.length === 1 ? 'skill that uses' : 'skills that use'} tools without asking${broad}`;
   return `${describeHooks(effects.hooks)}, ${describeSchedules(effects.schedules)} and ${describeMcpServers(effects.mcpServers)}${rest}${tools}${describeSkillCommands(effects.skillCommands)}`;
 }
 

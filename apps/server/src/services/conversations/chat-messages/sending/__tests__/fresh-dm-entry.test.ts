@@ -60,6 +60,9 @@ import {
   steerChatTurn,
 } from '../../chat-message-wiring.js';
 import { installChatTurns } from '../../__tests__/chat-turns.fixture.js';
+import { useRealComputerReads } from '../../../../runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 const operator = { kind: 'person', accountId: 'fixture-owner', name: 'Fixture owner' } as const;
 let root: string;

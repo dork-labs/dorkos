@@ -32,9 +32,10 @@
  * `X-Client-Id`, a browser session) plus three more: the gate must have
  * verified a signed-in browser session (login on, and asking on this computer
  * too when the request is from it), the caller must be the install's owner,
- * and the body must be JSON. A request the gate left open proves only "this
- * computer", not "this person", and these words are trusted as the person's,
- * so it refuses.
+ * and the body must be JSON. Once an owner exists, a request the gate left open
+ * proves only "this computer", not "this person", and these words are trusted
+ * as the person's, so it refuses. With no owner account nobody can sign in, so
+ * the person at this computer passes (`ownerlessPersonHere`, ADR 261215-195850).
  *
  * Every forward, and every refused one, writes one audit row with the mini
  * app named.
@@ -58,6 +59,7 @@ import { getRoomService, type AuthorRecord } from '../services/rooms/index.js';
 import { getDirectChats } from '../services/rooms/direct-chat/index.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { APPROVAL_TOKEN_HEADER } from '../services/core/capabilities/index.js';
+import { ownerlessPersonHere } from '../services/todos/caller.js';
 import { recordAudit } from '../services/record/audit/audit-trail.js';
 import type { ExtensionManager } from '../services/extensions/extension-manager.js';
 import {
@@ -146,7 +148,8 @@ function asksToForward(record: { manifest: { capabilities?: { forward?: boolean 
  *
  * @param facts - The request's facts.
  * @param contentType - The request's `Content-Type`.
- * @returns `undefined` when the signed-in owner is asking from their own window.
+ * @returns `undefined` when the signed-in owner, or with no owner account the person at this
+ *   computer, is asking from their own window.
  */
 export function refuseForward(
   facts: RequestFacts,
@@ -156,9 +159,11 @@ export function refuseForward(
   if (roomWrite) return roomWrite;
   // The room-write bar passes a request the gate left open (login off, or a
   // computer that does not ask for a password) with no credential at all.
-  // Here that is not enough: the gate only verifies a session it asked for, so
-  // an open request proves "this computer", never "this person".
-  if (facts.user?.credential !== 'cookie') return 'login-off';
+  // Here that is not enough once an owner exists: the gate only verifies a
+  // session it asked for, so an open request proves "this computer", never
+  // "this person". With no owner account nobody can sign in, so the person at
+  // this computer is the person (`ownerlessPersonHere`).
+  if (facts.user?.credential !== 'cookie' && !ownerlessPersonHere(facts)) return 'login-off';
   if (!/^application\/json\s*(?:;|$)/iu.test(contentType ?? '')) return 'not-json';
   return undefined;
 }
@@ -170,7 +175,8 @@ export function refuseForward(
  * `Origin` on a same-origin GET, so `Sec-Fetch-Site` stands in for it.
  *
  * @param facts - The request's facts.
- * @returns `undefined` when the signed-in owner is reading from their own window.
+ * @returns `undefined` when the signed-in owner, or with no owner account the person at this
+ *   computer, is reading from their own window.
  */
 export function refuseForwardRead(facts: RequestFacts): ForwardRefusal | undefined {
   if (facts.ingress === 'relay') return 'relayed';
@@ -180,7 +186,7 @@ export function refuseForwardRead(facts: RequestFacts): ForwardRefusal | undefin
   if (site !== undefined && site !== 'same-origin') return 'other-site';
   const clientId = facts.headers['x-client-id'];
   if (typeof clientId !== 'string' || clientId.length === 0) return 'no-app-window';
-  if (facts.user?.credential !== 'cookie') return 'login-off';
+  if (facts.user?.credential !== 'cookie' && !ownerlessPersonHere(facts)) return 'login-off';
   return undefined;
 }
 

@@ -30,6 +30,8 @@ const GUARD_OUTFILE = 'server/shell-guard-child.cjs';
 const OPENCODE_OWNER_ENTRY =
   'apps/server/src/services/runtimes/opencode/sidecar-owner/anchor-entry.ts';
 const OPENCODE_OWNER_FILE = 'server/opencode-sidecar-owner.cjs';
+const DOC_RENDER_ENTRY = 'apps/server/src/services/publishing/doc-render-worker.ts';
+const DOC_RENDER_FILE = 'server/doc-render-worker.cjs';
 
 /** Read a repo file. */
 function read(relative: string): string {
@@ -90,6 +92,7 @@ describe('extension child build entry', () => {
   const runtimeChildren = [
     [GUARD_ENTRY, GUARD_OUTFILE],
     [OPENCODE_OWNER_ENTRY, OPENCODE_OWNER_FILE],
+    [DOC_RENDER_ENTRY, DOC_RENDER_FILE],
   ] as const;
 
   it.each(
@@ -120,6 +123,18 @@ describe('extension child build entry', () => {
     );
     expect(read('apps/desktop/electron-builder.yml')).toMatch(
       /asarUnpack:[\s\S]*- 'dist\/server\/shell-guard-child\.cjs'/
+    );
+  });
+
+  // Purpose: a build without the doc renderer's thread refuses every doc (DOR-5686), so each
+  // build ships it under the name the server looks for, and the desktop app unpacks it.
+  it('names the doc render worker as the server resolves it, and unpacks it', () => {
+    const source = read('apps/server/src/services/publishing/doc-render-thread.ts');
+    expect(source.match(/export const DOC_RENDER_WORKER_FILE = '([^']+)'/)?.[1]).toBe(
+      path.basename(DOC_RENDER_FILE)
+    );
+    expect(read('apps/desktop/electron-builder.yml')).toMatch(
+      /asarUnpack:[\s\S]*- 'dist\/server\/doc-render-worker\.cjs'/
     );
   });
 

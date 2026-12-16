@@ -30,8 +30,6 @@ import { sessionIsReserved } from '../services/record/audit/session-visibility.j
 import { canReadSession, readerOfRequest } from './audit-reader.js';
 import { sessionNotFound } from './session-route-replies.js';
 
-export { readableSessions } from './audit-reader.js';
-
 /** Whether this request starts a new chat under an id nobody has used. */
 async function startsNewSession(c: Context<ApiEnv>, sessionId: string): Promise<boolean> {
   if (c.req.method !== 'POST' || !c.req.path.endsWith(`/${sessionId}/messages`)) return false;

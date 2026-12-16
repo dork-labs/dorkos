@@ -208,7 +208,8 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   // Writes that only narrow, answer once, or touch the person's own records (N).
   'canvas-doc-work-review.ts': 'Replays or clears one batch of a page’s events (N).',
   'connector-execution.ts': 'Runs a call under grants already given; grants nothing (N).',
-  'extensions-start-work.ts': 'Starts one chat, capped from Wi-Fi; grants nothing lasting (N).',
+  'extensions-start-work.ts':
+    'Starts one chat, capped from the network; grants nothing lasting (N).',
   'extensions-step-up.ts': 'Moves an extension out; the moved copy is never re-trusted (N).',
   'hook-review-routes.ts': 'Asks about a hook again; grants nothing (N).',
   'read-cursors.ts': 'Moves a read marker (N).',
@@ -234,9 +235,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   // Not held: decided writes that are not a lasting grant, each a call for Security to confirm.
   'agents.ts':
     'Creates an agent only from the template or package review the person was shown (DOR-2325), and PATCH /current refuses operator-only fields (instructions and model, no grant).',
-  'system-shell-check.ts': 'Continues past a shell check in memory until the next restart (N).',
-  'system-load-gate.ts':
-    'Lets one waiting job run now or moves it up the line; grants nothing (N).',
   'telemetry-card.ts':
     'Records that the first-run sharing card rendered; grants nothing and answers for nobody (N, DOR-4999).',
 };

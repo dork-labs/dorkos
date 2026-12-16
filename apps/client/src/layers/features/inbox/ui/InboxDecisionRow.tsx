@@ -88,7 +88,7 @@ export interface InboxDecisionRowProps {
    * row's normal text colour and never cut below two lines. Optional only for
    * a history row, which has already been answered.
    */
-  why?: string;
+  why?: ReactNode;
   /** The muted mono line: "flow plugin · dork-labs/marketplace", or the extension's name. */
   sourceLine?: string;
   /** The full list behind a source line cut short, shown on hover. */

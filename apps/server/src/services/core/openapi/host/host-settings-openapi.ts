@@ -1,9 +1,9 @@
 /**
  * The host's own settings in the API document: the person's own tunnel, DorkOS
- * managed remote access, the settings read, an agent folder's MCP servers, the
- * switches on an MCP server every agent gets, agent templates and one
- * workspace. These entries describe what the hand routes answer today; they
- * validate nothing (the routes in `routes/` do).
+ * managed remote access, the settings read and the switches on an MCP server
+ * every agent gets. These entries
+ * describe what the hand routes answer today; they validate nothing (the
+ * routes in `routes/` do).
  *
  * A front-door write that can wait for "Confirm it's you" gets its 428 from
  * `HELD_WRITES` (`services/core/auth/step-up/front-door-openapi.ts`), not here.
@@ -23,8 +23,6 @@ import {
   GlobalMcpServerPatchSchema,
   GlobalMcpServerViewSchema,
 } from '@dorkos/shared/global-mcp-schemas';
-import { TemplateEntrySchema } from '@dorkos/shared/template-catalog';
-import { WorkspaceSchema } from '@dorkos/shared/workspace';
 import { problemResponse as error } from '../problem-openapi.js';
 
 /** The login gate's answer to a read with no sign-in or key. */
@@ -143,7 +141,7 @@ function registerRemoteAccessOpenApi(registry: OpenAPIRegistry): void {
   });
 }
 
-/** The settings read, and one agent folder's MCP servers. */
+/** The settings read. */
 function registerSettingsReadsOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
     method: 'get',
@@ -168,60 +166,6 @@ function registerSettingsReadsOpenApi(registry: OpenAPIRegistry): void {
         ...json(ServerConfigSchema),
       },
       401: READ_401,
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/mcp-config',
-    tags: ['Mcp'],
-    summary: 'List an agent folder’s MCP servers',
-    description:
-      'The MCP servers one runtime has for a folder: live from the runtime when it reports ' +
-      'them, otherwise from the folder’s `.mcp.json` for Claude Code, and none for any other ' +
-      'runtime. Any caller the login gate lets in may read it, for a folder inside the ones ' +
-      'DorkOS may use.',
-    request: {
-      query: z.object({
-        path: z.string().min(1).describe('The agent folder, an absolute path.'),
-        runtime: z
-          .string()
-          .min(1)
-          .optional()
-          .describe(
-            'The runtime to ask, such as `claude-code`. The default runtime when left out.'
-          ),
-      }),
-    },
-    responses: {
-      200: {
-        description: 'The folder’s MCP servers',
-        ...json(
-          z.object({
-            servers: z.array(
-              z.object({
-                name: z.string(),
-                type: z.enum(['stdio', 'sse', 'http']),
-                status: z
-                  .enum(['connected', 'failed', 'needs-auth', 'pending', 'disabled'])
-                  .optional()
-                  .describe('Left out when the list comes from `.mcp.json`.'),
-                error: z.string().optional().describe('Why it failed, when it did.'),
-                scope: z
-                  .string()
-                  .optional()
-                  .describe('Where it is set up, such as `project` or `user`.'),
-              })
-            ),
-          })
-        ),
-      },
-      400: error('No `path`, or no runtime by that name (`invalid_request`)'),
-      401: READ_401,
-      403: error(
-        'The folder is outside the ones DorkOS may use (`outside_boundary`) or can’t be read ' +
-          '(`forbidden`)'
-      ),
-      500: error('The folder’s MCP servers could not be read (`internal_error`)'),
     },
   });
 }
@@ -266,100 +210,9 @@ function registerGlobalMcpPatchOpenApi(registry: OpenAPIRegistry): void {
   });
 }
 
-/** Adding and removing a user agent template. */
-function registerTemplateWritesOpenApi(registry: OpenAPIRegistry): void {
-  const templateFields = TemplateEntrySchema.omit({ builtin: true });
-  registry.registerPath({
-    method: 'post',
-    path: '/api/templates',
-    tags: ['Templates'],
-    summary: 'Add an agent template',
-    description:
-      'Adds a template of your own to the catalog `GET /api/templates` lists. Its id may not be ' +
-      'a built-in template’s or one already added. Any caller the login gate lets in may add ' +
-      'one. ' +
-      NOT_FROM_NETWORK,
-    request: {
-      body: { required: true, content: { 'application/json': { schema: templateFields } } },
-    },
-    responses: {
-      201: { description: 'The template as saved', ...json(TemplateEntrySchema) },
-      400: { $ref: '#/components/responses/ValidationProblem' },
-      401: WRITE_401,
-      403: error('From another device on your network over plain `http` (`not_from_network`)'),
-      409: error('A built-in or added template already has that id (`conflict`)'),
-      500: error('The template could not be saved (`internal_error`)'),
-    },
-  });
-  registry.registerPath({
-    method: 'delete',
-    path: '/api/templates/{id}',
-    tags: ['Templates'],
-    summary: 'Remove an agent template',
-    description:
-      'Removes a template you added. Built-in templates stay. Any caller the login gate lets in ' +
-      'may remove one. ' +
-      NOT_FROM_NETWORK,
-    request: { params: z.object({ id: z.string().describe('The template’s id.') }) },
-    responses: {
-      200: {
-        description: 'Removed',
-        ...json(z.object({ deleted: z.string().describe('The removed template’s id.') })),
-      },
-      401: WRITE_401,
-      403: error(
-        'A built-in template (`forbidden`), or from another device on your network over plain ' +
-          '`http` (`not_from_network`)'
-      ),
-      404: error('No template you added has that id (`not_found`)'),
-      500: error('The template could not be removed (`internal_error`)'),
-    },
-  });
-}
-
-/** Reading one workspace, by its id or by a path inside it. */
-function registerWorkspaceReadsOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/workspaces/lookup',
-    tags: ['Workspaces'],
-    summary: 'Find the workspace that holds a path',
-    description:
-      'The workspace whose folder holds an absolute path, such as a chat’s folder, or `null` ' +
-      'when none does. Any caller the login gate lets in may read it.',
-    request: {
-      query: z.object({ path: z.string().min(1).describe('An absolute path.') }),
-    },
-    responses: {
-      200: {
-        description: 'The workspace, or `null`',
-        ...json(z.object({ workspace: WorkspaceSchema.nullable() })),
-      },
-      400: { $ref: '#/components/responses/ValidationProblem' },
-      401: READ_401,
-      500: error('The workspaces could not be read (`internal_error`)'),
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/workspaces/{id}',
-    tags: ['Workspaces'],
-    summary: 'Read one workspace',
-    description: 'One workspace by its id. Any caller the login gate lets in may read it.',
-    request: { params: z.object({ id: z.string().describe('The workspace’s id.') }) },
-    responses: {
-      200: { description: 'The workspace', ...json(WorkspaceSchema) },
-      401: READ_401,
-      404: error('No workspace has that id (`not_found`)'),
-      500: error('The workspaces could not be read (`internal_error`)'),
-    },
-  });
-}
-
 /**
  * Register the host settings routes: the own tunnel, managed remote access, the
- * settings read, an agent folder's MCP servers, an MCP server's switches,
- * template writes and the workspace reads.
+ * settings read and an MCP server's switches.
  *
  * @param registry - The server's OpenAPI registry.
  */
@@ -368,6 +221,4 @@ export function registerHostSettingsOpenApi(registry: OpenAPIRegistry): void {
   registerRemoteAccessOpenApi(registry);
   registerSettingsReadsOpenApi(registry);
   registerGlobalMcpPatchOpenApi(registry);
-  registerTemplateWritesOpenApi(registry);
-  registerWorkspaceReadsOpenApi(registry);
 }

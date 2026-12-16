@@ -96,6 +96,7 @@ export const SPACE_AND_COMPUTER_PROBLEM_CODES = [
   { code: 'needs_update', status: 501, title: 'This computer needs an update for that.' },
   { code: 'link_code_refused', status: 401, title: 'That link code didn’t work. Make a new one.' },
   { code: 'already_linked', status: 409, title: 'That computer is already linked.' },
+  { code: 'rekey_refused', status: 401, title: 'That computer can’t re-key. Link it again.' },
   { code: 'computer_limit_reached', status: 409, title: 'This hub can’t link another computer.' },
   { code: 'not_acceptable', status: 406, title: 'This address answers in another format.' },
   // The agent computer (`/api/computers`).

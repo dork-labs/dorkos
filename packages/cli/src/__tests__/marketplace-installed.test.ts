@@ -98,6 +98,18 @@ describe('renderInstalledTable', () => {
     expect(table).toMatch(/^mcp-thing\s+.*global\s+libraries incomplete$/m);
   });
 
+  it('tells audit findings apart from libraries that did not install (DOR-2395)', () => {
+    const finding =
+      "npm lists known security problems in 1 of this package's libraries (1 high). Most serious: bad-lib (high).";
+    const table = renderInstalledTable([
+      { ...GLOBAL_FLOW, name: 'audited', dependencyWarnings: [finding] },
+      { ...GLOBAL_FLOW, name: 'both', dependencyWarnings: ['npm install failed', finding] },
+    ]);
+
+    expect(table).toMatch(/^audited\s+.*global\s+known library problems$/m);
+    expect(table).toMatch(/^both\s+.*global\s+libraries incomplete, known library problems$/m);
+  });
+
   // DOR-2696: a dev link names its folder, and says when the folder is gone.
   it('marks dev links with their folder, and a missing folder', () => {
     const table = renderInstalledTable([

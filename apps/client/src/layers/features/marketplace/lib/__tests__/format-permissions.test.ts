@@ -392,7 +392,7 @@ describe('formatPermissionPreview → commands → programs', () => {
 
   it("names a skill's hook as the skill's, and lists the tools a skill may use without asking", () => {
     // Purpose: both run on the model's choice of skill, not the person's.
-    const { commands } = formatPermissionPreview(
+    const { commands, skillAccess } = formatPermissionPreview(
       makePreview({
         hooks: [{ event: 'Stop', command: 'echo hi', source: 'skills/all/SKILL.md' }],
         skillTools: [
@@ -401,9 +401,11 @@ describe('formatPermissionPreview → commands → programs', () => {
       })
     );
     expect(commands[0]!.description).toContain('while skills/all/SKILL.md is in use');
-    expect(commands[1]).toMatchObject({
+    // The tools sit in their own group, so the commands heading never counts them (DOR-3059).
+    expect(commands).toHaveLength(1);
+    expect(skillAccess[0]).toMatchObject({
       label: '"Bash(curl:*)", "Read"',
-      description: 'Skill "all" may use these without asking you',
+      description: 'Skill "all" can use these without asking.',
     });
   });
 

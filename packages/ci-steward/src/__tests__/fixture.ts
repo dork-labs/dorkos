@@ -169,6 +169,8 @@ export function baseSpec(): FixtureSpec {
         heavy_second_swap_growth_max_mb: 512,
         heavy_second_max_load: 16,
         heavy_second_disk_min_gb: 50,
+        heavy_disk_floor_gb: 25,
+        heavy_disk_alert_gb: 30,
       },
     },
     requiredChecks: { ruleset: 1, contexts: ['lint', 'test'] },

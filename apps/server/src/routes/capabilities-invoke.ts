@@ -51,8 +51,13 @@ import { Hono } from 'hono';
 
 import type { CapabilityRegistry } from '../services/core/capabilities/index.js';
 import type { ApiEnv } from '../http/api-chain.js';
-import { dispatchCapability, type CapabilityDoorPorts } from './capability-dispatch.js';
-import { readJsonBody } from '@dorkos/http-kit';
+import {
+  dispatchCapability,
+  UNKNOWN_CAPABILITY,
+  type CapabilityDoorPorts,
+} from './capability-dispatch.js';
+import { problem, readJsonBody } from '@dorkos/http-kit';
+import { LINEAR_QUERY_CAPABILITY_ID } from '../services/connectors/execution/linear-query/linear-query-capability.js';
 
 /**
  * Build the capability-invoke router over a composed registry.
@@ -76,13 +81,23 @@ export function createCapabilitiesInvokeRoutes(
   const router = new Hono<ApiEnv>();
   // A request with no body reads as none at all, as Express 5's `req.body`
   // did; capabilities with an empty input schema (`config.get`) accept `{}`.
-  router.post('/:id/invoke', (c) =>
-    dispatchCapability(c, {
+  router.post('/:id/invoke', (c) => {
+    const id = c.req.param('id');
+    // The agent-shell doors (DOR-5645) answer only on their own paths, which the network level
+    // refuses by path; here they read as an id no capability has. So does the checked Linear
+    // query, which only the shell read door reaches.
+    if (
+      registry.get(id)?.surfaces.http?.callerBar === 'agent-shell' ||
+      id === LINEAR_QUERY_CAPABILITY_ID
+    ) {
+      return problem(c, 'unknown_capability', { detail: UNKNOWN_CAPABILITY });
+    }
+    return dispatchCapability(c, {
       registry,
-      id: c.req.param('id'),
+      id,
       input: readJsonBody(c, { emptyAs: {} }),
       ...(ports ? { ports } : {}),
-    })
-  );
+    });
+  });
   return router;
 }

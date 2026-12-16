@@ -27,9 +27,15 @@ import type { Room, RoomAttachment, RoomEntry, RoomMoment } from '@dorkos/shared
 import type { ForwardVia } from '@dorkos/shared/chat-messages';
 import { markCc } from '@dorkos/shared/mention-addressing';
 import { logger } from '../../../lib/logger.js';
+import { reportMessageSent } from '../../../lib/telemetry-events/product-events.js';
 import { eventFanOut } from '../../core/event-fan-out.js';
 import type { BridgeStore } from '../../relay/chat-bridge/bridge-store.js';
-import type { AuthorRecord, AuthorRegistry, ExternalAuthorIdentity } from '../author-registry.js';
+import {
+  isExternalNaturalKey,
+  type AuthorRecord,
+  type AuthorRegistry,
+  type ExternalAuthorIdentity,
+} from '../author-registry.js';
 import { deriveCascade } from '../cascade-guard.js';
 import type { RoomLimitsResolver } from '../limits/room-limits.js';
 import { resolveAddressing } from '../mentions.js';
@@ -478,6 +484,12 @@ export class RoomEntryWriter {
     }
     carryWriterChats(entry.id, opts?.carryWordsFrom, standIn !== undefined, chainOriginOf);
     this.publisher.publishEntry(entry, opts?.attachments ?? []);
+    // Anonymous usage (DOR-5002): a person's or an agent's post, never a system line or moment.
+    if (author && author.kind !== 'system' && !input.moment) {
+      const external = isExternalNaturalKey(author.naturalKey);
+      const surface = author.kind === 'agent' ? 'agent' : external ? 'chat-app' : 'app';
+      reportMessageSent(surface, (opts?.attachments?.length ?? 0) > 0);
+    }
     // Never on the transaction, never before the entry is durable: a notification is the least
     // important thing this write does, and it must never be able to delay or fail the post that
     // produced it (mirrors the dispatch try/catch immediately below).

@@ -26,6 +26,7 @@ function shownLabel(label: string | null): string | null {
  * @param fromChatId - The chat the move left, as the link names it.
  * @returns The accounts by registry id, their names then, and why, or
  *   `undefined` when no run says.
+ * @internal Exported for testing.
  */
 export function accountMoveIn(
   store: Pick<RunStore, 'listForChat'>,

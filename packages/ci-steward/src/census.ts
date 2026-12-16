@@ -14,7 +14,7 @@ import { blockState, renderRequiredChecksBlock, replaceBlock } from './doc-block
 import type { Finding } from './finding.ts';
 import { CONFIG_PATH, loadHandFiles, type HandFiles } from './load.ts';
 import { checkRequiredContexts, checkTimeouts } from './required.ts';
-import { checkWorkflowIntent } from './required-workflows.ts';
+import { checkNoGateExceptions, checkWorkflowIntent } from './required-workflows.ts';
 import { checkEnvironmentJobs } from './environment-jobs.ts';
 import { KNOWN_WORKFLOWS } from './known-list.ts';
 import { checkTagGate } from './tag-gate.ts';
@@ -344,6 +344,7 @@ function checkDocBlocks(root: string, files: HandFiles, fix: boolean, fixed: str
  *
  * @param root - Repo root.
  * @param dir - The workflows directory, repo-relative.
+ * @internal Exported for testing.
  */
 export function checkKnownFailuresHomes(root: string, dir: string): Finding[] {
   const names = (rel: string) =>
@@ -406,7 +407,8 @@ export function runCensus(opts: CensusOptions): CensusResult {
       )
     );
   }
-  findings.push(...checkWorkflowIntent(files, workflows, opts.now));
+  findings.push(...checkWorkflowIntent(files, workflows, opts.now, allow));
+  findings.push(...checkNoGateExceptions(files.allowlist?.entries ?? [], allowPath));
   if (files.allowlist) findings.push(...allow.leftovers());
   findings.push(...checkCrossFile(opts.root, files));
   findings.push(...checkCanary(files, workflows));

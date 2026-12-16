@@ -13,16 +13,14 @@ const BADGE_QUERY: ListTodosQuery = { view: 'mine' };
  * One view of the to-do list: the rows, how many done ones it hides, and the badge count.
  *
  * @param query - The view, filters and sort.
- * @param options - `enabled: false` holds the read, for a server with to-dos off.
  * @returns The TanStack Query result for `GET /api/todos`.
  */
-export function useTodos(query: ListTodosQuery = {}, options: { enabled?: boolean } = {}) {
+export function useTodos(query: ListTodosQuery = {}) {
   const transport = useTransport();
   return useQuery({
     queryKey: todoKeys.list(query),
     queryFn: () => transport.listTodos(query),
     refetchInterval: REFRESH_MS,
-    enabled: options.enabled ?? true,
   });
 }
 
@@ -30,17 +28,15 @@ export function useTodos(query: ListTodosQuery = {}, options: { enabled?: boolea
  * The person's open to-dos due today or overdue, for the sidebar door. Reads the same entry as
  * the page's opening view, so the two never disagree and never ask twice.
  *
- * @param options - `enabled: false` holds the read, for a server with to-dos off.
  * @returns The count, `0` until the list answers.
  */
-export function useTodoBadge(options: { enabled?: boolean } = {}): number {
+export function useTodoBadge(): number {
   const transport = useTransport();
   const { data } = useQuery({
     queryKey: todoKeys.list(BADGE_QUERY),
     queryFn: () => transport.listTodos(BADGE_QUERY),
     select: (response) => response.badge,
     refetchInterval: REFRESH_MS,
-    enabled: options.enabled ?? true,
   });
   return data ?? 0;
 }
@@ -52,10 +48,9 @@ export function useTodoBadge(options: { enabled?: boolean } = {}): number {
  * refreshes it with the lists, so a chat with many cards asks once per card.
  *
  * @param id - The to-do id.
- * @param options - `enabled: false` holds the read, for a server with to-dos off.
  * @returns The TanStack Query result: the to-do, or `null` when it can't be seen.
  */
-export function useTodo(id: string, options: { enabled?: boolean } = {}) {
+export function useTodo(id: string) {
   const transport = useTransport();
   return useQuery<TodoCard | null>({
     queryKey: todoKeys.one(id),
@@ -67,6 +62,5 @@ export function useTodo(id: string, options: { enabled?: boolean } = {}) {
         throw error;
       }
     },
-    enabled: options.enabled ?? true,
   });
 }

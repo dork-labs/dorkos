@@ -29,6 +29,7 @@
 import type { ApprovalOutcome, PendingApproval } from '@dorkos/shared/approval-schemas';
 import { eventFanOut } from '../event-fan-out.js';
 import { operatorAudience } from '../../notifications/notification-entitlement.js';
+import { reportApprovalRequested } from '../../../lib/telemetry-events/product-events.js';
 
 /**
  * Broadcast that a new approval is waiting on a person, to the connections
@@ -38,6 +39,8 @@ import { operatorAudience } from '../../notifications/notification-entitlement.j
  */
 export function broadcastApprovalPending(approval: PendingApproval): void {
   eventFanOut.broadcast('approval_pending', approval, operatorAudience);
+  // Every new request passes here once (DOR-5002); only its tier is sent.
+  reportApprovalRequested(approval.tier);
 }
 
 /**

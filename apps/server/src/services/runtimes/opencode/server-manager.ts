@@ -38,6 +38,7 @@ import {
   resolveOpenCodeExecutable,
 } from './providers/check-dependencies.js';
 import type { OpenCodeClientProvider } from './sessions/session-mapper.js';
+import { prepareOpenCodeConfigDeps } from './providers/config-deps.js';
 import {
   OPENCODE_LABEL,
   OpenCodeSwitchPendingError,
@@ -88,10 +89,10 @@ export const OPENCODE_SIDECAR_CONFIG = {
  * and could loosen DorkOS's asks. DorkOS's own config (`OPENCODE_CONFIG_CONTENT`)
  * still applies, and DorkOS passes the project's `AGENTS.md` text itself
  * (`messaging/project-instructions.ts`).
+ *
+ * @internal Exported for testing.
  */
 export const NO_PROJECT_CODE = { OPENCODE_DISABLE_PROJECT_CONFIG: '1' } as const;
-
-export { SIDECAR_TIMING };
 
 type SidecarPhase = 'idle' | 'starting' | 'ready' | 'stopped';
 
@@ -566,6 +567,8 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
       grant,
       this.sessionEnvironment.plugin()
     );
+    await prepareOpenCodeConfigDeps(env, binary); // OpenCode's own plugin install, before boot
+    attempt?.checkCurrent();
     if (attempt && (!managedOnly || selected?.source === 'managed')) {
       this.running = plan;
       const url = await attempt.start(

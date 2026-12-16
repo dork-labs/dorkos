@@ -15,16 +15,13 @@
  *   its own folder; a folder listing sends only a folder the computer itself
  *   reported, and refuses any other before a frame is sent.
  * - **What comes back is the computer's claim** and passes an allow list, then
- *   gets the home's own facts (`remote-answers.ts`).
- * - **Synchronous members answer on the home** and never wait on the wire:
- *   `ensureSession`, `hasSession`, `streamGeneration`, `getCapabilities`, the
- *   locks and `getInternalSessionId`.
- * - **Locks are the home's** (DOR-2346), never held by the wire, so a drop
- *   frees or takes nothing. A lock is released when its holder closes (the
- *   turn's end), and every lock it holds is released once the computer has
- *   been away past its presence lease.
- * - **Writes that need the chat's binding** (`forkSession`, `updateSession`,
- *   `renameSession`) are refused until step W15 binds chats to computers.
+ *   gets the home's own facts (`remote-answers.ts`). A runtime's own ask is
+ *   never forwarded: it goes to the home's native cards (W14).
+ * - **Synchronous members answer on the home**, never waiting on the wire.
+ * - **Locks are the home's** (DOR-2346), never the wire's: a lock goes when its holder
+ *   closes, and all go once the computer has been away past its presence lease.
+ * - **Writes that need the chat's binding** (fork, update, rename) are refused
+ *   until step W15 binds chats to computers.
  *
  * @module services/core/hub-relay/forwarding-runtime/forwarding-runtime
  */
@@ -134,6 +131,8 @@ export interface ForwardingRuntimeDeps {
   locks: LockBook;
   /** The runtime type a chat is bound to on the home, or `null`. */
   boundTo: (sessionId: string) => string | null;
+  /** Hand an event the allow list did not take to the native cards: only a runtime's own ask is kept. */
+  offerAsk: (raw: unknown) => void;
 }
 
 /** A forwarding runtime: the reads of one runtime on one computer. */
@@ -503,6 +502,7 @@ export class ForwardingRuntime implements AgentRuntime {
         last = id.seq;
         const event = remoteEvent(next.frame.data);
         if (event && event.seq === id.seq) yield event;
+        else if (!event) this.deps.offerAsk(next.frame.data);
       }
     } finally {
       signal?.removeEventListener('abort', stop);

@@ -83,6 +83,7 @@ import {
 } from '@dorkos/shared/turn-account';
 import type { StartPayload } from './effects/start-payload.js';
 import type { RunStore, TurnRun } from './run-store.js';
+import { noteAgentChatCapWait } from './run-turn-stream.js';
 import type { AccountMove } from './turn-port.js';
 import type { ContinuedRun } from './effects/move-waiting-run.js';
 
@@ -167,6 +168,7 @@ function openingRunAhead(
  *
  * @param origin - What started the run.
  * @param unattended - Whether nobody is watching it (its start's `unattended`).
+ * @internal Exported for testing.
  */
 export function countsTowardCap(origin: TurnOrigin, unattended?: boolean): boolean {
   // A room's turn never counted: no room path ever set `countsTowardLaunchCap` (T10).
@@ -205,13 +207,11 @@ export function admit(
   if (!composer && chatBusy) return { wait: 'chat_busy' };
   const room = start.roomTrigger ? deps.roomRule?.(run, start) : undefined;
   if (room) return room;
-  if (
-    countsTowardCap(run.origin, start.unattended) &&
-    !(composer && chatBusy) &&
-    deps.machineFull()
-  ) {
-    return { wait: 'machine_full' };
-  }
+  // Noted apart from the shared `machine_full`, so only this limit's wait offers its control (DOR-3441).
+  const capHeld =
+    countsTowardCap(run.origin, start.unattended) && !(composer && chatBusy) && deps.machineFull();
+  noteAgentChatCapWait(run.id, capHeld);
+  if (capHeld) return { wait: 'machine_full' };
   if (run.origin.kind === 'schedule' && start.unattended === true && deps.scheduleFull?.()) {
     return { wait: 'machine_full' };
   }
@@ -255,10 +255,10 @@ const ACCOUNT_WAIT_ORIGINS: ReadonlySet<TurnOrigin['kind']> = new Set([
  * long enough for the reset to be read, so a run that still meets no room
  * afterwards ends instead of waiting for the next one.
  */
-export const ACCOUNT_RESET_GRACE_MS = 5 * 60_000;
+const ACCOUNT_RESET_GRACE_MS = 5 * 60_000;
 
 /** The longest a run waits for an account when no reset is known. */
-export const SCHEDULED_ACCOUNT_WAIT_MS = 24 * 60 * 60_000;
+const SCHEDULED_ACCOUNT_WAIT_MS = 24 * 60 * 60_000;
 
 /**
  * When a run's account wait ends (DOR-5190): just after the reset it waits

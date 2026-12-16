@@ -74,7 +74,7 @@ const ADAPTER_PROBLEM: Record<AdapterErrorCode, { code: ProblemCode; detail: str
  * @param err - The adapter refusal.
  * @returns The problem.
  */
-export function adapterProblem(err: AdapterError): Problem {
+function adapterProblem(err: AdapterError): Problem {
   logger.info('[relay] a connection change was refused', { code: err.code, message: err.message });
   const mapped = ADAPTER_PROBLEM[err.code];
   // Which settings were refused, by key, so the form can mark them; never a value.
@@ -173,7 +173,7 @@ const NOTE_MAX = 200;
  *
  * @param label - The connection's name as stored.
  */
-export function inertName(label: string): string {
+function inertName(label: string): string {
   const points = [
     ...label
       .replace(/\s+/g, ' ')

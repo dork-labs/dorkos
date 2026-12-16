@@ -296,6 +296,22 @@ describe('the raw stream', () => {
     expect(later).toEqual([]);
     expect(forwarding.streamGeneration(CTX, CHAT)).toBe('g0');
   });
+
+  it('never forwards a runtime’s own ask: it goes to the native cards', async () => {
+    const runtime = new FakeAgentRuntime('test');
+    runtime.streamGeneration.mockReturnValue('g7');
+    const ask = { seq: 2, type: 'approval_required', id: 'a1', toolName: 'Bash', input: '{}' };
+    runtime.subscribeSession.mockImplementation(async function* () {
+      yield { seq: 1, type: 'text_delta', text: '1' } as SessionEvent;
+      yield ask as unknown as SessionEvent;
+    });
+    const { forwarding, offered } = forwardingFixture(runtime);
+    await forwarding.getSessionSnapshot(CTX, CHAT);
+    const seen: string[] = [];
+    for await (const event of forwarding.subscribeSession(CTX, CHAT, 0)) seen.push(event.type);
+    expect(seen).toEqual(['text_delta']);
+    expect(offered).toEqual([expect.objectContaining({ type: 'approval_required', id: 'a1' })]);
+  });
 });
 
 describe('a stream whose window falls behind (S7)', () => {

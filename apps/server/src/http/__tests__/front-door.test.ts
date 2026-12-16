@@ -33,7 +33,7 @@ import { attachUpgradeRouter } from '../../services/core/streams/upgrade-router.
 import { createFrontDoorServer, frontDoorListener } from '../front-door.js';
 import type { ApiEnv } from '../api-chain.js';
 import { composeFrontDoor } from '../hono-api.js';
-import { computerReadsRegistry } from './computer-reads-registry.js';
+import { computerReadsDeps } from './computer-reads-registry.js';
 import { streamToNodeResponse } from '../raw-node-stream.js';
 import { upgradeGuards } from '../../startup/upgrade-guards.js';
 import '../../startup/__tests__/wire-person-gate.js';
@@ -344,7 +344,7 @@ describe('front door', () => {
   describe('with the real app behind it', () => {
     const admission = new MainRequestAdmission();
     // `/api/keep-awake` is a capability the mount serves (DOR-4978).
-    const app = composeFrontDoor(admission, { capabilities: computerReadsRegistry() });
+    const app = composeFrontDoor(admission, computerReadsDeps());
 
     it('answers a real route in its documented shape', async () => {
       const base = await serveThroughFrontDoor(app);

@@ -12,6 +12,7 @@ import { ShowcaseLabel } from '../ShowcaseLabel';
 import { ShowcaseDemo } from '../ShowcaseDemo';
 import { PACKAGE_REVIEW_APPS } from './marketplace-summary-samples';
 import { IsolatedQueryProvider } from './marketplace-query-provider';
+import { LIBRARY_UPDATE_INTEGRITY, LIBRARY_UPDATE_STATES } from './marketplace-library-mocks';
 
 // The barrel first, then the leaves it does not carry — see the import rule in
 // `.claude/skills/maintaining-dev-playground/SKILL.md`.
@@ -141,6 +142,7 @@ export function ConfirmUpdatesDialogShowcase() {
     check: { ...item.check, extensions: PACKAGE_REVIEW_APPS },
   }));
   const [open, setOpen] = useState<'all' | 'one' | null>(null);
+  const [library, setLibrary] = useState<keyof typeof LIBRARY_UPDATE_STATES | null>(null);
 
   return (
     <PlaygroundSection
@@ -175,6 +177,30 @@ export function ConfirmUpdatesDialogShowcase() {
           }
           onCancel={() => setOpen(null)}
           onConfirm={() => setOpen(null)}
+        />
+      </ShowcaseDemo>
+
+      <ShowcaseLabel>npm libraries the new version downloads (DOR-2393)</ShowcaseLabel>
+      <ShowcaseDemo>
+        <div className="flex flex-wrap gap-3">
+          {(Object.keys(LIBRARY_UPDATE_STATES) as (keyof typeof LIBRARY_UPDATE_STATES)[]).map(
+            (state) => (
+              <button
+                key={state}
+                type="button"
+                className="bg-card hover:bg-accent rounded-md border px-4 py-2 text-sm font-medium"
+                onClick={() => setLibrary(state)}
+              >
+                Open with {state} →
+              </button>
+            )
+          )}
+        </div>
+        <ConfirmUpdatesDialog
+          stale={library ? [LIBRARY_UPDATE_STATES[library]] : null}
+          integrityByPath={LIBRARY_UPDATE_INTEGRITY}
+          onCancel={() => setLibrary(null)}
+          onConfirm={() => setLibrary(null)}
         />
       </ShowcaseDemo>
     </PlaygroundSection>

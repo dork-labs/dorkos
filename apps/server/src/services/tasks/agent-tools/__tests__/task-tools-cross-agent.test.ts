@@ -5,6 +5,7 @@
  * agent's level, Bypass included, on create and on update.
  */
 import os from 'node:os';
+import { useAgentLevels } from '../../../runs/__tests__/computer-reads.fixture.js';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -20,12 +21,6 @@ vi.mock('../../../record/audit/audit-trail.js', async (importOriginal) => ({
 
 /** Each agent's own level, by home folder; set per test. */
 const levels = new Map<string, string | undefined>();
-vi.mock('../../../session/resolution/agent-launch-level.js', () => ({
-  resolveAgentLaunchLevel: async ({ agentPath }: { agentPath: string }) => ({
-    stop: null,
-    mode: levels.get(agentPath),
-  }),
-}));
 
 vi.mock('../../scheduled-run-power.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../scheduled-run-power.js')>();
@@ -60,6 +55,9 @@ import {
 import { eq } from 'drizzle-orm';
 import { pulseRuns, type Db } from '@dorkos/db';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
+
+// The computer says each agent's level from the map above; every other read is real.
+useAgentLevels(levels);
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
 // refuses every path and turn code knows no Claude transcript.

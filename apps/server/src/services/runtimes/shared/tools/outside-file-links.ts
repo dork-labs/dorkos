@@ -12,9 +12,17 @@
 import { opendirSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-/** The most entries one command line's walks read. */
+/**
+ * The most entries one command line's walks read.
+ *
+ * @internal Exported for testing.
+ */
 export const MAX_ENTRIES = 5_000;
-/** The most folders one command line's walks list. */
+/**
+ * The most folders one command line's walks list.
+ *
+ * @internal Exported for testing.
+ */
 export const MAX_FOLDERS = 500;
 
 /** One command line's walk: what it has spent, and every folder it has listed. */

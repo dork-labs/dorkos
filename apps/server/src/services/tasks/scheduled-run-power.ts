@@ -38,20 +38,34 @@
  */
 import type { PermissionMode } from '@dorkos/shared/types';
 import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
-import type { UserConfig } from '@dorkos/shared/config-schema';
 import {
   clampModeToCeiling,
   levelOfMode,
   type DeclaredModes,
 } from '@dorkos/shared/permission-semantics';
 import { runtimeRegistry } from '../core/runtime-registry.js';
-import { resolveUnattendedPermissionMode } from '../session/resolution/resolve-session-defaults.js';
+import { launchFacts } from '../core/computer-reads/computer-reads.js';
 
 /**
  * What every scheduled run started at before the operator's stop was consulted,
  * and what it still starts at when no stop is configured.
  */
 export const SCHEDULED_RUN_FALLBACK_MODE: PermissionMode = 'acceptEdits';
+
+/**
+ * The runtime a task's runs are judged on when its caller names one or none: the
+ * name, else the server's default. The same choice {@link capabilitiesForTaskRuntime}
+ * makes, as a name a read of the computer can take.
+ *
+ * @param runtime - The runtime the caller named, or null/undefined for none.
+ * @param registry - The registry; defaults to the process singleton.
+ */
+export function taskRuntimeName(
+  runtime: string | null | undefined,
+  registry: Pick<typeof runtimeRegistry, 'getDefaultType'> = runtimeRegistry
+): string {
+  return runtime || registry.getDefaultType();
+}
 
 /**
  * The capability profile a task's runs will be judged against, for a caller that
@@ -97,36 +111,32 @@ export function capabilitiesForTaskRuntime(
 
 /**
  * The permission mode a scheduled run should start with, for a caller that named
- * none.
- *
- * @param opts.capabilities - The target runtime's capability profile.
- *   **Required, and passed in rather than looked up here**, so every call site
- *   is compile-forced to say which runtime's vocabulary it means — a task
- *   carries its own runtime now, and a default would be a second answer to that
- *   question. `undefined` — an unregistered runtime, or a test with no registry
- *   — falls back to {@link SCHEDULED_RUN_FALLBACK_MODE}.
- * @param opts.runtimes - The `runtimes` config section; defaults to the stored
- *   one, with the same pre-boot tolerance {@link resolveUnattendedDefaultStop}
- *   documents.
+ * none: the mode the configured default means on the runtime, asked of the
+ * computer (`launchFacts` with that runtime and no agent; spec
+ * `turns-survive-restarts` §3.4.1, T17c).
  *
  * An agent's own Files & commands stop is never read here (DOR-3107): a
  * schedule runs at its own saved mode, so raising an agent to Full autonomy
  * leaves its schedules where they were.
+ *
+ * @param opts.runtime - The runtime whose vocabulary the mode is read in.
+ *   **Required, and named by every call site**, so each says which runtime's
+ *   vocabulary it means: a task carries its own runtime now, and a default would
+ *   be a second answer to that question. A name that is not registered, or no
+ *   answer from the computer, falls back to {@link SCHEDULED_RUN_FALLBACK_MODE}.
+ * @param opts.registry - Where the default runtime is named; defaults to the process singleton.
  * @returns The resolved mode, never `undefined`.
  */
-export function resolveScheduledRunPermissionMode(opts: {
-  capabilities: RuntimeCapabilities | undefined;
-  runtimes?: UserConfig['runtimes'];
-}): PermissionMode {
-  const mode = resolveUnattendedPermissionMode({
-    capabilities: opts.capabilities,
-    ...(opts.runtimes !== undefined ? { runtimes: opts.runtimes } : {}),
-  });
+export async function resolveScheduledRunPermissionMode(opts: {
+  runtime: string | null | undefined;
+  registry?: Pick<typeof runtimeRegistry, 'getDefaultType'>;
+}): Promise<PermissionMode> {
+  const facts = await launchFacts({ runtime: taskRuntimeName(opts.runtime, opts.registry) });
   // The cast is the wire's legacy narrowing, not a claim about this id — the
-  // same one `resolveTrustMode` documents: `PermissionMode` is a closed enum of
+  // same one the launch resolver documents: `PermissionMode` is a closed enum of
   // the ids the shipped runtimes happen to use, while a mode id is whatever its
   // runtime declared. This one came from the runtime's own profile.
-  return mode === undefined ? SCHEDULED_RUN_FALLBACK_MODE : (mode as PermissionMode);
+  return facts?.mode === undefined ? SCHEDULED_RUN_FALLBACK_MODE : (facts.mode as PermissionMode);
 }
 
 /**

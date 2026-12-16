@@ -125,7 +125,7 @@ export const TelemetryConfigSchema = z
      * Only the server writes it: when the terminal notice prints to a TTY
      * (or the Docker image's log), and when the first-run card renders in a
      * person's own app window. No config door can write it. It stands in for
-     * an answer only while the switch `CHANNEL_DEFAULTS_ACTIVE` is on, on a
+     * an answer only with the switch `CHANNEL_DEFAULTS_ACTIVE` on, on a
      * stamped official build, for an install that never answered; see
      * `readChannelNotice` in `@dorkos/shared/telemetry-consent`.
      */

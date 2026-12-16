@@ -41,11 +41,42 @@ export interface RunTurnFace {
   stop(runId: string, by?: string): Promise<InterruptReceipt | undefined>;
 }
 
-/** The server's slot-wait status: what pauses a run's time limit while it waits. */
+/**
+ * The server's slot-wait status: what pauses a run's time limit while it waits.
+ * Sent with no `reason` when the scheduler's limit or the web's new-chat limit
+ * holds the run, neither of which the app's "Change limit" button changes.
+ */
 const SLOT_WAIT_EVENT: StreamEvent = {
   type: 'system_status',
   data: { status: SLOT_WAIT_STATUS, message: SLOT_WAIT_TEXT },
 } as StreamEvent;
+
+/**
+ * The same status when the agent-chat limit (`runtimes.maxAgentChats`) holds
+ * the run: `reason: 'machine_full'` tells the app a person can raise it (DOR-3441).
+ */
+const AGENT_CHATS_WAIT_EVENT: StreamEvent = {
+  type: 'system_status',
+  data: { status: SLOT_WAIT_STATUS, message: SLOT_WAIT_TEXT, reason: 'machine_full' },
+} as StreamEvent;
+
+/**
+ * Runs the agent-chat limit holds right now. Admission's `machine_full` covers
+ * three limits; only this one has a control, so the stream asks here which.
+ */
+const heldByAgentChats = new Set<string>();
+
+/**
+ * Note whether the agent-chat limit is what holds a run: admission says so at
+ * each decision, and a launch the cap turned back says so too.
+ *
+ * @param runId - The run.
+ * @param held - Whether the agent-chat limit holds it.
+ */
+export function noteAgentChatCapWait(runId: string, held: boolean): void {
+  if (held) heldByAgentChats.add(runId);
+  else heldByAgentChats.delete(runId);
+}
 
 /** How a caller words a run that never started. */
 export interface RunTurnReading {
@@ -87,9 +118,10 @@ export async function* runTurnEvents(
   const hear = (run: TurnRun): void => {
     if (run.status === 'queued' && run.waitReason === 'machine_full' && !saidWaiting) {
       saidWaiting = true;
-      push(SLOT_WAIT_EVENT);
+      push(heldByAgentChats.has(run.id) ? AGENT_CHATS_WAIT_EVENT : SLOT_WAIT_EVENT);
     }
     if (RUN_ENDS.has(run.status)) {
+      heldByAgentChats.delete(run.id);
       over = run;
       wake?.();
     }

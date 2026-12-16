@@ -55,7 +55,9 @@ export function createPublishTestService(options: PublishTestServiceOptions) {
 
   function need(key: TestPublishKey, ability: api.PublishAbility) {
     if (!key.abilities.includes(ability)) {
-      throw new Refusal(403, 'scope_required', 'This key may not do that.', {
+      const title =
+        ability === 'pages:share' ? api.PUBLISH_NEEDS_SHARE_MESSAGE : 'This key may not do that.';
+      throw new Refusal(403, 'scope_required', title, {
         missingAbility: ability,
       });
     }
@@ -333,6 +335,10 @@ export function createPublishTestService(options: PublishTestServiceOptions) {
       const w = store.widenings.get(requestId);
       if (!w || w.state !== 'pending') throw new Error(`no pending request ${requestId}`);
       return store.decide(w, outcome);
+    },
+    /** Every blob an account uploaded, by its hash. Test-only: for proving what was sent. */
+    heldBlobs(accountId: string): ReadonlyMap<string, Uint8Array> {
+      return new Map(store.blobsOf(accountId));
     },
   };
 }

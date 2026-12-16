@@ -12,7 +12,7 @@
  * the OPERATOR. At home, identity comes from the registry's exact answer.
  *
  * Driven through the real claude-code launch (`resolveLaunch`), the real
- * in-session tool server (`createDorkOsToolServer`) over an in-memory MCP client,
+ * in-session tool server (`composeDorkOsToolServer`) over an in-memory MCP client,
  * the real identity service and the real rooms capabilities.
  *
  * Seeded defects, each run red:
@@ -65,18 +65,18 @@ vi.mock('../../core/config-manager.js', async (importOriginal) => ({
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
 import { composeRegistry, type CapabilityRegistry } from '../../core/capabilities/index.js';
 import {
-  AGENT_TOKEN_ENV_VAR,
   getAgentIdentityService,
   initAgentIdentityService,
   resetAgentIdentityService,
   resolveAgentHome,
   setAgentHomeRegistry,
 } from '../../core/agent-identity/index.js';
+import { AGENT_TOKEN_ENV_VAR } from '@dorkos/shared/agent-facts';
 import { resolveLaunch } from '../../runtimes/claude-code/messaging/launch-resolver.js';
 import { RuntimeRegistry } from '../../core/runtime-registry.js';
 import type { McpServerLaunch } from '../../runtimes/claude-code/messaging/message-sender-shared.js';
 import type { AgentSession } from '../../runtimes/claude-code/agent-types.js';
-import { createDorkOsToolServer } from '../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../startup/agent-tool-reach/in-session-tools.js';
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import { roomsDomain } from '../room-capabilities.js';
 import {
@@ -232,7 +232,7 @@ describe('a room turn, standing at home', () => {
     // The room keeps this session for Ana, so it is her seat here and posts (DOR-3397). The
     // in-session server names the SDK's id for it.
     harness.store.bindRoomSession(roomId, anaAuthor(), 'sdk-1', new Date().toISOString());
-    const server = createDorkOsToolServer(
+    const server = composeDorkOsToolServer(
       toolDeps(),
       session,
       'room-session-1',

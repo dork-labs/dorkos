@@ -95,14 +95,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
   ],
   [
     'a work queue’s routes are a person’s; agents use their own tools, over /mcp',
-    [
-      'DELETE /api/agents/:agentId/work-queue/items/:itemId',
-      'PATCH /api/agents/:agentId/work-queue',
-      'POST /api/agents/:agentId/work-queue/items',
-      'PATCH /api/agents/:agentId/work-queue/items/:itemId',
-      'PUT /api/agents/:agentId/work-queue/order',
-      'PUT /api/work-queues/stopped',
-    ],
+    ['PATCH /api/agents/:agentId/work-queue', 'PUT /api/work-queues/stopped'],
   ],
   [
     'whether a promise was kept is the answer of the person it was made to (DOR-3034)',
@@ -115,7 +108,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
   ],
   [
     'an agent makes and changes to-dos with its own tools, which carry its turn’s power; the mount refuses an agent’s write (DOR-3088)',
-    ['POST /api/todos', 'PATCH /api/todos/:id'],
+    ['POST /api/todos', 'PATCH /api/todos/:id', 'POST /api/todos/:id/runs'],
   ],
   ['no person signs in or up here', ['ALL /api/auth/*']],
   ['middleware in front of the routes it guards', ['ALL /api/canvas/docs/*']],
@@ -245,7 +238,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/hub/computers/:computerId/sessions/:sessionId/interrupt',
       'POST /api/hub/computers/:computerId/sessions/:sessionId/messages',
       'POST /api/hub/computers/link-code',
-      'POST /api/hub/link',
+      ...['link', 'relay-challenges', 'relay-secrets'].map((p) => `POST /api/hub/${p}`),
     ],
   ],
   [
@@ -389,6 +382,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/marketplace/dev-links/previews',
       'POST /api/marketplace/held-back/:name/decision',
       'POST /api/marketplace/held-back/:name/review',
+      'POST /api/marketplace/update-notices/skip',
       'POST /api/marketplace/packages/:name/check-files',
       'POST /api/marketplace/packages/:name/install',
       'POST /api/marketplace/packages/:name/keep-files',
@@ -518,9 +512,9 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
   [
     'the waiting line of heavy jobs is a person’s to reorder (DOR-4209)',
     [
-      'POST /api/system/load-gate/jobs/:id/front',
-      'POST /api/system/load-gate/jobs/:id/let-through',
-      'POST /api/system/load-gate/jobs/:id/urgent',
+      'POST /api/system/load-gate/jobs/:jobId/front',
+      'POST /api/system/load-gate/jobs/:jobId/let-through',
+      'POST /api/system/load-gate/jobs/:jobId/urgent',
     ],
   ],
   [
@@ -601,8 +595,7 @@ describe('the write census', () => {
     // A new write route lands here: add it to AGENT_COMPUTER_WRITES with why an
     // agent needs it, or to REFUSED with why it is the hub's or a person's.
     expect(unclassified).toEqual([]);
-    const twice = classified.filter((route, i) => classified.indexOf(route) !== i);
-    expect(twice).toEqual([]);
+    expect(classified.filter((route, i) => classified.indexOf(route) !== i)).toEqual([]);
   });
 
   it('names only routes the server serves', () => {

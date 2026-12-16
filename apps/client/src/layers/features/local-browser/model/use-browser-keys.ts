@@ -17,7 +17,11 @@ import {
 } from 'react';
 import { isMac } from '@/layers/shared/lib';
 
-/** One browser action recognized from a keyboard shortcut. */
+/**
+ * One browser action recognized from a keyboard shortcut.
+ *
+ * @internal Exported for testing.
+ */
 export type BrowserShortcut = DesktopBrowserShortcut | 'back' | 'forward' | 'stop';
 
 /**

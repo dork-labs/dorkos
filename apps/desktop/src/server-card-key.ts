@@ -12,7 +12,11 @@
  * @module server-card-key
  */
 
-/** The global the server leaves the mint under. */
+/**
+ * The global the server leaves the mint under.
+ *
+ * @internal Exported for testing.
+ */
 export const SHARING_CARD_KEY_MINT = Symbol.for('dorkos.desktop.mintSharingCardKey');
 
 /**

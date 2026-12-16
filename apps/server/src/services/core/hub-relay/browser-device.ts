@@ -15,6 +15,12 @@
  *
  * A request without the cookie names no device; the answer to it sets one.
  *
+ * **Ids end when the hub signs everyone out.** An id carries the hub's
+ * sign-out counter (`hub/hub-sessions-end.ts`) it was minted under, and only
+ * an id minted under the current one names a device. So after a sign-out
+ * every browser, and every copied cookie, is a new device to the computer,
+ * and a copied id cannot hide the "new browser" notice from the owner.
+ *
  * @module services/core/hub-relay/browser-device
  */
 import { randomBytes } from 'node:crypto';
@@ -35,9 +41,35 @@ export function browserDeviceCookieName(secure: boolean): string {
   return secure ? '__Host-dorkos-device' : 'dorkos-device';
 }
 
-/** A fresh device id: 16 random bytes, base64url. */
+/** The hub's sign-out counter ids are minted under; 0 until the first sign-out. */
+let generation = 0;
+
+/**
+ * Set the sign-out counter ids are minted and read under: at boot from the
+ * stored counter, and when a sign-out is applied.
+ *
+ * @param epoch - The applied sign-out counter.
+ */
+export function setBrowserDeviceGeneration(epoch: number): void {
+  generation = epoch;
+}
+
+/**
+ * A fresh device id: 16 random bytes, base64url, and after the first
+ * sign-out `_` and the counter it was minted under.
+ */
 export function mintBrowserDeviceId(): string {
-  return randomBytes(16).toString('base64url');
+  const random = randomBytes(16).toString('base64url');
+  return generation === 0 ? random : `${random}_${generation}`;
+}
+
+/**
+ * Whether an id was minted under the current sign-out counter. An id with no
+ * counter (the random part alone) was minted before the first sign-out.
+ */
+function mintedUnderCurrentGeneration(id: string): boolean {
+  const suffix = /^[A-Za-z0-9_-]{22}_(\d{1,12})$/.exec(id)?.[1];
+  return (suffix === undefined ? 0 : Number(suffix)) === generation;
 }
 
 /**
@@ -58,8 +90,9 @@ export function browserDeviceSetCookie(id: string, secure: boolean): string {
 }
 
 /**
- * The device id the browser's cookie carries, or `null` when it has none or
- * it is not one this hub could have set.
+ * The device id the browser's cookie carries, or `null` when it has none, it
+ * is not one this hub could have set, or it was minted before the hub last
+ * signed everyone out.
  *
  * @param cookieHeader - The request's `Cookie` header.
  * @param secure - Whether cookies are `Secure`.
@@ -71,7 +104,8 @@ export function browserDeviceId(cookieHeader: string | undefined, secure: boolea
     const trimmed = part.trim();
     if (!trimmed.startsWith(name)) continue;
     const id = trimmed.slice(name.length);
-    return RelayDeviceSchema.shape.id.safeParse(id).success ? id : null;
+    if (!RelayDeviceSchema.shape.id.safeParse(id).success) return null;
+    return mintedUnderCurrentGeneration(id) ? id : null;
   }
   return null;
 }

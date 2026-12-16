@@ -16,11 +16,13 @@ import { logger } from '../../../lib/logger.js';
  * at once, when `runtimes.maxAgentChats` cannot be read. The 2026-09-25 drain
  * reached a machine load near 500 (spec `claude-account-fleet` D5 "Load cap",
  * D9 "Automatic handoff").
+ *
+ * @internal Exported for testing.
  */
 export const AGENT_LAUNCH_MAX_LIVE = 8;
 
 /** The setting a person raises the cap with, as the refusals name it. */
-export const AGENT_LAUNCH_CAP_SETTING = 'runtimes.maxAgentChats';
+const AGENT_LAUNCH_CAP_SETTING = 'runtimes.maxAgentChats';
 
 /**
  * The cap in force right now: `runtimes.maxAgentChats` (DOR-3413), read at each
@@ -40,11 +42,20 @@ export function agentLaunchMaxLive(): number {
   return AGENT_LAUNCH_MAX_LIVE;
 }
 
-/** The sentence a launch refused by the cap answers with. */
+/** Where a person changes the cap in the app, as the agent-facing sentences name it (DOR-3441). */
+const AGENT_LAUNCH_CAP_PLACE = 'the Control Center, under "Agent chats at once"';
+
+/**
+ * The sentence a launch the cap holds back says why with: it waits for a slot,
+ * a person can raise the limit in the app (the setting's name too, for
+ * `dorkos config set`), and the agent can ask with `set_max_agent_chats`
+ * (DOR-3441 follow-up).
+ */
 export function agentLaunchCapMessage(): string {
   return (
-    `Too many spin-off chats are running (${agentLaunchMaxLive()}). Try again when one finishes. ` +
-    `A person can raise the limit with the ${AGENT_LAUNCH_CAP_SETTING} setting.`
+    `Every agent chat slot is taken (${agentLaunchMaxLive()}), so this waits for one to finish. ` +
+    `A person can raise the limit in ${AGENT_LAUNCH_CAP_PLACE} (${AGENT_LAUNCH_CAP_SETTING}), ` +
+    'or you can ask with the set_max_agent_chats tool.'
   );
 }
 
@@ -115,6 +126,15 @@ export function holdsCappedLaunch(reservation: LaunchReservation, owner: LaunchO
 export function adoptCappedLaunch(owner: LaunchOwner, reservation?: LaunchReservation) {
   if (reservation && !holdsCappedLaunch(reservation, owner)) return undefined;
   return (reservation ?? reserveCappedLaunch(owner))?.adopt(owner);
+}
+
+/**
+ * How many agent chats hold a slot right now. Can be above
+ * {@link agentLaunchMaxLive} after the cap is lowered: running chats finish,
+ * and new ones wait.
+ */
+export function agentLaunchSlotsInUse(): number {
+  return cappedSlots.size;
 }
 
 /**

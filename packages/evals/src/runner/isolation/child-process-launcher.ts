@@ -238,7 +238,11 @@ function serverCommand(opts: ChildProcessLauncherOptions) {
   };
 }
 
-/** Select the Darwin helper only from the runner, never an eval case's server env. */
+/**
+ * Select the Darwin helper only from the runner, never an eval case's server env.
+ *
+ * @internal Exported for testing.
+ */
 export function darwinObserverSelection() {
   if (process.platform !== 'darwin') return;
   // eslint-disable-next-line no-restricted-syntax -- the runner accepts the existing private custody descriptor.
@@ -293,7 +297,11 @@ export function defaultChildLauncher(
   };
 }
 
-/** Private opt-in composition for the Windows hosted source/emitted eval witness. */
+/**
+ * Private opt-in composition for the Windows hosted source/emitted eval witness.
+ *
+ * @internal Exported for testing.
+ */
 export function windowsOwnedChildLauncher(
   signal?: AbortSignal,
   opts: ChildProcessLauncherOptions = {}

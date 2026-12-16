@@ -85,9 +85,10 @@ export const REVERSE_BINDERS: Readonly<Record<string, ReverseBinder>> = Object.f
   // `call.signal`, which cancels the child's call and settles at once.
   'tools.handle': (dispatcher, ctx, exposeId, boundMs, { name }) => {
     if (typeof name !== 'string') return refusal("A tool binding needs the tool's name.");
-    ctx.tools.handle(name, (input, call) =>
-      dispatcher.rcall(exposeId, 'tool', [input, { agentId: call.agentId }], boundMs, call.signal)
-    );
+    ctx.tools.handle(name, (input, call) => {
+      const meta = { agentId: call.agentId, callId: call.callId };
+      return dispatcher.rcall(exposeId, 'tool', [input, meta], boundMs, call.signal);
+    });
     // A bound tool is never unbound: it ends with this instance (the
     // lifecycle removes it from the registry first on every stop).
     return () => undefined;

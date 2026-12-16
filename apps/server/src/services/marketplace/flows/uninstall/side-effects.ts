@@ -5,6 +5,7 @@
  *
  * @module services/marketplace/flows/uninstall/side-effects
  */
+import { realpathSync } from 'node:fs';
 import { copyFile, readdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { isManifestGitTracked } from '@dorkos/mesh';
@@ -32,14 +33,26 @@ const AGENT_REMOVAL_EFFECTS: AgentRemovedSummary['removed'] = [
   'connection-access',
 ];
 
+/** A path with its symlinks resolved; a path that is gone keeps its missing tail. */
+function realPath(target: string): string {
+  const resolved = path.resolve(target);
+  try {
+    return realpathSync.native(resolved);
+  } catch {
+    const parent = path.dirname(resolved);
+    return parent === resolved ? resolved : path.join(realPath(parent), path.basename(resolved));
+  }
+}
+
 /**
- * Whether `target` is `root` or lies inside it, compared lexically.
+ * Whether `target` is `root` or lies inside it, with symlinks resolved on both
+ * sides, as `forgetRunApproval` compares them (DOR-3539).
  *
  * @param target - Path to test.
  * @param root - Directory that may contain it.
  */
 function isPathWithin(target: string, root: string): boolean {
-  const rel = path.relative(path.resolve(root), path.resolve(target));
+  const rel = path.relative(realPath(root), realPath(target));
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
@@ -104,7 +117,8 @@ export class UninstallSideEffects {
       const retained = new Set(req.replacing ? (req.retainedExtensionIds ?? []) : []);
       await this.disableBundledExtensions(
         inputs.extensionIds.filter((id) => !retained.has(id)),
-        located.installRoot
+        located.installRoot,
+        { turnOff: !(req.replacing && req.appsLeftOut) }
       );
     }
     if (type === 'adapter') {
@@ -302,9 +316,19 @@ export class UninstallSideEffects {
    */
   private async disableBundledExtensions(
     ids: readonly string[],
-    installRoot: string
+    installRoot: string,
+    { turnOff }: { turnOff: boolean } = { turnOff: true }
   ): Promise<void> {
+    // Which copy is live is known once the first extension scan is done; the
+    // turn-off below waits behind it anyway.
+    await this.deps.extensionManager.whenReady?.().catch(() => undefined);
     for (const id of ids) {
+      // An update that leaves the apps out of this folder (DOR-3539): they run
+      // from another copy, so only this folder's approvals go.
+      if (!turnOff) {
+        await this.deps.extensionManager.forgetRunApproval(id, installRoot);
+        continue;
+      }
       // The id is live from another copy (another plugin carries it, or it is
       // installed directly), and that copy is what discovery resolved: turning
       // the id off would stop it. This package's copy was never the one

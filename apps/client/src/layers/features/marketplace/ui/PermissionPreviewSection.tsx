@@ -165,6 +165,16 @@ export function PermissionItem({ item }: { item: FormattedPermission }) {
         {item.description && (
           <p className="text-muted-foreground mt-0.5 text-xs break-words">{item.description}</p>
         )}
+        {item.lines && item.lines.length > 0 && (
+          <ul
+            aria-label={item.linesLabel}
+            className="text-muted-foreground mt-0.5 space-y-0.5 text-xs break-words"
+          >
+            {item.lines.map((line, index) => (
+              <li key={index}>{line}</li>
+            ))}
+          </ul>
+        )}
         {item.details && item.details.length > 0 && (
           <PermissionDetails items={item.details} label={item.detailsLabel ?? 'Show details'} />
         )}
@@ -310,6 +320,11 @@ export function PermissionPreviewSection({ preview, installBase }: PermissionPre
       {hasAnything && <p className="text-sm">{summarizePermissionPreview(preview)}</p>}
       <PermissionSection title="What this package will do" items={groups.effects} />
       <PackageMiniApps extensions={preview.extensions} />
+      {preview.appsLeftOut?.description && (
+        <p className="text-muted-foreground text-xs" data-testid="preview-apps-left-out">
+          {preview.appsLeftOut.description}
+        </p>
+      )}
       <PermissionSection
         title="Commands this package declares"
         items={groups.commands}
@@ -320,6 +335,11 @@ export function PermissionPreviewSection({ preview, installBase }: PermissionPre
           {`Its safety checks don't run on ${new Intl.ListFormat('en', { type: 'disjunction' }).format(hooksSkipOn)} yet.`}
         </p>
       )}
+      <PermissionSection
+        title="What its skills can do without asking"
+        items={groups.skillAccess}
+        defaultOpen
+      />
       <PermissionSection title="Jobs it will schedule" items={groups.schedules} defaultOpen />
       <PermissionSection title="Secrets required" items={groups.secrets} />
       <PermissionSection title="External hosts" items={groups.hosts} />

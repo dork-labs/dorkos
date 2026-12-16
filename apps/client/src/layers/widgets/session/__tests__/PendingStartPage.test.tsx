@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMockSession, createMockTransport } from '@dorkos/test-utils/mock-factories';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { PendingSessionStart } from '@/layers/entities/session';
-import { errorFromReading } from '@/layers/shared/lib';
+import { errorFromReading } from '@/layers/shared/lib/response-error';
 import { TransportProvider } from '@/layers/shared/model';
 import { PendingStartPage } from '../ui/PendingStartPage';
 

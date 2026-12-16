@@ -697,6 +697,10 @@ test('workflow path list covers Security’s complete list and both sides of ren
     'packages/shared/src/audit-schemas.ts',
     // A program's wire shapes, with its one-time key (DOR-5313 PR2).
     'packages/shared/src/program-schemas.ts',
+    // Published pages: the capabilities, the page reference and their wire shapes (publish-and-share PS5).
+    'apps/server/src/services/publishing/a.ts',
+    'packages/shared/src/dork-ref.ts',
+    'packages/shared/src/publishing-schemas.ts',
     // The programs' composition root: whose programs, the audit and the owner reader (DOR-5313 PR2).
     'apps/server/src/startup/programs.ts',
     // The work queue's and the to-dos' owner checks ask memberMay (member checks G7, DOR-5337).
@@ -783,7 +787,8 @@ test('workflow path list covers who a turn or a schedule runs as (DOR-3640)', ()
     'apps/server/src/services/session/launch/launch-caller.ts',
     'apps/server/src/services/core/agent-identity/agent-home.ts',
     'apps/server/src/services/tasks/agent-tools/task-agent-capabilities.ts',
-    'apps/server/src/services/runtimes/claude-code/mcp-tools/session-tools.ts',
+    // `session_start`'s handler and capability, where C9b-9 and C11 moved them.
+    'apps/server/src/services/core/operator/agent-tools/start-spin-off-capability.ts',
     'apps/server/src/services/tasks/agent-tools/task-tools.ts',
     // Already covered, and named here so a narrowing cannot drop them unseen.
     'apps/server/src/routes/session-launcher.ts',
@@ -811,8 +816,9 @@ test('the P0 deep-review list names the identity paths, and only security paths'
     'apps/server/src/services/session/launch/launch-session.ts',
     'apps/server/src/services/core/agent-identity/agent-home.ts',
     'apps/server/src/services/tasks/agent-tools/task-agent-capabilities.ts',
-    'apps/server/src/services/runtimes/claude-code/mcp-tools/session-start-permission.ts',
-    'apps/server/src/services/runtimes/claude-code/mcp-tools/session-tools.ts',
+    'apps/server/src/services/core/operator/agent-tools/start-spin-off-capability.ts',
+    // The cross-agent scheduling rule Claude Code is told, out of `mcp-tools/tasks/` (C11).
+    'apps/server/src/services/runtimes/claude-code/messaging/turn-context/tasks-tools-context.ts',
     'apps/server/src/services/tasks/agent-tools/task-tools.ts',
     'apps/server/src/services/rooms/repo/room-repo-git.ts',
     // Who a turn may act as, and with what power (#dorkos, 2026-11-02 13:14).
@@ -886,6 +892,17 @@ test('installed package commands, and the person scope that lists them where it 
     'apps/server/src/services/session/package-command.ts',
   ]) {
     assert.equal(touchesSecurity([{ filename }], pattern), false, filename);
+  }
+});
+
+test('the wake registration store is a security path, by name (DOR-3563)', () => {
+  // Security asked for the folder by name, not only through the wider runs/ entry.
+  assert.ok(pathList.split('\n').includes('^apps/server/src/services/runs/wakes/'));
+  for (const filename of [
+    'apps/server/src/services/runs/wakes/wake-store.ts',
+    'apps/server/src/services/runs/wakes/wake-facts.ts',
+  ]) {
+    assert.ok(touchesSecurity([{ filename }], pattern), filename);
   }
 });
 
@@ -1034,7 +1051,7 @@ test('GitHub client reads named rulesets and paginates check runs', async (t) =>
   assert.equal((await api.checkRuns('head1'))[0].name, 'test');
   assert.match(urls[0], /\/rulesets\?per_page=100$/);
   assert.match(urls[1], /\/rulesets\/7$/);
-  assert.match(urls[2], /\/commits\/head1\/check-runs\?per_page=100$/);
+  assert.match(urls[2], /\/commits\/head1\/check-runs\?filter=all&per_page=100$/);
 });
 
 test('same SHA with a different base cannot reuse a no-security-paths approval', async () => {
@@ -1081,14 +1098,23 @@ test('fork verifier passes docs-only status written by trusted initializer', asy
 
 test('privileged initializer is confined to main, never the fork head or a base branch', () => {
   const initializer = initializerWorkflow;
-  assert.match(initializer, /^ {2}pull_request_target:/m);
+  const request = readFileSync(
+    new URL('../workflows/security-review-request.yml', import.meta.url),
+    'utf8'
+  );
+  // GitHub refuses pull_request_target on public repos since Dec 2, 2026: main's copy
+  // starts on workflow_run after the PR's security-review-request run, or on a dispatch.
+  assert.doesNotMatch(initializer, /^ {2}(pull_request|pull_request_target):/m);
   assert.doesNotMatch(workflow, /^ {2}pull_request_target:/m);
+  assert.match(initializer, /^ {2}workflow_run:\n {4}workflows: \[security-review-request\]$/m);
   assert.match(initializer, /ref: refs\/heads\/main$/m);
   assert.doesNotMatch(initializer, /pull_request.head|npm|pnpm/);
   assert.match(
-    initializer,
-    /pull_request_target:\n {4}types: \[opened, synchronize, reopened, edited, labeled, unlabeled\]/
+    request,
+    /^ {2}pull_request:\n {4}types: \[opened, synchronize, reopened, edited, labeled, unlabeled\]\n {4}branches: \[main\]$/m
   );
+  assert.match(request, /^name: security-review-request$/m);
+  assert.match(request, /^permissions: \{\}$/m);
 });
 
 test('docs-only fork verifier can beat initialization without a permanent red check', async () => {

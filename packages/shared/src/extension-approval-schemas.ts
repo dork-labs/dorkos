@@ -18,6 +18,7 @@
 import { z } from 'zod';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 export { runsAnyProgram } from './extension-approval/program-risk.js';
+export * from './extension-approval/trusted-sources.js';
 
 extendZodWithOpenApiOnce();
 
@@ -129,6 +130,16 @@ export function bridgeWriteAllowed(manifest: CapabilityManifest, method: string)
   );
 }
 
+/**
+ * Waking chats (spec `one-wake-and-watchers` §7.3), wherever a card shows a
+ * permission set, echoes it, or lists what is new: `wakes` (`allow.wakes`)
+ * and `watchTools` (the tools marked `registersWatches`). Absent: neither.
+ */
+const WakeGrantFields = {
+  wakes: z.boolean().optional(),
+  watchTools: z.array(z.string()).max(64).optional(),
+};
+
 /** Where an extension runs and what it may reach, as an approval card shows it (DOR-2686). */
 export const ExtensionApprovalPermissionsSchema = z
   .object({
@@ -151,6 +162,7 @@ export const ExtensionApprovalPermissionsSchema = z
     ),
     /** Whether it may message agents and start agent sessions (`allow.agents`). */
     agents: z.boolean(),
+    ...WakeGrantFields,
     /** Whether it has screens (a client bundle), which run sealed off in their own frame. */
     hasPage: z.boolean(),
     /**
@@ -204,6 +216,7 @@ export const ExtensionApprovalAdditionsSchema = z
     apps: z.array(z.string()).optional(),
     /** Places it now declares that its last approval did not cover (DOR-4282). */
     slots: z.array(z.string()).optional(),
+    ...WakeGrantFields,
   })
   .openapi('ExtensionApprovalAdditions');
 
@@ -413,6 +426,7 @@ export const ApproveExtensionRequestSchema = z
         appOpens: z.array(z.string()).max(20).optional(),
         /** The places the card said it shows in (DOR-4282). */
         slots: z.array(z.string()).max(20).optional(),
+        ...WakeGrantFields,
       })
       .optional(),
     /**
@@ -468,58 +482,6 @@ export function parseExtensionApprovalSubjectId(subjectId: string): ExtensionCop
   return { id, path, plugin, version };
 }
 
-/**
- * The one-time follow-up a person sees right after turning on an extension
- * whose copy provably came from a source they do not trust yet (spec
- * `flow-multiproject` §9.3, V9): "Next time, trust everything from
- * dork-labs/marketplace?". Returned only to the app that answered, never
- * stored or pushed, so it shows once, on that device.
- */
-export const ExtensionTrustOfferSchema = z
-  .object({
-    /** The exact normalized `owner/repo` "Yes" would trust. */
-    source: z.string().min(1),
-  })
-  .openapi('ExtensionTrustOffer');
-
-/** The one-time trust offer after an approval. */
-export type ExtensionTrustOffer = z.infer<typeof ExtensionTrustOfferSchema>;
-
-/** Body of `POST` and `DELETE /api/extensions/trusted-sources`. */
-export const TrustedSourceRequestSchema = z
-  .object({
-    /** A normalized `owner/repo`, as a trust offer or the trusted list named it. */
-    source: z.string().min(1).max(200),
-  })
-  .openapi('TrustedSourceRequest');
-
-/** Body of `POST` and `DELETE /api/extensions/trusted-sources`. */
-export type TrustedSourceRequest = z.infer<typeof TrustedSourceRequestSchema>;
-
-/** One code source a person trusts, as `GET /api/extensions/trusted-sources` lists it. */
-export const TrustedSourceSchema = z
-  .object({
-    /** The normalized `owner/repo`. */
-    source: z.string().min(1),
-    /** When the person trusted it. ISO 8601. */
-    trustedAt: z.string(),
-  })
-  .openapi('TrustedSource');
-
-/** One trusted code source. */
-export type TrustedSource = z.infer<typeof TrustedSourceSchema>;
-
-/** Response of `GET /api/extensions/trusted-sources`. */
-export const TrustedSourcesResponseSchema = z
-  .object({
-    /** Every trusted source, in the order they were trusted. */
-    sources: z.array(TrustedSourceSchema),
-  })
-  .openapi('TrustedSourcesResponse');
-
-/** Response of `GET /api/extensions/trusted-sources`. */
-export type TrustedSourcesResponse = z.infer<typeof TrustedSourcesResponseSchema>;
-
 /** The most extensions one "Allow all" may cover; a bigger set is approved one by one. */
 export const APPROVAL_SET_MAX_MEMBERS = 10;
 
@@ -546,6 +508,7 @@ export const ApprovalSetPermissionsSchema = z.object({
   appOpens: z.array(z.string()).max(20).optional(),
   /** The places it shows in (DOR-4282). */
   slots: z.array(z.string()).max(20).optional(),
+  ...WakeGrantFields,
 });
 
 /** The permission set one member was shown with. */
@@ -602,6 +565,11 @@ export async function approvalSetHash(
         appAccess: Object.entries(permissions.appAccess ?? {}).sort(),
         appOpens: [...(permissions.appOpens ?? [])].sort(),
         slots: [...(permissions.slots ?? [])].sort(),
+        // Only when present, so every set without wakes hashes as before.
+        ...(permissions.wakes ? { wakes: true } : {}),
+        ...(permissions.watchTools?.length
+          ? { watchTools: [...permissions.watchTools].sort() }
+          : {}),
       });
       return `${id}:${version}:${expectedDigest}:${await sha256(canonical)}`;
     })
@@ -647,6 +615,8 @@ export const ApprovalSetGrantSchema = z.object({
   agentTools: z.array(z.string()),
   /** Names of members that may message your agents and start chats (`allow.agents`). */
   agents: z.array(z.string()),
+  /** Names of members that may wake a chat that asks them to watch (`allow.wakes`). */
+  wakes: z.array(z.string()).optional(),
   /** What they may reach: anything (a full-access member), or these hosts. */
   network: z.object({ anything: z.boolean(), hosts: z.array(z.string()) }),
 });

@@ -62,16 +62,11 @@
       "tables": 0
     },
     "src/services/core/session-relay/index.ts": {
-      "space": 2,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/core/session-relay/live-deps.ts": {
       "space": 1,
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/core/session-relay/pin-store.ts": {
+    "src/services/core/session-relay/live-deps.ts": {
       "space": 1,
       "frontDoor": 0,
       "tables": 0
@@ -162,7 +157,7 @@
       "tables": 0
     },
     "src/services/runtimes/claude-code/folder-settings/agent-extensions-deny.ts": {
-      "space": 3,
+      "space": 2,
       "frontDoor": 0,
       "tables": 0
     },
@@ -201,26 +196,6 @@
       "frontDoor": 1,
       "tables": 0
     },
-    "src/services/runtimes/claude-code/mcp-tools/capability-mcp-tools.ts": {
-      "space": 6,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/mcp-tools/index.ts": {
-      "space": 7,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/mcp-tools/tasks/tasks-tools-context.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/mcp-tools/tool-timeout.ts": {
-      "space": 2,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/claude-code/messaging/credits-launch.ts": {
       "space": 0,
       "frontDoor": 1,
@@ -237,11 +212,6 @@
       "tables": 0
     },
     "src/services/runtimes/claude-code/repo-settings/launch-repo-config.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/repo-settings/repo-config-activity.ts": {
       "space": 1,
       "frontDoor": 0,
       "tables": 0
@@ -267,12 +237,12 @@
       "tables": 0
     },
     "src/services/runtimes/claude-code/shell-guard/guard-service.ts": {
-      "space": 2,
+      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },
     "src/services/runtimes/claude-code/tool-gate/extension-write-note.ts": {
-      "space": 3,
+      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },
@@ -336,11 +306,6 @@
       "frontDoor": 1,
       "tables": 0
     },
-    "src/services/runtimes/codex/policy/secret-file-activity.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/codex/tool-turn/outside-text-reads.ts": {
       "space": 2,
       "frontDoor": 0,
@@ -376,11 +341,6 @@
       "frontDoor": 1,
       "tables": 0
     },
-    "src/services/runtimes/connect/doe-credentials.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/connector-mcp/agent-identity-snapshots.ts": {
       "space": 1,
       "frontDoor": 0,
@@ -398,11 +358,6 @@
     },
     "src/services/runtimes/connector-mcp/router.ts": {
       "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/connector-tools.ts": {
-      "space": 2,
       "frontDoor": 0,
       "tables": 0
     },
@@ -517,7 +472,7 @@
       "tables": 0
     },
     "src/services/session/fleet/auto-handoff.ts": {
-      "space": 2,
+      "space": 1,
       "frontDoor": 1,
       "tables": 0
     },
@@ -537,7 +492,7 @@
       "tables": 0
     },
     "src/services/session/fleet/resume-service.ts": {
-      "space": 2,
+      "space": 1,
       "frontDoor": 1,
       "tables": 0
     },
@@ -581,11 +536,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/launch/verify-chat-agent.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/session/local-browser/capabilities.ts": {
       "space": 2,
       "frontDoor": 0,
@@ -598,11 +548,6 @@
     },
     "src/services/session/local-browser/outside-turn.ts": {
       "space": 3,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/session/local-browser/profile-removal/index.ts": {
-      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },
@@ -636,20 +581,10 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/origin/session-started-by-store.ts": {
-      "space": 0,
-      "frontDoor": 0,
-      "tables": 1
-    },
-    "src/services/session/origin/session-touch-store.ts": {
-      "space": 0,
-      "frontDoor": 0,
-      "tables": 1
-    },
     "src/services/session/recovery/rekey-metadata.ts": {
       "space": 1,
       "frontDoor": 0,
-      "tables": 7
+      "tables": 3
     },
     "src/services/session/resolution/resolve-session-defaults.ts": {
       "space": 1,
@@ -657,11 +592,6 @@
       "tables": 0
     },
     "src/services/session/runtime-turns/wake-cut-short-work.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/session/session-event-normalizer.ts": {
       "space": 1,
       "frontDoor": 0,
       "tables": 0

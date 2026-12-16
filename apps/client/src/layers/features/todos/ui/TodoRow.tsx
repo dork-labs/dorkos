@@ -1,6 +1,7 @@
 /**
  * One to-do in a list: a check circle that completes it in place, its title, when it is due,
- * who has it, and the quiet facts about where it came from.
+ * who has it, and the quiet facts about where it came from. An open agent's to-do can be run
+ * again from the row.
  *
  * @module features/todos/ui/TodoRow
  */
@@ -29,6 +30,13 @@ export interface TodoRowProps {
   onComplete?: () => void;
   /** Put a just-completed row back. Present only for the moment the row is held. */
   onUndo?: () => void;
+  /** Ask its agent to work on it again (DOR-5703). Present only for an open agent's to-do. */
+  onRunAgain?: () => void;
+  /**
+   * Its run ended and waits for an answer, but this window does not prove the owner, who alone may
+   * run it again: a fact on the details line says so, and Run again is not offered.
+   */
+  runAgainOwnerOnly?: boolean;
   /** The drag handle, drawn first, while the list is in "My order". */
   handle?: ReactNode;
   /** The row's node, for a list that drags it. */
@@ -139,6 +147,8 @@ export function TodoRow({
   roomTitle,
   onComplete,
   onUndo,
+  onRunAgain,
+  runAgainOwnerOnly = false,
   handle,
   rowRef,
   style,
@@ -183,6 +193,7 @@ export function TodoRow({
   }
   // Only an agent's to-do runs a turn, so the limit means nothing on the person's own.
   if (todo.strangerBound && todo.assignee.kind === 'agent') parts.push(<LimitedBadge />);
+  if (runAgainOwnerOnly) parts.push(<span>Only the owner can run it again here</span>);
   return (
     <li
       ref={rowRef}
@@ -248,6 +259,17 @@ export function TodoRow({
         </div>
         <FactLine parts={parts} />
       </motion.div>
+      {onRunAgain && (
+        <Button
+          size="xs"
+          variant="ghost"
+          // Level with the title, and a full finger's reach on a phone, like Undo.
+          className="mt-1.5 shrink-0 max-md:h-11 max-md:px-3 md:mt-1"
+          onClick={onRunAgain}
+        >
+          Run again
+        </Button>
+      )}
       {trailing}
     </li>
   );

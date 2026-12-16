@@ -37,7 +37,7 @@ describe('GET /api/config', () => {
     ['the desk', undefined, false, false],
     ['the own tunnel', 'own-tunnel', true, false],
     ['managed access', 'managed', true, false],
-    ['Wi-Fi', 'lan', true, true],
+    ['network', 'lan', true, true],
   ] as const)(
     'describes approval confirmation from %s with server-owned facts',
     async (_name, via, needsStepUp, onNetwork) => {
@@ -292,22 +292,6 @@ describe('GET /api/config', () => {
       FRESH_GRAPH_TIMEOUT_MS
     );
   });
-
-  it(
-    'reports to-dos on by default, and off when DORKOS_TODOS_ENABLED=false is set at boot (DOR-3088, DOR-5071)',
-    async () => {
-      expect((await getConfig()).todos).toEqual({ enabled: true });
-      process.env.DORKOS_TODOS_ENABLED = 'false';
-      try {
-        vi.resetModules();
-        await bootConfigApp(tmp.dir);
-        expect((await getConfig()).todos).toEqual({ enabled: false });
-      } finally {
-        delete process.env.DORKOS_TODOS_ENABLED;
-      }
-    },
-    FRESH_GRAPH_TIMEOUT_MS
-  );
 
   // Settings states the threshold in force next to the greeting switch
   // (DOR-1046, spec team-room-home D5.2).

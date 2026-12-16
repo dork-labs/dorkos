@@ -46,6 +46,9 @@ import { removeFixtureTree, silenceGitAutoMaintenance } from './fixture-git.js';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { editBaselineStore } from '../../../diff/index.js';
+import { useRealComputerReads } from '../../../runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 /** One launched turn: who it was for, and the room context it launched with. */
 interface Launched {

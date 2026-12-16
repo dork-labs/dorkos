@@ -70,6 +70,11 @@ import {
 import type { CallerAgentResolver, CallerMarksResolver } from './task-tool-parts.js';
 import { reachOf } from './task-tool-reach.js';
 
+/**
+ * The schedule tools' names, for the tests that list them beside this domain.
+ *
+ * @internal Exported for testing.
+ */
 export { TASKS_AGENT_TOOL_NAMES };
 
 /** The tasks tool deps, or `undefined` when the registry was composed without them. */
@@ -84,6 +89,7 @@ function toolDepsOf(deps: CapabilityDeps): AgentToolDeps | undefined {
  *
  * @param tools - The tool deps, for the marks reader.
  * @param identity - The calling agent, when the request carried a resolved identity token.
+ * @internal Exported for testing.
  */
 export function externalCallerMarks(
   tools: Pick<AgentToolDeps, 'tasksReach'>,
@@ -100,6 +106,7 @@ export function externalCallerMarks(
  * dropping a credential never reaches further than having none.
  *
  * @param identity - The calling agent, when the request carried a resolved token.
+ * @internal Exported for testing.
  */
 export function externalCallerAgent(
   identity: Pick<AgentIdentity, 'agentPath' | 'inactive'> | undefined

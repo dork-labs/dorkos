@@ -29,6 +29,7 @@ import { appRoutes } from '@/layers/shared/lib';
 import { useCallback, useEffect } from 'react';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { Cable, LayoutDashboard, Sparkles, Store, Users } from 'lucide-react';
+import { useUpdateNotices } from '@/layers/entities/marketplace';
 import { useMeshAgentPaths } from '@/layers/entities/mesh';
 import { useStartNewSession } from '@/layers/entities/session';
 import { isHomeSurfacePath, TOUR_ANCHORS } from '@/layers/shared/config';
@@ -36,6 +37,8 @@ import { cn, openLink, setAskDorkBotOrigin } from '@/layers/shared/lib';
 import { useIsMobile } from '@/layers/shared/model';
 import {
   Button,
+  CORNER_COUNT_CAP,
+  CountPill,
   SIDEBAR_ICON_CONTROL,
   SIDEBAR_ICON_INLINE,
   Tooltip,
@@ -110,6 +113,10 @@ export function SidebarFooterStrip() {
   // A second implementation would be a second `nav-agents` anchor to keep
   // alive, and a second place for a fifth destination to be forgotten.
   const isMobile = useIsMobile();
+  // Packages with an update the person hears about (DOR-3829): a neutral count
+  // on Marketplace. A security fix doesn't change its tone; its Inbox card is
+  // the urgent signal.
+  const marketplaceUpdates = useUpdateNotices().data?.behindCount ?? 0;
 
   return (
     <div data-testid="sidebar-footer-strip">
@@ -131,6 +138,7 @@ export function SidebarFooterStrip() {
             destination={destination}
             isActive={destination.isActive(pathname)}
             labelled={isMobile}
+            count={destination.to === appRoutes.marketplace().to ? marketplaceUpdates : 0}
             onClick={() => navigate({ to: destination.to })}
           />
         ))}
@@ -187,6 +195,12 @@ function useDevPlaygroundShortcut(): void {
   }, []);
 }
 
+/** "3 updates", or "more than 9 updates" past the count the pill spells out. */
+function countWords(count: number): string {
+  if (count > CORNER_COUNT_CAP) return `more than ${CORNER_COUNT_CAP} updates`;
+  return count === 1 ? '1 update' : `${count} updates`;
+}
+
 /**
  * One destination glyph.
  *
@@ -196,20 +210,26 @@ function DestinationButton({
   destination,
   isActive,
   labelled,
+  count = 0,
   onClick,
 }: {
   destination: Destination;
   isActive: boolean;
   /** Draw the name beside the glyph, in a thumb-sized row — the You tab. */
   labelled: boolean;
+  /** How many updates wait there, drawn as a count; `0` draws none. */
+  count?: number;
   onClick: () => void;
 }) {
   const Icon = destination.icon;
+  // "Marketplace, 3 updates": the count is part of the name, so the pill
+  // itself is hidden from assistive tech.
+  const name = count > 0 ? `${destination.label}, ${countWords(count)}` : destination.label;
   const button = (
     <button
       type="button"
       onClick={onClick}
-      aria-label={destination.label}
+      aria-label={name}
       aria-current={isActive ? 'page' : undefined}
       data-sidebar-destination=""
       data-testid={destination.testId}
@@ -223,6 +243,7 @@ function DestinationButton({
     >
       <Icon className="size-(--size-icon-sm) shrink-0" />
       {destination.label}
+      <CountPill count={count} tone="neutral" cap={CORNER_COUNT_CAP} className="ml-auto" />
     </button>
   );
   // **No tooltip here, and that is the point.** A tooltip is the only name
@@ -238,7 +259,7 @@ function DestinationButton({
           variant="ghost"
           size="icon-xs"
           onClick={onClick}
-          aria-label={destination.label}
+          aria-label={name}
           aria-current={isActive ? 'page' : undefined}
           // Structural, and load-bearing for the browser spec that guards
           // "four places — nothing else". A locator that matched the four
@@ -251,13 +272,14 @@ function DestinationButton({
             // `focus-ring` by name, the panel's one ring for a standalone
             // control: the Button draws the same outline, and saying so here
             // keeps the strip's controls on one recipe (Phase 4 S5).
-            'focus-ring',
+            'focus-ring relative',
             isActive
               ? 'text-sidebar-accent-foreground bg-sidebar/70 hover:bg-sidebar/70'
               : 'text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar/50'
           )}
         >
           <Icon className={SIDEBAR_ICON_CONTROL} />
+          <CountPill count={count} tone="neutral" placement="corner" />
         </Button>
       </TooltipTrigger>
       <TooltipContent side="top">{destination.label}</TooltipContent>

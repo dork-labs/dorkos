@@ -178,15 +178,16 @@ interface DataProviderContext {
   emit(event: string, data: unknown): void;
   readonly extensionId: string;
   readonly extensionDir: string;
-  readonly dorkHome: string; // the DorkOS data directory
+  readonly dorkHome: string; // DorkOS data dir
   // Agent accounts, usage, and the account advisor; types in @dorkos/extension-api/server
   readonly accounts: AccountsApi;
   // Message an agent: send({ to, text, context?, idempotencyKey }) → { messageId, status };
   // subscribe(fn) → turn.started / turn.done / turn.failed by messageId
   readonly agent: AgentApi;
-  // Bind handlers for the tools extension.json declares (call during register)
+  // Bind handlers for the tools extension.json declares (in register)
   readonly tools: { handle(name: string, handler: (input: unknown,
-    call: { signal: AbortSignal; agentId: string | null }) => unknown | Promise<unknown>): void };
+    call: { signal: AbortSignal; agentId: string | null; callId: string })
+    => unknown | Promise<unknown>): void };
 }
 \`\`\`
 

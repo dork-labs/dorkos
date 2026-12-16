@@ -239,7 +239,7 @@ The tick may never author a `ratchet-release` or a `field-changes` entry, and it
 ### 4.8 Discovery for agents
 
 - `.claude/rules/ci-pipeline.md`, with `paths:` covering every gate source, every invoked script, `turbo.json`, `lefthook.yml`, `.claude/settings.json` and `ci/**`. It holds the change protocol in about 20 lines: hypothesis, `/ci-record`, releases, the deadlock invariant, the fence, and the exact `git show origin/ci-steward-data:...` commands. It is projected to `.agents/` per `syncing-agent-skills`.
-- `contributing/ci.md` is the full guide, tracked by `contributing/INDEX.md`, the docs coverage map and `/docs:status`.
+- `contributing/ci.md` is the full guide, tracked by `contributing/INDEX.md`, the docs coverage map and `/docs-status`.
 - AGENTS.md's CI section shrinks to a short pointer, which also reduces always-loaded context.
 - The skill `stewarding-ci-pipeline` (canonical in `.agents/skills/`) holds the method: PDCA, precedence, SLOs, ratchets, the fence, how to write a narrow hypothesis, and this repo's anti-patterns.
 - **User entry points are skills, not commands.** Claude Code folded commands into skills, and `.claude/commands` is legacy, so nothing goes in `.claude/commands/ci/`. Each entry point is a skill in `.agents/skills/` with `disable-model-invocation: true`, named with a hyphen (project skills cannot use a colon), and each wraps one `pnpm ci:<verb>` engine command:

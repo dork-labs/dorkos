@@ -21,6 +21,36 @@ export const ConnectorAgentAllowanceScopeSchema = z
 /** What an allowance covers. */
 export type ConnectorAgentAllowanceScope = z.infer<typeof ConnectorAgentAllowanceScopeSchema>;
 
+/** The one app an allowance covers today. */
+export const AGENT_ALLOWANCE_TOOLKIT = 'linear';
+
+/**
+ * The writes an allowance covers, by exact operation name: issues and comments only. Everything
+ * else asks, including a raw query, every project, team, label, cycle, attachment, relation,
+ * reaction or webhook action, every delete, and any operation the app adds later.
+ */
+export const AGENT_ALLOWANCE_WRITE_OPERATIONS: readonly string[] = [
+  'LINEAR_CREATE_LINEAR_ISSUE',
+  'LINEAR_UPDATE_ISSUE',
+  'LINEAR_CREATE_LINEAR_COMMENT',
+  'LINEAR_UPDATE_LINEAR_COMMENT',
+];
+
+/** The most allowed writes one agent makes on one connection in a rolling hour. */
+export const AGENT_ALLOWANCE_WRITES_PER_HOUR = 30;
+
+/**
+ * The one destructive action an allowance covers: archiving an issue, which Linear can undo. A
+ * hard delete and every other destructive action always ask.
+ */
+export const AGENT_ALLOWANCE_ARCHIVE_OPERATION = 'LINEAR_ARCHIVE_ISSUE';
+
+/** The most allowed archives one agent makes on one connection in a rolling hour. */
+export const AGENT_ALLOWANCE_ARCHIVES_PER_HOUR = 10;
+
+/** The two connector tools an allowance covers calls of: a write, or a destructive call. */
+export type AgentAllowanceTool = 'connectors.execute_write' | 'connectors.execute_destructive';
+
 /** The most teams one allowance names. */
 export const AGENT_ALLOWANCE_MAX_TEAMS = 50;
 
@@ -93,3 +123,34 @@ export const ConnectorAgentAllowanceChangeSchema = z
   .openapi('ConnectorAgentAllowanceChange');
 /** What setting or lifting one agent's allowance did. */
 export type ConnectorAgentAllowanceChange = z.infer<typeof ConnectorAgentAllowanceChangeSchema>;
+
+/** One team in the app an agent can see, for the person's team picker. */
+export const ConnectorAllowanceTeamSchema = z
+  .object({
+    /** The app's team id, the value an allowance names. */
+    id: z.string().min(1).max(100),
+    /** The team's name, as the app shows it. */
+    name: z.string().min(1).max(200),
+    /** Its short key (`ENG`), when it has one. */
+    key: z.string().min(1).max(200).nullable(),
+  })
+  .strict()
+  .openapi('ConnectorAllowanceTeam');
+/** One team in the app an agent can see. */
+export type ConnectorAllowanceTeam = z.infer<typeof ConnectorAllowanceTeamSchema>;
+
+/** The teams one agent can see on one connection, read through its own Read access. */
+export const ConnectorAllowanceTeamsSchema = z
+  .object({
+    connectionId: z.string().min(1),
+    agentId: z.string().min(1),
+    /** False when they couldn't be read: no Read access, a paid read, or the app failed. */
+    available: z.boolean(),
+    /** One page of the teams, by name; empty when `available` is false. */
+    teams: z.array(ConnectorAllowanceTeamSchema).max(250),
+    nextCursor: nextCursorOutput,
+  })
+  .strict()
+  .openapi('ConnectorAllowanceTeams');
+/** The teams one agent can see on one connection. */
+export type ConnectorAllowanceTeams = z.infer<typeof ConnectorAllowanceTeamsSchema>;

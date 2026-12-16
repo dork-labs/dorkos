@@ -226,10 +226,9 @@ describe('InboxBell — an extension waiting to be turned on', () => {
     clearInboxRequest();
   });
 
-  // Purpose: Security's words for a copy allowed before whose files changed:
-  // the sentence, what changed and when, and its own two answers (Nov 8).
-  const PAUSED_TITLE =
-    'Flow’s files changed since you allowed it. Its screens are paused until you look.';
+  // Purpose: an update allowed before whose files changed says it was updated
+  // (DOR-4984), with what changed and when, and its own two answers (Nov 8).
+  const PAUSED_TITLE = 'Flow was updated. Its screens are paused until you look.';
   // The Designer's words for a changed copy that also wants a new power
   // (DOR-4531): the title says so before the body lists each one.
   const WANTS_MORE_TITLE =
@@ -251,9 +250,7 @@ describe('InboxBell — an extension waiting to be turned on', () => {
 
     const title = await screen.findByText(PAUSED_TITLE);
     const row = title.closest('[data-slot="inbox-decision-row"]') as HTMLElement;
-    expect(
-      within(row).getByText(/^Version 1\.2\.0 → 1\.3\.0 · index\.ts · Noticed /)
-    ).toBeInTheDocument();
+    expect(row).toHaveTextContent(/v1\.2\.0 →to v1\.3\.0 · index\.ts · Noticed /);
     expect(screen.queryByText(/was updated from/)).not.toBeInTheDocument();
     expect(
       within(row)

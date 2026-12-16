@@ -47,7 +47,7 @@ import {
   registerEveryFolderAsHome,
 } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { CONNECTOR_RUNTIME_TOOL_TIMEOUT_MS } from '../../connector-tools.js';
-import { CONNECTOR_REQUEST_LIVE_HOLD_MS } from '../../../connectors/runtime-capability-scope.js';
+import { CONNECTOR_REQUEST_LIVE_HOLD_MS } from '@dorkos/shared/constants';
 import { CanonicalConnectorRuntimeAuthorityResolver } from '../../../connectors/principal/runtime-authority-resolver.js';
 import { ConnectorRuntimePrincipalService } from '../../../connectors/principal/runtime-principal-service.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
@@ -73,7 +73,6 @@ vi.mock('../enumerate-mcp-servers.js', () => ({
   enumerateCodexMcpServers: vi.fn(async () => null),
 }));
 vi.mock('../scan-skill-commands.js', () => ({ scanSkillCommands: vi.fn(() => []) }));
-
 const configState = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 
 vi.mock('../../../core/config-manager.js', async (importOriginal) => {

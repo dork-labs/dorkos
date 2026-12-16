@@ -86,6 +86,12 @@ export const LinkedComputerSchema = LinkedComputerV1Schema.extend({
    * one: a Mac linked for the chat operations has no record.
    */
   hostId: HostRefSchema.optional(),
+  /**
+   * Set when the hub signed everyone out (`hub/hub-sessions-end.ts`): the
+   * secret no longer opens a connection, and the computer must re-key with a
+   * request signed by its pinned key ({@link rekeyLinkedComputer}).
+   */
+  rekeyNeeded: z.literal(true).optional(),
 }).refine((row) => row.hostId === undefined || row.role === 'agent-computer', {
   message: 'only an agent computer has a record',
   path: ['hostId'],
@@ -95,7 +101,7 @@ export const LinkedComputerSchema = LinkedComputerV1Schema.extend({
 export type LinkedComputer = z.infer<typeof LinkedComputerSchema>;
 
 /** Fields only format 2 has; a format 1 record holding one is not upgraded. */
-const V2_ONLY = ['role', 'linkedVia', 'hostId'];
+const V2_ONLY = ['role', 'linkedVia', 'hostId', 'rekeyNeeded'];
 
 /**
  * A stored record of either format, read as format 2: a format 1 record is a
@@ -285,6 +291,17 @@ export class LinkedComputerKeyMismatchError extends Error {
 }
 
 /**
+ * Thrown when the link code a link was made with was voided while the link
+ * was in flight (the hub signed everyone out). Nothing is written.
+ */
+export class LinkCodeVoidedError extends Error {
+  constructor() {
+    super('That link code no longer works');
+    this.name = 'LinkCodeVoidedError';
+  }
+}
+
+/**
  * Store a computer's record, or replace the record of one already linked under
  * the same id and the same key (a relink, which rotates its secret). Mints
  * nothing: the caller (step B3) made the secret and hands over only its hash.
@@ -298,11 +315,14 @@ export class LinkedComputerKeyMismatchError extends Error {
  *
  * @param input - The computer's id, secret hash, public key, and its role and pipe from the code.
  * @param dorkHome - The data folder; defaults to the live one.
+ * @param codeStillGood - Whether the code it was linked with still counts,
+ *   checked under the lock ({@link LinkCodeVoidedError}).
  * @returns The stored record, and whether it replaced one.
  */
 export async function storeLinkedComputer(
   input: LinkComputerInput,
-  dorkHome: string = resolveDorkHome()
+  dorkHome: string = resolveDorkHome(),
+  codeStillGood: () => boolean = () => true
 ): Promise<{ record: LinkedComputer; replaced: boolean }> {
   const record = LinkedComputerSchema.parse({
     v: 2,
@@ -310,6 +330,7 @@ export async function storeLinkedComputer(
     linkedAt: new Date().toISOString(),
   });
   return withFileLock(filePath(dorkHome), async (write) => {
+    if (!codeStillGood()) throw new LinkCodeVoidedError();
     const read = readLinkedComputersChecked(dorkHome);
     if (!read.ok) throw new LinkedComputersUnreadableError();
     const all = read.rows;
@@ -377,6 +398,77 @@ export async function setLinkedComputerHostId(
       dorkHome,
       write,
       all.map((c) => (c === row ? updated : c))
+    );
+    return true;
+  });
+}
+
+/** What {@link endRelaySecrets} did. */
+export interface EndedRelaySecrets {
+  /** Computers kept, whose secret no longer works until they re-key. */
+  rekeyNeeded: string[];
+  /** Computers linked at or after the exposure began, now forgotten. */
+  dropped: string[];
+}
+
+/**
+ * Stop every linked computer's relay secret working, for "sign everyone out"
+ * (`hub/hub-sessions-end.ts`). A computer linked at or after `since` is
+ * forgotten, and its owner links it again. Every other computer is marked to re-key with its pinned key. With
+ * no `since`, the exposure may have started at any time, so every computer is
+ * forgotten. Safe to run twice. Refuses, writing nothing, while the file is
+ * there and does not parse. Closes no connection; the caller does.
+ *
+ * @param since - When the exposure may have started, or `null` for unknown.
+ * @param dorkHome - The data folder; defaults to the live one.
+ */
+export async function endRelaySecrets(
+  since: Date | null,
+  dorkHome: string = resolveDorkHome()
+): Promise<EndedRelaySecrets> {
+  return withFileLock(filePath(dorkHome), async (write) => {
+    const read = readLinkedComputersChecked(dorkHome);
+    if (!read.ok) throw new LinkedComputersUnreadableError();
+    // A link still in flight is refused where it is written (its code is void).
+    const linkedBefore = (row: LinkedComputer) =>
+      since !== null && new Date(row.linkedAt).getTime() < since.getTime();
+    const kept = read.rows
+      .filter(linkedBefore)
+      .map((row) => LinkedComputerSchema.parse({ ...row, rekeyNeeded: true }));
+    const dropped = read.rows.filter((row) => !linkedBefore(row)).map((row) => row.computerId);
+    if (read.rows.length > 0) await writeList(dorkHome, write, kept);
+    return { rekeyNeeded: kept.map((row) => row.computerId), dropped };
+  });
+}
+
+/**
+ * Give a marked computer the relay secret it picked, by hash, once its signed
+ * re-key checked out (`computer-rekey.ts`). The same hash again answers `true`;
+ * an unlinked or unmarked computer, or another computer's hash, `false`.
+ *
+ * @param computerId - The computer re-keying.
+ * @param secretHash - SHA-256 of its new relay secret ({@link relaySecretHash}).
+ * @param dorkHome - The data folder; defaults to the live one.
+ */
+export async function rekeyLinkedComputer(
+  computerId: string,
+  secretHash: string,
+  dorkHome: string = resolveDorkHome()
+): Promise<boolean> {
+  return withFileLock(filePath(dorkHome), async (write) => {
+    const read = readLinkedComputersChecked(dorkHome);
+    if (!read.ok) return false;
+    const row = read.rows.find((c) => c.computerId === computerId);
+    // The same re-key again, its answer lost: already done.
+    if (row && !row.rekeyNeeded && row.secretHash === secretHash) return true;
+    if (!row?.rekeyNeeded) return false;
+    if (read.rows.some((c) => c.secretHash === secretHash)) return false;
+    const { rekeyNeeded: _done, ...rest } = row;
+    const updated = LinkedComputerSchema.parse({ ...rest, secretHash });
+    await writeList(
+      dorkHome,
+      write,
+      read.rows.map((c) => (c === row ? updated : c))
     );
     return true;
   });

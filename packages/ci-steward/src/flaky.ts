@@ -83,6 +83,7 @@ const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\
  *   ends with it gives the location.
  * @param at - A location the runner reports directly (Playwright), used when
  *   its file is the test file.
+ * @internal Exported for testing.
  */
 export function failureSignature(
   message: unknown,

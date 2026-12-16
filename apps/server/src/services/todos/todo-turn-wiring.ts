@@ -29,6 +29,15 @@ export interface TodoTurnSeamDeps {
   readonly reserveChat?: PreparedTodo['reserveChat'];
   /** The person's Direct chats and the card writer; the live rooms unless a test passes its own. */
   readonly directChats?: TodoDirectChatPort;
+  /**
+   * Why the agent may not work in a to-do's folder, or undefined when it may: the boundary, a
+   * room's files and the place rule, asked as the agent, as its own start would (DOR-5704).
+   * Absent, no folder is ever used.
+   */
+  readonly folderRefusal?: (
+    agentPath: string,
+    folder: string
+  ) => Promise<{ refused: string } | { cwd: string }>;
 }
 
 /**
@@ -37,7 +46,9 @@ export interface TodoTurnSeamDeps {
  *
  * @param deps - The database and the lazy agent registry.
  */
-export function todoTurnSeams(deps: TodoTurnSeamDeps): Omit<TodoTurnsDeps, 'db' | 'now'> {
+export function todoTurnSeams(
+  deps: TodoTurnSeamDeps
+): Omit<TodoTurnsDeps, 'db' | 'now' | 'readTodo' | 'turnLive' | 'limits'> {
   const chats = deps.directChats ?? todoDirectChatPort(deps.db);
   return {
     async prepare(request) {
@@ -45,6 +56,17 @@ export function todoTurnSeams(deps: TodoTurnSeamDeps): Omit<TodoTurnsDeps, 'db' 
       const manifest = mesh?.get(request.agentId);
       const agentPath = mesh?.getProjectPath(request.agentId);
       if (!manifest || !agentPath) throw new Error('That agent is not on the team.');
+      // The folder as checked, resolved, so a link changed after the check cannot move the turn.
+      let cwd: string | undefined;
+      if (request.folder) {
+        const checked = deps.folderRefusal
+          ? await deps.folderRefusal(agentPath, request.folder)
+          : { refused: 'nothing here can check it' };
+        if ('refused' in checked) {
+          throw new Error(`The to-do's folder cannot be used: ${checked.refused}`);
+        }
+        cwd = checked.cwd;
+      }
       // The person's Direct chat with the agent: where their own to-do runs, and where a to-do the
       // person gave gets its card, whichever chat runs the turn. A to-do one agent gives another
       // makes no chat and no card. A chat or card that can't be made never stops the turn.
@@ -85,6 +107,7 @@ export function todoTurnSeams(deps: TodoTurnSeamDeps): Omit<TodoTurnsDeps, 'db' 
             ? { reserveChat: deps.reserveChat }
             : {}),
         agentId: request.agentId,
+        ...(cwd ? { cwd } : {}),
         content: request.content,
         tier: 'owner',
         runtime: manifest.runtime,

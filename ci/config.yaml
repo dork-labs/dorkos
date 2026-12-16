@@ -326,7 +326,7 @@ canary:
   exempt:
     security-gate.yml: Checks approval on live PR heads and queue membership; main has neither a PR diff nor a live merge group.
     not-held.yml: Reads a live pull request's labels; main has no pull request and no labels, so there is nothing for it to check here.
-    release-window.yml: Judges a live pull request or merge group against the freeze variable and npm; main has neither, and release-window-refresh.yml already re-reads the window after every push to main.
+    release-window.yml: Judges a live pull request or merge group against the freeze variable and the back-merge proof; main has neither, and release-window-refresh.yml already re-reads the window after every push to main.
     pr-gates.yml: Reads a live pull request's Security sign-off (label or cloud verdict); main has no pull request, so there is nothing for it to check here.
     credential-free-build.yml: An affected-only build that reads a base SHA no scheduled run carries, and at a 21% failure rate it would cry wolf every day rather than report a break.
     changelog-fragment-check.yml: Measures a pull request's diff and labels against its base; main has no diff and no labels, so there is nothing for it to check here.
@@ -475,8 +475,16 @@ local:
   stale_after_days: 3
   retired_after_days: 14
 
-  # THE HOST-WIDE CAP ON HEAVY LOCAL RUNS (scripts/heavy-run-lock.sh,
-  # DOR-2160; host-wide, held by flock, since DOR-3274). Several agents and the operator's dev server share this box, and
+  # THE FALLBACK LOCK (scripts/heavy-run-lock.sh, DOR-2160; host-wide, held by
+  # flock, since DOR-3274). Since DOR-4209 most heavy runs, `pnpm heavy`
+  # included, wait in DorkOS's load gate instead, under the app's
+  # `runtimes.loadGate` settings, and never read the numbers below. These cover
+  # only what still skips the gate: the commit hook's lint, a bare turbo run
+  # and a job whose gate turn could not start. The words, and why there are two
+  # sets of numbers: contributing/concurrency-and-load.md. The history below is
+  # from before the gate.
+  #
+  # Several agents and the operator's dev server share this box, and
   # nothing coordinated their test runs: each `turbo test --affected
   # --concurrency=1` runs one suite at a time but lets vitest keep a worker per
   # core, so each gate is a whole machine's worth of work. Four at once measured
@@ -558,3 +566,12 @@ local:
   heavy_second_swap_growth_max_mb: 512
   heavy_second_max_load: 16
   heavy_second_disk_min_gb: 50
+  # THE DISK FLOOR (ci/ledger/261211-075000-heavy-disk-floor; scripts/lib/heavy-disk.sh).
+  # Every heavy job (never the commit gate) reads the free disk first. Under
+  # heavy_disk_floor_gb it runs nothing and exits 75; under heavy_disk_alert_gb
+  # it runs after printing the top five growers by path and owner. 25 is the
+  # floor contributing/ci.md has named since October, which nothing enforced
+  # for the first job; 30 gives a warning band before it. On 2026-12-10 the
+  # Mac went from 26 GB to 2.2 GB in an hour with dork.db open.
+  heavy_disk_floor_gb: 25
+  heavy_disk_alert_gb: 30

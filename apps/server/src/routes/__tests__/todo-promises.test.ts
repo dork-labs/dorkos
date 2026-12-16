@@ -19,6 +19,9 @@ import type { CapabilityRequestFacts } from '../../services/core/capabilities/in
 import { todos, eq, type Db } from '@dorkos/db';
 import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
+/** A request a browser marked as another site's: never the person (ADR 261215-195850). */
+const CROSS_SITE = { 'Sec-Fetch-Site': 'cross-site' };
+
 vi.mock('../../lib/logger.js', () => ({
   logger: { warn: vi.fn(), debug: vi.fn(), info: vi.fn(), error: vi.fn() },
 }));
@@ -135,9 +138,12 @@ describe('to-do routes', () => {
 
   describe('person authority needs proof (DOR-3088, Security Must for PR 2)', () => {
     it('never mints person authority from the open gate once an owner account exists: login off, no agent headers, no cookie', async () => {
-      // `isOwner` passes, as it does for any program on this computer with login off.
+      // `isOwner` passes, as it does for any program on this computer with login off. The owner
+      // here is the deps' own, which `personProof` does not read, so another site's mark stands in
+      // for a request that proves nobody.
       const res = await request(fixtureServer)
         .post('/api/agents/agent-ana/todo-promises')
+        .set(CROSS_SITE)
         .send({ what: 'Delete the staging bucket' });
       expect(res.status).toBe(201);
       expect(power(res.body.id)).toEqual({
@@ -156,6 +162,7 @@ describe('to-do routes', () => {
 
       const res = await request(fixtureServer)
         .patch(`/api/todo-promises/${made.id}`)
+        .set(CROSS_SITE)
         .send({ state: 'open', dueAt: '2099-10-12T09:00:00Z' });
       expect(res.status).toBe(200);
       expect(power(made.id)).toEqual({ authority: 'runtime-default', marks: '{"outsider":true}' });
@@ -170,6 +177,7 @@ describe('to-do routes', () => {
 
       const res = await request(fixtureServer)
         .patch(`/api/todo-promises/${made.id}`)
+        .set(CROSS_SITE)
         .send({ state: 'kept', note: 'Made-up note from a program on this computer' });
       expect(res.status).toBe(200);
       expect(power(made.id)).toEqual({ authority: before.authority, marks: '{"outsider":true}' });
@@ -335,6 +343,7 @@ describe('to-do routes', () => {
     it('still stores its add at the stranger bound and needs a note to drop one somebody gave', async () => {
       const added = await request(fixtureServer)
         .post('/api/agents/agent-ana/todo-promises')
+        .set(CROSS_SITE)
         .send({ what: 'Send Acme the quote' });
       expect(power(added.body.id)).toEqual({
         authority: 'runtime-default',
@@ -347,6 +356,7 @@ describe('to-do routes', () => {
       );
       const res = await request(fixtureServer)
         .patch(`/api/todo-promises/${given.id}`)
+        .set(CROSS_SITE)
         .send({ state: 'dropped' });
       expect(res.status).toBe(400);
       expect(res.body.code).toBe('invalid_request');

@@ -45,7 +45,7 @@ vi.mock('@dorkos/shared/manifest', async (importOriginal) => ({
 import { createTaskToolReach } from '../../../startup/agent-tool-reach/task-tool-reach.js';
 import { gatedToolCall } from './dorkos-tool-gate.fixtures.js';
 import { createExternalMcpServer } from '../mcp-server.js';
-import { createDorkOsToolServer } from '../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../startup/agent-tool-reach/in-session-tools.js';
 import { readOnlyMcpToolNamesOf } from '../external-mcp/tool-security.js';
 import { UI_COMMAND_REACH, UiCommandSchema } from '@dorkos/shared/schemas';
 import {
@@ -137,7 +137,7 @@ interface RegisteredTool {
 
 /** The two real servers, built from the real composers. */
 const REAL_SERVERS = {
-  'in-session': () => createDorkOsToolServer(createDeps()).instance,
+  'in-session': () => composeDorkOsToolServer(createDeps()).instance,
   external: () => createExternalMcpServer(createDeps()),
 };
 
@@ -165,7 +165,7 @@ const capabilityTiers = new Map<string, string>([
     cap.surfaces.mcp ? [[cap.surfaces.mcp.toolName, cap.tier] as const] : []
   ),
   // The connector tools declare no ordinary surface: Claude's session registers them by id
-  // (`registerClaudeConnectorCapabilityTools`), and Claude Code may show the dot as `_`.
+  // (`inSessionCapabilityTools`), and Claude Code may show the dot as `_`.
   ...DOCS_REGISTRY.capabilities
     .filter((cap) => isConnectorRuntimeCapabilityId(cap.id))
     .flatMap((cap) => [[cap.id, cap.tier] as const, [cap.id.replace('.', '_'), cap.tier] as const]),
@@ -276,7 +276,7 @@ describe('the tools gated by their old names', () => {
       /** Each auto-allowed tool that changes something or reads other people's words, and why. */
       const AUTO_ALLOW_ACT_REASONS: Record<string, string> = {
         accounts_probe:
-          "Reads one idle Claude account's usage numbers by starting Claude Code on an idle prompt: no turn runs, nothing is spent, no transcript is written, and nothing a person owns changes (DOR-3289). It keeps its own floor of one try a minute per account, single-flight, whoever calls it. It asks in a turn held to a ceiling (a Wi-Fi message from anyone but the owner, say). Below Full, the tool itself refuses a turn carrying that Wi-Fi mark; at Full it runs, with one Activity line. A stranger on a chat app or in a room marks nothing, so neither stops their question from reaching this tool.",
+          "Reads one idle Claude account's usage numbers by starting Claude Code on an idle prompt: no turn runs, nothing is spent, no transcript is written, and nothing a person owns changes (DOR-3289). It keeps its own floor of one try a minute per account, single-flight, whoever calls it. It asks in a turn held to a ceiling (a network message from anyone but the owner, say). Below Full, the tool itself refuses a turn carrying that network mark; at Full it runs, with one Activity line. A stranger on a chat app or in a room marks nothing, so neither stops their question from reaching this tool.",
         post_to_room:
           "ONLY under a resolved agent identity (IDENTITY_SCOPED_TOOLS): with one, this is an agent speaking in a room it is a member of, which is what its room turn already does with no card at all — the turn's own answer is posted for it, so the tool is the same act through a different door and a card bounds nothing it does not already permit. Membership is resolved first, posting is channels and threads only, and what bounds it is mechanism rather than prompt — the cascade guard and the two-ceiling turn budget. WITHOUT an identity the caller resolves to the person who owns the install, so it would post as a human at cascade depth zero and trigger every agent in the channel; the gate raises the ordinary card there.",
         react_to_room_entry:

@@ -65,6 +65,7 @@ const TRIGGER_WORDS: Record<ReseatActivity['trigger'], string> = {
  *
  * @param activity - The Activity feed writer, when the server has one.
  * @param entry - The move.
+ * @internal Exported for testing.
  */
 export function recordReseatActivity(
   activity: ActivityService | undefined,

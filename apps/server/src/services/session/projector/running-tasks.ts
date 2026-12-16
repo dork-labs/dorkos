@@ -14,7 +14,7 @@ import type { BackgroundTaskType } from '@dorkos/shared/types';
 import type { RunningTask, SessionEvent } from '@dorkos/shared/session-stream';
 
 /** The facts a `background_task_started` carries onto the durable `subagent_update`. */
-export interface StartedTaskFacts {
+interface StartedTaskFacts {
   taskType?: BackgroundTaskType;
   command?: string;
   startedAt?: number;
@@ -26,6 +26,7 @@ export interface StartedTaskFacts {
  * durable event.
  *
  * @param data - The stream event's loose payload
+ * @internal Exported for testing.
  */
 export function startedTaskFacts(data: Record<string, unknown>): StartedTaskFacts {
   const kind = data.taskType;

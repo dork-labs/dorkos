@@ -43,6 +43,13 @@ export const HELD_IN_A_MARKED_TURN: ReadonlySet<string> = new Set([
   'mcp.disable',
   'mcp.signin',
   'mcp.set_client',
+  // Deletes the whole turn usage history (DOR-5017): outsiders' words never clear it unasked.
+  'runs.clear_turn_usage',
+  // Who can open a published page (Security, Dec 12): outsiders' words never share it,
+  // change its password or stop sharing it unasked.
+  'page.share_password',
+  'page.new_password',
+  'page.unshare',
 ]);
 
 /**
@@ -63,6 +70,8 @@ export function cardNotesOutsideWords(actionId: string): boolean {
  */
 const CARD_AREA_WITHOUT_ONE: Readonly<Record<string, PermissionAreaId>> = {
   'connectors.execute_write': 'connections',
+  // DorkOS's own record of what turns used (DOR-5017), cleared like a setting.
+  'runs.clear_turn_usage': 'settings',
 };
 
 /**

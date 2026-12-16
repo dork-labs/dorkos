@@ -74,7 +74,7 @@ export interface ApprovalCardContext {
  *
  * @param row - The stored approval.
  */
-export function subjectOfRow(row: ApprovalRow): { subject?: PendingApproval['subject'] } {
+function subjectOfRow(row: ApprovalRow): { subject?: PendingApproval['subject'] } {
   if (!row.subjectKind || !row.subjectLabel || !row.subjectId) return {};
   const { subjectKind: kind, subjectLabel: label, subjectId: id, subjectPlace } = row;
   return { subject: { kind, label, id, ...(subjectPlace ? { place: subjectPlace } : {}) } };

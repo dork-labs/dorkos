@@ -18,7 +18,7 @@
  * | A caller that is not a person called a person-only capability (`http.audience: 'person'`) | `403` problem, `person_only` (from `registry.invoke`) |
  * | An agent asked a person's capability whose card port takes it (`ports.agentCards`) | `428` card, or its refusal |
  * | The account-decision bar refused (`http.callerBar: 'account-decision'`) | its `403`/`401` problem, before the input is read |
- * | The person bar refused (`http.callerBar: 'person'`) | its `403` problem, before the input is read |
+ * | The person bar refused (`http.callerBar: 'person'`, `'this-computer'` and then not here, or `'account-owner'` in its own words) | its `403` problem, before the input is read |
  * | The chat-turn bar refused (`http.callerBar: 'chat-turn'`, run in `registry.invoke`) | `403` problem, `chat_token_required`, before the input is read |
  * | The program bar refused (`http.callerBar: 'program'`, run in `registry.invoke`) | `403` problem, `program_key_required`, before the input is read |
  * | The gate refused for good | `403` problem, {@link gateRefusalProblem} |
@@ -42,6 +42,7 @@ import { z } from 'zod';
 import {
   EXTENSION_TOOL_UNAVAILABLE_MESSAGE,
   isExtensionCapabilityId,
+  barStandsInForPerson,
   type HttpPrecheck,
   type HttpSuccessStatus,
   type HttpSurface,
@@ -63,7 +64,8 @@ import {
 } from '../services/core/auth/sessions/network-level.js';
 import { networkTurnHeld } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { refuseNetworkUnlessOwnerLowers } from './network-owner-lowers.js';
-import { deviceIdOf } from '../services/core/auth/sessions/signed-in-devices.js';
+import { isAgentShellDoor } from './agent-shell-door.js';
+import { readGroupOf } from './read-group.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { logger } from '../lib/logger.js';
 import type { ApiEnv } from '../http/api-chain.js';
@@ -81,6 +83,7 @@ import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { heldNetworkOwner, personProof } from '../services/todos/caller.js';
 import { gateResponse, loggableRefusal, toolRefusalProblem } from './capability-refusals.js';
+import { declaredRefusal } from '../services/core/capabilities/declarations/refusal-sentences.js';
 import { holdConfirmFirst } from './capability-confirm-first.js';
 import { agentCardAnswer, type AgentCardPort } from './capability-agent-card.js';
 import { mountRefusesNetwork } from './capability-network.js';
@@ -96,13 +99,13 @@ import {
   accountDecisionSentence,
   type AccountDecisionPolicy,
 } from '../lib/http/account-decision-bar.js';
+import { accountDecisionPassed } from '../services/core/capabilities/context/owner-authority.js';
+import { isMarkedCrossSite, isTrustedRequestOrigin } from '../lib/http/person-bar.js';
 import {
-  accountDecisionPassed,
-  personBarPassed,
-  type AccountDecisionPass,
-  type PersonBarPass,
-} from '../services/core/capabilities/context/owner-authority.js';
-import { assessPerson, isMarkedCrossSite, isTrustedRequestOrigin } from '../lib/http/person-bar.js';
+  personBarCheck,
+  type CallerBarCheck,
+  type CallerBarPasses,
+} from './capability-person-bars.js';
 import { callerOfRequest } from './capability-caller.js';
 import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
 import { callerBindingPassFor } from '../services/core/capabilities/context/caller-binding.js';
@@ -112,7 +115,7 @@ import { sessionAccountFacts } from '../services/core/member-checks/member-direc
 const STILL_STARTING = 'DorkOS is still starting. Try again in a moment.';
 
 /** What an id no capability has answers. */
-const UNKNOWN_CAPABILITY = 'No action has that id. List them with `dorkos capabilities`.';
+export const UNKNOWN_CAPABILITY = 'No action has that id. List them with `dorkos capabilities`.';
 
 /**
  * The capabilities whose call stops when its client goes away, as their hand
@@ -274,25 +277,6 @@ export async function dispatchCapability(
   );
 }
 
-/** The passes a caller bar mints, as `registry.invoke` takes them. */
-interface CallerBarPasses {
-  accountDecision?: AccountDecisionPass;
-  personBar?: PersonBarPass;
-}
-
-/**
- * What a caller bar decided for one request: its pass and the caller's kind
- * tag, or its refusal. The tag is all a held call keeps (DOR-4978, Security
- * t1j): `person` or `program` behind the person bar, the owner (hashed) behind
- * the account-decision bar.
- */
-type CallerBarOutcome =
-  | { readonly ok: true; readonly tag: string; readonly passes: CallerBarPasses }
-  | { readonly ok: false; readonly problem: Problem };
-
-/** A capability's caller bar, run in full on whichever request it is handed. */
-type CallerBarCheck = (facts: RequestFacts) => CallerBarOutcome;
-
 /**
  * The caller bar a capability declares (`http.callerBar`), or `undefined`
  * when it declares none, or the account-decision bar's policy was not handed
@@ -324,22 +308,8 @@ function callerBarOf(
       return { ok: true, tag, passes: { accountDecision: accountDecisionPassed(owner) } };
     };
   }
-  if (http.callerBar === 'person') {
-    // The copy is the definition's own (compose requires it).
-    return (facts) => {
-      const refused = assessPerson(facts, http.personCopy!);
-      if (refused) return { ok: false, problem: refused.body };
-      // Who it let through, never more: a key is a program, even with login off.
-      const program = presentsProgramCredential(facts) || facts.user?.credential === 'api-key';
-      const caller = program ? 'program' : 'person';
-      return {
-        ok: true,
-        tag: `person-bar:${caller}`,
-        passes: { personBar: personBarPassed(caller) },
-      };
-    };
-  }
-  return undefined;
+  // `person`, `this-computer` (and the place) and `account-owner` (`capability-person-bars.ts`).
+  return personBarCheck(http);
 }
 
 /**
@@ -396,6 +366,26 @@ interface HeldCall {
 }
 
 /**
+ * A `Location` for a created thing (`http.location`): each `{name}` filled from
+ * the answer's string field of that name, encoded. `undefined` when the surface
+ * declares none or the answer lacks a field it names.
+ *
+ * @param template - The surface's `location`, e.g. `/api/pages/{pageId}`.
+ * @param result - The capability's answer.
+ */
+function locationOf(template: string | undefined, result: unknown): string | undefined {
+  if (!template || typeof result !== 'object' || result === null) return undefined;
+  const fields = result as Record<string, unknown>;
+  let missing = false;
+  const where = template.replace(/\{([^}]+)\}/g, (_, name: string) => {
+    const value = fields[name];
+    if (typeof value !== 'string' || value.length === 0) missing = true;
+    return encodeURIComponent(typeof value === 'string' ? value : '');
+  });
+  return missing ? undefined : where;
+}
+
+/**
  * Invoke one capability as one request's caller, and answer.
  *
  * @param c - The request the answer is for.
@@ -442,9 +432,9 @@ async function invokeAs(
   // marks a missing person session, which would turn an `act` call's own
   // refusal into a password prompt that changes nothing. `/invoke` never tags it.
   // Only from the live request: a held call's replay (`confirmed`) never mints it.
-  // Behind the person bar no person proof is minted at all: its own pass
-  // stands in, so a caller it let through never holds a person's authority.
-  const barred = capability?.surfaces.http?.callerBar === 'person';
+  // Behind the person bar (and `this-computer`, `account-owner`) no person proof is minted at
+  // all: its own pass stands in, so a caller it let through never holds a person's authority.
+  const barred = barStandsInForPerson(capability?.surfaces.http?.callerBar);
   const restRead =
     !barred && call.rest === true && confirmed === undefined && capability?.tier === 'observe';
   const person =
@@ -494,6 +484,8 @@ async function invokeAs(
     // A room author refusal wins over whatever the handler made of it.
     const refused = authorPass && roomAuthorRefusal(c, authorPass);
     if (refused) return refused;
+    const where = call.rest ? locationOf(capability?.surfaces.http?.location, result) : undefined;
+    if (where) c.header('Location', where);
     return success === 204 ? c.body(null, 204) : c.json(result, success);
   } catch (err) {
     const refused = authorPass && roomAuthorRefusal(c, authorPass);
@@ -510,16 +502,20 @@ async function invokeAs(
       const { accountDecision: _owner, personBar: _person, bar, ...held } = call;
       return holdWithoutPass(c, registry, held, err, bar);
     }
-    if (err instanceof z.ZodError) {
-      return validationProblem(c, err);
-    }
-    // The capability refused (agent not found, system agent protected, …):
-    // a problem from the fixed table, never the handler's own words.
+    if (err instanceof z.ZodError) return validationProblem(c, err);
+    // The capability refused (agent not found, system agent protected, …): the
+    // sentence its declaration gives that refusal, filled only from the input its
+    // schema accepts (`declarations/refusal-sentences.ts`), else a problem from
+    // the fixed table; never the handler's own words.
     if (err instanceof CapabilityToolError) {
       // The handler's own words (an upstream's raw answer, say) stay in the log; what a
       // refusal carries to the caller (a stale save's file text) never does.
       logger.debug('[capabilities] invoke refused', { id, payload: loggableRefusal(err.payload) });
-      return sendProblem(c, toolRefusalProblem(err.payload));
+      const named = capability && declaredRefusal(capability, err.payload, input);
+      return sendProblem(
+        c,
+        named ? problemBody(named.code, named) : toolRefusalProblem(err.payload)
+      );
     }
     logger.error('[capabilities] invoke failed', { id, err });
     return problem(c, 'internal_error', { detail: CAPABILITY_FAILED });
@@ -541,6 +537,7 @@ async function invokeAs(
  * @param personOnRestPath - Whether the capability's own REST path minted a person proof for
  *   this read, with no program credential (no API key or bearer).
  * @returns The derived answers; no header value is in them.
+ * @internal Exported for testing.
  */
 export function capabilityRequestFacts(
   facts: RequestFacts,
@@ -555,6 +552,7 @@ export function capabilityRequestFacts(
   let turnHeld: boolean | undefined;
   let manages: boolean | undefined;
   let origin: boolean | undefined;
+  let shellDoor: boolean | undefined;
   let frontDoor: ReturnType<typeof frontDoorRefusal> | null = null;
   const frontDoorAnswer = () =>
     frontDoor === null ? (frontDoor = frontDoorRefusal(facts)) : frontDoor;
@@ -602,20 +600,9 @@ export function capabilityRequestFacts(
     get trustedOrigin() {
       return (origin ??= isTrustedRequestOrigin(facts.headers.origin));
     },
+    get agentShellDoor() {
+      return (shellDoor ??= isAgentShellDoor(facts));
+    },
     personOnRestPath,
   });
-}
-
-/**
- * What a person's repeated reads are grouped by in the audit log (DOR-4978):
- * the sign-in's opaque device id, else the network address. Never a session
- * id, a key or anything the caller chose. Carried on the person proof to the
- * audit observer only, never into a handler's context.
- *
- * @param facts - The request's facts.
- */
-function readGroupOf(facts: RequestFacts): string {
-  const sessionId = facts.user?.sessionId;
-  if (sessionId) return `sign-in:${deviceIdOf(sessionId)}`;
-  return `address:${facts.peerAddress ?? 'unknown'}`;
 }

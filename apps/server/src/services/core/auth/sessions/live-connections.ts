@@ -33,7 +33,9 @@
  * - **After a restart.** The ended-session memory starts empty, so for
  *   {@link ENDED_SESSION_MEMORY_MS} after this process starts the gate skips
  *   the cookie cache altogether ({@link inRestartWindow}): a sign-in ended
- *   just before the restart cannot ride its cached copy.
+ *   just before the restart cannot ride its cached copy. The same holds after
+ *   every sign-in ends at once ({@link noteAllSessionsEnded}), which may be
+ *   more than the ended-session memory holds.
  * - **Bounded.** At most {@link MAX_LIVE_PER_SESSION} per session: past that,
  *   the oldest stream is closed, never silently forgotten, and never a
  *   terminal, which holds a person's work and is capped by its own manager.
@@ -74,16 +76,30 @@ interface LiveEntry {
 /** When this process started, for {@link inRestartWindow}. */
 let startedAt = Date.now();
 
+/** When every sign-in last ended at once, for {@link inRestartWindow}. */
+let allEndedAt = Number.NEGATIVE_INFINITY;
+
 /**
- * Whether this process started too recently to know every sign-in that ended
- * before it: until the cookie cache could have expired, the gate reads each
- * session from the store.
+ * Whether this process started, or every sign-in ended, too recently to trust
+ * a cached cookie snapshot: until the cookie cache could have expired, the
+ * gate reads each session from the store.
  *
  * @param now - The current time, for tests.
  * @param start - When the process started, for tests.
  */
 export function inRestartWindow(now = Date.now(), start = startedAt): boolean {
-  return now - start < ENDED_SESSION_MEMORY_MS;
+  return now - start < ENDED_SESSION_MEMORY_MS || now - allEndedAt < ENDED_SESSION_MEMORY_MS;
+}
+
+/**
+ * Every sign-in just ended at once (`hub/hub-sessions-end.ts`): read each
+ * session from the store until a cached snapshot of any of them would have
+ * expired, however many there were.
+ *
+ * @param now - The current time, for tests.
+ */
+export function noteAllSessionsEnded(now = Date.now()): void {
+  allEndedAt = now;
 }
 
 /** Live things per session id, oldest first. */
@@ -277,6 +293,7 @@ export function startLiveConnectionSweep(
 export function resetLiveConnectionsForTests(): void {
   bySession.clear();
   ended.clear();
+  allEndedAt = Number.NEGATIVE_INFINITY;
 }
 
 /**

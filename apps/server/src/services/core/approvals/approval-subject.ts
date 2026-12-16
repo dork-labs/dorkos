@@ -56,6 +56,7 @@
  */
 import {
   approvalSubjectPlace,
+  revealHiddenApprovalText,
   type ApprovalSubject,
   type ApprovalSubjectKind,
 } from '@dorkos/shared/approval-schemas';
@@ -136,6 +137,7 @@ export function resetApprovalSubjectResolvers(): void {
  * @param declaration - The action's subject declaration, when it has one.
  * @param input - The parsed input the approval binds to.
  * @returns The named subject, or `undefined` on every failure path.
+ * @internal Exported for testing.
  */
 export async function resolveApprovalSubject(
   declaration: ApprovalSubjectDeclaration | undefined,
@@ -174,31 +176,40 @@ export async function resolveApprovalSubject(
 /**
  * A subject an action named itself (`describeApprovalSubject`): its name and
  * id capped and swept exactly as a resolved one's, since both come from a file
- * an agent can write. The folder is shown as the write will compare it
- * (`approvalSubjectPlace`), not swept: it is the agent's real folder on this
- * computer, and a swept copy would no longer match at the write.
+ * an agent can write. The folder is for display only: every control or
+ * direction character in it shown as a visible mark, then put in short form
+ * (`approvalSubjectPlace`). The approval binds the real folder
+ * ({@link describedSubject}), and the write compares that, never this.
  *
  * @param kind - Which kind of thing it is.
  * @param named - Its name, id and, when the card checks it by folder, where it
  *   lives, as an absolute folder the card shows in short form (`approvalSubjectPlace`).
+ * @internal Exported for testing.
  */
 export function namedSubject(
   kind: ApprovalSubjectKind,
   named: { label: string; id: string; place?: string }
 ): ApprovalSubject | undefined {
   if (!named.label || !named.id) return undefined;
+  const place = named.place
+    ? approvalSubjectPlace(revealHiddenApprovalText(named.place), homeForShortFolders())
+    : undefined;
   return {
     kind,
     label: renderRequesterLabel(named.label),
     id: renderRequesterLabel(named.id),
-    ...(named.place ? { place: approvalSubjectPlace(named.place, homeForShortFolders()) } : {}),
+    ...(place ? { place } : {}),
   };
 }
 
 /** A subject an action names itself: its name, id and, for a folder, where it lives. */
 type NamedSubject = { label: string; id: string; place?: string };
 
-/** What an approval is bound to about a subject an action names itself; `null` when none was found. */
+/**
+ * What an approval is bound to about a subject an action names itself: its id
+ * and its real folder as it is, never the card's short form; `null` when none
+ * was found.
+ */
 export type SubjectBinding = { id: string; place: string | null } | null;
 
 /**
@@ -211,7 +222,7 @@ export type SubjectBinding = { id: string; place: string | null } | null;
  * @param kind - Which kind of thing it is.
  * @param describe - The action's own read of its subject.
  */
-export async function describedSubject(
+async function describedSubject(
   kind: ApprovalSubjectKind,
   describe: () => Promise<NamedSubject | undefined>
 ): Promise<{ subject: ApprovalSubject | undefined; binding: SubjectBinding }> {

@@ -74,7 +74,9 @@ import request from '@dorkos/test-utils/supertest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { eq, turnEffects, type Db } from '@dorkos/db';
 import { WakeRequestSchema } from '@dorkos/shared/turn-port';
-import { installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
+import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
+import { chatKeyOf } from '../../services/session/turn-port/index.js';
+import { turnFacts } from '../../services/session/turn-port/facts.js';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
@@ -209,8 +211,8 @@ describe('a message sent from the network', () => {
     await request(app())
       .post(`/api/sessions/${SESSION_ID}/messages`)
       .set('x-test-via', 'lan')
-      .send({ content: 'sent with no Wi-Fi sign-in' });
-    const ceiling = optsFor('sent with no Wi-Fi sign-in')?.permissionCeiling;
+      .send({ content: 'sent with no network sign-in' });
+    const ceiling = optsFor('sent with no network sign-in')?.permissionCeiling;
     expect(clampClaudeMode('bypassPermissions', ceiling!)).toBe('default');
   });
 
@@ -341,11 +343,20 @@ describe('signing out the device that sent it', () => {
         .send({ content });
     }
     expect(store.list(SESSION_ID).map((row) => row.content)).toContain('queued behind it');
+    const runId = getRunRecord()?.store.liveRunOf(chatKeyOf(SESSION_ID))?.id;
+    expect(runId).toBeDefined();
 
     endSession(SIGN_IN);
 
     await vi.waitFor(() => expect(fakeRuntime.interruptQuery).toHaveBeenCalledWith(SESSION_ID));
     expect(store.list(SESSION_ID)).toEqual([]);
+    // Written on the run as the Stop button writes it, so the turn reads stopped (DOR-5015).
+    await vi.waitFor(() =>
+      expect(getRunRecord()?.store.get(runId!)?.endingDetail.stopRequests).toEqual([
+        expect.objectContaining({ via: 'stop' }),
+      ])
+    );
+    expect(turnFacts()?.dispatcher.anyStopAsked(runId!)).toBe(true);
   });
 
   it('leaves a turn the desk holds, and the desk’s waiting messages, alone', async () => {
@@ -363,11 +374,14 @@ describe('signing out the device that sent it', () => {
       .set('x-test-via', 'own-tunnel')
       .set('x-client-id', 'phone')
       .send({ content: 'the phone queued this' });
+    const runId = getRunRecord()?.store.liveRunOf(chatKeyOf(SESSION_ID))?.id;
+    expect(runId).toBeDefined();
 
     endSession(SIGN_IN);
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(fakeRuntime.interruptQuery).not.toHaveBeenCalled();
+    expect(getRunRecord()?.store.get(runId!)?.endingDetail.stopRequests ?? []).toEqual([]);
     const left = store.list(SESSION_ID).map((row) => row.content);
     expect(left).toContain('the desk queued this');
     expect(left).not.toContain('the phone queued this');

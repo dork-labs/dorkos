@@ -36,6 +36,9 @@ function assignerName(row: Pick<TodoRow, 'assignedByKind' | 'assignedBy'>): stri
   return 'someone from outside the team';
 }
 
+/** The id prefix the DOR-5704 migration gives a moved work-queue item. */
+const MOVED_QUEUE_ITEM_PREFIX = 'wq-';
+
 /** The preamble every fenced block carries: constant, so nothing a sender wrote is in it. */
 const FENCE_PREAMBLE =
   'Written by someone other than the person who owns this DorkOS (named on the first line). ' +
@@ -48,7 +51,10 @@ const FENCE_PREAMBLE =
  * @param source - The source message, when it came from one and could still be read.
  */
 export function buildTodoTurnPrompt(row: TodoRow, source?: TodoSourceText): string {
-  const personsOwn = readAuthority(row.authority).kind === 'person';
+  // A moved work-queue item's words came through a door that did not prove the person, so none of
+  // them are an instruction (DOR-5704). Only the move writes that id prefix; new ids are ULIDs.
+  const moved = row.id.startsWith(MOVED_QUEUE_ITEM_PREFIX);
+  const personsOwn = readAuthority(row.authority).kind === 'person' && !moved;
   const lines: string[] = [
     `You have a to-do from ${assignerName(row)}. Work on it, then mark it done with a one-line ` +
       'outcome, or decline it with a note saying why.',
@@ -77,6 +83,19 @@ export function buildTodoTurnPrompt(row: TodoRow, source?: TodoSourceText): stri
           preamble: FENCE_PREAMBLE,
         }
       ).text
+    );
+  }
+  // The person's own brief is an instruction like their notes; anyone else's, and a moved item's,
+  // is fenced.
+  if (row.brief && personsOwn) {
+    lines.push('', 'Their brief:', row.brief);
+  } else if (row.brief) {
+    lines.push(
+      '',
+      fenceUntrustedBlock([`Written by: ${assignerName(row)}`, '', row.brief], {
+        label: 'TO-DO BRIEF',
+        preamble: FENCE_PREAMBLE,
+      }).text
     );
   }
   if (source) {

@@ -14,12 +14,20 @@ interface CodexBrowserFixture {
 let pending: CodexBrowserFixture | undefined;
 let consumed = false;
 
-/** Refuse the native browser fixture on any host with a non-loopback network address. */
+/**
+ * Refuse the native browser fixture on any host with a non-loopback network address.
+ *
+ * @internal Exported for testing.
+ */
 export function assertLoopbackOnly(): void {
   assertNativeFixtureLoopback('native Codex browser fixture');
 }
 
-/** Admit the e2e entry's verified bundled executable for one isolated test-mode startup. */
+/**
+ * Admit the e2e entry's verified bundled executable for one isolated test-mode startup.
+ *
+ * @internal Exported for testing.
+ */
 export function installCodexBrowserFixture(fixture: CodexBrowserFixture): void {
   // eslint-disable-next-line no-restricted-syntax -- the e2e entry arms the fixture before loading server startup.
   const { DORKOS_TEST_RUNTIME, HOME, CODEX_HOME, CLAUDE_CONFIG_DIR } = process.env;

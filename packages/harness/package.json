@@ -35,7 +35,7 @@
     "@dorkos/operating-skills": "workspace:*",
     "@dorkos/shared": "workspace:*",
     "@dorkos/skills": "workspace:*",
-    "smol-toml": "^1.9.0",
+    "smol-toml": "^1.9.1",
     "zod": "^4.6.6"
   },
   "devDependencies": {
