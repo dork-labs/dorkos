@@ -22,10 +22,10 @@
 #   2. Labels, computed from the branch's diff against origin/main
 #      (merge-base..HEAD, renames counted by both names):
 #      - `review:deep` when a security path is touched, else `review:light`.
-#        The security list is the one security-gate.yml carries
-#        (SECURITY_PATH_PATTERN and SECURITY_DEEP_PATH_PATTERN, matched with
-#        the gate's own case and Unicode folding, through
-#        .github/scripts/security-gate.mjs), plus the three extras the
+#        The security list is the gate's own (the path list and the deep-review
+#        list under .github/scripts/fixtures/, matched with the gate's own case
+#        and Unicode folding, through .github/scripts/security-gate.mjs), plus
+#        the three extras the
 #        coordinator's interim checker adds (EXTRA_SECURITY_RE below).
 #      - `skip-changelog` when the diff adds no changelog fragment and every
 #        file is builder-only: docs, CI and harness, tests, or the CI ledger
