@@ -2,7 +2,7 @@
 id: 261123-195020
 title: main's scheduled canary runs once a day, not four times, now that every merge saves the build caches
 kind: experiment
-status: proposed
+status: active
 actor: agent
 gates:
   - wf.test.test
@@ -13,7 +13,7 @@ gates:
   - wf.browser-test.browser-shard
   - wf.typecheck.typecheck
   - wf.lint.lint
-prs: []
+prs: [4168]
 hypothesis:
   metric: 'tracked.canary-minutes'
   baseline: 642
@@ -59,3 +59,15 @@ on a day the round arrived. Done when (DOR-5114) the cache hit rate is not down 
 break on main goes unreported for more than a day, if the silence arm fires on throttling alone,
 or if queue shards' turbo restores show older entries again (which would mean build-cache.yml is
 not saving).
+
+## Evaluation, Dec 16
+
+Verdict (`ci-steward-data:verdicts/261123-195020.json`, computed 2026-12-08): **inconclusive**,
+confounded by 37 entries that changed the same gates inside the 14-day after-window. Metric
+`tracked.canary-minutes`: 641.4 a day before (n=6), 485.5 after (n=13), target 360 (ledger baseline
+642). Down 24%, but short of the target and of the roughly 320 this entry expected for one round.
+
+Decision: keep (`status: active`, PR #4168). One round a day is still wanted now that every merge
+saves the build caches, and nothing got worse in the metric. Open question for the next reading:
+485 minutes is more than one round's worth, so check the daily report's canary run count (4 a day
+expected) before calling it done.

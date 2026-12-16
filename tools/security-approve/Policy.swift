@@ -127,6 +127,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/rooms/(service|awaiting)/room-awaiting\.ts$
 ^apps/server/src/services/rooms/service/
 ^apps/server/src/services/rooms/messages/
+^apps/server/src/services/rooms/manage/
 ^apps/server/src/services/rooms/manage/room-directory\.ts$
 ^apps/server/src/services/rooms/room-service\.ts$
 ^apps/server/src/services/rooms/room-capabilities\.ts$

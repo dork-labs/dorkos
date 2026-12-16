@@ -287,10 +287,15 @@ describe.skipIf(BINARY === null)(
       const race = project(attempt, 'northwind-race');
       const marker = path.join(attempt, 'race-marker');
       const beat = path.join(attempt, 'race-beat');
-      // The plugin lands once the model is asked, and the reply waits until it
-      // has loaded: the path only the after-turn check covers. Until OpenCode
-      // has imported it, DorkOS's in-turn checks list its folder as empty;
-      // otherwise one could restart the sidecar first, and it never loads.
+      // The plugin lands as DorkOS sends the prompt, after its pre-turn check,
+      // and the model's reply waits until it has loaded: the path only the
+      // after-turn check covers. Not on the model's first request, as before:
+      // OpenCode reads the folder before it sends the turn's own request, so a
+      // plugin dropped then never loads, and dropping on the title request
+      // just ahead of it only won the race most of the time (CI, Dec 16).
+      // Until OpenCode has imported it,
+      // DorkOS's in-turn checks list its folder as empty; otherwise one could
+      // restart the sidecar first, and it never loads.
       const pluginDir = path.join(race, '.opencode', 'plugin');
       const realReaddir = vi.mocked(fs.readdirSync).getMockImplementation()!;
       vi.mocked(fs.readdirSync).mockImplementation(((dir: fs.PathLike, ...rest: unknown[]) =>
@@ -303,10 +308,18 @@ describe.skipIf(BINARY === null)(
       onTestFinished(() => {
         vi.mocked(fs.readdirSync).mockImplementation(realReaddir);
       });
+      const client = await manager.getClient(race);
+      const send = client.session.promptAsync.bind(client.session);
       let dropped = false;
-      beforeReply = async () => {
+      client.session.promptAsync = ((options: Parameters<typeof send>[0]) => {
         if (!dropped) dropPlugin(race, marker, beat);
         dropped = true;
+        return send(options);
+      }) as typeof send;
+      onTestFinished(() => {
+        client.session.promptAsync = send;
+      });
+      beforeReply = async () => {
         await until(() => fs.existsSync(marker), 75_000);
       };
       runtime.ensureSession(chat('race'), { permissionMode: 'default', cwd: race });

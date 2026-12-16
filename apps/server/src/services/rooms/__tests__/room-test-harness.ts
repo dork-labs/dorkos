@@ -56,6 +56,7 @@ import { overThePort, scriptedRunner, type ScriptedTurnRunner } from './room-tes
 import { setRoomSlotSeat, type RoomSlotSeat, type RunRecord } from '../../runs/index.js';
 import { createHarnessRecord, type HarnessComputer } from './room-test-record.js';
 import '../../../__tests__/wire-member-directory.js';
+import { wireHarnessMemberDirectory } from './harness-member-directory.js';
 import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import { viewerOf } from './room-viewers.js';
 import { RoomTurnAnswers } from '../turn-answers/turn-answers.js';
@@ -394,6 +395,8 @@ export function createRoomHarness(opts: {
   // Mutable so `setOwner` can drive the transition, and read per check the way
   // the live wiring reads it — an install becomes owned partway through its life.
   let ownerUserId = opts.ownerUserId ?? null;
+  // The member checks read the same owner the rooms do (G8b).
+  wireHarnessMemberDirectory(() => ownerUserId);
   const store = new RoomStore(db);
   const reactions = new ReactionStore(db);
   const canvasDocuments = new CanvasDocumentStore(db);

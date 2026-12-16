@@ -2,11 +2,11 @@
 id: 261124-201138
 title: a PR waiting on auto-merge that conflicts with main gets told why nothing runs
 kind: incident-fix
-status: proposed
+status: active
 actor: agent
 gates:
   - wf.queue-reentry.sweep
-prs: []
+prs: [4322]
 hypothesis:
   metric: tracked.conflict-untold
   baseline: 2
@@ -31,3 +31,12 @@ auto-merge on or off.
 Measured by hand with the sweep's own dry run (`tracked.conflict-untold`, new here): at any reading after
 a sweep, no PR with auto-merge on should be conflicting without the note. Revert if it comments on a PR
 that merges cleanly, or an author gets the same note twice on one head.
+
+## Evaluation, Dec 16
+
+Verdict (`ci-steward-data:verdicts/261124-201138.json`, computed 2026-12-03): **inconclusive**,
+listing 261125-005206 and 261201-134200 as confounders, but with no data: n=0 in both windows.
+`tracked.conflict-untold` is read by hand with the sweep's dry run, and no reading was recorded.
+Target 0 (ledger baseline 2).
+
+Decision: keep (`status: active`, PR #4322); not evaluated. Take a hand reading by Dec 23.

@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+/** Past this age `mode.mjs` warns on every run, five days before the fallback. */
+export const WARN_AGE_MS = 25 * 24 * 60 * 60 * 1000;
 
 /** Read a reviewed snapshot, refusing unusable or over-30-day-old measurements. */
 export function readDurations(file: string | URL, asOf: number): Record<string, number> | null {

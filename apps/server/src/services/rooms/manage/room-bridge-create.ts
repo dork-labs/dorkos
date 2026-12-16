@@ -33,6 +33,7 @@ import type { NewRoom } from '../room-rows.js';
 import { slugify, uniqueChannelSlug } from '../service/room-slugs.js';
 import type { OpenedRoom } from '../service/room-service-deps.js';
 import type { RoomStore } from '../room-store.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 
 /**
  * Input to {@link RoomService.createBridgedRoom} — already resolved and
@@ -154,9 +155,10 @@ export class RoomBridgeCreation {
    *
    * @param request - Every input the create path needs, already resolved by
    *   the caller (the claim flow / "Bridge to a channel" action).
+   * @param viewer - The facade's viewer for the operator, which the room is projected for.
    * @returns The new bridged room with its roster.
    */
-  createBridgedRoom(request: CreateBridgedRoomRequest): OpenedRoom {
+  createBridgedRoom(request: CreateBridgedRoomRequest, viewer: RoomViewer): OpenedRoom {
     // `request.chatType` is typed as the closed `PlatformChatType` union, but
     // that type is a claim about the CALLER's discipline, not a runtime
     // guarantee: the value crosses a trust boundary from Telegram's
@@ -250,7 +252,7 @@ export class RoomBridgeCreation {
           }
         );
       }
-      return { ...this.projection.withRoster(room, operator.id), created: false };
+      return { ...this.projection.withRoster(room, viewer), created: false };
     }
 
     const kind: RoomKind = platformChatType === 'private' ? 'dm' : 'channel';
@@ -325,7 +327,7 @@ export class RoomBridgeCreation {
       { roomId: room.id, kind: room.kind, title: room.title },
       this.roomAudience(room.id)
     );
-    return { ...this.projection.withRoster(room, operator.id), created: true };
+    return { ...this.projection.withRoster(room, viewer), created: true };
   }
 
   /**

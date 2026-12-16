@@ -20,6 +20,7 @@ import {
   type RoomViewer,
 } from '../member-gate.js';
 import type { RoomService } from '../../../rooms/room-service.js';
+import { ROOM_VIEWER_ACTIONS } from '../named-actions.js';
 import { createPrivateSpaceDirectory } from '../private-space-directory.js';
 
 const SPACE: SpaceInCall = { private: true };
@@ -62,6 +63,10 @@ describe('Q5: the Owner member from the rooms’ author facts', () => {
     const viewer = authorRoomViewer(facts, SPACE, directoryFor(owner));
     expect(viewer).toMatchObject({ authorId: author.id, seesEveryRoom: today, operates: today });
     expect(viewer.person).toBe(today || author.kind === 'human');
+    // `toEqual` cannot see what a viewer may do, so each named action is asked too.
+    expect(ROOM_VIEWER_ACTIONS.map((name) => viewer.may(name))).toEqual(
+      ROOM_VIEWER_ACTIONS.map(() => today)
+    );
     const asOwner = () => ownerRoomViewer(SPACE, facts, directoryFor(owner));
     if (today) expect(asOwner()).toEqual(viewer);
     else expect(asOwner).toThrow(/not the Owner member/);
