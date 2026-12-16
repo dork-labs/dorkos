@@ -62,6 +62,15 @@ The daily release of v$v waits for QA's GO on this exact commit before it tags.
 
 Check P, then post a comment on this issue with the GO line for this version and this full P, and DorkOS QA's agent provenance line. The format is in \`/system-release\`. The release tags on its next run once the GO is here. Close this issue after posting it.
 
+**Needs a GO from the PM naming P as well, not only the QA GO** (PM, Dec 16), if the range since the last release has any of:
+- a database or config migration
+- a permission, trust or auth change
+- a breaking or removed user feature
+- a default flipped
+- a public claim (pricing, sharing, privacy)
+
+If it does, take it to DorkOS PM and post your GO only after the PM names this P in its go.
+
 _Opened by daily-release.yml (DOR-5689)._
 EOF
 )
