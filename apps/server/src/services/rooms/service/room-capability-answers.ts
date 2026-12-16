@@ -13,8 +13,6 @@ import type { RoomMergeService } from '../repo/room-merge-service.js';
 import { RoomError, roomRefusalFor } from '../room-errors.js';
 import { normalizeMemberHandle, type RoomService } from '../room-service.js';
 import type { CapabilityDeps } from '../../core/capabilities/index.js';
-import { readOwnerAccount } from '../../core/auth/index.js';
-import { isOwnerRecord } from '../author-registry.js';
 
 export { reachOf } from '../messages/post-reach.js';
 
@@ -53,15 +51,6 @@ export function requireMergeDeps(deps: CapabilityDeps): RoomMergeService {
 }
 
 /**
- * Whether a resolved caller is the install's owner, for {@link answering}.
- *
- * @param caller - The caller, or `undefined` when it was never resolved.
- */
-export function isOwnerCaller(caller: AuthorRecord | undefined): boolean {
-  return caller !== undefined && isOwnerRecord(caller, readOwnerAccount()?.id ?? null);
-}
-
-/**
  * Run a room verb, turning its typed refusal into the MCP `isError` payload
  * rather than a stack trace.
  *
@@ -73,13 +62,14 @@ export function isOwnerCaller(caller: AuthorRecord | undefined): boolean {
  *
  * **What the refusal says depends on who asked** ({@link roomRefusalFor},
  * DOR-2457): a room whose git settings name a program is explained in full,
- * path and command, only to the install's owner. `ownerAsking` is read when a
- * refusal happens, after the verb had its chance to resolve the caller, and
- * defaults to "no" — an agent, another person, and a caller nobody resolved
- * are all told only that the files are paused.
+ * path and command, only to a caller whose viewer may `rooms.see_error_detail`
+ * (member checks G8b). `ownerAsking` is read when a refusal happens, after the
+ * verb had its chance to resolve the caller, and defaults to "no" — an agent,
+ * another person, and a caller nobody resolved are all told only that the
+ * files are paused.
  *
  * @param body - The verb.
- * @param ownerAsking - Whether the resolved caller is the install's owner.
+ * @param ownerAsking - Whether the resolved caller's viewer may see the fuller error.
  * @returns Whatever the verb returned.
  * @throws {CapabilityToolError} Carrying `{ error, code }` for a typed refusal.
  */

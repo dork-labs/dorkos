@@ -357,7 +357,7 @@
     "rooms -> conversations": 14,
     "rooms -> core": 18,
     "rooms -> core/agent-identity": 2,
-    "rooms -> core/auth": 9,
+    "rooms -> core/auth": 8,
     "rooms -> core/capabilities": 3,
     "rooms -> core/config": 2,
     "rooms -> core/openapi": 1,

@@ -36,7 +36,6 @@ import {
   getRoomRepoService,
   getRoomService,
   RoomError,
-  type AuthorRecord,
 } from '../services/rooms/index.js';
 import { announceFilesSetUp } from '../services/rooms/repo/room-setup-capability.js';
 import {
@@ -325,14 +324,14 @@ function fileConflict(c: Context, conflict: RoomFileConflict): Response {
 router.post('/:id/files', async (c) => {
   const roomId = c.req.param('id');
   let stagingDir: string | null = null;
-  let caller: AuthorRecord | undefined;
+  let viewer: (() => RoomViewer) | undefined;
   // The answer is decided first and SENT last, after the staging folder is
   // gone: a client that sees the response can rely on nothing of its upload
   // being left on disk.
   let reply: () => Response;
   try {
     const resolved = resolveRoomCaller(c);
-    caller = resolved.author;
+    viewer = resolved.viewer;
     const actor = fileActor(c, resolved.viewer());
     const editor = getRoomFileEditor();
     const prepared = await editor.prepareUpload(roomId, actor);
@@ -386,7 +385,7 @@ router.post('/:id/files', async (c) => {
         return new Response(null, { headers: RESPONSE_ALREADY_SENT.headers });
       };
     } else {
-      const settled = caller;
+      const settled = viewer;
       reply = () => roomErrorResponse(c, err, 'POST /:id/files', settled);
     }
   }

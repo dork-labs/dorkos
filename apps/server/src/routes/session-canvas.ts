@@ -46,8 +46,8 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { callerAccessOf } from './caller-access.js';
-import { resolveCaller } from './room-caller.js';
-import { isOwnerCaller, sendRoomError } from './room-error-response.js';
+import { resolveCallerViewer } from './room-caller.js';
+import { sendRoomError } from './room-error-response.js';
 import { parseSessionId } from '../lib/route-utils.js';
 import { invalidSessionId, sessionNotFound } from './session-route-replies.js';
 
@@ -78,12 +78,17 @@ interface CanvasAccess {
 function requireCanvasAccess(c: Context<ApiEnv>): CanvasAccess | Response {
   const sessionId = parseSessionId(c.req.param('id'));
   if (!sessionId) return invalidSessionId(c);
-  let caller;
+  let resolved;
   try {
-    caller = resolveCaller(honoRequestFacts(c), callerAccessOf(c.req.method), 'session-canvas');
+    resolved = resolveCallerViewer(
+      honoRequestFacts(c),
+      callerAccessOf(c.req.method),
+      'session-canvas'
+    );
   } catch (err) {
     return sendRoomError(c, err, 'session-canvas', () => false);
   }
+  const { author: caller, viewer } = resolved;
   if (caller.kind !== 'human') {
     return problem(c, 'person_only', { detail: 'A chat’s canvas is the person’s own.' });
   }
@@ -93,7 +98,9 @@ function requireCanvasAccess(c: Context<ApiEnv>): CanvasAccess | Response {
       detail: 'The canvas isn’t available on this server.',
     });
   }
-  return { canvas, scope: sessionScope(sessionId), ownerAsking: () => isOwnerCaller(caller) };
+  // The fuller wording goes to a viewer that may see it (member checks G8b), asked lazily.
+  const ownerAsking = () => viewer().may('rooms.see_error_detail');
+  return { canvas, scope: sessionScope(sessionId), ownerAsking };
 }
 
 /** The body parsed by `schema`, or the 400 a body it cannot read answers. */

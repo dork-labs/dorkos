@@ -19,13 +19,9 @@ import { type CapabilityHandlerContext } from '../../core/capabilities/index.js'
 import { defineCapability } from '../../core/capabilities/capability-definition.js';
 import { marksHold } from '../../core/turn-power/turn-marks.js';
 import { lastTurnLevelOf, marksOf } from '../../core/turn-power/turn-levels.js';
-import type { AuthorRecord } from '../author-registry.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import { callerViewer } from '../service/room-caller-author.js';
-import {
-  answeringAsync,
-  isOwnerCaller,
-  requireRoomDeps,
-} from '../service/room-capability-answers.js';
+import { answeringAsync, requireRoomDeps } from '../service/room-capability-answers.js';
 
 const roomIdField = z
   .string()
@@ -74,16 +70,16 @@ export const reseatCapabilities = [
     },
     invoke: (deps, input, context) => {
       const rooms = requireRoomDeps(deps);
-      let caller: AuthorRecord | undefined;
+      let viewer: RoomViewer | undefined;
       return answeringAsync(
         () => {
           const called = callerViewer(rooms, context, 'read');
-          caller = called.author;
+          viewer = called.viewer;
           return rooms.reseatOptions(input.roomId, input.agentId, called.viewer, {
             markedTurn: callingTurnMarked(context),
           });
         },
-        () => isOwnerCaller(caller)
+        () => viewer?.may('rooms.see_error_detail') ?? false
       );
     },
   }),
@@ -127,18 +123,18 @@ export const reseatCapabilities = [
     },
     invoke: (deps, input, context) => {
       const rooms = requireRoomDeps(deps);
-      let caller: AuthorRecord | undefined;
+      let viewer: RoomViewer | undefined;
       return answeringAsync(
         async () => {
           const called = callerViewer(rooms, context, 'write');
-          caller = called.author;
+          viewer = called.viewer;
           const moved = await rooms.reseatAgent(input.roomId, input.agentId, called.viewer, {
             ...(input.account !== undefined ? { accountId: input.account } : {}),
             markedTurn: callingTurnMarked(context),
           });
           return { moved: true, ...moved };
         },
-        () => isOwnerCaller(caller)
+        () => viewer?.may('rooms.see_error_detail') ?? false
       );
     },
   }),
