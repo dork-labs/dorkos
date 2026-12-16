@@ -861,7 +861,7 @@ export class CodexRuntime implements AgentRuntime {
       () => codexToolTurnModes(settings.permissionMode, prepared.chosenMode, opts),
       controller.signal
     );
-    Object.assign(controller, { toolTurn });
+    Object.assign(controller, { toolTurn, stopWork: () => this.stopBackgroundWork(sessionId) });
     if (credits) this.creditsTurns.add(controller);
     let connectorBinding: OpenConnectorTurnResult | undefined;
     let connectorSupervisor: ConnectorTurnLeaseSupervisorHandle | undefined;
@@ -897,7 +897,7 @@ export class CodexRuntime implements AgentRuntime {
       const tools = await resolveCodexLaunchTools(
         agentPath,
         cwd,
-        { sessionId, full: settings.permissionMode === 'bypassPermissions', opts },
+        { sessionId, full: settings.permissionMode === 'bypassPermissions', opts, controller },
         this.managedMcpServers,
         this.meshCore,
         connectorTools,

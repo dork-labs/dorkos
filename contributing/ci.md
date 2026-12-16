@@ -48,7 +48,7 @@ PUSH     lefthook pre-push: fast deterministic checks that each front-run a CI c
 PR       about 14-20 Actions jobs; the required checks below must pass ON THE PR before it may enter the queue
 AUTO     open-pr.sh turns on auto-merge at open; GitHub queues the PR once every required check (pr-gates: Security) is green
 DOOR     queue-repeat-guard takes out a head that failed the same check twice
-QUEUE    merge_group: the required checks re-run on main + everything ahead, up to 5 PRs per group (browser: the scoped @smoke shards)
+QUEUE    merge_group: the required checks re-run on main + everything ahead, building up to 5 PRs at a time and merging up to 10 per group (browser: the scoped @smoke shards)
 MAIN     squash merge; then the full `test` sweep and the full browser suite (rolling runs), db-check, CLI smoke, scripts-test, desktop smoke
 ```
 
@@ -90,11 +90,11 @@ gh api repos/{owner}/{repo}/rules/branches/main \
   --jq '[.[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context]'
 ```
 
-Queue settings: squash, `ALLGREEN`, build and merge up to 5 per group, check timeout 120 minutes, strict status checks off. Admin bypass covers pull requests only: nobody pushes to `main` directly.
+Queue settings: squash, `ALLGREEN`, build up to 5 at a time, merge at least 3 (after a 5-minute wait) and at most 10 per group, check timeout 120 minutes, strict status checks off. The ruleset has no bypass actors: nobody, admins included, pushes to `main` or skips the queue.
 
 **Required workflows from main.** A named status check alone lets a PR replace its own workflow, so `pr-gates`, `not-held`, `release-window` and `docs-openapi-check.yml` are also required through organization "Require workflows to pass" rules sourced from `dork-labs/dorkos` at `refs/heads/main`. `ci/required-checks.json` lists them apart from named contexts; `pnpm ci:census --live` checks the live rules. GitHub runs a ruleset's copy of the workflow under another workflow id (`.github/scripts/required-workflow-runs.jq`), so find its runs by id, never by file.
 
-**Security's merge gate is `pr-gates`, run from main.** `security-gate` and the `security-review` status are records, not required checks (ledger `261209-095931`). The history and the original design are in [Security gate promotion](../ci/security-gate-promotion.md). To have `security-review` judged again without a push (a missing or stale verdict): `gh workflow run security-review-initialize.yml -R dork-labs/dorkos -f pr=<number> -f sha=<head sha>`. It runs main's copy and judges nothing unless the PR's head is still that SHA; a fork PR is judged only this way. `scripts/ci/gate-start-alarm.sh` names, each hour, any run that failed to start, any run stuck in the queue for an hour, and any gate that never ran on a fresh PR head (ledger `261208-120500`).
+**Security's merge gate is `pr-gates`, run from main.** `security-gate` and the `security-review` status are records, not required checks (ledger `261209-095931`). The history and the original design are in [Security gate promotion](../ci/security-gate-promotion.md). To have `security-review` judged again without a push (a missing or stale verdict): `gh workflow run security-review-initialize.yml -R dork-labs/dorkos -f pr=<number> -f sha=<head sha>`. It runs main's copy and judges nothing unless the PR's head is still that SHA; a fork PR is judged only this way. `scripts/ci/gate-start-alarm.sh` names, each hour, any run that failed to start, any run stuck in the queue for an hour, and any gate that never ran on a fresh PR head (ledger `261208-120500`). When the head the previous hour flagged has since been replaced by one whose gates started, it says `healed:` instead, and exits 3 when heals are all it found (ledger `261212-190000`).
 
 ## Two gates: local and Actions
 

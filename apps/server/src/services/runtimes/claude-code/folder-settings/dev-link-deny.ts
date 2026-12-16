@@ -34,7 +34,7 @@ import { expandTilde } from '../../../../lib/boundary.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger } from '../../../../lib/logger.js';
 import { readDevLinks } from '../../../marketplace/dev-links/registry.js';
-import { outsideWordsHold } from '../../../core/turn-power/outsider-turn.js';
+import { onRunningTurnOutsider, outsideWordsHold } from '../../../core/turn-power/outsider-turn.js';
 import {
   ceilingCarriesOutsider,
   ceilingHoldsForOutsider,
@@ -149,6 +149,20 @@ export function folderHold(
   }
   if (session.backgroundPermissionCeiling !== undefined) return 'background';
   return outsideWordsHold(sessionId, agentHome);
+}
+
+/**
+ * Call `onMarked` each time the running turn of `sessionId` is marked as one that read outside
+ * text, under any id of its chat, the one way a hold lands while a turn runs
+ * (`markRunningTurnOutsider`). For a runtime whose
+ * folder rules are fixed when the turn launches (Codex, DOR-5023).
+ *
+ * @param sessionId - The turn's session.
+ * @param onMarked - Called after the mark is recorded.
+ * @returns Stops watching.
+ */
+export function watchRunningTurnMark(sessionId: string, onMarked: () => void): () => void {
+  return onRunningTurnOutsider(sessionId, onMarked);
 }
 
 /**

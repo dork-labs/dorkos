@@ -12,12 +12,20 @@
  * the chat's own key when it registers a wake, inside the live call: the
  * resolver belongs to the run record, which this domain may not import.
  *
- * Nothing outside tests reads the table yet: a later wake API resolves a
- * `callId` through {@link getOpenCall}, for the calling extension only.
+ * Each entry also keeps the chat's live run when the call opened (`runId`), read
+ * from the run record through the wake port. A watch may be registered only
+ * while that same run is still the chat's live run, so a call whose turn ended,
+ * or one made while the next turn runs, can't register (spec
+ * `one-wake-and-watchers` §7.1). With no run at open, there is none to match.
+ *
+ * `ctx.wakes.register` resolves a `callId` through {@link getOpenCall}, for the
+ * calling extension only (`wakes/extension-wakes.ts`).
  *
  * @module services/extensions/agent-tools/open-calls
  */
 import { ulid } from 'ulidx';
+import { logError, logger } from '../../../lib/logger.js';
+import { extensionWakes } from '../wakes/wake-port.js';
 
 /**
  * One running tool call, as the core keeps it.
@@ -35,9 +43,14 @@ export interface OpenCall {
   readonly agentId: string | null;
   /** When the call started, in epoch milliseconds. */
   readonly openedAt: number;
+  /** The chat's live run when the call opened, or `null` (no chat, no run, or no wake port). */
+  readonly runId: string | null;
 }
 
 const openCalls = new Map<string, OpenCall>();
+
+/** Calls that have made (or are making) their one registration, until they close. */
+const registering = new Set<string>();
 
 /**
  * Open an entry for a call that is starting and return its new `callId`.
@@ -61,6 +74,7 @@ export function openCall(input: {
       sessionId: input.sessionId || null,
       agentId: input.agentId,
       openedAt: Date.now(),
+      runId: liveRunAtOpen(input.sessionId),
     })
   );
   return callId;
@@ -73,6 +87,29 @@ export function openCall(input: {
  */
 export function closeCall(callId: string): void {
   openCalls.delete(callId);
+  registering.delete(callId);
+}
+
+/**
+ * Claim an open call's one registration (spec `one-wake-and-watchers` §7.1):
+ * `true` the first time, `false` for a call that already claimed it.
+ *
+ * @param callId - An open call's id, already checked with {@link getOpenCall}.
+ */
+export function claimRegistration(callId: string): boolean {
+  if (registering.has(callId)) return false;
+  registering.add(callId);
+  return true;
+}
+
+/**
+ * Give a claim back when the registration was refused, so nothing was saved
+ * and the call may try again while it is open.
+ *
+ * @param callId - The call whose claim to drop.
+ */
+export function releaseRegistration(callId: string): void {
+  registering.delete(callId);
 }
 
 /**
@@ -82,9 +119,24 @@ export function closeCall(callId: string): void {
  *
  * @param callId - The id the extension was handed.
  * @param extensionId - The extension asking.
- * @internal Read only by tests until the wake API's `register` uses it.
+ * @internal Read by `ctx.wakes.register` (`wakes/extension-wakes.ts`).
  */
 export function getOpenCall(callId: string, extensionId: string): OpenCall | undefined {
   const entry = openCalls.get(callId);
   return entry && entry.extensionId === extensionId ? entry : undefined;
+}
+
+/**
+ * The chat's live run as the call opens, or `null`. The run record answers
+ * (retiring a gone boot's dead runs first, as every read of a live run does);
+ * a failed read leaves the call with no run, so it can't register.
+ */
+function liveRunAtOpen(sessionId: string | undefined): string | null {
+  if (!sessionId) return null;
+  try {
+    return extensionWakes.get()?.liveRunOf(sessionId) ?? null;
+  } catch (err) {
+    logger.warn('[extensions] could not read a tool call’s run', logError(err));
+    return null;
+  }
 }

@@ -49,9 +49,10 @@ export interface CallKind {
   /**
    * When set, an isolated extension needs this grant: `agents` is
    * `allow.agents`, `connections` is a `serverCapabilities.connections`
-   * declaration (DOR-3547).
+   * declaration (DOR-3547), `wakes` is `allow.wakes` (spec
+   * `one-wake-and-watchers` §7.4).
    */
-  readonly gate?: 'agents' | 'connections';
+  readonly gate?: 'agents' | 'connections' | 'wakes';
 }
 
 /** A fire-and-forget message. */
@@ -218,6 +219,17 @@ export const CTX_PROTOCOL = {
     members: {
       read: { kind: 'call', gate: 'connections' },
       status: { kind: 'call', gate: 'connections' },
+    },
+  },
+  // Like `connections`: the host answers through the real ctx built for this one
+  // extension, which has `wakes` only for a copy that declares `allow.wakes`.
+  wakes: {
+    kind: 'object',
+    members: {
+      register: { kind: 'call', gate: 'wakes' },
+      fire: { kind: 'call', gate: 'wakes' },
+      cancel: { kind: 'call', gate: 'wakes' },
+      list: { kind: 'call', gate: 'wakes' },
     },
   },
   // A record counts only inside a person's request, which the host can't yet

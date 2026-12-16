@@ -9,7 +9,9 @@
 # shape directly, and for its quieter twins.
 #
 # It prints one line per problem and exits 1, or prints nothing and exits 0;
-# exit 2 means it could not read GitHub, which must not read as "all clear".
+# exit 3 means it printed only `healed:` lines, no problem (problems and heals
+# together still exit 1, with both printed); exit 2 means it could not read
+# GitHub, which must not read as "all clear".
 # It never writes to GitHub. An hourly DorkOS schedule runs it and sends any
 # lines to the PM and the engineering coordinator; Actions cannot reach a
 # DorkOS chat, and a scheduled workflow here starts hours late
@@ -27,6 +29,12 @@
 #      the branch's activity entry for that head, or its commit date if GitHub
 #      lists none. A conflicting PR gets no `pull_request` runs at all, which
 #      queue-reentry already reports. A `startup_failure` is not a start.
+#   healed (Dec 12, PM, after #5619): a head of that PR pushed in the previous
+#      tick's window (WINDOW_MIN before that), so the head the last tick judged,
+#      had a gate that never ran, and the PR's current head is a different sha
+#      with at least one gate run started: the last tick's alert healed itself.
+#      Printed as `healed: #N at <old> superseded by <new>, gates running`.
+#      No state is kept: the activity entries say which head the last tick saw.
 #
 # Usage: bash scripts/ci/gate-start-alarm.sh [owner/repo]
 # Env: WINDOW_MIN (default 60), GRACE_MIN (default 15), NOW (epoch seconds, for
@@ -53,10 +61,12 @@ stuck_from=$(ago $((2 * WINDOW_MIN)))
 stuck_to=$(ago "$WINDOW_MIN")
 push_from=$(ago $((WINDOW_MIN + GRACE_MIN)))
 push_to=$(ago "$GRACE_MIN")
+prev_from=$(ago $((2 * WINDOW_MIN + GRACE_MIN)))
 cant() { echo "gate-start-alarm: could not $1" >&2; exit 2; }
 
-problems=0
+problems=0 heals=0
 say() { echo "$1"; problems=$((problems + 1)); }
+healed() { echo "$1"; heals=$((heals + 1)); }
 # A run's name is the `name:` line of whatever workflow file ran, a fork's
 # included, and these lines reach agents' turns: keep only plain characters and
 # at most 60 of them, and print a run link only if it is this repository's.
@@ -81,7 +91,14 @@ while IFS=$'\t' read -r name event created url; do
   [ -n "$name" ] && say "stuck: $(clean "$name") on $(clean "$event") queued since $(stamp "$created") ($(link "$url"))"
 done <<<"$stuck"
 
-# 3. Gates that never ran on a PR head pushed in the window.
+# The gates in GATES that started (not startup_failure) on one sha, as a JSON array.
+gates_on() {
+  "$GH" api --paginate "repos/$REPO/actions/runs?head_sha=$1&per_page=100" --jq '.workflow_runs[]' |
+    jq -cs --argjson gates "$GATES" '[.[] | select(.conclusion != "startup_failure") | .name] as $ran
+      | [$gates[] | select(. as $g | $ran | index($g))]'
+}
+
+# 3. Gates that never ran on a PR head pushed in the window, and heals.
 prs=$("$GH" api "repos/$REPO/pulls?state=open&base=main&sort=updated&direction=desc&per_page=100" \
   --jq ".[] | select(.head.repo.full_name == \"$REPO\") | .number") || cant "list pull requests"
 for number in $prs; do
@@ -92,17 +109,32 @@ for number in $prs; do
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
   [ "$state" = "dirty" ] && continue
   ref_q=$(jq -rn --arg r "refs/heads/$ref" '$r | @uri')
-  pushed=$("$GH" api "repos/$REPO/activity?ref=$ref_q&per_page=10" \
-    --jq "[.[] | select(.after == \"$sha\")][0].timestamp // empty") || cant "read pushes to #$number"
+  activity=$("$GH" api "repos/$REPO/activity?ref=$ref_q&per_page=10" \
+    --jq '[.[] | {after, timestamp}]') || cant "read pushes to #$number"
+  pushed=$(jq -r --arg sha "$sha" '[.[] | select(.after == $sha)][0].timestamp // empty' <<<"$activity") ||
+    cant "read pushes to #$number"
   if [ -z "$pushed" ]; then
     pushed=$("$GH" api "repos/$REPO/commits/$sha" --jq '.commit.committer.date') || cant "read $sha"
   fi
+  # The last tick's head: pushed in the window before this tick's, and not the head now.
+  previous=$(jq -r --arg sha "$sha" --arg from "$prev_from" --arg to "$push_from" '
+    [.[] | select(.after != $sha and (.after | type) == "string" and (.after | test("^[0-9a-f]{40}$"))
+      and (.timestamp | type) == "string" and .timestamp >= $from and .timestamp < $to) | .after]
+    | unique[]' <<<"$activity") || cant "read pushes to #$number"
+  if [ -n "$previous" ]; then
+    started=$(gates_on "$sha" | jq -r 'length') || cant "list runs on $sha"
+    for old in $previous; do
+      [ "$started" -gt 0 ] || break
+      old_missing=$(gates_on "$old" | jq -r --argjson gates "$GATES" '$gates - . | join(", ")') ||
+        cant "list runs on $old"
+      [ -n "$old_missing" ] && healed "healed: #$number at ${old:0:7} superseded by ${sha:0:7}, gates running"
+    done
+  fi
   [[ ! "$pushed" < "$push_from" && "$pushed" < "$push_to" ]] || continue
-  missing=$("$GH" api --paginate "repos/$REPO/actions/runs?head_sha=$sha&per_page=100" --jq '.workflow_runs[]' |
-    jq -rs --argjson gates "$GATES" '
-      [.[] | select(.conclusion != "startup_failure") | .name] as $ran
-      | $gates - $ran | join(", ")') || cant "list runs on $sha"
+  missing=$(gates_on "$sha" | jq -r --argjson gates "$GATES" '$gates - . | join(", ")') || cant "list runs on $sha"
   [ -n "$missing" ] && say "never ran: #$number at ${sha:0:7} has no run of $missing"
 done
 
-[ "$problems" -eq 0 ]
+if [ "$problems" -gt 0 ]; then exit 1; fi
+if [ "$heals" -gt 0 ]; then exit 3; fi
+exit 0

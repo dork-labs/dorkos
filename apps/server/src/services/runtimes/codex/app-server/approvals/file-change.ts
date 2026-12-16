@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { PATCH_TOOL_NAME } from '../../event-mapper.js';
 import { allowsFileApproval } from '../../policy/protected-profile.js';
-import { heldEditNotice } from '../../../claude-code/audit-tool-hooks.js';
+import { heldEditNotice, heldRefusalReason } from '../../../claude-code/audit-tool-hooks.js';
 import { touchesHeldFolder } from '../../policy/held-folders.js';
 import type { MappedServerRequest, ReplyPlan, ServerRequestTurnView } from '../server-requests.js';
 
@@ -63,7 +63,10 @@ export function fileChangeApproval(
   const heldRefusal = (): string | undefined => {
     const heldBy = held ? turn.heldWrites!.holdNow() : undefined;
     if (!heldBy) return undefined;
-    turn.heldWrites!.record({ toolCallId: itemId, toolName: PATCH_TOOL_NAME, input }, heldBy);
+    turn.heldWrites!.record(
+      { toolCallId: itemId, toolName: PATCH_TOOL_NAME, input },
+      heldRefusalReason(heldBy)
+    );
     return heldEditNotice(heldBy);
   };
   const heldNotice = heldRefusal();

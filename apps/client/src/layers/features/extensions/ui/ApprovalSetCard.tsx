@@ -80,7 +80,7 @@ export function grantLines(grant: ApprovalSetGrant): Array<[string, string]> {
   }
   const wakes = grant.wakes ?? [];
   if (wakes.length > 0) {
-    lines.push(['Wakes', `${wakes.join(', ')} can wake a chat that asks them to watch`]);
+    lines.push(['Wakes', `${wakes.join(', ')} can wake chats that ask them to watch`]);
   }
   if (grant.network.anything) lines.push(['Network', 'Can reach anything this computer can']);
   else if (grant.network.hosts.length > 0) {

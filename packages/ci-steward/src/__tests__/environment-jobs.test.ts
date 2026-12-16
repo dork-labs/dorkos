@@ -100,6 +100,7 @@ describe('checkEnvironmentJobs on the real workflows', () => {
       'queue-repeat-guard.yml',
       'review-redispatch.yml',
       'rolling-bisect.yml',
+      'security-verdict.yml',
     ]);
     expect(new Set(uses.map(([, ref]) => ref))).toEqual(new Set([APP_TOKEN_SHA]));
   });
