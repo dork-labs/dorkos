@@ -64,11 +64,13 @@ comments_by() {
 # Canned answers, one file per endpoint, rewritten by each case.
 fx=$tmp/fx
 mkdir -p "$fx"
-# pull_json <head repo> <changed files>: the PR, opened from <head repo> into made-up/repo.
+# pull_json <head repo> <changed files> [<author>]: the PR, opened from <head repo>
+# into made-up/repo by <author> (made-up-dev; `-` leaves the author out).
 pull_json() {
-  jq -n --arg h "$H" --arg r "$1" --argjson n "$2" \
+  jq -n --arg h "$H" --arg r "$1" --argjson n "$2" --arg a "${3:-made-up-dev}" \
     '{head: {sha: $h, ref: "feat/x", repo: (if $r == "" then null else {full_name: $r} end)},
-      base: {repo: {full_name: "made-up/repo"}}, title: "feat(server): x", changed_files: $n}' >"$fx/pull"
+      base: {repo: {full_name: "made-up/repo"}}, title: "feat(server): x", changed_files: $n}
+     + (if $a == "-" then {} else {user: {login: $a}} end)' >"$fx/pull"
 }
 # files_json <name>...: the PR's changed files, all modified.
 files_json() {
@@ -809,6 +811,189 @@ run run 12
 check 'the real exact-revert check on a feat/ branch: the usual rule, quietly' no "$(has "$out" 'revert')"
 check 'pr-gates.yml sparse-checks-out scripts/ci/exact-revert-check.sh' yes \
   "$(grep -qE '^ +scripts/ci/exact-revert-check\.sh$' "$wf" && echo yes || echo no)"
+
+# --- signed-review paths: on any PR, a change to the files that decide how
+# Security's sign-off is counted, a Dependabot PR, or a file list that cannot be
+# checked whole needs Security's signed review; the cloud verdict does not count ---
+SECURITY_SIGNOFF=cloud SIGNED_REVIEW_ONLY=yes SIGNED_REVIEW_WHY=paths run decide 'KEEP gates-met proof=ci-green stamp=yes'
+check 'decide: a signed-review path with only the cloud verdict fails' 1 "$rc"
+check 'and names its own reason' yes "$(has "$out" 'needs-signed-review: this pull request needs')"
+check 'not the outside-contribution one' no "$(has "$out" 'outside-contribution-needs-signed-review')"
+SECURITY_SIGNOFF=signed SIGNED_REVIEW_ONLY=yes SIGNED_REVIEW_WHY=paths run decide 'KEEP gates-met proof=ci-green stamp=yes'
+check 'decide: a signed-review path with a signed review passes' 0 "$rc"
+SECURITY_SIGNOFF=read SIGNED_REVIEW_ONLY=yes SIGNED_REVIEW_WHY=paths run decide 'KEEP gates-met proof=ci-green stamp=yes'
+check "decide: a signed-review path with Security's pre-open read passes" 0 "$rc"
+SECURITY_SIGNOFF=read SIGNED_REVIEW_ONLY=yes SIGNED_REVIEW_WHY=outside run decide 'KEEP gates-met proof=ci-green stamp=yes'
+check 'decide: an outside contribution with only a pre-open read fails' 1 "$rc"
+check 'and names the outside reason' yes "$(has "$out" 'outside-contribution-needs-signed-review')"
+SECURITY_SIGNOFF=read SIGNED_REVIEW_ONLY=yes run decide 'KEEP gates-met proof=ci-green stamp=yes'
+check 'decide: a pre-open read with no reason given is treated as outside (fails)' 1 "$rc"
+
+for p in .github/workflows/claude-code-review.yml .github/workflows/security-verdict.yml \
+  ci/security/allowed_signers ci/security/signoff.sh ci/security/new/file.txt \
+  scripts/pr-gates-check.sh scripts/security-verdict-check.sh CI/Security/signoff.sh \
+  .GitHub/Workflows/Security-Verdict.yml; do
+  reset_fixtures
+  comments
+  cloud_pass
+  pull_json made-up/repo 1
+  files_json "$p"
+  run run 12
+  check "this repo changing $p, the cloud verdict present but ignored: fails" 1 "$rc"
+  check "... and $p names the reason" yes "$(has "$out" 'needs-signed-review')"
+  check "... and lists $p" yes "$(has "$out" "changed: \"$p\"")"
+  check "... and says the cloud verdict does not count for $p" yes "$(has "$out" "but for this pull request only Security's own signature counts.")"
+done
+
+for p in ci/security-gate-promotion.md ci/securityx/a.txt scripts/pr-gates-check.sh.bak \
+  scripts/test-pr-gates-check.sh .github/workflows/claude-code-review.yml.orig \
+  .github/workflows/security-gate.yml apps/ci/security/x.ts; do
+  reset_fixtures
+  comments
+  cloud_pass
+  files_json "$p"
+  run run 12
+  check "a near miss, $p, with the cloud verdict: passes" 0 "$rc"
+done
+
+reset_fixtures
+comments
+cloud_pass
+pull_json made-up/repo 2
+files_json apps/server/src/lib/thing.ts docs/x.md
+jq '.[1] += {status: "renamed", previous_filename: "ci/security/signoff.sh"}' "$fx/files" >"$fx/files.new" && mv "$fx/files.new" "$fx/files"
+run run 12
+check 'a rename out of ci/security/ with the cloud verdict: fails (both names count)' 1 "$rc"
+check 'and lists the old name' yes "$(has "$out" 'changed: "ci/security/signoff.sh"')"
+
+reset_fixtures
+pull_json made-up/repo 1
+files_json scripts/pr-gates-check.sh
+run run 12
+check 'a signed-review path with a signed review at the head: passes' 0 "$rc"
+check 'and still says why the signed review was needed' yes "$(has "$out" 'Signed review needed')"
+
+reset_fixtures
+comments
+cloud_pass
+run run 12
+check 'an ordinary PR with the cloud verdict: passes (no regression)' 0 "$rc"
+check 'with no signed-review note' no "$(has "$out" 'Signed review needed')"
+
+reset_fixtures
+comments
+cloud_pass
+pull_json made-up/repo 1 'dependabot[bot]'
+run run 12
+check 'Dependabot with the cloud verdict: still needs the signed review' 1 "$rc"
+check 'and says why' yes "$(has "$out" 'the author is dependabot[bot]')"
+reset_fixtures
+comments
+cloud_pass
+pull_json made-up/repo 1 'Dependabot[bot]'
+run run 12
+check 'Dependabot in another case, with the cloud verdict: still needs the signed review' 1 "$rc"
+reset_fixtures
+comments
+cloud_pass
+pull_json made-up/repo 1 'dependabot-fan'
+run run 12
+check 'a login that only starts with dependabot, with the cloud verdict: passes' 0 "$rc"
+reset_fixtures
+pull_json made-up/repo 1 'dependabot[bot]'
+run run 12
+check 'Dependabot with a signed review: passes' 0 "$rc"
+
+reset_fixtures
+comments
+cloud_pass
+pull_json made-up/repo 1 -
+run run 12
+check 'an author that cannot be read, with the cloud verdict: fails closed' 1 "$rc"
+check 'and says why' yes "$(has "$out" 'the author could not be read')"
+
+reset_fixtures
+comments
+cloud_pass
+FAKE_FAIL=files run run 12
+check 'the file list read fails: exit 2 (closed)' 2 "$rc"
+
+reset_fixtures
+comments
+cloud_pass
+pull_json made-up/repo 3
+run run 12
+check 'a file list shorter than changed_files, with the cloud verdict: fails closed (exit 2)' 2 "$rc"
+check 'and says why' yes "$(has "$out" 'the full list of changed files could not be read')"
+run signoff 12 "$H"
+check 'signoff: the same short list with the cloud verdict: none' 1 "$rc"
+
+# many_files <n>: <n> ordinary changed files.
+many_files() {
+  jq -n --argjson n "$1" '[range($n) | {filename: "apps/server/src/f\(.).ts", status: "modified", additions: 1, deletions: 0, patch: "@@ -1 +1 @@\n-a\n+b"}]' >"$fx/files"
+  pull_json made-up/repo "$1"
+}
+reset_fixtures
+comments
+cloud_pass
+many_files 300
+run run 12
+check '300 changed files with the cloud verdict: fails closed' 1 "$rc"
+check 'and says why' yes "$(has "$out" 'it changes 300 files, too many to check one by one')"
+reset_fixtures
+comments
+cloud_pass
+many_files 299
+run run 12
+check '299 ordinary changed files with the cloud verdict: passes' 0 "$rc"
+check 'it read every page of the file list' yes "$(grep -q -- '--paginate repos/made-up/repo/pulls/12/files' "$GH_LOG" && echo yes || echo no)"
+
+reset_fixtures
+comments
+cloud_pass
+pull_json someone/fork 2
+files_json .github/workflows/x.yml ci/security/signoff.sh
+run run 12
+check 'another repo changing a signed-review path: fails' 1 "$rc"
+check 'with the outside-contribution reason' yes "$(has "$out" 'outside-contribution-needs-signed-review')"
+
+reset_fixtures
+comments
+cloud_pass
+files_json ci/security/signoff.sh
+run signoff 12 "$H"
+check 'signoff: a signed-review path with only the cloud verdict: none' 1 "$rc"
+check 'signoff: and says why' yes "$(has "$out" "SIGNOFF none: #12 at ${H:0:10} needs Security's signed review and has none")"
+reset_fixtures
+cloud_pass
+pull_json made-up/repo 1 'dependabot[bot]'
+run signoff 12 "$H"
+check 'signoff: Dependabot with a signed review: pass' 0 "$rc"
+reset_fixtures
+comments
+cloud_pass
+pull_json made-up/repo 1 'dependabot[bot]'
+run signoff 12 "$H"
+check 'signoff: Dependabot with only the cloud verdict: none' 1 "$rc"
+reset_fixtures
+comments
+cloud_pass
+pull_json made-up/repo 1 -
+run signoff 12 "$H"
+check 'signoff: an author that cannot be read, with the cloud verdict: none' 1 "$rc"
+reset_fixtures
+comments
+cloud_pass
+many_files 300
+run signoff 12 "$H"
+check 'signoff: 300 changed files with the cloud verdict: none' 1 "$rc"
+
+reset_fixtures
+comments
+files_json scripts/pr-gates-check.sh
+STUB_RC=0 STUB_OUT="exact-revert $S pr=70 head=$H" xrun run 12
+check 'a signed-review path: an exact-revert answer does not count' 1 "$rc"
+check '... and it is not even asked' '' "$(cat "$EXACT_LOG")"
 
 run
 check 'no arguments is a usage error' 2 "$rc"
