@@ -883,6 +883,64 @@ jobs:
           echo "Review mode: $mode"
           echo "- review mode: $mode" >> "$GITHUB_STEP_SUMMARY"
 
+      # THE DAILY RELEASE'S OWN BOT PRS (Dec 15). The action's
+      # `restrict_untrusted_prs` (on by default) denies `Bash(bash:*)` and the
+      # other "runs code from the checkout" commands on a PR whose AUTHOR it
+      # cannot confirm has write access, and it never trusts a `[bot]` author
+      # (src/github/validation/untrusted-pr.ts). The reviewer's one Bash grant
+      # is `bash ${{ runner.temp }}/trusted/review-gh.sh`, so on a PR opened by
+      # the merge-tail app every helper call was denied and no verdict was
+      # posted: release PR #5730 (run 49688539432, 3 denials) and its back-merge
+      # #5732 (run 49701313652, 4 denials). With no verdict pr-gates stays red,
+      # and every daily release's back-merge needed a hand sign.
+      #
+      # THE RULE is scripts/ci/review-release-pr-trust.sh, pinned by
+      # scripts/test-review-release-pr-trust.sh, and it answers `true` only for
+      # a PR authored by exactly `dorkos-merge-tail[bot]`, from this repository,
+      # that is EITHER `release-commit/vX.Y.Z` into `release/vX.Y.Z` (same
+      # version) OR `release-backmerge/vX.Y.Z` into `main`. Only then does the
+      # review run with `restrict_untrusted_prs: false`; every other PR keeps
+      # the restriction exactly as before.
+      #
+      # WHY THAT IS SAFE. Lifting the restriction adds no grant: the allow-list
+      # below still holds one Bash entry, the helper materialized from the
+      # default branch, so the CONTAINMENT INVARIANT in the header is unchanged.
+      # What it changes is whether that trusted helper may run. And the two PRs
+      # it applies to are constrained elsewhere: a PR into release/v* may carry
+      # only release files (scripts/ci/release-branch-contents.sh), and a
+      # back-merge is proven by merge-tail's a-d proof and release-window
+      # rule 2. Only workflows holding the app key, all of them main's own, can
+      # open a PR as the app.
+      #
+      # `pull_request` ONLY. A dispatch run is an automation context to the
+      # action, which never applies the restriction there (`!context.isPR`), so
+      # it needs nothing. Run from the DEFAULT BRANCH's copy, like the helper and
+      # the classifier. Every doubt is `false` (restricted, today's behaviour):
+      # the script not on the default branch yet, or any answer but `true`.
+      # This step cannot fail the job.
+      - name: Decide whether this is a release bot PR
+        id: release-pr
+        if: github.event_name == 'pull_request'
+        env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          answer=false
+          decider="$RUNNER_TEMP/review-release-pr-trust.sh"
+          if [ -n "$DEFAULT_BRANCH" ] &&
+            git show "origin/$DEFAULT_BRANCH:scripts/ci/review-release-pr-trust.sh" >"$decider" 2>/dev/null; then
+            answer=$(bash "$decider" "$PR_AUTHOR" "$HEAD_REPO" "$REPO" "$BASE_REF" "$HEAD_REF" 2>/dev/null) || answer=false
+          else
+            echo "scripts/ci/review-release-pr-trust.sh is not on the default branch, so the review stays restricted."
+          fi
+          case "$answer" in true) trusted=true ;; *) trusted=false ;; esac
+          echo "trusted_release_pr=$trusted" >> "$GITHUB_OUTPUT"
+          echo "Release bot PR: $trusted"
+          echo "- release bot PR (restrict_untrusted_prs off): $trusted" >> "$GITHUB_STEP_SUMMARY"
+
       # THE CHECK'S COLOUR IS NOT THIS STEP'S TO DECIDE (DOR-1665).
       #
       # `continue-on-error` hands that to "Decide the check" at the bottom of the
@@ -919,10 +977,11 @@ jobs:
         id: claude-review
         continue-on-error: true
         uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
-        # `&review-env`, `&review-bots`, `&review-prompt` and `&review-claude-args`
-        # are YAML anchors: "Claude Code review, on the second credential" below
-        # reuses these four values by alias, so the two attempts cannot differ in
-        # anything but the credential. test-review-classifier.sh pins that.
+        # `&review-env`, `&review-bots`, `&review-restrict`, `&review-prompt` and
+        # `&review-claude-args` are YAML anchors: "Claude Code review, on the
+        # second credential" below reuses these five values by alias, so the two
+        # attempts cannot differ in anything but the credential.
+        # test-review-classifier.sh pins that.
         env: &review-env
           # The reviewer's destination, read by scripts/review-gh.sh. It lives in
           # the environment rather than in the helper's arguments precisely so the
@@ -988,6 +1047,11 @@ jobs:
           # The job `if:` above still requires a same-repo PR, so nothing here
           # widens who can reach this job from a fork.
           allowed_bots: &review-bots 'dependabot[bot],dorkos-merge-tail[bot]'
+          # `false` only on the daily release's own two bot PRs, as decided by
+          # "Decide whether this is a release bot PR" above; `true` (the
+          # action's default) everywhere else, including when that step was
+          # skipped. scripts/test-review-release-pr-trust.sh pins this line.
+          restrict_untrusted_prs: &review-restrict ${{ steps.release-pr.outputs.trusted_release_pr == 'true' && 'false' || 'true' }}
           # Plain-prompt review following Anthropic's "Automatic PR Code Review"
           # recipe. The earlier code-review plugin variant ran but posted nothing:
           # it was never granted the comment-posting tools, so it hit a permission
@@ -1330,9 +1394,10 @@ jobs:
 
       # The same review, on the second credential. Everything but the credential
       # is an ALIAS of the first attempt's value (`*review-env`, `*review-bots`,
-      # `*review-prompt`, `*review-claude-args`), so the tool lists, the deny
-      # list, the setting sources, the turn budget, the allowed bots and the
-      # step environment cannot drift apart, and every note on the first
+      # `*review-restrict`, `*review-prompt`, `*review-claude-args`), so the tool
+      # lists, the deny list, the setting sources, the turn budget, the allowed
+      # bots, the untrusted-PR restriction and the step environment cannot drift
+      # apart, and every note on the first
       # attempt applies here unchanged. test-review-classifier.sh pins this
       # step's whole text, and that the two `uses:` lines match.
       #
@@ -1348,6 +1413,7 @@ jobs:
           claude_code_oauth_token: ${{ steps.review-fallback.outputs.use == 'oauth' && secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK || '' }}
           anthropic_api_key: ${{ steps.review-fallback.outputs.use == 'api_key' && secrets.CLAUDE_REVIEW_API_KEY || '' }}
           allowed_bots: *review-bots
+          restrict_untrusted_prs: *review-restrict
           prompt: *review-prompt
           claude_args: *review-claude-args
 
