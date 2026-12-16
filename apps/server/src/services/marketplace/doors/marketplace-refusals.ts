@@ -127,7 +127,7 @@ export const MARKETPLACE_TOOL_REFUSALS = {
   },
   MARKETPLACE_UNDO_CHANGED: {
     code: 'precondition_failed',
-    detail: 'The earlier version changed since you looked. Check again. Nothing changed.',
+    detail: 'The earlier version changed since you looked. Nothing changed.',
   },
   MARKETPLACE_UNDO_FAILED: {
     code: 'internal_error',

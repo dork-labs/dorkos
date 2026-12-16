@@ -4758,7 +4758,7 @@ export interface paths {
          * Undo a package update
          * @description **Preview.** This operation may change in any release.
          *
-         *     Put back the version a person approved before the last update of one installation, from the copy DorkOS kept. Send `contentHash` as the installed list’s `undo` gave it. The person only, once they confirm it’s them. An agent asks with `marketplace_update` and `revert: true`. 412 when the earlier version changed since it was listed.
+         *     Put back the version a person approved before the last update of one installation, from the copy DorkOS kept. Send `version` and `contentHash` as the installed list’s `undo` gave them. The person only, once they confirm it’s them. An agent asks with `marketplace_update` and `revert: true`. 412 when the earlier version changed since it was listed.
          */
         post: operations["marketplace.revert_update"];
         delete?: never;
@@ -48950,6 +48950,8 @@ export interface operations {
                 "application/json": {
                     /** @description The installation, as the installed list gave it. */
                     installPath: string;
+                    /** @description `undo.version` from the installed list: shown on the sheet, and held to. */
+                    version: string;
                     /** @description `undo.contentHash` from the installed list: the earlier version to put back. */
                     contentHash: string;
                     /** @description The project whose view the row came from. */
@@ -49033,6 +49035,17 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
                 };
             };
             /** @description `internal_error`: something went wrong running it */

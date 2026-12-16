@@ -19,6 +19,7 @@ export interface UndoOffer {
 
 /** The parts of an installed row this reads. */
 interface UndoableRow {
+  name: string;
   installPath: string;
   linked?: true;
   devLink?: unknown;
@@ -39,7 +40,8 @@ export async function withUndoOffers<Row extends UndoableRow>(
     rows.map(async (row) => {
       if (row.linked || row.devLink) return row;
       const kept = await readKeptVersion(dorkHome, row.installPath, 'previous');
-      if (!kept) return row;
+      // A kept version of another package is never offered for this one.
+      if (!kept || kept.facts.name !== row.name) return row;
       const { version, contentHash } = kept.facts;
       return { ...row, undo: { version, contentHash } };
     })

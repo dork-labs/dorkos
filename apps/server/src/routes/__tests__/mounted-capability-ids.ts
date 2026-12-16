@@ -30,6 +30,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'marketplace.review_held_back',
   'marketplace.check_files',
   'marketplace.skip_security_update',
+  'marketplace.revert_update',
   'connectors.shell_list_granted_operations',
   'connectors.shell_execute_read',
   'connectors.shell_execute_write',

@@ -85,6 +85,7 @@ describe('useRevertUpdateWithToast', () => {
     await waitFor(() =>
       expect(revertMarketplaceUpdate).toHaveBeenCalledWith('flow', {
         installPath: FLOW.installPath,
+        version: '1.3.2',
         contentHash: HASH,
       })
     );

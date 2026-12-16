@@ -3,7 +3,9 @@
  *
  * Wraps `useRevertUpdate` for one installed row: a loading toast while the
  * earlier version goes back in, then the version installed now, or the
- * server's own sentence for why it didn't.
+ * server's own sentence for why it didn't. Each undo settles its own toast
+ * through its `mutateAsync` promise, so a second undo, or leaving the view
+ * while "Confirm it's you" is up, never leaves a toast spinning.
  *
  * @module features/marketplace/model/use-revert-update-with-toast
  */
@@ -12,7 +14,7 @@ import { toast } from 'sonner';
 
 import type { InstalledPackage } from '@dorkos/shared/marketplace-schemas';
 import { humanizePackageName } from '@/layers/shared/lib';
-import { useRevertUpdate } from '@/layers/entities/marketplace';
+import { useRevertUpdate, useRevertingInstallPaths } from '@/layers/entities/marketplace';
 import { installationPlace } from '../lib/installed-updates';
 
 /**
@@ -20,7 +22,8 @@ import { installationPlace } from '../lib/installed-updates';
  * A row with nothing kept to go back to is left alone.
  */
 export function useRevertUpdateWithToast() {
-  const { mutate, isPending, variables } = useRevertUpdate();
+  const { mutateAsync } = useRevertUpdate();
+  const reverting = useRevertingInstallPaths();
 
   const undo = useCallback(
     (pkg: InstalledPackage) => {
@@ -29,26 +32,28 @@ export function useRevertUpdateWithToast() {
       const name = humanizePackageName(pkg.name);
       const subject = where ? `${name} on ${where}` : name;
       const toastId = toast.loading(`Undoing the update of ${subject}…`);
-      mutate(
-        {
-          name: pkg.name,
-          options: { installPath: pkg.installPath, contentHash: pkg.undo.contentHash },
-        },
-        {
-          onSuccess: (result) => {
-            toast.success(`${subject} is back on ${result.version}.`, { id: toastId });
-          },
-          onError: (err) => {
-            toast.error(`Couldn’t undo the update of ${subject}: ${err.message}`, { id: toastId });
-          },
-        }
-      );
+      const { version, contentHash } = pkg.undo;
+      mutateAsync({
+        name: pkg.name,
+        options: { installPath: pkg.installPath, version, contentHash },
+      })
+        .then((result) => {
+          toast.success(`${subject} is back on ${result.version}.`, { id: toastId });
+        })
+        .catch((err: Error) => {
+          toast.error(`Couldn’t undo the update of ${subject}.`, {
+            id: toastId,
+            description: err.message,
+          });
+        });
     },
-    [mutate]
+    [mutateAsync]
   );
 
-  const isUndoing = (pkg: InstalledPackage) =>
-    isPending && variables?.options.installPath === pkg.installPath;
+  const isUndoing = useCallback(
+    (pkg: InstalledPackage) => reverting.has(pkg.installPath),
+    [reverting]
+  );
 
   return { undo, isUndoing };
 }

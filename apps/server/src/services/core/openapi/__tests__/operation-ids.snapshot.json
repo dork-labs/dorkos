@@ -576,6 +576,7 @@
   "POST /api/marketplace/packages/{name}/install": "marketplace.installPackages",
   "POST /api/marketplace/packages/{name}/keep-files": "marketplace.createPackagesKeepFiles",
   "POST /api/marketplace/packages/{name}/previews": "marketplace.previewPackages",
+  "POST /api/marketplace/packages/{name}/reversal": "marketplace.revert_update",
   "POST /api/marketplace/packages/{name}/uninstall": "marketplace.createPackagesUninstall",
   "POST /api/marketplace/packages/{name}/update-checks": "marketplace.create_update_check",
   "POST /api/marketplace/sources": "marketplace.createSources",

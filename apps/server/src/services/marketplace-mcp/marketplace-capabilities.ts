@@ -260,7 +260,7 @@ export const marketplaceDomain: CapabilityDomain = {
         "update.latestVersion and a note. That checks each package's marketplace, so it is slower; " +
         'without it nothing is fetched. Pass verify:true to also get, per entry, integrity.status ' +
         '(clean | modified | unknown) with the files that changed since install; that reads every shipped file. ' +
-        'An entry with undo ({ version, contentHash }) has the version a person approved before its last update kept: ' +
+        'An entry with undo ({ version, contentHash }) names the earlier version DorkOS kept, which a person approved before the last update: ' +
         'marketplace_update with revert:true asks to put it back. ' +
         'A page at a time: pass nextCursor back as cursor for the next page; nextCursor null means the last. ' +
         'One installed or removed while paging can repeat or be missed.',

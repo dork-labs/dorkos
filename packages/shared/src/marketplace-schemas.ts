@@ -1616,6 +1616,8 @@ export interface UndoOffer {
 export interface RevertUpdateOptions {
   /** The installation, as the installed list gave it. */
   installPath: string;
+  /** `undo.version` from the installed list: the sheet names it. */
+  version: string;
   /** `undo.contentHash` from the installed list. */
   contentHash: string;
   /** The project whose view the row came from; omit for the every-scope view. */

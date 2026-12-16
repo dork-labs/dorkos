@@ -44,6 +44,10 @@ const RevertInputSchema = z
   .object({
     name: PackageNameSchema.describe('The package, as the installed list named it.'),
     installPath: z.string().min(1).describe('The installation, as the installed list gave it.'),
+    version: z
+      .string()
+      .regex(/^[0-9A-Za-z.+-]{1,64}$/)
+      .describe('`undo.version` from the installed list: shown on the sheet, and held to.'),
     contentHash: z
       .string()
       .min(1)
@@ -65,7 +69,7 @@ export const marketplaceRevertUpdateCapability = defineCapability({
   title: 'Undo a package update',
   description:
     'Put back the version a person approved before the last update of one installation, ' +
-    'from the copy DorkOS kept. Send `contentHash` as the installed list’s `undo` gave it. ' +
+    'from the copy DorkOS kept. Send `version` and `contentHash` as the installed list’s `undo` gave them. ' +
     'The person only, once they confirm it’s them. An agent asks with `marketplace_update` ' +
     'and `revert: true`. 412 when the earlier version changed since it was listed.',
   tier: 'act',
@@ -77,7 +81,7 @@ export const marketplaceRevertUpdateCapability = defineCapability({
     subject: 'which code runs here',
     sheet: (_deps, input) => ({
       target: input.name,
-      reason: `Put back the earlier version of ${input.name}, which can run other code here.`,
+      reason: `Put ${input.name} back to ${input.version}, which can run other code here.`,
       bound: input,
     }),
   },
@@ -95,7 +99,7 @@ export const marketplaceRevertUpdateCapability = defineCapability({
     409: { description: '`conflict`: there is no earlier version DorkOS can put back.' },
     412: { description: '`precondition_failed`: the earlier version changed since it was listed.' },
   },
-  invoke: async (deps, { name, installPath, contentHash, projectPath }) => {
+  invoke: async (deps, { name, installPath, version, contentHash, projectPath }) => {
     const market = marketplaceOf(deps);
     try {
       const project = await confinedProject(projectPath);
@@ -103,7 +107,10 @@ export const marketplaceRevertUpdateCapability = defineCapability({
         market,
         { projectPath: project, callerProjectPath: projectPath, installPath, name },
         // The person confirmed the version the list showed; any other is refused.
-        async ([update]) => (update?.contentHash === contentHash ? undefined : CHANGED),
+        async ([update]) =>
+          update?.contentHash === contentHash && update.latestVersion === version
+            ? undefined
+            : CHANGED,
         async (landed) => {
           for (const update of landed) {
             await market.consent.settle(

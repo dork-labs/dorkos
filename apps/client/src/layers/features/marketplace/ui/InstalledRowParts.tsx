@@ -7,7 +7,7 @@
  * @module features/marketplace/ui/InstalledRowParts
  */
 import { AlertTriangle, RefreshCw, ShieldAlert, Undo2 } from 'lucide-react';
-import type { InstalledPackage } from '@dorkos/shared/marketplace-schemas';
+import type { InstalledPackage, UndoOffer } from '@dorkos/shared/marketplace-schemas';
 import { Button } from '@/layers/shared/ui';
 import type { FocusRescue } from '../model/use-focus-rescue';
 import { formatCheckVersion, type RowUpdateState } from '../lib/installed-updates';
@@ -113,7 +113,7 @@ export function UndoUpdateButton({
   label,
   onClick,
 }: {
-  undo: NonNullable<InstalledPackage['undo']>;
+  undo: UndoOffer;
   undoing: boolean;
   /** "Reviewer" or "Reviewer on Alpha", for the accessible name. */
   label: string;

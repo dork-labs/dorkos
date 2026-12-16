@@ -8,6 +8,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { join } from 'node:path';
 import { packageContentHash } from '../../../services/marketplace/lib/content-hash.js';
+import { RevertRefusedError } from '../../../services/marketplace/previous/revert-checks.js';
 import {
   keepCurrentVersion,
   moveKeptVersion,
@@ -77,7 +78,7 @@ describe('the installed list', () => {
 
 describe('POST /packages/:name/reversal', () => {
   it('puts back the version the list showed, and records the person’s yes', async () => {
-    const res = await undo({ installPath: root(), contentHash: earlierHash });
+    const res = await undo({ installPath: root(), version: '1.0.0', contentHash: earlierHash });
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ packageName: 'sample-plugin', version: '1.0.0', warnings: [] });
@@ -90,7 +91,7 @@ describe('POST /packages/:name/reversal', () => {
   it('refuses an agent: undo is the person’s, an agent asks on a card', async () => {
     h.agentHeader = 'agent-token';
 
-    const res = await undo({ installPath: root(), contentHash: earlierHash });
+    const res = await undo({ installPath: root(), version: '1.0.0', contentHash: earlierHash });
 
     h.agentHeader = undefined;
     expect(res.status).toBe(403);
@@ -98,15 +99,40 @@ describe('POST /packages/:name/reversal', () => {
   });
 
   it('refuses an earlier version other than the one the list showed', async () => {
-    const res = await undo({ installPath: root(), contentHash: `sha256:${'0'.repeat(64)}` });
+    const res = await undo({
+      installPath: root(),
+      version: '1.0.0',
+      contentHash: `sha256:${'0'.repeat(64)}`,
+    });
 
     expect(res.status).toBe(412);
+    expect(h.consent.settle).not.toHaveBeenCalled();
+  });
+
+  it('refuses a version other than the one the list showed', async () => {
+    const res = await undo({ installPath: root(), version: '0.9.0', contentHash: earlierHash });
+
+    expect(res.status).toBe(412);
+    expect(h.consent.settle).not.toHaveBeenCalled();
+  });
+
+  it('refuses when nothing earlier is kept', async () => {
+    Object.assign(h.installer, {
+      previewRevert: async () => {
+        throw new RevertRefusedError('sample-plugin', 'there is no earlier version to go back to');
+      },
+    });
+
+    const res = await undo({ installPath: root(), version: '1.0.0', contentHash: earlierHash });
+
+    expect(res.status).toBe(409);
     expect(h.consent.settle).not.toHaveBeenCalled();
   });
 
   it('refuses when the installation there is another package', async () => {
     const res = await h.post('/packages/other-plugin/reversal', {
       installPath: root(),
+      version: '1.0.0',
       contentHash: earlierHash,
     });
 

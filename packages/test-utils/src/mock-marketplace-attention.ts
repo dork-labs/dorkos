@@ -25,6 +25,8 @@ export function marketplaceAttentionTransportMocks(): Pick<
       .fn()
       .mockResolvedValue({ mode: 'all', security: [], skipped: [], behindCount: 0 }),
     skipSecurityUpdate: vi.fn().mockResolvedValue(undefined),
-    revertMarketplaceUpdate: vi.fn(),
+    revertMarketplaceUpdate: vi
+      .fn()
+      .mockResolvedValue({ packageName: 'flow', version: '1.0.0', warnings: [] }),
   };
 }
