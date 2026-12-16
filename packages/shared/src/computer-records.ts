@@ -42,9 +42,15 @@ import {
 } from './computer-records/chat.js';
 import { MarkRaisedRecordSchema } from './computer-records/marks.js';
 import { NoticeRecordSchema } from './computer-records/notices.js';
+import {
+  ProjectConfigSeenRecordSchema,
+  RelayEventRecordSchema,
+} from './computer-records/reports.js';
 
 export { ComputerRecordActorSchema, type ComputerRecordActor } from './computer-records/base.js';
 export { COMPUTER_NOTICE_KINDS } from './computer-records/notices.js';
+export { REMOTE_TOOL_INPUT_MAX } from './computer-records/audit.js';
+export { COMPUTER_RELAY_ACTIONS } from './computer-records/reports.js';
 
 /**
  * One piece of background work started for a run, registered as it starts.
@@ -62,6 +68,7 @@ const BackgroundWorkRegisteredSchema = z.strictObject({
   workKind: BackgroundTaskTypeSchema,
   label: z.string().min(1).max(500),
   startedAt: ComputerTimeSchema,
+  /** The event's `subagentSessionId`: on Claude Code the parent chat's id, never the helper's (C11-3). */
   subagentSessionId: z.string().min(1).max(200).optional(),
   toolUseId: z.string().min(1).max(200).optional(),
 });
@@ -79,6 +86,8 @@ export const ComputerRecordSchema = z.discriminatedUnion('kind', [
   SeatFailedRecordSchema,
   BeatNotedRecordSchema,
   ChatRekeyedRecordSchema,
+  RelayEventRecordSchema,
+  ProjectConfigSeenRecordSchema,
 ]);
 
 /** One record. See {@link ComputerRecordSchema}. */

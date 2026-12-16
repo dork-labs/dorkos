@@ -25,7 +25,8 @@ import {
   WaitReasonSchema,
   type RunStatus,
 } from '@dorkos/shared/turn-port';
-import { IllegalRunTransitionError, RUN_LEASE_MS, RunStore, type TurnRun } from '../run-store.js';
+import { RUN_LEASE_MS, RunStore, type TurnRun } from '../run-store.js';
+import { IllegalRunTransitionError } from '../run-types.js';
 import { createRunFactsSink } from '../run-facts-sink.js';
 
 const CHAT = 'chat-demo-1';

@@ -1,5 +1,5 @@
 {
-  "an audit row inside a request’s audit scope takes the scope’s actor": {
+  "a Forget audit row inside a person’s request scope keeps the person as actor": {
     "activity": [],
     "audit": [
       {
@@ -12,18 +12,97 @@
         "credential": null,
         "source": "{\"surface\":\"http\"}",
         "sessionId": null,
-        "action": "workspace.created",
-        "operation": "create",
-        "targetType": "workspace",
-        "targetId": "w1",
-        "targetName": "p/w1",
+        "action": "local_browser.profiles.root_not_directory",
+        "operation": "remove",
+        "targetType": null,
+        "targetId": null,
+        "targetName": null,
+        "containerId": null,
+        "outcome": "refused",
+        "error": null,
+        "change": null,
+        "reason": null,
+        "links": null,
+        "summary": "Forget found the sign-ins folder changed outside DorkOS, and cleared nothing",
+        "visibility": "space",
+        "participants": null,
+        "member": null,
+        "approver": null
+      }
+    ]
+  },
+  "a relay pin’s upkeep audit row, by DorkOS outside any scope": {
+    "activity": [],
+    "audit": [
+      {
+        "spaceId": null,
+        "actorId": "system",
+        "actorKind": "system",
+        "actorName": "DorkOS",
+        "actorProgramId": null,
+        "onBehalfOf": null,
+        "credential": null,
+        "source": "{\"surface\":\"system\"}",
+        "sessionId": null,
+        "action": "relay.passkey.removed-stale",
+        "operation": "remove",
+        "targetType": "session-relay",
+        "targetId": "this-computer",
+        "targetName": null,
         "containerId": null,
         "outcome": "ok",
         "error": null,
         "change": null,
         "reason": null,
         "links": null,
-        "summary": "Made the workspace p/w1",
+        "summary": "Removed approvals passkeys left from before this computer was linked",
+        "visibility": "space",
+        "participants": null,
+        "member": null,
+        "approver": null
+      }
+    ]
+  },
+  "an Activity line (Claude Code repo settings paused), by DorkOS": {
+    "activity": [
+      {
+        "actorType": "system",
+        "actorId": null,
+        "actorLabel": "DorkOS",
+        "category": "system",
+        "eventType": "repo_config.paused",
+        "resourceType": "folder",
+        "resourceId": "/projects/demo",
+        "resourceLabel": null,
+        "summary": "Paused repo hooks in demo: 2 hook files changed.",
+        "linkPath": null,
+        "metadata": "{\"kind\":\"hooks\"}",
+        "createdAt": "2026-12-11T12:00:00.000Z"
+      }
+    ],
+    "audit": [
+      {
+        "spaceId": null,
+        "actorId": "system",
+        "actorKind": "system",
+        "actorName": "DorkOS",
+        "actorProgramId": null,
+        "onBehalfOf": null,
+        "credential": null,
+        "source": "{\"surface\":\"system\"}",
+        "sessionId": null,
+        "action": "repo_config.paused",
+        "operation": "modify",
+        "targetType": "folder",
+        "targetId": "/projects/demo",
+        "targetName": null,
+        "containerId": null,
+        "outcome": "ok",
+        "error": null,
+        "change": null,
+        "reason": null,
+        "links": "{\"activityId\":\"<activity id>\"}",
+        "summary": "Paused repo hooks in demo: 2 hook files changed.",
         "visibility": "space",
         "participants": null,
         "member": null,

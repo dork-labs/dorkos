@@ -6,7 +6,7 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { tapEachEvent } from '../turn-stream/tap-each-event.js';
 import { holdRunStopper, runEventTeller } from '../turn-port/run-events.js';
 import { meterRunUsage, noteHolds, type RunUsageMeter } from '../turn-port/usage/run-usage.js';
-import type { StreamEnd } from '../turn-port/usage/turn-usage-fold.js';
+import type { StreamEnd } from '../../../lib/telemetry-events/turn-usage-fold.js';
 import { reportBackgroundWork } from '../turn-port/background-work.js';
 import { holdLiveRun } from '../turn-port/live-runs.js';
 import { rekeyProjector } from '../session-state-projector.js';

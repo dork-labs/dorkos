@@ -8,10 +8,9 @@ This directory contains the **Claude Code Harness** — the customization framew
 
 | Component     | Count | Location                                                                     |
 | ------------- | ----- | ---------------------------------------------------------------------------- |
-| Commands      | 53    | `.claude/commands/`                                                          |
 | Agents        | 7     | `.claude/agents/`                                                            |
-| Skills        | 42    | `.claude/skills/` (14 Claude-only dirs + 28 symlinks into `.agents/skills/`) |
-| Shared Skills | 28    | `.agents/skills/` (canonical, projected to other harnesses)                  |
+| Skills        | 96    | `.claude/skills/` (38 Claude-only dirs + 58 symlinks into `.agents/skills/`) |
+| Shared Skills | 58    | `.agents/skills/` (canonical, projected to other harnesses)                  |
 | Rules         | 15    | `.claude/rules/`                                                             |
 | Claude Hooks  | 14    | `.claude/hooks/`, wired in `.claude/settings.json`                           |
 | Git Hooks     | —     | `lefthook.yml` (pre-commit/pre-push) + `.claude/git-hooks/` (post-commit)    |
@@ -22,27 +21,9 @@ Both Skills rows are derived, not independent: the table in [Skills (Model-Invok
 
 The `/flow` workflow engine (commands + stage skills) is **not** in this repo — it lives in the external marketplace plugin (`dork-labs/marketplace`, `plugins/flow/`; ADR-0297) and its commands exist only when loaded via `--plugin-dir`.
 
-## Commands (User-Invoked)
+## Entry Points (User-Invoked)
 
-| Namespace    | Commands                                                       | Purpose                                                       |
-| ------------ | -------------------------------------------------------------- | ------------------------------------------------------------- |
-| `adr/`       | audit, create, from-spec, list, review                         | ADRs — extraction applies the significance rubric at creation |
-| `app/`       | cleanup, runtime-upgrade, upgrade                              | Dependency and dead-code management                           |
-| `cc/notify/` | on, off, status                                                | Notification sounds                                           |
-| `cc/ide/`    | set, reset                                                     | VS Code color schemes                                         |
-| `changelog/` | backfill                                                       | Backfill missing changelog fragments from git commits         |
-| `chat/`      | rooms-test, self-test, session-switch-test                     | Chat and rooms UI self-testing in a live browser              |
-| `debug/`     | api, browser, data, logs, performance, test, types             | Systematic debugging                                          |
-| `docs/`      | coverage, reconcile, status                                    | Documentation coverage, drift, health                         |
-| `feedback/`  | triage                                                         | User-feedback queue triage                                    |
-| `git/`       | commit, push                                                   | Version control with validation                               |
-| `research/`  | curate                                                         | Research library curation (non-interactive by default)        |
-| `spec/`      | audit, doc-update, feedback                                    | Spec-file utilities                                           |
-| `system/`    | ask, learn, release, review, update                            | Harness maintenance                                           |
-| `test/`      | all                                                            | The whole verification ladder, asking before any spend        |
-| `ui-audit/`  | execute, init, measure, pulse, run                             | Lens-based UI audits (see the `auditing-ui` skill)            |
-| `worktree/`  | create, list, prune, remove                                    | Git worktree management                                       |
-| root         | browsertest, browsertest:maintain, handoff-prompt, multiwindow | Browser tests; session handoff; multi-window drive            |
+Everything you type as `/name` is a skill, listed in [Skills](#skills-model-invoked) below. `.claude/commands/` is retired here: Claude Code merged commands into skills, and a command reaches Claude Code only. The last 53 hand-written commands moved to hyphen-named skills in DOR-2146 (`/adr:create` → `/adr-create`; ADR-261213-003832). Only installed plugins still project commands into `.claude/commands/` (`/flow:*`), and Harness Sync writes those. **Never add a command**: write a skill ([Adding an Entry Point](#adding-an-entry-point)).
 
 ## Agents (Tool-Invoked)
 
@@ -64,53 +45,105 @@ Built-in agents also available: `Explore` (comprehensive codebase answers), `cla
 
 Skills load their description into every session (the retrieval index) and their body on demand. Shared, cross-harness skills live canonically in `.agents/skills/` and are symlinked into `.claude/skills/`; Claude-only skills live directly in `.claude/skills/`. `dorkos harness sync --check|--fix` (packages/harness) projects shared skills to other harnesses.
 
-**Two-tier commands & portable skills.** Some workflows exist as both a slash command and a portable skill: the command carries project-specific orchestration, the skill carries the portable methodology — e.g. `/debug:test` defers to `debugging-test-failures`. The pairing used to be recorded in `.agents/harness.manifest.json` `commandMappings`, a key nothing read and DOR-1858 retired; the pairing itself is still intentional, so keep the two halves consistent when editing either one.
+**Entry points and their portable twins.** Two Claude-only entry points carry DorkOS specifics over a shared method skill: `/debug-test` loads `debugging-test-failures` and `/debug-types` loads `debugging-typescript-errors`. Keep each pair consistent when editing either half. The other `/debug-*` skills stand alone; `debugging-systematically` is the general method and lists them. The pairing used to be recorded in `.agents/harness.manifest.json` `commandMappings`, a key nothing read and DOR-1858 retired. Don't make new pairs: a new entry point that would run anywhere is one shared skill.
 
 | Skill                            | Expertise / When Applied                                                                                             |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `adding-config-fields`           | Config field lifecycle (Zod → conf migration)                                                                        |
+| `adr-audit`                      | Re-audit accepted ADRs against the code; amend, supersede or deprecate the ones that no longer hold                  |
+| `adr-create`                     | Write one new ADR (timestamp id, manifest entry)                                                                     |
+| `adr-from-spec`                  | Extract ADRs from a spec, applying the significance rubric at extraction                                             |
+| `adr-list`                       | Show every ADR in a table                                                                                            |
+| `adr-review`                     | Move proposed ADRs on: accept the implemented ones, deprecate stale ones, archive trivial ones                       |
+| `app-cleanup`                    | Find and remove dead code and unused dependencies                                                                    |
+| `app-runtime-upgrade`            | Upgrade one runtime SDK with a changelog-driven impact review (Claude-only: context7 MCP)                            |
+| `app-upgrade`                    | The dependency upgrade procedure: patch, minor and security lanes, majors by ticket (Claude-only: context7 MCP)      |
 | `auditing-ui`                    | Lens-based UI/UX audits and how findings become tracked work                                                         |
 | `browser-testing`                | Playwright browser-test methodology (apps/e2e); parallel/signed-in browsers → `contributing/browser-verification.md` |
+| `browsertest`                    | Write, run, debug and maintain the Playwright browser suite (Claude-only: Playwright MCP)                            |
+| `browsertest-maintain`           | Audit the browser suite for stale tests (Claude-only)                                                                |
 | `capturing-product-media`        | Regenerate the marketing site's product stills + loops (apps/e2e/capture)                                            |
+| `changelog-backfill`             | Write changelog fragments for commits since the last tag that lack one                                               |
+| `chat-rooms-test`                | Self-test two agents in one room in a live browser (Claude-only)                                                     |
+| `chat-self-test`                 | Self-test one chat session in a live browser (Claude-only)                                                           |
+| `chat-session-switch-test`       | Self-test switching between two working sessions in a live browser (Claude-only)                                     |
 | `clarifying-requirements`        | AskUserQuestion discipline for vague/ambiguous requests                                                              |
 | `creating-pull-requests`         | PR flow + automated-review labels                                                                                    |
+| `debug-api`                      | Trace an API or data-flow bug: component → query → route → service → store (Claude-only)                             |
+| `debug-browser`                  | Inspect and fix a visual or interaction bug in the browser (Claude-only)                                             |
+| `debug-data`                     | Inspect the database and state files                                                                                 |
+| `debug-logs`                     | Analyze server logs for errors and unexpected behaviour                                                              |
+| `debug-performance`              | Diagnose slow renders, bundle size, N+1 queries, memory leaks (Claude-only)                                          |
+| `debug-test`                     | Fix failing tests; DorkOS entry points over `debugging-test-failures` (Claude-only)                                  |
+| `debug-types`                    | Fix type errors; DorkOS entry points over `debugging-typescript-errors` (Claude-only)                                |
 | `debugging-systematically`       | Debugging methodology + DorkOS ground-truth paths                                                                    |
-| `debugging-test-failures`        | Test-failure diagnosis (portable twin of `/debug:test`)                                                              |
-| `debugging-typescript-errors`    | Type-error tracing (portable twin of `/debug:types`)                                                                 |
-| `deps-weekly`                    | Monday dependency upkeep from @dorkos-qa's heartbeat: `/app:upgrade` in a throwaway worktree, one PR per lane        |
+| `debugging-test-failures`        | Test-failure diagnosis (portable twin of `/debug-test`)                                                              |
+| `debugging-typescript-errors`    | Type-error tracing (portable twin of `/debug-types`)                                                                 |
+| `deps-weekly`                    | Monday dependency upkeep from @dorkos-qa's heartbeat: `/app-upgrade` in a throwaway worktree, one PR per lane        |
 | `designing-frontend`             | Calm Tech design language, UI decisions                                                                              |
+| `docs-coverage`                  | Map developer guides to the code they cover and find gaps                                                            |
+| `docs-reconcile`                 | Find developer-guide and docs drift against recent code                                                              |
+| `docs-status`                    | Documentation health dashboard                                                                                       |
+| `feedback-triage`                | Work the user-feedback queue; every reply to a reporter waits for a person                                           |
+| `git-commit`                     | Stage, validate (lint + typecheck) and commit                                                                        |
+| `git-push`                       | Validate (lint, typecheck, build) and push                                                                           |
 | `maintaining-dependencies`       | Unattended dependency patching, advisories, red Dependabot PRs                                                       |
 | `maintaining-dev-playground`     | Dev playground coverage when editing UI components                                                                   |
 | `managing-specs`                 | Spec file management, timestamp ids, archive lifecycle                                                               |
 | `marketplace-dev`                | Marketplace package development                                                                                      |
+| `multiwindow`                    | Drive a running DorkOS through several browser windows; wraps `pnpm --filter @dorkos/e2e multi-window`               |
 | `opensrc`                        | Fetching dependency source for implementation context                                                                |
-| `orchestrating-parallel-work`    | Agent-tool fan-out, batching, background agents                                                                      |
 | `organizing-fsd-architecture`    | FSD layer placement (defers to rules/fsd-layers.md for the import matrix)                                            |
 | `pruning-tests`                  | Weekly from @dorkos-qa: delete tests that fail the keep-rubric in one package, then tighten its test budget          |
 | `reading-session-transcripts`    | DorkOS session URL → JSONL resolution (claude-code runtime)                                                          |
 | `receiving-code-review`          | Technical evaluation of inbound review feedback                                                                      |
 | `requesting-code-review`         | Dispatching code-reviewer for batch-level verification                                                               |
+| `research-curate`                | Inventory `research/` and update each file's status frontmatter                                                      |
 | `runtime-watch`                  | Runtime release check from @dorkos-qa's heartbeat: pins vs npm, what changed, hands drift to DorkOS Code             |
+| `spec-audit`                     | Reconcile `specs/manifest.json` against the spec folders (Claude-only: `` !`cmd` ``)                                 |
+| `spec-doc-update`                | Review docs against a spec's changes                                                                                 |
+| `spec-feedback`                  | Take feedback on a spec and investigate it (Claude-only: Explore subagent)                                           |
 | `stewarding-ci-pipeline`         | CI change protocol: hypothesis + ledger, census, SLOs, ratchets, fence                                               |
 | `styling-with-tailwind-shadcn`   | Tailwind v4 + shadcn/Radix implementation patterns                                                                   |
 | `syncing-agent-skills`           | Cross-harness skill sync (`dorkos harness sync` first)                                                               |
+| `system-ask`                     | How do I… — answers from the harness docs, or the `claude-code-guide` agent (Claude-only)                            |
+| `system-learn`                   | Experiment, then codify what worked into the harness (Claude-only)                                                   |
+| `system-release`                 | Cut a release: pre-flight checks, changelog, tag, publish, harness upkeep (Claude-only)                              |
+| `system-review`                  | Audit the harness for bloat, staleness, consistency and current-model fit (Claude-only)                              |
+| `system-update`                  | Add or change a harness process (Claude-only)                                                                        |
+| `test-all`                       | The whole verification ladder in one report; asks before anything that spends money                                  |
 | `test-driven-development`        | TDD iron law + repo test commands                                                                                    |
+| `ui-audit-execute`               | Work the UI-audit items that are ready, one batch per PR                                                             |
+| `ui-audit-init`                  | Write the UI-audit charter and profile for a repo                                                                    |
+| `ui-audit-measure`               | Measure a rendered page for design review                                                                            |
+| `ui-audit-pulse`                 | A quick UI-audit pass over what changed since the last stamp                                                         |
+| `ui-audit-run`                   | A full lens-based UI audit (asks first: it is expensive)                                                             |
 | `upgrading-runtime-dependencies` | Runtime SDK changelog analysis                                                                                       |
 | `verification-before-completion` | Evidence before completion claims                                                                                    |
 | `visual-companion`               | Browser-based visual mockups/diagrams                                                                                |
 | `working-in-worktrees`           | Worktree isolation decision + mechanics                                                                              |
+| `worktree-create`                | Create an isolated `gtr` worktree off `origin/main` (Claude-only: offers EnterWorktree)                              |
+| `worktree-list`                  | List worktrees with their port assignments                                                                           |
+| `worktree-prune`                 | Find worktrees and branches whose work has landed; `--fix` removes them                                              |
+| `worktree-remove`                | Remove one worktree safely                                                                                           |
 | `writing-adrs`                   | ADR quality, significance rubric, lifecycle                                                                          |
 | `writing-app-copy`               | In-app copy standard: voice, the 15-word cap per block, buttons, errors, approvals (apps/client)                     |
-| `writing-blog-posts`             | Non-release blog posts (release posts belong to `/system:release` 6.7)                                               |
+| `writing-blog-posts`             | Non-release blog posts (release posts belong to `/system-release` 6.7)                                               |
 | `writing-changelogs`             | Human-friendly changelog entries                                                                                     |
 | `writing-developer-guides`       | Guide structure for AI consumption (contributing/)                                                                   |
 | `writing-for-humans`             | Plain-language standard for all user-facing prose (9th-grade readability)                                            |
 | `writing-to-users`               | Direct replies to one person about their own report or question                                                      |
 
-**Person-invoked skills** (`disable-model-invocation: true`: a person types them, the model never loads them on its own). They replace `.claude/commands/` for new entry points; each is a thin wrapper over one engine command (`pnpm ci:<verb>`, or a script).
+**Person-invoked skills** (`disable-model-invocation: true`: a person types them, the model never loads them on its own). Most are thin wrappers over one engine command (`pnpm ci:<verb>`, or a script). Entry points an agent may also run, such as the `adr-*` skills, sit in the table above.
 
 | Skill                | What it runs                                                                                                       |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `cc-ide-set`         | Set this project's VS Code colour scheme from one colour (`.vscode/settings.json` only)                            |
+| `cc-ide-reset`       | Remove that colour scheme                                                                                          |
+| `cc-notify-on`       | Turn on a sound when Claude finishes responding (Claude-only: edits Claude Code's settings)                        |
+| `cc-notify-off`      | Turn that sound off                                                                                                |
+| `cc-notify-status`   | Show whether the sound is on, per user and per project                                                             |
+| `handoff-prompt`     | Write a self-deleting handoff doc to `.temp/` and print a paste-ready prompt for a fresh agent (Claude-only)       |
 | `ci-status`          | `pnpm ci:status`: SLOs, the constraint, ledger verdicts and collector health from `ci-steward-data`                |
 | `ci-pulse`           | `pnpm ci:pulse`: collect now into a temp directory and show the same screen; pushes nothing                        |
 | `ci-quarantine`      | Put a known-flaky test into, or out of, CI Steward's quarantine lane (runs and reports, cannot fail the queue)     |
@@ -165,12 +198,12 @@ Git hooks: lefthook (`lefthook.yml`) runs prettier and affected-only lint at pre
 
 ## ADR Pipeline
 
-There is no `draft` status. `/adr:from-spec` scores each candidate against the 4-criteria significance rubric at extraction: score ≥2 → written as `proposed` (or `accepted` if the spec already shipped); score ≤1 → never written (listed in the summary for auditability). `/adr:review` moves proposed ADRs to accepted/deprecated/superseded/archived once implemented; `/system:release` runs it as part of release maintenance; the session-start digest surfaces backlog ≥10. `node .claude/scripts/adr-drift-check.mjs` validates manifest ↔ files.
+There is no `draft` status. `/adr-from-spec` scores each candidate against the 4-criteria significance rubric at extraction: score ≥2 → written as `proposed` (or `accepted` if the spec already shipped); score ≤1 → never written (listed in the summary for auditability). `/adr-review` moves proposed ADRs to accepted/deprecated/superseded/archived once implemented; `/system-release` runs it as part of release maintenance; the session-start digest surfaces backlog ≥10. `node .claude/scripts/adr-drift-check.mjs` validates manifest ↔ files.
 
 ## Component Selection
 
 ```
-User explicitly invokes? ────────────────► COMMAND
+Invoked by name (/name)? ────────────────► SKILL (person-only: disable-model-invocation)
 Needs isolated context or specific tools? ► AGENT
 Teaches reusable expertise? ─────────────► SKILL
 Applies only to specific file paths? ────► RULE
@@ -178,34 +211,31 @@ Must happen deterministically at events? ► HOOK
 Project-wide context, every session? ────► AGENTS.md
 ```
 
-Naming: commands `verb`/`noun`; agents `domain-expert`; skills `verb-ing-noun` (gerund preferred, not required; name must match its directory); rules `topic.md`; hooks `action-target`.
+Naming: entry-point skills `area-verb` (`adr-create`, `ci-status`; ADR-261213-003832); agents `domain-expert`; expertise skills `verb-ing-noun` (gerund preferred, not required); every skill's `name` matches its directory; rules `topic.md`; hooks `action-target`.
 
 ## Core Workflows
 
-**Feature development** runs through the `/flow` plugin (capture → triage → ideate → specify → decompose → execute → verify → done), installed from the DorkOS Marketplace and projected into `.claude/` by Harness Sync (`.claude/commands/flow/`, `.claude/skills/flow__*`). Without the plugin installed, use specs in `specs/<slug>/` + `/worktree:create` for execution isolation; there is no in-repo fallback skill.
+**Feature development** runs through the `/flow` plugin (capture → triage → ideate → specify → decompose → execute → verify → done), installed from the DorkOS Marketplace and projected into `.claude/` by Harness Sync (`.claude/commands/flow/`, `.claude/skills/flow__*`). Without the plugin installed, use specs in `specs/<slug>/` + `/worktree-create` for execution isolation; there is no in-repo fallback skill.
 
-**Debugging**: `/debug:browser|types|test|api|data|logs|performance` — each defers methodology to its twin skill and carries the project-specific entry points.
+**Debugging**: `/debug-browser|types|test|api|data|logs|performance` carry the DorkOS entry points; `debugging-systematically` is the general method, and `/debug-test` and `/debug-types` load their twin skills.
 
 **Browsing third-party sites signed in** (as the operator, never with a password): the agent browser, `dorkos browser login|status|forget` + Playwright MCP `--isolated --storage-state`. How-to and the parallel-session trap: `contributing/browser-verification.md` § The agent browser. DorkOS agents get the same guidance from the seeded `using-the-agent-browser` operating skill.
 
-**Harness maintenance**: `/system:ask` (how do I…), `/system:learn` (experiment, then codify), `/system:update` (add/change a process), `/system:review` (audit for bloat, staleness, consistency and current-model fit), `/system:release` (release + harness-maintenance phase).
+**Harness maintenance**: `/system-ask` (how do I…), `/system-learn` (experiment, then codify), `/system-update` (add/change a process), `/system-review` (audit for bloat, staleness, consistency and current-model fit), `/system-release` (release + harness-maintenance phase).
 
-**Parallel execution**: fan out independent work as multiple Agent calls in one message; `run_in_background: true` for long tasks (completion notifies automatically). Patterns, decision framework and the landing playbook: the `orchestrating-parallel-work` skill.
+**Parallel execution**: fan out independent work as multiple Agent calls in one message; `run_in_background: true` for long tasks (completion notifies automatically). Batch rules: `contributing/flow-engine.md`, "Running tasks in parallel". Landing many branches: the `creating-pull-requests` skill, `references/landing-many-branches.md`.
 
 ## Maintaining the Harness
 
-### Adding a New Command
+### Adding an Entry Point
 
-1. Create `.claude/commands/[namespace]/[name].md`
-2. Include YAML frontmatter:
-   ```yaml
-   ---
-   description: What this command does
-   argument-hint: [expected arguments]
-   allowed-tools: Tool1, Tool2, Tool3
-   ---
-   ```
-3. Write goals + constraints + verification, not step-scripting. Document in this README; update AGENTS.md only if significant.
+Anything a person or agent invokes by name (`/name`) is a skill, never a file in `.claude/commands/` (ADR-261213-003832). Follow [Adding a New Skill](#adding-a-new-skill), plus:
+
+1. Name it `area-verb` (`adr-create`, `ci-status`), never with a colon: a colon is reserved for plugin skills such as `/flow:*`.
+2. Frontmatter: `name`, `description`, and where they apply `argument-hint`, `allowed-tools` and `arguments`. `$ARGUMENTS`, `$ARGUMENTS[N]` and `$N` work in the body exactly as they did in a command.
+3. Add `disable-model-invocation: true` only when a person alone should start it. Leave it off when a hook, schedule, script, brief or another skill tells an agent to run it — `adr-review` is run by agents, and so is `/system-release`.
+4. Shared unless it depends on Claude Code itself (`` !`cmd` `` injection, Claude-only tools or settings); then a Claude-only directory plus a `claudeOnlySkills` entry in `.agents/harness.manifest.json`.
+5. When it replaces a command, delete the command and rewrite every caller in the same commit: `git grep` the old `/ns:name` and `.claude/commands/ns/` path, and search agent homes, scheduled task prompts and lane briefs too, which live outside git.
 
 ### Adding a New Agent
 
@@ -223,7 +253,7 @@ Naming: commands `verb`/`noun`; agents `domain-expert`; skills `verb-ing-noun` (
 
 ### Adding a New Skill
 
-1. Shared (cross-harness) → create `.agents/skills/[skill-name]/SKILL.md` + symlink at `.claude/skills/[skill-name]`; Claude-only → create directly in `.claude/skills/`.
+1. Shared (cross-harness) → create `.agents/skills/[skill-name]/SKILL.md` + symlink at `.claude/skills/[skill-name]`; Claude-only → create directly in `.claude/skills/` and list it in `.agents/harness.manifest.json` `claudeOnlySkills` (an unlisted real directory is drift). `dorkos harness sync --check` must come back clean.
 2. Gerund name preferred, matching its directory; description must state concrete trigger conditions ("Use when …") — it is the retrieval index.
 3. Keep SKILL.md under 500 lines; push detail to reference files (one level deep).
 4. Document in this README under Skills.
@@ -260,11 +290,11 @@ Naming: commands `verb`/`noun`; agents `domain-expert`; skills `verb-ing-noun` (
 
 ### Review Cycle
 
-Run `/system:review` periodically (and after multi-component changes): it checks size budgets (including the 32 KiB Codex cap on `AGENTS.md`), what an agent could discover itself, rules that belong in hooks, inventory counts, broken or phantom references, skill-spec conformance, ADR drift, and staleness against the code. Evidence: `research/20261123_harness-instruction-files-best-practices.md`.
+Run `/system-review` periodically (and after multi-component changes): it checks size budgets (including the 32 KiB Codex cap on `AGENTS.md`), what an agent could discover itself, rules that belong in hooks, inventory counts, broken or phantom references, skill-spec conformance, ADR drift, and staleness against the code. Evidence: `research/20261123_harness-instruction-files-best-practices.md`.
 
 ## Troubleshooting
 
-- **Commands not loading** — check the file exists under `.claude/commands/`; commands load at session start.
+- **Skill or command not loading** — check `.claude/skills/<name>/SKILL.md` exists (a shared skill's symlink must resolve) and its `name` matches the directory; both load at session start. A skill beats a command of the same name.
 - **Hooks not running** — validate settings.json JSON; test manually: `echo '{"tool_name":"Edit","tool_input":{"file_path":"<abs path>"}}' | .claude/hooks/<hook>`; check the script is executable.
 - **Rule not triggering** — its `paths:` must be a single scalar of comma-separated globs; test patterns with `find`.
 - **Agent failures** — agents run isolated; check `tools:` frontmatter covers what the agent needs.

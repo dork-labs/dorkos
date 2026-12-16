@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Maps runtime dependencies to their codebase context for /app:runtime-upgrade. One entry per runtime SDK: where the integration lives, what confines it, where changelogs come from, which SDK exports we touch, and package-specific upgrade judgment (upgrade_notes).",
+  "$comment": "Maps runtime dependencies to their codebase context for /app-runtime-upgrade. One entry per runtime SDK: where the integration lives, what confines it, where changelogs come from, which SDK exports we touch, and package-specific upgrade judgment (upgrade_notes).",
   "packages": {
     "@anthropic-ai/claude-agent-sdk": {
       "short_name": "claude-agent-sdk",

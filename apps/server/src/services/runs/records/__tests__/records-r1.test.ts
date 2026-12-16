@@ -7,8 +7,11 @@
  * same thing reported as a record through the run record's writers. Both must
  * equal the golden rows, captured from today's code at the pinned base
  * (`__fixtures__/records-r1.golden.json`). C13-1 proves the cases its writers
- * can already reach; the steps that move each producer add theirs.
+ * can already reach; the steps that move each producer add theirs (C13-4: a
+ * Forget row in a person's scope, a relay pin's row, repo settings paused).
  */
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { activityEvents, auditEvents, eq, turnRuns, type Db } from '@dorkos/db';
@@ -20,6 +23,12 @@ import { doeCredentialId, storeDoeCredential } from '../../../runtimes/connect/d
 import { setMarkedFullActivity, recordFullAction } from '../../../core/turn-power/full-autonomy.js';
 import { ActivityService } from '../../../record/activity/activity-service.js';
 import { createProjectConfigActivityWriter } from '../../../runtimes/codex/app-server/project-config-activity.js';
+import {
+  forgetRepoConfigActivity,
+  notePaused,
+} from '../../../runtimes/claude-code/repo-settings/repo-config-activity.js';
+import { auditProducer } from '../../../core/record-producer/record-producer.js';
+import { BrowserProfileRemoval } from '../../../session/local-browser/profile-removal/index.js';
 import {
   forgetSecretFileRenders,
   noteRenderedSecrets,
@@ -50,6 +59,15 @@ const PROJECT_SUMMARY = 'Codex loads the settings in this folder';
 const SECRET_FILE = path.join(PROJECT, '.env.local');
 const SECRET_SUMMARY = `A secret file appeared after the last Codex turn started: ${SECRET_FILE}. It's protected now.`;
 const NOW = new Date('2026-12-11T12:00:00.000Z');
+const REPO_PAUSED = 'Paused repo hooks in demo: 2 hook files changed.';
+/** The orphan-keys row the relay pin's upkeep writes. */
+const RELAY_PIN_ROW = {
+  action: 'relay.passkey.removed-stale',
+  operation: 'remove',
+  outcome: 'ok',
+  target: { type: 'session-relay', id: 'this-computer' },
+  summary: 'Removed approvals passkeys left from before this computer was linked',
+} as const;
 const by = { actor: { kind: 'agent', agentId: AGENT }, at: NOW.getTime(), chatId: CHAT } as const;
 
 /** Fields that differ on every write by design: ids, hashes and the clock. */
@@ -142,29 +160,76 @@ const cases: Array<{
   scoped?: boolean;
 }> = [
   {
-    name: 'an audit row inside a request’s audit scope takes the scope’s actor',
+    name: 'a Forget audit row inside a person’s request scope keeps the person as actor',
     scoped: true,
+    // Today's call in `profile-removal/index.ts` (`auditTamper`), at the pinned base.
     direct: () => {
       recordAudit({
-        action: 'workspace.created',
-        operation: 'create',
-        target: { type: 'workspace', id: 'w1', name: 'p/w1' },
-        outcome: 'ok',
-        summary: 'Made the workspace p/w1',
+        action: 'local_browser.profiles.root_not_directory',
+        operation: 'remove',
+        summary: 'Forget found the sign-ins folder changed outside DorkOS, and cleared nothing',
+        outcome: 'refused',
+        target: null,
       });
     },
-    record: () => ({
-      kind: 'tool_use',
-      ...by,
-      entry: {
-        via: 'audit',
-        action: 'workspace.created',
-        operation: 'create',
-        target: { type: 'workspace', id: 'w1', name: 'p/w1' },
-        outcome: 'ok',
-        summary: 'Made the workspace p/w1',
-      },
-    }),
+    // The real producer: Forget finds the profiles folder is a file.
+    record: async () => {
+      const home = await mkdtemp(path.join(tmpdir(), 'dorkos-r1-forget-'));
+      const reported: ComputerRecord[] = [];
+      try {
+        await writeFile(path.join(home, 'browser-profiles'), 'made-up');
+        captureRecords(reported, ['tool_use']);
+        const removal = new BrowserProfileRemoval({ dataDirectory: () => home, busy: () => false });
+        await expect(removal.forget(null)).rejects.toMatchObject({
+          code: 'profiles_folder_changed',
+        });
+      } finally {
+        stopCapturingRecords();
+        await rm(home, { recursive: true, force: true });
+      }
+      expect(reported).toHaveLength(1);
+      return reported;
+    },
+  },
+  {
+    name: 'a relay pin’s upkeep audit row, by DorkOS outside any scope',
+    // Today's call in `pin-store.ts` (`dropOrphanApprovalKeys`), at the pinned base.
+    direct: () => {
+      recordAudit(RELAY_PIN_ROW);
+    },
+    // The producer `pin-store.ts` reports through.
+    record: () => {
+      const reported: ComputerRecord[] = [];
+      captureRecords(reported, ['tool_use']);
+      auditProducer('relay-pin', () => undefined)(RELAY_PIN_ROW);
+      stopCapturingRecords();
+      return reported;
+    },
+  },
+  {
+    name: 'an Activity line (Claude Code repo settings paused), by DorkOS',
+    // Today's writer (`createRepoConfigActivityWriter`), inlined: the record replaced it.
+    direct: ({ activity }) =>
+      void activity.emit({
+        actorType: 'system',
+        actorLabel: 'DorkOS',
+        category: 'system',
+        eventType: 'repo_config.paused',
+        resourceType: 'folder',
+        resourceId: PROJECT,
+        summary: REPO_PAUSED,
+        metadata: { kind: 'hooks' },
+      }),
+    // The real producer.
+    record: () => {
+      const reported: ReportedActivity[] = [];
+      forgetRepoConfigActivity();
+      captureActivityRecords(reported);
+      notePaused('hooks', PROJECT, 'demo', '2 hook files changed', 'digest-1');
+      stopCapturingRecords();
+      expect(reported).toHaveLength(1);
+      return reported[0]!;
+    },
   },
   {
     name: 'an Activity line (Codex project config), by DorkOS',

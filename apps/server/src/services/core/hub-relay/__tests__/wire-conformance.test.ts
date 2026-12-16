@@ -194,6 +194,7 @@ const forwarding = (options: WireForwardingOptions) =>
     slots: new ReadSlots(),
     locks: new SessionLockManager(),
     boundTo: () => null,
+    offerAsk: () => undefined,
   });
 
 /** The home's sync over a case's state (step W11). */

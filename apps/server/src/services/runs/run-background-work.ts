@@ -30,7 +30,7 @@ import { logger } from '../../lib/logger.js';
 import { isUniqueViolation, type RunStore } from './run-store.js';
 
 /** One item a run registered. */
-export type RegisteredWork = typeof runBackgroundWork.$inferSelect;
+type RegisteredWork = typeof runBackgroundWork.$inferSelect;
 
 /** Registers a run's background work, and reads it back. */
 export interface RunBackgroundWork {

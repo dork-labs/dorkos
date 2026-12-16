@@ -30,4 +30,6 @@ export const PUBLISHING_PROBLEM_CODES = [
   { code: 'not_publishable', status: 422, title: 'This can’t be published as a page.' },
   /** Over a stated limit. Carries `limit` and its `max`. */
   { code: 'publish_limit', status: 422, title: 'This is over a publishing limit.' },
+  /** The Published pages experiment is off, so no page shares. Nothing reached DorkOS Publish. */
+  { code: 'sharing_off', status: 501, title: 'Sharing pages is off.' },
 ] as const satisfies readonly ProblemCodeDefinition[];

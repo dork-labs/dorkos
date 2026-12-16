@@ -18,6 +18,7 @@ const given: TodoPromise = {
   moveCount: 0,
   confirmState: null,
   delivered: null,
+  rank: null,
   state: 'open',
   overdue: true,
   sourceSessionId: null,

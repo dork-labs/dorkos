@@ -28,7 +28,11 @@ import { getStartWorkService, type StartReservation } from '../start-work.js';
 const CHAT_QUEUE_RESUME_WARNING_MAX = 1_000;
 const chatQueueResumeWarnings = new Set<string>();
 
-/** Forget boot-recovery warning history. Tests use this to model a new process. */
+/**
+ * Forget boot-recovery warning history. Tests use this to model a new process.
+ *
+ * @internal Exported for testing.
+ */
 export function resetChatQueueResumeWarnings(): void {
   chatQueueResumeWarnings.clear();
 }
@@ -195,6 +199,7 @@ export function reserveKeptChat(
  *   place is the computer's own to read.
  * @param agentOverrides - Live Mesh and pause readers, with optional test seams.
  * @param rows - `orFromApps`: re-arm a mini app's rows too, not only other chats'.
+ * @internal Exported for testing.
  */
 export async function resumeChatQueue(
   sessionId: string,

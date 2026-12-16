@@ -12,12 +12,13 @@ import { SessionLockManager } from '../../../../session/session-lock.js';
 import type { HubComputerConnection } from '../../computer-connection.js';
 import type { HomeComputers } from '../../computer-status/home-computers.js';
 import { RELAY_COMPUTER_OFFLINE } from '../../relay-call-errors.js';
-import type { ForwardingRuntime } from '../forwarding-runtime.js';
+import type { ForwardingRuntime, ForwardingRuntimeDeps } from '../forwarding-runtime.js';
 import { ForwardingRuntimes } from '../forwarding-runtimes.js';
 
 const HOST = '01KJXYKJYW4N8QGQ5W4GB6YH05';
 const BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB00';
 const CHAT = '3f1c2b7a-8d4e-4f6a-9b0c-1d2e3f4a5b6c';
+const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR00';
 
 /** A home whose one computer reports `runtimes`, and a connection that never answers a read. */
 function home(runtimes: string[]) {
@@ -25,12 +26,18 @@ function home(runtimes: string[]) {
   const report = {
     bootId: BOOT,
     statusId: BOOT,
-    runs: { runtimes: runtimes.map((type) => ({ type })), chats: [] },
+    runs: {
+      runtimes: runtimes.map((type) => ({ type })),
+      chats: [],
+      held: [] as { runId: string }[],
+      asks: [] as { runId: string; askId: string }[],
+    },
   };
   const stub = {
     onReport: (listener: (computerId: string) => void) => (onReport = listener),
     reports: { latest: () => report },
     present: () => true,
+    clock: { steady: () => 0, wall: () => 0 },
   } as unknown as HomeComputers<HubComputerConnection>;
   // Each read it opens stays open: only the drop can end what waits behind them.
   const connection = {
@@ -45,9 +52,14 @@ function home(runtimes: string[]) {
     unregister: (type) => registered.delete(type),
     locks: () => new SessionLockManager(),
     boundTo: () => null,
+    isDorkosTool: () => false,
   });
-  forwarding.know({ computerId: 'computer-1', hostId: `dork:host:${HOST}` });
-  return { forwarding, registered, report: () => onReport?.('computer-1') };
+  forwarding.know({
+    computerId: 'computer-1',
+    hostId: `dork:host:${HOST}`,
+    computerName: 'Cedar box',
+  });
+  return { forwarding, registered, status: report, report: () => onReport?.('computer-1') };
 }
 
 describe('the home’s forwarding runtimes', () => {
@@ -90,5 +102,38 @@ describe('the home’s forwarding runtimes', () => {
       `${REMOTE_MAX_OPEN_READS} offline`,
       `${REMOTE_MAX_OPEN_READS + 1} offline`,
     ]);
+  });
+
+  it('makes a native card from an ask its runtime offered and its status lists, and lets it go with the computer', () => {
+    const { forwarding, registered, status, report } = home(['claude-code']);
+    report();
+    const runtime = registered.get(`remote:${HOST}:claude-code`) as ForwardingRuntime;
+    const { deps } = runtime as unknown as { deps: ForwardingRuntimeDeps };
+    deps.offerAsk({ type: 'approval_required', id: 'ask-1', toolName: 'Bash', input: '{}' });
+    status.runs.held = [{ runId: RUN }];
+    status.runs.asks = [{ runId: RUN, askId: 'ask-1' }];
+    report();
+    const key = { hostId: HOST, bootId: BOOT, runId: RUN, askId: 'ask-1' };
+    expect(forwarding.nativeCards.card(key)).toMatchObject({
+      label: 'Cedar box · Claude Code',
+      expired: false,
+    });
+    forwarding.forget('computer-1');
+    expect(forwarding.nativeCards.card(key)).toBeUndefined();
+  });
+
+  it('makes no native card before startup hands in the DorkOS-tool check', () => {
+    const { forwarding, registered, status, report } = home(['claude-code']);
+    report();
+    const runtime = registered.get(`remote:${HOST}:claude-code`) as ForwardingRuntime;
+    const { deps } = runtime as unknown as { deps: ForwardingRuntimeDeps };
+    forwarding.wire(null);
+    deps.offerAsk({ type: 'approval_required', id: 'ask-1', toolName: 'Bash', input: '{}' });
+    status.runs.held = [{ runId: RUN }];
+    status.runs.asks = [{ runId: RUN, askId: 'ask-1' }];
+    report();
+    expect(
+      forwarding.nativeCards.card({ hostId: HOST, bootId: BOOT, runId: RUN, askId: 'ask-1' })
+    ).toBeUndefined();
   });
 });

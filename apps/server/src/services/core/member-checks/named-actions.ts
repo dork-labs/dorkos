@@ -138,8 +138,8 @@ export const NAMED_ACTIONS: readonly NamedActionRow[] = [
   {
     name: 'work_queue.owner_action',
     sites: [
-      check('services/work-queue/work-queue-person-capabilities.ts:79'),
-      { at: 'services/work-queue/work-queue-wiring.ts:268', role: 'wiring' },
+      check('services/work-queue/work-queue-person-capabilities.ts:67'),
+      { at: 'services/work-queue/work-queue-wiring.ts:62', role: 'wiring' },
     ],
     area: null,
     tier: 'act',

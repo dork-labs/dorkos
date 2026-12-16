@@ -39,6 +39,8 @@ import type { PermissionModeId } from '@dorkos/shared/schemas';
 import { chosenFullAutonomy, gatePermissionMode, type CeilingedMode } from '../turn-permission.js';
 import type { ShellChecker } from './guard-host.js';
 import { namesSetup, type ShellGuardRoots } from './shell-check.js';
+import type { FolderHold } from '../folder-settings/dev-link-deny.js';
+import { heldFolderWords } from '../folder-settings/held-folder-words.js';
 import { refusalWords } from './refusal-words.js';
 import { unreachableVerdict, type ShellRefusalVerdict } from './verdict.js';
 import type { UnclearWhy } from './word-exactness.js';
@@ -94,12 +96,14 @@ export type ShellRefusalRecorder = (call: {
   verdict: ShellRefusalVerdict;
   /** For `unclear`: why, so the rate can be counted by reason. */
   why?: UnclearWhy;
+  /** For a held-only folder: what held the turn (DOR-5023). */
+  heldBy?: FolderHold;
 }) => void;
 
 /** What the hook needs beyond the session. */
 export interface ShellGuardOptions {
   /** This launch's folders, read at each call. */
-  roots: () => ShellGuardRoots;
+  roots: () => ShellGuardRoots | Promise<ShellGuardRoots>;
   /** Reads the command, in the guard's own process. */
   check: ShellChecker;
   /** Whether a person chose to go on at Full without the check, until restart. */
@@ -131,7 +135,12 @@ export function createShellPathGuardHook(
     const command = input?.command;
     if (typeof command !== 'string') return {};
     /** Refuse and audit. Never the command in the log: it may hold a token. */
-    const refuse = (reason: string, verdict: ShellRefusalVerdict, why?: UnclearWhy) => {
+    const refuse = (
+      reason: string,
+      verdict: ShellRefusalVerdict,
+      why?: UnclearWhy,
+      heldBy?: FolderHold
+    ) => {
       log.info('[ShellGuard] refused a shell command', { verdict, ...(why ? { why } : {}) });
       recordRefusal({
         toolName: hookInput.tool_name,
@@ -140,6 +149,7 @@ export function createShellPathGuardHook(
         ...(hookInput.agent_id ? { agentId: hookInput.agent_id } : {}),
         verdict,
         ...(why ? { why } : {}),
+        ...(heldBy ? { heldBy } : {}),
       });
       return decision('deny', reason);
     };
@@ -151,10 +161,12 @@ export function createShellPathGuardHook(
     const runsAtFull = gatePermissionMode(session) === 'bypassPermissions';
     const full = chosenFullAutonomy(session) || runsAtFull;
     let result: Awaited<ReturnType<ShellChecker>>;
+    let where: ShellGuardRoots | undefined;
     try {
       // A browser sign-in store opens only at the level the command really runs at: a chat set to
       // Full whose turn a stranger's words started stays below Full for it (DOR-4136).
-      result = await check(command, { ...roots(), start, full: runsAtFull }, !full);
+      where = await roots();
+      result = await check(command, { ...where, start, full: runsAtFull }, !full);
     } catch (err) {
       // This is the only stop at Full, so a check that can't answer refuses (Security, #3487). Only
       // the error's name in the log: its message could carry a path from the command.
@@ -178,7 +190,14 @@ export function createShellPathGuardHook(
       case 'none':
         break;
       case 'writes':
-        return refuse(refusalWords(result) ?? SHELL_WRITE_DENY_REASON, 'writes');
+        return refuse(
+          heldFolderWords(result.about) ?? refusalWords(result) ?? SHELL_WRITE_DENY_REASON,
+          'writes',
+          undefined,
+          heldFolderWords(result.about) !== undefined || result.about === 'other-mini-apps'
+            ? where?.heldFolders?.heldBy
+            : undefined
+        );
       case 'unreadable':
         return refuse(SHELL_UNREADABLE_DENY_REASON, 'unreadable');
       case 'unclear':

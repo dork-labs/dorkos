@@ -5,6 +5,7 @@
  *
  * @module services/core/capabilities/declarations/narrow-declarations
  */
+import { runsPersonBar } from '@dorkos/shared/capabilities';
 import { assertRaisedHintsOnly } from './annotation-hints.js';
 import type { CapabilityDefinition, CapabilityNetworkMode } from '../capability-definition.js';
 import type { ConfirmFirstBar } from './confirm-first.js';
@@ -54,9 +55,15 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['connectors.stop_agent_allowance', 'lowers-power'],
   ['todos.add_as_person', 'person-held'],
   ['todos.change_as_person', 'person-held'],
+  // As a reopen on `todos.change_as_person` asks for a run, so does this (DOR-5703).
+  ['todos.run_again_as_person', 'person-held'],
   ['todos.change_promise', 'person-held'],
   ['todos.confirm_promise', 'person-held'],
   ['heartbeat.choose_triage_credits', 'person-held'],
+  // A person's memory-tidy writes; a held device is refused in the handler (DOR-4308, Security S4).
+  ['memory.tidy_now', 'person-held'],
+  ['memory.tidy_undo', 'person-held'],
+  ['memory.tidy_mode', 'person-held'],
   // Network batch 1 (DOR-4978): each a `handler-rules` row whose handler keeps no rule.
   ['notifications.mark_all_read', 'handler-rules'],
   ['notifications.mark_read', 'handler-rules'],
@@ -91,6 +98,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['marketplace.review_held_back', 'handler-rules'],
   ['marketplace.check_files', 'handler-rules'],
   ['config.set_default_agent', 'handler-rules'],
+  // DorkBot's first-run welcome (DOR-4978): its signed row keeps only the owner bar, no rule.
+  ['onboarding.post_welcome', 'handler-rules'],
 ]);
 
 /**
@@ -215,7 +224,8 @@ export function assertNarrowDeclarations(
  * no pass with the hold (`routes/capability-confirm-first.ts`). Never with the
  * `account-owner` hold, which runs its own owner bar in its own words. Each
  * bar names its own fixed words: `account-decision` its `owner_only`
- * sentence, `person` its copy; neither takes the other's.
+ * sentence, `person` and `this-computer` their person copy, `account-owner` its two whole
+ * sentences; no bar takes another's.
  *
  * @param capability - The capability being composed.
  * @throws Naming what the declaration may not have.
@@ -232,8 +242,11 @@ function assertCallerBar(
   if (http?.ownerOnly !== undefined && bar !== 'account-decision') {
     fail('names an owner sentence but not the account-decision bar');
   }
-  if (http?.personCopy !== undefined && bar !== 'person') {
+  if (http?.personCopy !== undefined && !runsPersonBar(bar)) {
     fail('names person bar copy but not the person bar');
+  }
+  if (http?.accountOwnerCopy !== undefined && bar !== 'account-owner') {
+    fail('names account-owner sentences but not the account-owner bar');
   }
   if (bar === undefined) return;
   if (bar === 'chat-turn' || bar === 'agent-shell') return assertChatTurnBar(capability, bar, fail);
@@ -242,8 +255,11 @@ function assertCallerBar(
   if (bar === 'account-decision' && http!.ownerOnly === undefined) {
     fail('has the account-decision bar, so it names its own sentence');
   }
-  if (bar === 'person' && http!.personCopy === undefined) {
-    fail('has the person bar, so it names its own copy');
+  if (runsPersonBar(bar) && http!.personCopy === undefined) {
+    fail(`has the ${bar} bar, so it names its own copy`);
+  }
+  if (bar === 'account-owner' && http!.accountOwnerCopy === undefined) {
+    fail('has the account-owner bar, so it names its own sentences');
   }
   if (surfaces.mcp !== undefined) fail('has a caller bar, so it has no MCP surface');
   // A hand route behind its bar that answered the network keeps doing so (Security

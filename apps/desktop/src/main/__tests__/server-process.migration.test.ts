@@ -1,10 +1,15 @@
 /**
  * A slow start on a big install: the supervisor waits while the child keeps
  * talking, gives up on silence, and holds every start to one overall cap. A data
- * update blocks the child, so it suspends the silence window but not the cap.
+ * update suspends the silence window for its own, shorter liveness window, but
+ * not the cap, and fails as a data update the progress window can explain.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { STARTUP_SILENCE_MS, STARTUP_TIMEOUT_MS } from '../../shared/boot-timeouts';
+import {
+  MIGRATION_LIVENESS_MS,
+  STARTUP_SILENCE_MS,
+  STARTUP_TIMEOUT_MS,
+} from '../../shared/boot-timeouts';
 import {
   devChildAt,
   getLogMock,
@@ -46,6 +51,14 @@ async function beatFor(child: MockServerProcess, ms: number): Promise<void> {
   for (let elapsed = 0; elapsed < ms; elapsed += BEAT_MS) {
     child.emitMessage({ type: 'booting' });
     await vi.advanceTimersByTimeAsync(BEAT_MS);
+  }
+}
+
+/** The data update's heartbeat, every 5 s for `ms`. */
+async function heartbeatsFor(child: MockServerProcess, ms: number): Promise<void> {
+  for (let at = 0; at < ms; at += BEAT_MS) {
+    await vi.advanceTimersByTimeAsync(BEAT_MS);
+    child.emitMessage({ type: 'migration-heartbeat', elapsedMs: at + BEAT_MS });
   }
 }
 
@@ -99,11 +112,12 @@ describe('startServer — a slow start', () => {
 });
 
 describe('startServer — a data update at startup', () => {
-  it('suspends the silence window through a fifteen-minute update, then serves', async () => {
+  it('waits out a fifteen-minute update that keeps reporting, then serves', async () => {
     const { started, child } = await startWithFakeTimers();
 
-    child.emitMessage({ type: 'migrating', pending: 3 });
-    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    child.emitMessage({ type: 'migrating', total: 4 });
+    child.emitMessage({ type: 'migration-step', step: 1, total: 4 });
+    await heartbeatsFor(child, 15 * 60_000);
     child.emitMessage({ type: 'migrated' });
     child.emitReady();
 
@@ -114,10 +128,10 @@ describe('startServer — a data update at startup', () => {
   it('keeps silence suspended through a beat that lands mid-update', async () => {
     const { started, child } = await startWithFakeTimers();
 
-    child.emitMessage({ type: 'migrating', pending: 2 });
-    await vi.advanceTimersByTimeAsync(60_000);
+    child.emitMessage({ type: 'migrating', total: 4 });
+    await heartbeatsFor(child, 60_000);
     child.emitMessage({ type: 'booting', step: 'user data checked' });
-    await vi.advanceTimersByTimeAsync(STARTUP_SILENCE_MS + 60_000);
+    await heartbeatsFor(child, STARTUP_SILENCE_MS + 60_000);
     expect(child.killed).toBe(false);
     child.emitMessage({ type: 'migrated' });
     child.emitReady();
@@ -125,27 +139,161 @@ describe('startServer — a data update at startup', () => {
     await expect(started).resolves.toBe(Number(child.env.DORKOS_PORT));
   });
 
-  it('still stops at the overall cap mid-update', async () => {
-    const { child, outcome } = await startWithFakeTimers();
-
-    await beatFor(child, 2 * 60_000);
-    child.emitMessage({ type: 'migrating', pending: 3 });
-    await vi.advanceTimersByTimeAsync(STARTUP_TIMEOUT_MS - 2 * 60_000);
-
-    expect((await outcome).error?.message).toMatch(TOO_LONG);
-    expect(child.killed).toBe(true);
-  });
-
-  it('listens for silence again once the update ends', async () => {
+  it('stops a worker update that goes quiet for a minute, killed hard, and says the data is unchanged', async () => {
     const { started, child } = await startWithFakeTimers();
     const failure = startupError(started);
 
-    child.emitMessage({ type: 'migrating', pending: 1 });
-    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    child.emitMessage({ type: 'migrating', total: 4 });
+    child.emitMessage({ type: 'migration-in-worker' });
+    child.emitMessage({ type: 'migration-step', step: 2, total: 4 });
+    await vi.advanceTimersByTimeAsync(MIGRATION_LIVENESS_MS - 1_000);
+    child.emitMessage({ type: 'migration-heartbeat', elapsedMs: 59_000 });
+    await vi.advanceTimersByTimeAsync(MIGRATION_LIVENESS_MS);
+
+    const err = await failure;
+    expect(err.message).toBe(
+      'DorkOS stopped responding while updating your data. Your data is unchanged.'
+    );
+    expect(err).toMatchObject({
+      name: 'DataUpdateFailedError',
+      failure: { cause: 'stalled', step: 2, total: 4 },
+    });
+    // Killed hard, and gone before the start gives up: "Try again" starts clean.
+    expect(child.hardKilled).toBe(true);
+    const { startServer } = await import('../server-process');
+    const again = startServer();
+    const next = await devChildAt(1);
+    next.emitReady();
+    await expect(again).resolves.toBe(Number(next.env.DORKOS_PORT));
+  });
+
+  it('holds a main-thread update, which sends no heartbeats, only to the overall cap', async () => {
+    const { child, outcome } = await startWithFakeTimers();
+
+    child.emitMessage({ type: 'migrating', total: 4 });
+    child.emitMessage({ type: 'migration-step', step: 1, total: 4 });
+    await vi.advanceTimersByTimeAsync(STARTUP_TIMEOUT_MS - 1_000);
+    expect(child.killed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect((await outcome).error).toMatchObject({ failure: { cause: 'too-long' } });
+  });
+
+  it('quitting mid-update kills the server hard, without waiting out the shutdown grace', async () => {
+    const { child, outcome } = await startWithFakeTimers();
+    const { stopServer } = await import('../server-process');
+    child.emitMessage({ type: 'migrating', total: 4 });
+
+    await stopServer();
+
+    expect(child.hardKilled).toBe(true);
+    expect(child.sent).not.toContainEqual({ type: 'shutdown' });
+    expect((await outcome).error).toBeTruthy();
+  });
+
+  it('quitting after the update finished asks the server to shut down, never kills it hard', async () => {
+    const { started, child } = await startWithFakeTimers();
+    child.emitMessage({ type: 'migrating', total: 4 });
+    child.emitMessage({ type: 'migration-in-worker' });
     child.emitMessage({ type: 'migrated' });
+    child.emitReady();
+    await started;
+    const { stopServer } = await import('../server-process');
+
+    const stopping = stopServer();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await stopping;
+
+    expect(child.sent).toContainEqual({ type: 'shutdown' });
+    expect(child.hardKilled).toBe(false);
+  });
+
+  it('still stops at the overall cap mid-update, as an update that took too long', async () => {
+    const { child, outcome } = await startWithFakeTimers();
+
+    await beatFor(child, 2 * 60_000);
+    child.emitMessage({ type: 'migrating', total: 4 });
+    await heartbeatsFor(child, STARTUP_TIMEOUT_MS - 2 * 60_000);
+
+    const { error } = await outcome;
+    expect(error?.message).toMatch(TOO_LONG);
+    expect(error).toMatchObject({ name: 'DataUpdateFailedError', failure: { cause: 'too-long' } });
+    expect(child.killed).toBe(true);
+  });
+
+  it("fails with the server's own words and step when the update fails", async () => {
+    const { started, child } = await startWithFakeTimers();
+    const failure = startupError(started);
+
+    child.emitMessage({ type: 'migrating', total: 4 });
+    child.emitMessage({
+      type: 'migration-failed',
+      step: 2,
+      total: 4,
+      error: 'SQLITE_FULL: database or disk is full',
+      changed: false,
+    });
+
+    const err = await failure;
+    expect(err).toMatchObject({
+      name: 'DataUpdateFailedError',
+      failure: {
+        cause: 'error',
+        step: 2,
+        total: 4,
+        error: 'SQLITE_FULL: database or disk is full',
+        changed: false,
+      },
+    });
+  });
+
+  it("passes on whether it is a new install's first start", async () => {
+    const { started, child } = await startWithFakeTimers();
+    const { onDataUpdate } = await import('../data-update/progress');
+    const heard: unknown[] = [];
+    const stop = onDataUpdate((event) => heard.push(event));
+
+    child.emitMessage({ type: 'migrating', total: 4, firstBoot: true });
+    child.emitMessage({ type: 'migrated' });
+    child.emitReady();
+    await started;
+    stop();
+
+    expect(heard[0]).toEqual({ kind: 'started', total: 4, firstBoot: true });
+  });
+
+  it('listens for silence again once the data is updated, failing in the step the start reached', async () => {
+    const { started, child } = await startWithFakeTimers();
+    const failure = startupError(started);
+
+    child.emitMessage({ type: 'migrating', total: 4 });
+    child.emitMessage({ type: 'migration-in-worker' });
+    child.emitMessage({ type: 'migration-step', step: 2, total: 4 });
+    await heartbeatsFor(child, 10 * 60_000);
+    child.emitMessage({ type: 'migrated' });
+    child.emitMessage({ type: 'migration-step', step: 4, total: 4 });
+    // No liveness window now: the server's own boot beats, as any start does.
+    await beatFor(child, 5 * 60_000);
+    expect(child.killed).toBe(false);
     await vi.advanceTimersByTimeAsync(STARTUP_SILENCE_MS);
 
-    expect((await failure).message).toMatch(SILENT);
+    const err = await failure;
+    expect(err.message).toMatch(SILENT);
+    expect(err).toMatchObject({ failure: { cause: 'stalled', step: 4, total: 4, changed: true } });
     expect(child.killed).toBe(true);
+  });
+
+  it('is over only once the server is ready, after the boot steps that follow the data', async () => {
+    const { started, child } = await startWithFakeTimers();
+    const { isDataUpdateRunning } = await import('../data-update/progress');
+
+    child.emitMessage({ type: 'migrating', total: 4 });
+    child.emitMessage({ type: 'migrated' });
+    child.emitMessage({ type: 'migration-step', step: 3, total: 4 });
+    expect(isDataUpdateRunning()).toBe(true);
+    child.emitReady();
+    await started;
+
+    expect(isDataUpdateRunning()).toBe(false);
   });
 });

@@ -14,7 +14,7 @@
  * --help end
  *
  * WHY THIS EXISTS. The manual release had a person read the schema diff and
- * ask "does this need a migration?" (`/system:release` Check 6). The daily
+ * ask "does this need a migration?" (`/system-release` Check 6). The daily
  * release has no person, so the question moves to the pull request that makes
  * the change, where its author still knows the answer. Missing migrations fail
  * silently: an upgraded install keeps a config the new code does not describe.

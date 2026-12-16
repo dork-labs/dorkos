@@ -44,7 +44,7 @@ export interface RestartFacts {
  *
  * @param run - The run.
  */
-export function lastSignOfLife(run: TurnRun): number {
+function lastSignOfLife(run: TurnRun): number {
   const times = [run.startedAt, run.deliveredAt, run.createdAt].flatMap((at) =>
     at === null ? [] : [Date.parse(at)]
   );

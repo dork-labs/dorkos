@@ -84,6 +84,8 @@ import {
 } from '../../services/core/hub-relay/index.js';
 import { hubRelayWake } from '../../services/core/hub/hub-relay-wake.js';
 import { keepSessionRelayUp } from '../../services/core/session-relay/index.js';
+import { readRelayPin } from '../../services/core/session-relay/pin-store.js';
+import { setEnvComputerName } from '../../services/runtimes/shared/source/agent-context-source.js';
 import { remoteComputersOn, startMacHome } from '../mac-home/mac-home.js';
 
 /** What {@link startAfterListen} reads from the startup steps before it. */
@@ -137,6 +139,10 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     PORT,
     docDeliveryRunner,
   } = built;
+
+  // An agent computer's agents' `<env>` block names this computer (W12): set before any turn can
+  // start or resume here, so the block is the same for every turn of this process.
+  if (isAgentComputer()) setEnvComputerName(readRelayPin()?.computerName);
 
   // Recovery, first (spec `turns-survive-restarts` §7.3): every run a restart
   // ended is decided, and what follows it saved, before the worker carries
@@ -296,8 +302,11 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     void takeDailySnapshot(db, backupsDir, logger);
     // Turn-context text is kept 30 days at most (Security, Nov 8); the hourly
     // tick is fine-grained enough for a limit counted in days.
-    sweepExpiredTurnContext();
+    void sweepExpiredTurnContext();
   }, INTERVALS.DAILY_SNAPSHOT_CHECK_MS);
+  // And once now, in batches, rather than before listen, where a cold page
+  // cache made it hold the boot for 50 s (DOR-5687).
+  void sweepExpiredTurnContext();
 
   // Somebody has to own the disk that session images sit on. Once at boot, so a
   // server that is restarted daily still collects, then daily for one that is

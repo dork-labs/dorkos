@@ -40,8 +40,16 @@ export * from './publish-files.js';
  * - `pages:narrow`: turning a way in off, removing a list entry, taking a page
  *   down.
  *
+ * A key's abilities are the whole rule, however it is reached: the same key
+ * may do the same things through the API and through the MCP server
+ * (`publish-mcp.ts`). Keys of the kinds allowed to share may hold all four
+ * abilities, including a key a person makes for an agent; a key the service
+ * makes for its own operators never holds `pages:share`.
+ *
  * A call outside a key's abilities answers `403` `scope_required`, whose
  * `missingAbility` names the one ability it lacked and nothing about the page.
+ * When that ability is `pages:share`, its title is
+ * {@link PUBLISH_NEEDS_SHARE_MESSAGE}.
  *
  * **Publishing is by content address, in three steps.** The caller sends the
  * file list ({@link PublishUploadRequestSchema}) and is told which blobs the
@@ -340,7 +348,7 @@ export const PublishLimitKindSchema = z
  * | `malformed_identifier` | 400 | |
  * | `unauthenticated` | 401 | (no key was sent) |
  * | `invalid_token` | 401 | (a key that does not work, whatever the cause) |
- * | `scope_required` | 403 | `missingAbility` |
+ * | `scope_required` | 403 | `missingAbility` (titled {@link PUBLISH_NEEDS_SHARE_MESSAGE} when it is `pages:share`) |
  * | `plan_required` | 403 | (a write, once the account's plan has lapsed) |
  * | `not_found` | 404 | (one body for missing and not yours) |
  * | `page_changed` | 412 | |
@@ -349,6 +357,7 @@ export const PublishLimitKindSchema = z
  * | `not_publishable` | 422 | `reason`, `path` |
  * | `publish_limit` | 422 | `limit`, `max` |
  * | `rate_limited` | 429 | `retryAfterMs`, with `Retry-After` |
+ * | `sharing_off` | 501 | (sharing is switched off; only calls that widen a page or change what a shared one shows, {@link PUBLISH_SHARING_OFF_CALLS}) |
  */
 export const PublishProblemFieldsSchema = z
   .object({
@@ -387,6 +396,76 @@ export const PublishProblemFieldsSchema = z
       .describe('On publish_limit: the stated value of that limit.'),
   })
   .describe('The fields a Publish refusal adds to the shared error envelope.');
+
+/**
+ * The words a key without `pages:share` is told when it asks for a share
+ * call: the `title` of the API's `403` `scope_required` whose
+ * `missingAbility` is `pages:share`, and the `message` of the Publish MCP
+ * server's `widening_needs_approval`. The service sends exactly these words,
+ * the same for every page.
+ *
+ * Such a key can still turn a page's password off (that needs only
+ * `pages:narrow`), but cannot make a new one: a new password is a secret that
+ * can be passed on, so it needs share.
+ */
+export const PUBLISH_NEEDS_SHARE_MESSAGE =
+  "This agent can't share pages. Give it a new agent key from your DorkOS account, or share the page there yourself." as const;
+
+/**
+ * The refusal a share call answers while sharing pages is switched off: `501`
+ * `sharing_off`, titled "Sharing pages is off." It adds no field. Nothing
+ * changed, and the same call works again once sharing is back on.
+ */
+export const PUBLISH_SHARING_OFF = {
+  code: 'sharing_off',
+  status: 501,
+  title: 'Sharing pages is off.',
+} as const;
+
+/**
+ * Which calls may answer {@link PUBLISH_SHARING_OFF}, and which never do. The
+ * rule: **while sharing is switched off, every call that lets someone new
+ * open a page, or shows the people who can open it something new, answers
+ * it; every call that narrows never does.** A switch for stopping abuse must
+ * also stop a harmless page being shared and then swapped for another.
+ *
+ * Refused while sharing is off (`true`):
+ * - `setPassword`: `POST .../ways` with `password: true`.
+ * - `setLink`: `POST .../ways` with `link: true`.
+ * - `newPassword`: `POST .../password`.
+ * - `listAdd`: `POST .../list`.
+ * - `updateShared`: a commit (`POST .../uploads/{uploadId}/commit` to an
+ *   existing page), `POST .../pin` or `POST .../unpin` that changes what is
+ *   shown while the page has a way in: exactly when {@link publishNeedsShare}
+ *   is true.
+ *
+ * Never `sharing_off` (`false`):
+ * - `wideningRequest`: `POST .../widening-requests`. While widening requests
+ *   have no approval path, the route answers `409` `approval_unavailable`
+ *   whatever the switch says: one constant answer, before any lookup, that
+ *   reads and stores nothing. Once approvals exist, `sharing_off` applies at
+ *   approval time: approving a request whose call is one of the above, while
+ *   sharing is off, answers `sharing_off` and changes nothing.
+ * - `updateUnshared`: the same changes to a page with no way in.
+ * - `unshare`: `POST .../ways` with a way turned off, and `POST .../list/remove`.
+ * - `takeDown`: `DELETE .../pages/{pageId}`.
+ *
+ * Through the Publish MCP server, each tool is one of these calls and
+ * returns the tool error `sharing_off` exactly when its call answers it: the
+ * share tools always, and the commit tool (`publish_commit_upload`) on a page
+ * with a way in on. The narrowing tools never do.
+ */
+export const PUBLISH_SHARING_OFF_CALLS = {
+  setPassword: true,
+  setLink: true,
+  newPassword: true,
+  listAdd: true,
+  updateShared: true,
+  wideningRequest: false,
+  updateUnshared: false,
+  unshare: false,
+  takeDown: false,
+} as const satisfies Record<string, boolean>;
 
 // ---------------------------------------------------------------------------
 // The key
@@ -599,8 +678,10 @@ export const PUBLISH_BLOB_CONTENT_TYPE = 'application/octet-stream' as const;
 /**
  * `POST /v1/publish/uploads/{uploadId}/commit`, step three. Needs `pages:publish`,
  * and also `pages:share` when the commit would change what is shown while a
- * way beyond the owner is in force (see {@link publishNeedsShare}).
- * `expectDigest` is {@link publishListDigest} of step one's list; when the
+ * way beyond the owner is in force (see {@link publishNeedsShare}). In that
+ * same case, while sharing is switched off, it answers `501` `sharing_off`
+ * ({@link PUBLISH_SHARING_OFF}); an update to a page with no way in still
+ * works. `expectDigest` is {@link publishListDigest} of step one's list; when the
  * upload's files no longer match it, the commit answers `source_changed`. An
  * update carries `expect`.
  */
@@ -647,6 +728,10 @@ export const PublishCommitResponseSchema = z
  *   the page, so a password would let in nobody new; the answer carries
  *   `passwordCleared: true` when there was one. The list is kept and ignored.
  * - **`link: false`** leaves the list as it was and no password.
+ *
+ * While sharing is switched off, turning a way on (`password: true` or
+ * `link: true`) answers `501` `sharing_off` ({@link PUBLISH_SHARING_OFF}).
+ * Turning a way off never does.
  */
 export const PublishSetWaysRequestSchema = z
   .object({
@@ -681,6 +766,8 @@ export const PublishSetWaysResponseSchema = z
  * passed on, so a key that may only narrow must not make one. Turning the
  * password off (set-ways `password: false`) needs only `pages:narrow`. Ends
  * only the sessions the old password opened; list and owner sessions stay.
+ * While sharing is switched off it answers `501` `sharing_off`
+ * ({@link PUBLISH_SHARING_OFF}).
  */
 export const PublishNewPasswordRequestSchema = z
   .object({ expect: PublishPageExpectSchema })
@@ -696,7 +783,8 @@ export const PublishNewPasswordResponseSchema = z
  * `pages:share`. A full list answers `publish_limit` with `list_entries` or
  * `list_domains`. A public suffix, a public mail provider and a domain the
  * service keeps for itself are refused (`malformed_request` with
- * `public_suffix`, `public_mail_provider` or `domain_refused`).
+ * `public_suffix`, `public_mail_provider` or `domain_refused`). While sharing
+ * is switched off it answers `501` `sharing_off` ({@link PUBLISH_SHARING_OFF}).
  */
 export const PublishListAddRequestSchema = z
   .object({ add: PublishListEntrySchema, expect: PublishPageExpectSchema })
@@ -719,7 +807,8 @@ export const PublishListAddResponseSchema = z
 
 /**
  * `POST /v1/publish/pages/{pageId}/list/remove`: remove one entry. Every
- * remove needs `pages:narrow`, and ends the sessions that entry opened.
+ * remove needs `pages:narrow`, and ends the sessions that entry opened. Never
+ * answered `sharing_off`: narrowing always works.
  */
 export const PublishListRemoveRequestSchema = z
   .object({ remove: PublishListEntrySchema, expect: PublishPageExpectSchema })
@@ -738,7 +827,9 @@ export const PublishListRemoveResponseSchema = z
 /**
  * `POST /v1/publish/pages/{pageId}/pin`: show one version. Needs
  * `pages:publish`, and `pages:share` too when it changes what is shown while a
- * way beyond the owner is in force ({@link publishNeedsShare}).
+ * way beyond the owner is in force ({@link publishNeedsShare}). In that same
+ * case, while sharing is switched off, it answers `501` `sharing_off`
+ * ({@link PUBLISH_SHARING_OFF}).
  */
 export const PublishPinRequestSchema = z
   .object({ version: z.number().int().min(1), expect: PublishPageExpectSchema })
@@ -746,7 +837,7 @@ export const PublishPinRequestSchema = z
 
 /**
  * `POST /v1/publish/pages/{pageId}/unpin`: show the newest version again. The
- * same rule as a pin; never a narrowing.
+ * same rule as a pin, `sharing_off` included; never a narrowing.
  */
 export const PublishUnpinRequestSchema = z
   .object({ expect: PublishPageExpectSchema })
@@ -760,7 +851,8 @@ export const PublishPageResponseSchema = z
 /**
  * `DELETE /v1/publish/pages/{pageId}` with this body: take the page down.
  * Needs `pages:narrow`. Answered `204`; after it the page's link answers
- * `410` and this API answers `not_found`.
+ * `410` and this API answers `not_found`. Never answered `sharing_off`:
+ * taking a page down always works.
  */
 export const PublishTakeDownRequestSchema = z
   .object({ expect: PublishPageExpectSchema })
@@ -792,14 +884,18 @@ export function publishNeedsShare(
 /**
  * `GET /v1/publish/pages/{pageId}/opens`: who opened the page, newest first.
  * Needs `pages:read`. `email` is present only for the owner and a list entry;
- * a password opener is never named.
+ * a password opener and a link opener are never named. `link` is an open by
+ * anyone with the link, while that way in is on: anonymous, like `password`.
+ * A `way` a later release adds reads as `unrecognised`.
  */
 export const PublishOpenLogSchema = z
   .object({
     items: z.array(
       z.object({
         at: TimestampSchema,
-        way: tolerantEnum(z.enum(['owner', 'list', 'password'])).describe('How they got in.'),
+        way: tolerantEnum(z.enum(['owner', 'list', 'password', 'link'])).describe(
+          'How they got in. Only owner and list name who.'
+        ),
         email: z.string().min(1).optional().describe('Only for the owner and a list entry.'),
       })
     ),
@@ -839,6 +935,13 @@ export const PublishWideningCallSchema = z
  * - Single use; it ends within an hour.
  * - A service with no sign-in answers `409` `approval_unavailable`, the same
  *   for every page id, before it looks the page up.
+ * - Making a request never answers `sharing_off`. While widening requests
+ *   have no approval path, this route answers `approval_unavailable` above,
+ *   whatever the switch says. Once approvals exist, `sharing_off`
+ *   ({@link PUBLISH_SHARING_OFF}) applies at approval time: approving a
+ *   request whose call would answer it itself (`ways` turning a way on,
+ *   `list_add`, `new_password`, or a `pin` or `unpin` that changes what a
+ *   shared page shows), while sharing is off, answers it and changes nothing.
  */
 export const PublishWideningRequestSchema = z
   .object({ call: PublishWideningCallSchema })

@@ -134,7 +134,7 @@ function roomCursorWrite(write: () => void): void {
 }
 
 /** `read-cursors.advance`: move the caller's cursor in one thread. */
-export const advanceReadCursorCapability = defineCapability({
+const advanceReadCursorCapability = defineCapability({
   id: 'read-cursors.advance',
   title: 'Mark a thread read',
   description:
@@ -195,7 +195,7 @@ export const advanceReadCursorCapability = defineCapability({
  * `read-cursors.advance`. A thread never read answers `{ cursor: null }`, not a
  * `404`: never-read is the state every thread starts in.
  */
-export const getReadCursorCapability = defineCapability({
+const getReadCursorCapability = defineCapability({
   id: 'read-cursors.get',
   title: 'Read where you left off in a thread',
   description:

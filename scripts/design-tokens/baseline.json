@@ -262,7 +262,6 @@
       "apps/client/src/layers/features/profile/ui/pages/ManagesPage.tsx": 1,
       "apps/client/src/layers/features/profile/ui/pages/RoomsPage.tsx": 1,
       "apps/client/src/layers/features/profile/ui/pages/SkillsPage.tsx": 1,
-      "apps/client/src/layers/features/profile/ui/pages/WorkQueuePage.tsx": 3,
       "apps/client/src/layers/features/profile/ui/popovers/ReportsToPopover.tsx": 1,
       "apps/client/src/layers/features/profile/ui/popovers/RunsOnPopover.tsx": 1,
       "apps/client/src/layers/features/profile/ui/ProfileBackBar.tsx": 1,

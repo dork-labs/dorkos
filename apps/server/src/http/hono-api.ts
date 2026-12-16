@@ -126,7 +126,6 @@ import { createSessionLocationsRoutes } from '../routes/session-locations.js';
 import { createSessionRoutes, type SessionRouteDeps } from '../routes/sessions.js';
 import { createShapesRoutes, type ShapesRouterDeps } from '../routes/shapes.js';
 import { createTasksRoutes, type TasksRouterDeps } from '../routes/tasks.js';
-import { createSystemRoutes } from '../routes/system.js';
 import { createTerminalRoutes } from '../routes/terminal.js';
 import type { TerminalManager } from '../services/terminal/index.js';
 import { gateCommunityConnections, gateRemoteCommunities } from '../middleware/spaces-enabled.js';
@@ -382,7 +381,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // The global event stream over SSE. Its WebSocket twin on the same path is an
   // upgrade, answered before any route (`routes/events-socket.ts`).
   app.route('/api/events', eventsRoutes);
-  app.route('/api/system', createSystemRoutes());
   app.route('/api/workspaces', workspaceRoutes);
   app.route('/api/projects', projectRoutes);
   // `/api/read-cursors` is `read-cursors.get` and `read-cursors.advance` on the mount (DOR-4978).

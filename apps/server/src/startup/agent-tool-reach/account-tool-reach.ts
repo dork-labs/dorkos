@@ -56,7 +56,11 @@ const ACCOUNT_RUNTIME = 'claude-code';
 /** How the record names whoever answered a card with login off. */
 const LOCAL_OPERATOR = 'Local operator';
 
-/** Refusals, said to the agent that asked. */
+/**
+ * Refusals, said to the agent that asked.
+ *
+ * @internal Exported for testing.
+ */
 export const ACCOUNT_PROPOSAL_REFUSALS = {
   notClaudeCode: 'Only an agent that runs on Claude Code has an account. Nothing was changed.',
   noProject: "DorkOS couldn't tell which project this agent works in. Nothing was changed.",
@@ -75,7 +79,7 @@ export const ACCOUNT_PROPOSAL_REFUSALS = {
  * Whether the person lets agents use the main sign-in (`runtimes.agentsUseMainSignIn`).
  * Read at each call, so a switch turned off between the card and the yes refuses.
  */
-export function agentsMayUseMainSignIn(): boolean {
+function agentsMayUseMainSignIn(): boolean {
   try {
     return configManager?.get('runtimes')?.agentsUseMainSignIn === true;
   } catch {
@@ -89,6 +93,7 @@ export function agentsMayUseMainSignIn(): boolean {
  * @param accountId - The account proposed, or `null` for the default, which is
  *   judged as the account it resolves to in the agent's project.
  * @param scope - The target agent, and the person's `runtimes.agentsUseMainSignIn`.
+ * @internal Exported for testing.
  */
 export async function judgeProposedAccount(
   accountId: string | null,
@@ -153,7 +158,7 @@ function registeredLabel(id: string): string | null {
  *
  * @param accountId - The account in the agent's file, if any.
  */
-export function currentAccountName(accountId: string | null | undefined): string | null {
+function currentAccountName(accountId: string | null | undefined): string | null {
   if (!accountId) return null;
   if (accountId === CREDITS_ACCOUNT_ID) return 'DorkOS credits';
   return registeredLabel(accountId) ?? (accountId === IMPLICIT_ACCOUNT_ID ? 'Main' : accountId);
@@ -166,7 +171,7 @@ export function currentAccountName(accountId: string | null | undefined): string
  *
  * @param scope - The target agent.
  */
-export async function defaultAccountName(scope: AccountProposalScope): Promise<string | null> {
+async function defaultAccountName(scope: AccountProposalScope): Promise<string | null> {
   if (scope.runtime !== ACCOUNT_RUNTIME) return null;
   try {
     const project = await projectOfFolderOrThrow(scope.home);
@@ -223,7 +228,7 @@ function proposerActor(proposer: AccountProposer): AuditActor | undefined {
  *
  * @param change - The change.
  */
-export function recordAccountChange(change: AccountChangeRecord): void {
+function recordAccountChange(change: AccountChangeRecord): void {
   const actor = proposerActor(change.proposer);
   const approver = approverOf(change.approvedBy);
   const approvedBy =

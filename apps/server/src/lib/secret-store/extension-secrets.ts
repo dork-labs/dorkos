@@ -22,7 +22,11 @@ const AUTH_TAG_LENGTH = 16;
 const SALT = 'dorkos-ext-secrets';
 /** Owner-only file mode for the host key (`rw-------`). */
 const HOST_KEY_MODE = 0o600;
-/** The master key's file in the data folder. Agents' tools are kept off it by name (DOR-3300). */
+/**
+ * The master key's file in the data folder. Agents' tools are kept off it by name (DOR-3300).
+ *
+ * @internal Exported for testing.
+ */
 export const HOST_KEY_FILE_NAME = 'host.key';
 /** The folder of per-extension secrets in the data folder, kept off the same way. */
 export const EXTENSION_SECRETS_FOLDER = 'extension-secrets';

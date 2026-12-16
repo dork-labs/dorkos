@@ -397,6 +397,10 @@
       "types": "./src/memory-provider.ts",
       "default": "./dist/memory-provider.js"
     },
+    "./memory-tidy": {
+      "types": "./src/memory-tidy.ts",
+      "default": "./dist/memory-tidy.js"
+    },
     "./permission-rules": {
       "types": "./src/permission-rules.ts",
       "default": "./dist/permission-rules.js"
@@ -553,6 +557,10 @@
       "types": "./src/session-relay-agent-computer.ts",
       "default": "./dist/session-relay-agent-computer.js"
     },
+    "./hub-owned-actions": {
+      "types": "./src/hub-owned-actions.ts",
+      "default": "./dist/hub-owned-actions.js"
+    },
     "./wire/features": {
       "types": "./src/wire/features.ts",
       "default": "./dist/wire/features.js"
@@ -584,6 +592,18 @@
     "./wire/agents": {
       "types": "./src/wire/agents.ts",
       "default": "./dist/wire/agents.js"
+    },
+    "./wire/records": {
+      "types": "./src/wire/records.ts",
+      "default": "./dist/wire/records.js"
+    },
+    "./wire/turns": {
+      "types": "./src/wire/turns.ts",
+      "default": "./dist/wire/turns.js"
+    },
+    "./wire/tools": {
+      "types": "./src/wire/tools.ts",
+      "default": "./dist/wire/tools.js"
     },
     "./session-relay-link": {
       "types": "./src/session-relay-link.ts",

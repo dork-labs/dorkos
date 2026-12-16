@@ -1,6 +1,6 @@
 ---
 title: Publish from any agent with MCP (coming soon)
-description: How an agent outside DorkOS will publish, update and take down pages on DorkOS Publish. Coming soon.
+description: How an agent outside DorkOS will publish, update, share and take down pages on DorkOS Publish. Coming soon.
 ---
 
 # Publish from any agent with MCP (coming soon)
@@ -15,9 +15,9 @@ DorkOS Publish will keep published pages: a saved copy of some web files, with a
 
 ## What an agent will and won't be able to do
 
-An agent will be able to publish a new page, publish a new version, list and read its pages, and make a page harder to reach: turn off its password or its link, remove someone from its list, or take it down.
+What an agent can do is what its key can do. With a key that can share, an agent will be able to do everything below: publish a new page or a new version, list and read its pages, share a page (turn on its password or its link, make a new password, add an address or a domain to its list), and make a page harder to reach (turn off its password or its link, remove someone from its list, or take it down).
 
-An agent won't be able to make a page easier to reach. Anything that would let someone new open a page, or show new content to people who can already open it, will come back as `widening_needs_approval`, and nothing changes. Only a person can say yes to that, so the agent should tell its person. This holds whatever the key itself is allowed to do.
+A key that can't share gets `widening_needs_approval` for anything that would let someone new open a page, or show new content to people who can already open it, and nothing changes. Its message says what to do: give the agent a new key, or share the page yourself. Such a key can still turn a page's password off, but can't make a new one.
 
 ## Connecting
 
@@ -28,16 +28,23 @@ An agent won't be able to make a page easier to reach. Anything that would let s
 
 ## The tools
 
-| Tool                       | What it does                                                                    |
-| -------------------------- | ------------------------------------------------------------------------------- |
-| `publish_whoami`           | Shows the key you're using: whose it is and what it may do.                     |
-| `publish_list_pages`       | Lists your pages. Pass `cursor` from the last answer to get more.               |
-| `publish_get_page`         | Gets one page and the versions it keeps.                                        |
-| `publish_start_upload`     | Starts a new page or version. Answers an upload address for each file it lacks. |
-| `publish_commit_upload`    | Finishes the upload once every file is sent.                                    |
-| `publish_turn_off_way`     | Turns off a page's password or its link.                                        |
-| `publish_remove_from_list` | Removes one address or domain from a page's list.                               |
-| `publish_take_down`        | Takes a page down. Its link stops working for everyone.                         |
+| Tool                       | What it does                                                                     |
+| -------------------------- | -------------------------------------------------------------------------------- |
+| `publish_whoami`           | Shows the key you're using: whose it is and what it may do.                      |
+| `publish_list_pages`       | Lists your pages. Pass `cursor` from the last answer to get more.                |
+| `publish_get_page`         | Gets one page and the versions it keeps.                                         |
+| `publish_start_upload`     | Starts a new page or version. Answers an upload address for each file it lacks.  |
+| `publish_commit_upload`    | Finishes the upload once every file is sent.                                     |
+| `publish_turn_on_way`      | Turns on a page's password (shown once) or its link (which clears the password). |
+| `publish_new_password`     | Makes a new password for a page, shown once.                                     |
+| `publish_add_to_list`      | Adds one address or domain to the people who may open a page.                    |
+| `publish_turn_off_way`     | Turns off a page's password or its link.                                         |
+| `publish_remove_from_list` | Removes one address or domain from a page's list.                                |
+| `publish_take_down`        | Takes a page down. Its link stops working for everyone.                          |
+
+DorkOS Publish can switch sharing off for everyone. While it's off, `publish_turn_on_way`, `publish_new_password` and `publish_add_to_list` answer `sharing_off` ("Sharing pages is off.") and change nothing, whatever the key may do. So does `publish_commit_upload` on a page others can already open (its password, link or list is on), when it would change what they see. Publishing to a page nobody else can open still works. Turning a password or link off, removing someone from a list and taking a page down always work.
+
+Opening a page by its link alone isn't switched on yet: until it is, turning the link on answers `link_not_available` and changes nothing.
 
 An argument a tool doesn't take is refused, not ignored. Inside a file, `expect` or a list entry, an unknown field is dropped. Your client's tool list has each tool's full input.
 
@@ -47,7 +54,7 @@ An argument a tool doesn't take is refused, not ignored. Inside a file, `expect`
 2. The answer lists `missing`: one upload address for each file content the service doesn't have yet. Send the bytes with a `PUT` to its `url`, as `application/octet-stream`, before its `expiresAt`. Send **no** `Authorization` header: the address is the permission. A good upload answers `204` and uses the address up. A refused one (wrong hash or size) doesn't, so send again.
 3. Call `publish_commit_upload` with the `uploadId` and `expectDigest`: the digest of the file list you sent in step 1 (`publishListDigest` in the contract). If the files no longer match it, you get `source_changed`. For an update, also send `expect`: the page as you last saw it. If the page changed since, you get `page_changed` and nothing is saved.
 
-The answer has the page and its link. The link alone opens nothing until a person turns on a way in.
+The answer has the page and its link. The link alone opens nothing until a way in is turned on, by a person or by a key that can share.
 
 Files never ride inside a tool call. Open each upload address exactly as given; never build one yourself.
 

@@ -9,7 +9,7 @@ Two gates share this module:
 
   * `changelog_backfill.py --validate` calls `find_mentions` on each fragment
     the PR touched, so a bare mention is caught at PR time.
-  * `/system:release` runs this file on the compiled changelog section and on
+  * `/system-release` runs this file on the compiled changelog section and on
     the release notes, right before they are published.
 
 Usage:

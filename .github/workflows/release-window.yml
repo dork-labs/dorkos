@@ -13,10 +13,9 @@ name: release-window
 #   2. a PR into main that changes VERSION (its tree entry at the PR's merge base and
 #      head, in the queue too, while main's queue groups ALLGREEN) is the merge-tail app's
 #      release-backmerge/vX.Y.Z, proven file by file against tag vX.Y.Z's
-#      commit with the version on npm (Security, DOR-5098 Q9), or a hand
-#      release the RELEASE_HAND_PR variable names at its exact head that
-#      changes only release files; in the queue it goes in alone. No other PR
-#      may change VERSION on main, freeze or not.
+#      commit with the version on npm (Security, DOR-5098 Q9); in the queue it
+#      goes in alone. No other PR may change VERSION on main, freeze or not
+#      (the transitional hand release is gone, DOR-5612).
 # Every other PR passes: releases never hold main (ledger 261206-013548; the
 # npm wait that held them is gone, because the ship gate re-proves the tagged
 # commit and later merges change nothing that ships).
@@ -67,10 +66,6 @@ jobs:
           # Rule 1 reads MERGE_FREEZE from the repository variable only, here
           # in main's copy: nothing a PR controls sets it (Security, #4966).
           MERGE_FREEZE: ${{ vars.MERGE_FREEZE }}
-          # Rule 2's hand release reads RELEASE_HAND_PR ("<pr>@<head sha>") the
-          # same way: the repository variable only, from main's copy. It
-          # freezes nothing (Security, Dec 8).
-          RELEASE_HAND_PR: ${{ vars.RELEASE_HAND_PR }}
           EVENT: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           # Rule 2's facts, from the event, as env only: the script reads VERSION

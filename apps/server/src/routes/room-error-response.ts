@@ -29,7 +29,7 @@ import type { Context } from 'hono';
  * The problem a room refusal is answered with over HTTP: its code, and its
  * status when the code's default is not it.
  */
-export interface RoomProblem {
+interface RoomProblem {
   /** The problem code the response carries. */
   code: ProblemCode;
   /** The status, when it differs from the code's default. */
@@ -44,6 +44,8 @@ export interface RoomProblem {
  * code a client branches on keeps a code of its own; every other one becomes
  * the generic code of the same meaning. Total by type, so a new room code
  * cannot reach a response without one.
+ *
+ * @internal Exported for testing.
  */
 export const PROBLEM_BY_CODE: Record<RoomErrorCode, RoomProblem> = {
   ROOM_NOT_FOUND: { code: 'room_not_found' },
@@ -247,6 +249,7 @@ export function roomErrorStatus(code: RoomErrorCode): number {
  * @param ownerAsking - Whether the caller is the install's owner; see
  *   {@link isOwnerCaller}.
  * @returns The problem.
+ * @internal Exported for testing.
  */
 export function roomErrorProblem(
   err: unknown,

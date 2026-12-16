@@ -30,6 +30,7 @@ import { logger } from '../../lib/logger.js';
 import { bootProgress } from '../boot-watch/boot-progress.js';
 import { startMarketplace } from '../marketplace.js';
 import { TerminalManager } from '../../services/terminal/index.js';
+import { wireToolsStep } from '../wire-tools/index.js';
 import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
 import type { WireRoomsResult } from './rooms.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
@@ -371,6 +372,12 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
   });
   deps.terminal = refs.terminalManager;
   mountedRouters.push('terminal');
+  // DorkOS tools for an agent computer's agents, served over its channel (W12).
+  wireToolsStep({
+    db,
+    registry: () => refs.capabilityRegistry,
+    meshCore: () => refs.meshCore,
+  });
   logger.info('[DorkOS] routes mounted', { routers: mountedRouters.join(' ') });
   bootProgress.mark('routes mounted');
 }

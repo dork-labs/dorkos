@@ -16,11 +16,15 @@ import { WakeStoreError, type WakeRegistration } from './wake-types.js';
 
 const DAY_MS = 24 * 60 * 60_000;
 
-/** How long a fire's `wake_chat` effect may wait to make its run (§5.4). */
+/**
+ * How long a fire's `wake_chat` effect may wait to make its run (§5.4).
+ *
+ * @internal Exported for testing.
+ */
 export const WATCHER_WAKE_NOT_AFTER_MS = 7 * DAY_MS;
 
 /** A fire's words: 1 to 20,000 characters, the same as `ctx.agent.send` (§4.4). */
-export const FIRE_TEXT_MAX = 20_000;
+const FIRE_TEXT_MAX = 20_000;
 
 /** A mini app's event id (§4.1). */
 const EVENT_ID = /^[A-Za-z0-9._:-]{1,128}$/u;

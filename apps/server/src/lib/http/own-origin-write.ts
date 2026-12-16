@@ -17,9 +17,6 @@
 import type { RequestFacts } from '../../http/request-facts.js';
 import { resolveTrustedOrigins } from '../trusted-origins.js';
 
-/** Refusal code when a device-trust write did not come from the app's own page. */
-export const NOT_FROM_OWN_PAGE = 'NOT_FROM_OWN_PAGE';
-
 /**
  * Whether a write came from one of this server's own pages, as JSON.
  *

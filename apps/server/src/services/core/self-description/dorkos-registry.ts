@@ -46,7 +46,6 @@ import { memoryDomain } from '../../memory/memory-capabilities.js';
 import { sessionDomain } from '../../session/agent-compaction/compaction-capabilities.js';
 import { chatDomain } from '../../conversations/chat-messages/chat-capabilities.js';
 import { todoPromisesDomain } from '../../todos/todo-promise-capabilities.js';
-import { env } from '../../../env.js';
 import { todosDomain } from '../../todos/todo-capabilities.js';
 import { todoPromiseHttpDomain, todoViewDomain } from '../../todos/todo-http-capabilities.js';
 import { todoPromiseWriteDomain, todoWriteDomain } from '../../todos/todo-write-capabilities.js';
@@ -108,6 +107,7 @@ import { projectsDomain } from '../../projects/project-capabilities.js';
 import { teamDomain } from '../../identity/team-capabilities.js';
 import { CLOUD_FOLDER_READS, createCloudReadDomain } from '../cloud/cloud-read-capabilities.js';
 import { createCloudAccountDomain } from '../cloud/cloud-account-capabilities.js';
+import { onboardingDomain } from '../onboarding/welcome-capability.js';
 import { spendingReadDomain } from '../../connectors/spending/spending-read-capability.js';
 import { getCloudLinkManager } from '../auth/cloud-link.js';
 import { connectionAccessDomain } from '../../connectors/owner-access/owner-access-capabilities.js';
@@ -166,10 +166,7 @@ async function readLanAccessStatus() {
   return lanAccess.status();
 }
 
-/**
- * Where remote access stands, read through a late import for the same reason: the
- * coordinator is built when its module loads (DOR-4978).
- */
+/** Where remote access stands, late-imported too: its coordinator is built on load (DOR-4978). */
 async function readRemoteAccessReport() {
   const { managedRemoteCoordinator } = await import('../remote/managed-remote-coordinator.js');
   return managedRemoteCoordinator.report();
@@ -197,6 +194,8 @@ const cloudAccountDomain = createCloudAccountDomain({
  * names a person (DOR-4972's read reads a caller nobody named as no owner), and what the
  * owner reads of a program that held a claim (DOR-5463). Each is read when a call runs,
  * never when this module loads.
+ *
+ * @internal Exported for testing.
  */
 export const workGraphReadDomain = createWorkGraphReadDomain({
   readerOf: (audit, context) => readerFor(audit, context),
@@ -225,6 +224,8 @@ export const workGraphReadDomain = createWorkGraphReadDomain({
  * The app's chat reads (DOR-4978), handed the session read guard's rule and the
  * runtime registry's two lookups here, at the composition root. Each is read
  * when a call runs, never when this module loads.
+ *
+ * @internal Exported for testing.
  */
 export const sessionReadsDomain = createSessionReadsDomain({
   mayRead: (context, chatId) =>
@@ -304,12 +305,11 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.todoPromiseDeps) domains.push(todoPromisesDomain);
   // The promise list and a person's "add a promise", on their REST paths (DOR-4978).
   if (deps.todoPromiseHttpDeps) domains.push(todoPromiseHttpDomain);
-  // Behind the flag here as well as at boot, so the docs composer below can match it (DOR-3088).
-  if (deps.todoDeps && env.DORKOS_TODOS_ENABLED) domains.push(todosDomain);
-  if (deps.todoViewDeps && env.DORKOS_TODOS_ENABLED) domains.push(todoViewDomain);
+  if (deps.todoDeps) domains.push(todosDomain);
+  if (deps.todoViewDeps) domains.push(todoViewDomain);
   // A person's to-do writes and promise changes (DOR-4978).
   if (deps.todoPromiseWriteDeps) domains.push(todoPromiseWriteDomain);
-  if (deps.todoWriteDeps && env.DORKOS_TODOS_ENABLED) domains.push(todoWriteDomain);
+  if (deps.todoWriteDeps) domains.push(todoWriteDomain);
   if (deps.workQueueDeps) domains.push(workQueueDomain);
   if (deps.workQueuePersonDeps) domains.push(workQueuePersonDomain);
   // The agent registry's doors on `/api/mesh/*`, when the mesh started (DOR-4978).
@@ -395,9 +395,15 @@ export function composeDorkOsCapabilityRegistry(
   // Where remote access stands, on every server as the hand route was (DOR-4978).
   domains.push(createRemoteAccessReadDomain(readRemoteAccessReport));
   // A person stops a chat or a task, reads its queue, a window's reads and report (starting until
-  // the session routes wire them), where a chat out of usage could continue, and the DorkOS
-  // account's reads and doors, on every server as the hand routes were (DOR-4978).
-  domains.push(turnControlDomain, chatWindowDomain, cloudReadDomain, cloudAccountDomain);
+  // the session routes wire them), where a chat out of usage could continue, the DorkOS account's
+  // reads and doors, and DorkBot's welcome, on every server as the hand routes were (DOR-4978).
+  domains.push(
+    turnControlDomain,
+    chatWindowDomain,
+    cloudReadDomain,
+    cloudAccountDomain,
+    onboardingDomain
+  );
   if (deps.continueOptionsDeps) domains.push(continueOptionsDomain);
   // Unconditional too: the folder picker, the diff review, the workspace reads and the file
   // browser read what every server has, so their paths answer wherever the hand routes did
@@ -505,9 +511,9 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     todoPromisesDomain,
     todoPromiseHttpDomain,
     todoPromiseWriteDomain,
-    // Left out when `DORKOS_TODOS_ENABLED` is set to false (on by default since DOR-5071), so the
-    // generated docs do not describe tools nobody can call.
-    ...(env.DORKOS_TODOS_ENABLED ? [todosDomain, todoViewDomain, todoWriteDomain] : []),
+    todosDomain,
+    todoViewDomain,
+    todoWriteDomain,
     workQueueDomain,
     workQueuePersonDomain,
     meshDomain,
@@ -543,6 +549,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     continueOptionsDomain,
     cloudReadDomain,
     cloudAccountDomain,
+    onboardingDomain,
     spendingReadDomain,
     connectionAccessDomain,
     providerKeyDomain,

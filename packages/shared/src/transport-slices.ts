@@ -6,7 +6,7 @@
  * devices, an account's automatic moves, the agents waiting on an account, a framed page's script decision, an
  * agent's level, undoing an agent's task mode, global MCP servers, the shell
  * check, sending another chat's queued message now, the load gate's waiting line, the database
- * backups, what a `dork:` link opens, the work graph's reads, a chat continued on another runtime), joined here so `transport.ts` extends one name. Nothing consuming
+ * backups, what a `dork:` link opens, the work graph's reads, a chat continued on another runtime, an agent's memory tidy), joined here so `transport.ts` extends one name. Nothing consuming
  * the port sees a difference.
  *
  * @module shared/transport-slices
@@ -62,6 +62,7 @@ import type { DorkLinkTransport } from './transport-dork-links.js';
 import type { WorkGraphTransport } from './transport-work-graph.js';
 import type { BackgroundTaskTransport } from './transport-background-tasks.js';
 import type { ChatLinkTransport } from './transport-chat-links.js';
+import type { MemoryTidyTransport } from './transport-memory-tidy.js';
 
 /** Every Transport slice declared outside `transport.ts`. */
 export interface TransportSlices
@@ -118,4 +119,5 @@ export interface TransportSlices
     SessionLocationTransport,
     DorkLinkTransport,
     WorkGraphTransport,
-    ChatLinkTransport {}
+    ChatLinkTransport,
+    MemoryTidyTransport {}

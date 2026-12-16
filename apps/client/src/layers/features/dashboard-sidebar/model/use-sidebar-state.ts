@@ -23,7 +23,7 @@ import { useRouterState, useSearch } from '@tanstack/react-router';
 import { useShallow } from 'zustand/shallow';
 import type { SessionLifecycle } from '@dorkos/shared/session-stream';
 import { listedPageAt, useRenderSlot } from '@/layers/shared/lib';
-import { PUBLISHED_PAGES_EXPERIMENT, useMenuExtensionPages, useNow } from '@/layers/shared/model';
+import { useMenuExtensionPages, useNow } from '@/layers/shared/model';
 import {
   disambiguateDisplayNames,
   useExecutionExceptions,
@@ -31,14 +31,14 @@ import {
 } from '@/layers/entities/agent';
 import {
   toSidebarModelPrefs,
-  useExperimentEnabledState,
+  usePublishedPagesState,
   useSidebarPrefs,
 } from '@/layers/entities/config';
 import { appAccessibleName, useAppCatalog } from '@/layers/entities/extension';
 import { useInteractionTimestamps } from '@/layers/entities/interactions';
 import { useMeshAgentPaths } from '@/layers/entities/mesh';
 import { useRooms } from '@/layers/entities/room';
-import { useTodoBadge, useTodosEnabled } from '@/layers/entities/todo';
+import { useTodoBadge } from '@/layers/entities/todo';
 import {
   RECENT_SESSIONS_WINDOW,
   useAgentAttentionMap,
@@ -383,17 +383,13 @@ export function useSidebarState(): SidebarState {
   }, [catalog]);
 
   // ── The To-dos door (DOR-3088) ──
-  // Absent while to-dos are off. Its count is the list answer's own badge, a number, so the memo
-  // holds across refetches that leave it where it was.
-  const todosEnabled = useTodosEnabled();
-  const todoBadge = useTodoBadge({ enabled: todosEnabled });
-  const todos = useMemo<SidebarTodosDoor | null>(
-    () => (todosEnabled ? { badge: todoBadge } : null),
-    [todosEnabled, todoBadge]
-  );
+  // Its count is the list answer's own badge, a number, so the memo holds across refetches that
+  // leave it where it was.
+  const todoBadge = useTodoBadge();
+  const todos = useMemo<SidebarTodosDoor>(() => ({ badge: todoBadge }), [todoBadge]);
 
-  // ── The Published pages door (DOR-5302) ── absent while its experiment is off.
-  const publishedPages = useExperimentEnabledState(PUBLISHED_PAGES_EXPERIMENT).enabled;
+  // ── The Published pages door (DOR-5302) ── absent while a person has it off.
+  const publishedPages = usePublishedPagesState().enabled;
 
   return useMemo(
     () => ({

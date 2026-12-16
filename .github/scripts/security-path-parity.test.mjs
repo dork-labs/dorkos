@@ -179,6 +179,14 @@ const additions = [
   ['scripts/ci/release-branch-contents.sh', 'scripts/test-release-branch-contents.sh'],
   // pr-gates passes an exact auto-revert on this script's word (Dec 9); its fixtures stay ungated.
   ['scripts/ci/exact-revert-check.sh', 'scripts/test-exact-revert-check.sh'],
+  // The review runs main's copy of this to lift restrict_untrusted_prs on the daily release's two
+  // bot PRs (#5730, #5732); its fixtures stay ungated.
+  ['scripts/ci/review-release-pr-trust.sh', 'scripts/test-review-release-pr-trust.sh'],
+  // publish-community.yml publishes the Spaces image on this script's word, including on a
+  // release commit's parent's run (#5734); its fixtures stay ungated.
+  ['scripts/ci/community-pg-green.sh', 'scripts/test-community-pg-green.sh'],
+  // The jq it runs decides the verdict, so it is gated too (Security, #5734).
+  ['scripts/ci/community-pg-green.jq', 'scripts/ci/community-pg-green.jqx'],
   // The release tag and publish gate (#4660): what it runs, the gate script's fixtures,
   // the release-branch proof, the CLI publish step and the required set the gate reads.
   [
@@ -270,6 +278,18 @@ const additions = [
   [
     'apps/server/src/services/runs/records/index.ts',
     'apps/server/src/services/run/records/index.ts',
+  ],
+  // DOR-5292 (W14-1): the receiver that writes another computer's reports once, with the one
+  // place a remote run's owner is built and compared (`wire-receipts/remote-owner.ts`).
+  [
+    'apps/server/src/services/runs/wire-receipts/wire-receiver.ts',
+    'apps/server/src/services/run/wire-receipts/wire-receiver.ts',
+  ],
+  // DOR-5291 (W12): the home's server for an agent computer's DorkOS tool calls, which reads
+  // whether the owner linked the computer and mints the proof the gate decides on.
+  [
+    'apps/server/src/startup/wire-tools/wire-tools-server.ts',
+    'apps/server/src/startup/wire-tool/wire-tools-server.ts',
   ],
   // DOR-5152 (C13-2): the re-key writer that decides from the space's data whether a re-key's
   // destination is free, the computer's re-key that keeps its own checks, the shared
@@ -518,11 +538,7 @@ for (const [match, miss] of [
     'apps/server/src/lib/relay/chat-route-widening.ts',
     'apps/server/src/lib/relayx/chat-route-widening.ts',
   ],
-  // C5 (DOR-5457): visibility homes. Whose browser an agent may use, and who sees which chats.
-  [
-    'apps/server/src/services/core/browser-registry/owner/owner-scope-resolver.ts',
-    'apps/server/src/services/core/browser-registry-x/owner-scope-resolver.ts',
-  ],
+  // C5 (DOR-5457): visibility homes. Who sees which chats.
   [
     'apps/server/src/services/session/catalog/session-list-space-view.ts',
     'apps/server/src/services/session/catalog/session-list-space-views.ts',

@@ -51,6 +51,17 @@ const AuditEntrySchema = z.strictObject({
   summary: LineSchema,
 });
 
+/**
+ * Which moment of a runtime's own tool call a row records (step W14): still
+ * running when the reply ended, or a helper started. Absent, the call
+ * finished. The space writes every phase under one action and a summary from
+ * its own table, never from this word.
+ */
+const ToolCallPhaseSchema = z.enum(['still_running', 'helper_started']);
+
+/** Most characters of a tool's input another computer reports: the rest is named by its digest. */
+export const REMOTE_TOOL_INPUT_MAX = 8_000;
+
 /** A runtime's tool call, as `recordRuntimeToolCall` takes it. */
 const ToolCallEntrySchema = z.strictObject({
   via: z.literal('tool_call'),
@@ -61,6 +72,16 @@ const ToolCallEntrySchema = z.strictObject({
   outcome: AuditOutcomeSchema,
   error: LineSchema.optional(),
   helperId: ShortTextSchema.optional(),
+  phase: ToolCallPhaseSchema.optional(),
+  /** sha256 of the whole input as the runtime ran it, before any cut. */
+  inputDigest: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/u)
+    .optional(),
+  /** `input` is the first {@link REMOTE_TOOL_INPUT_MAX} characters of a longer one. */
+  inputTruncated: z.literal(true).optional(),
+  /** `error` was cut at 2,000 characters. */
+  errorTruncated: z.literal(true).optional(),
 });
 
 /** One tool use: an audit row, or a runtime's tool call. */

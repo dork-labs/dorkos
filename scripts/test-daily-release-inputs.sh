@@ -247,7 +247,7 @@ check 'pick: a p on a RESUME fails the step' '1 ' "$(SHIP=$P pick "RESUME 0.142.
 job() { awk -v j="  $1:" '$0 == j {on = 1; print; next} on && /^  [A-Za-z0-9_-]+:$/ {exit} on' "$wf"; }
 inputs_block=$(awk '/^  workflow_dispatch:$/ {on = 1} on && /^permissions:/ {exit} on' "$wf")
 contains 'the version input is a string' $'      version:\n        description:' "$inputs_block"
-contains 'p is a string' $'      p:\n        description: \'cut only: the commit to release, 40 hex; it must SHIP in release-gate.sh. Empty picks it\'\n        type: string' "$inputs_block"
+contains 'p is a string' $'      p:\n        description: \'cut only: the commit to release, 40 hex; release-gate.sh must let it be cut. Empty picks it\'\n        type: string' "$inputs_block"
 contains 'confirm is a boolean, false by default' $'      confirm:\n        description: \'cut only: true to allow a version that is a new major\'\n        default: false\n        type: boolean' "$inputs_block"
 for i in version p confirm; do
   check "inputs.$i reaches a run only through env" 0 \

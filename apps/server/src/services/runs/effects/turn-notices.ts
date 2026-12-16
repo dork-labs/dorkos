@@ -27,9 +27,11 @@ import { turnFinishedNotice } from './handlers/notify-person.js';
 
 /**
  * Whether a chat's turn is one no person is told about: another chat's message
- * or a beat started it. Handed in at startup, since those live in other domains.
+ * or a beat started it, or a to-do run whose end asks the person instead (its
+ * run's `startKey` names the to-do's turn). Handed in at startup, since those
+ * live in other domains.
  */
-export type QuietTurn = (chatId: string) => boolean;
+type QuietTurn = (chatId: string, run: Pick<TurnRun, 'startKey'>) => boolean;
 
 let registeredQuiet: QuietTurn = () => false;
 
@@ -60,7 +62,7 @@ export class TurnNotices {
   constructor(
     private readonly effects: EffectStore,
     private readonly now: () => number,
-    private readonly quiet: QuietTurn = (chatId) => registeredQuiet(chatId)
+    private readonly quiet: QuietTurn = (chatId, run) => registeredQuiet(chatId, run)
   ) {}
 
   /**
@@ -75,7 +77,7 @@ export class TurnNotices {
     if (observed.ending !== 'completed') return;
     // A task's run is told by its own `run.completed` (T12).
     if (run.origin?.kind === 'schedule') return;
-    if (this.quiet(run.sessionId)) return;
+    if (this.quiet(run.sessionId, run)) return;
     this.owed.add(run.id);
   }
 

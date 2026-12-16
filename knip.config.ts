@@ -113,6 +113,16 @@ const config: KnipConfig = {
     // openapi-typescript always emits the unused `webhooks` and `$defs` aliases, and
     // `pnpm api-client:generate` rewrites the file, so its type findings are ignored file-wide.
     'packages/api-client/src/generated/openapi.ts': ['types'],
+    // Only its test imports `APP_BUILDER_PACK_PIN` (scripts/sync-app-builder-pack.ts's header says to
+    // update it by hand). Any edit under packages/operating-skills/src/skills needs a skill-pack
+    // version bump, so the operating-skills owner decides with the next pack (DOR-4629 follow-ups issue).
+    'packages/operating-skills/src/skills/building-dorkos-apps.ts': ['exports'],
+    // Held by open PR #5251 (saving heartbeat and mini-app chats before dispatch, which edits
+    // this file): `ChatPlaceSessionResolution`. Remove when it merges (DOR-4191).
+    'apps/server/src/services/session/launch/resolve-chat-place.ts': ['types'],
+    // Held by open PR #5251 (saving heartbeat and mini-app chats before dispatch): agent-send.ts,
+    // which it edits, re-exports `UNHEARD_EVENTS_MAX` from here. Remove when it merges (DOR-4191).
+    'apps/server/src/services/extensions/agent-send/agent-send-listeners.ts': ['exports'],
   },
 
   workspaces: {
@@ -201,8 +211,13 @@ const config: KnipConfig = {
     },
     'apps/server': {
       entry: [
-        // Runtime-compiled extensions loaded by the esbuild core-extension host.
-        'src/core-extensions/**/*.{ts,tsx}',
+        // Shipped extensions that ensure-core-extensions.ts copies into the data folder on
+        // every start, where the extension host compiles and loads them; nothing imports them.
+        'src/core-extensions/**/*.{ts,tsx}!',
+        // Package scripts: `build` runs copy-assets.mjs after tsc, and `shell-guard:dry-run`
+        // and `migrate:claude-memory` start the two scripts with tsx.
+        'scripts/copy-assets.mjs!',
+        'src/scripts/{shell-guard-dry-run,migrate-claude-memory}.ts!',
         // Forked child processes, found by path through `resolveChildBundle`
         // (guard-child-file.ts, startup/runtimes/opencode-sidecar.ts) and bundled by
         // packages/cli/scripts/build-server-children.ts and apps/desktop/scripts/build-guard-child.ts.
@@ -212,17 +227,31 @@ const config: KnipConfig = {
       ignoreDependencies: [
         '@openai/codex', // check-dependencies.ts resolves the CLI's package.json and native binary.
         '@noble/curves', // Buzz identity signing imports schnorr from the secp256k1.js subpath.
+        // services/spaces/sign-in/auth-database.ts imports it. The space's sources are built by
+        // apps/space and checked by `typecheck` (tsconfig.spaces.json), not reached from the server.
+        'kysely',
       ],
-      // Production source, as in the packages: test helpers and fixtures under `__tests__/`.
-      project: PRODUCTION_PROJECT,
+      // Production source, as in the packages: test helpers and fixtures under `__tests__/`, the
+      // lint rules eslint.config.js loads (and the ratchet scripts read), and the vitest config
+      // runner-parent-exit.test.ts starts for its child run, are not production code.
+      project: [...PRODUCTION_PROJECT, '!eslint-rules/**!', '!vitest.*.config.ts!'],
       ignore: [
         // Marketplace install fixtures are intentionally standalone sample packages.
         'src/services/marketplace/fixtures/**',
-        // C11/C13 staging: writer ports and tools-port pieces nothing calls yet. Remove when C13-5 merges.
-        'src/services/runs/records/**',
-        'src/services/session/turn-port/**',
-        // The record-producer leaf port (from #5567) that C13-4 and C13-5 import. Remove once they use it.
-        'src/services/core/record-producer/**',
+        // W14-2 (DOR-5292): the turn port's facts and records into an agent computer's outbox.
+        // The computer entry (W20) composes it in place of the in-process sink. Remove then.
+        'src/services/core/session-relay/wire-clients/outbox/outbox-sink.ts',
+        // W14-3 (DOR-5292): the asks port over the wire, composed by the computer entry (W20).
+        'src/services/core/session-relay/wire-clients/asks-client.ts',
+        // Named by specs/computer-side-starts-alone/02-specification.md (§6, C18; DOR-5152); kept until
+        // startup builds the browser registry store (`createBrowserRegistryStore`), which takes
+        // this person check.
+        'src/services/core/browser-registry/owner/owner-people.ts',
+        // Space server code: services/spaces/app.ts and auth.ts import these, but only apps/space
+        // builds that graph (tsconfig.spaces.json), so knip never reaches it from the server.
+        // Space code is frozen; revisit in the DOR-4629 follow-ups issue once the Community Space opens.
+        'src/services/spaces/routes/test-control.ts',
+        'src/services/spaces/sign-in/auth-database.ts',
       ],
     },
     'apps/desktop': {
@@ -239,6 +268,8 @@ const config: KnipConfig = {
         'scripts/rebuild-natives.ts!',
         // desktop-smoke.yml runs both; smoke-packaged reaches the rest of the smoke checks.
         'scripts/{smoke-packaged,smoke-public-chrome}.ts!',
+        // desktop-smoke.yml's data-update check runs seed.ts, then run.ts; they reach the rest.
+        'scripts/smoke-data-update/{seed,run}.ts!',
         // desktop-release.yml rewrites the DMG's update info with it.
         'scripts/refresh-dmg-update-info.ts!',
         // electron-builder.yml names it as the beforePack and afterPack hook.
@@ -251,8 +282,15 @@ const config: KnipConfig = {
       ],
       // Production source, as in the packages: test helpers and fixtures under `__tests__/`.
       project: PRODUCTION_PROJECT,
+      ignore: [
+        // The reload-wall witness: smoke-reload-wall.ts starts reload-wall.mts, which reads
+        // reload-wall-profile.ts. No workflow or package script runs it; the desktop owner
+        // decides whether a smoke workflow runs it or it goes (DOR-4629 follow-ups issue).
+        'scripts/smoke-reload-wall.ts',
+        'scripts/local-browser-ci/{reload-wall.mts,reload-wall-profile.ts}',
+      ],
       // macOS system commands the packaged-app smoke checks run on the CI runner.
-      ignoreBinaries: ['openssl', 'xattr'],
+      ignoreBinaries: ['openssl', 'sips', 'xattr'],
       // Build- and bundle-time deps the Electron build needs but no source file
       // imports statically: the renderer (`@dorkos/client` + `tailwindcss`), the
       // native-module rebuild step (`@electron/rebuild`), and the bundled server
@@ -362,6 +400,14 @@ const config: KnipConfig = {
           'scripts/generate.ts!', // The root `api-client:generate` package script.
         ],
       },
+      db: {
+        entry: [
+          ...DEFAULT_ENTRY,
+          // The data update's worker thread: run.ts starts it by path, and
+          // build-server-children.ts and build-server-entry.ts bundle it on its own.
+          'src/data-update/worker.ts!',
+        ],
+      },
       doe: {
         ignoreDependencies: [
           'typebox', // boundary.test.ts pins the audited schema runtime shared by the Pi packages.
@@ -374,10 +420,6 @@ const config: KnipConfig = {
           // selected-docker-guardian.ts forks it by URL, so no import names it.
           'src/runner/isolation/selected-docker-guardian-worker.ts!',
         ],
-      },
-      shared: {
-        // C11/C13 staging: writer ports and tools-port pieces nothing calls yet. Remove when C13-5 merges.
-        ignore: ['src/computer-records.ts', 'src/computer-records/**'],
       },
       'operating-skills': {
         // Run by hand when the vendored App Builder Pack moves (its header).

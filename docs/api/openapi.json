@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DorkOS API",
-    "version": "0.152.0",
+    "version": "0.154.0",
     "description": "The DorkOS server's HTTP and SSE API: sessions, agents, rooms, connections and the rest of the app, served on this computer. From this computer, an operation that takes the sign-in cookie or a personal API key needs neither while \"Ask for a password on this computer too\" is off, which is how DorkOS installs (`dorkos auth enable` turns it on). A request from another device always needs one. A call that another computer relays here is refused, and on a hub the owner signs in with their DorkOS account."
   },
   "servers": [
@@ -399,7 +399,8 @@
           "source_changed",
           "page_changed",
           "not_publishable",
-          "publish_limit"
+          "publish_limit",
+          "sharing_off"
         ],
         "description": "The machine-readable failure code. Permanent once published."
       },
@@ -19802,6 +19803,7 @@
           "extension.stopped",
           "extension.work_not_started",
           "turn.restarted",
+          "wake.expired",
           "community.owner-replacement",
           "community.teammate-limit",
           "community.teammate-limits-reset",
@@ -20847,6 +20849,73 @@
           "blocked"
         ]
       },
+      "TodoPromiseListItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TodoPromise"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "run": {
+                "$ref": "#/components/schemas/TodoRun"
+              }
+            }
+          }
+        ]
+      },
+      "TodoState": {
+        "type": "string",
+        "enum": [
+          "open",
+          "kept",
+          "missed",
+          "dropped"
+        ]
+      },
+      "TodoRun": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "waiting",
+              "held",
+              "ran",
+              "own",
+              "not-started"
+            ]
+          },
+          "reason": {
+            "$ref": "#/components/schemas/TodoRunReason"
+          }
+        },
+        "required": [
+          "state",
+          "reason"
+        ]
+      },
+      "TodoRunReason": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "slot",
+          "last-run",
+          "tomorrow",
+          "retry",
+          "stopped",
+          "paused",
+          "off",
+          "depth",
+          null
+        ]
+      },
       "TodoPromise": {
         "type": "object",
         "properties": {
@@ -20939,6 +21008,12 @@
               "string",
               "null"
             ]
+          },
+          "rank": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -20958,16 +21033,8 @@
           "closedAt",
           "note",
           "confirmState",
-          "delivered"
-        ]
-      },
-      "TodoState": {
-        "type": "string",
-        "enum": [
-          "open",
-          "kept",
-          "missed",
-          "dropped"
+          "delivered",
+          "rank"
         ]
       },
       "ListTodoPromisesResponse": {
@@ -20976,7 +21043,7 @@
           "todoPromises": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TodoPromise"
+              "$ref": "#/components/schemas/TodoPromiseListItem"
             }
           }
         },
@@ -21079,6 +21146,12 @@
               "null"
             ]
           },
+          "folder": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "note": {
             "type": [
               "string",
@@ -21105,6 +21178,10 @@
               "string",
               "null"
             ]
+          },
+          "awaitingRunAnswer": {
+            "type": "boolean",
+            "description": "Its latest run ended and nothing new is waiting or running."
           }
         },
         "required": [
@@ -21124,6 +21201,7 @@
           "sourceAuthor",
           "titleFromSource",
           "notes",
+          "folder",
           "note",
           "rank",
           "chainDepth",
@@ -21188,6 +21266,10 @@
           },
           "badge": {
             "type": "integer"
+          },
+          "answersAgentTodos": {
+            "type": "boolean",
+            "description": "Whether this caller may finish or run again an agent's to-do."
           }
         },
         "required": [
@@ -21258,6 +21340,15 @@
             "type": "string",
             "maxLength": 64
           },
+          "folder": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "brief": {
+            "type": "string",
+            "maxLength": 20000
+          },
           "sourceEntryId": {
             "type": "string",
             "minLength": 1
@@ -21268,6 +21359,29 @@
           "assignee"
         ],
         "additionalProperties": false
+      },
+      "TodoRunAgainResponse": {
+        "type": "object",
+        "properties": {
+          "todo": {
+            "$ref": "#/components/schemas/Todo"
+          },
+          "run": {
+            "$ref": "#/components/schemas/TodoRunAgainStatus"
+          }
+        },
+        "required": [
+          "todo",
+          "run"
+        ]
+      },
+      "TodoRunAgainStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "waiting",
+          "running"
+        ]
       },
       "WorkQueue": {
         "type": "object",
@@ -21281,41 +21395,19 @@
           "target": {
             "type": "integer"
           },
-          "dailyStartCap": {
-            "type": "integer"
-          },
-          "startsToday": {
-            "type": "integer"
-          },
           "allStopped": {
             "type": "boolean"
           },
           "hold": {
             "$ref": "#/components/schemas/WorkQueueHold"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/WorkItem"
-            }
-          },
-          "recent": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/WorkItem"
-            }
           }
         },
         "required": [
           "agentId",
           "enabled",
           "target",
-          "dailyStartCap",
-          "startsToday",
           "allStopped",
-          "hold",
-          "items",
-          "recent"
+          "hold"
         ]
       },
       "WorkQueueHold": {
@@ -21325,123 +21417,8 @@
         ],
         "enum": [
           "stopped",
-          "daily-cap",
-          "disk",
-          "load",
-          "accounts",
-          "signed-out",
-          "chat-waiting",
-          "permission",
           "agent-paused",
           "agent-missing",
-          null
-        ]
-      },
-      "WorkItem": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "agentId": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "prompt": {
-            "type": "string"
-          },
-          "cwd": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "state": {
-            "$ref": "#/components/schemas/WorkItemState"
-          },
-          "outcome": {
-            "$ref": "#/components/schemas/WorkItemOutcome"
-          },
-          "note": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "sessionId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "accountId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "addedBy": {
-            "type": "string",
-            "enum": [
-              "person",
-              "agent"
-            ]
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "startedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "endedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "agentId",
-          "title",
-          "prompt",
-          "cwd",
-          "state",
-          "outcome",
-          "note",
-          "sessionId",
-          "accountId",
-          "addedBy",
-          "createdAt",
-          "startedAt",
-          "endedAt"
-        ]
-      },
-      "WorkItemState": {
-        "type": "string",
-        "enum": [
-          "queued",
-          "starting",
-          "running",
-          "ended"
-        ]
-      },
-      "WorkItemOutcome": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "enum": [
-          "finished",
-          "failed",
-          "stopped",
-          "limit",
-          "interrupted",
           null
         ]
       },
@@ -22290,6 +22267,16 @@
           },
           "userAgent": {
             "type": "string"
+          },
+          "via": {
+            "type": "string",
+            "enum": [
+              "computer"
+            ]
+          },
+          "hostId": {
+            "type": "string",
+            "maxLength": 64
           }
         },
         "required": [
@@ -25699,19 +25686,6 @@
             ],
             "description": "Relay message bus feature state"
           },
-          "todos": {
-            "type": "object",
-            "properties": {
-              "enabled": {
-                "type": "boolean",
-                "description": "Whether the to-do routes are mounted (`DORKOS_TODOS_ENABLED`). Read once, at boot"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "description": "To-dos feature state. Absent from an older server, which a client reads as off"
-          },
           "yourBrowser": {
             "type": "object",
             "properties": {
@@ -26273,6 +26247,19 @@
               "maxPosts"
             ],
             "description": "What agents may say when you come back after an absence (spec `team-room-home` D5.2). A server that does not report this block has no such setting, and a client must not offer the switch"
+          },
+          "publishedPages": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "description": "Whether the Published pages screen shows and pages may be shared by password (`publishedPages.enabled`, DOR-5302). On by default since 0.153.2; written through PATCH /api/config, and its switch is in the Control Center"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "description": "Published pages, read here because the setting graduated out of Settings → Experiments. A server too old to report it lists the setting as an experiment instead"
           },
           "workbench": {
             "type": "object",
@@ -51398,6 +51385,13 @@
                               },
                               "optional": {
                                 "type": "boolean"
+                              },
+                              "locked": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
                               }
                             },
                             "required": [
@@ -52490,6 +52484,13 @@
                               },
                               "optional": {
                                 "type": "boolean"
+                              },
+                              "locked": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
                               }
                             },
                             "required": [
@@ -53718,6 +53719,13 @@
                               },
                               "optional": {
                                 "type": "boolean"
+                              },
+                              "locked": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
                               }
                             },
                             "required": [
@@ -55663,6 +55671,13 @@
                                 },
                                 "optional": {
                                   "type": "boolean"
+                                },
+                                "locked": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "description": "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
                                 }
                               },
                               "required": [
@@ -55685,6 +55700,13 @@
                                 },
                                 "optional": {
                                   "type": "boolean"
+                                },
+                                "locked": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "description": "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
                                 }
                               },
                               "required": [
@@ -55693,6 +55715,10 @@
                               ]
                             },
                             "description": "The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new."
+                          },
+                          "npmResolutionChanged": {
+                            "type": "boolean",
+                            "description": "On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the install did not check clean. Shown, not sent back: the content hash binds them."
                           },
                           "appsLeftOut": {
                             "type": "object",
@@ -56640,6 +56666,13 @@
                                 },
                                 "optional": {
                                   "type": "boolean"
+                                },
+                                "locked": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "description": "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
                                 }
                               },
                               "required": [
@@ -56662,6 +56695,13 @@
                                 },
                                 "optional": {
                                   "type": "boolean"
+                                },
+                                "locked": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "description": "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
                                 }
                               },
                               "required": [
@@ -56670,6 +56710,10 @@
                               ]
                             },
                             "description": "The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new."
+                          },
+                          "npmResolutionChanged": {
+                            "type": "boolean",
+                            "description": "On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the install did not check clean. Shown, not sent back: the content hash binds them."
                           }
                         },
                         "required": [
@@ -119537,6 +119581,142 @@
         "x-stability": "preview"
       }
     },
+    "/api/todos/{id}/runs": {
+      "post": {
+        "operationId": "todos.run_again_as_person",
+        "tags": [
+          "Todos"
+        ],
+        "summary": "Run a to-do again",
+        "description": "**Preview.** This operation may change in any release.\n\nRun an agent's to-do again after its run ended with it still open (DOR-5703). It waits its turn like any run; asked again while that run waits or works, nothing more happens. Only the owner's own sign-in. Agents use `todo_run_again`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The to-do."
+            },
+            "required": true,
+            "description": "The to-do.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Run a to-do again result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodoRunAgainResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
     "/api/agents/{agentId}/work-queue": {
       "get": {
         "operationId": "work-queue.view_queue",
@@ -119544,7 +119724,7 @@
           "Work-queue"
         ],
         "summary": "Open an agent’s work queue",
-        "description": "**Preview.** This operation may change in any release.\n\nWhat waits in order, what is running, what recently ended, whether the queue is on, its target and daily cap, and what is stopping the next start.",
+        "description": "**Preview.** This operation may change in any release.\n\nWhether the queue is on, how many of its to-do turns run at once, and what is stopping the next start.",
         "parameters": [
           {
             "schema": {
@@ -119678,7 +119858,7 @@
           "Work-queue"
         ],
         "summary": "Change how an agent’s work queue runs",
-        "description": "**Preview.** This operation may change in any release.\n\nTurn a queue on or off, or set its target or daily cap. A queue is off until a person turns it on.",
+        "description": "**Preview.** This operation may change in any release.\n\nTurn a queue on or off, or set how many of its to-do turns run at once. A queue is on, one at a time, until a person changes it.",
         "parameters": [
           {
             "schema": {
@@ -119705,11 +119885,6 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 64
-                  },
-                  "dailyStartCap": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 500
                   }
                 }
               }
@@ -119837,8 +120012,8 @@
         "tags": [
           "Work-queue"
         ],
-        "summary": "Stop every work queue",
-        "description": "**Preview.** This operation may change in any release.\n\nStop every queue (`stopped: true`) or lift the stop. Chats already running keep going.",
+        "summary": "Stop every agent's to-dos",
+        "description": "**Preview.** This operation may change in any release.\n\nStop every agent's to-dos from starting (`stopped: true`) or lift the stop. Chats already running keep going.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -119850,641 +120025,11 @@
         },
         "responses": {
           "200": {
-            "description": "Stop every work queue result",
+            "description": "Stop every agent's to-dos result",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SetWorkQueuesStoppedRequest"
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "A person must allow the call first; nothing ran",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: something went wrong running it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`signin_unreachable`: the remote server did not answer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      }
-    },
-    "/api/agents/{agentId}/work-queue/order": {
-      "put": {
-        "operationId": "work-queue.set_order",
-        "tags": [
-          "Work-queue"
-        ],
-        "summary": "Set the order of waiting work",
-        "description": "**Preview.** This operation may change in any release.\n\nSet the order of what waits. An item that started meanwhile is left out.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The Mesh id of the agent whose queue this is."
-            },
-            "required": true,
-            "description": "The Mesh id of the agent whose queue this is.",
-            "name": "agentId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "itemIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "minItems": 1,
-                    "maxItems": 200
-                  }
-                },
-                "required": [
-                  "itemIds"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Set the order of waiting work result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkQueue"
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "A person must allow the call first; nothing ran",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: something went wrong running it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`signin_unreachable`: the remote server did not answer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      }
-    },
-    "/api/agents/{agentId}/work-queue/items": {
-      "post": {
-        "operationId": "work-queue.add_item",
-        "tags": [
-          "Work-queue"
-        ],
-        "summary": "Add work to an agent’s queue",
-        "description": "**Preview.** This operation may change in any release.\n\nAdd one item to the back of an agent’s queue: a title, a prompt and a folder.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The Mesh id of the agent whose queue this is."
-            },
-            "required": true,
-            "description": "The Mesh id of the agent whose queue this is.",
-            "name": "agentId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 80
-                  },
-                  "prompt": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 20000
-                  },
-                  "cwd": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "title",
-                  "prompt"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Add work to an agent’s queue result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkItem"
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "A person must allow the call first; nothing ran",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: something went wrong running it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`signin_unreachable`: the remote server did not answer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      }
-    },
-    "/api/agents/{agentId}/work-queue/items/{itemId}": {
-      "delete": {
-        "operationId": "work-queue.remove_item",
-        "tags": [
-          "Work-queue"
-        ],
-        "summary": "Remove waiting work",
-        "description": "**Preview.** This operation may change in any release.\n\nRemove an item that has not started. A running item is its chat’s to end.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The Mesh id of the agent whose queue this is."
-            },
-            "required": true,
-            "description": "The Mesh id of the agent whose queue this is.",
-            "name": "agentId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The work item."
-            },
-            "required": true,
-            "description": "The work item.",
-            "name": "itemId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "202": {
-            "description": "A person must allow the call first; nothing ran",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "Remove waiting work result"
-          },
-          "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: something went wrong running it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`signin_unreachable`: the remote server did not answer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      },
-      "patch": {
-        "operationId": "work-queue.requeue_item",
-        "tags": [
-          "Work-queue"
-        ],
-        "summary": "Queue ended work again",
-        "description": "**Preview.** This operation may change in any release.\n\nPut an ended item at the back of the queue (`status: \"queued\"`). It starts a new chat.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The Mesh id of the agent whose queue this is."
-            },
-            "required": true,
-            "description": "The Mesh id of the agent whose queue this is.",
-            "name": "agentId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The work item."
-            },
-            "required": true,
-            "description": "The work item.",
-            "name": "itemId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "queued"
-                    ],
-                    "description": "The only status a person can set: queue it again."
-                  }
-                },
-                "required": [
-                  "status"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Queue ended work again result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkItem"
                 }
               }
             }
@@ -126660,6 +126205,891 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResolvedDorkLink"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/agents/{agentId}/memory-tidy": {
+      "get": {
+        "operationId": "memory.tidy_status",
+        "tags": [
+          "Memory"
+        ],
+        "summary": "See an agent’s memory tidy",
+        "description": "**Preview.** This operation may change in any release.\n\nHow full an agent’s memory is, its tidy setting, and whether a tidy is queued.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "agentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "See an agent’s memory tidy result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "on",
+                        "dry-run",
+                        "off"
+                      ]
+                    },
+                    "inherited": {
+                      "type": "boolean"
+                    },
+                    "fullness": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "inboxNotes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "lastTidiedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "queued": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "inherited",
+                    "fullness",
+                    "inboxNotes",
+                    "lastTidiedAt",
+                    "queued",
+                    "supported"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/agents/{agentId}/memory-tidy/runs": {
+      "get": {
+        "operationId": "memory.tidy_runs",
+        "tags": [
+          "Memory"
+        ],
+        "summary": "List an agent’s memory tidies",
+        "description": "**Preview.** This operation may change in any release.\n\nAn agent’s past memory tidies, newest first, a page at a time. Only the newest tidy that changed the memory can be undone.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "agentId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "description": "How many this page holds, 1 to 50."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 50.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List an agent’s memory tidies result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "runs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "at": {
+                            "type": "string"
+                          },
+                          "trigger": {
+                            "type": "string",
+                            "enum": [
+                              "nightly",
+                              "high-water",
+                              "manual"
+                            ]
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": [
+                              "tidied",
+                              "proposed",
+                              "skipped",
+                              "failed",
+                              "undone"
+                            ]
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "undoable": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "at",
+                          "trigger",
+                          "outcome",
+                          "summary",
+                          "undoable"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    }
+                  },
+                  "required": [
+                    "runs",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "post": {
+        "operationId": "memory.tidy_now",
+        "tags": [
+          "Memory"
+        ],
+        "summary": "Tidy an agent’s memory now",
+        "description": "**Preview.** This operation may change in any release.\n\nQueue a tidy of an agent’s memory. It runs once the agent has no turn going.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "agentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tidy an agent’s memory now result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "queued": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "queued"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/agents/{agentId}/memory-tidy/restores": {
+      "post": {
+        "operationId": "memory.tidy_undo",
+        "tags": [
+          "Memory"
+        ],
+        "summary": "Undo an agent’s last memory tidy",
+        "description": "**Preview.** This operation may change in any release.\n\nPut an agent’s memory back to how it was before its last tidy, keeping notes saved since.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "agentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "runId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "runId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Undo an agent’s last memory tidy result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "undone": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "undone"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the run is not the newest tidy, or it was already undone.\n\nSays:\n\n- `invalid_request` (`TIDY_NOT_UNDOABLE`): “Only the most recent tidy can be undone, once.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/agents/{agentId}/memory-tidy/mode": {
+      "post": {
+        "operationId": "memory.tidy_mode",
+        "tags": [
+          "Memory"
+        ],
+        "summary": "Set how an agent’s memory is tidied",
+        "description": "**Preview.** This operation may change in any release.\n\nTidy an agent’s memory automatically, plan without changing anything, or never.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "agentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "on",
+                          "dry-run",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "default"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Set how an agent’s memory is tidied result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "on",
+                        "dry-run",
+                        "off"
+                      ]
+                    },
+                    "inherited": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "inherited"
+                  ]
                 }
               }
             }

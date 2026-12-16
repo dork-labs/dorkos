@@ -98,8 +98,14 @@ describe('pnpm ratchet', () => {
   const maxLines = RATCHETS.find((r) => r.name === 'max-lines') as Ratchet;
 
   it('fails on a failing ratchet, never on an advisory one', () => {
-    expect(failing([outcome(knip, 2, 'knip: cannot measure\n')])).toEqual([]);
+    const advisory: Ratchet = { ...maxLines, name: 'advisory-example', advisory: 'reported only' };
+    expect(failing([outcome(advisory, 1, 'advisory-example: 1 problem(s):\n')])).toEqual([]);
     expect(failing([outcome(maxLines, 1, 'max-lines: 1 problem(s):\n')]).length).toBe(1);
+  });
+
+  it('fails when knip cannot measure, since knip is not advisory (DOR-4191)', () => {
+    expect(knip.advisory).toBeUndefined();
+    expect(failing([outcome(knip, 2, 'knip: cannot measure\n')]).length).toBe(1);
   });
 
   it("sums a run up by the ratchet's own verdict line, past its notes", () => {

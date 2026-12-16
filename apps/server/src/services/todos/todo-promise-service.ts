@@ -10,9 +10,9 @@
  *   read it but never close or reopen it (`NOT_YOURS`).
  * - A due date is never in the past when it is set (`PAST_DUE`).
  * - Overdue is computed on every read (`open` and due in the past), never stored.
- * - Every change is an audit row (`commitment.created|kept|missed|dropped|moved|reopened|noted`),
+ * - Every change is an audit row (`todo.created|kept|missed|dropped|moved|reopened|noted`),
  *   readable by everyone in the space.
- * - Before a promise is due, observers hear `commitment.due` to start it, once per due date
+ * - Before a promise is due, observers hear `todo.due` to start it, once per due date
  *   (`due_notified_at`), and with a size guess once more partway to check in
  *   (`checkin_notified_at`). A promise still open at its due time plus a short grace is marked
  *   `missed`. One found late (a restart, a computer that slept) is woken now and keeps its grace
@@ -206,7 +206,7 @@ export class TodoPromiseService {
    * Listen for to-dos coming due. The first observer also receives every
    * wake that fired while nobody was listening (startup).
    *
-   * @param fn - Called with each `commitment.due` event.
+   * @param fn - Called with each `todo.due` event.
    * @returns A function that stops listening.
    */
   observe(fn: TodoPromiseObserver): () => void {
@@ -339,9 +339,11 @@ export class TodoPromiseService {
       roomId: null,
       notes: null,
       rank: null,
+      folder: null,
+      brief: null,
     };
     this.store.insert(row);
-    this.audit(row, 'commitment.created', 'create', [
+    this.audit(row, 'todo.created', 'create', [
       { field: 'state', after: 'open' },
       ...(row.dueAt ? [{ field: 'dueAt', after: row.dueAt }] : []),
       ...(row.toAccount ? [{ field: 'to', after: row.toAccount }] : []),
@@ -477,7 +479,7 @@ export class TodoPromiseService {
           );
     if (floor.authority === row.authority && floor.authorityMarks === row.authorityMarks) return;
     const updated = this.store.update(row.id, floor)!;
-    this.audit(updated, 'commitment.authority_lowered', 'modify', [
+    this.audit(updated, 'todo.authority_lowered', 'modify', [
       { field: 'authority', before: row.authority, after: floor.authority },
       { field: 'authorityMarks', before: row.authorityMarks, after: floor.authorityMarks },
     ]);
@@ -517,7 +519,7 @@ export class TodoPromiseService {
     })!;
     this.audit(
       updated,
-      'commitment.moved',
+      'todo.moved',
       'modify',
       [
         { field: 'dueAt', before: row.dueAt, after: nextDue },
@@ -569,7 +571,7 @@ export class TodoPromiseService {
     const updated = this.store.update(row.id, patch)!;
     this.audit(
       updated,
-      'commitment.reopened',
+      'todo.reopened',
       'modify',
       [
         { field: 'state', before: row.state, after: 'open' },
@@ -598,7 +600,7 @@ export class TodoPromiseService {
       before: row[field],
       after: updated[field],
     }));
-    this.audit(updated, 'commitment.noted', 'modify', change, note);
+    this.audit(updated, 'todo.noted', 'modify', change, note);
     return toTodoPromise(updated, this.now().getTime());
   }
 
@@ -669,7 +671,7 @@ export class TodoPromiseService {
   /** Hand one wake to the observers, or hold it for the first one. */
   private wake(row: AgentTodoRow, phase: TodoPromiseDueEvent['phase']): void {
     const event: TodoPromiseDueEvent = {
-      type: 'commitment.due',
+      type: 'todo.due',
       phase,
       todoPromise: toTodoPromise(row, this.now().getTime()),
     };
@@ -702,7 +704,7 @@ export class TodoPromiseService {
     recordAudit({
       action,
       operation,
-      target: { type: 'commitment', id: row.id, containerId: row.agentId },
+      target: { type: 'todo', id: row.id, containerId: row.agentId },
       outcome: 'ok',
       change,
       ...(reason ? { reason } : {}),

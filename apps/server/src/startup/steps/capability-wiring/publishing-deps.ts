@@ -51,7 +51,7 @@ import { resolveDorkHome } from '../../../lib/dork-home.js';
  *
  * @param read - Reads one dotted config key.
  */
-export function readCopyLimits(read: (key: string) => unknown): PublishCopyLimits {
+function readCopyLimits(read: (key: string) => unknown): PublishCopyLimits {
   return clampPublishingLimits(read('publishing.limits'));
 }
 

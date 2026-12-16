@@ -18,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { composeCapabilityRegistryForDocs } from '../../core/self-description/dorkos-registry.js';
+import { writesComputerRecord } from '../record-writes.js';
 import { spaceComputersDomain } from '../space-computer-capabilities.js';
 
 const SRC = fileURLToPath(new URL('../../../', import.meta.url));
@@ -37,9 +38,8 @@ function sources(dir = SRC): string[] {
   return out;
 }
 
-/** Whether a capability id is one the record's writes go under. */
-const governed = (id: string) =>
-  /^(computers|space-computers|machine)\./.test(id) || id.startsWith('agents.place');
+/** Whether a capability id is one the record's writes go under: the rule the wire table reads too. */
+const governed = writesComputerRecord;
 
 describe('census 1: no agent reaches a write to the record or a placement', () => {
   const domainIds = new Set(spaceComputersDomain.capabilities.map((c) => c.id));

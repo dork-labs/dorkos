@@ -7,7 +7,7 @@ description: Guides systematic debugging methodology and troubleshooting approac
 
 This skill provides **debugging methodology** — systematic approaches to finding and fixing bugs. It covers the mental models and techniques for effective troubleshooting.
 
-**For specific debugging tools**: See `/debug:*` commands.
+**For specific debugging tools**: See the `/debug-*` skills.
 
 ## Core Debugging Methodology
 
@@ -147,7 +147,7 @@ Debug from the outside in or inside out:
 | TanStack Query | Cache key, staleTime, enabled, queryFn       | React Query Devtools     |
 | Hono Route     | Zod validation, boundary check, feature flag | Network tab, server logs |
 | Service        | Business logic, error handling               | Server logs (NDJSON)     |
-| Data Store     | SQLite tables, JSONL files, JSON state       | `sqlite3`, `/debug:data` |
+| Data Store     | SQLite tables, JSONL files, JSON state       | `sqlite3`, `/debug-data` |
 
 ### Data Store Verification (Ground Truth)
 
@@ -176,7 +176,7 @@ This establishes **ground truth**:
 - If data missing from store → Issue is in write operation
 - If data is wrong in store → Issue is in mutation logic
 
-Use `/debug:data` for detailed data inspection or `/debug:logs` for server log analysis.
+Use `/debug-data` for detailed data inspection or `/debug-logs` for server log analysis.
 
 ## Common Bug Patterns
 
@@ -339,10 +339,10 @@ This is NOT a failed hypothesis — this is a wrong architecture. Discuss with t
 
 ## References
 
-- `/debug:browser` — Visual and interaction debugging
-- `/debug:api` — Data flow debugging (Component → Query → Route → Service → DB)
-- `/debug:data` — Direct database and state file inspection
-- `/debug:test` — Test failure debugging
-- `/debug:logs` — Server log analysis
-- `/debug:types` — TypeScript error debugging
-- `/debug:performance` — Performance debugging
+- `/debug-browser` — Visual and interaction debugging
+- `/debug-api` — Data flow debugging (Component → Query → Route → Service → DB)
+- `/debug-data` — Direct database and state file inspection
+- `/debug-test` — Test failure debugging
+- `/debug-logs` — Server log analysis
+- `/debug-types` — TypeScript error debugging
+- `/debug-performance` — Performance debugging

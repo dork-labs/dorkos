@@ -301,7 +301,7 @@ export function installAutoHandoff(opts: AutoHandoffDeps): () => void {
 export const AGENT_MOVE_DELAY_MS = 10_000;
 
 /** How often every agent chat still waiting on an out account is looked at again. */
-export const AGENT_LIMIT_SWEEP_MS = 5 * 60_000;
+const AGENT_LIMIT_SWEEP_MS = 5 * 60_000;
 
 /** The least time between two sweeps a trigger starts. */
 const SWEEP_GAP_MS = 30_000;
@@ -331,7 +331,7 @@ export interface AgentLimitMoveDeps {
  * weekly window. An older row is left from before (rows go only at a chat's
  * next turn), and its work is not revived.
  */
-export const AGENT_LIMIT_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
+const AGENT_LIMIT_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
 
 let moveDeps: AgentLimitMoveDeps | undefined;
 

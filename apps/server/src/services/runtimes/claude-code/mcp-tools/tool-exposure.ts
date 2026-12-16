@@ -103,5 +103,4 @@ export {
   AGENT_TO_AGENT_TOOLS,
   loadsAgentToAgentTools,
   alwaysLoadedToolsFor,
-  searchHintFrom,
 } from '../../shared/tools/tool-exposure-policy.js';

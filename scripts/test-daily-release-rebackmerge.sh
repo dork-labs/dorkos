@@ -217,7 +217,7 @@ ISSUE='[wf] api repos/made-up/repo/issues?state=open&per_page=100
 issue_body() { # <why>: the fixed issue text, pinned whole
   printf '%s\n\n%s\n\n%s' "daily-release refused this step and wrote nothing for it: $1" \
     'Run: https://github.com/made-up/repo/actions/runs/0' \
-    'The next daily cut waits until this release is finished (main'"'"'s VERSION moves only when its back-merge lands). Fix the cause and dispatch `daily-release.yml` with `action=advance`, or finish the step by hand (`/system:release`).'
+    'The next daily cut waits until this release is finished (main'"'"'s VERSION moves only when its back-merge lands). Fix the cause and dispatch `daily-release.yml` with `action=advance`, or finish the step by hand (`/system-release`).'
 }
 issue() { jq -r .body "$GH_LOG.input"; }
 unset GITHUB_SERVER_URL GITHUB_RUN_ID

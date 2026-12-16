@@ -146,7 +146,7 @@ describe('census: every turn start passes the plugin gate', () => {
     const gate = source
       .slice(start)
       .search(
-        /const pluginTurn = await this\.pluginRecheck\.admit\(cwd\);\s*if \(pluginTurn\.refusal\) return yield pluginTurn\.refusal;/
+        /const pluginTurn = await this\.pluginRecheck\.admit\(cwd, sessionId\);\s*if \(pluginTurn\.refusal\) return yield pluginTurn\.refusal;/
       );
     expect(start).toBeGreaterThan(-1);
     expect(gate).toBeGreaterThan(-1);

@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { AuditEvent } from '@dorkos/shared/audit-schemas';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sessionMetadata, sessionNativeBindings, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -14,7 +15,19 @@ import { setAgentHomeRegistry } from '../../../services/core/agent-identity/agen
 import { resetRecordPorts } from '../../../services/runs/records/index.js';
 import { recordPorts } from '../../../services/runs/records/ports.js';
 import { setTurnFactsSink } from '../../../services/session/turn-port/facts.js';
-import { chatAgentOf, wireRecordPorts } from '../record-ports.js';
+import { AccountIds } from '../../../services/record/audit/account-ids.js';
+import { AuditLog } from '../../../services/record/audit/audit-log.js';
+import {
+  auditTrail,
+  initAuditTrail,
+  resetAuditTrail,
+} from '../../../services/record/audit/audit-trail.js';
+import {
+  recordRuntimeToolCall,
+  resetRecordedToolCalls,
+  toolActorOf,
+} from '../../../services/record/audit/record-tool-use.js';
+import { chatAgentOf, wireRecordPorts, writeRuntimeToolCall } from '../record-ports.js';
 
 const CREATED = '2026-12-12T00:00:00.000Z';
 const SRC = path.resolve(fileURLToPath(import.meta.url), '../../../..');
@@ -23,6 +36,48 @@ afterEach(() => {
   setAgentHomeRegistry(undefined);
   resetRecordPorts();
   setTurnFactsSink(undefined);
+});
+
+describe('a computer’s tool call, through its port (C13-4)', () => {
+  afterEach(() => {
+    resetAuditTrail();
+    resetRecordedToolCalls();
+  });
+
+  it('names the same actor today’s call does, for an agent’s home and for no home', () => {
+    const rows = (write: (agentPath?: string) => void) => {
+      const db = createTestDb();
+      const log = new AuditLog(db);
+      const events: AuditEvent[] = [];
+      log.observe((event) => events.push(event));
+      const accounts = new AccountIds({
+        db,
+        installId: 'inst-made-up',
+        readOwnerAccount: () => null,
+      });
+      initAuditTrail({ log, accounts });
+      write('/agents/demo');
+      write(undefined);
+      return events.map((e) => [e.actor, e.source, e.summary]);
+    };
+    let n = 0;
+    const call = () => ({ runtime: 'codex', sessionId: 'chat-demo', toolCallId: `t${(n += 1)}` });
+    const tool = { name: 'Read', input: '{"file_path":"a.txt"}' };
+    const direct = rows((home) => {
+      // `toolActorOf`'s two answers: the agent at its home, or an agent DorkOS cannot name.
+      const actor = home
+        ? auditTrail()!.accounts.agentAtHome(home)
+        : toolActorOf('codex', { cwd: '/nowhere-made-up' });
+      recordRuntimeToolCall({ ...call(), ...tool, actor: actor! }, 'ok');
+    });
+    n = 0;
+    resetRecordedToolCalls();
+    const recorded = rows((home) =>
+      writeRuntimeToolCall({ ...call(), ...tool, ...(home ? { agentPath: home } : {}) }, 'ok')
+    );
+    expect(recorded).toEqual(direct);
+    expect(direct).toHaveLength(2);
+  });
 });
 
 describe('the boot registers the record writers’ ports', () => {
@@ -34,16 +89,21 @@ describe('the boot registers the record writers’ ports', () => {
       // The boot check refuses without a sink once producers are loaded; the ports came first.
     }
     expect(Object.keys(recordPorts()).sort()).toEqual([
+      'advisor',
       'agentOf',
+      'audit',
       'beatNoted',
       'carryLevel',
       'chatAgent',
+      'computerRelay',
       'configWrite',
+      'fullAction',
       'notice',
       'outsideText',
       'outsider',
       'roomWords',
       'seatFailed',
+      'toolCall',
     ]);
   });
 

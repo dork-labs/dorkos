@@ -41,7 +41,7 @@ import { CONNECTED_APPS } from './connector-step-up.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 
 /** Event type for writes back turned on or off for one connected app. */
-export const WRITES_BACK_CHANGED_EVENT = 'connectors.writes_back_changed';
+const WRITES_BACK_CHANGED_EVENT = 'connectors.writes_back_changed';
 
 /** What the writes-back routes read. */
 export interface ConnectorWritesBackRouterDeps extends ConnectorOwnerBoundaryDeps {

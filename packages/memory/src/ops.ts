@@ -13,7 +13,14 @@ import {
   type MemoryWriteOp,
 } from '@dorkos/shared/memory-provider';
 
+import {
+  MemoryHeldError,
+  MemoryTextRefusedError,
+  STAMP_SHAPED_MESSAGE,
+} from '@dorkos/shared/memory-tidy';
+
 import { renderProvenanceSuffix } from './provenance.js';
+import { isDeletionOnly, looksLikeStamp, parseNoteLine } from './stamps.js';
 
 /**
  * Every character that ends a line for a reader.
@@ -24,7 +31,7 @@ import { renderProvenanceSuffix } from './provenance.js';
  * Not a global regex: `.test()` on a `/g` pattern carries `lastIndex` between
  * calls and would answer `false` every other time.
  */
-const LINE_BREAK = /[\r\n\u0085\u2028\u2029]/;
+export const LINE_BREAK = /[\r\n\u0085\u2028\u2029]/;
 
 /** How many near matches a refusal offers. Enough to choose from, few enough to read. */
 const NEAR_MATCH_LIMIT = 3;
@@ -60,6 +67,11 @@ export function applyMemoryOp(content: string, op: MemoryWriteOp): string {
   if ((op.action === 'add' || op.action === 'replace') && LINE_BREAK.test(op.text)) {
     throw new MemoryNoteShapeError(op.action);
   }
+  // Only DorkOS says where a note came from (DOR-4309). A stamp inside the words
+  // would read, to every later session, like a second source for the note.
+  if ((op.action === 'add' || op.action === 'replace') && looksLikeStamp(op.text)) {
+    throw new MemoryTextRefusedError('stamp-shaped', STAMP_SHAPED_MESSAGE);
+  }
 
   switch (op.action) {
     case 'add':
@@ -67,13 +79,43 @@ export function applyMemoryOp(content: string, op: MemoryWriteOp): string {
     case 'replace': {
       const at = findEditable(content, op.oldText);
       assertStampUntouched(content, at, at + op.oldText.length, op.oldText);
+      if (op.markedTurn) assertMarkedTurnMay(content, at, op.oldText, op.text);
       return normalizeTail(content.slice(0, at) + op.text + content.slice(at + op.oldText.length));
     }
     case 'remove': {
       const at = findEditable(content, op.oldText);
+      if (op.markedTurn) assertMarkedTurnMay(content, at, op.oldText, null);
       return removeLinesSpanning(content, at, at + op.oldText.length);
     }
   }
+}
+
+/**
+ * What a turn that read outside words may change (DOR-5634): a note whose own
+ * stamp already says it was saved beside such words, and only by removing it or
+ * taking characters out. Neither can launder a stranger's words into a trusted
+ * note, and neither can delete or reword the operator's own rules.
+ *
+ * @param content - The memory as it stands.
+ * @param at - Where the named text starts.
+ * @param oldText - The named text.
+ * @param next - The replacement, or `null` for a removal.
+ * @throws {MemoryHeldError} When the note is clean or the change adds words.
+ */
+function assertMarkedTurnMay(
+  content: string,
+  at: number,
+  oldText: string,
+  next: string | null
+): void {
+  // A quote across a line end would let a clean note ride along with the
+  // outsider one whose stamp is checked below.
+  if (LINE_BREAK.test(oldText)) throw new MemoryHeldError('clean-note');
+  const lineStart = content.lastIndexOf('\n', Math.max(at - 1, 0)) + 1;
+  const lineEnd = content.indexOf('\n', at + oldText.length);
+  const line = content.slice(lineStart, lineEnd === -1 ? content.length : lineEnd);
+  if (parseNoteLine(line)?.allOutsider !== true) throw new MemoryHeldError('clean-note');
+  if (next !== null && !isDeletionOnly(oldText, next)) throw new MemoryHeldError('adds-words');
 }
 
 /**
@@ -113,7 +155,7 @@ function appendNote(content: string, text: string, provenance?: MemoryProvenance
  * @param content - The memory as it stands.
  * @returns Index just past the header's closing `-->`, or `0`.
  */
-function headerEnd(content: string): number {
+export function headerEnd(content: string): number {
   const front = frontmatterEnd(content);
   const rest = content.slice(front);
   if (!rest.trimStart().startsWith('<!--')) return front;
@@ -166,14 +208,15 @@ function findEditable(content: string, needle: string): number {
 
 /**
  * A stamp: `(noted in …, YYYY-MM-DD)` or `(migrated from Claude Code memory,
- * YYYY-MM-DD)` after a space, matched wherever it sits.
+ * YYYY-MM-DD)` after a space, matched wherever it sits. A tidy's merged stamp,
+ * several sources joined with `; `, matches as one.
  * Anywhere rather than only at a line's end, so a stamp a hand edit (or text
  * that merely looks like one) left mid-line is protected too: over-protecting
  * a note's own words costs a rephrase, under-protecting a stamp costs its
  * meaning.
  */
 const STAMP = new RegExp(
-  ` \\((?:noted in [^\\n]*?|${MIGRATED_PROVENANCE_PHRASE}), \\d{4}-\\d{2}-\\d{2}\\)`,
+  ` \\((?:noted in |${MIGRATED_PROVENANCE_PHRASE})[^\\n]*?, \\d{4}-\\d{2}-\\d{2}\\)`,
   'g'
 );
 
@@ -330,7 +373,7 @@ function shorten(line: string): string {
  * End the file with exactly one newline and no trailing blank lines — or with
  * nothing at all, when everything in it has been forgotten.
  */
-function normalizeTail(content: string): string {
+export function normalizeTail(content: string): string {
   // `trimEnd()`, not `/\s+$/u`: that regex retried at every offset of an
   // internal whitespace run whenever the file did NOT end in whitespace, which
   // is quadratic on a memory file full of blank lines (CodeQL

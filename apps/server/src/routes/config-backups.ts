@@ -34,16 +34,14 @@ import {
 } from '../services/core/config/database-backups.js';
 
 /** A listed copy's file name: no folder part, at most a sane length. */
-export const BackupNameSchema = z
+const BackupNameSchema = z
   .string()
   .min(1)
   .max(200)
   .regex(/^[A-Za-z0-9_.-]+$/u);
 
 /** The body of a Move. */
-export const MoveBackupRequestSchema = z
-  .object({ destination: z.string().min(1).max(4096) })
-  .strict();
+const MoveBackupRequestSchema = z.object({ destination: z.string().min(1).max(4096) }).strict();
 
 /** Refusals the route decides before `@dorkos/db` is asked. */
 type RouteRefusal =

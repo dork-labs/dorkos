@@ -100,14 +100,14 @@ export function closedLabel(
  * @param now - The moment to judge a waiting answer at.
  * @param mayAnswer - Whether this viewer may answer one; everyone by default.
  */
-export function splitTodos(
-  todoPromises: readonly TodoPromise[],
+export function splitTodos<T extends TodoPromise>(
+  todoPromises: readonly T[],
   now: Date = new Date(),
-  mayAnswer: (todoPromise: TodoPromise) => boolean = () => true
+  mayAnswer: (todoPromise: T) => boolean = () => true
 ): {
-  open: TodoPromise[];
-  confirm: TodoPromise[];
-  closed: TodoPromise[];
+  open: T[];
+  confirm: T[];
+  closed: T[];
 } {
   return {
     open: todoPromises.filter((c) => c.state === 'open'),
@@ -116,6 +116,27 @@ export function splitTodos(
       (c) => c.state !== 'open' && !(awaitsConfirm(c, now) && mayAnswer(c))
     ),
   };
+}
+
+/** Sorts after every rank key, so an unranked to-do falls below the ranked ones. */
+const UNRANKED = '\uffff';
+
+/**
+ * Compare two open to-dos in an agent's own order, the order its to-dos start in (ADR
+ * 261214-165920): its rank first (unranked last), then soonest due (no date last), then newest.
+ *
+ * @param a - The first to-do.
+ * @param b - The second to-do.
+ */
+export function byAgentOrder(
+  a: Pick<TodoPromise, 'rank' | 'dueAt' | 'createdAt'>,
+  b: Pick<TodoPromise, 'rank' | 'dueAt' | 'createdAt'>
+): number {
+  return (
+    (a.rank ?? UNRANKED).localeCompare(b.rank ?? UNRANKED) ||
+    (a.dueAt ?? UNRANKED).localeCompare(b.dueAt ?? UNRANKED) ||
+    b.createdAt.localeCompare(a.createdAt)
+  );
 }
 
 /** The word a closed promise's state reads as. */

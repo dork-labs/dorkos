@@ -34,6 +34,8 @@ import { MESH_READS } from './declarations/mesh-reads.js';
 import { PAGE_READS } from './declarations/page-reads.js';
 import { PERSON_READS } from './declarations/person-reads.js';
 import { PERSON_TOOL_READS } from './declarations/person-tool-reads.js';
+import { SYSTEM_READS } from './declarations/system-reads.js';
+import { ACCOUNT_READS } from './declarations/account-reads.js';
 import { TEMPLATE_READS } from './declarations/template-reads.js';
 import { anySecuritySummary } from './declarations/security-summary-reads.js';
 
@@ -148,7 +150,11 @@ const orAuditFinding =
   (returned) =>
     holdsAuditFinding(returned) || (check?.(returned) ?? false);
 
-/** Every DorkOS tool an agent can reach, by capability id or hand-registered tool name. */
+/**
+ * Every DorkOS tool an agent can reach, by capability id or hand-registered tool name.
+ *
+ * @internal Exported for testing.
+ */
 export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // ── Pages and browsers: whatever the page says ─────────────────────────────
   'ui.read_page': 'outside',
@@ -185,6 +191,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'mcp.check_global_tools': 'outside',
   // A person's Heartbeat page: each beat's summary can quote what the beat read (agents are refused).
   'heartbeat.view_page': 'outside',
+  // A person's list of memory tidies: a failed run's summary can quote the model's plan, which
+  // read the notes (person-only, DOR-4308).
+  'memory.tidy_runs': 'outside',
   mesh_discover: 'outside',
   test_extension: 'outside',
   // ── What other turns read or said ──────────────────────────────────────────
@@ -216,11 +225,12 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // An opened note marks when a line of it was saved while reading outside words.
   'memory.read': 'self',
   // Every to-do tool marks when a to-do it hands back carries a stranger's words, never for the
-  // team's own, through one check (DOR-4666, `todos/todo-word-marks.ts`). `todos.*` are behind
-  // `DORKOS_TODOS_ENABLED`.
+  // team's own, through one check (DOR-4666, `todos/todo-word-marks.ts`).
   'todos.add': 'self',
   'todos.update': 'self',
   'todos.list': 'self',
+  // "Run it again", the answer when a to-do's run ended with it open (DOR-5703).
+  'todos.run_again': 'self',
   'todo_promises.add': 'self',
   'todo_promises.update': 'self',
   'todo_promises.list': 'self',
@@ -231,6 +241,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'todos.add_promise_for_agent': 'self',
   'todos.add_as_person': 'self',
   'todos.change_as_person': 'self',
+  'todos.run_again_as_person': 'self',
   'todos.change_promise': 'self',
   'todos.confirm_promise': 'self',
   'connectors.execute_read': 'self',
@@ -426,21 +437,13 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'link.resolve': 'local',
   'chat.send': 'local',
   'chat.stop': 'local',
-  'work-queue.add': 'local',
-  'work-queue.remove': 'local',
   'work-queue.list': 'local',
   'work-queue.read_agent': 'local',
   'work-queue.configure': 'local',
-  'work-queue.reorder': 'local',
-  'work-queue.requeue': 'local',
   // A person's own queue doors: agents are refused, and the queue is the team's own words.
   'work-queue.view_queue': 'local',
   'work-queue.change_settings': 'local',
   'work-queue.stop_all': 'local',
-  'work-queue.set_order': 'local',
-  'work-queue.add_item': 'local',
-  'work-queue.remove_item': 'local',
-  'work-queue.requeue_item': 'local',
   'work-claims.claim': 'local',
   'work-claims.check': 'local',
   'work-claims.release': 'local',
@@ -472,6 +475,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'local_browser.state': 'local',
   'local_browser.ask_person': 'local',
   'memory.write': 'local',
+  // A person's memory tidy doors (DOR-4308): a mode, counts, a time and yes-or-no answers.
+  'memory.tidy_status': 'local',
+  'memory.tidy_now': 'local',
+  'memory.tidy_undo': 'local',
+  'memory.tidy_mode': 'local',
   'ui.configure_doc_channel': 'local',
   'ui.approve_doc_route': 'local',
   'ui.revoke_doc_route': 'local',
@@ -600,23 +608,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.opencode_key_setup': 'local',
   'runtimes.doe_model_setup': 'local',
   ...COMPUTER_READS,
-  // The DorkOS account's reads (DOR-4978): what DorkOS's own service keeps for this account.
-  'cloud.link_summary': 'local',
-  'cloud.plan': 'local',
-  'cloud.usage': 'local',
-  'cloud.nudge': 'local',
-  'cloud.offers': 'local',
-  'cloud.check_community_name': 'local',
-  // Its held writes (DOR-4978): the account's own answers, or the service's refusal.
-  'cloud.start_link_flow': 'local',
-  'cloud.assign_seat': 'local',
-  'cloud.open_billing_page': 'local',
-  'cloud.request_account_export': 'local',
-  'cloud.request_account_deletion': 'local',
-  'cloud.start_community': 'local',
-  'cloud.take_community_claim_link': 'local',
-  'cloud.keep_community': 'local',
-  'cloud.restore_community': 'local',
+  ...SYSTEM_READS,
+  ...ACCOUNT_READS,
   relay_list_endpoints: 'local',
   relay_notify_user: 'local',
   relay_list_adapters: 'local',
@@ -645,6 +638,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
  * fails closed.
  *
  * @param name - The capability id or hand-registered tool name.
+ * @internal Exported for testing.
  */
 export function dorkosToolReadOf(name: string): DorkosToolRead {
   return Object.hasOwn(DORKOS_TOOL_READS, name) ? DORKOS_TOOL_READS[name]! : 'outside';

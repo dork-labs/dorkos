@@ -30,7 +30,7 @@ export function setNoticeRuntimeOf(read: (chatId: string) => string | undefined)
  *
  * @param chatId - The chat.
  */
-export async function chatNoticeActor(chatId: string): Promise<ComputerRecordActor> {
+async function chatNoticeActor(chatId: string): Promise<ComputerRecordActor> {
   const facts = sessionAgentFacts();
   try {
     const home = await facts.ofChat(chatId);

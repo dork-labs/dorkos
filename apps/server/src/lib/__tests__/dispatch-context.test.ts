@@ -120,7 +120,7 @@ describe('dispatch context', () => {
     });
 
     it('lifts a leading [tag] into the tag field, leaving the message intact', () => {
-      // `jq 'select(.tag=="rooms")'` is what `debug:logs` advertises; before
+      // `jq 'select(.tag=="rooms")'` is what `debug-logs` advertises; before
       // this it matched nothing, because `tag` was empty on every line that
       // used the string prefix — which is every line but three in the server.
       loggerModule.logger.warn('[stall-guard] no activity from the runtime', { sessionId: 's1' });

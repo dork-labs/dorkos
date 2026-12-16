@@ -6,7 +6,8 @@
  * Over the real SQLite stores (`./lineage-fixture.ts`).
  */
 import { describe, expect, it } from 'vitest';
-import { getWorkLinkStore, LINEAGE_MAX_CHATS, LINEAGE_MAX_DEPTH } from '../index.js';
+import { getWorkLinkStore, LINEAGE_MAX_DEPTH } from '../index.js';
+import { LINEAGE_MAX_CHATS } from '../chat-lineage.js';
 import { ran, reader, start, stores, tick, tree, up, useLineageStores } from './lineage-fixture.js';
 
 useLineageStores();

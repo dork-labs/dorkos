@@ -51,6 +51,7 @@ import { RESERVED_MCP_SERVER_NAMES } from '@dorkos/shared/global-mcp-schemas';
 import { logger } from '../../../lib/logger.js';
 import { turnReferenceEnv } from '../shared/references/turn-reference-env.js';
 import { redirectHeaders } from './header-env.js';
+import { codexHeldWrites, type CodexLaunchTurn } from './policy/held-folders.js';
 
 /**
  * One `mcp_servers.<name>` config entry. The SDK's `CodexConfigObject` is not
@@ -376,11 +377,14 @@ export async function resolvePinnedCodexMcp(
   return resolveManagedMcpServers(resolver, home);
 }
 
-/** Resolve host tools and pinned managed servers together; DorkOS's own names stay reserved. */
+/**
+ * Resolve host tools and pinned managed servers together; DorkOS's own names stay reserved. The
+ * file policy carries the folders a held turn may not write (`policy/held-folders.ts`).
+ */
 export async function resolveCodexLaunchTools(
   home: string | undefined,
   cwd: string,
-  full: boolean,
+  turn: CodexLaunchTurn,
   resolver: ManagedMcpServerResolver | undefined,
   mesh: AgentRegistryPort | undefined,
   connectorTools: ConnectorRuntimeMcpInjection | null,
@@ -398,7 +402,8 @@ export async function resolveCodexLaunchTools(
     home && mesh?.getByPath(home) ? home : undefined,
     connectorTools
   );
-  const managedMcpServers = await resolvePinnedCodexMcp(resolver, home, cwd, full, mesh);
+  const managedMcpServers = await resolvePinnedCodexMcp(resolver, home, cwd, turn.full, mesh);
+  const roots = turnProtectedRoots(cwd, home, mesh);
   return {
     agentTokenEnv,
     ...(mintsOnLoad ? { mintAgentToken } : {}),
@@ -407,8 +412,9 @@ export async function resolveCodexLaunchTools(
     connectorTools,
     managed: managedMcpServers,
     filePolicy: {
-      roots: turnProtectedRoots(cwd, home, mesh),
+      roots,
       writable,
+      ...(await codexHeldWrites(turn, cwd, home, mesh, roots.data)),
     },
   };
 }

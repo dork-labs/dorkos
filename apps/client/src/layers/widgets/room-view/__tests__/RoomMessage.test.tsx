@@ -198,7 +198,8 @@ describe('RoomMessage — the action surface', () => {
     row.focus();
     fireEvent.keyDown(row, { key: 'ArrowRight' });
     const first = screen.getByRole('button', { name: 'React with thumbsup' });
-    const last = screen.getByRole('button', { name: 'Mention Ana' });
+    // To-dos are always on (DOR-5704), so Make a to-do is the toolbar's last button.
+    const last = screen.getByRole('button', { name: 'Make a to-do' });
 
     fireEvent.keyDown(first, { key: 'End', ctrlKey: true });
     expect(last).not.toHaveFocus();

@@ -20,7 +20,12 @@
  */
 import { logger } from '../../../lib/logger.js';
 
-/** The run record's answer to the gate's one question. */
+/**
+ * The run record's answer to the gate's one question.
+ *
+ * @public Staged for W15 (DOR-5163, specs/space-computer-contract step table, "new child:
+ *   turn.start"): kept for the computer side over the wire. Remove the tag when W15 uses it.
+ */
 export interface LaunchGate {
   /**
    * Whether a launch in this chat must wait.

@@ -28,11 +28,13 @@ import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 export const CALLER_TOKEN_HEADER = 'x-dorkos-caller-token';
 
 /** How long a token lasts without being used. */
-export const CALLER_TOKEN_IDLE_MS = 10 * 60 * 1000;
+const CALLER_TOKEN_IDLE_MS = 10 * 60 * 1000;
 
 /**
  * The most tokens kept at once. Past it the oldest goes first, so a loop of
  * mints holds memory flat; a window whose token was pushed out asks again.
+ *
+ * @internal Exported for testing.
  */
 export const MAX_CALLER_TOKENS = 1000;
 
@@ -91,7 +93,11 @@ export function resolveCallerToken(
   return record.appId;
 }
 
-/** Forget every token. For tests. */
+/**
+ * Forget every token. For tests.
+ *
+ * @internal Exported for testing.
+ */
 export function resetCallerTokens(): void {
   tokens.clear();
 }

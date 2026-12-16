@@ -18,7 +18,9 @@ import type { AgentIdentity } from '../core/agent-identity/index.js';
 import type { CapabilityInvocationContext } from '../core/capabilities/index.js';
 import type { InSessionSurface } from '../core/capabilities/mcp-projection.js';
 import type { ServerPrincipalProof } from '../core/connections-lease/index.js';
+import type { WireComputerProof } from '../core/capabilities/wire/wire-proof.js';
 import type { RunRuleView } from '../runs/run-types.js';
+import type { FrozenTurnLevel } from '../runs/turn-levels/run-turn-levels.js';
 
 /**
  * Who is calling, as the loopback listener proved it: the bearer's principal,
@@ -48,7 +50,7 @@ export interface LoopbackCaller {
 }
 
 /** Resolves the caller facts one in-process call carries, told the capability id and the call's signal. */
-export type InProcessCallFacts = (
+type InProcessCallFacts = (
   capabilityId: string,
   signal?: AbortSignal
 ) => Promise<CapabilityInvocationContext | undefined>;
@@ -68,8 +70,24 @@ export interface InProcessCaller {
   readonly agentId: string;
   /** The chat, by the id its live run was found under. */
   readonly sessionId: string;
-  /** The run the chat's turn is running now. */
-  readonly runId: string;
+  /**
+   * The run the chat's entry names at the call: the turn running now, or the
+   * marker of the turn that ended last (C11-3). Absent when this process holds
+   * neither (a restart, or no turn yet), and such a call is refused.
+   */
+  readonly runId?: string;
+  /**
+   * The helper agent that made the call, by the id its `task_started`
+   * registered it under, when a helper made it (C11-3): Claude Code's hooks
+   * name it, read at the call. Absent for a call on the main thread.
+   */
+  readonly backgroundWorkId?: string;
+  /**
+   * The helper was seen spawning (Claude Code's `SubagentStart`) after the
+   * chat's running turn took its entry (C11-3): a helper the run never
+   * registered counts as that run's only then.
+   */
+  readonly helperSpawnedInRun?: true;
   /** The caller facts each call carries, resolved per call. */
   readonly facts: InProcessCallFacts;
   /** The in-session hold, without the call's own signal, when the session can hold. */
@@ -83,8 +101,36 @@ export interface InProcessCaller {
   readonly connectorTools: boolean;
 }
 
+/**
+ * Who is calling from an agent computer over its proven channel (W12, spec
+ * `space-computer-contract` §5.3). The home's call server builds it per call
+ * from the connection and the computer's record (the proof), and the identity
+ * of the agent the call names, which the run rule then checks against the run.
+ * Nothing in it comes from the frame (security K1).
+ */
+export interface WireCaller {
+  /** How the call reached the port. */
+  readonly transport: 'wire';
+  /** The computer, its boot and whether the owner linked it, as the home proved them. */
+  readonly proof: WireComputerProof;
+  /** The agent the call names, as the home knows it; the run rule checks the run is this agent's. */
+  readonly identity: AgentIdentity;
+  /** The agent's mesh id, as the call named it. */
+  readonly agentId: string;
+  /** The chat, as the call named it; the run rule checks the run is this chat's. */
+  readonly sessionId: string;
+  /**
+   * Tools this caller is not shown: blocked by permission, not shown to its
+   * runtime, refused by the wire table for this computer, or run on the
+   * computer itself. A call to one by name reads exactly like a missing tool.
+   */
+  readonly hiddenToolNames: ReadonlySet<string>;
+  /** The part of {@link hiddenToolNames} the caller's runtime is not shown yet. */
+  readonly runtimeHiddenToolNames: ReadonlySet<string>;
+}
+
 /** Every caller the port answers. */
-export type ToolsPortCaller = LoopbackCaller | InProcessCaller;
+export type ToolsPortCaller = LoopbackCaller | InProcessCaller | WireCaller;
 
 /** One tool as the registry advertises it on the in-session server. */
 export interface SourceTool {
@@ -121,12 +167,15 @@ export interface ToolSource {
    * @param input - The arguments, as the model sent them.
    * @param caller - Who the server proved is calling.
    * @param signal - Ends a held call; an in-process call may have none.
+   * @param frozen - For a call from an ended run's background work, the level and
+   *   marks that run ended at: the call is decided at those, or stricter (C11-3).
    */
   invoke(
     name: string,
     input: unknown,
     caller: ToolsPortCaller,
-    signal: AbortSignal | undefined
+    signal: AbortSignal | undefined,
+    frozen?: FrozenTurnLevel
   ): Promise<CallToolResult>;
 }
 
@@ -144,6 +193,152 @@ export interface RunReads {
    * @param chatId - The chat.
    */
   liveRunOf(chatId: string): RunRuleView | undefined;
+  /**
+   * What the rule reads, and the one thing it writes, for a call from a run's
+   * background work (C11-3). Absent, every such call is refused.
+   */
+  readonly background?: BackgroundCalls;
+  /** What the rule reads for a call from an agent computer (W12). Absent, every such call is refused. */
+  readonly wire?: WireRunReads;
+}
+
+/** The space side's reads for a call from an agent computer, each made at the call (W12). */
+interface WireRunReads {
+  /**
+   * A run by its id, whatever its status, or `undefined` when there is none.
+   *
+   * @param runId - The run.
+   */
+  runById(runId: string): RunRuleView | undefined;
+  /**
+   * The computer record the agent is placed on, or `undefined` when it runs on
+   * the home or has no placement.
+   *
+   * @param agentId - The agent's mesh id.
+   */
+  placementHostOf(agentId: string): string | undefined;
+  /**
+   * Whether the run is owned by exactly this computer's boot (`remoteRunOwner`'s
+   * one comparison).
+   *
+   * @param ownerEpoch - The run's owner.
+   * @param hostId - The computer record's id.
+   * @param bootId - The boot.
+   */
+  isOwnedBy(ownerEpoch: string | null, hostId: string, bootId: string): boolean;
+}
+
+/** One finished helper call, of a live run or from an ended run's background work, for its record. */
+export interface BackgroundCallDone {
+  /** The run it belongs to. */
+  readonly runId: string;
+  /** The registered item it came from. */
+  readonly backgroundWorkId: string;
+  /** The calling agent. */
+  readonly agentId: string;
+  /** The tool's listed name. */
+  readonly tool: string;
+  /** How it came out. */
+  readonly outcome: 'ok' | 'failed';
+  /**
+   * The call was decided as the chat's live run's own (a helper of the turn still
+   * running): it is audited as that helper's, and is not the run's background metering.
+   */
+  readonly live?: true;
+  /**
+   * The marks an ended run's helper call was decided at: its frozen marks and
+   * the chat's marks at the call, together. Its record carries these.
+   */
+  readonly marks?: FrozenTurnLevel['marks'];
+}
+
+/**
+ * The space side's reads for a call from background work, each made at the
+ * call (spec `computer-side-starts-alone` §5.1, conditions 1 to 5; C11-3). A
+ * read that throws refuses the call with `tools_unavailable`, and nothing runs.
+ */
+export interface BackgroundCalls {
+  /**
+   * A run of the chat by its id, whatever its status, or `undefined` when the
+   * chat has no such run.
+   *
+   * @param chatId - The chat, by any id it answers to.
+   * @param runId - The run.
+   */
+  runOfChat(chatId: string, runId: string): RunRuleView | undefined;
+  /**
+   * Whether the run registered an item under this id as it started.
+   *
+   * @param runId - The run.
+   * @param backgroundWorkId - The runtime's id for the item.
+   */
+  registered(runId: string, backgroundWorkId: string): boolean;
+  /**
+   * The runs of the chat that registered a helper under this id, any status.
+   *
+   * @param chatId - The chat, by any id it answers to.
+   * @param backgroundWorkId - The runtime's id for the item.
+   */
+  runsRegistering(chatId: string, backgroundWorkId: string): readonly string[];
+  /**
+   * The level and marks the run's turn ended at, with any marks its background
+   * work picked up since; `undefined` when none was frozen.
+   *
+   * @param runId - The run.
+   */
+  frozenLevel(runId: string): FrozenTurnLevel | undefined;
+  /**
+   * Whether a call from the run's background work can be recorded and counted
+   * now: the audit trail is up and the run has its frozen level and marks. Asked before the
+   * tool runs, so no background call runs unaudited.
+   *
+   * @param runId - The run.
+   */
+  recordable(runId: string): boolean;
+  /**
+   * The chat's marks now (an outsider's words read, a teammate's), read live at
+   * the call, so an ended run's helper is decided at its frozen marks and these
+   * together. `undefined` when the read cannot tell, and the call is refused; a
+   * read that throws refuses it too.
+   *
+   * @param chatId - The chat, by the id the call names.
+   * @param agentId - The calling agent's mesh id.
+   */
+  chatMarksNow(chatId: string, agentId: string): FrozenTurnLevel['marks'] | undefined;
+  /**
+   * Whether the agent is paused now.
+   *
+   * @param agentId - The agent's mesh id.
+   */
+  agentPaused(agentId: string): boolean;
+  /**
+   * Whether the agent's level now still admits the level a run ended at: false
+   * once a person lowered it below that, or when it cannot be read.
+   *
+   * @param agentId - The agent's mesh id.
+   * @param level - The level the run ended at.
+   */
+  agentLevelAdmits(agentId: string, level: FrozenTurnLevel['level']): Promise<boolean>;
+  /**
+   * Whether the run's chat has ended: the seat the run was created in is gone
+   * (the room archived or deleted, the agent no longer its member, or the seat
+   * moved to another chat), or the space moved the chat to a new one. Read from
+   * the space's own records at the call; a run of a chat that held no seat has
+   * no seat to lose. An unknown run, or a seat the record could not read, has ended.
+   *
+   * @param chatId - The chat, by the id the call names.
+   * @param runId - The run the call names.
+   */
+  chatEnded(chatId: string, runId: string): boolean;
+  /**
+   * Record one finished helper call. From an ended run's background work: its
+   * audit record, the run's metering from that record, and the marks it picked
+   * up. Of a live run (`done.live`): its audit record only, naming the helper.
+   * Never throws.
+   *
+   * @param done - The call.
+   */
+  called(done: BackgroundCallDone): void;
 }
 
 /**

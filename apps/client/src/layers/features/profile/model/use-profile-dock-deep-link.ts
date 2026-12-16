@@ -29,6 +29,7 @@ import {
 import { asProfilePageId, type ProfilePageId } from './profile-stack';
 import { PROFILE_PANEL_ID, useProfileStore } from './profile-store';
 import { useDockedAgentPath, useScopeProfilePickToChat } from './use-docked-agent';
+import { useRenamedProfilePageLink } from './use-renamed-page-link';
 
 /** What `?panel=` said before the profile had a docked home. */
 const LEGACY_PANEL_ID = 'agent-hub';
@@ -256,10 +257,11 @@ export function useLegacyProfileLinkRedirect(): void {
 
 /**
  * Every profile hook the app root mounts, in one call: the current deep link, the
- * older links rewritten into it, and a profile picked elsewhere never following you
- * into a chat (FB-60).
+ * older links rewritten into it, an old page id rewritten to its page, and a profile picked
+ * elsewhere never following you into a chat (FB-60).
  */
 export function useProfileRootLinks(): void {
+  useRenamedProfilePageLink();
   useLegacyProfileLinkRedirect();
   useProfileDockDeepLink();
   useScopeProfilePickToChat();

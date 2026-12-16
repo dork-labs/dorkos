@@ -1,5 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RequestFacts } from '../../../../http/request-facts.js';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   authors,
   rooms,
@@ -13,29 +12,46 @@ import {
 } from '@dorkos/db';
 import { AuthorRegistry } from '../../../rooms/author-registry.js';
 import { createBrowserOwnerPeople } from '../owner/owner-people.js';
-import { createBrowserOwnerScopeResolver } from '../owner/owner-scope-resolver.js';
+import type {
+  BrowserOwnerNamespace,
+  BrowserOwnerScope,
+  BrowserOwnerScopeResolver,
+} from '../owner-scope.js';
 import { BrowserRegistryConflict, createBrowserRegistryStore } from '../registry-store.js';
 
-const state = vi.hoisted(() => ({
-  ownerId: 'account-one',
-  registry: null as AuthorRegistry | null,
-}));
-vi.mock('../../config-manager.js', () => ({ configManager: { get: () => ({ enabled: true }) } }));
-vi.mock('../../auth/index.js', () => ({ readOwnerAccount: () => ({ id: state.ownerId }) }));
-vi.mock('../../capabilities/index.js', () => ({ APPROVAL_TOKEN_HEADER: 'x-dorkos-approval' }));
-vi.mock('../../agent-identity/agent-identity-service.js', () => ({
-  agentTokenDigestPrefix: () => 'test',
-  getAgentIdentityService: () => undefined,
-}));
-vi.mock('../../../rooms/index.js', () => ({
-  getRoomService: () => ({ authorRegistry: state.registry }),
-}));
 const id = (letter: string) => letter.repeat(22);
 let db: Db;
-let resolver: ReturnType<typeof createBrowserOwnerScopeResolver>;
+let registry: AuthorRegistry;
+let resolver: BrowserOwnerScopeResolver;
 let store: ReturnType<typeof createBrowserRegistryStore>;
+
+/**
+ * The space side's resolver, as the store sees it: each scope names the signed-in
+ * owner's author, is consumed once, and means nothing to another resolver.
+ */
+function ownerResolver(): BrowserOwnerScopeResolver {
+  const scopes = new WeakMap<object, BrowserOwnerNamespace>();
+  return {
+    resolve(caller) {
+      const account = caller.user?.userId;
+      if (!account) return null;
+      const scope = Object.freeze({}) as BrowserOwnerScope;
+      scopes.set(scope, {
+        ownerAuthorId: registry.bindOwner(account).id,
+        posture: 'signedInOwner',
+      });
+      return scope;
+    },
+    consume(scope) {
+      if (typeof scope !== 'object' || scope === null) return null;
+      const namespace = scopes.get(scope) ?? null;
+      scopes.delete(scope);
+      return namespace;
+    },
+    retire() {},
+  };
+}
 function scope(account = 'account-one') {
-  state.ownerId = account;
   return resolver.resolve({
     headers: {},
     peerAddress: '127.0.0.1',
@@ -44,13 +60,13 @@ function scope(account = 'account-one') {
     ingress: 'direct',
     user: { userId: account, credential: 'cookie' },
     agentIdentity: undefined,
-  } satisfies RequestFacts);
+  });
 }
 beforeEach(() => {
   db = createDb(':memory:');
   runMigrations(db);
-  state.registry = new AuthorRegistry(db);
-  resolver = createBrowserOwnerScopeResolver();
+  registry = new AuthorRegistry(db);
+  resolver = ownerResolver();
   store = createBrowserRegistryStore(db, resolver, createBrowserOwnerPeople(db));
 });
 afterEach(() => {
@@ -97,11 +113,7 @@ describe('owner-qualified browser metadata on real SQLite', () => {
     expect(() =>
       store.listProfiles({ ...scope() } as NonNullable<ReturnType<typeof scope>>)
     ).toThrow(BrowserRegistryConflict);
-    const foreign = createBrowserRegistryStore(
-      db,
-      createBrowserOwnerScopeResolver(),
-      createBrowserOwnerPeople(db)
-    );
+    const foreign = createBrowserRegistryStore(db, ownerResolver(), createBrowserOwnerPeople(db));
     expect(() => foreign.listProfiles(scope())).toThrow(BrowserRegistryConflict);
     expect(store.listProfiles(scope())).toHaveLength(1);
   });

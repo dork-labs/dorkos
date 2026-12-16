@@ -117,6 +117,7 @@ export interface ContinueAfterRestartDeps {
  *
  * @param dead - The run it continues.
  * @param effects - The outbox, where the dead run's start was saved.
+ * @internal Exported for testing.
  */
 export function carriedStartOf(dead: TurnRun, effects: EffectStore): StartPayload {
   const saved = effects.byKey(`start:${dead.id}:${dead.attempt}`);

@@ -23,7 +23,7 @@ export type WakeEndState = Exclude<WakeState, 'active'>;
 export type WakeEndCause = (typeof WAKE_END_CAUSES)[number];
 
 /** Who asked for a registration (§4.1). */
-export type WakeAsker = (typeof WAKE_ASKERS)[number];
+type WakeAsker = (typeof WAKE_ASKERS)[number];
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -59,8 +59,9 @@ export const FIRE_RATE_WINDOW_MS = 60 * MINUTE_MS;
  * - `invalid_input`: a label, a deadline or a move breaks §4.1, §4.2 or §4.4.
  * - `not_found`: no registration with that id (held by that mini app, when one is named).
  * - `ended`: the registration is in an end state, which never moves.
- * - `rate_limited`: a registration has had all the fires it may in the last
- *   rolling hour (the fire, a later step, refuses with it).
+ * - `rate_limited`: nothing was saved and the mini app fires again later: it
+ *   had all the fires it may in the last rolling hour, or its watch moved to
+ *   another chat twice while the fire waited for the chat's lock.
  */
 export type WakeStoreErrorCode =
   'limit_reached' | 'invalid_input' | 'not_found' | 'ended' | 'rate_limited';

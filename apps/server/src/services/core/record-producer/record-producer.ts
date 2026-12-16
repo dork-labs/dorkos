@@ -33,7 +33,11 @@ let slot: RecordSinkSlot | undefined;
 /** The turn code that reports records, by name, with the kinds each reports, declared as each module loads. */
 const recordProducers = new Map<string, Set<ComputerRecordKind>>();
 
-/** A record was reported with no sink that takes records: never dropped silently. */
+/**
+ * A record was reported with no sink that takes records: never dropped silently.
+ *
+ * @internal Exported for testing.
+ */
 export class RecordSinkMissingError extends Error {
   /**
    * Name the producer and the kind.
@@ -85,6 +89,138 @@ export function recordProducer(
   return (record) => {
     if (!slot?.record) throw new RecordSinkMissingError(name, record.kind);
     slot.record(record);
+  };
+}
+
+/**
+ * A chat's live run on this computer, and who acts in it as its home recorded
+ * the run: its agent, or its runtime when it has none (step W14).
+ */
+export interface ChatRun {
+  /** The run. */
+  runId: string;
+  /** Who acts in it: the record's actor. */
+  actor: ComputerRecordActor;
+}
+
+/** The read that answers a chat's live run; none until startup hands it in. */
+let liveRunRead: ((chatId: string) => ChatRun | undefined) | undefined;
+
+/** Producer-and-chat pairs already logged as having no run, so each is logged once. */
+const toldNoRun = new Set<string>();
+const TOLD_NO_RUN_MAX = 1_000;
+
+/**
+ * Hand in the read of a chat's live run (step W14); `undefined` takes it back.
+ * It holds one live run per chat: a new turn's hold replaces the old entry
+ * (`session/turn-port/live-runs.ts`), so a replaced run is never named.
+ *
+ * @param read - A chat's live run and its actor, or none.
+ */
+export function setLiveRunRead(read: ((chatId: string) => ChatRun | undefined) | undefined): void {
+  liveRunRead = read;
+}
+
+/**
+ * Declare a producer of records about a chat's live run (spec
+ * `space-computer-contract` §5.7, step W14), and get the function it reports
+ * through. A producer knows only its chat, and another computer's home writes
+ * these kinds only on a run, so the run and its actor are read here when the
+ * record is reported. With no live run (or before startup hands in the read)
+ * nothing is sent, since its home would refuse it, logged once per producer
+ * and chat. Recording never fails the work that raised it: a report that
+ * throws goes to `warn`.
+ *
+ * @param name - The producer, as boot's check names it.
+ * @param kinds - The record kinds it reports.
+ * @param warn - The producer's own logger.
+ * @param now - The computer's clock.
+ * @returns Report one record about a chat, built on its live run; never throws. It answers
+ *   whether the record was handed to the sink, so a caller can keep its own row when not.
+ */
+export function runRecordProducer(
+  name: string,
+  kinds: readonly ComputerRecordKind[],
+  warn: NoticeWarn,
+  now: () => number = Date.now
+): (chatId: string, build: (run: ChatRun & { at: number }) => ComputerRecord) => boolean {
+  const report = recordProducer(name, kinds);
+  return (chatId, build) => {
+    const run = liveRunRead?.(chatId);
+    if (run === undefined) {
+      const key = `${name}\n${chatId}`;
+      if (toldNoRun.has(key)) return false;
+      toldNoRun.add(key);
+      if (toldNoRun.size > TOLD_NO_RUN_MAX) toldNoRun.delete(toldNoRun.values().next().value!);
+      warn('[record-producer] no live run for the chat; the record is not sent', {
+        producer: name,
+        chatId: chatId.slice(0, 64),
+      });
+      return false;
+    }
+    try {
+      report(build({ ...run, at: now() }));
+      return true;
+    } catch (error) {
+      warn('[record-producer] a record could not be recorded', {
+        producer: name,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return false;
+    }
+  };
+}
+
+/**
+ * The actor of a record this computer's own DorkOS code reports, where no
+ * runtime and no agent acted (a relay pin's upkeep, a profile's Forget). With
+ * no run and no chat it is attributed to the computer, never to an agent.
+ */
+export const THIS_COMPUTER: ComputerRecordActor = Object.freeze({
+  kind: 'runtime',
+  runtime: 'dorkos',
+});
+
+/** One audit row, as an audit producer hands it over: `recordAudit`'s input, minus who and where. */
+export type AuditEntry = Omit<
+  Extract<ComputerRecordOf<'tool_use'>['entry'], { via: 'audit' }>,
+  'via'
+>;
+
+/**
+ * Declare an audit producer (step C13-4) and get the function it reports
+ * through. Each row is the computer's own `tool_use` record, with no run or
+ * chat; on a Mac the space side writes it with the ambient audit scope's actor,
+ * as the direct call did. Recording never fails the work that raised it: a
+ * report that throws goes to `warn`.
+ *
+ * @param name - The producer, as boot's check names it.
+ * @param warn - The producer's own logger.
+ * @param now - The computer's clock.
+ * @returns Report one audit row; never throws.
+ */
+export function auditProducer(
+  name: string,
+  warn: NoticeWarn,
+  now: () => number = Date.now
+): (entry: AuditEntry) => void {
+  const report = recordProducer(name, ['tool_use']);
+  return (entry) => {
+    try {
+      report({
+        kind: 'tool_use',
+        actor: THIS_COMPUTER,
+        at: now(),
+        entry: { via: 'audit', ...entry },
+      });
+    } catch (error) {
+      warn('[record-producer] an audit row could not be recorded', {
+        producer: name,
+        kind: 'tool_use',
+        action: entry.action,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   };
 }
 

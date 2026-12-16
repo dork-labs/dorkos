@@ -25,7 +25,11 @@ import {
   type ChatRekeySource,
 } from './chat-rekey.js';
 
-/** A carried level the space refuses. */
+/**
+ * A carried level the space refuses.
+ *
+ * @internal Exported for testing.
+ */
 export class CarriedLevelRefusedError extends Error {
   /**
    * Say why.

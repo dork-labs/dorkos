@@ -229,7 +229,8 @@ describe('restartServer — the supervisor restarting its own child (DOR-542)', 
     const replacement = await letTheRestartHappen(child, 1);
     const outcome = await restarting;
 
-    expect(child.sent).toEqual([{ type: 'shutdown' }]);
+    // Marked a restart, so the next start counts it as one someone asked for.
+    expect(child.sent).toEqual([{ type: 'shutdown', restart: true }]);
     expect(outcome.port).toBe(Number(replacement.env.DORKOS_PORT));
     expect(outcome.interrupted).toBeNull();
     expect(getServerPort()).toBe(outcome.port);
