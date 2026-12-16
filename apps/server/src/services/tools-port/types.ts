@@ -127,11 +127,6 @@ export interface WireCaller {
   readonly hiddenToolNames: ReadonlySet<string>;
   /** The part of {@link hiddenToolNames} the caller's runtime is not shown yet. */
   readonly runtimeHiddenToolNames: ReadonlySet<string>;
-  /**
-   * How a call that needs a person's yes waits for it on the home, with no live chat: the
-   * card is on the person's Needs you list. Absent, the call gets the check-back answer.
-   */
-  readonly hold?: Pick<InSessionSurface, 'approvals' | 'unattended' | 'stillBound'>;
 }
 
 /** Every caller the port answers. */

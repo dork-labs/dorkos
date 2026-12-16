@@ -15,7 +15,6 @@ const call: WireToolsCall = {
   sessionId: '0b4b1a2c-3d4e-4f50-8a6b-7c8d9e0f1a2b',
 };
 const signal = new AbortController().signal;
-const rest = { callId: '01KJXYKJYW4N8QGQ5W4GB6YC01', hold: () => true };
 
 afterEach(() => setWireToolsServer(undefined));
 
@@ -23,7 +22,7 @@ describe('serveTools', () => {
   it('hands the call on with the proven computer, its boot and the agreed features', async () => {
     const serve = vi.fn(async () => ({ tools: [] }));
     setWireToolsServer({ serve });
-    const caller = { hostId: HOST, bootId: BOOT, agreed: ['tools.list'] as const, ...rest };
+    const caller = { hostId: HOST, bootId: BOOT, agreed: ['tools.list'] as const };
     await expect(serveTools(call, signal, caller)).resolves.toEqual({ tools: [] });
     expect(serve).toHaveBeenCalledWith(call, signal, caller);
   });
@@ -31,16 +30,16 @@ describe('serveTools', () => {
   it('fails the call with no record, no boot yet, or nothing registered', () => {
     const serve = vi.fn();
     setWireToolsServer({ serve });
-    expect(() =>
-      serveTools(call, signal, { hostId: undefined, bootId: BOOT, agreed: [], ...rest })
-    ).toThrow(/no record/);
-    expect(() =>
-      serveTools(call, signal, { hostId: HOST, bootId: null, agreed: [], ...rest })
-    ).toThrow(/boot/);
+    expect(() => serveTools(call, signal, { hostId: undefined, bootId: BOOT, agreed: [] })).toThrow(
+      /no record/
+    );
+    expect(() => serveTools(call, signal, { hostId: HOST, bootId: null, agreed: [] })).toThrow(
+      /boot/
+    );
     setWireToolsServer(undefined);
-    expect(() =>
-      serveTools(call, signal, { hostId: HOST, bootId: BOOT, agreed: [], ...rest })
-    ).toThrow(/No tools server/);
+    expect(() => serveTools(call, signal, { hostId: HOST, bootId: BOOT, agreed: [] })).toThrow(
+      /No tools server/
+    );
     expect(serve).not.toHaveBeenCalled();
   });
 

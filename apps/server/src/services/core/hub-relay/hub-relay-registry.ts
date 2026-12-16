@@ -101,7 +101,6 @@ export class HubRelayRegistry<C extends ChannelEnd = ChannelEnd> {
   private readonly promoted = new Set<ConnectionListener<C>>();
   private readonly duplicates = new Set<(computerId: string) => void>();
   private heardNow: (computerId: string) => boolean = () => true;
-  private dropped: (computerId: string) => void = () => undefined;
 
   /**
    * Hold the clock.
@@ -118,16 +117,6 @@ export class HubRelayRegistry<C extends ChannelEnd = ChannelEnd> {
    */
   readHeardFrom(heard: (computerId: string) => boolean): void {
     this.heardNow = heard;
-  }
-
-  /**
-   * Be told when the home closes every connection a computer has ({@link drop}): it was
-   * unlinked or linked again, or everyone was signed out. Its running calls end then (W12).
-   *
-   * @param listener - Called with the computer's id.
-   */
-  onDrop(listener: (computerId: string) => void): void {
-    this.dropped = listener;
   }
 
   /**
@@ -288,7 +277,6 @@ export class HubRelayRegistry<C extends ChannelEnd = ChannelEnd> {
       one.close(1000);
     }
     this.live.get(computerId)?.close(1000);
-    this.dropped(computerId);
   }
 
   /** Close every relay connection this home holds. At shutdown. */

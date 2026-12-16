@@ -31,9 +31,6 @@
  *   server's own policy. Its work runs outside that order.
  * - **A `cancel`** aborts the named call's signal, only from the connection it
  *   came on or another of the same boot; the call is still answered.
- * - **A repeat** of a `tools.call` still running from the same boot joins it
- *   and is answered with the same answer on the connection it came on (W12).
- *   Any other repeat of a running id is refused.
  *
  * A call outside the agreed set, one it cannot read, or one past the cap is a
  * protocol refusal: answered with a refusing `call.result` while the
@@ -128,12 +125,8 @@ interface CallCaller {
   hostId: string | undefined;
   /** The boot the connection's first status named; `null` before one (W12). */
   bootId: string | null;
-  /** The call's own id, made on the computer (W12: with the boot, what keys a stored answer). */
-  callId: string;
   /** The features both sides named on this connection (W12: which answer fields may go back). */
   agreed: readonly AgentComputerFeature[];
-  /** Take one of the computer's held places while the call waits on a person; `false` when all are taken (W12). */
-  hold: () => boolean;
 }
 
 /** What a connection is told about the agent-computer path. */
@@ -287,10 +280,6 @@ export class AgentComputerLink {
     const { computerId } = this.end;
     const failed = () => this.send(encodeRelayFrame(relayCallRefusalFrame(id, CALL_FAILED))!);
     const admitted = this.home.calls.admit(computerId, async () => {
-      // A repeat of a running tool call from the same boot joins it: no place, no second run (W12).
-      const running =
-        call.op === 'tools.call' ? this.home.calls.joining(computerId, this.bootId, id) : undefined;
-      if (running) return void running.then((body) => this.answer(id, call, body), failed);
       const capped = isCappedCall(call.op);
       if (capped && this.home.calls.full(computerId)) return this.refuseLater(id, TOO_MANY_CALLS);
       const refused = await server.admit?.(call);
@@ -298,20 +287,19 @@ export class AgentComputerLink {
         this.send(encodeRelayFrame(relayCallRefusalFrame(id, refused))!);
         return;
       }
-      const place = this.home.calls.start(computerId, id, this.caller(), call.op);
-      if (!place) return this.refuseLater(id, ALREADY_RUNNING);
+      const signal = this.home.calls.start(computerId, id, this.caller(), call.op);
+      if (!signal) return this.refuseLater(id, ALREADY_RUNNING);
       // A server that throws at once fails the one call, like one that rejects.
-      const work = Promise.resolve().then(() =>
-        server.serve(call, place.signal, {
-          hostId: this.options.computer?.hostId,
-          bootId: this.bootId,
-          callId: id,
-          agreed: this.agreed,
-          hold: place.hold,
-        })
-      );
-      place.answering(work);
-      void work.then((body) => this.answer(id, call, body), failed).finally(place.finish);
+      void Promise.resolve()
+        .then(() =>
+          server.serve(call, signal, {
+            hostId: this.options.computer?.hostId,
+            bootId: this.bootId,
+            agreed: this.agreed,
+          })
+        )
+        .then((body) => this.answer(id, call, body), failed)
+        .finally(() => this.home.calls.finish(computerId, id));
     });
     // A policy check that throws fails the one call, uncounted.
     admitted.catch(failed);
