@@ -6,7 +6,7 @@
  * - On an install with an owner account, a post into a Direct chat that does not prove the owner
  *   (`personProof`: their own sign-in) is held to the stranger's bound too. A program at this
  *   computer can post as the person without their sign-in, and a Direct chat is where the
- *   person's own to-dos run at the person's power. With no owner account nobody can be proven,
+ *   person's own to-dos run at the person's power. With no owner account nobody can sign in,
  *   so Direct chats work as they always have.
  * - An agent's own posts are never bound here: its turn carries its own power.
  *

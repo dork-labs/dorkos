@@ -124,7 +124,8 @@ export interface CapabilityRequestFacts {
   readonly accountOwner: boolean;
   /**
    * Whether the request proves the owner in person: their own session
-   * cookie, and not a network request the network hold holds (`personProof`).
+   * cookie, and not a network request the network hold holds, or, with no
+   * owner account, the person at this computer (`personProof`).
    */
   readonly ownerProven: boolean;
   /**

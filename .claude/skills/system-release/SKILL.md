@@ -660,6 +660,20 @@ alone, the run opens (or finds) a `release-ok` issue titled
 `QA GO needed: vX.Y.Z at <P>` and links it from its summary: QA posts the GO
 there.
 
+**Who says go for a daily release (PM, Dec 16).** A routine daily release ships
+on QA's GO at the exact P plus the gate's SHIP, with no PM go per release. The
+PM's own GO, naming P, is still needed when the release carries any of:
+
+- a database or config migration;
+- a permission, trust or auth change;
+- a breaking or removed user feature;
+- a default flipped;
+- anything that makes a public claim (pricing, sharing, privacy).
+
+The `QA GO needed` issue lists these, so QA checks the range for them and takes
+any it finds to the PM before posting its GO. The gate does not tell these apart:
+QA holding its GO until the PM's go is what enforces it.
+
 **QA's GO, exactly as the gate reads it.** QA gets this same text.
 
 1. **Where:** a new comment on an issue labelled `release-ok`, one of the 10
