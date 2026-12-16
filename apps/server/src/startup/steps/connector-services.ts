@@ -12,7 +12,10 @@ import { HandoffOutboxStore } from '../../services/rooms/handoff/outbox/handoff-
  *
  * @module startup/steps/connector-services
  */
-import { SignInRefresher } from '../../services/connectors/resources/sign-in-refresh.js';
+import {
+  PendingSignInCheck,
+  SignInRefresher,
+} from '../../services/connectors/resources/sign-in-refresh.js';
 import { createConnectorAccess } from '../../services/connectors/access/connector-access.js';
 import { AccessNarrowingService } from '../../services/connectors/access/access-narrowing.js';
 import { AccessApprovalService } from '../../services/connectors/access/access-approval.js';
@@ -147,18 +150,6 @@ export async function wireConnectorServices(refs: ServerRefs, built: WireConnect
     canvasDocuments,
     messageQueueStore,
   } = built;
-  // Sign-ins can end at the service without DorkOS taking part: list each
-  // way's accounts every 15 minutes (and when the owner opens Connections) so
-  // an expired sign-in stops showing as working.
-  const connectorSignIns = new SignInRefresher({
-    registry: connectorRegistry,
-    ways: connectorBootstrapper,
-  });
-  connectorSignIns.start();
-  refs.stopConnectorFreshness = () => {
-    connectorSignIns.stop();
-    connectorBootstrapper.stop();
-  };
   const grantAccess = createConnectorAccess({
     db,
     registry: connectorRegistry,
@@ -182,6 +173,20 @@ export async function wireConnectorServices(refs: ServerRefs, built: WireConnect
       count: interruptedConnectorStarts,
     });
   }
+  // Sign-ins can end at the service without DorkOS taking part: list each
+  // way's accounts every 15 minutes (and when the owner opens Connections) so
+  // an expired sign-in stops showing as working. Sign-ins the person finished
+  // in the browser are checked too, so their accounts appear (DOR-5708).
+  const connectorSignIns = new SignInRefresher({
+    registry: connectorRegistry,
+    ways: connectorBootstrapper,
+    pendingSignIns: new PendingSignInCheck({ db, flows: connectorAuthenticationFlows }),
+  });
+  connectorSignIns.start();
+  refs.stopConnectorFreshness = () => {
+    connectorSignIns.stop();
+    connectorBootstrapper.stop();
+  };
   const connectorLifecycle = new ConnectorLifecycleService({
     db,
     registry: connectorRegistry,
