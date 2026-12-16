@@ -394,6 +394,13 @@ const config: KnipConfig = {
           'scripts/generate.ts!', // The root `api-client:generate` package script.
         ],
       },
+      'ci-steward': {
+        entry: [
+          ...DEFAULT_ENTRY,
+          // Security's secrets-scope check: scripts/secrets-scope-check.sh runs it by path.
+          'src/secrets-scope.ts!',
+        ],
+      },
       db: {
         entry: [
           ...DEFAULT_ENTRY,

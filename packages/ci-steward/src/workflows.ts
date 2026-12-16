@@ -76,6 +76,8 @@ export interface WorkflowModel {
   triggers: Map<string, TriggerModel>;
   /** The workflow-level `permissions:` as written, which a job without its own inherits. */
   permissions?: unknown;
+  /** The workflow-level `env:` as written, which every job's steps see. */
+  env?: unknown;
   jobs: JobModel[];
 }
 
@@ -169,6 +171,7 @@ function parseWorkflow(file: string, relPath: string, text: string): WorkflowMod
     path: relPath,
     triggers: parseTriggers(doc.on),
     permissions: doc.permissions,
+    env: doc.env,
     jobs,
   };
 }

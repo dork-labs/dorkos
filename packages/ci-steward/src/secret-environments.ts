@@ -144,15 +144,23 @@ function environmentProblems(gh: Gh, repo: string, want: Want): string[] | 'forb
  *
  * @param gh - The client.
  * @param files - The hand files; nothing is checked without `secret_environments`.
+ * @param opts - `strict`: a read this token may not make goes to `notChecked`
+ *   and any other failed read throws, for a caller that must say "could not
+ *   tell" rather than red (scripts/secrets-scope-check.sh). The collector keeps
+ *   the default: both turn the day red.
  */
-export function checkSecretEnvironments(gh: Gh, files: HandFiles): SecretEnvironmentsResult {
+export function checkSecretEnvironments(
+  gh: Gh,
+  files: HandFiles,
+  opts: { strict?: boolean } = {}
+): SecretEnvironmentsResult {
   const out: SecretEnvironmentsResult = { failures: [], notChecked: [] };
   const wants = files.config.secret_environments;
   if (wants.length === 0) return out;
   try {
-    check(gh, files.config.github_repo, wants, out);
+    check(gh, files.config.github_repo, wants, out, opts.strict === true);
   } catch (e) {
-    if (e instanceof BudgetExhausted) throw e;
+    if (e instanceof BudgetExhausted || opts.strict) throw e;
     out.failures.push(
       `Secret environments check failed: ${e instanceof Error ? e.message : String(e)}.`
     );
@@ -161,7 +169,13 @@ export function checkSecretEnvironments(gh: Gh, files: HandFiles): SecretEnviron
 }
 
 /** The reads behind {@link checkSecretEnvironments}, filling `out`. */
-function check(gh: Gh, repo: string, wants: readonly Want[], out: SecretEnvironmentsResult): void {
+function check(
+  gh: Gh,
+  repo: string,
+  wants: readonly Want[],
+  out: SecretEnvironmentsResult,
+  strict: boolean
+): void {
   const names = repoSecretNames(gh, repo);
   if (names === 'forbidden') {
     out.notChecked.push(
@@ -181,7 +195,7 @@ function check(gh: Gh, repo: string, wants: readonly Want[], out: SecretEnvironm
   for (const want of wants) {
     const problems = environmentProblems(gh, repo, want);
     if (problems === 'forbidden') {
-      out.failures.push(
+      (strict ? out.notChecked : out.failures).push(
         `Secret environments: this token may not read the ${want.name} environment, so nobody checked its reviewer and deployment rules. Give the collector a token that can read environments; until then this stays red.`
       );
     } else if (problems.length) {
