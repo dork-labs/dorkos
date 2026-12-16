@@ -126921,7 +126921,7 @@
             }
           },
           "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "description": "`invalid_request`: the run is not the newest tidy, or it was already undone.\n\nSays:\n\n- `invalid_request` (`TIDY_NOT_UNDOABLE`): “Only the most recent tidy can be undone, once.”",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -143,6 +143,8 @@ export async function runMemoryTidy(
     committed = true;
     return await recordCommitted(history, base, summary, snapshot.id, writes);
   } catch (err) {
+    // The summary stays plain; the log says what actually went wrong, for an operator.
+    logger.warn('[memory-tidy] %s: the tidy failed: %s', base.id, failureCause(err));
     // Nothing was written, so the snapshot would only push a real one out of the ring.
     if (snapshotId && !committed) {
       await dropMemorySnapshot(history, snapshotId).catch(() => undefined);
@@ -300,6 +302,17 @@ async function planSet(
     if (plan && errors.length === 0) return plan.ops;
   }
   return `The plan broke the rules twice, so nothing changed: ${errors.slice(0, 3).join(' ')}`;
+}
+
+/**
+ * What went wrong, for the log: the error's own code and message, and its cause
+ * when it wraps one (a model call keeps the runtime's error on `cause`).
+ */
+function failureCause(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const code = (err as { code?: unknown }).code;
+  const cause = err.cause instanceof Error ? ` (cause: ${err.cause.message})` : '';
+  return `${typeof code === 'string' ? `${code}: ` : ''}${err.message}${cause}`;
 }
 
 /** "7,620 → 5,410 characters; 6 merged, 3 moved, 2 dropped". */

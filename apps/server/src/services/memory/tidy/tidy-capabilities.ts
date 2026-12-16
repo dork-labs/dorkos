@@ -228,6 +228,18 @@ const tidyUndoCapability = defineCapability({
   network: 'person-held',
   input: AgentInput.extend({ runId: z.string().min(1).max(100) }),
   output: z.object({ undone: z.boolean() }),
+  // The person sees why, not the generic refusal.
+  httpErrors: {
+    400: {
+      description: '`invalid_request`: the run is not the newest tidy, or it was already undone.',
+      says: {
+        TIDY_NOT_UNDOABLE: {
+          code: 'invalid_request',
+          detail: 'Only the most recent tidy can be undone, once.',
+        },
+      },
+    },
+  },
   surfaces: {
     http: {
       method: 'post',

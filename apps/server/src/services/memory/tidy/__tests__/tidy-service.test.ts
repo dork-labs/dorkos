@@ -117,7 +117,9 @@ describe('the gates', () => {
     await addNote('a fresh note');
     clock = hours(1);
 
-    svc.request(agent.path, 'high-water');
+    // Says false, so a save never tells the agent a tidy is queued that will not run.
+    expect(svc.request(agent.path, 'high-water')).toBe(false);
+    expect(svc.isPending(agent.path)).toBe(false);
     await svc.drain();
     expect(calls).toBe(1);
 
@@ -157,7 +159,7 @@ describe('the gates', () => {
   it('skips an automatic tidy on a busy account, and drops it from the queue', async () => {
     accountBusy = true;
     const svc = service();
-    svc.request(agent.path, 'nightly');
+    expect(svc.request(agent.path, 'nightly')).toBe(false);
     await svc.drain();
     expect(calls).toBe(0);
     expect(svc.isPending(agent.path)).toBe(false);

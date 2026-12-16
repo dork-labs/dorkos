@@ -68128,7 +68128,13 @@ export interface operations {
                     "application/json": components["schemas"]["CapabilityApprovalRequired"];
                 };
             };
-            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            /**
+             * @description `invalid_request`: the run is not the newest tidy, or it was already undone.
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`TIDY_NOT_UNDOABLE`): “Only the most recent tidy can be undone, once.”
+             */
             400: {
                 headers: {
                     [name: string]: unknown;
