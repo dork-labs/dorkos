@@ -432,7 +432,10 @@ jobs:
     timeout-minutes: 25
     services:
       postgres:
-        image: postgres:17-alpine
+        # Through Google's public Docker Hub mirror: a service container is
+        # pulled before any step runs, so community-packaged's daemon mirror
+        # step cannot reach it (ledger 261216-211828).
+        image: mirror.gcr.io/library/postgres:17-alpine
         env:
           POSTGRES_DB: community
           POSTGRES_USER: postgres
@@ -743,6 +746,34 @@ jobs:
             echo "Nothing in this change can reach the packaged community proof, so it did not run here. Main runs it after every merge (DOR-5130), and the canary daily."
           fi
           echo "run=$verdict" >> "$GITHUB_OUTPUT"
+      - name: Pull Docker Hub images through a mirror
+        # Ledger 261216-211828. Both builds below and run.sh's `docker pull
+        # postgres` read Docker Hub, and a hosted runner's shared IP gets
+        # `429 Too Many Requests` from auth.docker.io even for anonymous pulls
+        # (PR #5767, three runs on 2026-12-16). Google's public pull-through
+        # cache serves the same official images with no login. Set on the
+        # daemon, so the Dockerfiles, which releases build from, stay as they
+        # are, and the daemon falls back to Docker Hub itself for anything the
+        # mirror lacks. Merged into the runner's own daemon.json, never written
+        # over it. Assumes the default `docker` build driver: a buildx
+        # `docker-container` builder does not read the daemon's mirrors.
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          conf=/etc/docker/daemon.json
+          current='{}'
+          if [ -s "$conf" ]; then current=$(sudo cat "$conf"); fi
+          printf '%s' "$current" | jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' | sudo tee "$conf" >/dev/null
+          sudo systemctl restart docker
+          mirrors=$(docker info --format '{{json .RegistryConfig.Mirrors}}')
+          echo "registry mirrors: $mirrors"
+          case "$mirrors" in
+            *mirror.gcr.io*) ;;
+            *)
+              echo "::error title=No registry mirror::the Docker daemon did not pick up mirror.gcr.io"
+              exit 1
+              ;;
+          esac
       - name: Build and test without public network access
         if: steps.scope.outputs.run == 'true'
         run: bash "$SPACE_DIR/acceptance/run.sh"
