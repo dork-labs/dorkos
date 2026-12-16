@@ -78,13 +78,28 @@ export function useRecheckConnectorWays() {
   });
 }
 
-/** Read the operator's canonical stable connection inventory. */
+/**
+ * Read the operator's canonical stable connection inventory.
+ *
+ * Read again whenever the window comes back to the front: a sign-in finished
+ * in the browser adds an account with no event to say so, and reading the
+ * list is what makes the server check it (DOR-5708). The window's `focus`
+ * event, not only a shown tab, since the desktop app comes forward from
+ * behind the browser without ever being hidden.
+ */
 export function useConnectorConnections() {
   const transport = useTransport();
-  return useQuery({
+  const query = useQuery({
     queryKey: connectorKeys.connections(),
     queryFn: () => transport.getConnectorConnections(),
   });
+  const { refetch } = query;
+  useEffect(() => {
+    const onFocus = () => void refetch({ cancelRefetch: false });
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [refetch]);
+  return query;
 }
 
 /**
