@@ -53,13 +53,16 @@
 #   REFUSE <why>           a read failed, or the request is not built yet
 # `pick` prints `P <sha>` for the newest main commit of the last WINDOW_HOURS
 #   (48) whose newest full run (FULL_RUN_WORKFLOWS, push or schedule on main)
-#   is green and that scripts/release-gate.sh (GATE) answers SHIP for: on main's
-#   first parent, not reverted, every required check green in the merge queue.
+#   is green and that scripts/release-gate.sh (GATE) can cut: on main's first
+#   parent, not reverted, every required check green in the merge queue.
 #   Otherwise `NONE <why>`. At most MAX_CANDIDATES commits go to the gate.
 #   <version> only satisfies the gate's version format; P has no version yet.
+#   The cut comes before QA can check P, so a gate answer that refuses only for
+#   QA's GO (rule 5, checked last) still cuts (cuttable). Security's part of the
+#   gate (rule 4) holds at the cut as before. TAG waits for the whole gate.
 # `pin` asks the same gate about one named commit, with no window and no
 #   full-run prefilter (the gate re-reads the full run itself): `P <sha>` when
-#   it ships, otherwise `NONE <why>`. A rollback names P_prev this way.
+#   it can cut, otherwise `NONE <why>`. A rollback names P_prev this way.
 # `commits` prints release-commit.ts's --commits file: `<sha> <subject>`, then
 #   a tab and the tab-separated paths each commit added, for v<previous>..P.
 # `summary` renders the step summary (scripts/release/daily-release-summary.sh).
@@ -189,7 +192,9 @@ decide() {
             elif $r.pPrev == $i.branchSha and $r.newest == $r.bad and $r.aheadBy == 1 and ($r.prev | semver) then (if ($f.hold // "") != "" then "WAIT DAILY_RELEASE_HOLD is set: \($f.hold)" else "ROLLBACK \($r.bad) \($r.prev) \($r.pPrev)" end)
             elif ($r.bad // "") != "" and ($f.holdIssue.title // "") == "Release hold: v\($r.bad) was rolled back" then "REFUSE release/\($v) is the rollback of v\($r.bad), but the branch is not at the commit of v\($r.prev // "?") (\($r.pPrev // "?")) with v\($r.bad) the newest on npm and v\($r.prev // "?") one commit on main; a rollback ships only that commit"
             else stop($f) // "RESUME \($i.version) \($i.branchSha)" end
-          elif $i.tag | not then "TAG \($i.version)"
+          elif $i.tag | not then
+            if $i.tagGate == "SHIP" then "TAG \($i.version)"
+            else "WAIT the tag for \($v) waits for release-gate.sh at P \($i.base): \(($i.tagGate // "REFUSE it was not asked") | ltrimstr("REFUSE "))" end
           elif $i.onNpm | not then
             if $i.artifact == "success" then
               if $i.publishInFlight then "WAIT a Release Publish run is in progress"
@@ -302,15 +307,24 @@ facts() {
       --jq 'any(.workflow_runs[]; .status != "completed")') && [[ "$raw" =~ ^(true|false)$ ]]; then
       inflightPublish=$raw
     else mark 'Release Publish runs'; fi
+    # Before TAG: the whole gate for this version at P (the merge base), with
+    # the branch tip, as Release Publish asks it: QA's GO and Security's part
+    # for exactly this P, and every pick after it (DOR-5689).
+    local tagGate=''
+    if [ "$pr" = merged ] && [ "$tag" = false ] && [[ "$base" =~ ^[0-9a-f]{40}$ ]] && [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+      tagGate=$(gate_answer "$version" "$base" "$sha")
+    fi
     inflight=$(jq -n --arg version "$version" --arg sha "$sha" --arg base "$base" --arg pr "$pr" \
       --argjson prNumber "$prNumber" --argjson tag "$tag" --arg artifact "$artifact" --argjson onNpm "$onNpm" \
       --arg release "$release" --argjson dmg "$dmg" --arg desktop "$desktop" --arg docker "$docker" \
       --arg homebrew "$homebrew" --arg backmerge "$backmerge" --argjson publish "$inflightPublish" \
       --argjson bmPr "$bmPr" --arg bmMergeable "$bmMergeable" --argjson bmClosed "$bmClosed" \
+      --arg tagGate "$tagGate" \
       '{version: $version, branchSha: $sha, base: $base, pr: $pr, prNumber: $prNumber, tag: $tag,
         artifact: $artifact, onNpm: $onNpm, release: $release, dmg: ($dmg > 0), desktop: $desktop,
         docker: $docker, homebrew: $homebrew, backmerge: $backmerge, publishInFlight: $publish,
-        backmergePr: $bmPr, backmergeMergeable: $bmMergeable, backmergeClosed: $bmClosed}')
+        backmergePr: $bmPr, backmergeMergeable: $bmMergeable, backmergeClosed: $bmClosed,
+        tagGate: (if $tagGate == "" then null else $tagGate end)}')
   fi
 
   # PREVIOUS (scripts/release/daily-release-previous.sh), read only when the
@@ -463,7 +477,7 @@ pick() {
     n=$((n + 1))
     local answer
     answer=$(gate_answer "$version" "$c")
-    if [ "$answer" = SHIP ]; then
+    if cuttable "$answer"; then
       echo "P $c"
       return 0
     fi
@@ -472,12 +486,21 @@ pick() {
   echo "NONE none of the newest $n main commits with a green full run passed the gate (newest, $first)"
 }
 
-# gate_answer <version> <sha>: the gate's one line for P, or a refusal when it
-# cannot read or decide.
+# cuttable <gate answer>: whether the cut may take P. SHIP, or a refusal for
+# QA's GO alone: the gate checks it last (rule 5 of release-gate.sh), so that
+# refusal means every other rule held. QA's GO names the exact version and P,
+# which only exist after the cut; TAG and Release Publish's gate need it. Only
+# for the cut's own reads, with no release-branch tip.
+cuttable() {
+  [ "$1" = SHIP ] || [[ "$1" == "REFUSE no QA GO "* ]]
+}
+
+# gate_answer <version> <sha> [<release-branch tip>]: the gate's one line for
+# P, or a refusal when it cannot read or decide.
 gate_answer() {
   local tmp answer
   tmp=$(mktemp) || err "no temp file"
-  if bash "$GATE" facts "$1" "$2" >"$tmp" 2>/dev/null </dev/null; then
+  if bash "$GATE" facts "$1" "$2" ${3:+"$3"} >"$tmp" 2>/dev/null </dev/null; then
     answer=$(bash "$GATE" decide "$tmp" 2>/dev/null </dev/null) || answer="REFUSE the gate could not decide"
   else
     answer="REFUSE the gate could not read its facts"
@@ -490,7 +513,7 @@ pin() {
   local version=$1 p=$2 answer
   [ -f "$GATE" ] || { echo "NONE scripts/release-gate.sh is not on main, so no commit can be proved"; return 0; }
   answer=$(gate_answer "$version" "$p")
-  if [ "$answer" = SHIP ]; then echo "P $p"; else echo "NONE the gate refuses ${p:0:12}: ${answer#REFUSE }"; fi
+  if cuttable "$answer"; then echo "P $p"; else echo "NONE the gate refuses ${p:0:12}: ${answer#REFUSE }"; fi
 }
 
 commits() {
