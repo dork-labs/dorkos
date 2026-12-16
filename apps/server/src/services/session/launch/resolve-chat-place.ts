@@ -46,7 +46,7 @@ export interface ResolveChatPlaceInput {
 }
 
 /** The runtime ownership read that also supplies a bound chat's cwd probes. */
-export interface ChatPlaceSessionResolution {
+interface ChatPlaceSessionResolution {
   /** The runtime this chat resolves to. */
   runtime: AgentRuntime;
   /** Whether durable or native state identifies that runtime as the owner. */

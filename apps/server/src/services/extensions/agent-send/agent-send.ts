@@ -115,8 +115,6 @@ export type { SessionFacts } from './agent-send-defaults.js';
 /** How often held messages are tried again. */
 export const HELD_RETRY_MS = 5_000;
 
-export { UNHEARD_EVENTS_MAX } from './agent-send-listeners.js';
-
 /** What the agent-send seam needs. Everything after `store` has a production default. */
 export interface AgentSendDeps {
   /** Where messages and kept chats live. */
