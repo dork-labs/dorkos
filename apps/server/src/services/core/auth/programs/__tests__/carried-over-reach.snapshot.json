@@ -95,7 +95,6 @@
   "page.get GET /api/pages/{pageId} (observe)",
   "page.list GET /api/pages (observe)",
   "page.new_password POST /api/pages/{pageId}/new-password (act)",
-  "page.opens GET /api/pages/{pageId}/opens (observe)",
   "page.preview POST /api/page-previews (observe)",
   "page.publish POST /api/pages (act)",
   "page.share_link POST /api/pages/{pageId}/shared-link (act)",

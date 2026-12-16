@@ -12,6 +12,7 @@ import { PUBLISH_SHARING_OFF, publishExpectOf } from '@dork-labs/cloud-api';
 import { PageOpensOutputSchema } from '@dorkos/shared/publishing-schemas';
 
 import { toolRefusalProblem } from '../../../routes/capability-refusals.js';
+import { personCaller } from '../../core/capabilities/trusted-caller.js';
 import { createPublishClient } from '../publish-client.js';
 import {
   AS_JUNIPER,
@@ -238,22 +239,40 @@ describe('a page`s list', () => {
   });
 });
 
+/** Maya at the app, with the person proof a person-only door checks. */
+const AS_MAYA_IN_APP = {
+  ...AS_MAYA,
+  person: personCaller({
+    agentIdentityPresented: false,
+    approvalTokenPresented: false,
+    authorizationPresented: false,
+    loginEnabled: () => false,
+  }),
+};
+
 describe('the open log', () => {
   it('answers the 0.153.3 open log as it reads, link and password openers unnamed', async () => {
     const pageId = await aPage();
     for (const name of ['open-log.json', 'open-log-link.json']) {
       openLog = JSON.parse(readFileSync(path.join(FIXTURES, name), 'utf8'));
-      const log = ran(await h.call('page.opens', { pageId }, AS_MAYA));
+      const log = ran(await h.call('page.opens', { pageId }, AS_MAYA_IN_APP));
       expect(PageOpensOutputSchema.parse(log)).toEqual(openLog);
     }
     openLog = { items: [{ at: '2026-01-02T12:00:00Z', way: 'a_later_way' }], nextCursor: null };
-    const later = ran(await h.call('page.opens', { pageId }, AS_MAYA));
+    const later = ran(await h.call('page.opens', { pageId }, AS_MAYA_IN_APP));
     expect(later.items).toEqual([{ at: '2026-01-02T12:00:00Z', way: 'unrecognised' }]);
+  });
+
+  it('names list openers to a person only: an agent is refused', async () => {
+    const pageId = await aPage();
+    expect(refused(await h.call('page.opens', { pageId }, AS_JUNIPER))).toMatchObject({
+      code: 'PERSON_ONLY',
+    });
   });
 
   it('is empty for a page with no opens', async () => {
     const pageId = await aPage();
-    expect(ran(await h.call('page.opens', { pageId }, AS_MAYA))).toEqual({
+    expect(ran(await h.call('page.opens', { pageId }, AS_MAYA_IN_APP))).toEqual({
       items: [],
       nextCursor: null,
     });

@@ -255,7 +255,7 @@
   "page.get tier=observe area=pages audience=- mcp=in-session,external",
   "page.list tier=observe area=pages audience=- mcp=in-session,external",
   "page.new_password tier=act area=pages audience=- mcp=in-session",
-  "page.opens tier=observe area=pages audience=- mcp=-",
+  "page.opens tier=observe area=pages audience=person mcp=-",
   "page.preview tier=observe area=pages audience=- mcp=in-session,external",
   "page.publish tier=act area=pages audience=- mcp=in-session,external",
   "page.share_link tier=act area=pages audience=- mcp=in-session",

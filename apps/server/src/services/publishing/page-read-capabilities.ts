@@ -225,7 +225,7 @@ export const pageOpensCapability = defineCapability({
   area: 'pages',
   input: PageOpensInputSchema,
   output: PageOpensOutputSchema,
-  surfaces: { http: pageDoor('get', '/api/pages/{pageId}/opens') },
+  surfaces: { http: pageDoor('get', '/api/pages/{pageId}/opens', { audience: 'person' }) },
   invoke: async (deps, input) => {
     const publishing = publishingDepsOf(deps);
     const log = await withPublishClient(publishing, (client) =>
