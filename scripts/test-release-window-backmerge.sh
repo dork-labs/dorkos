@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Fixture suite for rule 2 of scripts/release-window-check.sh: a PR into main
 # that changes VERSION passes only as the merge-tail app's back-merge, proven
-# against tag vX.Y.Z's commit (Security, DOR-5098 Q9), or as a hand release
-# RELEASE_HAND_PR names at its exact head that changes only release files.
-# MERGE_FREEZE lets no release through. A stubbed `gh` serves three trees (the
+# against tag vX.Y.Z's commit (Security, DOR-5098 Q9); the hand release
+# (RELEASE_HAND_PR) is gone (DOR-5612). MERGE_FREEZE lets no release through. A stubbed `gh` serves three trees (the
 # merge base, the PR head and the tag's commit) from files, and a stubbed `curl` answers npm, so
 # nothing reaches GitHub or npm (scripts/release/release-window-fixtures.sh,
 # shared with scripts/test-release-window-queue.sh). Needs bash, git, jq, awk.
