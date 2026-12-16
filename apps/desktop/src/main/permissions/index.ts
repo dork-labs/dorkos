@@ -1,5 +1,6 @@
-import type { Session } from 'electron';
+import type { Session, WebContents } from 'electron';
 import log from 'electron-log';
+import { spendCameraArm } from './camera-arm';
 
 /**
  * What the renderer is allowed to ask the operating system for.
@@ -40,12 +41,12 @@ import log from 'electron-log';
  * One more is granted only in part, by {@link isReadOfAHandedOverFile}: reading
  * a file the person dropped on the app (`fileSystem`, readable, not a folder).
  *
- * Everything else is denied, and the two worth naming are denied on purpose:
- * `media` (camera and microphone) because nothing in the product captures
- * either — `electron-builder.yml` strips the camera and microphone usage
- * strings from `Info.plist`, so on macOS a grant could not be honoured anyway —
- * and `openExternal` because leaving the app is the shell's decision, taken in
- * `window-manager.ts`, not the page's.
+ * One more is granted only once per click, by {@link isArmedCameraRequest}: the
+ * camera, for the composer's Camera row (DOR-4220). Never the microphone —
+ * `electron-builder.yml` keeps its usage string out of `Info.plist`.
+ *
+ * Everything else is denied, and `openExternal` is worth naming: leaving the
+ * app is the shell's decision, taken in `window-manager.ts`, not the page's.
  */
 export const GRANTED_PERMISSIONS: ReadonlySet<string> = new Set([
   'notifications',
@@ -88,6 +89,29 @@ function isReadOfAHandedOverFile(permission: string, details: FileAccessDetails)
     details.fileAccessType === 'readable' &&
     details.isDirectory === false
   );
+}
+
+/** What Chromium says about a `media` request; absent for every other one. */
+interface MediaRequestDetails {
+  mediaTypes?: string[];
+  isMainFrame?: boolean;
+}
+
+/**
+ * Whether a `media` request is the one photo a person's click just armed.
+ *
+ * All of it must hold: the main frame asked, for the camera and nothing else,
+ * and this page's arm was still fresh. The arm is spent by asking, whatever the
+ * answer — see `./camera-arm.ts`. Only the request handler can say yes; the
+ * check handler always says no, so nothing ever reports a standing grant.
+ *
+ * @param contents - The page that asked.
+ * @param details - The media fields of the request.
+ */
+function isArmedCameraRequest(contents: WebContents, details: MediaRequestDetails): boolean {
+  const armed = spendCameraArm(contents);
+  const cameraOnly = details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'video';
+  return armed && cameraOnly && details.isMainFrame === true;
 }
 
 /**
@@ -142,10 +166,17 @@ export function applyPermissionPolicy(
   target: Session,
   isTrustedOrigin: (url: string) => boolean
 ): void {
-  target.setPermissionRequestHandler((_webContents, permission, callback, details) => {
+  target.setPermissionRequestHandler((webContents, permission, callback, details) => {
     // Only the `fileSystem` member of the union carries the file fields.
     const fileDetails = 'fileAccessType' in details ? details : {};
-    const granted = decide(permission, details.requestingUrl, isTrustedOrigin, fileDetails);
+    const granted =
+      permission === 'media'
+        ? // Spend the arm before anything else can refuse, so a refused
+          // request still uses the click up.
+          isArmedCameraRequest(webContents, details) &&
+          Boolean(details.requestingUrl) &&
+          isTrustedOrigin(details.requestingUrl)
+        : decide(permission, details.requestingUrl, isTrustedOrigin, fileDetails);
     if (!granted) {
       log.info(
         `[permissions] Denied "${permission}" to ${details.requestingUrl || 'an unnamed frame'}.`

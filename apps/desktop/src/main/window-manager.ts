@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { applyContextMenu } from './context-menu';
 import { forwardFullscreenState } from './fullscreen';
 import { applyPermissionPolicy } from './permissions';
+import { setupCameraArm } from './permissions/camera-arm';
 import { forwardFocusState } from './window-focus';
 import { serverOrigin } from '../shared/server-address';
 import { bindTabSession, frontTabUrl, type WindowTabs } from './tab-session';
@@ -417,6 +418,13 @@ export function createWindow(options: CreateWindowOptions = {}): BrowserWindow {
   applyPermissionPolicy(win.webContents.session, (url) =>
     isOwnOrigin(url, options.getRendererUrl?.())
   );
+  // The one way past that policy's `media` refusal: a click in this window's
+  // own main frame buys one photo (DOR-4220). Registers once for the app.
+  setupCameraArm(win.webContents, {
+    isOwnFrame: (frame) =>
+      isOwnOrigin(frame.url, options.getRendererUrl?.()) &&
+      isOwnFrameOrigin(frame.origin, options.getRendererUrl?.()),
+  });
   revealWhenReady(win, state);
   // Before the load: the renderer asks for its tabs as its first act, and the
   // load goes straight to the one in front.
