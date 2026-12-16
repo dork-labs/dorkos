@@ -25,7 +25,7 @@ import {
 } from './publish-client.js';
 import type { PublishingDeps } from './publishing-deps.js';
 import type { PublishingKeyEntry } from './publishing-key.js';
-import { onService, publishingUnavailable } from './publishing-refusals.js';
+import { keyCannotShare, onService, publishingUnavailable } from './publishing-refusals.js';
 
 /** The key this install holds, and where it came from. */
 async function keptEntry(deps: PublishingDeps): Promise<PublishingKeyEntry | undefined> {
@@ -141,7 +141,9 @@ async function runWith<T>(
     // The key is checked before any file is read (§8.4).
     const key = await onService(() => client.key());
     if (!hasPublishAbility(key.abilities, ability)) {
-      throw publishingUnavailable('key_lacks_ability');
+      throw ability === 'pages:share'
+        ? keyCannotShare()
+        : publishingUnavailable('key_lacks_ability');
     }
   }
   return work(client);

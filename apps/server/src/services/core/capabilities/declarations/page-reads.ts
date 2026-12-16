@@ -12,6 +12,9 @@ export const PAGE_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A page marks when a turn that read outside words saved a version of it.
   'page.list': 'self',
   'page.get': 'self',
+  // The open log answers only how each opener got in and the owner's own list addresses, and
+  // only to the app's screen: no agent tool reads it.
+  'page.opens': 'local',
   // A preview names files in a folder the caller may already read, and the writes answer the
   // page the caller just saved. The key doors are a person's alone and never answer the key.
   'page.preview': 'local',
@@ -19,6 +22,7 @@ export const PAGE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'page.update': 'local',
   'page.take_down': 'local',
   'page.share_password': 'local',
+  'page.share_link': 'local',
   'page.new_password': 'local',
   'page.unshare': 'local',
   'publishing.key_status': 'local',

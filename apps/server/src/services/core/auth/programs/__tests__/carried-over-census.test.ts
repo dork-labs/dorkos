@@ -85,6 +85,7 @@ import { conformanceSampleInputs } from '../../../capabilities/__tests__/capabil
 import { telemetryDestinationDomain } from '../../../../telemetry/sink/destination-capabilities.js';
 import { programDomain } from '../program-capabilities.js';
 import { publishingDomain } from '../../../../publishing/index.js';
+import { taskViewDomain } from '../../../../tasks/view/task-view-capabilities.js';
 
 /** The domains that hold every person-barred capability, with stand-in deps. */
 const BARRED_DOMAINS = [
@@ -94,6 +95,8 @@ const BARRED_DOMAINS = [
   spaceComputersDomain,
   telemetryDestinationDomain,
   publishingDomain,
+  // A schedule's connected-app reads, for its card (DOR-4832).
+  taskViewDomain,
   // A person's switches at this computer (DOR-4978), over an empty line.
   {
     name: 'system',

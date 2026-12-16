@@ -1,13 +1,20 @@
 /**
  * The person's published pages (DOR-5302, spec `publish-and-share` §12.2), on
- * `/api/pages`: the list, a new version from a page's own source, and taking
- * one down.
+ * `/api/pages`: the list, one page's versions and who opened it, a new version
+ * from a page's own source, sharing, and taking one down.
  *
  * @module features/published-pages/model/use-published-pages
  */
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { PageRow, PageShareOutput, PageUpdateOutput } from '@dorkos/shared/publishing-schemas';
+import type {
+  PageDetail,
+  PageOpensPage,
+  PageRow,
+  PageShareOutput,
+  PageUpdateOutput,
+} from '@dorkos/shared/publishing-schemas';
+import { responseErrorDetails } from '@/layers/shared/lib';
 import { useTransport } from '@/layers/shared/model';
 import { refusalText, shareRefusalText } from '../lib/page-copy';
 
@@ -41,6 +48,59 @@ export function usePublishedPages() {
     retry: false,
     staleTime: 30_000,
   });
+}
+
+/**
+ * One page's versions, newest first, read when `enabled` (its details are open).
+ *
+ * @param pageId - The page.
+ * @param enabled - Whether to read it now.
+ */
+export function usePublishedPage(pageId: string, enabled: boolean) {
+  const transport = useTransport();
+  return useQuery<PageDetail>({
+    queryKey: [...publishedPagesKey, pageId],
+    queryFn: () => transport.getPage(pageId),
+    enabled,
+    retry: false,
+  });
+}
+
+/**
+ * Who opened one page, newest first: its first page of the log. A page taken
+ * down has none.
+ *
+ * @param pageId - The page.
+ * @param enabled - Whether to read it now.
+ */
+export function usePageOpens(pageId: string, enabled: boolean) {
+  const transport = useTransport();
+  return useQuery<PageOpensPage>({
+    queryKey: [...publishedPagesKey, pageId, 'opens'],
+    queryFn: () => transport.pageOpens(pageId, { limit: 50 }),
+    enabled,
+    retry: false,
+  });
+}
+
+/** Where the app keeps that DorkOS Publish said sharing by link isn't available yet. */
+const linkUnavailableKey = ['published-pages-link-unavailable'] as const;
+
+/**
+ * Whether DorkOS Publish has said sharing by link isn't available yet, this
+ * session. Nothing asks ahead: the first refusal turns the option off.
+ */
+export function useLinkUnavailable(): boolean {
+  return (
+    useQuery<boolean>({
+      queryKey: linkUnavailableKey,
+      queryFn: () => false,
+      initialData: false,
+      staleTime: Infinity,
+      // Kept for the session, so a closed screen doesn't forget it and offer it again.
+      gcTime: Infinity,
+    }).data ?? false
+  );
 }
 
 /**
@@ -118,25 +178,37 @@ export function useTakeDownPage() {
   return usePageChange(change);
 }
 
-/** Which password change: turn it on, make a new one, or stop sharing. */
-export type ShareChange = 'share' | 'new-password' | 'unshare';
+/** Which share change: the password on, a new one, the link on, or stop sharing. */
+export type ShareChange = 'share' | 'new-password' | 'link' | 'unshare';
 
 /**
- * Share a page by password, give it a new one, or stop sharing it. A new
- * password comes back in the answer, once; nothing keeps it.
+ * Share a page by password or by its link, give it a new password, or stop
+ * sharing it. A new password comes back in the answer, once; nothing keeps it.
+ * A link refusal that says it isn't available yet turns the option off.
  *
  * @param kind - Which change.
  */
 export function usePageShare(kind: ShareChange) {
   const transport = useTransport();
+  const queryClient = useQueryClient();
   const change = useCallback(
-    (page: PageRow): Promise<PageShareOutput> =>
-      kind === 'share'
-        ? transport.sharePagePassword(page.pageId)
-        : kind === 'new-password'
-          ? transport.newPagePassword(page.pageId)
-          : transport.unsharePage(page.pageId),
-    [transport, kind]
+    async (page: PageRow): Promise<PageShareOutput> => {
+      try {
+        return await (kind === 'share'
+          ? transport.sharePagePassword(page.pageId)
+          : kind === 'new-password'
+            ? transport.newPagePassword(page.pageId)
+            : kind === 'link'
+              ? transport.sharePageLink(page.pageId)
+              : transport.unsharePage(page.pageId));
+      } catch (error) {
+        if (responseErrorDetails(error)?.code === 'link_not_available') {
+          queryClient.setQueryData(linkUnavailableKey, true);
+        }
+        throw error;
+      }
+    },
+    [transport, kind, queryClient]
   );
   return usePageChange(change, shareRefusalText);
 }

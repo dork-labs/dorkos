@@ -45,6 +45,8 @@ const TASK_PROBLEM_CODES: Readonly<Record<string, ProblemCode>> = {
   account_not_allowed_here: 'account_not_allowed_here',
   nothing_to_undo: 'conflict',
   file_changed_since: 'precondition_failed',
+  connector_read_changed: 'precondition_failed',
+  connector_reads_no_agent: 'invalid_request',
 };
 
 /** The code a refusal with no mapped code answers with, by its status. */

@@ -21,6 +21,7 @@ import {
 } from '@/layers/shared/ui';
 import { pinnedText, updatedText, versionText, whoCanOpen } from '../lib/page-copy';
 import { usePageShare, useTakeDownPage, useUpdatePage } from '../model/use-published-pages';
+import { PageDetailsDialog } from './PageDetailsDialog';
 import { ShareDialog } from './ShareDialog';
 
 /** Phone rows are cards: each action keeps its label's width, at a 44px target. */
@@ -41,8 +42,9 @@ function withBreaks(link: string): ReactNode[] {
 /**
  * One published page (spec `publish-and-share` §12.2): its title, address, who
  * can open it, the version shown and when it last changed, with Open, Share,
- * Update and Take down. A shared page also has Stop sharing in its menu, the
- * owner's undo, behind one confirm. On a phone the actions sit under the text.
+ * Update and Take down. Details shows its list, versions and who opened it. A
+ * shared page also has Stop sharing in its menu, the owner's undo, behind one
+ * confirm. On a phone the actions sit under the text.
  */
 export function PublishedPageRow({ page }: { page: PageRow }) {
   const update = useUpdatePage();
@@ -51,6 +53,7 @@ export function PublishedPageRow({ page }: { page: PageRow }) {
   const [confirming, setConfirming] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const [details, setDetails] = useState(false);
   const changed = new Date(page.lastChangedAt);
   const changedOk = !Number.isNaN(changed.getTime());
 
@@ -70,7 +73,6 @@ export function PublishedPageRow({ page }: { page: PageRow }) {
   }
 
   const error = update.error ?? takeDown.error ?? unshare.error;
-  // DorkOS Publish refuses a new version of a page anyone else can open (PS6): no Update there.
   const shared = Object.values(page.waysIn).some(Boolean);
   return (
     <li className="flex flex-col gap-3 rounded-lg border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -95,9 +97,6 @@ export function PublishedPageRow({ page }: { page: PageRow }) {
             </>
           )}
         </p>
-        {shared && (
-          <p className="text-muted-foreground text-xs">Shared pages can’t be updated here yet.</p>
-        )}
         {page.pinnedVersion !== null && (
           <p className="text-muted-foreground text-xs">{pinnedText(page.shownVersion)}</p>
         )}
@@ -124,18 +123,16 @@ export function PublishedPageRow({ page }: { page: PageRow }) {
         >
           Share
         </Button>
-        {!shared && (
-          <Button
-            variant="outline"
-            size="sm"
-            className={ACTION}
-            disabled={update.isPending || takeDown.isPending}
-            onClick={() => void handleUpdate()}
-            aria-label={`Update ${page.title}`}
-          >
-            {update.isPending ? 'Updating…' : 'Update'}
-          </Button>
-        )}
+        <Button
+          variant="outline"
+          size="sm"
+          className={ACTION}
+          disabled={update.isPending || takeDown.isPending}
+          onClick={() => void handleUpdate()}
+          aria-label={`Update ${page.title}`}
+        >
+          {update.isPending ? 'Updating…' : 'Update'}
+        </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -149,6 +146,7 @@ export function PublishedPageRow({ page }: { page: PageRow }) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setDetails(true)}>Details</DropdownMenuItem>
             {shared && (
               <DropdownMenuItem disabled={unshare.isPending} onSelect={() => setStopping(true)}>
                 {unshare.isPending ? 'Stopping…' : 'Stop sharing'}
@@ -160,6 +158,7 @@ export function PublishedPageRow({ page }: { page: PageRow }) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <PageDetailsDialog page={page} open={details} onOpenChange={setDetails} />
       <ShareDialog
         page={page}
         open={sharing}
@@ -190,7 +189,7 @@ export function PublishedPageRow({ page }: { page: PageRow }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Take down “{page.title}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              Its link stops working and its files are deleted.
+              Its link stops working and its files are deleted. Its open history is cleared.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

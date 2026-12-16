@@ -14,6 +14,8 @@ import type {
   TaskRunPage,
   TaskTemplate,
   CancelTaskRunResponse,
+  ConnectorReadMatch,
+  TaskConnectorReadsResponse,
 } from '@dorkos/shared/types';
 import { createTransportApiClient } from './api-client';
 import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
@@ -58,6 +60,22 @@ export function createTasksMethods(baseUrl: string) {
         path: { id: taskId },
         body: capAt === null ? { hash } : { capAt, hash },
       })) as Task;
+    },
+
+    async getTaskConnectorReads(taskId: string): Promise<TaskConnectorReadsResponse> {
+      return (await api.call('tasks.view_connector_reads', {
+        path: { id: taskId },
+      })) as TaskConnectorReadsResponse;
+    },
+
+    async approveTaskConnectorReads(
+      taskId: string,
+      reads: ConnectorReadMatch[]
+    ): Promise<TaskConnectorReadsResponse> {
+      return (await api.call('tasks.approveConnectorReads', {
+        path: { id: taskId },
+        body: { reads },
+      })) as TaskConnectorReadsResponse;
     },
 
     // A run with no permission mode sends no body.

@@ -58,6 +58,7 @@ import {
   OPERATOR_ONLY_TRIGGER_REFUSAL,
 } from '../services/tasks/task-write-policy.js';
 import { mountTaskModeUndo } from './task-mode-undo.js';
+import { mountTaskConnectorReads } from './task-connector-reads.js';
 import type { TasksRouterDeps } from './tasks-deps.js';
 import { createTaskHttp } from './tasks-create-http.js';
 import { updateTaskHttp } from './tasks-update-http.js';
@@ -273,5 +274,6 @@ export function createTasksRoutes(deps: TasksRouterDeps): Hono<ApiEnv> {
 
   // A person putting back a mode an agent set without asking (DOR-3703).
   mountTaskModeUndo(router, deps);
+  mountTaskConnectorReads(router, deps);
   return router;
 }

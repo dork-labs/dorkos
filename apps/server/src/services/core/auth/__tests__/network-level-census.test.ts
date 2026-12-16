@@ -266,6 +266,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'POST /api/tasks/:id/undo-agent-mode',
       // Approving a changed SKILL file lifts a cap, so it is an approval: refused (DOR-3703, M4).
       'POST /api/tasks/:id/approve-file',
+      // Approving a schedule's connected-app reads is an approval: refused (DOR-4832).
+      'POST /api/tasks/:id/connector-reads',
       'PATCH /api/permissions/defaults',
       'PUT /api/permissions/preset',
       'PATCH /api/agents/:agentId/permissions',

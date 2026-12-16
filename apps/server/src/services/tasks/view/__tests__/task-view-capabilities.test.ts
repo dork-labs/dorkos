@@ -63,6 +63,7 @@ function fakeReader(): TaskViewReader & { listRuns: ReturnType<typeof vi.fn> } {
   const runs = [run('r-scout', 's-scout'), run('r-atlas', 's-atlas'), run('r-global', 's-global')];
   return {
     listTasks: vi.fn(async (): Promise<Task[]> => []),
+    connectorReads: async () => null,
     scheduleOwners: () =>
       new Map([
         ['s-scout', 'scout'],

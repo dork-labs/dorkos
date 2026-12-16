@@ -67,6 +67,25 @@ describe('settleRunAllowList', () => {
     }
   );
 
+  it('runs a one-shot task by hand without its approved reads, even with no list (DOR-4832)', async () => {
+    const task = createMockSchedule({
+      approvedAllow: null,
+      runOnce: true,
+      cron: '',
+      requestedConnectorReads: ['linear:LINEAR_LIST_LINEAR_ISSUES'],
+      approvedConnectorReads: [
+        {
+          request: 'linear:LINEAR_LIST_LINEAR_ISSUES',
+          connectionId: 'conn-1',
+          operationRevisionId: 'rev-1',
+          agentId: 'agent-1',
+        },
+      ],
+    });
+    const settled = await settleRunAllowList(task, { trigger: 'manual' }, src());
+    expect(settled.approvedConnectorReads).toBeUndefined();
+  });
+
   it('runs a one-shot task that was later given a cron without its list', async () => {
     const task = createMockSchedule({ approvedAllow: [rule], runOnce: true, cron: '*/5 * * * *' });
     await expect(settleRunAllowList(task, scheduled, src())).resolves.toMatchObject({

@@ -212,6 +212,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   'GET /api/tasks/runs skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks/runs/:id skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks/templates skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
+  'GET /api/tasks/:id/connector-reads skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   ...Object.fromEntries(
     [
       'POST /api/extensions/:id/dismiss-approval',

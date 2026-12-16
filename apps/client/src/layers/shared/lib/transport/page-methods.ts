@@ -7,7 +7,9 @@
  * @module shared/lib/transport/page-methods
  */
 import type {
+  PageDetail,
   PageListPage,
+  PageOpensPage,
   PagePreview,
   PageShareOutput,
   PageUpdateInput,
@@ -32,6 +34,19 @@ export function createPageMethods(baseUrl: string) {
       return answer as PageListPage;
     },
 
+    async getPage(pageId: string): Promise<PageDetail> {
+      const answer = await api.call('page.get', { path: { pageId } });
+      return answer as PageDetail;
+    },
+
+    async pageOpens(
+      pageId: string,
+      query: { cursor?: string; limit?: number } = {}
+    ): Promise<PageOpensPage> {
+      const answer = await api.call('page.opens', { path: { pageId }, query });
+      return answer as PageOpensPage;
+    },
+
     async previewPageUpdate(pageId: string): Promise<PagePreview> {
       const answer = await copyApi.call('page.preview', { body: { pageId } });
       return answer as PagePreview;
@@ -48,6 +63,11 @@ export function createPageMethods(baseUrl: string) {
 
     async sharePagePassword(pageId: string): Promise<PageShareOutput> {
       const answer = await api.call('page.share_password', { path: { pageId }, body: {} });
+      return answer as PageShareOutput;
+    },
+
+    async sharePageLink(pageId: string): Promise<PageShareOutput> {
+      const answer = await api.call('page.share_link', { path: { pageId }, body: {} });
       return answer as PageShareOutput;
     },
 
