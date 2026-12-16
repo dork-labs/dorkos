@@ -3,7 +3,7 @@
  "id": "261124-132333",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-24T14:11:13Z; the verdict is computed on 2026-12-25.",
- "computed_at": "2026-12-16T00:59:56.447Z",
+ "computed_at": "2026-12-16T15:54:05.820Z",
  "hypothesis_hash": "840c0c5866b7466b",
  "metric": "tracked.merged-to-released",
  "anchor": "2026-11-24T14:11:13Z",
@@ -40,6 +40,7 @@
   "261206-033947",
   "261206-035422",
   "261206-055315",
+  "261211-153308",
   "261215-212939"
  ],
  "slo": null

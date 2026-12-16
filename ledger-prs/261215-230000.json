@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261215-230000",
+ "file": "ci/ledger/261215-230000-community-pg-release-commit-parent.md",
+ "pr": 5734,
+ "merged_at": "2026-12-16T04:55:56Z",
+ "sha": "40eae30fa65f1d6a17b1007c7750a4ab00a2d2d1",
+ "resolved_at": "2026-12-16T15:54:05.820Z"
+}

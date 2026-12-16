@@ -3,7 +3,7 @@
  "id": "261205-042159",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-19T05:31:50Z; the verdict is computed on 2026-12-20.",
- "computed_at": "2026-12-16T00:59:56.447Z",
+ "computed_at": "2026-12-16T15:54:05.820Z",
  "hypothesis_hash": "8140bd030397070b",
  "metric": "gate.wf.claude-code-review.review.failure_rate@pull_request",
  "anchor": "2026-12-05T05:31:50Z",
@@ -29,7 +29,8 @@
   "value": 0.056
  },
  "confounders": [
-  "261206-030000"
+  "261206-030000",
+  "261215-203145"
  ],
  "slo": null
 }

@@ -3,7 +3,7 @@
  "id": "261130-230317",
  "verdict": "pending",
  "reason": "Waiting: 2 of 15 after-window days not collected (2026-11-30, 12-01); backfill reaches them first.",
- "computed_at": "2026-12-16T00:59:56.447Z",
+ "computed_at": "2026-12-16T15:54:05.820Z",
  "hypothesis_hash": "ebed105508c2a164",
  "metric": "tracked.repeat-ejections",
  "anchor": "2026-11-30T23:53:18Z",
@@ -19,8 +19,8 @@
  "before": {
   "from": "2026-11-23T23:53:18Z",
   "to": "2026-11-30T23:53:18Z",
-  "n": 42,
-  "value": 14
+  "n": 60,
+  "value": 18.7
  },
  "after": {
   "from": "2026-11-30T23:53:18Z",

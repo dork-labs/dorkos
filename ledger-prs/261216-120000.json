@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261216-120000",
+ "file": "ci/ledger/261216-120000-security-is-not-a-hold-reason.md",
+ "pr": 5745,
+ "merged_at": "2026-12-16T14:41:34Z",
+ "sha": "5c409010783ba6202496ac8f8fefc1ee1aefa405",
+ "resolved_at": "2026-12-16T15:54:05.820Z"
+}

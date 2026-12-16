@@ -367,7 +367,7 @@
   <body>
     <main>
       <h1>CI report for 2026-12-15</h1>
-      <p class="sub">Computed by ci-steward from real runs. Daily run. 12 red, 164 amber open. Collected 2026-12-16T00:59:56.447Z.</p>
+      <p class="sub">Computed by ci-steward from real runs. Daily run. 12 red, 165 amber open. Collected 2026-12-16T00:59:56.447Z.</p>
 
       <div class="panel headline red">
         <span class="lamp"></span>
@@ -1238,8 +1238,12 @@
           <div class="trigger-head">261114-001242 proposed 30+ days ago, untouched: scripts-test runs the open-PR cap and PR age list fixtures</div>
           <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
           <div class="trigger-meta mono">stale-ledger:261114-001242 · since 2026-12-15</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261123-010539 due 2026-11-30, no verdict: credential-free-build, two tasks at a time, must not slow past its ceiling</div>
+          <div>Fix: Check its PR numbers are in the entry and its days were collected.</div>
+          <div class="trigger-meta mono">stale-ledger:261123-010539 · gate.wf.credential-free-build.credential-free-build.duration_p90@pull_request · since 2026-12-15 · proposed: 261117-143945</div>
         </div>
-      <p class="note">Computed from the data, never written by a model. Nothing here opens a pull request or changes anything; a person or an agent decides, and proposes the narrowest change that could move the number.</p><p class="note">Cleared: headroom:wf.desktop-smoke.packaged-runtime, main-red:047e939d5922, main-red:2123c491553c, main-red:39b69a2bd3d9, main-red:b2051325882c, main-red:c82a869a82c3, gate-failure-spike:wf.harness-windows.harness-windows, gate-failure-spike:wf.security-gate.security-gate, gate-failure-spike:wf.test.codex-sandbox, gate-failure-spike:wf.test.test-shard, gate-cost:wf.queue-reentry.sweep.</p></div>
+      <p class="note">Computed from the data, never written by a model. Nothing here opens a pull request or changes anything; a person or an agent decides, and proposes the narrowest change that could move the number.</p></div>
       </div>
 
       <h2>That day (2026-12-15)</h2>
@@ -1361,8 +1365,8 @@
             <td data-label="Why">Confounded: 261115-201939, 261115-205154, 261116-114104, 261116-114302, 261116-214202,…<div class="note">queue-build better: 30 → 26.8.</div></td>
           </tr><tr>
             <td class="measure name"><div>merge-tail: ask GitHub again when mergeability is still being computed</div><div class="note mono">261117-174608 · reverted</div></td>
-            <td data-label="Result"><span class="tag pending">pending</span></td>
-            <td data-label="Why">Waiting: 1 of 8 after-window days not collected (2026-11-25); backfill reaches them first.</td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Too little data: n=0 in the after-window (2026-11-18T14:18:12Z to 2026-11-25T14:18:12Z), below the minimum of 10.</td>
           </tr><tr>
             <td class="measure name"><div>the merge queue takes out an entry whose head lacks Security&#39;s label or a verify proof, whoever queued it</div><div class="note mono">261118-183332 · reverted</div></td>
             <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
@@ -1370,7 +1374,59 @@
           </tr><tr>
             <td class="measure name"><div>the merge queue takes out a config or migration head queued without QA&#39;s real-data label after it</div><div class="note mono">261121-191243 · reverted</div></td>
             <td data-label="Result"><span class="tag pending">pending</span></td>
-            <td data-label="Why">Waiting: 4 of 15 after-window days not collected (2026-11-25, 11-29 to 12-01); backfill reaches them first.</td>
+            <td data-label="Why">Waiting: 3 of 15 after-window days not collected (2026-11-29 to 12-01); backfill reaches them first.</td>
+          </tr><tr>
+            <td class="measure name"><div>credential-free-build stops running out of memory mid-build</div><div class="note mono">261123-005727 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261124-012610 changed the same gate inside the after-window…<div class="note">queue-green worse: 0.8638 → 0.7879.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>credential-free-build, two tasks at a time, must not slow past its ceiling</div><div class="note mono">261123-010539 · active</div></td>
+            <td data-label="Result"><span class="tag pending">pending</span></td>
+            <td data-label="Why">Waiting: 2 of 8 after-window days not collected (2026-11-29, 11-30); backfill reaches them first.</td>
+          </tr><tr>
+            <td class="measure name"><div>Queue and canary unit tests run in ten shards</div><div class="note mono">261123-194400 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261123-194610, 261123-195020, 261123-195117, 261124-015041,…<div class="note">queue-build better: 26.8 → 20.9.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>main saves the test and browser build caches after every merge, not only from the scheduled canary</div><div class="note mono">261123-194610 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261123-194400, 261123-194934, 261123-195020, 261123-195117,…<div class="note">queue-build better: 26.8 → 22.2.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>a pull request whose diff no browser leg loads skips the four PR smoke shards</div><div class="note mono">261123-194934 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261123-194610, 261123-195020, 261123-232545, 261124-001240, 261124-012610, 261124-014413, 261124-122114,…</td>
+          </tr><tr>
+            <td class="measure name"><div>main&#39;s scheduled canary runs once a day, not four times, now that every merge saves the build caches</div><div class="note mono">261123-195020 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261122-032540, 261123-194400, 261123-194610, 261123-194934, 261123-195117, 261123-220533, 261124-003000,…</td>
+          </tr><tr>
+            <td class="measure name"><div>a pull request runs the test files that import its change, not every file of every planned suite</div><div class="note mono">261123-195117 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261124-015041, 261124-131757, 261124-133558, 261125-184450, 261201-031027 changed the same gate inside the…</td>
+          </tr><tr>
+            <td class="measure name"><div>A per-package test budget, and pass-count floors that never charge for a deliberate deletion</div><div class="note mono">261123-220533 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261124-003748, 261124-121336, 261124-125357, 261124-140450, 261125-025648, 261125-065516, 261125-191359,…</td>
+          </tr><tr>
+            <td class="measure name"><div>The 500-line ratchet holds test files too, in their own baseline</div><div class="note mono">261124-003748 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261125-233242, 261126-024020, 261126-032354, 261126-033340, 261126-045353, 261126-090338, 261128-184355,…</td>
+          </tr><tr>
+            <td class="measure name"><div>a PR the merge queue took out goes back in by itself once it is green and mergeable</div><div class="note mono">261124-152032 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261124-201138, 261125-005206, 261201-134200 changed the same gate…<div class="note">queue-green worse: 0.8275 → 0.7761.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>Timed workflows fire: daily slots off minute 0 with an after-push backstop, event triggers for review-redispatch and release-window-refresh</div><div class="note mono">261124-161126 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261124-173653, 261130-202508, 261201-024639, 261201-121013, 261201-134200 changed the same gate inside the…</td>
+          </tr><tr>
+            <td class="measure name"><div>Check the private inbox on each Windows custody runner</div><div class="note mono">261124-184623 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261202-201524, 261203-120505, 261204-060845, 261208-074515 changed the same gate inside the after-window…</td>
+          </tr><tr>
+            <td class="measure name"><div>a PR waiting on auto-merge that conflicts with main gets told why nothing runs</div><div class="note mono">261124-201138 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261125-005206, 261201-134200 changed the same gate inside the after-window (2026-11-24T21:07:43Z to…</td>
           </tr><tr>
             <td class="measure name"><div>A label change re-runs the required workflows&#39; runs on the pull request&#39;s head</div><div class="note mono">261201-181215 · reverted</div></td>
             <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
@@ -1406,7 +1462,7 @@ gh:… Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_I
         <p class="note">Blind spot: <span class="mono">--no-verify</span> commits and pushes skip the local timer, so they never show up here.</p>
       </div>
 
-      <footer>Rendered 2026-12-16T00:59:56.447Z by ci-steward from the ci-steward-data branch. Machine-readable: latest.json, triggers.json, verdicts/*.json, and the Monday deep summary reports/YYYY-Www.md.</footer>
+      <footer>Rendered 2026-12-16T15:54:05.820Z by ci-steward from the ci-steward-data branch. Machine-readable: latest.json, triggers.json, verdicts/*.json, and the Monday deep summary reports/YYYY-Www.md.</footer>
     </main>
   </body>
 </html>

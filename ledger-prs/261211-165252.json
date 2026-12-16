@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261211-165252",
+ "file": "ci/ledger/261211-165252-release-gate-exact-p-signoffs.md",
+ "pr": 5539,
+ "merged_at": "2026-12-16T04:01:49Z",
+ "sha": "92447c38fed0e795bc8a4065f92e4b980dba5a5e",
+ "resolved_at": "2026-12-16T15:54:05.820Z"
+}

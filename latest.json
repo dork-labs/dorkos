@@ -192,7 +192,7 @@
  "safeguards_ok": true,
  "triggers": {
   "red": 12,
-  "amber": 164,
+  "amber": 165,
   "top": "Collector unhealthy 3 of 3 days (2026-12-13, 2026-12-14, 2026-12-15): Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
  }
 }

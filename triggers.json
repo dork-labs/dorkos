@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "date": "2026-12-15",
- "computed_at": "2026-12-16T00:59:56.447Z",
+ "computed_at": "2026-12-16T15:54:05.820Z",
  "constraint": "collector-health",
  "canary_since": "2026-09-21T05:17:15Z",
  "open": [
@@ -1940,129 +1940,18 @@
    "ledger_entry": null,
    "first_fired": "2026-12-15",
    "last_fired": "2026-12-15"
+  },
+  {
+   "id": "stale-ledger:261123-010539",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "gate.wf.credential-free-build.credential-free-build.duration_p90@pull_request",
+   "what": "261123-010539 due 2026-11-30, no verdict: credential-free-build, two tasks at a time, must not slow past its ceiling",
+   "action": "Check its PR numbers are in the entry and its days were collected.",
+   "ledger_entry": "261117-143945",
+   "first_fired": "2026-12-15",
+   "last_fired": "2026-12-15"
   }
  ],
- "cleared": [
-  {
-   "id": "headroom:wf.desktop-smoke.packaged-runtime",
-   "rule": "headroom",
-   "severity": "red",
-   "scope": "wf.desktop-smoke.packaged-runtime",
-   "what": "wf.desktop-smoke.packaged-runtime p95 uses 92.1% of its time limit (n=180).",
-   "action": "Make it faster. Raising the limit hides it; the next green run still gets killed.",
-   "ledger_entry": "261002-161720",
-   "first_fired": "2026-11-26",
-   "last_fired": "2026-12-13"
-  },
-  {
-   "id": "main-red:047e939d5922",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 24 min (047e939).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-08",
-   "last_fired": "2026-12-13"
-  },
-  {
-   "id": "main-red:2123c491553c",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 25 min (2123c49).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-08",
-   "last_fired": "2026-12-13"
-  },
-  {
-   "id": "main-red:39b69a2bd3d9",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 25 min (39b69a2).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-07",
-   "last_fired": "2026-12-13"
-  },
-  {
-   "id": "main-red:b2051325882c",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 25 min (b205132).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-07",
-   "last_fired": "2026-12-13"
-  },
-  {
-   "id": "main-red:c82a869a82c3",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 25 min (c82a869).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-07",
-   "last_fired": "2026-12-13"
-  },
-  {
-   "id": "gate-failure-spike:wf.harness-windows.harness-windows",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.harness-windows.harness-windows",
-   "what": "wf.harness-windows.harness-windows failed 2.2%, was 0.9% (2.41x). 7d vs 7d, n=626/755.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": "261004-203003",
-   "first_fired": "2026-12-10",
-   "last_fired": "2026-12-13"
-  },
-  {
-   "id": "gate-failure-spike:wf.security-gate.security-gate",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.security-gate.security-gate",
-   "what": "wf.security-gate.security-gate failed 8.3%, was 4.9% (1.69x). 7d vs 7d, n=1389/1348.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": "261115-180313",
-   "first_fired": "2026-12-13",
-   "last_fired": "2026-12-13"
-  },
-  {
-   "id": "gate-failure-spike:wf.test.codex-sandbox",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.test.codex-sandbox",
-   "what": "wf.test.codex-sandbox failed 0.3%, was 0.2% (1.68x). 7d vs 7d, n=1163/1304.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": "261103-214142",
-   "first_fired": "2026-12-13",
-   "last_fired": "2026-12-13"
-  },
-  {
-   "id": "gate-failure-spike:wf.test.test-shard",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.test.test-shard",
-   "what": "wf.test.test-shard failed 4%, was 2.5% (1.61x). 7d vs 7d, n=7818/8896.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": "260921-011949",
-   "first_fired": "2026-12-09",
-   "last_fired": "2026-12-13"
-  },
-  {
-   "id": "gate-cost:wf.queue-reentry.sweep",
-   "rule": "gate-cost",
-   "severity": "amber",
-   "scope": "wf.queue-reentry.sweep",
-   "what": "wf.queue-reentry.sweep p90 0.4 min, was 0.2 (+71.4%). 7d vs 7d.",
-   "action": "Find the step that grew. Cheaper now than a timeout raise later.",
-   "ledger_entry": null,
-   "first_fired": "2026-12-08",
-   "last_fired": "2026-12-13"
-  }
- ]
+ "cleared": []
 }

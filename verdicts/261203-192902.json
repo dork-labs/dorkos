@@ -3,7 +3,7 @@
  "id": "261203-192902",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-17T21:56:43Z; the verdict is computed on 2026-12-18.",
- "computed_at": "2026-12-16T00:59:56.447Z",
+ "computed_at": "2026-12-16T15:54:05.820Z",
  "hypothesis_hash": "b59c2effc484346d",
  "metric": "gate.wf.harness-windows.harness-windows.duration_p90@pull_request",
  "anchor": "2026-12-03T21:56:43Z",
