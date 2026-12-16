@@ -192,6 +192,8 @@ jobs:
       previous: ${{ steps.plan.outputs.previous }}
       # The release branch tip the gate checked before TAG; the tag goes there or nowhere.
       tip: ${{ steps.decide.outputs.tip }}
+      # `<X.Y.Z> <P>` when the tag waits for QA's GO alone; empty otherwise.
+      qa_go: ${{ steps.decide.outputs.qa_go }}
       rollback: ${{ steps.plan.outputs.rollback }}
       live: ${{ steps.plan.outputs.live }}
       day: ${{ steps.plan.outputs.day }}
@@ -242,6 +244,7 @@ jobs:
             echo "decision=$decision"
             echo "previous=$(jq -r .previous "$RUNNER_TEMP/facts.json")"
             echo "tip=$(jq -r '.inflight.branchSha // ""' "$RUNNER_TEMP/facts.json")"
+            echo "qa_go=$(bash tools/scripts/release/qa-go-ask.sh parse "$decision")"
           } >>"$GITHUB_OUTPUT"
 
       - name: Pick the release point P
@@ -443,6 +446,43 @@ jobs:
           name: daily-release-cut-v${{ needs.plan.outputs.version }}
           path: ${{ github.workspace }}/cut-record.json
           overwrite: true # a re-run of the cut job replaces its own attempt's record
+
+  # The tag waits for QA's GO, the one sign-off nobody else is told about
+  # (DOR-5689): open a release-ok issue asking for it, or find the open one,
+  # and link it from the run summary. QA answers there; its heartbeat reads
+  # open ones. No secret: the run's own token, allowed to write issues.
+  qa-ask:
+    needs: plan
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
+      !inputs.rehearse && needs.plan.outputs.qa_go != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      REPO: ${{ github.repository }}
+      QA_GO: ${{ needs.plan.outputs.qa_go }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: tools
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/release/qa-go-ask.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Ask QA for its GO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          read -r version p <<<"$QA_GO"
+          out=$(bash tools/scripts/release/qa-go-ask.sh ask "$version" "$p")
+          echo "$out"
+          echo "The tag for v$version waits for QA's GO at \`$p\`: ${out#* }" >>"$GITHUB_STEP_SUMMARY"
 
   advance:
     needs: plan
