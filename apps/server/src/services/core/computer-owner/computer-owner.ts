@@ -62,7 +62,7 @@ export function computerOwnerOver(readOwnerId: () => string | null): ComputerOwn
 }
 
 /** The check before startup hands one over: nobody owns this computer. */
-export const UNWIRED_COMPUTER_OWNER: ComputerOwner = Object.freeze(computerOwnerOver(() => null));
+const UNWIRED_COMPUTER_OWNER: ComputerOwner = Object.freeze(computerOwnerOver(() => null));
 
 let wired: ComputerOwner | undefined;
 

@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
-import { isProtectedLaunchFolder } from '../../session/launch/launch-caller.js';
+import { folderMayHoldTurns } from '../../core/computer-reads/computer-reads.js';
 import { isProtectedPath } from '../../core/protected-paths/protected-path-check.js';
 import { protectedPathRoots } from '../../core/protected-paths/protected-path-roots.js';
 
@@ -48,8 +48,10 @@ export function decideRunPlacement(placement: {
 }): 'keep' | 'agent' | 'fresh' | 'refuse' {
   const { cwd, agentPath } = placement;
   if (agentPath === undefined) return isHomeOrDataFolder(cwd) ? 'fresh' : 'keep';
-  if (!isProtectedLaunchFolder(cwd, agentPath)) return 'keep';
-  return isProtectedLaunchFolder(agentPath, agentPath) ? 'refuse' : 'agent';
+  // Only a plain no refuses a folder: `decided-at-start` is the computer that
+  // starts the run deciding, and a face with no answer says no.
+  if (folderMayHoldTurns(cwd, agentPath) !== 'no') return 'keep';
+  return folderMayHoldTurns(agentPath, agentPath) === 'no' ? 'refuse' : 'agent';
 }
 
 /**

@@ -22,6 +22,9 @@ import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { noteScaffoldTrusted } from '../../pin/path-trust-edits.js';
 import { grantsDigestOf, bundleDigestOf } from '../../pin/extension-path-trust.js';
 import { liveDigestOf } from '../../pin/extension-content-pin.js';
+import { useRealComputerReads } from '../../../runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 describe('a waiting copy whose folder is gone', () => {
   it('retires the card on a native delete signal before discovery runs', async () => {

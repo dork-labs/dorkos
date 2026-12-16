@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { ApprovalCallback } from '@dorkos/doe';
+import { canonicalPath, type ApprovalCallback } from '@dorkos/doe';
 import type { StreamEvent } from '@dorkos/shared/types';
-import type { ToolDecisionOptions } from '@dorkos/shared/agent-runtime';
+import type { ToolDecisionOptions, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 
 import { resolveApprovalDecision } from '../shared/policy/approvals.js';
 import {
@@ -11,6 +11,9 @@ import {
 import { turnProtectedRoots } from '../shared/policy/turn-protected-roots.js';
 import { checkShellCommand, type ShellCommandVerdict } from '../shared/policy/package-hooks.js';
 import { checkShellProtectedWrites } from '../shared/policy/shell-protected-writes.js';
+import { heldWriteRefusal, turnHeldFolders, turnIsHeld } from '../shared/policy/held-folders.js';
+import { heldRefusalReason, recordRuntimeRefusal } from '../claude-code/audit-tool-hooks.js';
+import type { FolderHold } from '../claude-code/folder-settings/dev-link-deny.js';
 import type { ShellChecker } from '../claude-code/shell-guard/guard-host.js';
 import { logger, logError } from '../../../lib/logger.js';
 import { PendingApprovalRegistry } from '../shared/timing/pending-approval-registry.js';
@@ -41,10 +44,31 @@ export class DoeApprovals {
     signal: AbortSignal,
     unattended = false,
     hostTools: ReadonlySet<string> = new Set(),
-    protectedRoots?: ProtectedPathRoots
+    protectedRoots?: ProtectedPathRoots,
+    permissionCeiling?: TurnPermissionCeiling
   ): ApprovalCallback {
     return async (tool, args, context) => {
       if (signal.aborted || context.signal.aborted) return 'deny';
+      // A held turn may not change a folder whose code runs with no click (DOR-5023), in any mode:
+      // read per call, and only for a write, so a mark that lands mid-turn counts from the next one.
+      const turn = {
+        sessionId: context.sessionId,
+        ...(permissionCeiling ? { permissionCeiling } : {}),
+      };
+      const turnRoots = protectedRoots ?? turnProtectedRoots(context.workingDirectory);
+      // An unheld turn is answered without waiting, as before; only a held one reads its folders.
+      const heldNow = async () =>
+        turnIsHeld(turn, turnRoots) ? turnHeldFolders(turn, turnRoots) : undefined;
+      /** Refuse a held turn's call, recorded in Activity with the hold that applied. */
+      const refuseHeld = (reason: string, heldBy: FolderHold) => {
+        recordRuntimeRefusal(
+          'doe',
+          { sessionId: context.sessionId, cwd: context.workingDirectory },
+          { toolCallId: context.callId ?? randomUUID(), toolName: tool.name, input: args },
+          heldRefusalReason(heldBy)
+        );
+        return { decision: 'deny' as const, reason };
+      };
       if (
         ['read', 'search', 'write', 'edit'].includes(tool.name) &&
         args &&
@@ -67,6 +91,22 @@ export class DoeApprovals {
           });
           return 'deny';
         }
+        const heldFolders =
+          EDIT_TOOLS.has(tool.name) && turnIsHeld(turn, turnRoots)
+            ? await turnHeldFolders(turn, turnRoots)
+            : undefined;
+        // As written and as Doe's write tool will resolve it: links first, then `..`.
+        const real = heldFolders
+          ? await canonicalPath(args.path, context.workingDirectory).catch(() => undefined)
+          : undefined;
+        const held =
+          heldFolders &&
+          heldWriteRefusal(
+            [args.path, ...(real ? [real] : [])],
+            context.workingDirectory,
+            heldFolders
+          );
+        if (heldFolders && held) return refuseHeld(held, heldFolders.heldBy);
       }
       // The protected-files list (DOR-4522), then an installed package's own
       // shell guards, run before any mode allows the call, Full included: Doe
@@ -81,6 +121,7 @@ export class DoeApprovals {
           typeof args.command === 'string'
             ? args.command
             : undefined;
+        const heldFolders = await heldNow();
         const listed = await checkShellProtectedWrites({
           command,
           roots: {
@@ -91,9 +132,13 @@ export class DoeApprovals {
           // A shell call is put to a person unless this mode approves it (below, `other`).
           raisesCard: resolveApprovalDecision(mode, 'other') !== 'auto-approve',
           runtime: 'doe',
+          ...(heldFolders ? { heldFolders } : {}),
           ...(this.shellCheck ? { check: this.shellCheck } : {}),
         });
         if (signal.aborted || context.signal.aborted) return 'deny';
+        if (!listed.allowed && listed.held && heldFolders) {
+          return refuseHeld(listed.reason, heldFolders.heldBy);
+        }
         if (!listed.allowed) return { decision: 'deny', reason: listed.reason };
         let verdict: ShellCommandVerdict;
         try {

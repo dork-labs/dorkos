@@ -21,7 +21,7 @@ import {
 import type { BrowserPillState, BrowserStatusPillActions } from '../model/browser-pill-state';
 
 /** Props for {@link BrowserStatusPill}. */
-export interface BrowserStatusPillProps extends BrowserStatusPillActions {
+interface BrowserStatusPillProps extends BrowserStatusPillActions {
   /** The pill's state. */
   state: BrowserPillState;
   /** The agent's name, or null when the chat has none to show. */
@@ -50,6 +50,7 @@ interface PillCopy {
  *
  * @param askedAt - When the agent asked.
  * @param now - The current time.
+ * @internal Exported for testing.
  */
 export function askedAgo(askedAt: string, now: number): string {
   const minutes = Math.max(0, Math.floor((now - Date.parse(askedAt)) / 60_000));
@@ -129,7 +130,7 @@ const PILL_WORDS = new Set([
  *
  * @param agentName - The agent's name, or null.
  */
-export function pillAgentName(agentName: string | null): string | null {
+function pillAgentName(agentName: string | null): string | null {
   const name = agentName?.trim();
   if (!name) return null;
   return PILL_WORDS.has(name.toLowerCase()) ? `“${name}”` : name;
@@ -141,6 +142,7 @@ export function pillAgentName(agentName: string | null): string | null {
  * @param state - The pill's state.
  * @param agentName - The agent's name, or null.
  * @param now - The current time, for P3's "Asked … ago".
+ * @internal Exported for testing.
  */
 export function browserPillCopy(
   state: BrowserPillState,

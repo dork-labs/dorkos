@@ -67,6 +67,7 @@ export const notifications = sqliteTable(
         'extension.stopped',
         'extension.work_not_started',
         'turn.restarted',
+        'wake.expired',
         'community.owner-replacement',
         'community.teammate-limit',
         'community.teammate-limits-reset',
@@ -92,6 +93,8 @@ export const notifications = sqliteTable(
         'todo.changed',
         'step-up.remote-refused',
         'install.id_missing',
+        'marketplace.security_update',
+        'marketplace.updates_available',
       ],
     }).notNull(),
 

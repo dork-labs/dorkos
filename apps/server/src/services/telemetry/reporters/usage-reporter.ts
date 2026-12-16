@@ -20,6 +20,12 @@
  * Debug mode (`DORKOS_TELEMETRY_DEBUG`) lives in the dispatcher, which prints
  * each batch instead of sending it.
  *
+ * Daily allowances (`./usage-allowances`) bound how many events one install
+ * sends per UTC day: a shared one, and separate ones for the chatty events,
+ * the rare product events and a few others, so no kind of event can silence
+ * another. An event over its allowance is dropped whole and counted in one
+ * local info line a day; nothing is sent about it.
+ *
  * Errors are swallowed everywhere — telemetry must never surface to the user or
  * destabilize the server.
  *
@@ -32,11 +38,19 @@ import {
   type TelemetryEventInput,
 } from '@dorkos/shared/telemetry-events';
 import { checkTelemetryPayload } from '@dorkos/shared/telemetry-registry';
+import { workspaceSnapshotPersonSet } from '@dorkos/shared/telemetry-snapshot';
 
 import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
 import { logger } from '../../../lib/logger.js';
 import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
 import type { DeliverTelemetry } from '../sink/telemetry-kinds.js';
+import { funnelStatePath, recordRunEnded } from './funnel-state.js';
+import {
+  admitUsageEvent,
+  createAllowanceState,
+  logDroppedUsageEvents,
+  type AllowanceState,
+} from './usage-allowances.js';
 
 /** Default gap between automatic flushes (60s). */
 export const USAGE_FLUSH_INTERVAL_MS = 60_000;
@@ -92,6 +106,8 @@ export interface UsageReporterOptions {
   flushIntervalMs?: number;
   /** Where batches go (tests). Defaults to {@link deliverTelemetry}. */
   deliver?: DeliverTelemetry;
+  /** Clock override for the daily allowances (tests). */
+  now?: () => Date;
 }
 
 /** Live reporter state; `null` when not registered or consent is off. */
@@ -109,6 +125,8 @@ interface ReporterState {
   isConsentLive: () => boolean;
   /** See {@link UsageReporterOptions.isAnalyticsLinkedToAccount}. */
   isAnalyticsLinkedToAccount: () => boolean;
+  /** Today's allowance counts and drop tally (`./usage-allowances`). */
+  dailyCaps: AllowanceState;
 }
 
 let state: ReporterState | null = null;
@@ -125,8 +143,10 @@ let state: ReporterState | null = null;
  * @param options - Consent, identity, and delivery inputs.
  */
 export function registerUsageReporter(options: UsageReporterOptions): void {
-  // A re-register (or a disable) tears down any prior timer first.
+  // A re-register (or a disable) tears down any prior timer first, and logs
+  // the drops it tallied; the counts themselves live on in the funnel record.
   if (state?.timer) clearTimeout(state.timer);
+  if (state) logDroppedUsageEvents(state.dailyCaps, { endOfRun: true });
   if (!options.enabled) {
     state = null;
     return;
@@ -142,6 +162,7 @@ export function registerUsageReporter(options: UsageReporterOptions): void {
     flushing: false,
     isConsentLive: options.isConsentLive,
     isAnalyticsLinkedToAccount: options.isAnalyticsLinkedToAccount ?? (() => false),
+    dailyCaps: createAllowanceState(options.dorkHome, options.now ?? (() => new Date())),
   };
 
   const intervalMs = options.flushIntervalMs ?? USAGE_FLUSH_INTERVAL_MS;
@@ -201,6 +222,7 @@ export function reportUsageEvent(input: TelemetryEventInput): void {
   // typed. A malformed event is dropped, never sent.
   const parsed = TelemetryEventInputSchema.safeParse(input);
   if (!parsed.success) return;
+  if (!admitUsageEvent(state.dailyCaps, parsed.data.event)) return;
 
   state.queue.push({ input: parsed.data, timestamp: new Date().toISOString() });
   // Bound the queue: drop the oldest overflow so a wedged endpoint can't grow
@@ -220,7 +242,9 @@ export function reportUsageEvent(input: TelemetryEventInput): void {
  */
 export async function flushUsageEvents(): Promise<void> {
   const s = state;
-  if (!s || s.flushing || s.queue.length === 0) return;
+  if (!s) return;
+  logDroppedUsageEvents(s.dailyCaps, { endOfRun: false });
+  if (s.flushing || s.queue.length === 0) return;
   // Consent withdrawn since these were queued: drop them, send nothing.
   if (!liveConsent(s)) {
     s.queue.length = 0;
@@ -247,9 +271,7 @@ export async function flushUsageEvents(): Promise<void> {
     for (const item of drained) {
       const candidate = {
         event: item.input.event,
-        properties: anonymous
-          ? { ...item.input.properties, $process_person_profile: false as const }
-          : item.input.properties,
+        properties: sendTimeProperties(item.input, anonymous),
         distinctId: s.instanceId,
         timestamp: item.timestamp,
         dorkosVersion: s.dorkosVersion,
@@ -271,11 +293,26 @@ export async function flushUsageEvents(): Promise<void> {
 }
 
 /**
+ * An event's properties as they leave. Anonymous: `$process_person_profile:
+ * false`. Linked: unchanged, except `workspace_snapshot`, which also sets its
+ * own bucket values on the person (DOR-5072) and nothing else.
+ */
+function sendTimeProperties(input: TelemetryEventInput, anonymous: boolean) {
+  if (anonymous) return { ...input.properties, $process_person_profile: false as const };
+  if (input.event === 'workspace_snapshot') {
+    return { ...input.properties, $set: workspaceSnapshotPersonSet(input.properties) };
+  }
+  return input.properties;
+}
+
+/**
  * Stop the reporter and flush any remaining events. Called at graceful
  * shutdown so a clean exit doesn't drop the tail of the queue. Idempotent.
  */
 export async function shutdownUsageReporter(): Promise<void> {
   if (!state) return;
+  recordRunEnded(funnelStatePath(state.dorkHome));
+  logDroppedUsageEvents(state.dailyCaps, { endOfRun: true });
   if (state.timer) {
     clearTimeout(state.timer);
     state.timer = null;

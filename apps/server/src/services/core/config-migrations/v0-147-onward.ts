@@ -5,6 +5,7 @@
  *
  * @module services/core/config-migrations/v0-147-onward
  */
+import { clampPublishingLimits } from '@dorkos/shared/config-schema';
 
 /**
  * Seed `telemetry.destinations` (DOR-5000) where the stored `telemetry`
@@ -24,4 +25,53 @@ export function seedTelemetryDestinations(store: {
   if (telemetry === null || typeof telemetry !== 'object' || Array.isArray(telemetry)) return;
   if ('destinations' in telemetry) return;
   store.set('telemetry', { ...telemetry, destinations: { alsoSendToDorkos: true, list: [] } });
+}
+
+/**
+ * Settle `publishing.limits` (DOR-5405, spec `publish-and-share` §5.7). A new
+ * top-level section lands on disk from conf's defaults before any key runs,
+ * so this body heals only a hand-written one: a section that is not an object
+ * becomes the defaults, and each stored limit is held to the most DorkOS
+ * Publish's contract states, or reads as its default when malformed. A limit a
+ * person lowered is kept. Running it twice changes nothing.
+ *
+ * @param store - The config store conf hands each migration.
+ */
+export function settlePublishingLimits(store: {
+  get: (key: string) => unknown;
+  set: (key: string, value: unknown) => void;
+}): void {
+  const section = store.get('publishing');
+  const stored =
+    section !== null && typeof section === 'object' && !Array.isArray(section)
+      ? (section as Record<string, unknown>)
+      : {};
+  store.set('publishing', { ...stored, limits: clampPublishingLimits(stored.limits) });
+}
+
+/**
+ * Turn published pages on (DOR-5302), once, for an install that upgraded while
+ * the setting shipped off. `0.152.0` added `publishedPages.enabled: false` and
+ * conf wrote it to every config on its first start, so a new default alone
+ * reaches nobody who already upgraded. This changes only a stored `false`, the
+ * old default, to `true`; a `true` stays, and a section that is not an object
+ * is left for the schema to fill. Running it twice changes nothing.
+ *
+ * The trade-off, stated rather than hidden: a stored `false` that a person
+ * CHOSE (switched on, then off again, on `0.152.0` to `0.153.1`) looks the same
+ * on disk as the old default, so that install is turned on too. Turning it on
+ * publishes nothing and shares nothing by itself; it shows the Published pages
+ * screen and lets a person share. Anyone who switches it off again after this
+ * runs stays off, because conf never runs a key twice.
+ *
+ * @param store - The config store conf hands each migration.
+ */
+export function turnOnPublishedPages(store: {
+  get: (key: string) => unknown;
+  set: (key: string, value: unknown) => void;
+}): void {
+  const section = store.get('publishedPages');
+  if (section === null || typeof section !== 'object' || Array.isArray(section)) return;
+  if ((section as { enabled?: unknown }).enabled !== false) return;
+  store.set('publishedPages', { ...section, enabled: true });
 }

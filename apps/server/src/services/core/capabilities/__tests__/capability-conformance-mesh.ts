@@ -13,6 +13,8 @@ export const conformanceMeshDeps: NonNullable<CapabilityDeps['meshDeps']> = {
     listWithHealth: () => [],
     get: () => undefined,
     getProjectPath: () => undefined,
+    getAgentAccess: () => undefined,
+    getAgentHealth: () => undefined,
     getStatus: () => ({ totalAgents: 0, activeCount: 0, inactiveCount: 0, staleCount: 0 }),
     getTopology: () => ({ callerNamespace: '*', namespaces: [], accessRules: [] }),
   } as unknown as NonNullable<CapabilityDeps['meshDeps']>['meshCore'],

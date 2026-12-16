@@ -70,7 +70,7 @@ export class RoomDriveError extends Error {
    */
   constructor(
     message: string,
-    readonly code: 'ROOM_REQUEST_FAILED' | 'POST_REJECTED' | 'STREAM_ERROR',
+    readonly code: 'ROOM_REQUEST_FAILED' | 'POST_REJECTED' | 'STREAM_ERROR' | 'TURN_NOT_STARTED',
     readonly status?: number,
     options?: { cause?: unknown }
   ) {
@@ -80,7 +80,7 @@ export class RoomDriveError extends Error {
 }
 
 /** JSON request helper: throws a {@link RoomDriveError} on any non-2xx. */
-async function roomFetch<T>(
+export async function roomFetch<T>(
   baseUrl: string,
   path: string,
   init: { method: string; body?: unknown }
@@ -802,40 +802,6 @@ export async function mintAgentToken(opts: {
     body: { agentPath: opts.agentPath },
   });
   return token;
-}
-
-/**
- * Post into a room AS AN AGENT, through the real `post_to_room` capability
- * (`POST /api/capabilities/rooms.post/invoke`).
- *
- * **This is the mechanism under test, not a stand-in for it.** A scripted
- * test-mode turn cannot call the tool itself — a scenario is handed the message
- * it is answering and nothing else, no room id and no registry — so the driver
- * makes the call the injected `dorkos` MCP server would make: the same
- * capability, the same handler, the same `RoomService.postFromTool`, under a
- * real agent identity. What is faked is the model's decision to call it; what is
- * exercised is everything that happens because it did.
- *
- * @param opts.baseUrl - The running harness server.
- * @param opts.roomId - The room to post into.
- * @param opts.agentPath - The posting agent's registered directory.
- * @param opts.text - What to say.
- * @returns The capability's raw result, or the typed refusal it threw.
- */
-export async function postAsAgent(opts: {
-  baseUrl: string;
-  roomId: string;
-  agentPath: string;
-  text: string;
-}): Promise<{ ok: boolean; code?: string }> {
-  const token = await mintAgentToken({ baseUrl: opts.baseUrl, agentPath: opts.agentPath });
-  const res = await fetch(`${opts.baseUrl}/api/capabilities/rooms.post/invoke`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-DorkOS-Agent': token },
-    body: JSON.stringify({ roomId: opts.roomId, text: opts.text }),
-  });
-  const body = (await res.json().catch(() => ({}))) as { code?: string };
-  return res.ok ? { ok: true } : { ok: false, ...(body.code ? { code: body.code } : {}) };
 }
 
 /**

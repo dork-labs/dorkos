@@ -9,6 +9,7 @@
  */
 import {
   describeHookEvent,
+  describeNpmLibraryInline,
   describeProgramLine,
   PLUGIN_PROGRAMS_SCOPE_NOTE,
   revealHiddenCharacters,
@@ -19,6 +20,7 @@ import {
   type SchedulePermissionMode,
 } from '@dorkos/shared/marketplace-schemas';
 import { contributionWords } from '@dorkos/extension-api';
+import { allowsCommands, broadCommandAllows } from '@dorkos/marketplace';
 import { describePreviewSchedule, runsUnattended } from '@/layers/entities/marketplace';
 import { formatDependencyRequirement } from './format-dependency-requirement';
 
@@ -61,6 +63,14 @@ export interface FormattedPermission {
   label: string;
   /** Optional supplemental description shown below the label. */
   description?: string;
+  /**
+   * Lines shown below the label, one per line and always visible: for a row
+   * whose items carry their own commas, where one joined line would blur
+   * where one ends and the next begins.
+   */
+  lines?: string[];
+  /** Accessible name for {@link lines}. */
+  linesLabel?: string;
   /** Severity level used to style the row. Defaults to `'info'` when absent. */
   severity?: PermissionSeverity;
   /**
@@ -98,6 +108,12 @@ export interface FormattedPermissionGroups {
   effects: FormattedPermission[];
   /** Shell commands the package registers as harness hooks. */
   commands: FormattedPermission[];
+  /**
+   * What its skills can do without asking: each skill's `allowed-tools`. Its
+   * own group, so "Commands this package declares" holds only commands the
+   * package declares (DOR-3059).
+   */
+  skillAccess: FormattedPermission[];
   /** Scheduled jobs the package will create, and what each may do unattended. */
   schedules: FormattedPermission[];
   /** Secrets the package will request from the user. */
@@ -339,10 +355,11 @@ function formatEffects(
       label: `Download ${count} npm ${count === 1 ? 'library' : 'libraries'} and their dependencies`,
       // Every declared library is named, not just the first few: this is the
       // row that tells a person what code is about to be fetched onto their
-      // machine, and a truncated list would hide the one that matters.
-      description: preview.npmDependencies
-        .map((dep) => `${dep.name}@${dep.range}${dep.optional ? ' (optional)' : ''}`)
-        .join(', '),
+      // machine, and a truncated list would hide the one that matters. Each
+      // says whether the package's lockfile pins it (DOR-2394), on its own
+      // line, since the pin text carries commas of its own.
+      lines: preview.npmDependencies.map(describeNpmLibraryInline),
+      linesLabel: 'npm libraries this install downloads',
     });
   }
 
@@ -469,16 +486,7 @@ function formatCommands(
     rows.push(programRow(describeProgramLine(name), 'Added to the agent’s commands (bin/)'));
   }
 
-  // A skill is picked by the model from its description, so the tools it may
-  // use without asking are permission the package grants itself.
-  for (const entry of preview.skillTools) {
-    rows.push({
-      icon: 'key',
-      label: entry.tools.map((t) => revealHiddenCharacters(JSON.stringify(t))).join(', '),
-      description: `Skill "${revealHiddenCharacters(entry.skill)}" may use these without asking you`,
-      mono: true,
-    });
-  }
+  rows.push(...formatSkillTools(preview));
 
   for (const unreadable of preview.unreadableDeclarations) {
     rows.push({
@@ -492,6 +500,36 @@ function formatCommands(
   }
 
   return rows;
+}
+
+/**
+ * One row per skill whose `allowed-tools` lets it use tools without asking.
+ * A skill is picked by the model from its description, so these are
+ * permission the package grants itself. One that can run any shell command
+ * (an unscoped `Bash`) is flagged, and the package's reason is shown as its
+ * own words (DOR-3059).
+ *
+ * @param preview - The skill tools of a permission preview.
+ */
+function formatSkillTools(preview: Pick<PermissionPreview, 'skillTools'>): FormattedPermission[] {
+  return preview.skillTools.map((entry) => {
+    const skill = revealHiddenCharacters(entry.skill);
+    const broad = broadCommandAllows(entry.tools).length > 0;
+    const reason =
+      entry.reason !== undefined
+        ? ` The package says why: ${revealHiddenCharacters(JSON.stringify(entry.reason))}`
+        : '';
+    return {
+      icon: 'key',
+      label: entry.tools.map((t) => revealHiddenCharacters(JSON.stringify(t))).join(', '),
+      description:
+        (broad
+          ? `Skill "${skill}" can run any shell command without asking.`
+          : `Skill "${skill}" can use these without asking.`) + reason,
+      mono: true,
+      ...(broad ? { severity: 'warning' satisfies PermissionSeverity } : {}),
+    };
+  });
 }
 
 /**
@@ -591,7 +629,22 @@ export function summarizePermissionPreview(preview: PermissionPreview): string {
   const own =
     programs === 0 ? '' : ` Includes ${programs} ${programs === 1 ? 'program' : 'programs'}.`;
 
-  return `${files}. ${declares}.${own}`;
+  // A skill's `allowed-tools` runs commands too, without a hook (DOR-3059), so
+  // "Declares no commands" alone would undersell a skill allowed `Bash`.
+  // "Shell", because "commands" above means the package's own commands.
+  const skillAllows = preview.skillTools.map((entry) => entry.tools);
+  const broadSkills = skillAllows.filter((tools) => broadCommandAllows(tools).length > 0).length;
+  const shellSkills = skillAllows.filter(allowsCommands).length;
+  const skillsInIt = (n: number) => (n === 1 ? 'A skill in it' : `${n} skills in it`);
+  const allowed =
+    broadSkills > 0
+      ? ` ${skillsInIt(broadSkills)} can run any shell command without asking.`
+      : shellSkills > 0
+        ? // Not "some": a scoped allow DorkOS reads as narrow may still run more.
+          ` ${skillsInIt(shellSkills)} can run shell commands without asking.`
+        : '';
+
+  return `${files}. ${declares}.${own}${allowed}`;
 }
 
 /**
@@ -614,7 +667,9 @@ export function formatPermissionPreview(
   return {
     effects: formatEffects(preview, options.installBase),
 
-    commands: formatCommands(preview),
+    commands: formatCommands({ ...preview, skillTools: [] }),
+
+    skillAccess: formatSkillTools(preview),
 
     schedules: formatSchedules(preview),
 

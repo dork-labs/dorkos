@@ -26,7 +26,6 @@
  *
  * @module features/room-management
  */
-export { AgentChipPicker } from './ui/AgentChipPicker';
 export { AgentRosterPicker } from './ui/AgentRosterPicker';
 export { ChannelCreateDialog } from './ui/ChannelCreateDialog';
 export { NewDirectMessageMenu } from './ui/NewDirectMessageMenu';
@@ -39,5 +38,5 @@ export { openRoomPanel, ROOM_PANEL_ID, useRoomPanelFocusStore } from './model/ro
 // The fleet's faces, for the one surface outside this slice that draws a room's
 // mark: the bar. Exported rather than re-derived there — see `use-room-faces`.
 export { useRoomFaces, facesOfRoster } from './model/use-room-faces';
-export { ONE_DOOR_HINT, oneDoorSubmitLabel, opensAgentSession } from './lib/one-door';
+export { opensAgentSession } from './lib/one-door';
 export type { RoomDetailsFocus, RoomDetailsRoom } from './model/room-details';

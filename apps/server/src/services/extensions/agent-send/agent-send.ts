@@ -80,7 +80,7 @@ import {
 } from '@dorkos/extension-api/server';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { logError, logger } from '../../../lib/logger.js';
-import { RunIdSchema } from '@dorkos/shared/turn-port';
+import { MESSAGEABLE_ORIGINS, RunIdSchema } from '@dorkos/shared/turn-port';
 import {
   RUN_ENDS,
   TurnStartRefusedError,
@@ -92,7 +92,6 @@ import { mintFenceNonce } from '../../core/untrusted-text/untrusted-fence.js';
 import {
   AgentSendInputSchema,
   FAILURE_MESSAGE,
-  MESSAGEABLE_ORIGINS,
   describeInputProblem,
   receiptOf,
   renderAppMessage,
@@ -219,9 +218,7 @@ export class AgentSendService {
     this.sessionCwd = deps.sessionCwd ?? liveSessionCwd;
     this.reserveChat = deps.reserveChat ?? reserveKeptChat;
     this.port = deps.port ?? turnPort;
-    this.resumeQueue =
-      deps.resumeQueue ??
-      resumeChatQueueFor(deps.meshCore, deps.roomSessionPlace, { orFromApps: true });
+    this.resumeQueue = deps.resumeQueue ?? resumeChatQueueFor(deps.meshCore, { orFromApps: true });
     this.attach();
   }
 

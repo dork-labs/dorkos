@@ -21,7 +21,7 @@
  *   `session_start` tool, a spin-off) is recorded as the starting chat
  *   `started` the new one, in the same step as its `session_started_by` row,
  *   through `onSessionStartRecorded`
- *   (`session/origin/session-started-by-store.ts`). A start no chat made (an
+ *   (`conversations/chat-origin/session-started-by-store.ts`). A start no chat made (an
  *   extension's own, or the work queue's) records nothing: it has no starting
  *   chat to name. A carry-over to another account records nothing either: it
  *   is a move, not a new start, and the lineage query follows carries from
@@ -94,7 +94,7 @@ import { logger } from '../../lib/logger.js';
 import {
   getSessionStartedByStore,
   onSessionStartRecorded,
-} from '../session/origin/session-started-by-store.js';
+} from '../conversations/chat-origin/session-started-by-store.js';
 import { onDurableSessionRekey } from '../session/turn-identity/durable-rekey.js';
 import { registerDurableRekeyResolver } from '../session/turn-identity/follow-chat-rekey.js';
 import { getRunRecord } from '../runs/index.js';
@@ -102,36 +102,9 @@ import { ChatLineageReader, type ChatLineage, type ChatLineageOptions } from './
 import { LineageReads, type LineageReadsDeps } from './lineage-reads.js';
 import { WorkLinkStore, type ClaimLinkSource, type WorkLinkInput } from './work-link-store.js';
 
-export {
-  ChatLineageReader,
-  LINEAGE_MAX_CHATS,
-  LINEAGE_MAX_DEPTH,
-  LINEAGE_MAX_VISITED,
-  type ChatLineage,
-  type ChatLineageDeps,
-  type ChatLineageOptions,
-  type LineageAncestor,
-  type LineageDescendant,
-  type LineageState,
-  type LineageVia,
-} from './chat-lineage.js';
+export { LINEAGE_MAX_DEPTH, type ChatLineage, type ChatLineageOptions } from './chat-lineage.js';
 
-export {
-  CLAIM_LINK_SOURCES,
-  REKEY_MAX_DEPTH,
-  WORK_LINK_RELATIONS,
-  WORK_LINK_SPAN_RELATIONS,
-  isSpanRelation,
-  type ClaimLinkSource,
-  WorkLinkStore,
-  type WorkLink,
-  type WorkLinkInput,
-  type WorkLinkRecordResult,
-  type WorkLinkRefusal,
-  type WorkLinkRelation,
-  type WorkLinkStoreDeps,
-} from './work-link-store.js';
-export { decodeWorkLinkRef, encodeWorkLinkRef } from './work-link-ref.js';
+export { WorkLinkStore } from './work-link-store.js';
 
 let store: WorkLinkStore | null = null;
 /** The database the store was installed over: the lineage query reads chats' bindings from it. */
@@ -163,7 +136,11 @@ export function installWorkLinkStore(db: Db): WorkLinkStore {
   return store;
 }
 
-/** Remove the installed store and stop recording re-keys and starts and answering re-keys. For tests. */
+/**
+ * Remove the installed store and stop recording re-keys and starts and answering re-keys. For tests.
+ *
+ * @internal Exported for testing.
+ */
 export function uninstallWorkLinkStore(): void {
   stopStartWrites?.();
   stopStartWrites = null;
@@ -296,6 +273,7 @@ function recordLink(input: WorkLinkInput, ids: Record<string, string>, tx?: DbTr
  *
  * @param oldId - The id the chat had.
  * @param newId - The id it has now.
+ * @internal Exported for testing.
  */
 export function recordChatRekey(oldId: string, newId: string): void {
   recordChatLink('rekeyed_from', newId, oldId, { oldId, newId });

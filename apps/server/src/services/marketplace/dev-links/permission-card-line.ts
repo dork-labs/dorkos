@@ -21,6 +21,12 @@ const SCREENS_ONLY_LINE = 'only screens';
 /** How a card line says an extension runs separately. */
 const SEPARATE_LINE = 'runs separately';
 
+/** How a card line says an extension may wake chats (`allow.wakes`). */
+const WAKES_PART = 'wakes chats that ask it to watch';
+
+/** How a card line starts the tools that may register watches. */
+const WATCH_TOOLS_PART = 'watch tools ';
+
 /** How a card line starts the places an extension shows in. */
 const PLACES_PART = 'shows in ';
 
@@ -56,7 +62,7 @@ function parsePlaces(text: string): ExtensionContributionKey[] | null {
 
 /**
  * One extension's permission set as a card line: where it runs, then every
- * host, program and agent grant, never a count.
+ * host, program, agent and wake grant, never a count.
  *
  * @param set - What it declares.
  * @param hasServer - Whether it has a server half; without one it is screens only.
@@ -74,6 +80,9 @@ export function describePermissionSet(set: ApprovedPermissionSet, hasServer: boo
     set.net.length > 0 ? `connects to ${set.net.join(', ')}` : 'no internet',
     ...(set.run.length > 0 ? [`runs ${set.run.join(', ')}`] : []),
     ...(set.agents ? ['messages your agents'] : []),
+    // Waking chats (one-wake §7.3): the yes records them, so the card names them.
+    ...(set.wakes ? [WAKES_PART] : []),
+    ...(set.watchTools?.length ? [`${WATCH_TOOLS_PART}${set.watchTools.join(', ')}`] : []),
     ...(places ? [places] : []),
   ];
   return parts.join('; ');
@@ -105,6 +114,9 @@ export function parsePermissionSet(text: string): ApprovedPermissionSet | null {
   for (const part of line.slice(SEPARATE_LINE.length + 2).split('; ')) {
     if (part === 'no internet') continue;
     if (part === 'messages your agents') set.agents = true;
+    else if (part === WAKES_PART) set.wakes = true;
+    else if (part.startsWith(WATCH_TOOLS_PART))
+      set.watchTools = part.slice(WATCH_TOOLS_PART.length).split(', ');
     else if (part.startsWith('connects to ')) set.net = part.slice(12).split(', ');
     else if (part.startsWith('runs ')) set.run = part.slice(5).split(', ');
     else return null;

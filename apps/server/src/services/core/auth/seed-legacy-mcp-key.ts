@@ -93,6 +93,22 @@ export async function seedLegacyMcpApiKey(db: Db): Promise<void> {
 }
 
 /**
+ * Clear a key from before per-user keys, still in `config.json`: what a hub
+ * does when it signs everyone out, since the gate would otherwise still take
+ * it. Never sets one, and names the path only in its log line.
+ *
+ * @param subsystem - Who clears it, for the config change log.
+ * @returns Whether there was one to clear.
+ */
+export function clearLegacyMcpKey(subsystem: string): boolean {
+  const mcp = configManager.get('mcp');
+  if (!mcp?.apiKey) return false;
+  configManager.set('mcp', { ...mcp, apiKey: null });
+  logConfigWrite(subsystem, 'mcp', mcp, configManager.get('mcp'));
+  return true;
+}
+
+/**
  * Insert the seeded key's row.
  *
  * @param tx - The transaction the mark lands in too.

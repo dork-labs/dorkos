@@ -191,6 +191,14 @@
 #                               <5-minute load> <free disk GB>", in place of
 #                               macOS's sysctl, memory_pressure and df; the
 #                               fixtures use it to fake all four
+#   DORKOS_HEAVY_DISK_FLOOR_GB  a heavy job refuses (exit 75) under this much free
+#                               disk (local.heavy_disk_floor_gb; 25)
+#   DORKOS_HEAVY_DISK_ALERT_GB  ...and runs with a warning and the top growers
+#                               under this (local.heavy_disk_alert_gb; 30)
+#   DORKOS_HEAVY_DISK_CMD, DORKOS_HEAVY_GROWERS_CMD, DORKOS_HEAVY_DISK_ROOTS,
+#   DORKOS_HEAVY_DISK_DU_SECONDS
+#                               test hooks and the measuring bound for the disk
+#                               floor (scripts/lib/heavy-disk.sh)
 #   DORKOS_HEAVY_LABEL          set for the copy run inside the app's line, so
 #                               waiters see the label; not for people
 # scripts/test-load-gate-turn.sh drives the app's line.
@@ -206,7 +214,8 @@
 # <seconds>` when the wait bound ran out and the command ran uncapped. The load
 # guard adds `load_wait <seconds>` when a job waited for the load, and
 # `load_refused <load>` (whole part) when it gave up with exit 75; `lock_off`
-# marks a run that switched everything off. Outside a hook the note function is
+# marks a run that switched everything off. The disk floor adds `disk_low <GB>`
+# and `disk_refused <GB>`. Outside a hook the note function is
 # a no-op, so this script stays usable by hand.
 
 set -uo pipefail
@@ -383,6 +392,11 @@ SECOND_MAX_LOAD="${DORKOS_HEAVY_SECOND_MAX_LOAD:-$(config_number heavy_second_ma
 SECOND_MAX_LOAD="${SECOND_MAX_LOAD:-16}"
 SECOND_DISK_MIN_GB="${DORKOS_HEAVY_SECOND_DISK_MIN_GB:-$(config_number heavy_second_disk_min_gb)}"
 SECOND_DISK_MIN_GB="${SECOND_DISK_MIN_GB:-50}"
+# The disk floor for every heavy job (scripts/lib/heavy-disk.sh).
+DISK_FLOOR_GB="${DORKOS_HEAVY_DISK_FLOOR_GB:-$(config_number heavy_disk_floor_gb)}"
+DISK_FLOOR_GB="${DISK_FLOOR_GB:-25}"
+DISK_ALERT_GB="${DORKOS_HEAVY_DISK_ALERT_GB:-$(config_number heavy_disk_alert_gb)}"
+DISK_ALERT_GB="${DISK_ALERT_GB:-30}"
 check_load=0
 [ "$job" = 1 ] && [ -z "$hold_pid" ] && check_load=1
 
@@ -615,6 +629,29 @@ join_line() {
   echo "[heavy-run-lock] the app's line for heavy jobs did not start (exit $turn_status) — running without it." >&2
   return 0
 }
+# THE DISK FLOOR (scripts/lib/heavy-disk.sh). A heavy job reads the free disk
+# before it joins any line: under the floor it runs nothing (exit 75), under the
+# alert line it warns with the top growers. The commit gate, --hold, a nested
+# call, CI and DORKOS_HEAVY_LOCK=0 never get here, or are never checked.
+if [ "$job" = 1 ] && [ -z "$hold_pid" ]; then
+  # shellcheck source=lib/heavy-disk.sh
+  . "$here/lib/heavy-disk.sh"
+  # The kept reading lives in the lock folder, only when it is a folder of ours.
+  disk_dir="${DORKOS_HEAVY_LOCK_DIR:-/tmp/dorkos-heavy-locks-$(id -u)}"
+  # shellcheck disable=SC2174 # -m on the lock directory only, as below
+  mkdir -p -m 700 -- "$disk_dir" 2>/dev/null
+  { [ -d "$disk_dir" ] && [ ! -L "$disk_dir" ] && [ -O "$disk_dir" ] && [ -w "$disk_dir" ]; } || disk_dir=''
+  # Closed to others before anything is written in it (DOR-3509): an older
+  # folder of ours may be open, and another user could plant links in it.
+  # (No `--`: macOS chmod refuses it, so a relative path gets a `./` instead.)
+  case $disk_dir in '' | /*) ;; *) disk_dir="./$disk_dir" ;; esac
+  [ -n "$disk_dir" ] && { chmod go-rwx "$disk_dir" 2>/dev/null || disk_dir=''; }
+  disk_check "$disk_dir"
+  if [ "$?" = 75 ]; then
+    order_keep_place=1
+    exit 75
+  fi
+fi
 join_line "$@"
 
 case $SLOTS in '' | *[!0-9]* | 0) run_uncapped "$@" ;; esac

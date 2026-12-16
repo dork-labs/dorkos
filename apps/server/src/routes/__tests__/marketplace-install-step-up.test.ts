@@ -5,7 +5,7 @@
  *
  * @vitest-environment node
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -39,7 +39,9 @@ const RUNS: DisclosedEffects = {
 };
 
 describe('marketplace install and update confirmation', () => {
-  const dorkHome = mkdtempSync(join(tmpdir(), 'marketplace-install-step-up-'));
+  // Real path: on macOS the temp folder is a link (/var -> /private/var), and the
+  // route hands the installer the resolved project path.
+  const dorkHome = realpathSync(mkdtempSync(join(tmpdir(), 'marketplace-install-step-up-')));
   const installPath = join(dorkHome, 'plugins', PACKAGE);
   const installer = {
     preview: vi.fn(),

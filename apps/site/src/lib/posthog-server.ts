@@ -93,6 +93,9 @@ export async function aliasInstanceToAccount(args: {
             properties: {
               alias: telemetryInstanceId,
               $lib: 'dorkos-owned-ingest',
+              // No address and no location lookup, like every event the ingest forwards.
+              $ip: null,
+              $geoip_disable: true,
             },
           },
         ],

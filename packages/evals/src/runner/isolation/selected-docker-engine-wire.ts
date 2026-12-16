@@ -170,7 +170,7 @@ export async function readEngine(
 }
 
 /** One physical Engine channel. An operation never silently reconnects it. */
-export interface DockerEngineChannel {
+interface DockerEngineChannel {
   readonly agent: DockerEngineAgent;
   readonly closed: Promise<void>;
   close(): void;

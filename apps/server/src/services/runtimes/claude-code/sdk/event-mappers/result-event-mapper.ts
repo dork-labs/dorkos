@@ -339,6 +339,12 @@ export async function* mapResultEvent(
               ...(turn.thinkingTokens !== undefined
                 ? { turnThinkingTokens: turn.thinkingTokens }
                 : {}),
+              ...(turn.cacheReadTokens !== undefined
+                ? { turnCacheReadTokens: turn.cacheReadTokens }
+                : {}),
+              ...(turn.cacheCreationTokens !== undefined
+                ? { turnCacheCreationTokens: turn.cacheCreationTokens }
+                : {}),
             }
           : // A window DorkOS closed with no model call in it (an ask, DOR-2698)
             // cost nothing, and says so, so no meter counts it at the estimate.

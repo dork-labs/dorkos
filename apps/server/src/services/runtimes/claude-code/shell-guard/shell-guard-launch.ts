@@ -12,6 +12,7 @@ import { logger } from '../../../../lib/logger.js';
 import { createShellRefusalRecorder, type AuditToolHookOptions } from '../audit-tool-hooks.js';
 import { resolveClaudeRootSet } from '../claude-config-dir.js';
 import type { CeilingedMode } from '../turn-permission.js';
+import { heldShellFolders, type FolderHold } from '../folder-settings/dev-link-deny.js';
 import { goingOnWithoutCheck, guardHost } from './guard-service.js';
 import type { ShellGuardRoots } from './shell-check.js';
 import { createShellPathGuardHook } from './shell-path-guard.js';
@@ -30,6 +31,8 @@ export interface ShellGuardLaunch {
   openHome?: string;
   /** The session and turn a refusal is recorded against. */
   audit: AuditToolHookOptions;
+  /** The turn's agent's home, when it runs as one, for the folders a held turn may not write. */
+  agentHome?: string;
 }
 
 /**
@@ -37,6 +40,7 @@ export interface ShellGuardLaunch {
  * process sees an agent registered after it started.
  *
  * @param launch - What this launch knows.
+ * @internal Exported for testing.
  */
 export function launchShellRoots(
   launch: Pick<ShellGuardLaunch, 'cwd' | 'accountRoot' | 'env' | 'registry' | 'openHome'>
@@ -60,10 +64,59 @@ export function launchShellRoots(
 }
 
 /**
+ * {@link launchShellRoots}, plus the folders this turn may not write while it is held (DOR-5023):
+ * held and the folders are read at each call, through the session's current id, so a mark that
+ * lands mid-turn counts from the next command.
+ *
+ * @param session - The session's ceilings and its runtime id once known.
+ * @param launch - What this launch knows.
+ * @param held - What held this launch already, which holds it still.
+ * @internal Exported for testing.
+ */
+export async function heldLaunchShellRoots(
+  session: Parameters<typeof heldShellFolders>[0]['session'] & { sdkSessionId?: string },
+  launch: ShellGuardLaunch,
+  held?: FolderHold
+): Promise<ShellGuardRoots> {
+  const roots = launchShellRoots(launch);
+  const heldFolders = await heldShellFolders({
+    session,
+    sessionId: session.sdkSessionId || launch.audit.sessionId,
+    agentHome: launch.agentHome,
+    registry: launch.registry,
+    dorkHome: roots.dorkHome,
+    ...(held ? { held } : {}),
+  });
+  return heldFolders ? { ...roots, heldFolders } : roots;
+}
+
+/**
+ * {@link heldLaunchShellRoots}, held from the first call that is held until the process ends, as
+ * the file-tool hooks are (`extension-write-note.ts`): a helper or timer a held turn started may
+ * still run a command after a newer, unheld turn begins.
+ *
+ * @param session - The session's ceilings and its runtime id once known.
+ * @param launch - What this launch knows.
+ * @internal Exported for testing.
+ */
+export function heldLaunchRoots(
+  session: Parameters<typeof heldLaunchShellRoots>[0],
+  launch: ShellGuardLaunch
+): () => Promise<ShellGuardRoots> {
+  let latched: FolderHold | undefined;
+  return async () => {
+    const roots = await heldLaunchShellRoots(session, launch, latched);
+    latched ??= roots.heldFolders?.heldBy;
+    return roots;
+  };
+}
+
+/**
  * The shell Claude Code runs commands in: its override when that names bash or zsh, else the
  * login shell. Anything else is unknown, so the forms that depend on the shell stay unclear (Z1).
  *
  * @param env - The environment the launch's shell starts with.
+ * @internal Exported for testing.
  */
 export function launchShell(
   env: Readonly<Record<string, string | undefined>>
@@ -80,14 +133,14 @@ export function launchShell(
  * @param launch - What this launch knows.
  */
 export function shellGuardMatcher(
-  session: CeilingedMode<PermissionModeId>,
+  session: CeilingedMode<PermissionModeId> & { sdkSessionId?: string },
   launch: ShellGuardLaunch
 ): HookCallbackMatcher {
   return {
     matcher: 'Bash|Monitor|PowerShell',
     hooks: [
       createShellPathGuardHook(session, {
-        roots: () => launchShellRoots(launch),
+        roots: heldLaunchRoots(session, launch),
         check: (command, roots, reads) => guardHost().check(command, roots, reads),
         goingOnWithoutCheck,
         recordRefusal: createShellRefusalRecorder(launch.audit),

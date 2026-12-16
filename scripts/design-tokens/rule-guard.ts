@@ -36,7 +36,11 @@ import {
   type Rule,
 } from '../check-design-tokens.ts';
 
-/** One tree's rules, with what they share. */
+/**
+ * One tree's rules, with what they share.
+ *
+ * @internal Exported for testing.
+ */
 export interface RuleSet {
   rules: Rule[];
   /** That tree's `RULE_HELPERS`; absent on a base older than DOR-3557. */
@@ -63,6 +67,7 @@ function spelled(value: unknown): unknown {
  * A rule's matching fields as one string: id, kind, pattern, only, except,
  * files and count, plus its tree's helpers when it has a `count`. `fix` is
  * left out, since rewording advice matches nothing differently.
+ * @internal Exported for testing.
  */
 export function fingerprint(rule: Rule, helpers: RuleSet['helpers']): string {
   const { id, kind, pattern, only, except, files, count } = rule;
@@ -85,6 +90,7 @@ export function fingerprint(rule: Rule, helpers: RuleSet['helpers']): string {
  * counts as one that could match less, since telling a tighter regex from a
  * looser one is not decidable here. A rule this tree adds is not listed:
  * `seedableRules` and `raisedAgainst` hold a new one.
+ * @internal Exported for testing.
  */
 export function ruleChanges(base: RuleSet, head: RuleSet): string[] {
   const out: string[] = [];
@@ -118,7 +124,7 @@ function isRule(value: unknown): value is Rule {
  * directory. The base is trusted: it is main, or the branch the PR targets.
  * Anything unreadable fails closed.
  */
-export async function rulesAt(root: string, ref: string): Promise<RuleSet> {
+async function rulesAt(root: string, ref: string): Promise<RuleSet> {
   let text: string;
   try {
     text = execFileSync('git', ['show', `${ref}:${SCRIPT_PATH}`], {
@@ -147,7 +153,11 @@ export async function rulesAt(root: string, ref: string): Promise<RuleSet> {
   }
 }
 
-/** The GitHub reads the override needs. `githubApi` in security-gate.mjs provides them. */
+/**
+ * The GitHub reads the override needs. `githubApi` in security-gate.mjs provides them.
+ *
+ * @internal Exported for testing.
+ */
 export interface OverrideApi {
   pr(number: number): Promise<{ head: { sha: string; ref: string }; labels?: { name: string }[] }>;
   timeline(number: number): Promise<object[]>;
@@ -165,7 +175,11 @@ interface QueueEntry {
   headCommit: { oid: string };
 }
 
-/** What the override reuses from the security gate, so each rule has one copy. */
+/**
+ * What the override reuses from the security gate, so each rule has one copy.
+ *
+ * @internal Exported for testing.
+ */
 export interface Gate {
   labelNewerThanHead(input: {
     name: string;
@@ -186,7 +200,11 @@ export interface Gate {
   ): Promise<boolean>;
 }
 
-/** The event the check runs under: `GITHUB_EVENT_NAME` and the parsed `GITHUB_EVENT_PATH`. */
+/**
+ * The event the check runs under: `GITHUB_EVENT_NAME` and the parsed `GITHUB_EVENT_PATH`.
+ *
+ * @internal Exported for testing.
+ */
 export interface OverrideEvent {
   name: string | undefined;
   payload: {
@@ -196,7 +214,7 @@ export interface OverrideEvent {
 }
 
 /** A verdict and the reason a person reads. */
-export interface Verdict {
+interface Verdict {
   passed: boolean;
   reason: string;
 }
@@ -242,6 +260,7 @@ async function labelCovers(
  * - anything else has no PR to read a label from, and refuses.
  *
  * Any failed read refuses.
+ * @internal Exported for testing.
  */
 export async function overrideCovers(
   api: OverrideApi | null,

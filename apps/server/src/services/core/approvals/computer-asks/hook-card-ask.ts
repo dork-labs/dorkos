@@ -97,12 +97,13 @@ export type HookProjectionAsk = Extract<AskRequest, { kind: 'hook_projection' }>
  * call. It exists so the card, the stored row, and the audit trail name the action
  * rather than an empty string. `index.ts` teaches `ApprovalService` this one
  * descriptor; without it the card would fall back to showing the raw id.
+ *
+ * @internal Exported for testing.
  */
 export const HOOK_PROJECTION_CAPABILITY_ID = 'harness.project_hooks';
 
 /** The card's title. Plain enough to decide from without reading the summary twice. */
-export const HOOK_PROJECTION_CAPABILITY_TITLE =
-  'Let an installed package run commands automatically';
+const HOOK_PROJECTION_CAPABILITY_TITLE = 'Let an installed package run commands automatically';
 
 /**
  * Describe {@link HOOK_PROJECTION_CAPABILITY_ID} for an approval card.
@@ -179,7 +180,11 @@ function canonical(request: HookProjectionRequest): {
   };
 }
 
-/** Seams the wait loop uses, injectable so tests do not sleep in real time. */
+/**
+ * Seams the wait loop uses, injectable so tests do not sleep in real time.
+ *
+ * @internal Exported for testing.
+ */
 export const _internal = {
   /** Pause between presentations of a pending token. */
   sleep: (ms: number): Promise<void> =>

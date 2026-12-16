@@ -14,9 +14,13 @@
  * @module services/marketplace-mcp/update-approval-detail
  */
 import { APPROVAL_DETAIL_MAX_LENGTH } from '@dorkos/shared/approval-schemas';
-import { revealHiddenCharacters } from '@dorkos/shared/marketplace-schemas';
+import {
+  NPM_RESOLUTION_CHANGED_LINE,
+  revealHiddenCharacters,
+} from '@dorkos/shared/marketplace-schemas';
 import { describePackageInFull } from '../marketplace/preview/extension-disclosure.js';
 import type { ApprovableUpdate } from '../marketplace/flows/update-installed.js';
+import { describeUpdateLibraries } from './npm-library-lines.js';
 
 /** The longest detail a card stores; a longer list is refused, never cut. */
 export const UPDATE_DETAIL_MAX_LENGTH = APPROVAL_DETAIL_MAX_LENGTH;
@@ -33,7 +37,7 @@ export const UPDATE_DETAIL_MAX_LENGTH = APPROVAL_DETAIL_MAX_LENGTH;
  * only the place waits, `places-only-update.ts`). A source the person trusts
  * outright (`extensions.trustedSources`) runs without asking.
  */
-export const UPDATE_APP_WAITS =
+const UPDATE_APP_WAITS =
   'If you allowed it before and its files haven’t changed since, this OK covers its new code. Otherwise it waits in Activity, and so does anything new it asks to reach, unless you trust its source.';
 
 /**
@@ -41,14 +45,14 @@ export const UPDATE_APP_WAITS =
  * it the line is said once for the package ({@link updateAppsWait}), so a
  * many-app update is not pushed past what a card can hold and refused.
  */
-export const UPDATE_APP_NOTE_PER_APP_MAX = 3;
+const UPDATE_APP_NOTE_PER_APP_MAX = 3;
 
 /**
  * {@link UPDATE_APP_WAITS}, said once for every app an update brings.
  *
  * @param count - How many apps it brings.
  */
-export function updateAppsWait(count: number): string {
+function updateAppsWait(count: number): string {
   return `All ${count.toLocaleString('en-US')} mini apps: ones you allowed, unchanged since, keep running on the new code; others, and anything new they ask to reach, wait in Activity unless you trust their source.`;
 }
 
@@ -86,7 +90,7 @@ const whole = (value: string): string => revealHiddenCharacters(JSON.stringify(v
  * @param update - The reinstall.
  */
 export function placeOf(update: ApprovableUpdate): string {
-  if (update.scope === 'global' || update.projectPath === undefined) return 'installed globally';
+  if (update.scope === 'global' || update.projectPath === undefined) return 'for all agents';
   const agent = update.agentName ? ` for ${whole(update.agentName)}` : '';
   return `installed in ${whole(update.projectPath)}${agent}`;
 }
@@ -106,7 +110,10 @@ export function whenProgramsStart(update: ApprovableUpdate): string {
 }
 
 /**
- * Every reinstall, one block each, in the order given.
+ * Every reinstall, one block each, in the order given. The npm libraries the
+ * new version downloads close each block, marked against the installed copy,
+ * with one line when it also changes which exact library versions npm
+ * fetches (DOR-2393).
  *
  * @param updates - The reinstalls a person is asked to approve.
  * @returns The card's detail text. May exceed {@link UPDATE_DETAIL_MAX_LENGTH};
@@ -126,6 +133,8 @@ export function describeUpdatesInFull(updates: readonly ApprovableUpdate[]): str
           perAppWaitNote(update)
         ),
         ...(once ? [`  ${once}`] : []),
+        ...describeUpdateLibraries(update.npmDependencies ?? [], update.installedNpmDependencies),
+        ...(update.npmResolutionChanged ? [`  ${NPM_RESOLUTION_CHANGED_LINE}`] : []),
       ].join('\n');
     })
     .join('\n\n');

@@ -9,7 +9,10 @@ import type { Transport } from '@dorkos/shared/transport';
 import type { CreateTodoRequest, Todo } from '@dorkos/shared/todo-schemas';
 
 /** The to-do methods of the Transport port. */
-type TodoMethods = Pick<Transport, 'listTodos' | 'getTodo' | 'createTodo' | 'updateTodo'>;
+type TodoMethods = Pick<
+  Transport,
+  'listTodos' | 'getTodo' | 'createTodo' | 'updateTodo' | 'runTodoAgain'
+>;
 
 /**
  * One open to-do the person made and assigned to themselves, with no date, no room and no
@@ -35,6 +38,7 @@ export function createMockTodo(overrides: Partial<Todo> = {}): Todo {
     sourceAuthor: null,
     titleFromSource: false,
     notes: null,
+    folder: null,
     note: null,
     rank: null,
     chainDepth: 0,
@@ -47,7 +51,7 @@ export function createMockTodo(overrides: Partial<Todo> = {}): Todo {
 
 /**
  * Mock to-do methods: an empty list with nothing hidden and no badge, a create that echoes an
- * open to-do the person made, and an update a test must stub before using.
+ * open to-do the person made, and an update and a run-again a test must stub before using.
  */
 export function todoTransportMocks(): TodoMethods {
   return {
@@ -70,5 +74,6 @@ export function todoTransportMocks(): TodoMethods {
       )
     ),
     updateTodo: vi.fn().mockRejectedValue(new Error('updateTodo not mocked')),
+    runTodoAgain: vi.fn().mockRejectedValue(new Error('runTodoAgain not mocked')),
   };
 }

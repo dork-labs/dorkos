@@ -5,6 +5,7 @@
     "extensions",
     "extension-frame-migration",
     "mcp-server",
+    "publish-mcp",
     "building-relay-adapters",
     "sse-protocol"
   ]

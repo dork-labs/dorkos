@@ -49,6 +49,13 @@ export const BASELINE_FILE = 'eslint-rules/import-boundary.baseline.json';
  */
 export const PORTS = [
   {
+    path: 'conversations/chat-origin/session-started-by-store',
+    reason:
+      'Who started each chat, and the store the boot wires: every domain that reads a chat’s lineage (tasks, rooms, extensions, the work graph) reads it, and it imports no domain except for types; a new chat’s birth is handed in at boot.',
+    record:
+      'spec computer-side-starts-alone §6 (C13: the started-by store moves to the space side, DOR-5152)',
+  },
+  {
     path: 'core/capabilities/capability-definition',
     reason:
       'defineCapability and its types: every domain declares its capabilities through it, and it imports no domain.',
@@ -64,7 +71,7 @@ export const PORTS = [
   {
     path: 'core/person-gate/person-gate',
     reason:
-      'The front-door checks about a person (the socket gate, credential check, Wi-Fi level, live connections, owner, exposure) that computer-side domains are handed instead of importing core/auth; startup fills it, and it imports no domain.',
+      'The front-door checks about a person (the socket gate, credential check, network level, live connections, owner, exposure) that computer-side domains are handed instead of importing core/auth; startup fills it, and it imports no domain.',
     record: 'spec computer-side-starts-alone §7.5 (C6: front-door checks handed in)',
   },
   {
@@ -93,6 +100,36 @@ export const PORTS = [
       'Not a swappable seam: a pure decision over the shared predicate (mayMember) and the member directory port, with memberMay and the named-action table beside it. Imported by the registry, the hand tools gate and the hand-route helper, and by the moved sites from G7; it imports no domain, and writes its audit line through the writer its caller hands it.',
     record:
       'spec member-checks §7.1, §7.2 and §8.5; approved by the architect for G5 (DOR-5335): one entry, no third or fourth without asking',
+  },
+  {
+    path: 'core/computer-reads/computer-reads',
+    reason:
+      "What tasks, the work queue, to-dos, the relay, extensions and the rooms ask this computer before they start something (launchFacts, folderMayHoldTurns, chatBusy) and the one slot they are read through; it imports no domain, only types from packages/shared, and startup puts the computer's face in the slot.",
+    record:
+      'spec turns-survive-restarts §3.4.1 (T17c: a space-side file asks the computer and never imports the resolver); flagged for the architect: two port entries, this one and core/agent-defaults',
+  },
+  {
+    path: 'core/agent-defaults/agent-execution-defaults',
+    reason:
+      "An agent's saved runtime, model, effort and own Files & commands stop, read off its manifest with the permission gate's reader handed in (the gate puts it in when it loads); tasks, extensions and the session resolver read it, and it imports no domain.",
+    record:
+      'spec turns-survive-restarts §3.4.1 (T17c: the reader moves to a space-side home as a pure move); flagged for the architect',
+  },
+  {
+    path: 'core/record-producer/record-producer',
+    reason:
+      "recordProducer, the one list of record producers and the facts sink's record slot: every runtime that reports a computer record imports it, the turn port's facts sink fills the slot and its boot check reads the list, and it imports no domain, only types from packages/shared.",
+    record:
+      'spec computer-side-starts-alone §5.5 (C13: computer records on the facts sink); approved by the architect for the D3 secret-file record (DOR-5152)',
+  },
+  {
+    // Must stay a leaf: @dorkos/shared and node:crypto only. A domain import here would let every
+    // fenced outsider's words depend on that domain (ledger 261212-114311).
+    path: 'core/untrusted-text/untrusted-fence',
+    reason:
+      "The one fence around words somebody else wrote (fenceUntrustedBlock, mintFenceNonce): rooms, mini apps, the session's context blocks and the wake store's watcher words are all fenced by it, and it imports no domain, only packages/shared and node:crypto.",
+    record:
+      'spec one-wake-and-watchers §6.3 (O7b: the wake store fences a watcher’s words once, at fire); approved by the architect (ledger 261212-114311)',
   },
 ];
 

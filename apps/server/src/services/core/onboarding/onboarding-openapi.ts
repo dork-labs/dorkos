@@ -1,15 +1,13 @@
 /**
- * OpenAPI entries for the first-run routes (`routes/onboarding.ts`), projected
- * from the schemas they parse and answer with.
+ * OpenAPI entry for the first-run route (`routes/onboarding.ts`), projected
+ * from the schemas it parses and answers with. DorkBot's welcome is a capability,
+ * projected from its own declaration (`welcome-capability.ts`).
  *
  * @module services/core/onboarding/onboarding-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import {
-  FirstRunResultSchema,
-  OnboardingWelcomeResultSchema,
-} from '@dorkos/shared/onboarding-schemas';
+import { FirstRunResultSchema } from '@dorkos/shared/onboarding-schemas';
 import { problemResponse } from '../openapi/problem-openapi.js';
 
 /**
@@ -33,7 +31,7 @@ const FirstRunRequestDocSchema = z.object({
 });
 
 /**
- * Register the first-run routes.
+ * Register the first-run route.
  *
  * @param registry - The server's OpenAPI registry.
  */
@@ -70,28 +68,6 @@ export function registerOnboardingOpenApi(registry: OpenAPIRegistry): void {
       502: problemResponse(
         '`upstream_unavailable`: a model on this computer did not answer; nothing was saved'
       ),
-    },
-  });
-
-  registry.registerPath({
-    method: 'post',
-    path: '/api/onboarding/welcome',
-    tags: ['Onboarding'],
-    summary: "Post DorkBot's first-run welcome into #team, once",
-    description:
-      'Posts the welcome as DorkBot without starting any agent turn or notification (and never ' +
-      'to a chat bridge), keeps its entry id in `onboarding.welcomeEntryId`, and answers with ' +
-      'it. A later call answers with the same entry while #team still holds it, and posts nothing.',
-    responses: {
-      200: {
-        description: 'The welcome entry',
-        content: { 'application/json': { schema: OnboardingWelcomeResultSchema } },
-      },
-      403: problemResponse('`person_only` or `owner_only`: not the owner'),
-      409: problemResponse(
-        '`already_resolved`: the first run finished or was dismissed without a welcome'
-      ),
-      503: problemResponse('`temporarily_unavailable`: #team, or DorkBot in it, is not ready yet'),
     },
   });
 }

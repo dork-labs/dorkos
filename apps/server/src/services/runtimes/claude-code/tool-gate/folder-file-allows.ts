@@ -63,7 +63,11 @@ export interface FolderFileAllowsTurn {
   compared?: { folder: string; rules: readonly string[]; dirs: readonly string[] };
 }
 
-/** The approval records the check reads, and the one a person's Always allow writes. */
+/**
+ * The approval records the check reads, and the one a person's Always allow writes.
+ *
+ * @internal Exported for testing.
+ */
 export interface FolderAllowRecords {
   /** The rules behind the agent's current yes on its folder allow list. */
   approvedRules(agentId: string, home: string): readonly string[] | undefined;
@@ -134,6 +138,7 @@ function dirKey(dir: string, base: string): string {
  *
  * @param turn - Who the launch is for and where it stands.
  * @param records - The approval records; the stored ones unless a test says otherwise.
+ * @internal Exported for testing.
  */
 export function watchFolderAllows(
   turn: FolderFileAllowsTurn,

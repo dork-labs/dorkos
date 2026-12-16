@@ -14,7 +14,7 @@ import { mcpKeyRefusalMessage } from './mcp-auth.js';
  *
  * @returns The body for this install's login state now.
  */
-export function mcpRemoteAuthRequiredBody() {
+function mcpRemoteAuthRequiredBody() {
   return { ...AUTH_REQUIRED_BODY, message: mcpKeyRefusalMessage() };
 }
 

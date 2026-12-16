@@ -37,6 +37,7 @@ import { MANIFEST_DIR, MANIFEST_FILE, readManifest } from '@dorkos/shared/manife
 import { rekeyAgentRows, type Db } from '@dorkos/db';
 import { patchJsonFile, writeBackFoldedId, type AgentIdSet } from '@dorkos/mesh';
 import { logger } from '../../../lib/logger.js';
+import { bootProgress } from '../../boot-watch/boot-progress.js';
 import { configManager } from '../../../services/core/config-manager.js';
 import {
   forbidInstanceIdCreation,
@@ -62,12 +63,11 @@ import type {
   FoldedAgentId,
 } from './agent-id-fold/types.js';
 
-export type { FoldedAgentId } from './agent-id-fold/types.js';
-export { AGENT_ID_CONFIG_KEYS, AGENT_ID_STORES } from './agent-id-fold/stores.js';
-
-export { AGENT_ID_FOLDED_ACTION } from './agent-id-fold/recorded-folds.js';
-
-/** Where the disk half records the folds it finished, so a later start skips them. */
+/**
+ * Where the disk half records the folds it finished, so a later start skips them.
+ *
+ * @internal Exported for testing.
+ */
 export const AGENT_ID_FOLDS_DONE_FILE = path.join('state', 'agent-id-folds.json');
 
 /** What the database half did. */
@@ -126,6 +126,8 @@ export async function foldAgentIdsOnBoot(
       });
     }
   }
+  // The move above is synchronous: the boot beat could not run through it.
+  bootProgress.mark('agent ids folded');
   return result;
 }
 
@@ -159,6 +161,7 @@ async function installIdForFold(db: Db, dorkHome: string): Promise<string | unde
  *
  * @param db - The migrated database.
  * @param opts.dorkHome - DorkOS's data directory, for the browser binding key.
+ * @internal Exported for testing.
  */
 export function foldAgentIdsInDatabase(db: Db, opts: { dorkHome: string }): DatabaseFoldResult {
   const sqlite = db.$client;

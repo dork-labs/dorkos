@@ -1,11 +1,11 @@
 ---
 name: runtime-watch
-description: "DorkOS runtime release watch, called from @dorkos-qa's heartbeat: compares the pinned Claude Agent SDK, Codex SDK and CLI, OpenCode SDK and Doe's Pi packages with npm, reads what changed, says whether it matters to DorkOS, and hands real drift to DorkOS Code for /app:runtime-upgrade. Reads and reports only. Use only when a heartbeat checklist or a person asks for the runtime watch."
+description: "DorkOS runtime release watch, called from @dorkos-qa's heartbeat: compares the pinned Claude Agent SDK, Codex SDK and CLI, OpenCode SDK and Doe's Pi packages with npm, reads what changed, says whether it matters to DorkOS, and hands real drift to DorkOS Code for /app-runtime-upgrade. Reads and reports only. Use only when a heartbeat checklist or a person asks for the runtime watch."
 ---
 
 # runtime-watch
 
-A cheap, read-only check: a few `npm view` calls and, only when something is new, one read of the release notes. It changes no file, opens no PR and needs no `node_modules`, so it is safe to run every day. The bump itself is DorkOS Code's job, through `/app:runtime-upgrade` (`.claude/commands/app/runtime-upgrade.md`) and the `upgrading-runtime-dependencies` skill.
+A cheap, read-only check: a few `npm view` calls and, only when something is new, one read of the release notes. It changes no file, opens no PR and needs no `node_modules`, so it is safe to run every day. The bump itself is DorkOS Code's job, through `/app-runtime-upgrade` (`.claude/skills/app-runtime-upgrade/SKILL.md`) and the `upgrading-runtime-dependencies` skill.
 
 ## What it watches
 
@@ -22,7 +22,7 @@ The packages in `.claude/config/runtime-deps.json` (`@anthropic-ai/claude-agent-
    - **Worth adopting:** a new feature a DorkOS user would notice. Name it in one plain line.
    - **Routine:** everything else.
 6. **Check it is not already in hand.** Look for an open PR whose title names the package (`gh pr list --search "<short_name> in:title"`) and an open Linear ticket for the same bump. If one exists, report it as "in hand" with its title, and do not hand it off again.
-7. **Hand off real drift.** A moved package that is not in hand goes to DorkOS Code (`@dorkos-2`) as one message: package, `pin → latest`, the "matters now" lines, and "run `/app:runtime-upgrade <pkg>` within 2 days". Each runtime bump is its own PR behind its adapter directory, with the runtime conformance suite passing. Every runtime bump opens with `scripts/open-pr.sh --hold "<reason>"` and stays held until @security-auditor OKs it in #dorkos, even a plain version bump (a Security rule). Say so in the hand-off.
+7. **Hand off real drift.** A moved package that is not in hand goes to DorkOS Code (`@dorkos-2`) as one message: package, `pin → latest`, the "matters now" lines, and "run `/app-runtime-upgrade <pkg>` within 2 days". Each runtime bump is its own PR behind its adapter directory, with the runtime conformance suite passing. Every runtime bump opens with `scripts/open-pr.sh` and no `hold`: the cloud Security lens reviews every head and `pr-gates` waits for its verdict, so nobody holds a PR for @security-auditor. Say so in the hand-off.
 8. **New frontier-model support** (a new model alias, a new model family) also gets one line to @dorkos-marketing, but only after the bump that carries it has merged.
 
 ## Report

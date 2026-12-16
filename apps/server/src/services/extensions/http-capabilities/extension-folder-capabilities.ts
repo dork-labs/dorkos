@@ -32,7 +32,7 @@ import {
   defineCapability,
 } from '../../core/capabilities/capability-definition.js';
 import { logger } from '../../../lib/logger.js';
-import { extensionPersonDepsOf } from './extension-person-capabilities.js';
+import { readyExtensionPersonDeps } from './extension-person-capabilities.js';
 
 /** Why these need no permission area. */
 const AREA_NOTE = 'looking again for mini apps on disk; what runs still needs a person’s yes';
@@ -52,7 +52,7 @@ export const rescanExtensionsCapability = defineCapability({
   output: z.array(ExtensionListItemSchema),
   surfaces: { http: { method: 'post', path: '/api/extensions/rescans' } },
   invoke: async (deps) => {
-    const { manager } = extensionPersonDepsOf(deps);
+    const { manager } = await readyExtensionPersonDeps(deps);
     try {
       manager.requestRefresh();
       // A plain copy of each record, so it fits the list item's open shape.
@@ -89,7 +89,7 @@ export const followFolderCapability = defineCapability({
   surfaces: { http: { method: 'post', path: '/api/extensions/cwd-changed' } },
   network: 'handler-rules',
   invoke: async (deps, { cwd }) => {
-    const { manager } = extensionPersonDepsOf(deps);
+    const { manager } = await readyExtensionPersonDeps(deps);
     try {
       const diff = await manager.updateCwd(cwd);
       const changed = diff.added.length > 0 || diff.removed.length > 0;

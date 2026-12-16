@@ -28,6 +28,7 @@ import { sanitizeWorkspaceKey } from '@dorkos/shared/workspace';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import type { FreshDmBirth } from '../../conversations/chat-messages/sending/chat-message-birth.js';
 import { sessionAgentFacts } from '../turn-port/agent-facts.js';
+import { isTelemetryRuntime } from '@dorkos/shared/telemetry-product-events';
 import { reportUsageEvent } from '../../telemetry/reporters/usage-reporter.js';
 import { recordDispatchEnd, recordDispatchStart } from '../../telemetry/dispatch-buffers.js';
 import { fullChatOf, getWorkspaceManager, workspaceGateFor } from '../../workspace/index.js';
@@ -173,13 +174,7 @@ export interface DispatchSessionMessageOpts extends Pick<
   >;
 }
 
-export {
-  AGENT_LAUNCH_CAP_SETTING,
-  AGENT_LAUNCH_MAX_LIVE,
-  agentLaunchCapMessage,
-  agentLaunchMaxLive,
-  isAgentLaunchCapFull,
-} from './launch-cap.js';
+export { agentLaunchMaxLive, isAgentLaunchCapFull } from './launch-cap.js';
 
 /**
  * Why {@link dispatchSessionMessage} started nothing, with the sentence the
@@ -621,7 +616,7 @@ async function launchSessionMessage(
   }
   // Fire the anonymous `session_created` usage event exactly once, on the write
   // that binds the session (no-op unless usage telemetry is on).
-  if (isNewSession)
+  if (isNewSession && isTelemetryRuntime(runtimeType))
     reportUsageEvent({ event: 'session_created', properties: { runtime: runtimeType } });
 
   // A named DorkOS profile must match exactly. Claude Code keeps its launch

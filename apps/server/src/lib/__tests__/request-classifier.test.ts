@@ -54,7 +54,7 @@ describe('classifyRequest', () => {
       expected: THIS_COMPUTER,
     },
     {
-      caller: 'a phone on Wi-Fi, through the Wi-Fi listener',
+      caller: 'a phone on the network, through the network listener',
       facts: local(
         { peerAddress: '192.168.1.40', ingress: 'lan' },
         { host: 'dorians-mac.local:4242' }

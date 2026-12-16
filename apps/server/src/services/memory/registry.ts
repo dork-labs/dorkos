@@ -237,6 +237,9 @@ const REFUSAL_NAMES: ReadonlySet<string> = new Set([
   'MemoryNoteError',
   'MemoryIOError',
   'MemoryPathError',
+  'MemoryHeldError',
+  'MemoryTextRefusedError',
+  'MemoryTidyConflictError',
 ]);
 
 /**
@@ -245,11 +248,8 @@ const REFUSAL_NAMES: ReadonlySet<string> = new Set([
  * `instanceof` first, because it is exact for everything that shares this
  * process's module instances (the builtin engine, anything registered from
  * inside this repo). The name check is the fallback for a duplicated module
- * graph, and it is deliberately generous in the direction that keeps a healthy
- * backend serving: the cost of believing a foreign `MemoryIOError` is one
- * unbenched provider that will fail again and be reported by whoever called it,
- * while the cost of disbelieving it is a working backend taken out for the rest
- * of the run.
+ * graph (and the only check for the tidy's refusals), deliberately generous: a
+ * wrongly believed refusal costs one more report, a disbelieved one a backend.
  *
  * @param err - Whatever a provider threw.
  */

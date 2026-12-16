@@ -18,6 +18,7 @@
  *
  * @module entities/attention/model/derive-waiting-items
  */
+import type { SecurityUpdateNotice } from '@dorkos/shared/marketplace-schemas';
 import type { PendingApproval } from '@dorkos/shared/approval-schemas';
 import type { InteractionPendingEvent } from '@dorkos/shared/interaction-events';
 import type { Task } from '@dorkos/shared/types';
@@ -93,6 +94,8 @@ export interface WaitingQueueSources {
   pausedConnections?: readonly PausedConnectionItem[];
   /** The id of the handoff an agent is waiting on a person to answer, if any. */
   browserHandoffId?: string | null;
+  /** Security fixes on offer for installed packages (DOR-3069). Optional, like the others. */
+  securityUpdates?: readonly SecurityUpdateNotice[];
 }
 
 /**
@@ -134,6 +137,13 @@ export function deriveWaitingItems(sources: WaitingQueueSources): WaitingItem[] 
     items.push({
       id: pausedConnectionSignalId(paused.id, paused.confirmation.fingerprint),
       kind: 'connection-confirmation',
+    });
+  }
+
+  for (const update of sources.securityUpdates ?? []) {
+    items.push({
+      id: `security-update:${update.installPath ?? update.packageName}:${update.latestVersion}`,
+      kind: 'security-update',
     });
   }
 

@@ -44,7 +44,8 @@ import type { AccountUsage } from '@dorkos/shared/account-usage';
 import { logger } from '../../../lib/logger.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { getAccountUsageStore } from '../../core/usage/current-usage-store.js';
-import { notifyAccountReset } from '../../notifications/emitters/session-lifecycle.js';
+import { noticeProducer } from '../../core/record-producer/record-producer.js';
+import { reportChatNotice } from './notices/chat-notice-actor.js';
 import { onProjectorStatusChange } from '../session-state-projector.js';
 import type { CarryOverLaunchDeps } from './continue-service.js';
 import {
@@ -60,7 +61,7 @@ import {
   writePlan,
 } from './limit-plans.js';
 import { getSessionLimitStore, type StoredSessionLimit } from './session-limit-store.js';
-import { ceilingForContinuation } from '../../core/turn-power/continuation-hold.js';
+import { ceilingForCarryOn } from '../../core/turn-power/carry-on-ceiling.js';
 import {
   ACCOUNT_RESUME_SOURCE,
   clearPendingResumes,
@@ -72,13 +73,21 @@ import {
   type ResumeRunPort,
 } from './resume-launch.js';
 
-/** The one-resume-per-reset mark, where the runtime registry keeps it. */
+/**
+ * The one-resume-per-reset mark, where the runtime registry keeps it.
+ *
+ * @internal Exported for testing.
+ */
 export const resumeMarks: ResumeMarks = {
   last: (sessionId) => runtimeRegistry.getLastAutoResumeFor(sessionId),
   mark: (sessionId, reset) => runtimeRegistry.markAutoResumed(sessionId, reset),
 };
 
-/** The resume's word source, over {@link resumeMarks} (§3.9). */
+/**
+ * The resume's word source, over {@link resumeMarks} (§3.9).
+ *
+ * @internal Exported for testing.
+ */
 export const resumeWords = resumeWordsOver(resumeMarks);
 
 /** The soonest a newly written wait may fire, so an advisor's past time never fires at once. */
@@ -169,6 +178,7 @@ interface Watch {
 
 let deps: ResumeServiceDeps | undefined;
 const watches = new Map<string, Watch>();
+const reportNotice = noticeProducer('resume-service', (line, data) => logger.warn(line, data));
 
 function clearWatch(sessionId: string): void {
   const watch = watches.get(sessionId);
@@ -398,12 +408,10 @@ async function confirm(stored: StoredSessionLimit, watch: Watch): Promise<void> 
     sessionId: stored.sessionId,
     accountId: stored.limit.accountId,
   });
-  // Once per account and reset, however many sessions were waiting on it:
-  // the kind's dedupe key, checked against the notifications table, keeps it
-  // to one across sessions and restarts.
-  notifyAccountReset(stored.sessionId, cwdOf(stored), {
+  void reportChatNotice(reportNotice, stored.sessionId, {
+    notificationKind: 'account.reset',
     accountId: stored.limit.accountId,
-    accountPath: stored.accountPath,
+    ...(stored.accountPath ? { accountPath: stored.accountPath } : {}),
     resetsAt: stored.limit.resetsAt,
     resetConfirmedAt,
     pausedCount: Math.max(pausedCount, 1),
@@ -455,8 +463,9 @@ async function resume(stored: StoredSessionLimit, watch: Watch): Promise<void> {
     stored,
     previous: last,
     cwd: cwdOf(stored),
-    // Nobody asked for it: held when the chat's latest turn was (DOR-3037).
-    hold: ceilingForContinuation(sessionId),
+    // Nobody asked for it: no stronger than the chat's latest turn (its hold, DOR-3037, and a
+    // teammate's limit when one's room turn started its chain).
+    hold: ceilingForCarryOn(sessionId),
     port: deps?.port?.(),
     marks: resumeMarks,
     launch,

@@ -76,6 +76,9 @@ async function serverModule<K extends keyof ServerModules>(name: K): Promise<Ser
 }
 
 test.beforeAll(async () => {
+  // Cold-importing the real server source graph can pass 30 s on a busy CI
+  // runner (main runs 48340908705 and 48343724382 timed out here, twice each).
+  test.setTimeout(120_000);
   previousEnvironment = environmentKeys.map((key) => process.env[key]);
   attempts = [];
   writes = 0;

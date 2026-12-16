@@ -51,6 +51,7 @@ const ORIGINS: ReadonlyArray<readonly [TurnOrigin, WireOrigin]> = [
   [{ kind: 'account-resume' }, 'chat'],
   [{ kind: 'resume' }, 'chat'],
   [{ kind: 'heartbeat' }, 'beat'],
+  [{ kind: 'watcher-wake' }, 'chat'],
   [{ kind: 'test-harness' }, 'chat'],
 ];
 
@@ -186,6 +187,65 @@ const SAMPLES: Record<string, readonly unknown[]> = {
       stopRequest: { by: 'dork:person:person-1', outcome: 'unconfirmed' },
     },
     { kind: 'ended', runId: RUN, ending: 'refused', refusal: 'The model is not available.' },
+    {
+      kind: 'usage',
+      runId: RUN,
+      runtime: 'claude-code',
+      model: 'claude-opus-5-5[1m]',
+      inputTokens: 1_200,
+      outputTokens: 340,
+      cacheReadTokens: 45_000,
+      cacheCreationTokens: 800,
+      costUsd: 0.0425,
+      durationMs: 12_345,
+      toolCalls: 3,
+      toolCallsByKind: { read: 2, dorkos: 1 },
+    },
+    {
+      kind: 'usage',
+      runId: RUN,
+      runtime: 'codex',
+      durationMs: 5,
+      toolCalls: 0,
+      toolCallsByKind: {},
+    },
+  ],
+  UsageRunFactSchema: [
+    {
+      kind: 'usage',
+      runId: RUN,
+      runtime: 'doe',
+      durationMs: 5,
+      toolCalls: 1,
+      toolCallsByKind: { web: 1 },
+    },
+  ],
+  TurnUsageModelSchema: ['anthropic/claude-sonnet-4', 'gpt-5.1-codex'],
+  TurnToolKindCountsSchema: [{}, { shell: 2, mcp: 1 }],
+  TurnUsageGroupingSchema: ['agent', 'chat', 'model', 'runtime', 'day'],
+  TurnUsageGroupSchema: [
+    {
+      key: null,
+      name: null,
+      removed: false,
+      turns: 1,
+      inputTokens: 0,
+      outputTokens: 5,
+      cacheReadTokens: 0,
+      cacheCreationTokens: 0,
+      costUsd: 0,
+      durationMs: 40,
+      toolCalls: 0,
+    },
+  ],
+  TurnUsageReportSchema: [
+    {
+      groupBy: 'day',
+      from: '2026-11-01T00:00:00.000Z',
+      to: '2026-12-01T00:00:00.000Z',
+      groups: [],
+      nextCursor: null,
+    },
   ],
 };
 
@@ -304,8 +364,8 @@ export type PlainDataProof = [
 ];
 
 describe('origins', () => {
-  it('names all seventeen kinds, and the samples cover each', () => {
-    expect(TURN_ORIGIN_KINDS).toHaveLength(17);
+  it('names all eighteen kinds, and the samples cover each', () => {
+    expect(TURN_ORIGIN_KINDS).toHaveLength(18);
     expect([...new Set(ORIGINS.map(([origin]) => origin.kind))].sort()).toEqual(
       [...TURN_ORIGIN_KINDS].sort()
     );

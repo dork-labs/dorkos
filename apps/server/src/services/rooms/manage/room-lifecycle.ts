@@ -22,6 +22,7 @@ import type { RoomUpdates } from './room-updates.js';
 import type { RoomVisibility } from '../service/room-visibility.js';
 import type { RoomIntroductions } from '../introductions/introducer.js';
 import type { RoomViewer } from '../../core/member-checks/member-gate.js';
+import { reportRoomCreated } from '../../../lib/telemetry-events/product-events.js';
 
 /** Every way a room comes into existence. */
 export class RoomLifecycle {
@@ -227,6 +228,8 @@ export class RoomLifecycle {
       { roomId: room.id, kind: room.kind, title: room.title },
       this.roomAudience(room.id)
     );
+    // Anonymous usage (DOR-5002): a new channel and its rough size. A DM is a chat.
+    if (room.kind === 'channel') reportRoomCreated(members.length);
     // The agents it opened with introduce themselves (DOR-2106) — never on the
     // adopted-DM paths above, which open nothing.
     return this.introductions.opened(

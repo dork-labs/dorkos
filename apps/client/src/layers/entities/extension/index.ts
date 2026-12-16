@@ -31,8 +31,6 @@ export {
 export { ExtensionAgentGifts, type ExtensionAgentGiftsProps } from './ui/ExtensionAgentGifts';
 export {
   approvedSetOf,
-  extensionPermissionLines,
-  permissionLineText,
   permissionsAddedSince,
   permissionViewFromApproval,
   permissionViewFromRecord,
@@ -45,6 +43,13 @@ export {
   type ExtensionPermissionTone,
   type ExtensionPermissionView,
 } from './lib/permission-lines';
+/**
+ * The permission lines and their text, for the frame host's update test, which
+ * loads this barrel late.
+ *
+ * @internal Exported for testing.
+ */
+export { extensionPermissionLines, permissionLineText } from './lib/permission-lines';
 export { useSeenBeforeStaleStore, useAddedSinceSeen } from './model/seen-before-stale-store';
 export {
   useAllowNotConfirmed,
@@ -56,8 +61,11 @@ export {
   approvalChangeLine,
   extensionAccessFacts,
   isChangedSinceAllowed,
+  pausedTitle,
+  versionChange,
   type ExtensionAccessFact,
 } from './lib/access-facts';
+export { VersionArrowText } from './ui/VersionArrowText';
 export {
   ExtensionAccessFacts,
   ExtensionPermissionLines,
@@ -88,7 +96,6 @@ export {
   WithheldExtensionsNotice,
   type WithheldExtensionsNoticeProps,
 } from './ui/WithheldExtensionsNotice';
-export { runningCopiesOnly } from './lib/running-copies';
 export {
   useTrustOfferStore,
   useTrustOfferFor,
@@ -148,5 +155,5 @@ export {
   type AppTarget,
 } from './model/use-app-actions';
 export { APP_NEEDS_UPDATE_COPY } from './lib/needs-update-copy';
-export { AppNeedsUpdateNotice, type AppNeedsUpdateNoticeProps } from './ui/AppNeedsUpdateNotice';
-export { useAppOpeners, type AppOpener } from './model/use-app-openers';
+export { AppNeedsUpdateNotice } from './ui/AppNeedsUpdateNotice';
+export { useAppOpeners } from './model/use-app-openers';

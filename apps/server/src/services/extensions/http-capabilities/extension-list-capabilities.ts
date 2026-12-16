@@ -44,7 +44,10 @@ import {
   installedExtensionKey,
   installedExtensionRows,
 } from '../listing/extension-list-pages.js';
-import { extensionPersonDepsOf } from './extension-person-capabilities.js';
+import {
+  extensionPersonDepsOf,
+  readyExtensionPersonDeps,
+} from './extension-person-capabilities.js';
 import {
   followFolderCapability,
   rescanExtensionsCapability,
@@ -76,7 +79,7 @@ async function readOrRefuse<T>(code: string, what: string, read: () => T | Promi
 }
 
 /** `extensions.list`: every mini app this computer found. */
-export const listExtensionsCapability = defineCapability({
+const listExtensionsCapability = defineCapability({
   id: 'extensions.list',
   title: 'List the installed mini apps',
   description:
@@ -91,7 +94,7 @@ export const listExtensionsCapability = defineCapability({
   output: ExtensionListPageSchema,
   surfaces: { http: { method: 'get', path: '/api/extensions' } },
   invoke: async (deps, query) => {
-    const { manager } = extensionPersonDepsOf(deps);
+    const { manager } = await readyExtensionPersonDeps(deps);
     // A cursor this list did not give is refused before the list is read.
     assertPageCursor('extensions', query.cursor, invalidCursor);
     // Found order, which is the order the Settings page always showed.
@@ -108,7 +111,7 @@ export const listExtensionsCapability = defineCapability({
 });
 
 /** `extensions.list_approval_sets`: the plugins whose mini apps wait together. */
-export const listApprovalSetsCapability = defineCapability({
+const listApprovalSetsCapability = defineCapability({
   id: 'extensions.list_approval_sets',
   title: 'List the mini apps waiting together',
   description:
@@ -125,7 +128,7 @@ export const listApprovalSetsCapability = defineCapability({
   output: ExtensionApprovalSetsPageSchema,
   surfaces: { http: { method: 'get', path: '/api/extensions/approval-sets' } },
   invoke: async (deps, query) => {
-    const { manager } = extensionPersonDepsOf(deps);
+    const { manager } = await readyExtensionPersonDeps(deps);
     assertPageCursor('approval-sets', query.cursor, invalidCursor);
     const sets = await readOrRefuse(
       'EXTENSION_SETS_FAILED',
@@ -143,7 +146,7 @@ export const listApprovalSetsCapability = defineCapability({
  * only, so any caller reads it. Trusting and stopping stay hand routes
  * (`routes/extensions-trusted-sources.ts`).
  */
-export const listTrustedSourcesCapability = defineCapability({
+const listTrustedSourcesCapability = defineCapability({
   id: 'extensions.list_trusted_sources',
   title: 'List the code sources a person trusts',
   description:

@@ -4,7 +4,11 @@ import { logger } from '../../../lib/logger.js';
 import { scanTaskRoot, type ReadOutcome } from '../skills-root-discovery.js';
 import type { TaskRoot } from '../skills-roots.js';
 
-/** At most one recovery scan per second per root, even under continuous directory cues. */
+/**
+ * At most one recovery scan per second per root, even under continuous directory cues.
+ *
+ * @internal Exported for testing.
+ */
 export const TASK_DIRECTORY_CATCH_UP_MS = 1000;
 
 /** One timer, one running scan, and one dirty follow-up; stop cancels and drains them. */

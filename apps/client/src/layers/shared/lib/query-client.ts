@@ -109,7 +109,7 @@ export function isStreamOwnedQuery(query: { meta?: Record<string, unknown> }): b
  * Checked by name, not `instanceof DOMException`: the undici polyfill under
  * jsdom throws a plain `Error` with the same name.
  */
-export function isAbortError(error: unknown): boolean {
+function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError';
 }
 
@@ -125,6 +125,7 @@ export function isAbortError(error: unknown): boolean {
  * "this surface never shows the generic toast" quietly stops asserting anything.
  *
  * @returns A fresh configuration, caches included.
+ * @internal Exported for testing.
  */
 export function createQueryClientConfig(): QueryClientConfig {
   return {

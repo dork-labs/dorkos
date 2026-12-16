@@ -1061,8 +1061,8 @@ if (isMain) {
     }
     if (violations.some((v) => v.wave === 'wave-8')) {
       console.error(
-        '\nA wave-8 hit is "Wi-Fi" (DOR-5135): say "network". In a comment or test title, ' +
-          'put a name that holds the word in backticks (`allowFromWifi`).'
+        '\nA wave-8 hit is "Wi-Fi" (DOR-5135): say "network", in a string or a .json file ' +
+          'too. In a comment or test title, put a name that holds the word in backticks (`allowFromWifi`).'
       );
     }
     if (violations.some((v) => v.wave === CODE_NAMES_WAVE)) {

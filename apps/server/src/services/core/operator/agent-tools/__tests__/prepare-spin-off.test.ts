@@ -1,5 +1,6 @@
 /** Real capability, policy, approval, first metadata and dispatch. Only runtime work is scripted. */
 import { afterEach, expect, it, vi } from 'vitest';
+import '../../../../conversations/chat-origin/__tests__/starter-rows.fixture.js'; // the Mac boot's starter rows
 import {
   activityEvents,
   agents,
@@ -17,6 +18,7 @@ import { listeningServer } from '@dorkos/test-utils/listening-server';
 import request from '@dorkos/test-utils/supertest';
 import { createApiApp } from '../../../../../http/api-chain.js';
 import { createHonoApi } from '../../../../../http/hono-api.js';
+import { COMPUTER_READS_PORTS } from '../../../../../http/__tests__/computer-reads-registry.js';
 import { wirePreparedStarts } from '../../../../../startup/steps/capability-wiring/prepared-starts.js';
 import { composeDorkOsCapabilityRegistry } from '../../../self-description/dorkos-registry.js';
 import { MainRequestAdmission } from '../../../lifecycle/main-request-admission.js';
@@ -347,7 +349,8 @@ it('keeps managed starts on the registered agent REST path and approves only the
   const f = setup(true);
   const absent = wirePreparedStarts({ mcpToolDeps: undefined, capabilityRegistry: undefined }, db);
   expect(absent).toBeUndefined();
-  const deps = { capabilities: f.registry };
+  // The whole registry carries the document metrics, which declare the account-decision bar.
+  const deps = { capabilities: f.registry, capabilityPorts: COMPUTER_READS_PORTS };
   const app = createHonoApi({ admission: new MainRequestAdmission(), deps });
   listener = getRequestListener(app.fetch, {
     overrideGlobalObjects: false,

@@ -7,18 +7,18 @@ import {
 /**
  * Which first-run sharing card to show (ADR 261122-133041):
  *
- * - `opt-in`: today's card, an invitation. Every build while the per-build
- *   default is off, which it is until the switch turns on.
+ * - `opt-in`: the invitation card. Every build where the per-build default
+ *   is off: a source build, a local pack or image, or a kill switch set.
  * - `inform`: an official build outside the gated regions. One honest card
  *   that says sharing is on, and one click to turn it off.
  * - `choice`: an official build where the server's or this browser's locale
  *   or time zone points at the EU, EEA, UK or Switzerland, or says nothing.
  *   Two equal buttons; nothing is sent until one is pressed.
  */
-export type TelemetryCardVariant = 'opt-in' | 'inform' | 'choice';
+type TelemetryCardVariant = 'opt-in' | 'inform' | 'choice';
 
 /** The parts of `GET /api/config`'s `telemetry` the card reads. */
-export interface TelemetryCardConfig {
+interface TelemetryCardConfig {
   readonly userHasDecided?: boolean;
   readonly channelDefault?: 'off' | 'choice' | 'inform';
   readonly channelNotice?: unknown;

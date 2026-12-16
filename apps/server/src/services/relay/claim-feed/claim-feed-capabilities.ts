@@ -110,7 +110,7 @@ const ChatId = z.object({ id: z.string().describe('The unclaimed chat’s id.') 
 const NOT_WAITING = { 404: { description: '`not_found`: that chat isn’t waiting to be claimed.' } };
 
 /** `relay.list_unclaimed_chats`: the chats a connection heard from with no chat route. */
-export const listUnclaimedChatsCapability = defineCapability({
+const listUnclaimedChatsCapability = defineCapability({
   id: 'relay.list_unclaimed_chats',
   title: 'List chats with no chat route',
   description:
@@ -140,7 +140,7 @@ export const listUnclaimedChatsCapability = defineCapability({
 });
 
 /** `relay.ignore_unclaimed_chat`: mute a chat; it never comes back to the feed. */
-export const ignoreUnclaimedChatCapability = defineCapability({
+const ignoreUnclaimedChatCapability = defineCapability({
   id: 'relay.ignore_unclaimed_chat',
   title: 'Mute a chat with no chat route',
   description:
@@ -163,7 +163,7 @@ export const ignoreUnclaimedChatCapability = defineCapability({
 });
 
 /** `relay.block_unclaimed_chat`: drop everything a chat sends from now on. */
-export const blockUnclaimedChatCapability = defineCapability({
+const blockUnclaimedChatCapability = defineCapability({
   id: 'relay.block_unclaimed_chat',
   title: 'Block a chat with no chat route',
   description:
@@ -186,7 +186,7 @@ export const blockUnclaimedChatCapability = defineCapability({
 });
 
 /** `relay.leave_unclaimed_chat`: the bot leaves the chat on its platform. */
-export const leaveUnclaimedChatCapability = defineCapability({
+const leaveUnclaimedChatCapability = defineCapability({
   id: 'relay.leave_unclaimed_chat',
   title: 'Leave a chat with no chat route',
   description:

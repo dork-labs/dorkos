@@ -115,12 +115,24 @@ export const V1_ROUTES = {
    * `HubWakeResponseSchema`; capped for each computer (`hub-wake.ts`).
    */
   instancesHubWake: '/v1/instances/hub-wake',
+  /**
+   * `POST` from a linked machine, with its instance key, for the DorkOS Publish
+   * key it publishes with (`PublishCredentialSchema`). Each call gives a fresh
+   * key and ends the machine's one before (`publish-credential.ts`).
+   */
+  instancesPublishCredential: '/v1/instances/publish-credential',
   /** DorkOS Publish: the key the request carried (`PublishKeySchema`). Any working key. */
   publishKey: '/v1/publish/key',
   /** DorkOS Publish, step one: send a file list (`PublishUploadRequestSchema`). */
   publishUploads: '/v1/publish/uploads',
   /** DorkOS Publish: list the account's pages (`PublishPageListSchema`). */
   publishPages: '/v1/publish/pages',
+  /**
+   * DorkOS Publish's MCP server (`publish-mcp.ts`): Streamable HTTP, `POST`
+   * only and stateless; `GET` and `DELETE` answer 405. Signed in with an
+   * account key, the same as every Publish call.
+   */
+  publishMcp: '/v1/publish/mcp',
   /**
    * Which hub this agent computer works for, and the code it links with. That
    * computer's own instance key only; answered with `AgentComputerAssignmentSchema`.
@@ -519,12 +531,23 @@ export const v1Path = {
     `/v1/publish/uploads/${enc(uploadId)}/blobs/${enc(sha256)}`,
   /**
    * DorkOS Publish, step three: commit an upload (`PublishCommitRequestSchema`).
+   * May answer `sharing_off` when it changes what a page with a way in shows.
    *
    * @param uploadId - The upload from step one.
    */
   publishUploadCommit: (uploadId: string) => `/v1/publish/uploads/${enc(uploadId)}/commit`,
   /**
+   * DorkOS Publish: a single-use upload address (`PublishUploadAddressSchema`).
+   * `PUT` one blob's raw bytes with no `Authorization` header, answered 204.
+   * A caller opens the `url` the service gave, never one built here: this
+   * exists for the service and its tests.
+   *
+   * @param token - The address's opaque token.
+   */
+  publishUploadAddress: (token: string) => `/v1/publish/upload-addresses/${enc(token)}`,
+  /**
    * DorkOS Publish: `GET` a page with its versions, or `DELETE` it to take it down.
+   * Taking it down never answers `sharing_off`.
    *
    * @param pageId - The page's identifier.
    */
@@ -547,36 +570,43 @@ export const v1Path = {
     `/v1/publish/pages/${enc(pageId)}/versions/${enc(String(version))}/download`,
   /**
    * DorkOS Publish: turn one way in on or off (`PublishSetWaysRequestSchema`).
+   * Turning a way on (password or link) may answer `sharing_off`; turning a way
+   * off never does.
    *
    * @param pageId - The page's identifier.
    */
   publishPageWays: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/ways`,
   /**
-   * DorkOS Publish: a new password (`PublishNewPasswordRequestSchema`).
+   * DorkOS Publish: a new password (`PublishNewPasswordRequestSchema`). May
+   * answer `sharing_off`.
    *
    * @param pageId - The page's identifier.
    */
   publishPagePassword: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/password`,
   /**
-   * DorkOS Publish: add one list entry (`PublishListAddRequestSchema`).
+   * DorkOS Publish: add one list entry (`PublishListAddRequestSchema`). May
+   * answer `sharing_off`.
    *
    * @param pageId - The page's identifier.
    */
   publishPageList: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/list`,
   /**
    * DorkOS Publish: remove one list entry (`PublishListRemoveRequestSchema`).
+   * Never answers `sharing_off`.
    *
    * @param pageId - The page's identifier.
    */
   publishPageListRemove: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/list/remove`,
   /**
-   * DorkOS Publish: show one version (`PublishPinRequestSchema`).
+   * DorkOS Publish: show one version (`PublishPinRequestSchema`). May answer
+   * `sharing_off` when it changes what a page with a way in shows.
    *
    * @param pageId - The page's identifier.
    */
   publishPagePin: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/pin`,
   /**
    * DorkOS Publish: show the newest version again (`PublishUnpinRequestSchema`).
+   * May answer `sharing_off` when it changes what a page with a way in shows.
    *
    * @param pageId - The page's identifier.
    */
@@ -589,6 +619,8 @@ export const v1Path = {
   publishPageOpens: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/opens`,
   /**
    * DorkOS Publish: ask a person to approve a widening (`PublishWideningRequestSchema`).
+   * Never answers `sharing_off`: with no approval path it answers
+   * `approval_unavailable`, whatever the switch says.
    *
    * @param pageId - The page's identifier.
    */

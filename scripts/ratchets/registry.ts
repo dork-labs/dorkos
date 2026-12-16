@@ -158,6 +158,16 @@ export const RATCHETS: readonly Ratchet[] = [
     prePush: true,
   },
   {
+    name: 'in-session-direct',
+    script: 'scripts/in-session-direct/check-in-session-direct.ts',
+    baselines: ['scripts/in-session-direct/baseline.json'],
+    // Claude Code's in-session tool calls that skip the tools port (spec
+    // computer-side-starts-alone §5.1, C11-2b), under the seam's epic.
+    owner: 'architecture',
+    takenDownBy: 'DOR-5152',
+    prePush: true,
+  },
+  {
     name: 'owner-checks',
     script: 'scripts/owner-checks/check-owner-checks.ts',
     baselines: ['apps/server/eslint-rules/owner-checks.baseline.json'],
@@ -205,7 +215,8 @@ export const RATCHETS: readonly Ratchet[] = [
     // The dead-code lane of the codebase cleanup.
     owner: 'architecture',
     takenDownBy: 'DOR-4186',
-    advisory: 'reported, never failing, until DOR-4629 decides whether knip may fail CI',
+    // Fails CI since DOR-4191, once DOR-4629 brought it to its baseline. A stale
+    // allowance only prints a note (scripts/check-knip.ts).
     needsBuild:
       'knip loads every workspace config, and those import built package output; it then reads the whole monorepo',
     prePush: false,

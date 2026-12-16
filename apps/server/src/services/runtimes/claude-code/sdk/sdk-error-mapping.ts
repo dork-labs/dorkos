@@ -180,7 +180,11 @@ export const SAFEGUARD_REFUSAL_MESSAGE =
 const API_ERROR_PREFIX = /^API Error: \d{3} /u;
 /** The hint the CLI appends to every 5xx; not the endpoint's words. */
 const CLI_SERVER_HINT = ' This is a server-side issue';
-/** The most of an endpoint's sentence the card quotes. */
+/**
+ * The most of an endpoint's sentence the card quotes.
+ *
+ * @internal Exported for testing.
+ */
 export const UPSTREAM_REASON_MAX_CHARS = 200;
 /** Anything a card could turn into a link. */
 const LINK_LIKE = /:\/\/|www\.|\bmailto:/iu;
@@ -203,7 +207,7 @@ const LINK_LIKE = /:\/\/|www\.|\bmailto:/iu;
  * @param noticeText - The CLI's text for the failure.
  * @returns The sentence to show, or undefined to keep DorkOS's copy.
  */
-export function upstreamServerReason(noticeText: string | undefined): string | undefined {
+function upstreamServerReason(noticeText: string | undefined): string | undefined {
   if (!noticeText || !API_ERROR_PREFIX.test(noticeText)) return undefined;
   let body = noticeText.replace(API_ERROR_PREFIX, '');
   const hint = body.indexOf(CLI_SERVER_HINT);

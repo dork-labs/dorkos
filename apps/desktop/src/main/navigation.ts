@@ -1,6 +1,6 @@
 import type { BrowserWindow } from 'electron';
 import log from 'electron-log';
-import { SERVER_READY_PARENT_TIMEOUT_MS } from '../shared/boot-timeouts';
+import { STARTUP_TIMEOUT_MS } from '../shared/boot-timeouts';
 
 /**
  * Client route the "Settings…" menu item opens.
@@ -110,7 +110,7 @@ export function findDeepLinkArg(argv: readonly string[]): string | null {
  * opening the app the next morning silently navigates to whatever was asked
  * for yesterday, with no explanation.
  *
- * Pinned to {@link SERVER_READY_PARENT_TIMEOUT_MS} (70s) rather than a
+ * Pinned to {@link STARTUP_TIMEOUT_MS} (30 minutes) rather than a
  * standalone number: a cold-start deep link can arrive before the window
  * even exists, and the window doesn't get created until the server is up —
  * which the repo's own boot budget says can legitimately take that long. A
@@ -120,7 +120,7 @@ export function findDeepLinkArg(argv: readonly string[]): string | null {
  * instead of late. Reusing the constant also means the two windows can never
  * silently drift apart again.
  */
-const PENDING_PATH_TTL_MS = SERVER_READY_PARENT_TIMEOUT_MS;
+const PENDING_PATH_TTL_MS = STARTUP_TIMEOUT_MS;
 
 /** The most recently requested path that hasn't been delivered yet (last-write-wins), and when it was queued. */
 let pendingPath: { path: string; queuedAt: number } | null = null;

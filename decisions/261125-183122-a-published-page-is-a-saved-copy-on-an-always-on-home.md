@@ -126,12 +126,14 @@ These are settled so its builder does not have to guess. Each is a requirement o
 
 - A person with only a Mac cannot publish until they have an always-on home.
 - Running other people's use of a mini app is real work: a sealed box for each published app that has a server half, limits on what it may use, and a way to stop one that misbehaves. On the hosted service that is DorkOS Cloud's half, through `packages/cloud-api`, contract first. (Since 2026-11-30 the box runs on DorkOS Publish, not on a person's DorkOS in the cloud.)
-- A person's DorkOS in the cloud runs no agents. That still holds, since a mini app is not an agent, but it now runs published mini apps' server halves. This record amends ADR `261015-042933` to say so, and roadmap item 13 says so. `meta/PRINCIPLES.md` and the story's line about your own DorkOS in the cloud follow when it is built.
+- A person's DorkOS in the cloud runs no agents. That still holds, since a mini app is not an agent, but it now runs published mini apps' server halves. This record amends ADR `261015-042933` to say so, and roadmap item 13 says so. `meta/PRINCIPLES.md` and the story's line about your own DorkOS in the cloud follow when it is built. (Withdrawn 2026-11-30: a person's DorkOS in the cloud runs no published mini app's server half; see the amendment.)
 - A separate web address, a sandbox, reporting, scanning and takedown must land before public listing.
 - A page is a copy, so a person can forget that an old version is still out. The app has to show what is published, to whom, and which version.
 - A link on a DorkOS address stops working if its owner takes the page down or leaves that home.
 
 ### Still open, for the specification
+
+(2026-12-09: the specification answers this list, in `specs/publish-and-share/` §16. What DorkOS Publish holds, its first-stage limits and its rules for each page are ADR `261207-140705` rule 12.)
 
 - The sealed box: what it is built from (the limited process a mini app's server half can run in today is the starting point), what it may reach on the network, where its data is kept, and its limits.
 - Whether a DorkOS server shared by several people may run a member's published mini app, and who on that server decides.

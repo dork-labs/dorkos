@@ -53,6 +53,7 @@ export const SAFEST_VALUES: ReadonlyMap<string, unknown> = new Map<string, unkno
   ['welcomeBack.enabled', false],
   ['welcomeBack.offersEnabled', false],
   ['docs.enabled', false],
+  ['publishedPages.enabled', false],
   ['tasks.agentModeControl', false],
   ['keepAwake.wakeForScheduledTasks', false],
   // Whether the person is asked first: Ask is the strictest stop.
@@ -61,6 +62,8 @@ export const SAFEST_VALUES: ReadonlyMap<string, unknown> = new Map<string, unkno
   ['runtimes.codex.defaultTrustStop', 'ask'],
   ['runtimes.opencode.defaultTrustStop', 'ask'],
   ['runtimes.doe.defaultTrustStop', 'ask'],
+  // Hearing about every update, security fixes included (DOR-3069).
+  ['marketplace.updateNotices', 'all'],
   // What leaves this machine.
   ['telemetry.install', false],
   ['telemetry.heartbeat', false],
@@ -136,6 +139,7 @@ export const CONFIG_PATCH_PERSON_SETTINGS = {
  *
  * @param patch - The patch being written.
  * @param approval - What the gate granted, if anything.
+ * @internal Exported for testing.
  */
 export function unattendedConfigAuthority(
   patch: unknown,
@@ -157,9 +161,13 @@ export function unattendedConfigAuthority(
  * a card (Security, DOR-3650): turning them on is the person's own act, in Settings at this
  * computer. A card approves what an agent proposed, so it is still the agent's tool doing it.
  */
-export const NEVER_RAISED_BY_AN_AGENT: ReadonlySet<string> = new Set(['remoteAccess.enabled']);
+const NEVER_RAISED_BY_AN_AGENT: ReadonlySet<string> = new Set(['remoteAccess.enabled']);
 
-/** The code a raise of a {@link NEVER_RAISED_BY_AN_AGENT} setting is refused with. */
+/**
+ * The code a raise of a {@link NEVER_RAISED_BY_AN_AGENT} setting is refused with.
+ *
+ * @internal Exported for testing.
+ */
 export const PERSON_TURNS_ON_ONLY_CODE = 'PERSON_TURNS_ON_ONLY';
 
 /**
@@ -169,6 +177,7 @@ export const PERSON_TURNS_ON_ONLY_CODE = 'PERSON_TURNS_ON_ONLY';
  *
  * @param authority - The authority the call would otherwise write under.
  * @param patch - The patch being written.
+ * @internal Exported for testing.
  */
 export function refuseAgentRaises(
   authority: ConfigWriteAuthority,

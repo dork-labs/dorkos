@@ -292,7 +292,7 @@ export function accountVerdictOf(
 }
 
 /** The person's settings the account rule reads. */
-export function accountSettingsOf(deps: {
+function accountSettingsOf(deps: {
   admission: Pick<AdmissionDeps, 'mainForAgents'>;
 }): AccountRuleSettings {
   return { mainForAgents: deps.admission.mainForAgents?.() === true };

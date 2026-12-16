@@ -38,15 +38,22 @@ afterEach(() => {
 const BODY = JSON.stringify({ timeZone: 'America/Chicago', locale: 'en-US' });
 
 // The chain's body stage, as the real app runs it before every route, and a
-// stand-in for the session gate: `x-test-session` is a proved session cookie.
+// stand-in for the session gate: `x-test-session` is a proved session cookie
+// for the account it names, and `u-owner` owns this install.
 const app = new Hono<{ Variables: { user?: { userId: string; credential: 'cookie' } } }>()
   .use(parseRequestBody({ fallback: jsonBodyParser('1mb') }))
   .use(async (c, next) => {
-    if (c.req.header('x-test-session'))
-      c.set('user', { userId: 'u-made-up', credential: 'cookie' });
+    const userId = c.req.header('x-test-session');
+    if (userId) c.set('user', { userId, credential: 'cookie' });
     await next();
   })
-  .route('/api/sharing-card', createTelemetryCardRoutes({ channelDefault: () => channelDefault }));
+  .route(
+    '/api/sharing-card',
+    createTelemetryCardRoutes({
+      channelDefault: () => channelDefault,
+      ownsThisComputer: (user) => user?.userId === 'u-owner',
+    })
+  );
 const server = listeningServer(honoListener(app));
 
 /** POST the card's report with these headers, the way a browser would. */
@@ -114,8 +121,15 @@ describe('POST /api/sharing-card/shown', () => {
     expect(configManager.get('telemetry').channelNotice).toMatchObject({ cardShown: true });
   });
 
-  it('records a render from a signed-in person’s session', async () => {
-    const response = await post({ ...ownPage(), 'x-test-session': '1' });
+  it('records nothing from a signed-in session that is not the install Owner’s', async () => {
+    const response = await post({ ...ownPage(), 'x-test-session': 'u-guest' });
+    expect(response.status).toBe(202);
+    expect((await response.json()).reason).toBe('not_proved_here');
+    expect(configManager.get('telemetry').channelNotice).toBeNull();
+  });
+
+  it('records a render from the install Owner’s session', async () => {
+    const response = await post({ ...ownPage(), 'x-test-session': 'u-owner' });
     expect(response.status).toBe(200);
     expect((await response.json()).recorded).toBe(true);
     expect(configManager.get('telemetry').channelNotice).toMatchObject({ cardShown: true });
@@ -123,14 +137,14 @@ describe('POST /api/sharing-card/shown', () => {
 
   it('writes an unchanged record only once, so a launch leaves no second audit line', async () => {
     const set = vi.spyOn(configManager, 'set');
-    await post({ ...ownPage(), 'x-test-session': '1' });
-    await post({ ...ownPage(), 'x-test-session': '1' });
+    await post({ ...ownPage(), 'x-test-session': 'u-owner' });
+    await post({ ...ownPage(), 'x-test-session': 'u-owner' });
     expect(set.mock.calls.filter(([key]) => key === 'telemetry')).toHaveLength(1);
   });
 
   it('records nothing while the per-build default is off', async () => {
     channelDefault = 'off';
-    const response = await post({ ...ownPage(), 'x-test-session': '1' });
+    const response = await post({ ...ownPage(), 'x-test-session': 'u-owner' });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       recorded: false,

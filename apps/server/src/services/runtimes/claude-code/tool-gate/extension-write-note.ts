@@ -16,15 +16,14 @@ import path from 'node:path';
 import type { HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import { editToolFilePath, isEditFamilyTool } from '@dorkos/shared/diff-tools';
 import { resolveCanonicalPath } from '../../../../lib/boundary.js';
-import { marksOf } from '../../../core/turn-power/turn-levels.js';
-import { marksHold } from '../../../core/turn-power/turn-marks.js';
 import {
   noteWriteDone,
   noteWriteFailed,
   noteWriteStarting,
   type ExpectedAfter,
 } from '../../../extensions/pin/path-trust-writers.js';
-import { heldToACeiling } from '../turn-permission.js';
+import type { heldToACeiling } from '../turn-permission.js';
+import { turnHoldsFolders } from '../folder-settings/dev-link-deny.js';
 
 /** The file tools whose writes are noted. */
 const FILE_TOOLS = 'Edit|Write|MultiEdit|NotebookEdit';
@@ -48,6 +47,7 @@ function replaced(text: string | null, edit: unknown): string | null {
  *
  * @param toolName - The tool.
  * @param input - Its input.
+ * @internal Exported for testing.
  */
 export function expectedAfterOf(toolName: string, input: Record<string, unknown>): ExpectedAfter {
   return (before) => {
@@ -74,7 +74,7 @@ export function expectedAfterOf(toolName: string, input: Record<string, unknown>
  * @param turn - The folder the turn stands in, its agent's home, and whether the turn is held now
  *   (a mark that holds, or a ceiling), read on each call.
  */
-export function createExtensionWriteNote(turn: {
+function createExtensionWriteNote(turn: {
   cwd: string;
   agentHome: string | undefined;
   held: () => boolean;
@@ -104,7 +104,7 @@ export function createExtensionWriteNote(turn: {
 
 /**
  * The `PreToolUse` matcher a launch adds, on every tool: notes each file-tool write as it starts, with the
- * turn's agent and whether it is held (a ceiling, or a mark that holds, read through the
+ * turn's agent and whether it is held (`turnHoldsFolders`: a ceiling, or outside words, read through the
  * session's current id as the other hooks read it). Once the launch has been held at all, at its
  * start or on any write since, every later write it notes stays held until the process ends: a
  * helper or timer a held turn started may still write after a newer, unheld turn begins.
@@ -119,8 +119,7 @@ export function noteWritesBefore(
 ): HookCallbackMatcher {
   const agentHome = turn.agentHome ?? undefined;
   const heldNow = () =>
-    heldToACeiling(session) ||
-    marksHold(marksOf(session.sdkSessionId || turn.sessionId, agentHome));
+    turnHoldsFolders(session, session.sdkSessionId || turn.sessionId, agentHome);
   let latched = false;
   /** Held now, or ever before in this launch; a hold that cannot be read counts as held. */
   const held = (): boolean => {

@@ -31,6 +31,7 @@ import {
   type SettingsUpdate,
 } from './session-metadata-columns.js';
 import type { ExtensionStartBindingBirth } from './extension-start/receipt.js';
+import { reportChatOpened } from '../../../lib/telemetry-events/product-events.js';
 
 /** Compare only the origin and owner facts the actual source describes. */
 function assertBindingSource(
@@ -291,5 +292,7 @@ export function bindSessionWrite(
     return result.changes > 0;
   });
   if (context?.kind === 'relay-binding') context.publish();
+  // Every path that starts a chat binds it here, once (DOR-5002).
+  if (bound) reportChatOpened(origin);
   return bound;
 }

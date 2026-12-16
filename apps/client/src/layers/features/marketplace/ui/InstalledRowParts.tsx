@@ -1,14 +1,16 @@
 /**
- * Two parts of an Installed row, kept out of `InstalledPackagesView` so that
- * file stays readable: the held-back notice (DOR-2306) and the Update button.
+ * Parts of an Installed row, kept out of `InstalledPackagesView` so that file
+ * stays readable: the held-back notice (DOR-2306), the Update button, and the
+ * notes a package keeps about its npm libraries (DOR-1341, DOR-2395).
  *
  * @module features/marketplace/ui/InstalledRowParts
  */
-import { RefreshCw, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, RefreshCw, ShieldAlert } from 'lucide-react';
 import type { InstalledPackage } from '@dorkos/shared/marketplace-schemas';
 import { Button } from '@/layers/shared/ui';
 import type { FocusRescue } from '../model/use-focus-rescue';
 import { formatCheckVersion, type RowUpdateState } from '../lib/installed-updates';
+import { auditFindingParts } from '../lib/audit-findings';
 
 /**
  * Says a global package is held back from every session, why, and (when it can
@@ -63,8 +65,11 @@ export function UpdateButton({
   label,
   onClick,
   focusProps,
+  skipped,
 }: {
   state: RowUpdateState;
+  /** The person skipped this update's security fix: the button says so (DOR-3069). */
+  skipped?: boolean;
   /** "Reviewer" or "Reviewer on Alpha", for the accessible name. */
   label: string;
   onClick: () => void;
@@ -90,7 +95,62 @@ export function UpdateButton({
         className={`mr-1 size-3 ${applying ? 'animate-spin motion-reduce:animate-none' : ''}`}
         aria-hidden
       />
-      {applying ? 'Updating…' : `Update to ${to}`}
+      {applying ? 'Updating…' : skipped ? 'Update anyway' : `Update to ${to}`}
     </Button>
+  );
+}
+
+/**
+ * Text with each backtick-quoted span (the server marks commands that way)
+ * shown as code, and no backticks left in what is read.
+ */
+function WithCode({ text }: { text: string }) {
+  return (
+    <>
+      {text.split('`').map((part, index) =>
+        index % 2 === 1 ? (
+          <code key={index} className="bg-muted rounded px-1 font-mono [overflow-wrap:anywhere]">
+            {part}
+          </code>
+        ) : (
+          part
+        )
+      )}
+    </>
+  );
+}
+
+/**
+ * One note a package keeps about its npm libraries. An install problem
+ * (DOR-1341) is amber in full: it is what is wrong. An audit finding
+ * (DOR-2395) is amber only in its counts sentence; the most serious findings
+ * and the command that lists every one follow in muted text.
+ */
+export function DependencyWarningNote({ warning }: { warning: string }) {
+  const parts = auditFindingParts(warning);
+  return (
+    <p className="flex items-start gap-1 text-xs">
+      <AlertTriangle
+        className="text-status-warning-fg mt-0.5 size-(--size-icon-xs) shrink-0"
+        aria-hidden
+      />
+      {parts ? (
+        <span>
+          <span className="text-status-warning-fg">{parts.headline}</span>
+          {parts.rest && (
+            <>
+              {' '}
+              <span className="text-muted-foreground">
+                <WithCode text={parts.rest} />
+              </span>
+            </>
+          )}
+        </span>
+      ) : (
+        <span className="text-status-warning-fg">
+          <WithCode text={warning} />
+        </span>
+      )}
+    </p>
   );
 }

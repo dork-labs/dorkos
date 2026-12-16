@@ -13,5 +13,4 @@
  */
 export { CanvasDiffContent } from './ui/CanvasDiffContent';
 export { RoomWorktreeDiff } from './ui/RoomWorktreeDiff';
-export type { RoomWorktreeDiffProps } from './ui/RoomWorktreeDiff';
 export { useAutoOpenDiff } from './model/use-auto-open-diff';

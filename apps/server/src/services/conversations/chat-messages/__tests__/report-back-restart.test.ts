@@ -24,14 +24,12 @@ import { notifyUndeliveredReport } from '../report-undelivered.js';
 import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
 import type { TurnMarks } from '../../../core/turn-power/turn-marks.js';
 import { HandoffOutboxStore } from '../../../rooms/handoff/outbox/handoff-outbox-store.js';
-import { ChatReportBack, REPORT_DETAIL_MAX, type ChatReportBackDeps } from '../chat-report-back.js';
+import { ChatReportBack, type ChatReportBackDeps } from '../chat-report-back.js';
+import { REPORT_DETAIL_MAX } from '../report-back/report-words.js';
 
 const AT = '2026-11-20T12:00:00.000Z';
 const PATH = '/agents/river';
-const MARKS = {
-  outsider: true as const,
-  teammate: [{ roomId: 'a-space', authorId: 'a-teammate' }],
-};
+const MARKS = { outsider: true as const, teammate: [{ roomId: 'space', authorId: 'a-teammate' }] };
 let home: string | undefined;
 const handles: Db[] = [];
 afterEach(() => {

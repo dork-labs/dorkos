@@ -32,7 +32,9 @@
  */
 import type { HandOverResult } from '../../../session/turn-port/index.js';
 import { admit, type AccountVerdict } from '../../admission.js';
+import { marksColumn } from '../../run-rows.js';
 import type { TurnRun } from '../../run-store.js';
+import { noteAgentChatCapWait } from '../../run-turn-stream.js';
 import type { TurnEffect } from '../effect-store.js';
 import { startPayloadOf, type StartPayload } from '../start-payload.js';
 import {
@@ -113,7 +115,11 @@ export async function handOverBuilt(
   // The origin the build computed from its pick is the run's true one, and what a
   // continuation copies (T10b-2, §5): an external author's turn says so on the run.
   const origin = JSON.stringify(built.input.origin);
-  if (JSON.stringify(now.origin) !== origin) deps.runs.annotate(run.id, { originJson: origin });
+  if (JSON.stringify(now.origin) !== origin) {
+    // Its starting mark follows (§6.4), and a mark is only ever added, never cleared.
+    const marks = marksColumn(built.input.origin);
+    deps.runs.annotate(run.id, { originJson: origin, ...(marks ? { marks } : {}) });
+  }
   const builtStart = startPayloadOf(built.input);
   const account = await builtAccount(deps, now, builtStart, ctx.now());
   if ('refuse' in account) {
@@ -256,6 +262,8 @@ function protectedRefusal(
       ? PROTECTED_WAITS[refused as keyof typeof PROTECTED_WAITS]
       : undefined;
   if (wait !== undefined) {
+    // The launch cap turned it back: the agent-chat limit holds it (DOR-3441).
+    if (result.capFull) noteAgentChatCapWait(run.id, true);
     return deps.runs.transaction(() => {
       deps.port.giveBack(run);
       return endOrWait(deps, run, effect, ctx, { wait }, start);

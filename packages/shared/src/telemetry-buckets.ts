@@ -33,7 +33,7 @@ export function bucketCount(count: number): CountBucket {
   const n =
     count === Infinity ? count : Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
   const index = COUNT_UPPER_EDGES.findIndex((edge) => n <= edge);
-  return COUNT_BUCKETS[index === -1 ? COUNT_BUCKETS.length - 1 : index];
+  return (index === -1 ? undefined : COUNT_BUCKETS[index]) ?? '51+';
 }
 
 /**
@@ -59,5 +59,74 @@ const DURATION_UPPER_EDGES_MS = [1_000, 5_000, 30_000, 120_000, 600_000] as cons
 export function bucketDuration(durationMs: number): DurationBucket {
   const ms = durationMs > 0 ? durationMs : 0;
   const index = DURATION_UPPER_EDGES_MS.findIndex((edge) => ms < edge);
-  return DURATION_BUCKETS[index === -1 ? DURATION_BUCKETS.length - 1 : index];
+  return (index === -1 ? undefined : DURATION_BUCKETS[index]) ?? '10m+';
+}
+
+/**
+ * The token buckets, smallest first: none, up to 1,000, up to 10,000, up to
+ * 50,000, up to 200,000, up to a million, and more. For one agent turn's input
+ * or output token count.
+ */
+export const TOKEN_BUCKETS = [
+  '0',
+  '1-1k',
+  '1k-10k',
+  '10k-50k',
+  '50k-200k',
+  '200k-1m',
+  '1m+',
+] as const;
+
+/** One of {@link TOKEN_BUCKETS}. */
+export type TokenBucket = (typeof TOKEN_BUCKETS)[number];
+
+/** The upper edge (inclusive) of each token bucket but the last. */
+const TOKEN_UPPER_EDGES = [0, 1_000, 10_000, 50_000, 200_000, 1_000_000] as const;
+
+/**
+ * The bucket a token count falls in. A negative number, `NaN` or a
+ * non-number counts as `0`, like {@link bucketCount}.
+ *
+ * @param tokens - How many tokens.
+ * @returns The bucket label, e.g. `'1k-10k'` for 4,200.
+ */
+export function bucketTokens(tokens: number): TokenBucket {
+  const n =
+    tokens === Infinity ? tokens : Number.isFinite(tokens) && tokens > 0 ? Math.floor(tokens) : 0;
+  const index = TOKEN_UPPER_EDGES.findIndex((edge) => n <= edge);
+  return (index === -1 ? undefined : TOKEN_BUCKETS[index]) ?? '1m+';
+}
+
+/**
+ * The cost buckets in US dollars, cheapest first: nothing, under a cent, up to
+ * 10 cents, up to 50 cents, up to $2, up to $10, and more. For one agent
+ * turn's cost.
+ */
+export const COST_BUCKETS = [
+  '0',
+  '<0.01',
+  '0.01-0.10',
+  '0.10-0.50',
+  '0.50-2',
+  '2-10',
+  '10+',
+] as const;
+
+/** One of {@link COST_BUCKETS}. */
+export type CostBucket = (typeof COST_BUCKETS)[number];
+
+/** The upper edge (exclusive, in USD) of each cost bucket after `0`, but the last. */
+const COST_UPPER_EDGES_USD = [0.01, 0.1, 0.5, 2, 10] as const;
+
+/**
+ * The bucket a cost falls in. Zero, a negative number, `NaN` or a non-number
+ * is `0`; an edge belongs to the dearer bucket (exactly $2 is `2-10`).
+ *
+ * @param costUsd - What something cost, in US dollars.
+ * @returns The bucket label, e.g. `'0.10-0.50'` for $0.24.
+ */
+export function bucketCost(costUsd: number): CostBucket {
+  if (!(costUsd > 0)) return '0';
+  const index = COST_UPPER_EDGES_USD.findIndex((edge) => costUsd < edge);
+  return index === -1 ? '10+' : (COST_BUCKETS[index + 1] ?? '10+');
 }

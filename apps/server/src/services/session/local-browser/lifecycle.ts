@@ -134,7 +134,7 @@ export async function closeConnectionHolders(
 }
 
 /** Wait for an attached browser's disconnect without releasing a persistent profile lease. */
-export function closeBrowserConnection(browser: Browser): Promise<void> {
+function closeBrowserConnection(browser: Browser): Promise<void> {
   return resourceClosure(
     () => browser.close(),
     (closed) => {

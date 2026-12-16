@@ -1,24 +1,34 @@
 /**
  * The team roster, one read of every identity on this install (ADR
- * 260806-222535), as a capability the mount serves on the path the app always
- * used (DOR-4978): `team.list`, `GET /api/team`, a page at a time (DOR-4982).
+ * 260806-222535), as capabilities the mount serves on the paths the app always
+ * used (DOR-4978): `team.list`, `GET /api/team`, a page at a time (DOR-4982),
+ * and `team.member_rooms`, `GET /api/team/{memberId}/rooms`.
  *
- * The hand route asked nobody who was calling, so an agent and a key read the
- * roster as before, now also through `dorkos call`, and an agent gets no MCP
- * tool for it. `GET /api/team/:memberId/rooms` stays a hand route
- * (`routes/team.ts`) until the member checks reach it.
+ * The roster's hand route asked nobody who was calling, so an agent and a key
+ * read the roster as before, now also through `dorkos call`, and an agent gets
+ * no MCP tool for it. The member's rooms are a person's read: the path takes
+ * any member's id, so an agent that could call it would read the title of every
+ * direct message the person has, walked around by asking about somebody else.
+ * An agent is refused `person_only`, from the mount's yes/no fact
+ * (`context.request.notAnAgentCaller`), never a header.
  *
  * The roster is built on the computer side and wired in at boot
  * ({@link setTeamRosterReader}), with each agent's computer placement already
  * on it. Each source degrades on its own into `warnings`, which rides every
- * page; only the answer itself failing is a `500`.
+ * page; only the answer itself failing is a `500`. The member's rooms are
+ * wired in beside it ({@link setTeamMemberRoomsReader}).
  *
  * @module services/identity/team-capabilities
  */
 import { z } from 'zod';
 import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 import type { ProblemCode } from '@dorkos/shared/problem';
-import { TeamRosterResponseSchema, type TeamRosterResponse } from '@dorkos/shared/team-schemas';
+import {
+  MemberRoomsResponseSchema,
+  TeamRosterResponseSchema,
+  type MemberRoomsResponse,
+  type TeamRosterResponse,
+} from '@dorkos/shared/team-schemas';
 
 import { logError, logger } from '../../lib/logger.js';
 import { assertPageCursor, keysetPage, listPosition } from '../../lib/paging/keyset-page.js';
@@ -32,8 +42,16 @@ import {
 /** Reads the whole roster, in its own order: the operator, then people, then agents. */
 export type TeamRosterReader = () => Promise<TeamRosterResponse>;
 
+/**
+ * Reads the rooms one roster member is in, newest activity first, or `null`
+ * for an id this install has never heard of. Throws when the rooms can't be read.
+ */
+export type TeamMemberRoomsReader = (memberId: string) => MemberRoomsResponse | null;
+
 /** Set by the running server once the roster's sources exist. */
 let reader: TeamRosterReader | undefined;
+/** Set beside {@link reader}. */
+let memberRoomsReader: TeamMemberRoomsReader | undefined;
 
 /**
  * Teach the roster read where to read.
@@ -44,14 +62,33 @@ export function setTeamRosterReader(next: TeamRosterReader | undefined): void {
   reader = next;
 }
 
+/**
+ * Teach the member rooms read where to read.
+ *
+ * @param next - The reader; `undefined` leaves the read answering that it failed.
+ */
+export function setTeamMemberRoomsReader(next: TeamMemberRoomsReader | undefined): void {
+  memberRoomsReader = next;
+}
+
 /** The sentence a failed roster answers, as the hand route said it. */
 const READ_FAILED = 'The team list couldn’t be read.';
 
-/** The roster's tool code, with the hand route's problem code and sentence. */
+/** The member rooms read's sentences, as its hand route said them. */
+const MEMBER_ROOMS = {
+  personOnly: 'Only people read a profile.',
+  notFound: 'No member with that id.',
+  failed: 'This member’s rooms couldn’t be read.',
+} as const;
+
+/** The team reads' tool codes, with the hand routes' problem codes and sentences. */
 export const TEAM_TOOL_REFUSALS: Readonly<
   Record<string, { readonly code: ProblemCode; readonly detail: string }>
 > = {
   TEAM_ROSTER_FAILED: { code: 'internal_error', detail: READ_FAILED },
+  TEAM_PROFILE_PERSON_ONLY: { code: 'person_only', detail: MEMBER_ROOMS.personOnly },
+  TEAM_MEMBER_NOT_FOUND: { code: 'not_found', detail: MEMBER_ROOMS.notFound },
+  TEAM_MEMBER_ROOMS_FAILED: { code: 'internal_error', detail: MEMBER_ROOMS.failed },
 };
 
 /** The list's name, bound into its cursors. Every reader gets the same roster. */
@@ -113,8 +150,62 @@ const teamListCapability = defineCapability({
   },
 });
 
-/** The roster read; on every server, as the hand route was. */
+/** `team.member_rooms`: where one roster member can be found, for their profile. */
+const teamMemberRoomsCapability = defineCapability({
+  id: 'team.member_rooms',
+  title: 'List the rooms one roster member is in',
+  description:
+    'Where a member can be found, for their profile (spec `profile-unification` §3.2). ' +
+    '`memberId` is a ROSTER id: for a person their `authors` row id, and for an agent (a system ' +
+    'agent included) the mesh manifest ULID. An agent’s own author id is not accepted; the ' +
+    'roster never hands one out. Archived rooms are left out, and rooms come back newest ' +
+    'activity first, each with its `kind`, `slug` (null on a DM) and `name`. A member who is in ' +
+    'no rooms answers an empty list; only an id this install has never heard of is a `404`. A ' +
+    'newly registered agent with no author row yet answers the empty list. People only: an ' +
+    'agent is refused `person_only`. Changes nothing.',
+  tier: 'observe',
+  area: null,
+  areaNote: 'a person reading a member’s profile, which an agent is refused',
+  input: z.object({ memberId: z.string().min(1).describe('The member’s roster id.') }),
+  output: MemberRoomsResponseSchema,
+  httpErrors: {
+    403: { description: '`person_only`: the caller is an agent; a profile is read by people.' },
+    404: { description: '`not_found`: no member on this install carries that id.' },
+    500: { description: '`internal_error`: the membership read failed.' },
+  },
+  surfaces: { http: { method: 'get', path: '/api/team/{memberId}/rooms' } },
+  invoke: async (_deps, { memberId }, context) => {
+    // Absent off HTTP, so it counts as an agent there: only the app reads a profile.
+    if (context.request?.notAnAgentCaller !== true) {
+      throw new CapabilityToolError({
+        code: 'TEAM_PROFILE_PERSON_ONLY',
+        error: MEMBER_ROOMS.personOnly,
+      });
+    }
+    let rooms: MemberRoomsResponse | null;
+    try {
+      if (!memberRoomsReader) throw new Error('The member rooms read is not wired.');
+      rooms = memberRoomsReader(memberId);
+    } catch (err) {
+      // One answer and no sources to trade off: an empty list would be a lie.
+      logger.error('[Team] member rooms read failed', logError(err));
+      throw new CapabilityToolError({
+        code: 'TEAM_MEMBER_ROOMS_FAILED',
+        error: MEMBER_ROOMS.failed,
+      });
+    }
+    if (rooms === null) {
+      throw new CapabilityToolError({
+        code: 'TEAM_MEMBER_NOT_FOUND',
+        error: MEMBER_ROOMS.notFound,
+      });
+    }
+    return rooms;
+  },
+});
+
+/** The roster reads; on every server, as the hand routes were. */
 export const teamDomain: CapabilityDomain = {
   name: 'team',
-  capabilities: [teamListCapability],
+  capabilities: [teamListCapability, teamMemberRoomsCapability],
 };

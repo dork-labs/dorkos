@@ -4,7 +4,7 @@
  * mark beside the ticket in the shared folder ({@link TicketQueue}); the job's
  * own wait sees the mark on its next check.
  *
- * Only the person's routes call these (`routes/system-load-gate.ts`). Who did
+ * Only the person's routes call these (`runtime-doors/this-computer-switches.ts`). Who did
  * it is recorded there, in the audit trail, because any program running as
  * this user could write the same mark by hand.
  *

@@ -38,7 +38,7 @@ export interface SessionPageOptions {
  *
  * @param session - The chat.
  */
-export function sessionActivityKey(session: Session): PageKey {
+function sessionActivityKey(session: Session): PageKey {
   const at = Date.parse(session.updatedAt);
   return [Number.isNaN(at) ? '' : new Date(at).toISOString(), session.id];
 }

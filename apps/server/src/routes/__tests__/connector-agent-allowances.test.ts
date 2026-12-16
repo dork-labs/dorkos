@@ -23,6 +23,7 @@ const OWNER = { kind: 'local_install', installationId: 'northwind-install' } as 
 const ORIGIN = `http://localhost:${env.DORKOS_PORT}`;
 const DOOR = '/api/connectors/connections/connection-a/agent-allowances/agent-a';
 const BODY = { scope: 'linear-issues', teams: ['team-north'] };
+const TEAMS = `${DOOR}/teams`;
 
 describe('letting an agent change an app without asking', () => {
   const change = (allowed: boolean) => ({
@@ -46,10 +47,15 @@ describe('letting an agent change an app without asking', () => {
     allow: vi.fn(async () => change(true)),
     stop: vi.fn(async () => change(false)),
   };
+  // The team picker's read reaches the database first; an unknown account reads no teams.
+  const teamLookup = vi.fn(() => undefined);
+  const chain = { from: () => chain, where: () => chain, get: teamLookup };
+  const teamReads = { db: { select: () => chain }, authorization: {}, broker: {} };
   const owner = frontDoorStepUpHarness(() =>
     withOwnerDoors(createConnectorManagementRoutes, {
       registry: { migrationHealth: () => ({ status: 'ready', migrated: false }) },
       allowances,
+      teamReads,
       resolveOwner: () => OWNER,
       loginEnabled: () => true,
       trustedOrigins: () => [ORIGIN],
@@ -140,6 +146,7 @@ describe('letting an agent change an app without asking', () => {
         owner
           .call('get', '/api/connectors/connections/connection-a/agent-allowances', 'own-tunnel')
           .set(header, value),
+        owner.call('get', TEAMS, 'own-tunnel').set(header, value),
       ];
       for (const ask of asks) {
         const res = await ask;
@@ -149,8 +156,22 @@ describe('letting an agent change an app without asking', () => {
       expect(allowances.allow).not.toHaveBeenCalled();
       expect(allowances.stop).not.toHaveBeenCalled();
       expect(allowances.list).not.toHaveBeenCalled();
+      expect(teamLookup).not.toHaveBeenCalled();
     }
   );
+
+  it('reads the teams for the owner, and says when there are none to show', async () => {
+    const res = await owner.call('get', TEAMS, 'own-tunnel');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      connectionId: 'connection-a',
+      agentId: 'agent-a',
+      available: false,
+      teams: [],
+      nextCursor: null,
+    });
+    expect(teamLookup).toHaveBeenCalledTimes(1);
+  });
 
   // DOR-4977: from the network a yes is never held or given, and taking one back needs the
   // owner's sign-in on a device they let run agents; the harness's network sign-in is not one.

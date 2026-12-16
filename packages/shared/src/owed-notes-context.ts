@@ -69,7 +69,11 @@ export interface ChatStopCutoff {
  */
 export type TurnCutoffData = StalledTurnCutoff | ChatStopCutoff;
 
-/** Zod schema for {@link TurnCutoffData}. */
+/**
+ * Zod schema for {@link TurnCutoffData}.
+ *
+ * @internal Exported for testing.
+ */
 export const TurnCutoffDataSchema = z.union([
   z.object({
     windowMs: z.number().int().positive(),
@@ -100,7 +104,11 @@ export interface TimersStoppedData {
   at: number;
 }
 
-/** Zod schema for {@link TimersStoppedData}. */
+/**
+ * Zod schema for {@link TimersStoppedData}.
+ *
+ * @internal Exported for testing.
+ */
 export const TimersStoppedDataSchema = z.object({
   timers: z.number().int().positive(),
   at: z.number().int().nonnegative(),
@@ -135,14 +143,20 @@ export interface BackgroundStoppedData {
   reason?: BackgroundEndReason;
   /** How many background jobs it ended, when the runtime counted them. */
   jobs?: number;
+  /**
+   * `turn-stop` when a stopped turn's own background work was stopped with it
+   * (DOR-3285), rather than all of the chat's work.
+   */
+  cause?: 'turn-stop';
 }
 
 /** Zod schema for {@link BackgroundStoppedData}. */
-export const BackgroundStoppedDataSchema = z.object({
+const BackgroundStoppedDataSchema = z.object({
   answer: z.enum(['ended', 'may-remain']),
   at: z.number().int().nonnegative(),
   reason: BackgroundEndReasonSchema.optional(),
   jobs: z.number().int().positive().optional(),
+  cause: z.literal('turn-stop').optional(),
 });
 
 /** The `turn_cutoff` context entry, as the additional-context union holds it. */

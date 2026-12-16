@@ -12,10 +12,11 @@ import { AdvancedTelemetrySection } from './privacy/AdvancedTelemetrySection';
  * `telemetry.userHasDecided` gate, so flipping any switch here counts as an
  * explicit choice and the first-run consent notice never reappears.
  *
- * Post Tier 1 flip (ADR 260713-143958): the three anonymous channels (install
- * counts, daily ping, feature-usage events) are OFF until you turn them on, gated on a
- * first-run notice before anything sends, and anonymous by construction. Crash
- * reports stay opt-in. The full contract lives at https://dorkos.ai/telemetry.
+ * The three anonymous channels (install counts, daily ping, feature-usage events)
+ * follow the build (ADR 261122-133041): on by default on an official build after
+ * its notice or card, a choice in a gated region, off on a source build. The
+ * switches show them as in force. Crash reports stay opt-in. The full contract
+ * lives at https://dorkos.ai/telemetry.
  *
  * Advanced sharing (DOR-5000) holds where shared data goes: dorkos.ai, the owner's own
  * destinations, or both. Once it isn't dorkos.ai alone, no row here names dorkos.ai.
@@ -25,11 +26,14 @@ export function PrivacyTab() {
   const updateConfig = useUpdateConfig();
 
   const telemetry = config?.telemetry;
-  const sink = useTelemetrySinkView().data;
+  const sinkView = useTelemetrySinkView();
+  const sink = sinkView.data;
   // Where a crash report goes: dorkos.ai alone, the places under Advanced sharing, or nowhere.
+  // Only the owner may read it; anyone else gets wording that names no place.
   const placesOn = sink?.destinations.filter((destination) => destination.enabled).length ?? 0;
-  const goesTo =
-    sink === undefined || (placesOn === 0 && sink.builtIn.value === 'dorkos')
+  const goesTo = sinkView.isError
+    ? 'unknown'
+    : sink === undefined || (placesOn === 0 && sink.builtIn.value === 'dorkos')
       ? 'dorkos'
       : placesOn === 0 && sink.builtIn.value === 'none'
         ? 'nowhere'
@@ -119,7 +123,9 @@ export function PrivacyTab() {
                   ? 'A scrubbed report to dorkos.ai when something breaks. No error messages or full file paths.'
                   : goesTo === 'places'
                     ? 'A scrubbed report to places under Advanced sharing. No error messages or full file paths.'
-                    : 'Nothing is sent now. Add a place under Advanced sharing.'
+                    : goesTo === 'unknown'
+                      ? 'A scrubbed report when something breaks. No error messages or full file paths.'
+                      : 'Nothing is sent now. Add a place under Advanced sharing.'
               }
               checked={telemetry?.errorReporting ?? false}
               onCheckedChange={(v) => setChannel('errorReporting', v)}

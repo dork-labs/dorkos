@@ -5,7 +5,7 @@
  * An extension's tools join the live capability registry while it runs. Two
  * lists read that registry and must follow it both ways:
  *
- * - the in-session `dorkos` server Claude Code is handed (`createDorkOsToolServer`);
+ * - the in-session `dorkos` server Claude Code is handed (`composeDorkOsToolServer`);
  * - the agent route of the runtime listener Codex and OpenCode call
  *   (`createAgentRuntimeMcpServer`, built for every request).
  *
@@ -43,7 +43,7 @@ vi.mock('../../../../../lib/logger.js', () => ({
 }));
 vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn().mockResolvedValue(null) }));
 
-import { createDorkOsToolServer } from '../index.js';
+import { composeDorkOsToolServer } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
 import {
   ALWAYS_LOADED_TOOLS,
   AGENT_TO_AGENT_TOOLS,
@@ -81,6 +81,11 @@ import {
   clearTestHomes,
   registerEveryFolderAsHome,
 } from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
+import {
+  createToolBinding,
+  RunningExtensionTools,
+} from '../../../../extensions/agent-tools/tool-binding.js';
+import { getOpenCall, type OpenCall } from '../../../../extensions/agent-tools/open-calls.js';
 
 /** Shows every action: these rows are about Blocked, and a Mac's member sees all (member-checks §7.4). */
 const SEES_ALL = { kind: 'member', sees: () => true } as const;
@@ -172,7 +177,7 @@ async function inSessionList(
   registry: CapabilityRegistry,
   hidden: ReadonlySet<string> = new Set()
 ): Promise<ListedTool[]> {
-  const server = createDorkOsToolServer(
+  const server = composeDorkOsToolServer(
     createFullDeps(),
     undefined,
     undefined,
@@ -413,5 +418,85 @@ describe('an agent whose Extension tools are Blocked (DOR-2685)', () => {
     }
     expect(ran).toEqual([]);
     contributed.remove();
+  });
+});
+
+describe("a tool call's chat comes from each surface's own binding (P16, DOR-5305)", () => {
+  /** The fixture's echo, bound through the real binding, noting its open call as it runs. */
+  function startEcho(seen: Array<OpenCall | undefined>): RunningExtensionTools {
+    const manifest = ExtensionManifestSchema.parse(JSON.parse(fs.readFileSync(FIXTURE, 'utf-8')));
+    const binding = createToolBinding(manifest.id, checkDeclaredTools(manifest));
+    binding.api.handle('echo', (_input, call) => {
+      seen.push(getOpenCall(call.callId, manifest.id));
+      return 'ok';
+    });
+    const running = new RunningExtensionTools(
+      manifest.id,
+      manifest.name,
+      binding.seal().handled,
+      []
+    );
+    expect(running.contribute(registry)).toBeUndefined();
+    return running;
+  }
+
+  const ECHO = 'ext_agent_tools_ext__echo';
+
+  it("Claude Code's in-session server: the trigger session it was bound to", async () => {
+    // Purpose: fails if the in-session server stopped putting its session on the
+    // call's context (the chat would read null).
+    const seen: Array<OpenCall | undefined> = [];
+    const running = startEcho(seen);
+    try {
+      const server = composeDorkOsToolServer(
+        createFullDeps(),
+        undefined,
+        'trigger-session-p16',
+        undefined,
+        registry
+      );
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      const client = new Client({ name: 'p16-in-session', version: '0.0.0' });
+      await Promise.all([
+        server.instance.connect(serverTransport),
+        client.connect(clientTransport),
+      ]);
+      const answer = await client.callTool({ name: ECHO, arguments: { message: 'hi' } });
+      await client.close();
+      expect(answer.isError).toBeFalsy();
+      expect(seen).toEqual([expect.objectContaining({ sessionId: 'trigger-session-p16' })]);
+    } finally {
+      running.stop();
+    }
+  });
+
+  it('the loopback listener as Codex: the bearer principal’s chat', async () => {
+    // Purpose: fails if the runtime listener stopped putting the principal's
+    // chat on the call's context (the chat would read null).
+    // A call needs a Mesh agent id (a ULID) on its context; the listing rows above never call.
+    const caller = createServerPrincipal({
+      kind: 'runtime',
+      owner: { kind: 'local_install', installationId: 'install-a' },
+      bindingId: 'binding-p16',
+      runtime: 'codex',
+      canonicalSessionId: 'session-p16',
+      agentId: '01HZY8X3K7Q4M2N6P9R5T1V0WB',
+      agentPath: '/agents/a',
+      canonicalCwd: '/agents/a',
+    });
+    const seen: Array<OpenCall | undefined> = [];
+    const running = startEcho(seen);
+    try {
+      const server = await agentToolsTestServer(registry, caller, identity, new Set());
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      const client = new Client({ name: 'p16-loopback', version: '0.0.0' });
+      await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+      const answer = await client.callTool({ name: ECHO, arguments: { message: 'hi' } });
+      await client.close();
+      expect(answer.isError).toBeFalsy();
+      expect(seen).toEqual([expect.objectContaining({ sessionId: 'session-p16' })]);
+    } finally {
+      running.stop();
+    }
   });
 });

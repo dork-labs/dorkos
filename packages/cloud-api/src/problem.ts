@@ -47,9 +47,28 @@ import { PublishProblemFieldsSchema } from './publish.js';
  *     start cap (`hub-wake.ts`), or it cannot be reached. Sent with a
  *     `Retry-After` header and `retryAfterMs`.
  *
- * Five codes are DorkOS Publish's (`publish.ts`, which lists each one's
+ * Six codes are DorkOS Publish's (`publish.ts`, which lists each one's
  * status and the fields it adds): `page_changed`, `source_changed`,
- * `not_publishable`, `publish_limit` and `approval_unavailable`.
+ * `not_publishable`, `publish_limit`, `approval_unavailable` and
+ * `sharing_off`. `sharing_off` (`501`, "Sharing pages is off.") answers only
+ * a call that widens who may open a page (turning the password or the link
+ * on, a new password, adding to the list), a commit, pin or unpin that
+ * changes what a page with a way in shows, or, once approvals exist, a
+ * person approving one of those. Asking for an approval never answers it.
+ * Unsharing and taking a page down never answer it.
+ *
+ * One more is DorkOS Cloud's answer to a machine asking for its Publish key
+ * (`publish-credential.ts`): `publish_not_enabled` (`403`), DorkOS Publish is
+ * not open to this account. It is one answer whatever the reason, and says
+ * nothing about whether the account has published before.
+ *
+ * And one is both's: `plan_required` (`403`), publishing needs an active plan
+ * this account does not have now. DorkOS Cloud answers it when a machine asks
+ * for its Publish key, and DorkOS Publish answers it to a write (an upload, a
+ * commit, a change that shows a page to more people or shows them something
+ * new) once the account's plan has lapsed. Pages already published stay up,
+ * and reading them, or narrowing who may open them, is never refused with it.
+ * It names no plan and adds no field.
  *
  * A reader that parses with this package from before these codes (its
  * client included) does not read them as a `Problem`, because the code is not
@@ -109,6 +128,11 @@ export const ProblemCodeSchema = z
     'not_publishable',
     'publish_limit',
     'approval_unavailable',
+    'sharing_off',
+    // A machine asking DorkOS Cloud for its Publish key (`publish-credential.ts`).
+    'publish_not_enabled',
+    // Publishing needs an active plan: both of the above.
+    'plan_required',
     // The server's own faults.
     'internal_error',
     'temporarily_unavailable',

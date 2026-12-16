@@ -26,6 +26,10 @@ import {
 } from '../../../../core/agent-identity/agent-identity-service.js';
 import { wireProcessTokenPort } from '../../../../../startup/steps/work-graph.js';
 import { MCP_SERVERS_UNKNOWN } from '../launch-live-settings.js';
+import {
+  accountSigninPolicy,
+  initAccountSigninPolicy,
+} from '../../../../health/account-signin-policy.js';
 import type { LaunchFingerprint } from '../launch-fingerprint.js';
 import type { AgentSession } from '../../agent-types.js';
 import type { MessageSenderOpts } from '../../messaging/message-sender-shared.js';
@@ -256,6 +260,25 @@ describe('a process that did not answer for its servers in time (DOR-3882)', () 
     callbacks.onLaunched({} as never, fingerprint);
     callbacks.onServersNotHeld({} as never);
     expect(other.fingerprint).toBe(fingerprint);
+  });
+});
+
+describe('a folder marked never-use after its launch was planned (DOR-3418)', () => {
+  it('starts no process on it', () => {
+    // A launch waits for a warm slot after its plan is read; the folder can be
+    // excluded in that wait, and nothing else stops the process starting.
+    const dorkHome = mkdtempSync(join(tmpdir(), 'pump-launch-dork-'));
+    try {
+      initAccountSigninPolicy(dorkHome);
+      const { plan } = planWithSharedOptions();
+      accountSigninPolicy()!.addFolder({ accountId: 'acct-x', path: ownedAccountRoot, label: 'X' });
+
+      expect(() => launch(plan)).toThrow(/excluded/);
+      expect(queryMock).not.toHaveBeenCalled();
+    } finally {
+      initAccountSigninPolicy(join(dorkHome, 'gone'));
+      rmSync(dorkHome, { recursive: true, force: true });
+    }
   });
 });
 

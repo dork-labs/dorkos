@@ -3,9 +3,8 @@
  * gathered in one place so every sender and every display reads the same ones.
  *
  * The decision itself is not made here: `resolveChannelDefault` and the
- * consent helpers in `@dorkos/shared/telemetry-consent` make it, and the
- * switch `CHANNEL_DEFAULTS_ACTIVE` there keeps it off until Security accepts
- * the ADR. This module only reads:
+ * consent helpers in `@dorkos/shared/telemetry-consent` make it, behind the
+ * switch `CHANNEL_DEFAULTS_ACTIVE` there. This module only reads:
  *
  * - the install kind, from `lib/distribution` (a server running from source
  *   is `dev`, whatever it inherited);
@@ -100,8 +99,8 @@ export function channelDefaultFacts(): ChannelDefaultFacts {
 
 /**
  * This server's per-build default (`resolveChannelDefault` over
- * {@link channelDefaultFacts}): `off` while the switch is off. What every
- * sender and display passes to the consent helpers.
+ * {@link channelDefaultFacts}): `off` on a source build, with
+ * `DORKOS_TELEMETRY_DEFAULT=off`, or with the switch off. What every sender and display passes to the consent helpers.
  */
 export function channelDefaultHere(): ChannelDefault {
   return resolveChannelDefault(channelDefaultFacts());

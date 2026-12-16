@@ -17,6 +17,13 @@
         "execFileSync env: PS_ENV | PS_ENV = { PATH: '/bin:/usr/bin:/usr/sbin:/sbin', LC_ALL: 'C', TZ: 'UTC' }"
       ]
     },
+    "apps/server/src/services/core/load-gate/memory-room.ts": {
+      "kind": "owned",
+      "reason": "memory_pressure and sysctl with READ_ENV: a fixed PATH and the C locale only.",
+      "starts": [
+        "execFileSync env: READ_ENV | READ_ENV = { PATH: '/bin:/usr/bin:/usr/sbin:/sbin', LC_ALL: 'C' }"
+      ]
+    },
     "apps/server/src/services/extensions/isolation/isolated-host.ts": {
       "kind": "owned",
       "reason": "The extension host: buildChildEnv reads process.env only for NODE_ENV, TZ, LANG, LC_* and the two Windows folder names, plus its own names.",

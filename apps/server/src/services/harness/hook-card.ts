@@ -7,7 +7,11 @@
  */
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
-import { hashApprovalInput, quoteSummaryValue } from '@dorkos/shared/approval-text';
+import {
+  hasHiddenCardCharacters,
+  hashApprovalInput,
+  quoteSummaryValue,
+} from '@dorkos/shared/approval-text';
 import type { HookProjectionRequest } from '@dorkos/shared/computer-asks';
 
 /** How a hook card is worded. */
@@ -30,10 +34,9 @@ export interface HookCardOptions {
 /** The saved request identifies the presentation it was actually shown with. */
 export const HOOK_CARD_PRESENTATION = 'detail-v1' as const;
 
-/** Whether invisible formatting or control characters can change how text reads. */
-export function hasHiddenCardCharacters(value: string): boolean {
-  return /[\p{Cc}\p{Cf}\u2028\u2029]/u.test(value);
-}
+// Defined beside the other card text rules in `@dorkos/shared/approval-text`; kept
+// exported here for this module's callers.
+export { hasHiddenCardCharacters };
 
 /** Quote a value reversibly, making every whitespace and control character visible. */
 export function visibleHookValue(value: string): string {

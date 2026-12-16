@@ -32,6 +32,9 @@ const LANE_ROWS = 200;
 /** The most chats whose last activity is kept; the oldest are dropped first. */
 const SEEN_LIMIT = 5000;
 
+/** The most starting chats whose agent is kept; the oldest are dropped first. */
+const OWNER_LIMIT = 2000;
+
 /** A live run whose turn has begun: the chat is mid-turn. */
 const TURN_BEGUN: ReadonlySet<RunStatus> = new Set(['started', 'running']);
 
@@ -67,6 +70,19 @@ export function createOpenWorkReader(
     deps.agentPathOf ?? (async (id: string) => (await sessionAgentById(id)) ?? null);
   const startedWatching = now();
   const seen = new Map<string, { at: number; agentId: string | null }>();
+  // A starting chat's agent, once known: the heartbeat scan reads lanes every few minutes, and
+  // a chat's agent does not change once it resolves. An unknown answer is asked again next time.
+  const ownerOf = new Map<string, string>();
+  const ownerCached = async (parent: string): Promise<string | null> => {
+    const known = ownerOf.get(parent);
+    if (known !== undefined) return known;
+    const owner = await agentPathOf(parent).catch(() => null);
+    if (owner !== null) {
+      ownerOf.set(parent, owner);
+      if (ownerOf.size > OWNER_LIMIT) ownerOf.delete(ownerOf.keys().next().value!);
+    }
+    return owner;
+  };
   const stop = deps.runs.watch((run: TurnRun) => {
     seen.delete(run.sessionId);
     seen.set(run.sessionId, { at: now(), agentId: runAgentForDisplay(run) });
@@ -100,7 +116,7 @@ export function createOpenWorkReader(
       for (const row of rows) {
         if (!row.parent) continue;
         if (!owners.has(row.parent)) {
-          owners.set(row.parent, await agentPathOf(row.parent).catch(() => null));
+          owners.set(row.parent, await ownerCached(row.parent));
         }
         if (owners.get(row.parent) !== agent.projectPath) continue;
         lanes.push({ sessionId: row.sessionId, startedAt: row.createdAt });

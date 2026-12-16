@@ -146,7 +146,7 @@ describe('everything else on the network is still held', () => {
   const held: [string, RequestFacts][] = [
     ['no sign-in', facts(undefined)],
     ['an API key', facts({ userId: 'owner-1', credential: 'api-key', credentialId: 'k1' })],
-    ['a teammate signed in on Wi-Fi', facts({ ...OWNER_ON_NETWORK, userId: 'teammate-1' })],
+    ['a teammate signed in on the network', facts({ ...OWNER_ON_NETWORK, userId: 'teammate-1' })],
     ['a sign-in with no route', facts({ userId: 'owner-1', credential: 'cookie', sessionId: 's' })],
     ['a sign-in made on another route', facts({ ...OWNER_ON_NETWORK, route: 'network' })],
     ['an agent header beside the cookie', facts(OWNER_ON_NETWORK, { 'x-dorkos-agent': 'tok' })],

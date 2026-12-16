@@ -50,9 +50,10 @@ import { sharesApprovedOrigin, type ExtensionApprovals } from '../extension-load
 import { isPathWithin } from './approval-heir.js';
 import { writePinMoves } from './pin-moves.js';
 import { logger } from '../../../lib/logger.js';
+import { waitForExtensions } from '../boot/extension-readiness.js';
 
 /** The fixed audit line a pin moved by an approved update leaves. */
-export const PIN_MOVED_BY_UPDATE_SUMMARY = 'pin moved by an approved update';
+const PIN_MOVED_BY_UPDATE_SUMMARY = 'pin moved by an approved update';
 
 /**
  * Which ids an approved update of the plugin at `installRoot` may carry: each
@@ -65,6 +66,7 @@ export const PIN_MOVED_BY_UPDATE_SUMMARY = 'pin moved by an approved update';
  * @param input.approvals - `config.extensions`.
  * @param input.copies - Every copy the last scan found, shadowed ones too.
  * @returns Each carried id's approval as it stands, and its copy's folder.
+ * @internal Exported for testing.
  */
 export function plannedApprovals(input: {
   installRoot: string;
@@ -80,8 +82,16 @@ export function plannedApprovals(input: {
     if (!approvals.approvedToRun.includes(id)) continue;
     const source = approvals.approvedSources?.[id];
     if (!source?.digest || source.devLink || source.digest !== input.priorDigest) continue;
+    // The approved copy as the last scan saw it, holding exactly the pinned files.
+    const approvedVersion = input.copies.find(
+      (copy) =>
+        copy.id === id &&
+        path.resolve(copy.path) === path.resolve(source.path) &&
+        copy.currentDigest === source.digest
+    )?.manifest.version;
+    const versioned = approvedVersion ? { approvedVersion } : {};
     if (isPathWithin(source.path, installRoot) && source.plugin === plugin) {
-      planned.set(id, { source, copyPath: path.resolve(source.path) });
+      planned.set(id, { source, copyPath: path.resolve(source.path), ...versioned });
       continue;
     }
     const sibling = input.copies.find(
@@ -91,7 +101,7 @@ export function plannedApprovals(input: {
         isPathWithin(copy.path, installRoot) &&
         sharesApprovedOrigin(copy, approvals)
     );
-    if (sibling) planned.set(id, { source, copyPath: path.resolve(sibling.path) });
+    if (sibling) planned.set(id, { source, copyPath: path.resolve(sibling.path), ...versioned });
   }
   return planned;
 }
@@ -106,6 +116,7 @@ export function plannedApprovals(input: {
  * @param approvals - `config.extensions` now.
  * @returns The moved approvals by id; an id whose approval changed since the
  *   plan is left out.
+ * @internal Exported for testing.
  */
 export function carriedSources(
   planned: ReadonlyMap<string, PlannedApproval>,
@@ -115,7 +126,7 @@ export function carriedSources(
 ): Record<string, ExtensionApprovedSource> {
   const plugin = path.basename(installRoot);
   const sources: Record<string, ExtensionApprovedSource> = {};
-  for (const [id, { source, copyPath }] of planned) {
+  for (const [id, { source, copyPath, approvedVersion }] of planned) {
     if (!source.digest || !approvals.approvedToRun.includes(id)) continue;
     if (!isDeepStrictEqual(approvals.approvedSources?.[id], source)) continue;
     const { personApprovedDigest, ...rest } = source;
@@ -127,13 +138,19 @@ export function carriedSources(
       // A person's own yes stands for the new files only when it named the
       // old pin exactly; their OK on the update card is to these files.
       ...(personApprovedDigest === source.digest ? { personApprovedDigest: landedDigest } : {}),
+      // An approval from before versions were kept learns the version the
+      // person allowed, so the next update that asks for more says it is
+      // one (DOR-4984). Only for a person's own yes; display only.
+      ...(personApprovedDigest === source.digest && !rest.personApprovedVersion && approvedVersion
+        ? { personApprovedVersion: approvedVersion }
+        : {}),
     };
   }
   return sources;
 }
 
 /** The fixed audit line an approval put back after a failed update leaves. */
-export const PIN_RESTORED_SUMMARY = 'pin restored after an update rolled back';
+const PIN_RESTORED_SUMMARY = 'pin restored after an update rolled back';
 
 /** One approval's change, as the audit line records it. */
 function changeOf(from: ExtensionApprovedSource | undefined, to: ExtensionApprovedSource) {
@@ -199,6 +216,10 @@ export function createUpdateApprovals(
 ): UpdateApprovalsPort {
   const nothing: LandedCarry = { moved: 0, revert: async () => undefined };
   return {
+    // The copies come from the first scan, which runs behind the open port.
+    ready: async () => {
+      await waitForExtensions(manager);
+    },
     plan: (installRoot, priorDigest, ids) =>
       plannedApprovals({
         installRoot,

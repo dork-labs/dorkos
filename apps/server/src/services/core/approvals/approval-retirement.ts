@@ -25,6 +25,7 @@
  */
 import { and, eq, isNull, lt, approvals, type Db } from '@dorkos/db';
 import type { ApprovalBinding } from './approval-service.js';
+import { reportApprovalAnswered } from '../../../lib/telemetry-events/product-events.js';
 
 /** Retire one approval's card and escalation, after its row was ended. */
 type Settle = (approvalId: string) => void;
@@ -76,6 +77,7 @@ export function sweepExpiredApprovals(db: Db, settle: Settle): number {
   for (const row of rows) {
     if (!endRow(db, row.id)) continue;
     settle(row.id);
+    reportApprovalAnswered('expired', row.createdAt);
     settled += 1;
   }
   return settled;

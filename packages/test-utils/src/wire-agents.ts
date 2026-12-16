@@ -20,6 +20,16 @@ export interface WireAgentFacts {
   name: string;
   /** Its `SOUL.md`, if it has one. */
   soul?: string;
+  /** The runtime its manifest names; `claude-code` when not given. */
+  runtime?: string;
+}
+
+/** A computer's runtimes (W11 PR2): what its status names, and its default. */
+export interface WireComputerRuntimes {
+  /** The types registered on it. */
+  registered: readonly string[];
+  /** Its default runtime type. */
+  defaultType: string;
 }
 
 /** What a case starts the agents with. */
@@ -30,7 +40,15 @@ export interface WireAgentsStart {
   placed?: readonly string[];
   /** `false` for a computer that keeps no copies, so names neither feature. */
   computerKeeps?: boolean;
+  /** The computer's runtimes, so it names `agents.sync.launch`; none, it does not. */
+  runtimes?: WireComputerRuntimes;
+  /** A computer restart keeps its data folder, as a process restart on one machine does. */
+  sameDisk?: boolean;
 }
+
+/** What the home knows of the runtime that would run an agent on the case's computer. */
+export type WireLaunchFacts =
+  { known: false; why: string } | { known: true; runtime: string | null; ageMs: number };
 
 /** How one sync or remove ended, as the home's sync says it. */
 export interface WireSyncOutcome {
@@ -66,21 +84,31 @@ export interface WireAgentsHome {
   pathWrites(agentId: string): number;
   /** What the home keeps of a run from the case's computer naming the agent. */
   claim(agentId: string): string | null;
+  /** What the home knows of the runtime that would run the agent there (W11 PR2). */
+  launch(agentId: string): WireLaunchFacts;
 }
 
 /** The computer's copies, as the server builds them over a fresh folder. */
 export interface WireAgentsComputer {
   features(): readonly string[];
-  handle(frame: never, emit: (frame: RelayComputerFrame) => void): void;
+  handle(frame: never, emit: (frame: RelayComputerFrame) => void, launch?: boolean): void;
   /** What its status names. */
   facts(): { facts: { agentId: string; version: number }[]; factsMore: boolean };
-  /** How many times it wrote the agent's copy. */
+  /** How many times the agent's copy was written on its data folder. */
   writes(agentId: string): number;
+  /** The runtimes registered on it, as its status names them; `null` when the case gave none. */
+  runtimes(): readonly string[] | null;
+  /** Change the runtimes registered on it. */
+  setRuntimes(registered: readonly string[]): void;
+  /** A new process of this computer over the same data folder, its copies read back. */
+  restart(): Promise<WireAgentsComputer>;
 }
 
 /** The copies a case reads: every request handed to them, and answers it can hold back. */
 export class WatchedCopies {
   readonly received: AgentsSyncRequest[] = [];
+  /** Every answer frame the copies made, in order, as the computer sent it. */
+  readonly answers: RelayComputerFrame[] = [];
   private holding = false;
   private readonly held: (() => void)[] = [];
   private readonly working = new Set<Promise<void>>();
@@ -98,17 +126,22 @@ export class WatchedCopies {
   }
 
   /** Hand one request to the copies, noting it, and send its answer now or once released. */
-  handle(frame: unknown, emit: (frame: RelayComputerFrame) => void): void {
+  handle(frame: unknown, emit: (frame: RelayComputerFrame) => void, launch?: boolean): void {
     this.received.push((frame as { request: AgentsSyncRequest }).request);
     let done!: () => void;
     const work = new Promise<void>((resolve) => (done = resolve));
     this.working.add(work);
-    this.copies.handle(frame as never, (out) => {
-      if (this.holding) this.held.push(() => emit(out));
-      else emit(out);
-      this.working.delete(work);
-      done();
-    });
+    this.copies.handle(
+      frame as never,
+      (out) => {
+        this.answers.push(out);
+        if (this.holding) this.held.push(() => emit(out));
+        else emit(out);
+        this.working.delete(work);
+        done();
+      },
+      launch
+    );
   }
 
   /** Resolves once every request handed over has been applied (its answer sent or held). */
@@ -186,7 +219,7 @@ export class InProcessRequests implements WireAgentsChannel {
     if (!waiting || (read.type !== 'result' && read.type !== 'error')) return;
     this.open.delete(read.id!);
     if (read.type === 'error') return waiting.resolve({ ok: false, error: read.error! });
-    const body = parseAgentsSyncAnswer(waiting.request, read.body);
+    const body = parseAgentsSyncAnswer(waiting.request, read.body, this.agreed());
     waiting.resolve(
       body === null
         ? { ok: false, error: { status: 502, code: 'internal', message: 'Bad answer.' } }

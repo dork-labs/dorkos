@@ -4,7 +4,7 @@ import type { LocalBrowserPageSession } from './page-session.js';
 import type { LocalBrowserAction } from '@dorkos/shared/local-browser';
 
 /** Narrow server-only handle; no browser launch, page selection or person control escapes. */
-export function agentPageHandle(session: LocalBrowserPageSession, assertCurrent: () => void) {
+function agentPageHandle(session: LocalBrowserPageSession, assertCurrent: () => void) {
   const run = async <T>(operation: () => Promise<T>): Promise<T> => {
     assertCurrent();
     const result = await operation();

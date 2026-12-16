@@ -18,7 +18,7 @@ import {
 const BOUND_ENV_NAMES = ['DORKOS_SESSION_ID', ...TURN_REFERENCE_ENV_NAMES] as const;
 
 /** Generate the dependency-free plugin that OpenCode loads inside its own process. */
-export function sessionEnvironmentPlugin(directory: string): string {
+function sessionEnvironmentPlugin(directory: string): string {
   return `import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';

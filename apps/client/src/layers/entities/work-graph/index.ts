@@ -7,5 +7,4 @@
 export { workGraphKeys } from './model/work-graph-keys';
 export { useChatTree } from './model/use-chat-tree';
 export { useAgentPullRequests, useChatPullRequests } from './model/use-pull-requests';
-export type { PullRequestsQuery } from './model/use-pull-requests';
-export { WorkItemList, WORK_ITEM_ROW_SLOT } from './ui/WorkItemList';
+export { WorkItemList } from './ui/WorkItemList';

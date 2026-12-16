@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# release-window-check.sh — may this PR merge now, given freezes and releases?
+# release-window-check.sh — may this PR merge now, given a freeze and a release?
 #
 #   scripts/release-window-check.sh pr <pr-number>
 #   scripts/release-window-check.sh group <pr-number> <base-sha> <head-sha>
@@ -7,10 +7,13 @@
 #   scripts/release-window-check.sh rerun-list <runs.json> <open-heads.txt>
 #
 # --help
-# Purpose: may this PR merge now, given a merge freeze and an unreleased version?
+# Purpose: may this PR merge now, given a merge freeze, and is a change to
+#          VERSION on main the proven back-merge of a published release?
 # Runs in: the required `release-window` check, and release-window-refresh.yml.
-# To fix:  nothing on your PR: wait for the freeze to lift or the release to
-#          reach npm. It re-runs by itself. The WAIT line says which.
+# To fix:  a freeze: nothing on your PR; wait for it to lift, and it re-runs by
+#          itself. A change to VERSION: only the merge-tail app's back-merge
+#          changes it on main; a release is cut by the daily release
+#          (.claude/skills/system-release/SKILL.md). The WAIT line says which.
 # Usage:   scripts/release-window-check.sh pr <pr> | group <pr> <base> <head> | open
 #          scripts/release-window-check.sh rerun-list <runs.json> <open-heads.txt>
 # --help end
@@ -23,7 +26,10 @@
 #      it names may merge. Format: "<pr-number> <reason>", or "- <reason>" to
 #      freeze everything. Set and clear it with `gh variable set MERGE_FREEZE`
 #      / `gh variable delete MERGE_FREEZE`: no PR is needed, so a freeze can
-#      always be lifted. (It replaces .temp/coord/FREEZE.)
+#      always be lifted. (It replaces .temp/coord/FREEZE.) It is an emergency
+#      brake: no release step sets it, and each set and lift gets a line (who,
+#      when, why) in the freeze log of ledger 261206-013548
+#      (ci/ledger/261206-013548-release-window-no-freeze.md).
 #   2. A release on main is the back-merge, proven. A PR into main that
 #      changes VERSION passes only as the merge-tail app's back-merge, and
 #      only when all of these hold (Security, DOR-5098 Q9):
@@ -59,21 +65,21 @@
 #      VERSION; each file is read as data through its tree entry and blob, and
 #      on a back-merge the group's squash changes only the listed files. A PR
 #      into another branch (release/v*) passes this rule
-#      (release-branch-contents judges it). TRANSITIONAL (Security, #4966; its
-#      removal is DOR-5612): a hand release (release.md) by any other author
-#      passes only while MERGE_FREEZE names its PR, and each pass prints a
-#      ::notice and a job summary line; the merge-tail app's PR is always
-#      proven. In the queue, a PR that changes VERSION is alone and VERSION at
-#      the base is on npm; any other entry meets rule 3 at the group head.
-#   3. A release is cut until it is on npm. Every other PR fails while the
-#      VERSION it would merge onto is not yet on the registry: main's VERSION on
-#      the PR, the merge group head's on a queue entry (so a PR queued behind a
-#      release waits too).
+#      (release-branch-contents judges it). In the queue, a PR that changes
+#      VERSION is alone and VERSION at the base is on npm.
+#      No other author's PR may change VERSION on main, whatever MERGE_FREEZE
+#      says: the transitional hand release (RELEASE_HAND_PR, #4966) is gone
+#      (DOR-5612), and the variable is no longer read.
+#   Every other PR passes. Releases never hold main (Dec 2026, ledger
+#   261206-013548): the old rule 3 ("no PR merges until main's VERSION is on
+#   npm") is gone. What ships is the tag's commit P, which the ship gate
+#   (scripts/release-gate.sh) re-proves at tag and publish time, so merges
+#   after P change nothing that ships.
 #
-# `open` exits 0 when the window is open for an ordinary PR, 1 when not.
-# `rerun-list` prints the ids of the latest failed run of each copy of the
-# workflow on a head that is still an open PR's. release-window-refresh.yml
-# uses both: nothing else re-runs the check when a freeze lifts or npm publishes.
+# `open` exits 0 when no freeze is set, 1 when one is. `rerun-list` prints the
+# ids of the latest failed run of each copy of the workflow on a head that is
+# still an open PR's. release-window-refresh.yml uses both: nothing else
+# re-runs the check when a freeze lifts.
 #
 # Reads only, through `gh api` (GH overrides the binary) and the public npm
 # registry (CURL overrides). REPO defaults to $GITHUB_REPOSITORY, then
@@ -83,11 +89,13 @@
 # PR_HEAD_REF. In `group` mode the same facts come from pulls/<pr>.
 #
 # Exit codes: 0 may merge; 1 may not (the reason is printed); 2 usage, or a
-# GitHub or npm read failed (named). It fails closed (an npm outage blocks).
+# GitHub or npm read failed (named). It fails closed (an npm outage blocks a
+# back-merge; only rule 2 reads npm).
 #
-# Fixtures: scripts/test-release-window-check.sh (rules 1 and 3, the queue,
-# rerun-list) and scripts/test-release-window-backmerge.sh (rule 2 and its
-# proof, scripts/release/release-window-proof.sh).
+# Fixtures: scripts/test-release-window-check.sh (rule 1, the queue, open,
+# rerun-list), scripts/test-release-window-backmerge.sh (rule 2 and its
+# proof, scripts/release/release-window-proof.sh) and
+# scripts/test-release-window-queue.sh (how a change to VERSION is seen).
 
 # --help (DOR-4950). A gate checked out alone, as the PR-side gates are, runs without it.
 gate_help="$(dirname "$0")/lib/gate-help.sh"
@@ -287,40 +295,10 @@ group_commit() {
     no "the merge group's head ${2:0:12} is not #$1's squash commit (one parent, its title ending '(#$1)')."
 }
 
-# Rule 2 for PR $1 into main that changes VERSION, after release_files.
-# Returns when the PR is the merge-tail app's proven back-merge, or a hand
-# release MERGE_FREEZE names; refuses otherwise. $2 is pr or group.
-check_release() {
-  local pr=$1 mode=$2 status file prev kind kind_sha raw rc=0
-  # The event's facts (pr mode); the queue's are pulls/<pr>'s.
-  local author=${PR_AUTHOR:-} type=${PR_AUTHOR_TYPE:-} head_repo=${PR_HEAD_REPO:-}
-  local head_ref=${PR_HEAD_REF:-} head_sha=${PR_HEAD_SHA:-}
-  if [ "$mode" = group ]; then
-    author=${FACTS[0]} type=${FACTS[1]} head_repo=${FACTS[2]} head_ref=${FACTS[3]} head_sha=${FACTS[4]}
-  fi
-
-  # (a) The author and the head. A hand release is any other author's PR.
-  if [ "$author" != "$MERGE_TAIL_APP" ] || [ "$type" != Bot ]; then
-    if freeze_names "$pr"; then
-      # The record of each use (Security, #4966): the PR number only.
-      echo "::notice title=release-window::#$pr passed rule 2 as a hand release under MERGE_FREEZE."
-      [ -z "${GITHUB_STEP_SUMMARY:-}" ] ||
-        echo "- release-window: #$pr passed rule 2 as a hand release under MERGE_FREEZE." >>"$GITHUB_STEP_SUMMARY"
-      echo "OK: #$pr changes VERSION as a hand release, and MERGE_FREEZE names it."
-      return 0
-    fi
-    no "(a) #$pr changes VERSION, and only the merge-tail app's back-merge may (its author is not $MERGE_TAIL_APP). A release by hand needs MERGE_FREEZE to name it."
-  fi
-  [ "$head_repo" = "$REPO" ] || no "(a) #$pr changes VERSION from another repository's branch; a back-merge's head is in $REPO."
-  [[ "$head_ref" =~ $BACKMERGE_REF_RE ]] || no "(a) #$pr changes VERSION, and its head branch is not release-backmerge/vX.Y.Z."
-  V=${head_ref#release-backmerge/v}
-  [[ "$head_sha" =~ $SHA_RE ]] || err "#$pr has no head SHA"
-  [ "${FACTS[4]}" = "$head_sha" ] || no "#$pr's head moved after this run started; the run for its new head decides."
-  HEAD=$head_sha
-  # shellcheck source=release/release-window-proof.sh
-  . "$(dirname "${BASH_SOURCE[0]}")/release/release-window-proof.sh" || err "could not load rule 2's proof"
-
-  # (b) The names and statuses: only release files, VERSION among them.
+# (b) for PR $1, after release_files: the names and statuses are only release
+# files, VERSION among them.
+release_names_only() {
+  local pr=$1 status file prev
   awk -F '\t' '$2 == "VERSION" { f = 1 } END { exit !f }' "$work/files" ||
     no "(b) VERSION changes at #$pr's head, and GitHub's list of its files does not name it."
   while IFS=$'\t' read -r status file prev; do
@@ -336,6 +314,35 @@ check_release() {
       *) no "(b) #$pr changes $file ($status), which is not a release file." ;;
     esac
   done <"$work/files"
+}
+
+# Rule 2 for PR $1 into main that changes VERSION, after release_files.
+# Returns when the PR is the merge-tail app's proven back-merge; refuses
+# otherwise, whatever MERGE_FREEZE says. $2 is pr or group.
+check_release() {
+  local pr=$1 mode=$2 status file prev kind kind_sha raw rc=0
+  # The event's facts (pr mode); the queue's are pulls/<pr>'s.
+  local author=${PR_AUTHOR:-} type=${PR_AUTHOR_TYPE:-} head_repo=${PR_HEAD_REPO:-}
+  local head_ref=${PR_HEAD_REF:-} head_sha=${PR_HEAD_SHA:-}
+  if [ "$mode" = group ]; then
+    author=${FACTS[0]} type=${FACTS[1]} head_repo=${FACTS[2]} head_ref=${FACTS[3]} head_sha=${FACTS[4]}
+  fi
+
+  [[ "$head_sha" =~ $SHA_RE ]] || err "#$pr has no head SHA"
+  [ "${FACTS[4]}" = "$head_sha" ] || no "#$pr's head moved after this run started; the run for its new head decides."
+
+  # (a) The author and the head.
+  [ "$author" = "$MERGE_TAIL_APP" ] && [ "$type" = Bot ] ||
+    no "(a) #$pr changes VERSION, and only the merge-tail app's back-merge may (its author is not $MERGE_TAIL_APP). Cut a release with the daily release instead (.claude/skills/system-release/SKILL.md)."
+  [ "$head_repo" = "$REPO" ] || no "(a) #$pr changes VERSION from another repository's branch; a back-merge's head is in $REPO."
+  [[ "$head_ref" =~ $BACKMERGE_REF_RE ]] || no "(a) #$pr changes VERSION, and its head branch is not release-backmerge/vX.Y.Z."
+  V=${head_ref#release-backmerge/v}
+  HEAD=$head_sha
+  # shellcheck source=release/release-window-proof.sh
+  . "$(dirname "${BASH_SOURCE[0]}")/release/release-window-proof.sh" || err "could not load rule 2's proof"
+
+  # (b) The names and statuses.
+  release_names_only "$pr"
 
   # (c) VERSION names the branch's version, and npm has it.
   raw=$(version_at "$HEAD")
@@ -393,9 +400,7 @@ case "$mode" in
       check_release "$pr" pr
       exit 0
     fi
-    v=$(version_at main)
-    on_npm "$v" || no "main is at $v and $PKG@$v is not on npm yet: a release is being cut. This check re-runs once it is published."
-    echo "OK: #$pr may merge (no freeze; $PKG@$v is on npm)."
+    echo "OK: #$pr may merge (no freeze, and it does not change VERSION)."
     ;;
   group)
     [ $# -eq 4 ] || usage
@@ -424,9 +429,7 @@ case "$mode" in
       echo "OK: release #$pr is alone in its merge group."
       exit 0
     fi
-    v=$(version_at "$head")
-    on_npm "$v" || no "this merge group would land on $v, which is not on npm yet: a release is ahead of #$pr or being cut."
-    echo "OK: #$pr may merge (no freeze; $PKG@$v is on npm)."
+    echo "OK: #$pr may merge (no freeze, and it does not change VERSION)."
     ;;
   open)
     [ $# -eq 1 ] || usage
@@ -435,12 +438,7 @@ case "$mode" in
       echo "closed: MERGE_FREEZE is set"
       exit 1
     }
-    v=$(version_at main)
-    on_npm "$v" || {
-      echo "closed: $PKG@$v is not on npm yet"
-      exit 1
-    }
-    echo "open: no freeze, $PKG@$v is on npm"
+    echo "open: no freeze"
     ;;
   rerun-list)
     [ $# -eq 3 ] || usage

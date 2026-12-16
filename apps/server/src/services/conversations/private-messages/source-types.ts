@@ -118,7 +118,7 @@ export interface PrivateSessionMessageAcceptance {
 }
 
 /** Claim returned exactly once for the first runtime effect. */
-export interface ClaimedPrivateSessionMessage extends PrivateSessionMessageTurnInput {
+interface ClaimedPrivateSessionMessage extends PrivateSessionMessageTurnInput {
   deferred?: false;
   receiptId: string;
   dispatchAttemptId: string;

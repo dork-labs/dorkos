@@ -14,7 +14,7 @@ const source = compositionRootSource();
 
 describe('extension tools startup wiring', () => {
   it('builds the session tool deps with the extension manager, after it starts', () => {
-    const start = source.indexOf('extensionManager = await startExtensions(');
+    const start = source.indexOf('extensionManager = startExtensions(');
     const wire = source.indexOf('wireMcpToolSurfaces(refs, built)');
     const deps = readFileSync(
       new URL('../startup/agent-tool-reach/mcp-tool-surfaces.ts', import.meta.url),

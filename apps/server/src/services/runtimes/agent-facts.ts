@@ -18,7 +18,7 @@ import {
 } from '@dorkos/shared/agent-facts';
 
 // The pure home helpers, beside the port, for a runtime that reads both.
-export { homeOf, readHomeManifest, turnAgentOf } from '@dorkos/shared/agent-facts';
+export { homeOf, turnAgentOf } from '@dorkos/shared/agent-facts';
 
 const slot = createAgentFactsSlot();
 

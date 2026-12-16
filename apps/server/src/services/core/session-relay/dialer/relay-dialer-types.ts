@@ -92,6 +92,13 @@ export interface RelayDialerDeps {
   onHomeProblem?: (problem: RelayHomeRefusal) => void;
   /** Told on every dial the home's address refused (401, or a home that failed the pinned key). */
   onRefusedDial?: () => void;
+  /**
+   * Told when the home refused the relay secret: because it signed everyone
+   * out (409), so re-key with this computer's own key, or because it does not
+   * know it (401), which matters only while a re-key is pending
+   * (`./relay-rekey.ts`). Never awaited; the next dial reads the pin again.
+   */
+  onRekeyNeeded?: (status: 401 | 409) => void;
   /** What this computer reports in `computer.status`, read per connection; none, no status. */
   report?: () => ComputerReportSource | null;
 }

@@ -40,7 +40,11 @@ const NOT_STARTED: Readonly<Record<string, string>> = {
   runtime_mismatch: 'The run did not start: its runtime is not available here.',
 };
 
-/** The line a run skipped for want of an account with room shows in its task's history. */
+/**
+ * The line a run skipped for want of an account with room shows in its task's history.
+ *
+ * @internal Exported for testing.
+ */
 export const NO_ACCOUNT_ROOM_LINE = 'Skipped: no account had room.';
 
 /**
@@ -49,7 +53,7 @@ export const NO_ACCOUNT_ROOM_LINE = 'Skipped: no account had room.';
  *
  * @param run - The cancelled run.
  */
-export function skippedStart(run: Pick<TurnRun, 'endingDetail'>): boolean {
+function skippedStart(run: Pick<TurnRun, 'endingDetail'>): boolean {
   const why = run.endingDetail.cancelledBecause;
   return why === ACCOUNT_WAIT_ENDED || why === ACCOUNT_WAIT_SUPERSEDED;
 }
@@ -74,7 +78,7 @@ export function notStartedReading(run: Pick<TurnRun, 'endingDetail'>): Error {
  *
  * @param run - The cancelled run; `endingDetail.cancelledBecause` says why.
  */
-export function notStartedLine(run: Pick<TurnRun, 'endingDetail'>): string {
+function notStartedLine(run: Pick<TurnRun, 'endingDetail'>): string {
   const why = run.endingDetail.cancelledBecause;
   if (skippedStart(run)) {
     return run.endingDetail.mainSignInKept
@@ -118,7 +122,7 @@ export function taskRunAccountMove(move: AccountMove): TaskRunAccountMove {
  *
  * @param run - The turn's run, `cancelled` or `ended`.
  */
-export function taskRunEndingOf(run: TurnRun): RunEndingFields {
+function taskRunEndingOf(run: TurnRun): RunEndingFields {
   if (run.status === 'cancelled') {
     return { status: skippedStart(run) ? 'skipped' : 'failed', error: notStartedLine(run) };
   }

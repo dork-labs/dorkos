@@ -714,6 +714,102 @@ check 'signoff: PR 0 is a usage error' 2 "$rc"
 run signoff 12 "$H" extra
 check 'signoff: a third argument is a usage error' 2 "$rc"
 
+# --- an exact auto-revert needs no sign-off (scripts/ci/exact-revert-check.sh,
+# whose own suite is scripts/test-exact-revert-check.sh); here a stub answers ---
+cat >"$tmp/exact-revert" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$EXACT_LOG"
+[ -z "${STUB_ERR:-}" ] || echo "$STUB_ERR" >&2
+[ -z "${STUB_OUT:-}" ] || echo "$STUB_OUT"
+exit "${STUB_RC:-1}"
+EOF
+export EXACT_LOG=$tmp/exact.log
+S=3333333333333333333333333333333333333333
+xrun() { : >"$EXACT_LOG"; EXACT_REVERT_CHECK=$tmp/exact-revert run "$@"; }
+SECURITY_SIGNOFF=revert REVERT_OF="exact revert of $S (#70)" run decide 'PULL no-security-label,no-proof'
+check 'decide: an exact revert passes' 0 "$rc"
+check 'decide: and says which' yes "$(has "$out" "OK: exact revert of $S (#70); no Security sign-off needed for a pure revert")"
+SECURITY_SIGNOFF=revert SIGNED_REVIEW_ONLY=yes run decide 'KEEP gates-met proof=ci-green stamp=yes'
+check 'decide: an exact revert never stands in for an outside contribution'"'"'s signed review' 1 "$rc"
+SECURITY_SIGNOFF=revert run decide 'PULL some-new-reason'
+check 'decide: an exact revert does not clear an unknown arm-door reason' 1 "$rc"
+
+reset_fixtures
+comments
+STUB_RC=0 STUB_OUT="exact-revert $S pr=70 head=$H" xrun run 12
+check 'no sign-off, but an exact revert at this head: passes' 0 "$rc"
+check 'it prints the OK line naming the reverted commit' yes "$(has "$out" "OK: exact revert of $S (#70)")"
+check 'it asks with the PR and its head' "12 $H" "$(cat "$EXACT_LOG")"
+reset_fixtures
+comments
+STUB_RC=0 STUB_OUT="exact-revert $S pr=70 head=$H2" xrun run 12
+check 'an exact-revert line for another head: fails' 1 "$rc"
+check 'and says the answer was unexpected' yes "$(has "$out" 'answered something unexpected')"
+reset_fixtures
+comments
+STUB_RC=0 STUB_OUT="exact-revert $S pr=70 head=$H
+exact-revert $S pr=70 head=$H" xrun run 12
+check 'two exact-revert lines: fails' 1 "$rc"
+reset_fixtures
+comments
+STUB_RC=0 STUB_OUT='yes' xrun run 12
+check 'exit 0 with no proper line: fails' 1 "$rc"
+reset_fixtures
+comments
+STUB_RC=1 STUB_OUT="exact-revert $S pr=70 head=$H" xrun run 12
+check 'a proper line with exit 1: fails' 1 "$rc"
+reset_fixtures
+comments
+STUB_RC=1 STUB_OUT='not-exact-revert: abc1234567 is not exactly the revert (its tree differs)' xrun run 12
+check 'not an exact revert: fails with the usual reason' 1 "$rc"
+check 'and says why it was not one' yes "$(has "$out" 'Not an exact revert: abc1234567 is not exactly the revert (its tree differs); the usual rule applies.')"
+check 'and names the missing sign-off' yes "$(has "$out" 'no-security-signoff')"
+reset_fixtures
+comments
+STUB_RC=1 xrun run 12
+check 'not an auto-revert branch: fails as before' 1 "$rc"
+check 'with no word about reverts' no "$(has "$out" 'revert')"
+reset_fixtures
+comments
+STUB_RC=2 STUB_ERR='exact-revert-check: could not fetch 1111111111' xrun run 12
+check 'an exact-revert check that cannot decide: fails, never passes' 1 "$rc"
+check 'and says it could not decide' yes "$(has "$out" 'could not decide (exact-revert-check: could not fetch 1111111111)')"
+reset_fixtures
+comments
+STUB_RC=0 STUB_OUT="exact-revert $S pr=70 head=$H" EXACT_REVERT_CHECK=$tmp/missing-check run run 12
+check 'no exact-revert script (an older base): the usual rule' 1 "$rc"
+reset_fixtures
+STUB_RC=0 STUB_OUT="exact-revert $S pr=70 head=$H" xrun run 12
+check 'a signed review at the head: passes' 0 "$rc"
+check 'without asking the exact-revert check' '' "$(cat "$EXACT_LOG")"
+reset_fixtures
+comments
+cloud_pass
+STUB_RC=0 STUB_OUT="exact-revert $S pr=70 head=$H" xrun run 12
+check 'a cloud pass at the head: no exact-revert check either' '' "$(cat "$EXACT_LOG")"
+reset_fixtures
+comments
+pull_json someone/fork 1
+files_json .github/workflows/x.yml
+STUB_RC=0 STUB_OUT="exact-revert $S pr=70 head=$H" xrun run 12
+check 'an outside contribution to workflows: an exact-revert answer does not count' 1 "$rc"
+check '... and it is not even asked' '' "$(cat "$EXACT_LOG")"
+reset_fixtures
+comments
+STUB_RC=0 STUB_OUT="exact-revert $S pr=70 head=$H" xrun signoff 12 "$H"
+check 'signoff: an exact revert passes the queue the same way' 0 "$rc"
+check 'signoff: and says so' yes "$(has "$out" "SIGNOFF pass: #12 at ${H:0:10} is an exact revert of $S (#70)")"
+reset_fixtures
+comments
+STUB_RC=2 xrun signoff 12 "$H"
+check 'signoff: an exact-revert check that cannot decide: none' 1 "$rc"
+reset_fixtures
+comments
+run run 12
+check 'the real exact-revert check on a feat/ branch: the usual rule, quietly' no "$(has "$out" 'revert')"
+check 'pr-gates.yml sparse-checks-out scripts/ci/exact-revert-check.sh' yes \
+  "$(grep -qE '^ +scripts/ci/exact-revert-check\.sh$' "$wf" && echo yes || echo no)"
+
 run
 check 'no arguments is a usage error' 2 "$rc"
 run run 0

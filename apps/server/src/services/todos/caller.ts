@@ -5,15 +5,18 @@
  *   agent home. DOR-3640 replaces that with a server-issued principal; when it lands, this
  *   function is the only thing that changes. `assigned_by`, the per-assigner caps and the "only
  *   your own to-dos" gate all read it, and nothing else may work the id out on its own.
- * - {@link personProof}: whether an HTTP request proves the person who owns this DorkOS. Only the
- *   owner's own session cookie does. This computer's open gate (`isOwner` with login off) does not:
- *   any program here can reach it with no agent headers, and it must not mint `person` authority.
- *   Nor does a request from the network that the shared network hold holds (DOR-5070): a to-do runs at
- *   the agent's own level, so it follows the same rule as a message from that device.
+ * - {@link personProof}: whether an HTTP request proves the person who owns this DorkOS. Once an
+ *   owner account exists, only the owner's own session cookie does. This computer's open gate does
+ *   not: any program here can reach it with no agent headers, and it must not mint `person`
+ *   authority. With no owner account nobody can sign in, so the person at this computer is the
+ *   person, by the front door's own rule. A request from the network that the shared network hold
+ *   holds never is (DOR-5070): a to-do runs at the agent's own level, so it follows the same rule
+ *   as a message from that device.
  *
  * @module services/todos/caller
  */
-import { clearsTheAgentBar } from '../../lib/caller-authority.js';
+import { clearsTheAgentBar, personHereRefusal } from '../../lib/caller-authority.js';
+import { isMarkedCrossSite, isTrustedRequestOrigin } from '../../lib/http/person-bar.js';
 import { isInstallOwner } from '../core/auth/install-owner.js';
 import {
   isOwnerSignInOnNetwork,
@@ -54,7 +57,9 @@ export function callerAgentId(
  * Whether a request proves the owner in person: no agent identity, no approval token, the
  * owner's own session cookie (the sign-in, or the step-up that leaves the same cookie), and not
  * a network request the network hold holds. From the network only a sign-in the owner let run agents
- * proves the person, the same rule every path that starts a turn asks (`networkTurnHeld`).
+ * proves the person, the same rule every path that starts a turn asks (`networkTurnHeld`). On an
+ * install with no owner account, the person at this computer proves it with no sign-in
+ * ({@link ownerlessPersonHere}).
  *
  * @param facts - The request's facts.
  */
@@ -64,7 +69,36 @@ export function personProof(
   if (presentsAgentIdentity(facts)) return false;
   if (!clearsTheAgentBar(facts)) return false;
   if (networkTurnHeld(facts)) return false;
-  return facts.user?.credential === 'cookie' && isInstallOwner(facts.user);
+  if (facts.user) return facts.user.credential === 'cookie' && isInstallOwner(facts.user);
+  return ownerlessPersonHere(facts);
+}
+
+/**
+ * Whether a request with no sign-in is the person at this computer of an install with no owner
+ * account (ADR 261215-195850, Dorian 2026-12-15: "If sign in is turned off, then we
+ * shouldn't need somebody signed in to interact"). Nobody can sign in there, so the front door's
+ * own rule decides ({@link personHereRefusal}: at this computer, the open gate, no agent, approval
+ * token or program credential), plus the person bar's trusted-`Origin` test, so another site's page
+ * never stands for the person.
+ *
+ * The rule is asked as for a change, whatever the request's method: a change at this computer
+ * needs the owner's session once an owner exists (`personSessionRequired`, whose owner lookup
+ * fails closed), so this passes only with no owner account, and a read never proves more than a
+ * change would. It is asked on a copy of the headers, so the step-up note a refusal leaves
+ * (`notePersonSessionMissing`) never lands on a request this answer only informs.
+ *
+ * @param facts - The request's facts.
+ */
+export function ownerlessPersonHere(
+  facts: Parameters<typeof clearsTheAgentBar>[0] & NetworkTurnFacts
+): boolean {
+  if (facts.user) return false;
+  if (isMarkedCrossSite(facts.headers) || !isTrustedRequestOrigin(facts.headers.origin)) {
+    return false;
+  }
+  return (
+    personHereRefusal({ ...facts, headers: { ...facts.headers }, method: 'POST' }) === undefined
+  );
 }
 
 /**

@@ -40,7 +40,8 @@ import {
   type TurnMarks,
 } from '../../core/turn-power/turn-marks.js';
 import { isFullLevel } from '../../core/turn-power/full-autonomy.js';
-import { resolveAgentLaunchLevel } from '../../session/resolution/agent-launch-level.js';
+import { launchFacts } from '../../core/computer-reads/computer-reads.js';
+import { taskRuntimeName } from '../scheduled-run-power.js';
 import { recordAudit } from '../../record/audit/audit-trail.js';
 import { logError, logger } from '../../../lib/logger.js';
 import { agentIdOfHome } from './schedule-owner.js';
@@ -148,11 +149,13 @@ export function isForAnotherAgent(
  * @param mode - The mode the task would be saved with.
  * @param agentPath - The target agent's folder.
  * @param capabilities - The capabilities of the runtime the task runs on.
+ * @param runtime - That runtime's name; absent reads as the server's default, as the capabilities did.
  */
 export async function capModeAtAgentLevel(
   mode: string,
   agentPath: string | undefined,
-  capabilities: RuntimeCapabilities | undefined
+  capabilities: RuntimeCapabilities | undefined,
+  runtime?: string
 ): Promise<string> {
   const declared = capabilities?.permissionModes;
   // No declared modes to compare with: only the modes that ask before a command or never act.
@@ -161,7 +164,10 @@ export async function capModeAtAgentLevel(
   }
   let agentMode: string | undefined;
   try {
-    if (agentPath) agentMode = (await resolveAgentLaunchLevel({ agentPath, capabilities })).mode;
+    if (agentPath) {
+      agentMode = (await launchFacts({ agent: agentPath, runtime: taskRuntimeName(runtime) }))
+        ?.mode;
+    }
   } catch (err) {
     logger.warn("[tasks] could not read the target agent's level; capping at the default", {
       agentPath,

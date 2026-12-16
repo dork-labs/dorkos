@@ -17,8 +17,8 @@ vi.mock('../../../../lib/logger.js', () => ({
   logError: (err: unknown) => ({ err }),
 }));
 
-const { HUB_ACCOUNT_READS, HUB_OWNED_ACTIONS, agentComputerActionRefusal } =
-  await import('../hub-owned.js');
+const { HUB_OWNED_ACTIONS, agentComputerActionRefusal } = await import('../hub-owned.js');
+const { HUB_ACCOUNT_READS } = await import('@dorkos/shared/hub-owned-actions');
 const { composeCapabilityRegistryForDocs } =
   await import('../../self-description/dorkos-registry.js');
 const { CapabilityGateRefusal } = await import('../../capabilities/tier-enforcement.js');

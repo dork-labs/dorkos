@@ -1,7 +1,7 @@
 import type {
   SessionStartedByStore,
   StartedByRecord,
-} from '../../../session/origin/session-started-by-store.js';
+} from '../../chat-origin/session-started-by-store.js';
 
 /** The start record behind a chat, past the copies an account carry made of it (bounded walk). */
 function originalStartOf(

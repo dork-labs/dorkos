@@ -27,7 +27,7 @@ import { initPermissionGate, resetPermissionGate } from '../../../core/capabilit
 import { permissionActions } from '../../../core/permissions/index.js';
 import { composeCapabilityRegistryForDocs } from '../../../core/self-description/dorkos-registry.js';
 import { registerCapabilitiesAsMcpTools } from '../../../core/external-mcp/capability-mcp-tools.js';
-import { createDorkOsToolServer } from '../../claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../startup/agent-tool-reach/in-session-tools.js';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 
 /** Shows every action: these rows are about Blocked, and a Mac's member sees all (member-checks §7.4). */
@@ -178,8 +178,15 @@ describe('the builders', () => {
       {},
       SEES_ALL
     ).hiddenToolNames;
-    const blocked = createDorkOsToolServer(deps, undefined, undefined, undefined, registry, hidden);
-    const allowed = createDorkOsToolServer(deps, undefined, undefined, undefined, registry);
+    const blocked = composeDorkOsToolServer(
+      deps,
+      undefined,
+      undefined,
+      undefined,
+      registry,
+      hidden
+    );
+    const allowed = composeDorkOsToolServer(deps, undefined, undefined, undefined, registry);
 
     const blockedNames = await listed(blocked.instance as unknown as McpServer);
     const allowedNames = await listed(allowed.instance as unknown as McpServer);

@@ -386,6 +386,15 @@ const PluginManifestSchema = BasePackageManifestSchema.extend({
   type: z.literal('plugin'),
   /** Optional list of extension IDs bundled in this package. */
   extensions: z.array(z.string()).default([]),
+  /**
+   * Where the plugin's apps (`.dork/extensions/`) may be installed (DOR-3539).
+   * `'global'`: only with an install for all agents. An install into one
+   * agent's project carries everything else and leaves the apps out, because
+   * DorkOS runs one copy of an app for every project. Absent: the apps travel
+   * with every install, as before. Older DorkOS releases strip the field and
+   * install the apps everywhere, which is how they always behaved.
+   */
+  extensionScope: z.literal('global').optional(),
   /** Scheduled tasks this plugin stands up when it is installed. */
   schedules: z.array(PackageScheduleSchema).default([]),
 });

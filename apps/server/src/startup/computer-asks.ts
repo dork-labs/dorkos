@@ -38,7 +38,7 @@ import { setRuntimeAsks } from '../services/runtimes/computer-asks.js';
 import { setWorkspaceAsks } from '../services/workspace/computer-asks.js';
 
 /** The consent door's store over the running process's config and its write log. */
-export const configConsentStore: ConsentConfigStore = {
+const configConsentStore: ConsentConfigStore = {
   get: (section) => configManager.get(section),
   set: (section, value) => configManager.set(section, value),
   logWrite: (reason, section, before, after) => logConfigWrite(reason, section, before, after),
@@ -49,6 +49,7 @@ export const configConsentStore: ConsentConfigStore = {
  * decision writers.
  *
  * @param store - The store; the running process's config by default.
+ * @internal Exported for testing.
  */
 export function wireConsentWrites(store: ConsentConfigStore = configConsentStore): void {
   setConsentConfigStore(store);

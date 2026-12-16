@@ -33,7 +33,7 @@ const SERVER_ROUTES = path.resolve(
   HERE,
   '../../../../../../../server/src/http/__tests__/route-census.baseline.json'
 );
-const HTTP_HELPERS = new Set(['fetchJSON', 'fetchNoContent', 'fetchResponse', 'fetchAllPages']);
+const HTTP_HELPERS = new Set(['fetchJSON', 'fetchNoContent', 'fetchResponse']);
 const GLOBALS = new Set(['fetch', 'EventSource', 'WebSocket', 'XMLHttpRequest']);
 
 /** Every non-test `.ts` file in the transport folder, parsed, by its relative path. */

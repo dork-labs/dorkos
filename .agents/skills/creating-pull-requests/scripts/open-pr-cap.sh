@@ -6,7 +6,7 @@
 #   open-pr-cap.sh [--repo OWNER/NAME] [--p0 "REASON"]
 #
 # Run it before `gh pr create`. Every open PR costs CI and cloud-review runs,
-# and lanes that open PRs faster than the merge queue clears them turn every new
+# and worker chats that open PRs faster than the merge queue clears them turn every new
 # PR into a pileup; on 2026-10-26 there were 25 open at once. (No local agent
 # reviews an open PR any more; the cap is about CI and the queue.) At the cap, keep
 # building locally and commit; open the PR when one lands.

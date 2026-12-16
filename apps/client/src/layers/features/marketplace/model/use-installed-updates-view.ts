@@ -13,6 +13,7 @@ import {
 } from '@/layers/entities/marketplace';
 import type { InstallationUpdateCheck } from '@dorkos/shared/marketplace-schemas';
 import { indexChecks, summarizeUpdates, type UpdatesSummary } from '../lib/installed-updates';
+import { useSkippedSecurityFixes } from './use-security-update-links';
 
 /** What {@link useInstalledUpdatesView} returns. */
 export interface InstalledUpdatesView {
@@ -26,6 +27,8 @@ export interface InstalledUpdatesView {
   error: Error | null;
   /** Ask again, now. */
   recheck: () => void;
+  /** Per installation path, the security fix the person skipped (DOR-3069); absent while unread. */
+  skippedFixes?: ReadonlyMap<string, string>;
 }
 
 /**
@@ -63,6 +66,7 @@ export function useInstalledUpdatesView(): InstalledUpdatesView {
 
   const checks = useMemo(() => indexChecks(error ? undefined : data?.checks), [data, error]);
   const summary = useMemo(() => summarizeUpdates(installed ?? [], checks), [installed, checks]);
+  const skippedFixes = useSkippedSecurityFixes();
 
   return {
     checks,
@@ -70,5 +74,6 @@ export function useInstalledUpdatesView(): InstalledUpdatesView {
     isChecking: isFetching,
     error,
     recheck: () => void refetch(),
+    skippedFixes,
   };
 }

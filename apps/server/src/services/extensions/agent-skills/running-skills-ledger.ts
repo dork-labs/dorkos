@@ -55,6 +55,7 @@ import type { ExtensionsConfig } from '../extension-enable-resolution.js';
 import { runDirOf } from '../pin/run-dir.js';
 import { logger } from '../../../lib/logger.js';
 import { isRegularFile } from '../../core/skills-ledger/skill-plugin-roots.js';
+import type { ExtensionSkillDelivery } from '../extension-manager.js';
 
 /** What the reconciler needs besides the records. */
 export interface RunningSkillsContext {
@@ -456,4 +457,32 @@ export function mergeSkillChanges(
     projects: [...projects.values()],
     globalChanged: a.globalChanged || b.globalChanged,
   };
+}
+
+/**
+ * Hand a change to the skills delivery, isolating each step's failure: each
+ * is logged and never reaches the change that caused it. Moved out of
+ * `extension-manager.ts` (Hard Rule 9).
+ *
+ * @param delivery - Where changes go (`ExtensionManager.attachSkillDelivery`).
+ * @param change - The change to deliver.
+ */
+export function deliverSkillChange(
+  delivery: ExtensionSkillDelivery,
+  change: RunningSkillsChange
+): void {
+  for (const project of change.projects) {
+    void Promise.resolve()
+      .then(() => delivery.projectChanged(project))
+      .catch((err) => {
+        logger.warn(`[Extensions] Projecting extension skills into ${project.root} failed`, err);
+      });
+  }
+  if (change.globalChanged) {
+    void Promise.resolve()
+      .then(() => delivery.globalChanged())
+      .catch((err) => {
+        logger.warn('[Extensions] Refreshing global extension skills failed', err);
+      });
+  }
 }

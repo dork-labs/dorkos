@@ -61,7 +61,7 @@ const OPERATOR_ONLY_CONNECTION_SWITCHES: Record<string, { writer: string; files:
 };
 
 /** The kinds this census was last checked against; a new kind must be judged here first. */
-const JUDGED_KINDS = ['connector.write.marked-same-source'];
+const JUDGED_KINDS = ['connector.write.marked-same-source', 'connector.write.agent-allowance'];
 
 /** The writer, called. */
 const WRITER_CALL = /\bsetWritesBack\s*\(/;
@@ -157,6 +157,14 @@ describe('the prompt-kind registry (DOR-4794)', () => {
       const sw = kind.switch;
       if (sw.store === 'config') {
         expect(OPERATOR_ONLY_CONFIG_PATHS, `${kind.key}: ${sw.key}`).toContain(sw.key);
+        continue;
+      }
+      // A person's yes for one agent (DOR-5645): only its person-only doors write it.
+      // `agent-allowance-census.test.ts` proves the doors and every reader.
+      if (sw.store === 'agent-allowance') {
+        expect(filesMatching(/\ballowances\.(allow|stop)\s*\(/)).toEqual([
+          'services/connectors/owner-access/agent-allowance-capabilities.ts',
+        ]);
         continue;
       }
       const column = columns.find(([, col]) => col.name === sw.field);

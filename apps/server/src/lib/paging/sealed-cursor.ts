@@ -96,6 +96,7 @@ export function openCursor(
  * IV and tag (28 bytes), which is refused before anything is decrypted.
  *
  * @param raw - The cursor's bytes.
+ * @internal Exported for testing.
  */
 export function cursorLayout(raw: Buffer): { iv: Buffer; tag: Buffer; body: Buffer } | null {
   if (raw.length < IV_BYTES + TAG_BYTES) return null;

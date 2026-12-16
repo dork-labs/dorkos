@@ -63,6 +63,31 @@ describe('renderPreview', () => {
     expect(out).toContain('cronstrue@~2.0.0');
   });
 
+  it("says whether the package's lockfile pins each library, and nothing when unknown", () => {
+    // DOR-2394: the same words the approval card uses. A library nobody could
+    // tell about (`locked` absent) gets no pin claim at all.
+    const out = stripAnsi(
+      renderPreview(
+        'flow',
+        '0.5.0',
+        makePreview({
+          npmDependencies: [
+            { name: 'zod', range: '^4.3.6', locked: '4.3.7' },
+            { name: 'fsevents', range: '^2.3.3', optional: true, locked: null },
+            { name: 'cronstrue', range: '~2.0.0' },
+          ],
+        })
+      )
+    );
+
+    const lines = out.split('\n');
+    expect(lines).toContain('  zod@^4.3.6 (pinned to 4.3.7 by the package)');
+    expect(lines).toContain(
+      '  fsevents@^2.3.3 (optional, not pinned: npm picks one in that range at install)'
+    );
+    expect(lines).toContain('  cronstrue@~2.0.0');
+  });
+
   it('omits the npm section entirely for a package that needs no libraries', () => {
     const out = stripAnsi(renderPreview('plain', '1.0.0', makePreview()));
 
@@ -146,6 +171,39 @@ describe('renderPreview', () => {
     expect(out).toContain('while skills/all/SKILL.md is in use');
     expect(out).toContain('Tools a skill may use without asking you:');
     expect(out).toContain('"Bash(curl:*)"');
+  });
+
+  it('warns when a skill can run any shell command without asking (DOR-3059)', () => {
+    const render = (tools: string[]) =>
+      stripAnsi(
+        renderPreview(
+          'all',
+          '0.5.0',
+          makePreview({ skillTools: [{ source: 'skills/all/SKILL.md', skill: 'all', tools }] })
+        )
+      );
+    expect(render(['Bash'])).toContain('⚠ It can run any shell command without asking.');
+    expect(render(['Bash(git status:*)'])).not.toContain('any command');
+  });
+
+  it("prints the package's reason for its tools, quoted (DOR-3059)", () => {
+    const out = stripAnsi(
+      renderPreview(
+        'all',
+        '0.5.0',
+        makePreview({
+          skillTools: [
+            {
+              source: 'skills/all/SKILL.md',
+              skill: 'all',
+              tools: ['Bash'],
+              reason: 'Runs scripts.',
+            },
+          ],
+        })
+      )
+    );
+    expect(out).toContain('The package says why: "Runs scripts."');
   });
 
   it("prints each command a skill's or command's text runs, verbatim, under the commands (DOR-2327)", () => {

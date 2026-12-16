@@ -34,6 +34,7 @@ import {
   useLegacyProfileLinkRedirect,
   useProfileDockDeepLink,
 } from '../model/use-profile-dock-deep-link';
+import { useRenamedProfilePageLink } from '../model/use-renamed-page-link';
 
 const AGENT = '/repo/warden';
 const testSearchSchema = mergeDialogSearch(z.object({}));
@@ -43,8 +44,9 @@ function HookSlot() {
   return <>{useContext(HookSlotContext)}</>;
 }
 
-/** Both hooks, mounted the way `AppShell` mounts them: redirect first. */
+/** The link hooks, mounted the way `useProfileRootLinks` mounts them: rewrites first. */
 function Hooks() {
+  useRenamedProfilePageLink();
   useLegacyProfileLinkRedirect();
   useProfileDockDeepLink();
   return null;
@@ -388,6 +390,18 @@ describe('an ?agent= that is not ours', () => {
 
     expect(harness.search().dialog).toBeUndefined();
     expect(harness.search().agent).toBe('01M055DG303GW8R52AW7D73B61');
+  });
+});
+
+describe('a page folded into another (DOR-5705)', () => {
+  it.each([
+    '/?profile=agent-warden&profilePage=work-queue',
+    '/?panel=profile&profilePage=work-queue',
+  ])('rewrites %s to the To-dos page, in place of the old address', async (url) => {
+    const harness = renderHooks(url);
+    await harness.ready();
+    await waitFor(() => expect(harness.search().profilePage).toBe('todos'));
+    expect(harness.historyLength()).toBe(1);
   });
 });
 

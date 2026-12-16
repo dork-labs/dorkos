@@ -40,6 +40,14 @@ export interface UninstallRequest {
    */
   retainedExtensionIds?: readonly string[];
   /**
+   * Internal (installer-only), read only with `replacing`: the incoming
+   * version leaves its apps out of this folder (DOR-3539), so they run from
+   * another copy, the install for all agents. Each app this folder carried
+   * still has its approvals for this folder forgotten, but nothing is turned
+   * off: `disable` works by id and would stop that other copy for every agent.
+   */
+  appsLeftOut?: boolean;
+  /**
    * Internal (installer-only): the exact install root to remove, when the
    * caller already resolved which installation it means — the installer's
    * `update()` replacing the installation an update check found. See
@@ -93,6 +101,11 @@ export interface UninstallAgentRegistry {
  * Avoids importing the concrete class so tests can mock with `vi.fn()`.
  */
 export interface UninstallExtensionManager {
+  /**
+   * Settles with the first extension scan; rejects when it failed. Absent on a
+   * stand-in that has nothing to wait for.
+   */
+  whenReady?(): Promise<void>;
   /**
    * The copy of this extension id discovery currently resolved, if any. Read so
    * that removing a package never touches a copy of the same id that lives

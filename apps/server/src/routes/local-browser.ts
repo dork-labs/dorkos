@@ -35,6 +35,8 @@ import {
  * host it moved to), and the fixed sentence an answer carries instead: text a
  * page controls never rides in a problem's `detail` (DOR-4979 review). A test
  * fails when a new refusal builds its words from a template and is not here.
+ *
+ * @internal Exported for testing.
  */
 export const PAGE_WORDED_REFUSALS: Readonly<Record<string, string>> = {
   load_failed: 'The page didn’t load. Read the page again.',
@@ -117,6 +119,7 @@ const BROWSER_FALLBACK = 'Couldn’t reach the browser. Try again.';
  *
  * @param error - The refusal the browser service threw.
  * @returns The sentence for the problem's `detail`.
+ * @internal Exported for testing.
  */
 export function browserRefusalSentence(error: LocalBrowserError): string {
   const page = PAGE_WORDED_REFUSALS[error.code] ?? PERSON_WORDS[error.code];

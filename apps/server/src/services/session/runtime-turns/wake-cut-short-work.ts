@@ -15,11 +15,13 @@
  *
  * ## Only after a restart
  *
- * A process DorkOS takes back while the server runs (the four-hour ceiling, an
- * eviction, a crash) is NOT woken: a shell that never ends would be reaped and
- * woken every four hours for ever, and a crash wake could spend the chat's one
- * automatic relaunch. Those simply clear the record, and the CLI's own notice
- * reaches the agent on its next turn.
+ * This wake is only for work a restart stopped. Work DorkOS takes back at the
+ * four-hour ceiling while the server runs wakes its chat once through the
+ * ending's own report (`runs/effects/background-wake.ts`), never twice in a
+ * row for a shell that never ends; a slot reclaim leaves only its note. A
+ * crash clears the record, and a chat that ended its turn holding the work is
+ * woken once by the held-work watch
+ * (`conversations/chat-messages/report-back/held-work-watch.ts`).
  *
  * ## Through the run record
  *
@@ -54,7 +56,7 @@ import { logError, logger } from '../../../lib/logger.js';
 import { dispatchMessage } from '../message-dispatcher.js';
 import { persistenceModeFor } from '../projector-persistence.js';
 import { getOrCreateProjector } from '../session-state-projector.js';
-import { ceilingForContinuation } from '../../core/turn-power/continuation-hold.js';
+import { ceilingForCarryOn } from '../../core/turn-power/carry-on-ceiling.js';
 
 /**
  * What the woken agent is told. Agent-facing, and shown in the chat as the
@@ -110,8 +112,9 @@ export async function wakeCutShortChat(
       runtime,
       whenBusy: 'refuse',
       ...(chat.startKey !== undefined ? { startKey: chat.startKey } : {}),
-      // Held when the chat's latest turn was, as every turn nobody asked for is (DOR-3037).
-      ...ceilingForContinuation(sessionId),
+      // No stronger than the chat's latest turn, as every turn nobody asked for is: its hold
+      // (DOR-3037) and the limit of a teammate whose room turn started its chain.
+      ...ceilingForCarryOn(sessionId),
       onError: (err) => {
         logger.warn('[background-work-wake] detached turn error', {
           sessionId,

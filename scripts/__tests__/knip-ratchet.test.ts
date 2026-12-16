@@ -60,14 +60,24 @@ describe('the CLI on a real temporary git baseline', () => {
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-  it('passes matching debt, records a reduction, and rejects reintroducing the removed finding', () => {
+  it('passes matching debt, notes a stale allowance, records a reduction, and rejects reintroducing the removed finding', () => {
     expect(run('--base', 'HEAD').status).toBe(0);
     writeFileSync(reportFile, '{"issues":[]}');
-    expect(run('--base', 'HEAD').status).toBe(1);
+    const stale = run('--base', 'HEAD');
+    expect(stale.status).toBe(0);
+    expect(stale.stdout).toContain('no longer needed, not a failure');
     expect(run('--update', '--base', 'HEAD').status).toBe(0);
     expect(parseBaseline(readFileSync(baselineFile(), 'utf8')).issues).toEqual({});
     writeFileSync(reportFile, JSON.stringify(report()));
     expect(run('--base', 'HEAD').status).toBe(1);
+  });
+
+  it('still fails a new finding when a stale allowance in the same run is only a note', () => {
+    writeFileSync(reportFile, JSON.stringify(report('brand-new')));
+    const result = run('--base', 'HEAD');
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('no longer needed, not a failure');
+    expect(result.stderr).toContain('new:');
   });
 
   it('refuses a hand-raised baseline before update can launder it', () => {

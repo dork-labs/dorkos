@@ -27,7 +27,7 @@
 #   confirm=true.
 # `inputs-pin` (step "Pick the release point P") refuses unless the decision
 #   is CUT, asks release-gate.sh about p (`pin`) and prints `P <p>` only when
-#   the gate answers SHIP.
+#   the gate can cut it (SHIP, or missing only QA's GO).
 #
 # Every refusal is one ::error line that never repeats an input, and exit 1.
 # Exit 0: accepted (inputs-pin prints `P <p>`). 2: usage, or a read failed.

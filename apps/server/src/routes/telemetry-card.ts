@@ -21,9 +21,12 @@
  * 3. **A proof the request is the app, not a program here.** The bars above
  *    cannot tell the app from a program running as the same user while login
  *    is off. So a render counts only with one of:
- *    - **a signed-in person's session**: the session gate proved a session
+ *    - **the install Owner's session**: the session gate proved a session
  *      cookie, which at this computer also needs the person proof only the
- *      app's own page holds (`services/core/auth/person-proof.ts`); or
+ *      app's own page holds (`services/core/auth/person-proof.ts`), and that
+ *      session belongs to the account that owns this computer
+ *      (`computerOwner()`). Another signed-in person's session, from any
+ *      device, does not count; or
  *    - **the desktop app's per-launch key** in `X-DorkOS-Card-Key`
  *      (`services/telemetry/desktop-card-key.ts`): minted once per server
  *      process when it reports ready, handed to the desktop shell with its
@@ -46,14 +49,20 @@
  *
  * ## The residual, said plainly
  *
- * A local process that can read the desktop main process's or the server's
+ * With login off, a plain program on this computer that sends the right
+ * `Origin` and no agent header still gets `202 not_proved_here`, and nothing is
+ * recorded: it holds neither the Owner's session nor the desktop key. A local
+ * process that can read the desktop main process's or the server's
  * memory, or the auth secret and database on disk (the DOR-505 limit), can
  * still produce a proof and record that the card was shown. So can code that
  * runs inside the server process before it reports ready (a mini app's server
  * half), which could call the key's one-time mint first; the desktop window
- * then holds no key and its renders record nothing. It cannot answer
- * for the person, and nothing sends while the switch `CHANNEL_DEFAULTS_ACTIVE`
- * is off.
+ * then holds no key and its renders record nothing. It cannot answer for
+ * the person: a forged record never outweighs a stored answer, never beats
+ * `DO_NOT_TRACK` or `DORKOS_TELEMETRY_DISABLED`, and where the region needs
+ * the choice it is stored with `informed: false`, so nothing sends. Where the
+ * build informs, it can start sending for an install that never answered, as
+ * a notice on a terminal does too.
  *
  * @module routes/telemetry-card
  */
@@ -77,6 +86,7 @@ import { channelDefaultHere } from '../lib/distribution/channel-default.js';
 import { isOwnOriginJsonWrite } from '../lib/http/own-origin-write.js';
 import type { PersonBarCopy } from '../lib/http/person-bar.js';
 import { SERVER_VERSION } from '../lib/version.js';
+import { computerOwner } from '../services/core/computer-owner/computer-owner.js';
 import { configManager } from '../services/core/config-manager.js';
 import { logConfigWrite } from '../services/core/operator/config-write.js';
 import { channelNoticeAfterCard } from '../services/telemetry/channel-notice.js';
@@ -93,19 +103,27 @@ const COPY: PersonBarCopy = {
 export interface TelemetryCardRouteDeps {
   /** This build's per-build default; {@link channelDefaultHere} by default. */
   readonly channelDefault: () => ChannelDefault;
+  /** Whether a signed-in account owns this computer; the computer-owner check by default. */
+  readonly ownsThisComputer: (user: { userId: string } | undefined) => boolean;
 }
+
+/** The computer-owner check, read on every call so it is the one startup wired. */
+const ownsThisComputerHere = (user: { userId: string } | undefined): boolean =>
+  computerOwner().is(user);
 
 /**
  * Whether the request proves it is the app rather than a program here (bar 3
- * above): a signed-in person's session, or the desktop app's per-launch key.
+ * above): the install Owner's session, or the desktop app's per-launch key.
  *
  * @param facts - The request's facts.
+ * @param ownsThisComputer - Whether a signed-in account owns this computer.
  */
-function provedTheApp(facts: RequestFacts): boolean {
-  return (
-    facts.user?.credential === 'cookie' ||
-    desktopCardKeyMatches(facts.headers[SHARING_CARD_KEY_HEADER])
-  );
+function provedTheApp(
+  facts: RequestFacts,
+  ownsThisComputer: TelemetryCardRouteDeps['ownsThisComputer']
+): boolean {
+  const ownerSession = facts.user?.credential === 'cookie' && ownsThisComputer(facts.user);
+  return ownerSession || desktopCardKeyMatches(facts.headers[SHARING_CARD_KEY_HEADER]);
 }
 
 /** Whether two records say the same thing, so an unchanged one is not written again. */
@@ -125,7 +143,10 @@ function sameNotice(a: ChannelNotice | null, b: ChannelNotice): boolean {
  * @returns The routes, for `app.route('/api/sharing-card', …)`.
  */
 export function createTelemetryCardRoutes(
-  deps: TelemetryCardRouteDeps = { channelDefault: channelDefaultHere }
+  deps: TelemetryCardRouteDeps = {
+    channelDefault: channelDefaultHere,
+    ownsThisComputer: ownsThisComputerHere,
+  }
 ): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
 
@@ -142,7 +163,7 @@ export function createTelemetryCardRoutes(
         detail: 'Send the time zone and locale, or nothing.',
       });
     }
-    if (!provedTheApp(facts)) {
+    if (!provedTheApp(facts, deps.ownsThisComputer)) {
       const unproved: CardShownResult = {
         recorded: false,
         reason: 'not_proved_here',

@@ -190,7 +190,7 @@ await new Promise((r) => setTimeout(r, 1000)); // Wrong - use waitFor
 
 ## Assertions that cannot fail
 
-A test that cannot fail is worse than no test: it reports safety it never checked, and it makes the next person trust the area less once they find out. Eleven of these were found in one day (2026-07-25) across the composer, the status line, the session endpoints and CI — every one green, every one certifying something false. The signatures repeat, so they are worth recognising on sight.
+A test that cannot fail is worse than no test: it reports safety it never checked, and it makes the next person trust the area less once they find out. The signatures repeat, so they are worth recognising on sight.
 
 **The rule:** before you write an assertion, say in one sentence _what change to the product would make this red_. If you cannot, the assertion is decoration. Then prove it — **break the behaviour and watch the test fail.** Red-then-green is the only evidence that a test discriminates; a passing test is evidence of nothing on its own.
 
@@ -364,41 +364,38 @@ Failures that blame the wrong thing, each measured on this machine:
   is a one-minute average, so a budget frozen at module load reads from before
   the sweep that needed it began. A test's own timeout cannot resample, so derive
   it from `loadCeilingMs(base)` and cap it absolutely (60-120s): a ceiling that
-  cannot be reached is a failure message lost to a bare timeout, and
-  `VITEST_RETRY=2` on the pre-push hook triples whatever you write.
+  cannot be reached is a failure message lost to a bare timeout, and a retry
+  budget (`VITEST_RETRY`) multiplies whatever you write.
 - **Exit 143 with no test summary is starvation, not a red.** The run was
   SIGTERM'd, usually by memory/CPU pressure from orphaned runners. Check
-  `pgrep -f vitest` for stray PIDs from earlier runs before concluding the gate is
-  broken — killing them and re-running has turned "broken gate" into 880/880.
+  `pgrep -f <your worktree path>` for stray PIDs from your own earlier runs
+  before concluding the gate is broken, and stop only those, by PID.
 - **Stopping a backgrounded test task kills the wrapper, not the workers.** After
-  stopping any heavy run, verify with `pgrep`/`ps` filtered by worktree path that
-  zero processes remain; a stopped wrapper is an exit code, zero processes is the
-  outcome.
+  stopping a heavy run you started, check with `pgrep -f <your worktree path>`
+  (PIDs only, never full command lines) that zero processes remain.
 - **A shared-package type change needs the full forced typecheck.** A narrowing
   regression can pass `--filter <pkg> typecheck` and still break a downstream
-  package's build; run `turbo run typecheck --force` when an exported type in
-  `packages/*` changes.
+  package's build; run `pnpm heavy pnpm turbo run typecheck --force` when an
+  exported type in `packages/*` changes.
 - **Drizzle ignores standalone `index(...)` exports silently.** Indexes must live
   in the table's third argument; read the generated SQL to confirm every index
   survived. Two branches minting the same migration number conflict in
   `drizzle/meta/_journal.json` — roll back and regenerate against updated main.
 - **`pnpm check verify` and `pnpm check preopen` take no arguments** — each records a
   proof for the exact commit, so `pnpm check verify --force` (or any extra argument) is
-  refused with exit 2 before any check runs. Forced forms that work:
-  `turbo run typecheck lint --force` and `turbo run test --force -- --run`
-  (they record no proof).
-- **No local check is a step before opening a PR.** When the work is done, open
-  it with `scripts/open-pr.sh`; CI runs the typecheck, lint and tests, and
-  auto-merge waits for every required check. `pnpm check preopen` and
-  `pnpm check verify` are optional, for debugging a failure (`.github/` PRs included).
+  refused with exit 2 before any check runs. Forced forms that work (they
+  record no proof): `pnpm heavy pnpm turbo run typecheck lint --force` and
+  `pnpm heavy pnpm turbo run test --force -- --run`.
+- **No local check is a step before opening a PR** (`contributing/ci.md`).
 - **Targeted server vitest runs read some `@dorkos/shared` subpaths from `dist`**
   (only aliased subpaths load from source), so a source-edited schema tests stale
-  until `pnpm --filter @dorkos/shared build`. CI is safe via turbo `^build`;
-  local targeted runs are not.
+  until `pnpm heavy pnpm --filter @dorkos/shared build`. CI is safe via turbo
+  `^build`; local targeted runs are not.
 - **Servers bind IPv6** — probe `localhost`, not `127.0.0.1`.
 - **zsh does not word-split unquoted variables** — `pnpm vitest run $FILES`
   silently runs nothing; write explicit paths.
-- **Diff against `$(git merge-base origin/main HEAD)`**, never `origin/main..HEAD`.
+- **Diff against the merge base** (`git merge-base origin/main HEAD`, then paste
+  the SHA), never `origin/main..HEAD`.
 
 ## Running Tests
 

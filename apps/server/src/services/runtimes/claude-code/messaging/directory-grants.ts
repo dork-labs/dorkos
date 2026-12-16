@@ -134,6 +134,8 @@ const ALL_WRITE_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'] as const;
  * folder's browser sign-ins (DOR-4136). A deny rule holds over any allow rule a
  * person saved, so no "Always allow" opens them. These are a launch's below Full;
  * {@link HOME_PERSON_ONLY_FULL_RULES} are a Full launch's.
+ *
+ * @internal Exported for testing.
  */
 export const HOME_PERSON_ONLY_RULES: readonly string[] = HOME_PERSON_ONLY_PATHS.flatMap((entry) =>
   ALL_WRITE_TOOLS.map((tool) => `${tool}(~/${protectedPathGlob(entry)})`)
@@ -142,6 +144,8 @@ export const HOME_PERSON_ONLY_RULES: readonly string[] = HOME_PERSON_ONLY_PATHS.
 /**
  * The {@link HOME_PERSON_ONLY_RULES} a Full launch keeps: the agent browser's guard
  * config, never the sign-in stores a Full agent may write (DOR-4136, left to DOR-4102).
+ *
+ * @internal Exported for testing.
  */
 export const HOME_PERSON_ONLY_FULL_RULES: readonly string[] = HOME_PERSON_ONLY_PATHS.filter(
   (entry) => !entry.belowFull

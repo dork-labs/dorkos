@@ -253,8 +253,8 @@ describe('contract: the person-only routes at this computer, with an owner', () 
     expect(proved.json.code).not.toBe(PERSON_SESSION_REQUIRED_CODE);
   });
 
-  // DOR-5071, Security's ask: a widget click from the app is a chat message too. With to-dos on
-  // by default, a click that can't prove the owner would otherwise start a Direct chat's turn at
+  // DOR-5071, Security's ask: a widget click from the app is a chat message too. With to-dos
+  // always on, a click that can't prove the owner would otherwise start a Direct chat's turn at
   // the stranger's bound with no step-up offered, capping the owner in their own chat. So the
   // click asks for the step-up exactly as a typed message does: the same guard, in every chat.
   it('asks the app for the step-up before a widget action, exactly as before a typed message', async () => {

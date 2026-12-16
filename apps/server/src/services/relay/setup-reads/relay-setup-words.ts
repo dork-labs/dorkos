@@ -12,7 +12,7 @@
 import type { ProblemCode } from '@dorkos/shared/problem';
 
 /** A connection id that names no connection. */
-export const CONNECTION_NOT_FOUND = 'That connection doesn’t exist.';
+const CONNECTION_NOT_FOUND = 'That connection doesn’t exist.';
 
 /** A chat route id that names no chat route. */
 export const BINDING_NOT_FOUND = 'That chat route doesn’t exist.';

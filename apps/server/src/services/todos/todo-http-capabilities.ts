@@ -18,8 +18,8 @@
  * request (in-process) is never the owner.
  *
  * Two domains of their own in the `todos.` namespace, beside the agents' tools in
- * `todo-capabilities.ts` and `todo-promise-capabilities.ts`, never one of their ids: the reads of
- * to-dos are behind `DORKOS_TODOS_ENABLED` like the agents' to-do tools, the promise doors are not.
+ * `todo-capabilities.ts` and `todo-promise-capabilities.ts`, never one of their ids: one for the
+ * to-do reads, one for the promise doors.
  *
  * Every one marks a calling agent's turn when what it hands back holds a stranger's words
  * (`markTurnIfOutside`, DOR-4666), as the agents' own to-do tools do.
@@ -33,7 +33,9 @@ import {
   ListTodoPromisesQuerySchema,
   ListTodoPromisesResponseSchema,
   TodoPromiseSchema,
+  type TodoRun,
 } from '@dorkos/shared/todo-promise-schemas';
+import type { TodoRow } from '@dorkos/db';
 import {
   ListTodosQuerySchema,
   ListTodosResponseSchema,
@@ -107,10 +109,10 @@ export interface TodoPromiseOwnerChecks {
    */
   isOwner(request: CapabilityRequestFacts): boolean;
   /**
-   * Whether this request proves the owner in person: the owner's own session cookie
-   * (`personProof`). Once an owner account exists, only then does a change carry `person`
-   * authority (DOR-3088); the open gate `isOwner` passes with login off is not proof, since any
-   * program here can reach it.
+   * Whether this request proves the owner in person (`personProof`): once an owner account exists,
+   * only the owner's own session cookie does, and only then does a change carry `person` authority
+   * (DOR-3088); the open gate `isOwner` passes with login off is not proof then. With no owner
+   * account, the person at this computer is (ADR 261215-195850).
    *
    * @param request - What the server worked out about the request.
    */
@@ -125,7 +127,7 @@ export interface TodoPromiseOwnerChecks {
 
 declare module '../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {
-    /** The app's to-do reads; present while `DORKOS_TODOS_ENABLED` is on. */
+    /** The app's to-do reads. */
     todoViewDeps?: {
       /** Lists and reads to-dos. */
       todos: Pick<TodoService, 'list' | 'get'>;
@@ -133,6 +135,8 @@ declare module '../core/capabilities/capability-definition.js' {
       workSessionOf?(todoId: string): string | null;
       /** Whether a to-do's stored words came from outside the team (DOR-4666). */
       carriesOutsideWords?(id: string): boolean;
+      /** Which to-dos wait for an answer about their last run, in one read (DOR-5703). */
+      awaitingRunAnswer?(todoIds: readonly string[]): ReadonlySet<string>;
     };
     /** The promise reads and the owner's "add a promise". */
     todoPromiseHttpDeps?: TodoPromiseOwnerChecks & {
@@ -148,6 +152,8 @@ declare module '../core/capabilities/capability-definition.js' {
       agentExists(agentId: string): boolean;
       /** Whether a promise's stored words came from outside the team (DOR-4666). */
       carriesOutsideWords?(id: string): boolean;
+      /** Where each open to-do's run stands, by id (DOR-5705); absent when turns aren't wired. */
+      runsOf?(rows: readonly TodoRow[]): ReadonlyMap<string, TodoRun>;
     };
   }
 }
@@ -197,7 +203,7 @@ function promiseDepsOf(deps: CapabilityDeps): NonNullable<CapabilityDeps['todoPr
 /** The To-dos area, as the agents' own to-do tools are in. */
 const AREA_NOTE = 'reads to-dos the agents’ own list tools already read';
 
-/** The to-do reads; registered while `DORKOS_TODOS_ENABLED` is on, like the agents' tools. */
+/** The app's to-do reads. */
 export const todoViewDomain: CapabilityDomain = {
   name: 'todos',
   assertDeps: viewDepsOf,
@@ -244,7 +250,14 @@ export const todoViewDomain: CapabilityDomain = {
           page.items.map((todo) => todo.id),
           view.carriesOutsideWords
         );
-        return { ...list, todos: page.items, nextCursor: page.nextCursor };
+        // Which rows wait on an answer about their last run, for "Run again" (DOR-5703).
+        const awaiting = view.awaitingRunAnswer?.(page.items.map((todo) => todo.id));
+        const todos = awaiting
+          ? page.items.map((todo) => ({ ...todo, awaitingRunAnswer: awaiting.has(todo.id) }))
+          : page.items;
+        // The same proof the writes ask for, so the app never offers what they would refuse.
+        const answersAgentTodos = context.request?.ownerProven === true;
+        return { ...list, todos, answersAgentTodos, nextCursor: page.nextCursor };
       },
     }),
     defineCapability({
@@ -337,7 +350,12 @@ export const todoPromiseHttpDomain: CapabilityDomain = {
             : promiseKeyOf(openPageCursor(name, cursor, invalidCursor));
         const { rows, more } = promises.pages.page(filter, after, limit);
         const now = Date.now();
-        const items = rows.map((row) => toTodoPromise(row, now));
+        // Every open row says why it is or isn't starting (DOR-5705).
+        const runs = promises.runsOf?.(rows);
+        const items = rows.map((row) => ({
+          ...toTodoPromise(row, now),
+          run: runs?.get(row.id) ?? null,
+        }));
         markIfInTurn(
           context,
           items.map((item) => item.id),

@@ -87,11 +87,11 @@ const BUILT_IN: readonly (readonly [string, string | null])[] = [
   ['docker compose up -d', null],
   ['docker-compose up --build', 'docker-compose'],
   ['docker ps', null],
-  // Git runs hooks on these two.
-  ['git commit -m "made-up message"', 'git'],
-  ['git push origin made-up-branch', 'git'],
-  ['git -C /made/up/repo push', 'git'],
-  ['git -c core.hooksPath=/x commit', 'git'],
+  // Git is light, commit and push included: the commit hook lints staged files only, CI is the gate.
+  ['git commit -m "made-up message"', null],
+  ['git push origin made-up-branch', null],
+  ['git -C /made/up/repo push', null],
+  ['git -c core.hooksPath=/x commit', null],
   ['git status', null],
   ['git log --oneline', null],
   // Others.
@@ -119,7 +119,8 @@ const WRAPPED: readonly (readonly [string, string | null])[] = [
   ['sudo docker build .', 'docker'],
   ['time pnpm typecheck', 'pnpm'],
   ['cd apps/server && pnpm build', 'pnpm'],
-  ['ls; git push', 'git'],
+  ['ls; docker build .', 'docker'],
+  ['pnpm vitest run a.test.ts && git commit -m x && git push', null],
   ['git status | head', null],
   ['(cd apps/site && next build)', 'next'],
   ['sh -c "pnpm install"', 'pnpm'],
@@ -162,8 +163,8 @@ describe('a command after a heredoc', () => {
 
 describe('a reason names the program only', () => {
   it('never carries an argument, a path or a message', () => {
-    const { reason } = classifyCommand('git commit -m "fix the made-up secret thing" --author x');
-    expect(reason).toBe('git');
+    const { reason } = classifyCommand('docker build -t "made-up-secret-thing" --label x .');
+    expect(reason).toBe('docker');
     const fromPath = classifyCommand('/made/up/bin/tsc -p /made/up/project');
     expect(fromPath.reason).toBe('tsc');
   });
@@ -198,11 +199,24 @@ describe('a person’s overrides', () => {
   });
 
   it('removes a built-in, including behind flags and runners', () => {
-    const overrides = { add: [], remove: ['git push', 'tsc'] };
-    expect(classifyCommand('git push', overrides)).toEqual({ heavy: false });
-    expect(classifyCommand('git -C /made/up push', overrides)).toEqual({ heavy: false });
+    const overrides = { add: [], remove: ['docker build', 'tsc'] };
+    expect(classifyCommand('docker build .', overrides)).toEqual({ heavy: false });
+    expect(classifyCommand('docker --context remote build .', overrides)).toEqual({ heavy: false });
     expect(classifyCommand('pnpm exec tsc', overrides)).toEqual({ heavy: false });
-    expect(classifyCommand('git commit', overrides)).toEqual({ heavy: true, reason: 'git' });
+    expect(classifyCommand('docker buildx build .', overrides)).toEqual({
+      heavy: true,
+      reason: 'docker',
+    });
+  });
+
+  it('can make git push heavy again, behind git flags too', () => {
+    const overrides = { add: ['git push'], remove: [] };
+    expect(classifyCommand('git push', overrides)).toEqual({ heavy: true, reason: 'git' });
+    expect(classifyCommand('git -C /made/up push', overrides)).toEqual({
+      heavy: true,
+      reason: 'git',
+    });
+    expect(classifyCommand('git commit', overrides)).toEqual({ heavy: false });
   });
 
   it('lets remove win over add for the same command', () => {
@@ -216,9 +230,9 @@ describe('a person’s overrides', () => {
 
   it('removes one command of a chain without hiding the others', () => {
     const overrides = { add: [], remove: ['pnpm build'] };
-    expect(classifyCommand('pnpm build && git push', overrides)).toEqual({
+    expect(classifyCommand('pnpm build && tsc', overrides)).toEqual({
       heavy: true,
-      reason: 'git',
+      reason: 'tsc',
     });
   });
 

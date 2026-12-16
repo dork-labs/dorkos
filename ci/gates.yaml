@@ -19,7 +19,10 @@ gates:
     purpose: Tests hardened helper policy and disposable Keychain ACL isolation on a CI macOS user.
   - id: wf.security-review-initialize.initialize
     source: .github/workflows/security-review-initialize.yml
-    purpose: Writes the security-review verdict and audit comments on each PR head from main's copy of the gate, including for fork contributions.
+    purpose: Writes the security-review verdict and audit comments on each PR head from main's copy of the gate, after the PR's security-review-request run or on a dispatch naming the PR, then re-runs that head's failed security-gate run.
+  - id: wf.security-review-request.request
+    source: .github/workflows/security-review-request.yml
+    purpose: Never gates a merge. Does nothing on each PR event into main; its finishing starts main's security-review-initialize on workflow_run.
   - id: wf.security-review-initialize.merge-group
     source: .github/workflows/security-review-initialize.yml
     purpose: Writes the security-review verdict on each merge group's own SHA from main's copy of the gate.
@@ -178,9 +181,17 @@ gates:
     purpose: Fails when a Drizzle schema change ships without the migration it implies.
 
   # --- dependabot-lockfile-repair.yml ---
+  - id: wf.dependabot-lockfile-repair.find-pr
+    source: .github/workflows/dependabot-lockfile-repair.yml
+    purpose: Never gates a merge. On workflow_run, names the Dependabot PR a request run was for, read live, only when Dependabot raised it from this repository into main at that head; holds no secret.
   - id: wf.dependabot-lockfile-repair.repair-lockfile
     source: .github/workflows/dependabot-lockfile-repair.yml
     purpose: Restores the pnpm overrides block Dependabot drops from pnpm-lock.yaml, so its PRs can install at all.
+
+  # --- dependabot-lockfile-repair-request.yml ---
+  - id: wf.dependabot-lockfile-repair-request.request
+    source: .github/workflows/dependabot-lockfile-repair-request.yml
+    purpose: Never gates a merge. Does nothing on a Dependabot PR that changes a manifest or the lockfile; its finishing starts main's dependabot-lockfile-repair on workflow_run.
 
   # --- desktop-release.yml ---
   - id: wf.desktop-release.tag-is-on-main
@@ -204,7 +215,7 @@ gates:
   # --- desktop-smoke.yml ---
   - id: wf.desktop-smoke.packaged-runtime
     source: .github/workflows/desktop-smoke.yml
-    purpose: Packages and launches the macOS app and proves its bundled server answers and shuts down cleanly.
+    purpose: Packages and launches the macOS app and proves its bundled server answers and shuts down cleanly; the public Chrome proof's live-site legs (browserscan, GoDaddy) run on its daily schedule and manual runs only, the local echo leg on every run.
 
   # --- docs-openapi-check.yml ---
   - id: wf.docs-openapi-check.attest
@@ -263,6 +274,9 @@ gates:
   - id: wf.publish-community.tag-is-on-main
     source: .github/workflows/publish-community.yml
     purpose: On a v* tag push, refuses to publish the Community image and manifest unless the tag is exactly vX.Y.Z and main's tag-is-on-main.sh accepts its commit.
+  - id: wf.publish-community.community-pg-green
+    source: .github/workflows/publish-community.yml
+    purpose: On a v* tag push, refuses to publish the Community image unless test.yml's community-pg job (the space server's Postgres suite and route isolation census) passed in a push or canary run on main at the tagged commit, or, when no run has tested a daily release commit, at the first commit on main's first-parent history under it if the commit changes only release files and every commit between is a cherry-pick of main whose first push or canary run on main passed community-pg. Never waits.
   - id: wf.publish-community.build-and-publish
     source: .github/workflows/publish-community.yml
     purpose: On a v* tag push, publishes and attests the immutable Community image and its strict version-to-digest release manifest.
@@ -308,12 +322,9 @@ gates:
     purpose: Never gates a merge. After the merge queue itself takes a PR out, turns auto-merge back on once its head is green and mergeable (at most twice per head, never after a person's dequeue, a hold or a repeat failure), and asks the author once per head to merge main when it conflicts; also tells the author, once per head, of any PR with auto-merge on that conflicts with main, since GitHub then runs no checks or review on it (DOR-5098); and enqueues, once per head, a PR GitHub left out of the queue with auto-merge on for 30+ minutes and every required check green, unless someone other than the merge-tail app turned auto-merge off or dequeued it since (DOR-5633).
 
   # --- security-verdict.yml ---
-  - id: wf.required-workflows-on-label.rerun
-    source: .github/workflows/required-workflows-on-label.yml
-    purpose: Never gates a merge. Owned by ci-steward. When hold, requeue-ok or security-reviewed is added or removed, re-runs the latest completed run of each required workflow (org ruleset 28474099's fixed ids) on the pull request's head, since the ruleset's copies do not run on label events.
   - id: wf.required-workflows-on-label-pr.rerun
     source: .github/workflows/required-workflows-on-label-pr.yml
-    purpose: Never gates a merge. Owned by ci-steward. Fallback twin of wf.required-workflows-on-label.rerun on pull_request (ledger 261206-020000), while every pull_request_target workflow ends in startup_failure; same labels, same fixed ids, same re-run. Removed once the original starts again.
+    purpose: Never gates a merge. Owned by ci-steward. When hold, requeue-ok or security-reviewed is added or removed, re-runs the latest completed run of each required workflow (org ruleset 28474099's fixed ids) on the pull request's head, since the ruleset's copies do not run on label events. On pull_request since its pull_request_target original stopped starting (ledgers 261206-020000, 261208-120500).
   - id: wf.security-verdict.security-verdict
     source: .github/workflows/security-verdict.yml
     purpose: After each Claude review run, posts a security-verdict commit status that is success only when the review's Security lens posted a pass for that exact head (DOR-5099), then re-runs that head's finished, unpassed pr-gates runs after a pass (DOR-5119).
@@ -347,7 +358,7 @@ gates:
   # --- main-red-alarm.yml ---
   - id: wf.main-red-alarm.poll
     source: .github/workflows/main-red-alarm.yml
-    purpose: Never gates a merge. Owned by ci-steward. When a required-check workflow's newest completed push run on main is red, opens one main-red issue per workflow per red stretch, comments after 60 minutes (assigning doriancollier) and then at most every 2 hours, and closes it with the minutes red once that workflow is green on main (DOR-5579).
+    purpose: Never gates a merge. Owned by ci-steward. When a required-check workflow's newest completed push run on main is red (for the nightly Evals run, its newest scheduled run), opens one main-red issue per workflow per red stretch, comments after 60 minutes (assigning doriancollier) and then at most every 2 hours, and closes it with the minutes red once that workflow is green on main (DOR-5579); for every other workflow with scheduled runs on main, opens one "main schedule is red" issue naming its owner once its newest 2 schedule runs in a row are red, never escalates it, and closes it once green.
 
   # --- red-budget.yml ---
   - id: wf.red-budget.measure
@@ -378,6 +389,9 @@ gates:
   - id: wf.daily-release.advance
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. Tags a merged release PR and dispatches the native artifact, or dispatches release-publish.yml once that is green; once npm has the version, makes the draft GitHub release and dispatches desktop-release.yml and publish-docker.yml, then update-homebrew.yml once it is published, and commits the back-merge through the Git Data API and opens its PR to main, or closes that PR and deletes its branch when it conflicts with main so the next run back-merges again (after two such closes it opens the issue instead; a refused step opens one issue); only while DAILY_RELEASE_LIVE is on (DOR-5123, DOR-5574).
+  - id: wf.daily-release.qa-ask
+    source: .github/workflows/daily-release.yml
+    purpose: Never gates a merge. When the daily tag waits for QA's GO and nothing else, finds or opens the release-ok issue that asks QA for its GO on that version and P, with the run's own token (issues write only, no secret) and links it from the run summary; skips on a rehearsal and while DAILY_RELEASE_LIVE is off (DOR-5689).
   - id: wf.daily-release.rehearse
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. On a dispatch with rehearse=true only, replays SURFACES, HOMEBREW and BACKMERGE for the newest version on npm, print only, with read-only permissions and no secret, and fails on any refusal the live step would give (DOR-5574).
@@ -419,12 +433,12 @@ gates:
   # --- release-window.yml ---
   - id: wf.release-window.release-window
     source: .github/workflows/release-window.yml
-    purpose: Fails while a freeze (MERGE_FREEZE variable) excludes the PR, while a PR into main changes VERSION and is neither the merge-tail app's release-backmerge/vX.Y.Z proven against tag vX.Y.Z's commit nor a hand release MERGE_FREEZE names, while a release PR is not alone in its merge group, or while the version a PR would land on is not on npm (DOR-5102, DOR-5098 Q9). Required, from main's copy by org ruleset 28474099.
+    purpose: Fails while a freeze (MERGE_FREEZE variable, an emergency brake no release step sets) excludes the PR, while a PR into main changes VERSION and is not the merge-tail app's release-backmerge/vX.Y.Z proven against tag vX.Y.Z's commit with the version on npm, or while such a release is not alone in its merge group (DOR-5102, DOR-5098 Q9; no hand release since DOR-5612). Releases never hold other PRs (ledger 261206-013548). Required, from main's copy by org ruleset 28474099.
 
   # --- release-window-refresh.yml ---
   - id: wf.release-window-refresh.refresh
     source: .github/workflows/release-window-refresh.yml
-    purpose: Not a gate; re-runs failed release-window checks on open PRs once no freeze is set and main's VERSION is on npm, since GitHub raises no event for either; runs after every push to main, a release publish, a PR's failed first release-window attempt, and a 15-minute cron backstop.
+    purpose: Not a gate; re-runs failed release-window checks on open PRs once no freeze is set, since GitHub raises no event when MERGE_FREEZE is cleared; runs after every push to main, a PR's failed first release-window attempt, by hand, and a 15-minute cron backstop.
 
   # --- scripts-test.yml ---
   - id: wf.scripts-test.attest
@@ -518,7 +532,7 @@ gates:
     purpose: Requires a ledger entry for changed pipeline paths before pushing.
   - id: lefthook.pre-push.ci-midrun
     source: lefthook.yml
-    purpose: Refuses a push while this branch's test or browser-test run from the last push is under ten minutes old, since the push would cancel it.
+    purpose: Refuses a push while this branch's test or browser-test pull_request run on its last pushed commit is under ten minutes old, since the push would cancel it; prints when the refusal lifts.
 
   # --- windows-custody-witness.yml ---
   - id: wf.windows-custody-witness.x64-producer
@@ -542,6 +556,14 @@ gates:
   - id: wf.windows-custody-witness.cli-exit
     source: .github/workflows/windows-custody-witness.yml
     purpose: Installs the same CLI package on both native Windows architectures and observes the managed child after its parent exits.
+
+  # --- windows-package-dry-run.yml ---
+  - id: wf.windows-package-dry-run.package
+    source: .github/workflows/windows-package-dry-run.yml
+    purpose: Never gates a merge. Owned by ci-steward. Daily, and on a push to main that changes a packaging input, packages the Windows installer unsigned on build-windows's windows-2022 runner with Desktop Release's own steps and installs it silently, so a runner-image or dependency break is found before the daily release.
+  - id: wf.windows-package-dry-run.alert
+    source: .github/workflows/windows-package-dry-run.yml
+    purpose: Never gates a merge. Owned by ci-steward. After a package run on main, opens one "Windows packaging dry run is red" issue per red stretch (or comments on the open one), and closes it on the next green run.
 
   # --- windows-ordinary-smoke-witness.yml ---
   - id: wf.windows-ordinary-smoke-witness.producer

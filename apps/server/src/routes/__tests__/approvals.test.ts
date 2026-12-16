@@ -199,7 +199,7 @@ describe('approvals routes', () => {
       packages: [
         {
           name: 'sample',
-          where: 'plugin, installed globally',
+          where: 'plugin, for all agents',
           fromVersion: '1.0.0',
           toVersion: '1.1.0',
           power: 'none' as const,

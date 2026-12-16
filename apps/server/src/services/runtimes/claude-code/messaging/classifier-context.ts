@@ -76,7 +76,11 @@
  *
  * @module services/runtimes/claude-code/messaging/classifier-context
  */
-import type { HookCallback, HookJSONOutput } from '@anthropic-ai/claude-agent-sdk';
+import type {
+  HookCallback,
+  HookCallbackMatcher,
+  HookJSONOutput,
+} from '@anthropic-ai/claude-agent-sdk';
 import type { CapabilityTier } from '@dorkos/shared/capabilities';
 
 import { recordClassifierAssertion } from '../../../telemetry/auto-mode-stops.js';
@@ -135,6 +139,8 @@ export const CLASSIFIER_SENTENCES = {
  * symptom, which is why the matcher is pinned by
  * `__tests__/classifier-context.test.ts` against the CLI's own rule rather than
  * only against its own spelling.
+ *
+ * @internal Exported for testing.
  */
 export const CLASSIFIER_CONTEXT_MATCHER = `^${IN_SESSION_TOOL_PREFIX}` as const;
 
@@ -279,6 +285,7 @@ const SILENT: HookJSONOutput = { continue: true };
  *
  * @param options - The session, and whether notes are on.
  * @returns The hook callback to register under `PostToolUse`.
+ * @internal Exported for testing.
  */
 export function createClassifierContextHook(options: ClassifierContextHookOptions): HookCallback {
   const { sessionId, enabled } = options;
@@ -299,4 +306,16 @@ export function createClassifierContextHook(options: ClassifierContextHookOption
       },
     });
   };
+}
+
+/**
+ * The `PostToolUse` entry for the classifier note: {@link createClassifierContextHook} under
+ * {@link CLASSIFIER_CONTEXT_MATCHER}, the anchored pattern the CLI reads as a regex.
+ *
+ * @param options - The session, and whether notes are on.
+ */
+export function classifierContextMatcher(
+  options: ClassifierContextHookOptions
+): HookCallbackMatcher {
+  return { matcher: CLASSIFIER_CONTEXT_MATCHER, hooks: [createClassifierContextHook(options)] };
 }

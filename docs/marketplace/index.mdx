@@ -386,7 +386,7 @@ password, and refusing keys here would lock you out of your own terminal.
 
 ## Telemetry consent
 
-DorkOS can report anonymous install events to dorkos.ai to power the public install counts and ranking on the marketplace browse page. Today this is **opt-in**: the channel is off by default, and DorkOS reports nothing until you turn it on in the Privacy & Data settings tab or with `dorkos telemetry enable --channel install`. The builds we publish will turn it on by default after telling you first; see [what changes next](/docs/self-hosting/telemetry#coming-soon-new-defaults-for-the-builds-we-publish).
+DorkOS can report anonymous install events to dorkos.ai to power the public install counts and ranking on the marketplace browse page. The builds we publish turn it on by default, after telling you first; in the EU, EEA, UK and Switzerland, or when DorkOS can't tell where you are, nothing is sent until you choose. Builds from source report nothing until you turn it on in the Privacy & Data settings tab or with `dorkos telemetry enable --channel install`. See [what each build does](/docs/self-hosting/telemetry#what-each-build-does).
 
 When telemetry is on, each install attempt sends a single event containing:
 

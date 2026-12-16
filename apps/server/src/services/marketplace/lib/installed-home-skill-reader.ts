@@ -29,7 +29,7 @@ export interface InstalledHomeSkillReaderDeps extends InstalledPackageCommandDep
 }
 
 /** An opaque identifier bound to one chat, install generation and text entry. */
-export type HomeSkillTextId = string & { readonly __brand: 'HomeSkillTextId' };
+type HomeSkillTextId = string & { readonly __brand: 'HomeSkillTextId' };
 
 /** A model-invocable skill and its declared asset selectors without private file paths. */
 export interface InstalledHomeSkillEntry {

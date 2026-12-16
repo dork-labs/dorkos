@@ -7,6 +7,11 @@
  * Each agent's manifest on the home carries fields that must never cross
  * (permissions, an account, MCP servers), so every case also proves the allow
  * list end to end.
+ *
+ * The home also keeps its real launch facts on the case's steady clock, and a
+ * computer given runtimes names `agents.sync.launch` and reads them, as its
+ * status does (W11 PR2). A computer restarted on the same disk reads its
+ * copies back before it dials.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,11 +24,13 @@ import {
   type WireAgentsChannel,
   type WireAgentsComputer,
   type WireAgentsHome,
+  type WireComputerRuntimes,
 } from '@dorkos/test-utils/wire-conformance';
 import { PlacementSync } from '../../../space-computers/placement-sync.js';
 import { SpaceComputerStore } from '../../../space-computers/record-store.js';
 import { AgentSyncServer } from '../../session-relay/agent-sync/agent-sync-server.js';
 import { AgentSync, type AgentSyncChannel } from '../agent-sync/agent-sync.js';
+import { LaunchReports } from '../agent-sync/launch-facts.js';
 import type { HomeComputers } from '../computer-status/home-computers.js';
 
 /** One home's database and its two computers' records, kept across its restarts. */
@@ -76,12 +83,18 @@ export function agentsHome(
       return wrote;
     },
   });
-  const sync = new AgentSync({
+  const ports = {
     placements: counted,
-    hostOf: (computerId) => (computerId === WIRE_COMPUTER_ID ? host : null),
-    channelOf: (hostId) => (hostId === host ? WIRE_COMPUTER_ID : null),
+    hostOf: (computerId: string) => (computerId === WIRE_COMPUTER_ID ? host : null),
+    channelOf: (hostId: string) => (hostId === host ? WIRE_COMPUTER_ID : null),
     channel: () => channel() as AgentSyncChannel | null,
-    reported: (computerId) => home.reports.latest(computerId)?.runs ?? null,
+    reported: (computerId: string) => home.reports.latest(computerId)?.runs ?? null,
+  };
+  // The home's launch facts, on the case's steady clock (W11 PR2).
+  const launch = new LaunchReports({ ...ports, steady: () => home.clock.steady() });
+  const sync = new AgentSync({
+    ...ports,
+    launch,
     facts: async (agentId) => {
       const one = facts(agentId);
       if (!one) return null;
@@ -90,7 +103,7 @@ export function agentsHome(
         manifest: {
           id: agentId,
           name: one.name,
-          runtime: 'claude-code',
+          runtime: one.runtime ?? 'claude-code',
           permissions: { level: 'full' },
           account: 'work',
           mcpServers: [{ name: 'files' }],
@@ -111,28 +124,63 @@ export function agentsHome(
     placement: (agentId) => placements.placement(agentId),
     pathWrites: (agentId) => pathWrites.get(agentId) ?? 0,
     claim: (agentId) => sync.claim(host, { agentId }).agentId,
+    launch: (agentId) => launch.of(host, agentId),
   };
 }
 
 /** The folder every computer process's data folder is made in; the suite removes it. */
 export const COPIES_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-wire-copies-'));
 
-/** A computer process's copies, over a fresh data folder, counting each copy it writes. */
-export function agentsComputer(): WireAgentsComputer {
-  const dorkHome = fs.mkdtempSync(path.join(COPIES_ROOT, 'computer-'));
-  const writes = new Map<string, number>();
+/** One computer's data folder and runtimes, kept across its process restarts. */
+interface ComputerDisk {
+  readonly dorkHome: string;
+  readonly writes: Map<string, number>;
+  /** Its runtimes, when the case gave some (W11 PR2). */
+  runtimes: WireComputerRuntimes | null;
+}
+
+/** A computer process's copies over `disk`, counting each copy written there. */
+function computerOn(disk: ComputerDisk): WireAgentsComputer & { server: AgentSyncServer } {
   const server = new AgentSyncServer(
-    () => dorkHome,
+    () => disk.dorkHome,
     async (file, text) => {
       const agentId = path.basename(file, '.json');
-      writes.set(agentId, (writes.get(agentId) ?? 0) + 1);
+      disk.writes.set(agentId, (disk.writes.get(agentId) ?? 0) + 1);
       await writeFileAtomic(file, text, { mode: 0o600 });
     }
   );
+  // The same source the computer's status names its runtimes from.
+  if (disk.runtimes) {
+    server.useRuntimes({
+      registered: () => disk.runtimes?.registered ?? [],
+      defaultType: () => disk.runtimes?.defaultType ?? '',
+    });
+  }
   return {
+    server,
     features: () => server.features(),
-    handle: (frame, emit) => server.handle(frame, emit),
+    handle: (frame, emit, launch) => server.handle(frame, emit, launch),
     facts: () => server.facts(),
-    writes: (agentId) => writes.get(agentId) ?? 0,
+    writes: (agentId) => disk.writes.get(agentId) ?? 0,
+    runtimes: () => disk.runtimes?.registered ?? null,
+    setRuntimes: (registered) => {
+      if (disk.runtimes) disk.runtimes = { ...disk.runtimes, registered };
+    },
+    restart: async () => {
+      const next = computerOn(disk);
+      await next.server.load();
+      return next;
+    },
   };
+}
+
+/**
+ * A computer process's copies, over a fresh data folder, counting each copy
+ * it writes, and reading `runtimes` for the launch facts when given.
+ *
+ * @param runtimes - The computer's runtimes (W11 PR2); none, it names no launch facts.
+ */
+export function agentsComputer(runtimes?: WireComputerRuntimes): WireAgentsComputer {
+  const dorkHome = fs.mkdtempSync(path.join(COPIES_ROOT, 'computer-'));
+  return computerOn({ dorkHome, writes: new Map(), runtimes: runtimes ?? null });
 }

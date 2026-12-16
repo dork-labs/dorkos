@@ -1,0 +1,95 @@
+/**
+ * The person's notice for a watcher's wake that never reached its chat (spec
+ * `one-wake-and-watchers` §5.4): its `wake_chat` effect passed `not_after`
+ * before it could make its run. The chat is not woken to say so, since the
+ * chat would be told by the very thing that could not be delivered; the
+ * person is told once instead, naming the chat and the mini app.
+ *
+ * Written as a `notify_person` effect by the `wake_chat` handler's
+ * `onExpired`, in the expiry's own transaction, keyed
+ * `notify:wake-fire:<fireId>:expired`, so it is told once. The payload holds
+ * references only; the app's name and the chat's are read when it is told.
+ *
+ * @module services/runs/effects/wake-not-delivered
+ */
+import { z } from 'zod';
+import type { NotificationRegistryEntry } from '../../notifications/notification-registry.js';
+import type { NewEffect } from './effect-store.js';
+import { NOTIFY_PERSON_NOT_AFTER_MS } from './handlers/notify-person.js';
+
+/** The notice kind's payload. */
+export interface WakeNotDeliveredPayloads {
+  /** A watcher's wake waited too long and never reached its chat. */
+  'wake.expired': {
+    /** The fire whose wake expired. */
+    fireId: string;
+    /** The chat it was for. */
+    sessionId: string;
+    /** What to call the chat in a sentence. */
+    sessionLabel: string;
+    /** The app, by id. */
+    extensionId: string;
+    /** Its manifest name, or its id when DorkOS no longer has it. */
+    name: string;
+  };
+}
+
+/** The `notify_person` payload that carries it: references only (§6.1). */
+export const WakeNotDeliveredPayloadSchema = z.strictObject({
+  notice: z.literal('wake_expired'),
+  fireId: z.string().min(1),
+  sessionId: z.string().min(1),
+  extensionId: z.string().min(1),
+});
+
+/** The notice's key, and its row's dedupe key. */
+function noticeKey(fireId: string): string {
+  return `notify:wake-fire:${fireId}:expired`;
+}
+
+/** The app as a sentence names it: "The Flow app" (as `extension.stopped` does). */
+function theApp(name: string): string {
+  return /\bapp$/i.test(name) ? `The ${name}` : `The ${name} app`;
+}
+
+/** The entry, spread into the registry's `ENTRIES`. */
+export const WAKE_NOT_DELIVERED_ENTRIES: {
+  'wake.expired': NotificationRegistryEntry<'wake.expired'>;
+} = {
+  'wake.expired': {
+    kind: 'wake.expired',
+    tier: 'notable',
+    storage: 'event',
+    subjectType: 'session',
+    locate: (p) => ({ subjectId: p.sessionId, sessionId: p.sessionId }),
+    title: (p) => `${theApp(p.name)} couldn’t wake a chat`,
+    body: (p) =>
+      p.sessionLabel === 'A chat'
+        ? 'Its update waited too long and was dropped.'
+        : `Its update for ${p.sessionLabel} waited too long and was dropped.`,
+    dedupeKey: (p) => noticeKey(p.fireId),
+    relay: 'never',
+  },
+};
+
+/**
+ * The notice for one watcher fire whose wake expired with no run.
+ *
+ * @param fire - The fire, its chat and the app that fired it.
+ * @param now - The clock, epoch ms.
+ */
+export function wakeNotDeliveredNotice(
+  fire: { fireId: string; sessionId: string; extensionId: string },
+  now: number
+): NewEffect {
+  return {
+    kind: 'notify_person',
+    key: noticeKey(fire.fireId),
+    sessionId: fire.sessionId,
+    payload: { notice: 'wake_expired', ...fire } satisfies z.infer<
+      typeof WakeNotDeliveredPayloadSchema
+    >,
+    delivery: 'repeatable',
+    notAfter: now + NOTIFY_PERSON_NOT_AFTER_MS,
+  };
+}

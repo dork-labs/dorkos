@@ -16,6 +16,13 @@ name: pr-gates
 # verify-proof reason is dropped: the other required checks are the proof.
 # scripts/pr-gates-check.sh has the rest.
 #
+# An exact auto-revert passes without a sign-off (Dec 9, PR #5451): with none at
+# the head, scripts/ci/exact-revert-check.sh proves from GitHub and a blobless,
+# depth-1 fetch of four commits into a temp repository that the PR is
+# auto-revert's one-commit revert of a commit on main and nothing else. It
+# fetches with this job's read-only token, checks nothing out and runs nothing
+# from the PR. Any doubt leaves the usual rule in force.
+#
 # Why on the PR: arm-door asks this only once a PR is in the queue, and takes it
 # back out. Once PRs turn on auto-merge when they open, GitHub queues a PR as
 # soon as its required checks are green, so the sign-offs must be a required
@@ -51,7 +58,8 @@ env:
 jobs:
   pr-gates:
     runs-on: ubuntu-latest
-    # About eight paginated GitHub reads; a minute is generous.
+    # About eight paginated GitHub reads, plus an auto-revert PR's small fetch;
+    # a minute is generous.
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
@@ -64,6 +72,7 @@ jobs:
             scripts/qa-real-data.sh
             scripts/design-ok.sh
             scripts/queue-repeat-guard.sh
+            scripts/ci/exact-revert-check.sh
             ci/required-checks.json
             ci/security/allowed_signers
             ci/security/signoff.sh

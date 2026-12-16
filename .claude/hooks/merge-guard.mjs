@@ -36,7 +36,7 @@
  *     `eval "$(cat <<'EOF' ...)"`.
  *
  * WHAT IT DELIBERATELY ALLOWS
- *   - `gh pr merge --auto <n>` (with or without a strategy flag) and a plain
+ *   - `gh pr merge --auto [--match-head-commit <sha>] <n>` (with or without a strategy flag) and a plain
  *     `gh pr merge <n>`: on a branch with a merge queue both add the pull
  *     request to the queue, so every required check still runs.
  *   - `gh pr merge --disable-auto <n>`.
@@ -173,7 +173,8 @@ phase 1b, not built yet). Until it exists, no agent has a sanctioned admin
 merge.
 
 Do this instead: nothing, if the PR was opened with scripts/open-pr.sh (it
-turned on auto-merge). Otherwise gh pr merge --auto <number>. If the queue itself is broken, say so and leave the
+turned on auto-merge). Otherwise pin the head you checked:
+gh pr merge --auto --match-head-commit <head-sha> <number>. If the queue itself is broken, say so and leave the
 PR alone. The guide: contributing/ci.md.`;
 
 /** gh flags that consume the next token when written without `=`. */

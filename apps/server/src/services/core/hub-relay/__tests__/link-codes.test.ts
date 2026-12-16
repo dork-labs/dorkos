@@ -42,6 +42,7 @@ describe('LinkCodeBook', () => {
       mintedBy: OWNER,
       target: { kind: 'chats' },
       role: 'computer',
+      stillGood: expect.any(Function),
     });
     expect(codes.consume(code)).toEqual({ ok: false, reason: 'invalid' });
   });

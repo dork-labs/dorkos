@@ -3,7 +3,7 @@
 #
 #   <folder-name>\t<DORKOS_PORT>\t<VITE_PORT>
 #
-# Used by /worktree:list. Ports live in each worktree's .env (written by
+# Used by /worktree-list. Ports live in each worktree's .env (written by
 # worktree-setup.sh), but the agent can't read .env directly — the
 # file-guard hook denies it to keep secrets out of context. This script
 # extracts only the two port values, so nothing sensitive is exposed.

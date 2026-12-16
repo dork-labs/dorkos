@@ -23,6 +23,10 @@ describe('reading a page id off a link', () => {
     expect(asProfilePageId('memory')).toBe('memory');
   });
 
+  it('opens the To-dos page from an old Work queue link (DOR-5705)', () => {
+    expect(asProfilePageId('work-queue')).toBe('todos');
+  });
+
   it('lands on the root rather than nothing when a link names no page', () => {
     // A bookmark from a future build, a typo, an empty param. The profile is
     // still the address; the page is the part that can be wrong.

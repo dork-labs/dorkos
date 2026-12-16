@@ -240,7 +240,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   /** Internal connector tool boundary, installed after boot opens its listener. */
   private connectorRuntimeTools: ConnectorRuntimeTools | undefined;
   private modelSettings: SessionSettingsPort | undefined;
-  private readonly accountsAccess = new AccountsAccessContext();
+  private readonly accountsAccess = new AccountsAccessContext({ shellReads: true });
   private mcpAuthEvidence: McpAuthEvidencePort | undefined;
   private pluginReloadActivity: PluginReloadActivityPort | undefined;
   private bindingRouter: RelayFacts['sessions'] | undefined;

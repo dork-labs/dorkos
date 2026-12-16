@@ -12,6 +12,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { withFileLock } from '@dorkos/shared/atomic-write';
 import { assertValidExtensionId } from '@dorkos/shared/extension-id';
+import { recordSecretWrite, secretPairFor } from './secret-write-ledger.js';
 import { claimSecretBytes } from './secret-file.js';
 
 const ALGORITHM = 'aes-256-gcm';
@@ -21,7 +22,11 @@ const AUTH_TAG_LENGTH = 16;
 const SALT = 'dorkos-ext-secrets';
 /** Owner-only file mode for the host key (`rw-------`). */
 const HOST_KEY_MODE = 0o600;
-/** The master key's file in the data folder. Agents' tools are kept off it by name (DOR-3300). */
+/**
+ * The master key's file in the data folder. Agents' tools are kept off it by name (DOR-3300).
+ *
+ * @internal Exported for testing.
+ */
 export const HOST_KEY_FILE_NAME = 'host.key';
 /** The folder of per-extension secrets in the data folder, kept off the same way. */
 export const EXTENSION_SECRETS_FOLDER = 'extension-secrets';
@@ -83,11 +88,15 @@ export class ExtensionSecretStore {
     }
   }
 
-  /** Set a secret value. Writes through to disk immediately. */
+  /**
+   * Set a secret value. Writes through to disk immediately, and on a hub notes
+   * the write's kind and time in its ledger (`./secret-write-ledger.ts`).
+   */
   async set(key: string, value: string): Promise<void> {
     await this.mutate((secrets) => {
       secrets[key] = this.encrypt(value);
     });
+    recordSecretWrite(secretPairFor(this.extensionId, key), this.dorkHome);
   }
 
   /** Delete a secret. Writes through to disk immediately. */

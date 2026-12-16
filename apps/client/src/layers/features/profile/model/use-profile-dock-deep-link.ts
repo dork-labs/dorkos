@@ -29,6 +29,7 @@ import {
 import { asProfilePageId, type ProfilePageId } from './profile-stack';
 import { PROFILE_PANEL_ID, useProfileStore } from './profile-store';
 import { useDockedAgentPath, useScopeProfilePickToChat } from './use-docked-agent';
+import { useRenamedProfilePageLink } from './use-renamed-page-link';
 
 /** What `?panel=` said before the profile had a docked home. */
 const LEGACY_PANEL_ID = 'agent-hub';
@@ -91,6 +92,8 @@ const LEGACY_DIALOG_TABS = new Set(['identity', 'personality', 'channels', 'tool
  * which rewrites `?profile=` — drops `profilePage` on its way past. Read as a
  * new link, that reset the docked stack to its root and took an unsaved SOUL.md
  * with it, silently. Only a page, or a different agent, is a new instruction.
+ *
+ * @internal Exported for testing.
  */
 export function useProfileDockDeepLink(): void {
   const search = useSafeSearch() as {
@@ -172,6 +175,8 @@ export function useProfileDockDeepLink(): void {
  * `replace: true` so the dead URL does not become a place the back button can
  * return you to, and in place so the session-navigation guard does not read the
  * rewrite as leaving the page (DOR-928).
+ *
+ * @internal Exported for testing.
  */
 export function useLegacyProfileLinkRedirect(): void {
   const search = useSafeSearch() as {
@@ -252,10 +257,11 @@ export function useLegacyProfileLinkRedirect(): void {
 
 /**
  * Every profile hook the app root mounts, in one call: the current deep link, the
- * older links rewritten into it, and a profile picked elsewhere never following you
- * into a chat (FB-60).
+ * older links rewritten into it, an old page id rewritten to its page, and a profile picked
+ * elsewhere never following you into a chat (FB-60).
  */
 export function useProfileRootLinks(): void {
+  useRenamedProfilePageLink();
   useLegacyProfileLinkRedirect();
   useProfileDockDeepLink();
   useScopeProfilePickToChat();

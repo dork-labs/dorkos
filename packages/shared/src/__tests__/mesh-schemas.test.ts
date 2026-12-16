@@ -102,6 +102,8 @@ describe('AgentManifestFileSchema — the read-time fold of retired permission f
     own_chat: 'blocked',
     // To-dos (DOR-3936): an observe ceiling never allowed making or changing one.
     todos: 'blocked',
+    // Published pages (spec publish-and-share §8.1): publishing never ran under an observe ceiling.
+    pages: 'blocked',
     settings: 'blocked',
     safety: 'blocked',
     permissions: 'blocked',

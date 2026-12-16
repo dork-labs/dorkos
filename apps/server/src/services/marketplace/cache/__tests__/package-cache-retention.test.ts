@@ -10,13 +10,12 @@ import type { Logger } from '@dorkos/shared/logger';
 import { MARKETPLACE_BACKUP_DIR_MARKER } from '@dorkos/shared/marketplace-schemas';
 import { MarketplaceCache, subpathDigest, type CachedPackage } from '../marketplace-cache.js';
 import { INSTALL_METADATA_PATH } from '../../installed-metadata.js';
+import { PackageCacheRetention, keepRule } from '../package-cache-retention.js';
 import {
-  PackageCacheRetention,
   UnreadableInstallsError,
-  keepRule,
   listRecordedTrees,
   type RecordedTree,
-} from '../package-cache-retention.js';
+} from '../recorded-installs.js';
 
 /** A full commit id made of one repeated hex digit. */
 const sha = (digit: string): string => digit.repeat(40);

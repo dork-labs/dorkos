@@ -3,11 +3,15 @@
  * registered outside its tests.
  */
 import fs from 'node:fs/promises';
+import { installReads } from '../../../../runs/__tests__/computer-reads.fixture.js';
+import type { ComputerLaunchReads } from '@dorkos/shared/turn-launch-facts';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { Hono } from 'hono';
+import { levelOfMode } from '@dorkos/shared/permission-semantics';
+import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 import type { ExtensionsConfig } from '../../../extension-enable-resolution.js';
 import { IsolatedExtensionHost } from '../../isolated-host.js';
@@ -75,9 +79,22 @@ vi.mock('../../../../core/config-manager.js', () => ({
 // The agent that made it is at Full, so its edits run (`path-trust-edits.ts`).
 const agentLevelHoisted = vi.hoisted(() => ({ mode: 'bypassPermissions' }));
 
-vi.mock('../../../../session/resolution/agent-launch-level.js', () => ({
-  resolveAgentLaunchLevel: async () => ({ mode: agentLevelHoisted.mode }),
-}));
+// The computer says that level when the scan asks `launchFacts` (spec
+// `turns-survive-restarts` §3.4.1, T17c).
+installReads({
+  launchFacts: async () => ({
+    runtime: 'claude-code',
+    runtimeKnown: true,
+    runtimesReady: true,
+    stop: null,
+    mode: agentLevelHoisted.mode,
+    ...(levelOfMode(CLAUDE_CODE_CAPABILITIES.permissionModes, agentLevelHoisted.mode)
+      ? {
+          modeLevel: levelOfMode(CLAUDE_CODE_CAPABILITIES.permissionModes, agentLevelHoisted.mode)!,
+        }
+      : {}),
+  }),
+} as ComputerLaunchReads);
 
 vi.mock('../../../../core/runtime-registry.js', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../../core/runtime-registry.js')>();

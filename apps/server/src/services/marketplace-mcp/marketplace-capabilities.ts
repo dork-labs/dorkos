@@ -81,6 +81,8 @@ function requireMarketplaceDeps(deps: CapabilityDeps): MarketplaceMcpDeps {
   if (!deps.marketplaceDeps) {
     throw new Error('Marketplace capability invoked without marketplaceDeps in the registry bag.');
   }
+  // Off since it started: refused as when it never started.
+  if (deps.marketplaceDeps.isOff?.()) throw new Error('The marketplace is unavailable.');
   return deps.marketplaceDeps;
 }
 

@@ -250,7 +250,9 @@ export function heldForOutsider(session: {
 /**
  * Whether this turn, or background work an earlier turn left, carries an outsider's words at all:
  * held for them ({@link heldForOutsider}) or passed them on by one of our own agents (DOR-3390).
- * Such a turn saves no "Always allow", and its shell asks a person until the shell runs sandboxed.
+ * Such a turn saves no "Always allow". Its shell runs at the turn's own level; the shell guard
+ * refuses the writes it can read into the folders a held turn may not write (`heldShellFolders`,
+ * DOR-5023).
  *
  * @param session - This turn's ceiling and the one background work carries.
  */

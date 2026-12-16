@@ -68,6 +68,12 @@
       "reason": "The section's TSDoc names Wi-Fi as one of the networks the access switch covers, beside a wired cable and a VPN (DOR-5598). It is the real wireless network, not the old name for the feature."
     },
     {
+      "path": "apps/site/src/layers/features/marketing/lib/features.ts",
+      "terms": ["wi-fi"],
+      "contains": "You lose Wi-Fi mid-run",
+      "reason": "A marketing line about a laptop dropping off its wireless network mid-run and the chat reconnecting (DOR-5598). It is the real wireless network, not the old name for the access feature."
+    },
+    {
       "path": "apps/client/src/layers/features/dashboard-sidebar/ui/SidebarSearchPill.tsx",
       "terms": ["conversation"],
       "contains": "Find a conversation",
@@ -83,6 +89,19 @@
       "terms": ["connection"],
       "contains": "Every connection stays",
       "reason": "The DorkOS installs connected to a space stay revoked after a suspension: the same approved-connection entity the space's pairing page grants, not network health."
+    },
+    {
+      "path": "apps/site/src/app/(public)/cloud/privacy/page.tsx",
+      "terms": [
+        "community",
+        "communities",
+        "connection",
+        "conversation",
+        "provider",
+        "session",
+        "sessions"
+      ],
+      "reason": "The DorkOS Cloud privacy notice, published as approved. Each word names a record the service keeps, in the notice's plain-English terms: hosted communities, managed connections and an encrypted connection, the AI provider and a sign-in provider, sign-in sessions and a session's access key, and the conversation fingerprint. Rewording a privacy promise needs the operator's approval."
     },
     {
       "path": "apps/site/src/app/(public)/cloud/terms/page.tsx",

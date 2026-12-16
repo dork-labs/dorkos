@@ -41,7 +41,7 @@ fi
 # and External Docs Coverage tables), generated into the machine-readable
 # .claude/scripts/docs-coverage-map.json. This hook no longer re-encodes those
 # patterns; it shells out to the shared helper so the three former copies
-# (INDEX.md, this hook, .claude/commands/docs/reconcile.md) can never drift.
+# (INDEX.md, this hook, .agents/skills/docs-reconcile/SKILL.md) can never drift.
 #
 # Source of truth: contributing/INDEX.md Guide Coverage Map. Do not re-add inline
 # mappings here; edit INDEX.md and run: node .claude/scripts/docs-coverage-map.mjs --regen
@@ -81,7 +81,7 @@ if [ ${#AFFECTED_GUIDES[@]} -gt 0 ] || [ ${#AFFECTED_DOCS[@]} -gt 0 ]; then
     done
   fi
   echo ""
-  echo "   Consider running: /docs:reconcile"
+  echo "   Consider running: /docs-reconcile"
   echo -e "${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
   echo ""
 fi

@@ -227,6 +227,22 @@ export function rekeyLimitHistory(db: DbOrTx, fromId: string, toId: string): voi
 }
 
 /**
+ * The session whose work moved on into this one (an episode that ended
+ * `moved` to it), or `undefined` when none on record did.
+ *
+ * @param db - The database.
+ * @param toSessionId - The session the work moved into.
+ */
+export function movedFromSession(db: DbOrTx, toSessionId: string): string | undefined {
+  return db
+    .select({ sessionId: sessionLimitHistory.sessionId })
+    .from(sessionLimitHistory)
+    .where(eq(sessionLimitHistory.toSessionId, toSessionId))
+    .limit(1)
+    .get()?.sessionId;
+}
+
+/**
  * Whether the session has any history row.
  *
  * @param db - The database.

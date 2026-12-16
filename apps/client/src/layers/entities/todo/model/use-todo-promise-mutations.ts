@@ -56,7 +56,7 @@ export function useUpdateTodoPromise() {
 }
 
 /** One answer: which kept promise, and Yes or Not yet. */
-export interface ConfirmTodoPromiseInput {
+interface ConfirmTodoPromiseInput {
   id: string;
   answer: ConfirmTodoPromiseRequest['answer'];
 }

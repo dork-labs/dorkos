@@ -40,7 +40,7 @@ import { CapabilityGateRefusal } from './tier-enforcement.js';
 import { assertCallerProofs } from './trusted-caller.js';
 import { personReadsPastArea } from './context/person-read.js';
 import { callerBarContext } from './context/owner-authority.js';
-import { surfaceContext } from './context/surface.js';
+import { agentScope, surfaceContext } from './context/surface.js';
 import { notify } from './context/notify-observer.js';
 import { connectorGateFacts, resolveCallPermission } from './permission-enforcement.js';
 import { principalTurnOf } from './marked-turn-holds.js';
@@ -57,7 +57,7 @@ import type { MemberCaller, MemberDirectory } from '../member-checks/member-dire
 import { viewOfCatalog, type MemberListFilter } from './context/member-list-filter.js';
 import { preGateRefusal } from './pre-gate-refusals.js';
 import { assertSubjectDeclared, subjectOfCall } from '../approvals/approval-subject.js';
-import { escalateCall } from './declarations/escalation.js';
+import { escalateCall, wireRefusal } from './declarations/escalation.js';
 import { gateViewOf } from './declarations/gate-action.js';
 import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
 import { isCapabilityAuthorityBinding } from '../../connectors/principal/capability-authority-binding.js';
@@ -247,7 +247,7 @@ export interface CapabilityRegistry {
 }
 
 /** What the member gate answered for one call, as the registry hands it on. */
-export type MemberGateVerdict =
+type MemberGateVerdict =
   | { readonly allowed: true; readonly member: GateMember }
   | {
       readonly allowed: false;
@@ -332,9 +332,12 @@ export function composeRegistry(
   ): MemberGateVerdict | null =>
     memberGateRuns()
       ? memberGate(capability, parsed, capabilityCaller(supplied), space, (line) =>
-          runAsAgent(supplied.identity, supplied.sessionId, () => recordAudit(line), {
-            inSession: supplied.mcpServer === 'in-session',
-          })
+          runAsAgent(
+            supplied.identity,
+            supplied.sessionId,
+            () => recordAudit(line),
+            agentScope(supplied, capability)
+          )
         )
       : null;
   const byId = new Map<string, CapabilityDefinition>();
@@ -553,8 +556,9 @@ export function composeRegistry(
       }
       // What only the hub may do on an agent computer, and every action nobody
       // there could approve, is refused first, trusted callers included
-      // (`agent-computer/hub-owned.ts`).
-      const sealed = agentComputerActionRefusal(capability);
+      // (`agent-computer/hub-owned.ts`); so is what the wire table refuses a
+      // call from an agent computer (`wire/wire-gate.ts`, W12).
+      const sealed = agentComputerActionRefusal(capability) ?? wireRefusal(capability, context);
       if (sealed) throw new CapabilityGateRefusal({ outcome: 'denied', payload: sealed });
       // A service it needs is not running here: one named refusal, after the
       // hub's own, before anything else is decided (C9b, `declarations/requires.ts`).
@@ -781,7 +785,7 @@ export function composeRegistry(
           invocationContext.identity,
           supplied.sessionId,
           () => capability.invoke(deps, parsed, invocationContext),
-          { inSession: supplied.mcpServer === 'in-session' }
+          agentScope(supplied, capability)
         );
         rememberPackageReview?.(result, invocationContext.approval);
         if (byAgent) markAfterDorkosTool(capability.id, invocationContext, result);

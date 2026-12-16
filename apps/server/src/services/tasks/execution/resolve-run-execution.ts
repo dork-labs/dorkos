@@ -65,8 +65,9 @@ import { SkillFrontmatterSchema } from '@dorkos/skills/schema';
 import {
   readAgentExecutionDefaults,
   type AgentExecutionDefaults,
-  resolveUnattendedSessionDefaults,
-} from '../../session/resolution/resolve-session-defaults.js';
+} from '../../core/agent-defaults/agent-execution-defaults.js';
+import type { LaunchFacts } from '@dorkos/shared/turn-launch-facts';
+import { launchFacts } from '../../core/computer-reads/computer-reads.js';
 import { createTaggedLogger } from '../../../lib/logger.js';
 import { resolveRuntimeType, type RunExecutionRuntimes } from './run-runtime.js';
 
@@ -238,12 +239,15 @@ export async function resolveRunExecution(
   // surfaces came to disagree about an agent's settings before (DOR-1344). It
   // re-reads the manifest this function just read; one extra read of a small
   // JSON per run is cheaper than a second copy of that ladder.
-  const resolved = await resolveUnattendedSessionDefaults({
-    runtimeType: type,
-    ...(agentPath !== undefined ? { agentPath } : {}),
-    ...(declared !== undefined ? { declared } : {}),
-    ...(opts.agentDefaults !== undefined ? { agent: opts.agentDefaults } : {}),
-  });
+  // The agent's saved defaults ride the question, so a value the scheduler
+  // checked (a held change among them) is the value that runs. With no answer
+  // from the computer there is no ladder: the schedule's own keys still apply.
+  const resolved: Pick<LaunchFacts, 'model' | 'effort'> =
+    (await launchFacts({
+      runtime: type,
+      ...(agentPath !== undefined ? { agent: agentPath } : {}),
+      agentDefaults: agent,
+    })) ?? {};
   // Only these two keys. That call never resolves a permission mode — no caller
   // here hands it the runtime's declared modes, which is what keeps an ATTENDED
   // session's trust default out of an unwatched run (spec `trust-dial`,

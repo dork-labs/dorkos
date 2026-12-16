@@ -18,7 +18,7 @@
 import { COMPUTER_PRESENCE_LEASE_MS } from '@dorkos/shared/wire/status';
 
 /** The least time between two writes of one computer's `lastSeenAt` while it is present. */
-export const LAST_SEEN_WRITE_EVERY_MS = 60_000;
+const LAST_SEEN_WRITE_EVERY_MS = 60_000;
 
 /** The home's two clocks: a steady one for leases, the wall clock for what is written. */
 export interface HomeClock {

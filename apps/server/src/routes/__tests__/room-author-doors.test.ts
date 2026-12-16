@@ -227,7 +227,7 @@ describe('the room author agrees with context.caller', () => {
     ['verified agent', 'agent', 'agent'],
     ['unverified token', undefined, undefined],
     ['program key', 'program', 'human'],
-    ['Wi-Fi', 'person', 'human'],
+    ['network', 'person', 'human'],
   ];
 
   it.each(READ_ROWS)('%s: the same party, or a refusal', async (kind, callerKind, authorKind) => {
@@ -302,11 +302,11 @@ describe('the room author agrees with context.caller', () => {
           } as never),
       ],
       [
-        'Wi-Fi, signed out',
+        'network, signed out',
         () =>
           facts({ ingress: 'lan', headers: { ...PERSON_REQUEST.headers, ...APPROVAL } } as never),
       ],
-      ['Wi-Fi', () => facts({ ingress: 'lan' } as never)],
+      ['network', () => facts({ ingress: 'lan' } as never)],
       ['a tunnel', () => facts({ ingress: 'own-tunnel' } as never)],
       [
         'a key with no record id',
@@ -348,7 +348,8 @@ describe('the room author agrees with context.caller', () => {
   const expectedCode = (url: string, kind: string) => {
     if (kind.startsWith('login on')) return 'AUTH_REQUIRED';
     if (kind.includes('does not verify')) return 'agent_identity_unverified';
-    if (url.startsWith('/api/read-cursors') || kind.endsWith('on Wi-Fi')) return 'unauthenticated';
+    if (url.startsWith('/api/read-cursors') || kind.endsWith('on the network'))
+      return 'unauthenticated';
     return 'person_session_required';
   };
 
@@ -372,8 +373,8 @@ describe('the room author agrees with context.caller', () => {
           () => install.as('person, login off', method, path()).set(APPROVAL_HEADER, 'any'),
         ],
         [
-          'an unnamed caller on Wi-Fi',
-          () => install.as('Wi-Fi', method, path()).set(APPROVAL_HEADER, 'any'),
+          'an unnamed caller on the network',
+          () => install.as('network', method, path()).set(APPROVAL_HEADER, 'any'),
         ],
         [
           'an unnamed caller with a token that does not verify',

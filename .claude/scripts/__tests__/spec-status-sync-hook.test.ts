@@ -76,3 +76,62 @@ test('04-implementation.md still advances to implemented', () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+/** Run the hook for `file` in `root`, with an ADR manifest holding `decisions`, and return its stdout. */
+function runWithAdrManifest(root: string, file: string, decisions: object[] = []): string {
+  mkdirSync(join(root, 'decisions'), { recursive: true });
+  writeFileSync(join(root, 'decisions', 'manifest.json'), JSON.stringify({ decisions }));
+  return execFileSync('bash', [HOOK], {
+    cwd: root,
+    input: JSON.stringify({ tool_input: { file_path: file } }),
+  }).toString();
+}
+
+test('a slug outside the allowed characters is skipped', () => {
+  const { root } = sandbox([]);
+  const slug = 'two words';
+  const dir = join(root, 'specs', slug);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, '02-specification.md'), '# spec\n');
+  try {
+    const out = runWithAdrManifest(root, join(dir, '02-specification.md'));
+    assert.equal(out, '');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a plain slug still gets the ADR extraction reminder', () => {
+  const { root, dir } = sandbox(['02-specification.md']);
+  try {
+    const out = runWithAdrManifest(root, join(dir, '02-specification.md'));
+    assert.match(out, /\[ADR Extraction\] Spec 'demo' is specified but has no extracted ADRs/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a spec with an extracted ADR gets no extraction reminder', () => {
+  const { root, dir } = sandbox(['02-specification.md']);
+  try {
+    const out = runWithAdrManifest(root, join(dir, '02-specification.md'), [
+      { id: '1', status: 'accepted', specSlug: 'demo' },
+    ]);
+    assert.doesNotMatch(out, /\[ADR Extraction\]/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('an implemented spec with a proposed ADR gets the review reminder', () => {
+  const { root, dir } = sandbox(['02-specification.md', '04-implementation.md']);
+  try {
+    const out = runWithAdrManifest(root, join(dir, '04-implementation.md'), [
+      { id: '1', status: 'proposed', specSlug: 'demo' },
+      { id: '2', status: 'proposed', specSlug: 'other' },
+    ]);
+    assert.match(out, /\[ADR Review\] Spec 'demo' is now implemented with 1 proposed ADR\(s\)/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

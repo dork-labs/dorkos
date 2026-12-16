@@ -29,7 +29,7 @@ export interface SessionStartArgs {
 }
 
 /** The result of a started session. */
-export interface SessionStartedResult {
+interface SessionStartedResult {
   /** The session's canonical id. */
   sessionId: string;
   /** The chat's title, as the sidebar shows it once the rename lands. */

@@ -40,6 +40,7 @@ import { BeatOutbox } from './outbox.js';
 import { BeatRunner, type BeatAgent } from './beat-runner.js';
 import { createBeatTurnLauncher, ownTurnRunning } from './beat-launch.js';
 import { createOpenWorkReader } from './gatherers/open-work-reader.js';
+import { lanesPending } from './gatherers/open-work.js';
 import { createIdleAlert } from './idle-watch/start-idle-alert.js';
 import type { OpenWorkReader } from './gatherers/open-work.js';
 import { createBeatAccounts } from './accounts/beat-accounts.js';
@@ -238,6 +239,8 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
     outbox,
     reports: { raises, managerOf, isAgent, presenceOf, nameOf },
     ownTurnRunning: (agentId) => ownTurnRunning(port, agentId),
+    lanesPending: (agent, at) =>
+      lanesPending(agent, at, openWork.reader, store.beatSessionIds(agent.id)),
     resolveCwd: async (agent) => (await resolveSessionCwd({ agentPath: agent.projectPath })).cwd,
     triage: triage.port,
     accounts: createBeatAccounts(
@@ -357,7 +360,7 @@ function follow(
   };
   apply();
   const unobserveTodos = deps.todoPromises.observe((event) =>
-    wakeAgent(event.todoPromise.agentId, { type: 'commitment-due', eventId: event.todoPromise.id })
+    wakeAgent(event.todoPromise.agentId, { type: 'todo-due', eventId: event.todoPromise.id })
   );
   // A turn started by any other message in a beat chat is an ordinary turn (§7.2).
   // Read from the run record: a beat names its run by its message id before it

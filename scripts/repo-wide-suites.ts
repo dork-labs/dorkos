@@ -49,9 +49,13 @@ export const REPO_WIDE_SUITES = [
   '__tests__/check-computer-wall.test.ts',
   '__tests__/check-design-tokens.test.ts',
   '__tests__/check-design-tokens-floors.test.ts',
+  // Reads AGENTS.md, .claude/, .agents/, .dork/, contributing/ and meta/ (DOR-5645).
+  'no-composio-cli/__tests__/check-no-composio-cli.test.ts',
   '__tests__/design-tokens-renames.test.ts',
   // Reads apps/server/src/services and the services import boundary's baseline (DOR-4924).
   '__tests__/check-import-boundary.test.ts',
+  // Runs git ls-files over apps/server/src and reads the in-session direct-call baseline (DOR-5485).
+  '__tests__/check-in-session-direct.test.ts',
   // Loads the import boundary's rule, which reads apps/server's side map (DOR-4924, folder moves).
   '__tests__/import-boundary-moves.test.ts',
   // Reads the owner-checks baseline; builds a TypeScript program over a fixture (DOR-5331).
@@ -75,6 +79,8 @@ export const REPO_WIDE_SUITES = [
   // the cli-smoke-test workflow (DOR-3800).
   '__tests__/codex-seccomp-profile.test.ts',
   '__tests__/community-acceptance-readiness.test.ts',
+  // Reads publish-community.yml and runs scripts/ci/community-pg-green.jq (a Spaces release needs community-pg green).
+  '__tests__/community-pg-release-gate.test.ts',
   '__tests__/community-release-workflow.test.ts',
   '__tests__/composio-sdk-import-boundary.test.ts',
   '__tests__/config-glob-scope.test.ts',
@@ -92,6 +98,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/gray-matter-import-boundary.test.ts',
   // Reads apps/server/eslint.config.js, server source and .claude/rules/dork-home.md (DOR-4940).
   '__tests__/homedir-carve-out-census.test.ts',
+  // Reads ci/config.yaml for the second job's disk floor.
+  '__tests__/load-gate-turn.test.ts',
   // Reads ci/config.yaml, the root package.json and vitest.config.ts.
   '__tests__/load-wait.test.ts',
   '__tests__/loopback-dial-boundary.test.ts',
@@ -178,7 +186,7 @@ export const HERMETIC_SUITES = [
   '__tests__/harness-smoke.test.ts',
   '__tests__/heavy-turbo-slot.test.ts',
   '__tests__/knip-ratchet.test.ts',
-  '__tests__/load-gate-turn.test.ts',
+  '__tests__/load-gate-process-tree.test.ts',
   '__tests__/local-gate-shape.test.ts',
   '__tests__/local-worker-cap.test.ts',
   '__tests__/neon-preview-sweep.test.ts',

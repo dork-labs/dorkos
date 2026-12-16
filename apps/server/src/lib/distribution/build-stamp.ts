@@ -31,6 +31,8 @@ declare const __CLI_VERSION__: string | undefined;
  * The channels a stamp may name: `BUILD_STAMP_CHANNELS` from
  * `@dorkos/shared/telemetry-consent`, repeated here so this module needs no
  * runtime import. `__tests__/build-stamp.test.ts` holds the two lists equal.
+ *
+ * @internal Exported for testing.
  */
 export const STAMP_CHANNELS = [
   'npm',
@@ -39,7 +41,7 @@ export const STAMP_CHANNELS = [
 ] as const satisfies readonly BuildStampChannel[];
 
 /** The folder, inside a build's `dist/`, that holds its stamps. */
-export const BUILD_STAMP_DIRECTORY = 'build-stamps';
+const BUILD_STAMP_DIRECTORY = 'build-stamps';
 
 /** One stamp, as written by an official release workflow. */
 export interface BuildStamp {
@@ -56,6 +58,7 @@ export interface BuildStamp {
  *
  * @param text - The file's text.
  * @param channel - The channel its file name says.
+ * @internal Exported for testing.
  */
 export function parseBuildStamp(text: string, channel: BuildStampChannel): BuildStamp | null {
   let raw: unknown;
@@ -77,6 +80,7 @@ export function parseBuildStamp(text: string, channel: BuildStampChannel): Build
  *
  * @param distDirectory - The build's `dist/`.
  * @param readFile - Reads a file as UTF-8; the real one by default.
+ * @internal Exported for testing.
  */
 export function readBuildStamps(
   distDirectory: string,

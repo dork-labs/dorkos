@@ -519,6 +519,41 @@ describe('PackageFetcher', () => {
       expect(cache.writeMarketplace).toHaveBeenCalledWith('personal', expect.any(Object));
     });
 
+    it('fetchDorkosSidecar keeps a sidecar whose security marks are partly bad (DOR-3069)', async () => {
+      // Purpose: one bad mark drops only itself, never the marketplace's icons and types.
+      workDir = await mkdtemp(path.join(tmpdir(), 'pkg-fetcher-file-'));
+      await mkdir(path.join(workDir, '.claude-plugin'), { recursive: true });
+      const sidecar = {
+        schemaVersion: 1,
+        plugins: {
+          flow: { icon: '🌊', securityReleases: [{ version: 'next' }, { version: '1.4.2' }] },
+        },
+      };
+      await writeFile(
+        path.join(workDir, '.claude-plugin', 'dorkos.json'),
+        JSON.stringify(sidecar),
+        'utf-8'
+      );
+      const logger = buildLogger();
+      const fetcher = new PackageFetcher(buildCacheMock(), buildGitMock(), logger);
+
+      const result = await fetcher.fetchDorkosSidecar(
+        buildSource({ name: 'personal', source: pathToFileURL(workDir).href })
+      );
+
+      expect(result?.plugins.flow).toEqual({
+        icon: '🌊',
+        securityReleases: [{ version: '1.4.2' }],
+      });
+      expect(logger.calls).toContainEqual({
+        level: 'warn',
+        args: [
+          'package-fetcher: local dorkos.json had bad security release marks',
+          { marketplaceName: 'personal', dropped: ['flow: dropped 1 security release entries'] },
+        ],
+      });
+    });
+
     it('fetchMarketplaceJson reads .claude-plugin/marketplace.json when the root has none', async () => {
       // Mirrors the Claude Code standard layout used by dork-labs/marketplace:
       // marketplace.json lives under .claude-plugin/, not the source root.

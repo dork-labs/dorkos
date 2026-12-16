@@ -21,7 +21,7 @@ import { TaskStore } from '../../task-store.js';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 import { armedScheduleNote } from '../task-tool-copy.js';
 import { getTasksTools } from '../task-tool-definitions.js';
-import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../startup/agent-tool-reach/in-session-tools.js';
 import {
   initAgentIdentityService,
   resetAgentIdentityService,
@@ -31,6 +31,9 @@ import {
   registerEveryFolderAsHome,
 } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
+import { useRealComputerReads } from '../../../runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
 // refuses every path and turn code knows no Claude transcript.
@@ -149,7 +152,7 @@ describe('tasks_* on a Trusted install', () => {
       displayName: 'nb',
     });
     const session = { eventQueue: [], cwd: agentHome, sdkSessionId: 'ses-canonical' };
-    const server = createDorkOsToolServer(deps, session);
+    const server = composeDorkOsToolServer(deps, session);
     const registered = (
       server.instance as unknown as { _registeredTools: Record<string, SessionTool> }
     )._registeredTools;

@@ -31,12 +31,13 @@ import { lstat, mkdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path';
 import { z } from 'zod';
 import { readManifest } from '@dorkos/shared/manifest';
-import { defineCapability, type CapabilityDeps } from '../capabilities/capability-definition.js';
-import { unwrapMcpEnvelope } from '../capabilities/mcp-envelope.js';
+import {
+  defineCapability,
+  unwrapMcpEnvelope,
+  type CapabilityDeps,
+} from '../capabilities/capability-definition.js';
 import { registerPreGateRefusal } from '../capabilities/pre-gate-refusals.js';
-import { marksOf } from '../turn-power/turn-levels.js';
-import { marksHold } from '../turn-power/turn-marks.js';
-import { chatReadOutsideWords } from '../turn-power/chat-outside-words.js';
+import { turnReadOutsideWords } from './outside-words/outside-words-turn.js';
 import { redactSecretsInText } from '../approvals/approval-summary.js';
 import { hasHiddenCardCharacters } from '../../harness/hook-card.js';
 import { validateBoundaryOrDorkHome } from '../../../lib/boundary.js';
@@ -58,7 +59,7 @@ const CONFIG_DIR = '.claude';
  * Longest file this writes. Under `APPROVAL_DETAIL_STORED_MAX_LENGTH` (16,000)
  * with room for redaction markers, so the card never shows a cut-off file.
  */
-export const AGENT_CONFIG_MAX_CHARS = 12_000;
+const AGENT_CONFIG_MAX_CHARS = 12_000;
 
 /** The card's line on what the file does once written. */
 const AGENT_CONFIG_RISK = "It runs as that agent, with that agent's access.";
@@ -72,7 +73,7 @@ const OUTSIDER_REFUSAL =
   "change an agent's setup files. Ask the person to make the change.";
 
 /** The call's arguments. */
-export interface UpdateAgentConfigArgs {
+interface UpdateAgentConfigArgs {
   agent_id?: string;
   cwd?: string;
   /** Path relative to the agent's `.claude/` folder, e.g. `hooks/guard.py`. */
@@ -89,7 +90,7 @@ export interface UpdateAgentConfigArgs {
  *
  * @param relPath - The caller's path, relative to `.claude/`.
  */
-export function agentConfigSegments(relPath: unknown): string[] | string {
+function agentConfigSegments(relPath: unknown): string[] | string {
   if (typeof relPath !== 'string' || relPath.trim() === '') {
     return 'Send path: where the file goes inside the agent’s .claude folder, e.g. settings.json.';
   }
@@ -115,7 +116,7 @@ const HIDDEN_CONTENT_REFUSAL =
   'character. Write it out plainly so a person can read every byte.';
 
 /** What an agent reads when it targets its own setup. */
-export const SELF_TARGET_REFUSAL =
+const SELF_TARGET_REFUSAL =
   "An agent can't change its own setup files through DorkOS. Ask the person to change them " +
   "in this agent's settings.";
 
@@ -128,7 +129,7 @@ export const SELF_TARGET_REFUSAL =
  *
  * @param content - The file content.
  */
-export function agentConfigContentProblem(content: unknown): string | null {
+function agentConfigContentProblem(content: unknown): string | null {
   if (typeof content !== 'string') return null;
   if (redactSecretsInText(content) !== content) return HIDDEN_CONTENT_REFUSAL;
   if (hasHiddenCardCharacters(content.replace(/[\n\t]/g, ''))) return HIDDEN_CONTENT_REFUSAL;
@@ -156,12 +157,7 @@ async function realOrResolved(p: string): Promise<string> {
 registerPreGateRefusal(ID, (input, caller) => {
   // The wider signal DOR-4587 reads: a mark, a room turn that answered a
   // stranger, an outside launch origin, or a hop from any of those.
-  if (
-    marksHold(marksOf(caller.sessionId, caller.agentPath)) ||
-    chatReadOutsideWords(caller.sessionId, caller.agentPath)
-  ) {
-    return OUTSIDER_REFUSAL;
-  }
+  if (turnReadOutsideWords(caller)) return OUTSIDER_REFUSAL;
   const args = (input ?? {}) as { path?: unknown; content?: unknown; cwd?: unknown };
   if (isOwnFolder(args.cwd, caller.agentPath)) return SELF_TARGET_REFUSAL;
   const segments = agentConfigSegments(args.path);
@@ -202,6 +198,7 @@ async function ensureRealDir(dir: string): Promise<string | null> {
  *
  * @param deps - Tool deps (`meshCore` for `agent_id` resolution).
  * @param callerAgentPath - The calling agent's verified home, when one called.
+ * @internal Exported for testing.
  */
 export function createUpdateAgentConfigHandler(deps: AgentToolDeps, callerAgentPath?: string) {
   return async (args: UpdateAgentConfigArgs): Promise<OperatorToolResult> => {

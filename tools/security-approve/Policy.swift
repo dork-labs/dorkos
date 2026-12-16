@@ -22,7 +22,7 @@ let maxBatch = 8
 let gatePathEntries = #"""
 ^\.claude/hooks/
 ^\.claude/settings\.json$
-^apps/server/src/services/core/(auth|person-gate|turn-power|capabilities|session-relay|approvals|permissions|operator|config|lan-access|remote|hub|hub-relay|cloud|safe-defaults|secret-file-scan|sign-in-landing|server-role|session-relay-doors|runtime-doors)/
+^apps/server/src/services/core/(auth|person-gate|turn-power|capabilities|agent-defaults|session-relay|approvals|permissions|operator|config|lan-access|remote|hub|hub-relay|cloud|safe-defaults|secret-file-scan|sign-in-landing|server-role|session-relay-doors|runtime-doors)/
 ^apps/server/src/services/core/mcp-tool-gate\.ts$
 ^apps/server/src/services/core/(protected-paths|untrusted-text)/
 ^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings)\.ts$
@@ -48,7 +48,23 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runs/(recovery/continue-after-restart|effects/start-payload)\.ts$
 ^packages/shared/src/turn-port\.ts$
 ^packages/shared/src/(tools-port|computer-records)\.ts$
+^packages/shared/src/computer-records/
+^apps/server/src/services/runs/records/
+^apps/server/src/services/runs/wire-receipts/
+^apps/server/src/startup/wire-tools/
+^apps/server/src/services/conversations/chat-origin/chat-rekey\.ts$
+^apps/server/src/services/session/recovery/rekey-metadata\.ts$
+^apps/server/src/services/notifications/emitters/run-lifecycle\.ts$
+^packages/shared/src/chat-origin\.ts$
+^apps/server/src/startup/space-views\.ts$
+^apps/server/src/services/core/record-producer/
+^apps/server/src/startup/records/record-ports\.ts$
+^apps/server/src/services/conversations/chat-origin/carried-level\.ts$
+^apps/server/src/services/notifications/computer-records/
 ^apps/server/src/services/session/turn-port/computer-turn-port\.ts$
+^apps/server/src/services/session/turn-port/live-runs\.ts$
+^scripts/in-session-direct/
+^scripts/__tests__/check-in-session-direct\.test\.ts$
 ^apps/server/src/services/session/package-commands/
 ^apps/server/src/services/core/usage/account-ranking\.ts$
 ^apps/server/src/services/core/usage/runtime-accounts\.ts$
@@ -90,7 +106,8 @@ let gatePathEntries = #"""
 ^scripts/(arm-door|qa-real-data|design-ok|queue-repeat-guard|queue-reentry|queue-supersede|pr-gates-check|security-findings)\.sh$
 ^scripts/(daily-release|classify-review-failure|review-gh|review-mode|security-verdict-check)\.sh$
 ^scripts/test-daily-release(-rehearse|-rebackmerge|-cut|-inputs)?\.sh$
-^scripts/ci/(tag-is-on-main|release-branch-contents)\.sh$
+^scripts/ci/(tag-is-on-main|release-branch-contents|exact-revert-check|review-release-pr-trust|community-pg-green)\.sh$
+^scripts/ci/community-pg-green\.jq$
 ^ci/security/
 ^scripts/check-design-tokens\.ts$
 ^scripts/design-tokens/
@@ -135,7 +152,7 @@ let gatePathEntries = #"""
 ^apps/server/src/startup/steps/team-room-relay-adapters\.ts$
 ^apps/server/src/startup/steps/connector-events-approvals\.ts$
 ^apps/server/src/startup/relay-adapters\.ts$
-^apps/server/src/services/runtimes/(claude-code/(tool-gate/|turn-permission\.ts$|messaging/(interactive-handlers|launch-resolver|permission-mode-guard)\.ts$|mcp-tools/(session-start-permission\.ts$|session-tools\.ts$|tasks/))|shared/(permission-tool-filter|approval-verdict-block)\.ts$|opencode/messaging/approvals\.ts$|doe/approvals\.ts$)
+^apps/server/src/services/runtimes/(claude-code/(tool-gate/|turn-permission\.ts$|messaging/(interactive-handlers|launch-resolver|permission-mode-guard|turn-context/tasks-tools-context)\.ts$|mcp-tools/(index|session-turn-facts|tool-exposure|helper-calls)\.ts$)|shared/(permission-tool-filter|approval-verdict-block)\.ts$|opencode/messaging/approvals\.ts$|doe/approvals\.ts$)
 ^apps/server/src/services/(spaces|identity|computers|memory|marketplace|marketplace-mcp|terminal|core-extensions|mcp-apps)/
 ^apps/server/src/services/space-computers/
 ^apps/server/src/services/tools-port/
@@ -193,6 +210,10 @@ let gatePathEntries = #"""
 ^apps/server/src/services/rooms/room-turn-runner\.ts$
 ^apps/server/src/services/rooms/turn-door/
 ^apps/server/src/services/runs/
+^apps/server/src/services/runs/wakes/
+^apps/server/src/services/publishing-copy/
+^apps/server/src/startup/publishing/publishing-copy\.ts$
+^packages/shared/src/config-schema/publishing\.ts$
 ^apps/server/src/services/runtimes/claude-code/(warm-ceiling|sessions/persistent-dispatch|sessions/dispatch/asks-between-turns|sessions/session-turn-windows)\.ts$
 ^apps/server/src/services/runtimes/claude-code/messaging/classifier-context\.ts$
 ^apps/server/src/services/runtimes/claude-code/sessions/frames/
@@ -205,6 +226,8 @@ let gatePathEntries = #"""
 ^packages/shared/src/wire/
 ^packages/shared/src/(permission-semantics|config-permissions|agent-browser|agent-runtime|untrusted-text|approval-schemas|extension-approval-schemas|cloud-origin|activity-schemas|capabilities|work-graph-reads|audit-schemas)\.ts$
 ^packages/shared/src/program-schemas\.ts$
+^apps/server/src/services/publishing/
+^packages/shared/src/(dork-ref|publishing-schemas)\.ts$
 ^packages/shared/src/telemetry-(consent|region)\.ts$
 ^apps/server/src/lib/distribution/
 ^packages/cli/scripts/build-stamp\.ts$

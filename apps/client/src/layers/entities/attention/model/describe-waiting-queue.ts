@@ -17,7 +17,12 @@ export type WaitingQueueCounts = Pick<
   WaitingQueueState,
   'approvals' | 'schedules' | 'asks' | 'extensionApprovals' | 'extensionDecisions'
 > &
-  Partial<Pick<WaitingQueueState, 'pausedConnections' | 'browserHandoffId' | 'failingSchedules'>>;
+  Partial<
+    Pick<
+      WaitingQueueState,
+      'pausedConnections' | 'browserHandoffId' | 'failingSchedules' | 'securityUpdates'
+    >
+  >;
 
 /** The sentence for an open Agent browser handoff, added to whatever else is waiting. */
 export const BROWSER_HANDOFF_WAITING = 'A site wants a person to continue.';
@@ -76,14 +81,22 @@ function describeWaitingMiniApps(waiting: WaitingQueueCounts['extensionApprovals
 export function describeWaitingQueue(queue: WaitingQueueCounts): string {
   const others = describeOtherWaiting(queue);
   const failures = queue.failingSchedules?.length ?? 0;
-  const combined = failures
-    ? [
-        others,
-        failures === 1 ? '1 schedule needs attention.' : `${failures} schedules need attention.`,
-      ]
-        .filter(Boolean)
-        .join(' ')
-    : others;
+  const fixes = queue.securityUpdates?.length ?? 0;
+  const combined = [
+    others,
+    failures === 0
+      ? ''
+      : failures === 1
+        ? '1 schedule needs attention.'
+        : `${failures} schedules need attention.`,
+    fixes === 0
+      ? ''
+      : fixes === 1
+        ? '1 security fix is ready to install.'
+        : `${fixes} security fixes are ready to install.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
   if (!queue.browserHandoffId) return combined;
   // Alone, the card right under this line already says it.
   return combined ? `${combined} ${BROWSER_HANDOFF_WAITING}` : '';

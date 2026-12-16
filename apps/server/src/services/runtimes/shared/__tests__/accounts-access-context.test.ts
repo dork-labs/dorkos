@@ -83,6 +83,12 @@ describe('Accounts turn awareness', () => {
       expect(text).toContain(
         'Only the person can enable it on that app’s Connections page; never ask them to flip it to bypass a prompt.'
       );
+      // The agent's Linear allowance (DOR-5645): what it covers, its caps and when it applies.
+      expect(text).toContain('up to 30 changes and 10 archives an hour');
+      expect(text).toContain(
+        'only when someone on the team started this chain and this turn read nothing but that Linear connection'
+      );
+      expect(text).toContain('Deletes and everything else still ask');
       expect(text).toContain('Sends and deletes still ask, and other approval rules still apply.');
       expect(text).toContain('approval_required');
       expect(text).toContain('top-level approvalToken');

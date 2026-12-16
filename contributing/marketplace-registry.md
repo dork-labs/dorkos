@@ -177,7 +177,7 @@ CC-standard fields only. Anything else must go in the sidecar.
 The sidecar lives at `.claude-plugin/dorkos.json` alongside
 `marketplace.json` and is indexed by plugin name. It holds every
 DorkOS-specific field — `type`, `layers`, `requires`, `featured`,
-`icon`, `dorkosMinVersion`, `pricing`.
+`icon`, `dorkosMinVersion`, `pricing`, `securityReleases`.
 
 ```json
 {
@@ -194,6 +194,30 @@ DorkOS-specific field — `type`, `layers`, `requires`, `featured`,
   }
 }
 ```
+
+### Marking a release as a security fix
+
+`securityReleases` lists the releases of a plugin that fix a security
+problem (DOR-3069), each a semver `version` with an optional one-sentence
+`summary` (at most 200 characters, shown as plain text and labelled as the marketplace's words):
+
+```json
+"flow": {
+  "securityReleases": [
+    { "version": "1.4.2", "summary": "Fixes a hook that could run outside the project." }
+  ]
+}
+```
+
+An update check marks an offered update with every listed release above
+the installed version and at or below the offered one (`securityFixes`,
+oldest first), so a person who skips a release still hears it was a fix.
+When either side is a commit, only an exact match on the offered version
+counts. A mark applies only to updates from the marketplace that lists
+it. Validators refuse a bad entry; DorkOS reads a fetched sidecar
+leniently: it drops only a bad entry (or only a bad summary, keeping the mark), never the rest of the sidecar. An agent that reads a summary through `marketplace_list_installed` has its turn marked, like any outsider text.
+The mark changes how DorkOS tells the person, not how the update is
+approved.
 
 ### Drift handling rules
 

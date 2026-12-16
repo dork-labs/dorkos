@@ -50,6 +50,11 @@ describe('usageLine', () => {
     );
     expect(usageLine(usage({ agentId: 'gone' }), 'gmail', {})).toMatch(/^An agent · /);
   });
+
+  // DOR-5645: the person's team picker reads under an agent's access; the person did it.
+  it('names the person for their own read, even when it ran under an agent', () => {
+    expect(usageLine(usage({ actorKind: 'operator' }), 'gmail', names)).toMatch(/^You · /);
+  });
 });
 
 describe('tryItPrompts and eventNoticeLabel', () => {

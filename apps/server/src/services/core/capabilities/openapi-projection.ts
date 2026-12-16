@@ -34,6 +34,7 @@ import {
 } from '../openapi/capabilities-invoke.js';
 import { PROBLEM_CONTENT_TYPE, ProblemSchema } from '@dorkos/shared/problem';
 import { capabilityInputObject, splitPathParams } from './input-projection.js';
+import { describeHttpError } from './declarations/refusal-sentences.js';
 
 import type { CapabilityRegistry } from './registry.js';
 
@@ -121,7 +122,7 @@ function projectSuccess(
     Object.entries(capability.httpErrors ?? {}).map(([code, error]) => [
       code,
       {
-        description: error.description,
+        description: describeHttpError(error),
         content: { [PROBLEM_CONTENT_TYPE]: { schema: error.schema ?? ProblemSchema } },
       },
     ])

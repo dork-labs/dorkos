@@ -70,10 +70,10 @@ export function eventNoticeLabel(toolkit: string, appName: string): string {
  * @param agentNames - Agent display names by id.
  */
 function actorName(item: ConnectorUsageItem, agentNames: Readonly<Record<string, string>>): string {
+  // A person's own read names the agent whose access it ran under; the person did it (DOR-5645).
+  if (item.actorKind === 'operator') return 'You';
   if (item.agentId && agentNames[item.agentId]) return agentNames[item.agentId];
   switch (item.actorKind) {
-    case 'operator':
-      return 'You';
     case 'program':
       return 'A program';
     case 'event':

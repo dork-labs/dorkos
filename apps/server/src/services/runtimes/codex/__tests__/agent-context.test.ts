@@ -27,10 +27,10 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import {
-  AGENT_TOKEN_ENV_VAR,
   initAgentIdentityService,
   resetAgentIdentityService,
 } from '../../../core/agent-identity/index.js';
+import { AGENT_TOKEN_ENV_VAR } from '@dorkos/shared/agent-facts';
 import { CodexRuntime } from '../codex-runtime.js';
 import { CodexThreadMap } from '../thread-map.js';
 import { codexSimpleTurn, makeMockThread } from './codex-scenarios.js';

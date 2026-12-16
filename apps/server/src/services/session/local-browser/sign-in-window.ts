@@ -21,7 +21,11 @@ export const SIGN_IN_SAVE_TIMEOUT_MS = 20_000;
 const SAVE_POLL_MS = 200;
 /** How long a new window may take to take hold of its profile. */
 export const SIGN_IN_LOCK_TIMEOUT_MS = 5_000;
-/** How long Chromium may take to quit once Done signing in asks it to. */
+/**
+ * How long Chromium may take to quit once Done signing in asks it to.
+ *
+ * @internal Exported for testing, and for apps/desktop/scripts/local-browser-ci/reload-wall.mts.
+ */
 export const SIGN_IN_QUIT_TIMEOUT_MS = 10_000;
 
 /** Why a sign-in failed, for the log. Never a page address or anything the page held. */

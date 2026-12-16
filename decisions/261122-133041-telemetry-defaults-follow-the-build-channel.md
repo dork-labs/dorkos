@@ -1,7 +1,7 @@
 ---
 id: 261122-133041
 title: Telemetry defaults follow the build channel, and each turn is captured once for three outputs
-status: proposed
+status: accepted
 created: 2026-11-22
 spec: null
 superseded-by: null
@@ -12,7 +12,7 @@ amends: [260711-141639, 260713-143958, 260727-181825, 260727-182651]
 
 ## Status
 
-Proposed (DOR-4997). Records Dorian's decisions of November 17 and November 21. Security reviews this record before it becomes accepted, and before any code that changes a default lands.
+Accepted (DOR-4997). Records Dorian's decisions of November 17 and November 21. Security reviewed and accepted it on 2026-12-07, with two conditions to meet before the default turns on: only the install Owner's session or the desktop app's per-launch key can record that the card was shown, and linking a computer never stores an account-link answer the person did not give (DOR-4999).
 
 It amends four accepted ADRs, which stay accepted:
 
@@ -47,7 +47,7 @@ A `dorkos start` in a terminal never needs the web UI: outside the gated regions
 - **Off in one step.** `dorkos telemetry disable`, the Privacy & Data tab, or the card's button. `DO_NOT_TRACK=1` and `DORKOS_TELEMETRY_DISABLED=1` turn off everything sent to DorkOS, on every build, over any config or default. They do not touch the local ledger or an operator's own OpenTelemetry exporter.
 - **An explicit choice is never overridden** by a default change, a migration, an upgrade or an account link.
 - **No content, ever.** Telemetry never carries prompts, replies, code, file paths, URLs, repo names, chat or room text, agent or room names, tool inputs or outputs, environment variables or connected-app data. The ingest reads an IP to count requests and never keeps it. The event registry enforces this with closed Zod schemas on the sender and the ingest. Feedback a person chooses to send is separate.
-- **Self-hosters** can turn the default off for an image they ship, or send to their own sink (DOR-5000).
+- **Self-hosters** can turn the default off for an image they ship, or send to their own sink (DOR-5000). An operator may set their own PostHog destination; DorkOS speaks PostHog's HTTP capture API for it, with no vendor SDK.
 
 ### How the build channel is known
 
@@ -80,6 +80,8 @@ Each agent turn is captured once. One end-of-turn hook at the session event norm
 3. **OpenTelemetry** `gen_ai.*` spans, to the operator's own exporter when one is set (DOR-5006). Never to our ingest.
 
 The in-app usage view reads only the local ledger, never PostHog. It has to work offline, self-hosted and with telemetry off, it needs names, and it needs every turn. The dashboard (DOR-5016) and retention with "clear usage history" (DOR-5017) build on this hook; nothing here fixes their schema.
+
+**2026-12-10 (DOR-5015):** the run level captures the record on the computer side (`services/session/turn-port/usage/run-usage.ts`, fed where a run's events already pass), not the normalizer; the usage record is sent as a `usage` run fact, keyed by run id, and the ledger is a space-side table (`turn_usage`) that points at the run row for agent, chat, account and ending instead of copying them. The nameless `agent_turn_completed` is built from the same capture.
 
 ### Gates
 

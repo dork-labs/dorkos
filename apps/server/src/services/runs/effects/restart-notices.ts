@@ -19,7 +19,7 @@ import type { NewEffect } from './effect-store.js';
 import { NOTIFY_PERSON_NOT_AFTER_MS } from './handlers/notify-person.js';
 
 /** The cases a person is told about. */
-export const RESTART_NOTICE_CASES = [
+const RESTART_NOTICE_CASES = [
   'continued',
   'not_resumable',
   'waited_on_you',

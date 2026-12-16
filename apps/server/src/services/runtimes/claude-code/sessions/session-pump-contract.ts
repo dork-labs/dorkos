@@ -366,6 +366,11 @@ export interface SessionPumpOptions {
   sessionId: string;
   /** Account pinned by the launcher; only passive health evidence is consulted. */
   credentialAccountRoot?: () => string | undefined;
+  /**
+   * The account folder this session runs under, however it is billed. Read
+   * when a folder is marked never-use, to close the processes on it (DOR-3418).
+   */
+  accountRoot?: () => string | undefined;
   /** Boots the process. See {@link PumpLauncher}. */
   launch: PumpLauncher;
   /**

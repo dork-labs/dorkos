@@ -42,8 +42,6 @@ beforeAll(async () => {
   await wireCoreStores({} as ServerRefs, {
     dorkHome: path.join(root, 'dork'),
     db,
-    firstBoot: true,
-    backupsDir: path.join(root, 'backups'),
   });
 });
 

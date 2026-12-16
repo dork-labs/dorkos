@@ -43,6 +43,7 @@ import { recordAudit } from '../services/record/audit/audit-trail.js';
 import {
   type LinkAnswer,
   type LinkAnswerDeps,
+  LinkCodeVoidedError,
   LinkedComputerKeyMismatchError,
   LinkedComputerRefusedError,
   LinkedComputerRoleMismatchError,
@@ -73,7 +74,7 @@ export interface LinkRefusalLike {
 }
 
 /** The one answer for a wrong, expired or used code and a bad signature. */
-export const LINK_REFUSED = 'That link code didn’t work. Make a new one.';
+const LINK_REFUSED = 'That link code didn’t work. Make a new one.';
 
 /** A link through a pipe another linked computer is bound to. */
 const PIPE_TAKEN = 'That pipe already links another computer. Remove it first.';
@@ -237,6 +238,11 @@ async function storeLink(
   } catch (error) {
     logger.warn('[HubRelay] A computer could not be linked', { error: (error as Error).name });
     const record = isRecordRefusal(error);
+    if (error instanceof LinkCodeVoidedError) {
+      // The hub signed everyone out while this link was in flight.
+      auditLink(redeemed.mintedBy, request, 'refused', 'code_voided');
+      return refused('link_code_refused', LINK_REFUSED);
+    }
     if (error instanceof PipeTakenError) {
       // The pipe stays the first computer's: the owner removes it to link another.
       auditLink(redeemed.mintedBy, request, 'refused', 'pipe_taken');

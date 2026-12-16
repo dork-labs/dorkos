@@ -82,6 +82,10 @@ import {
 } from '@dork-labs/cloud-api';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { recordAudit } from '../../services/record/audit/audit-trail.js';
+import {
+  stopWritingRecords,
+  writeRecordsThrough,
+} from '../../services/session/turn-port/__tests__/record-capture.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { markIngress, type IngressKind } from '../../services/core/remote/ingress-mark.js';
 import {
@@ -250,19 +254,16 @@ function finish(statement: string, attestation: SoftAttestation) {
 }
 
 /** Why the last refused finish was refused, as the audit log recorded it. */
-function lastRefusal(): string | undefined {
-  const refused = vi
-    .mocked(recordAudit)
-    .mock.calls.filter(([input]) => input.action === 'session-relay.passkey.add');
-  return refused.at(-1)?.[0].error;
-}
-
-function auditActions(): string[] {
-  return vi.mocked(recordAudit).mock.calls.map(([input]) => input.action);
-}
+const audited = () => vi.mocked(recordAudit).mock.calls.map(([input]) => input);
+const lastRefusal = () =>
+  audited()
+    .filter((input) => input.action === 'session-relay.passkey.add')
+    .at(-1)?.error;
+const auditActions = () => audited().map((input) => input.action);
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  writeRecordsThrough({ audit: (input) => recordAudit(input) === undefined });
   state.relay = true;
   state.login = false;
   state.remotePeer = false;
@@ -272,6 +273,7 @@ beforeEach(async () => {
   await writeRelayPin(PIN, home);
 });
 afterEach(() => {
+  stopWritingRecords();
   fs.rmSync(home, { recursive: true, force: true });
 });
 
@@ -308,7 +310,7 @@ describe('POST /api/session-relay/passkeys/options', () => {
   });
 
   it.each<[string, { user?: RequestUser; ingress?: IngressKind }]>([
-    ['Wi-Fi', { user: OWNER_COOKIE, ingress: 'lan' }],
+    ['network', { user: OWNER_COOKIE, ingress: 'lan' }],
     // A passkey strengthens a sign-in: added only at this computer, even when encrypted (DOR-3172).
     ['a tunnel', { user: OWNER_COOKIE, ingress: 'own-tunnel' }],
     ['managed remote access', { user: OWNER_COOKIE, ingress: 'managed' }],
@@ -442,10 +444,8 @@ describe('POST /api/session-relay/passkeys/registrations', () => {
         cosePublicKey: passkey.cosePublicKeyBase64url(),
         alg: passkey.coseAlg,
       });
-      const added = vi
-        .mocked(recordAudit)
-        .mock.calls.find(([input]) => input.action === 'relay.passkey.added');
-      expect(added?.[0].source).toEqual({ surface: 'app' });
+      const added = audited().find((input) => input.action === 'relay.passkey.added');
+      expect(added?.source).toEqual({ surface: 'app' });
       expect(JSON.stringify(added)).not.toContain(passkey.cosePublicKeyBase64url());
     }
   );
@@ -675,10 +675,8 @@ describe('listing and removing passkeys', () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ rpId: null, origin: null, keys: [] });
     expect(readApprovalKeys(home)).toBeNull();
-    const removed = vi
-      .mocked(recordAudit)
-      .mock.calls.find(([input]) => input.action === 'relay.passkey.removed');
-    expect(removed?.[0].source).toEqual({ surface: 'app' });
+    const removed = audited().find((input) => input.action === 'relay.passkey.removed');
+    expect(removed?.source).toEqual({ surface: 'app' });
     const missing = await request(app())
       .delete(`/api/session-relay/passkeys/${id}`)
       .send({ password: PASSWORD });
@@ -814,7 +812,7 @@ describe('GET /relay-passkey', () => {
   });
 
   it.each<[string, IngressKind]>([
-    ['Wi-Fi', 'lan'],
+    ['network', 'lan'],
     ['a tunnel', 'own-tunnel'],
   ])('is refused from %s', async (_, ingress) => {
     for (const pathname of ['/relay-passkey', '/relay-passkey.js']) {

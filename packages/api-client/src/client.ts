@@ -71,7 +71,7 @@ type JsonBody<Id extends OperationId> =
  * community-owner header) belongs to the request path, so a call that names
  * anything not listed here is refused.
  */
-export const ALLOWED_CALL_HEADERS: readonly string[] = [
+const ALLOWED_CALL_HEADERS: readonly string[] = [
   'x-client-id',
   'x-dorkos-catalog-auth-setup',
   'x-dorkos-approval',

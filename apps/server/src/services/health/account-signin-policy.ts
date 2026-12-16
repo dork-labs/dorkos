@@ -250,6 +250,7 @@ export class AccountSigninPolicy {
       ...FolderSchema.parse({ ...folder, path: resolved }),
       ...(real !== null && real !== resolved ? { realPath: real } : {}),
     });
+    const before = excludedSpellings(this.value.neverUseFolders);
     this.save({
       ...this.value,
       neverUseFolders: [
@@ -257,12 +258,15 @@ export class AccountSigninPolicy {
         entry,
       ],
     });
+    if (excludedSpellings(this.value.neverUseFolders) !== before) notifyNeverUseChange();
   }
   removeFolder(accountId: string): void {
+    const before = excludedSpellings(this.value.neverUseFolders);
     this.save({
       ...this.value,
       neverUseFolders: this.value.neverUseFolders.filter((item) => item.accountId !== accountId),
     });
+    if (excludedSpellings(this.value.neverUseFolders) !== before) notifyNeverUseChange();
   }
   private save(value: Policy): void {
     const next = PolicySchema.parse(value);
@@ -293,6 +297,19 @@ function realPathOf(folder: string): string | null {
 }
 
 /**
+ * Every spelling the never-use list excludes, in a stable order: what
+ * {@link AccountSigninPolicy.neverUses} reads. The same string always means the
+ * same answer, so re-adding a folder unchanged flushes nothing; a different
+ * string may still mean the same answer, which costs only a spare flush.
+ */
+function excludedSpellings(folders: Policy['neverUseFolders']): string {
+  return folders
+    .flatMap((folder) => (folder.realPath ? [folder.path, folder.realPath] : [folder.path]))
+    .sort()
+    .join('\n');
+}
+
+/**
  * Fill the real path of entries written before it was stored (DOR-3418), in
  * memory; the next write keeps it. Resolving a folder's name reads nothing
  * inside it.
@@ -320,6 +337,36 @@ function bindingKey(root: string): string {
     return fs.realpathSync.native(resolved);
   } catch {
     return resolved;
+  }
+}
+
+/**
+ * Told after a never-use change is saved, never before and never for a write
+ * that failed (DOR-3418). The server's startup wires the flush here
+ * (`startup/never-use-flush.ts`): the transcript caches, the watched folders and the
+ * warm processes that still point at a folder must re-read the list. Module
+ * level, so a re-read of the file keeps them.
+ */
+const neverUseListeners = new Set<() => void>();
+
+/**
+ * Hear every saved change to the never-use folders.
+ *
+ * @param listener - Called after the change is on disk. A throw is logged.
+ * @returns Stops listening.
+ */
+export function onNeverUseFoldersChange(listener: () => void): () => void {
+  neverUseListeners.add(listener);
+  return () => neverUseListeners.delete(listener);
+}
+
+function notifyNeverUseChange(): void {
+  for (const listener of neverUseListeners) {
+    try {
+      listener();
+    } catch (err) {
+      logger.warn('[account-signin] a never-use listener failed', { err: String(err) });
+    }
   }
 }
 

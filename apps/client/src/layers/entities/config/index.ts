@@ -14,6 +14,7 @@ export {
   useSpacesEnabled,
   useSpacesState,
   useSpacesAccess,
+  usePublishedPagesState,
   type ExperimentEnabledState,
   type SpacesAccessState,
 } from './model/use-experiment-enabled';
@@ -62,6 +63,13 @@ export {
 export { TelemetryPayloadBlock } from './ui/TelemetryPayloadBlock';
 export { TelemetryChannelSample } from './ui/TelemetryChannelSample';
 export { TelemetryPayloadToggle } from './ui/TelemetryPayloadToggle';
+export { AgentChatsAtOnceRow } from './ui/AgentChatsAtOnceRow';
+/**
+ * The row's label and cap, for the Control Center's switch tests.
+ *
+ * @internal Exported for testing.
+ */
+export { AGENT_CHATS_LABEL, AGENT_CHATS_LIMIT } from './ui/AgentChatsAtOnceRow';
 // Taking something out of a section without taking an agent off the sidebar —
 // the one rule every ungroup path (drag, row menu, delete section) goes through.
 export {

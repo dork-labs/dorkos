@@ -30,6 +30,10 @@ export interface ModelUsageTotals {
   outputTokens: number;
   /** Absent when the CLI never recorded thinking for this model. */
   thinkingTokens?: number;
+  /** Prompt-cache reads; absent when the SDK did not report them. */
+  cacheReadTokens?: number;
+  /** Prompt-cache writes; absent when the SDK did not report them. */
+  cacheCreationTokens?: number;
   costUsd: number;
 }
 
@@ -49,6 +53,10 @@ export interface TurnUsage {
   outputTokens: number;
   /** Written only when at least one model reported thinking this turn. */
   thinkingTokens?: number;
+  /** Prompt-cache reads; written only when at least one model reported them. */
+  cacheReadTokens?: number;
+  /** Prompt-cache writes; written only when at least one model reported them. */
+  cacheCreationTokens?: number;
   costUsd: number;
 }
 
@@ -74,10 +82,14 @@ export function readModelUsageTotals(
   const totals: UsageLedger = {};
   for (const [model, usage] of Object.entries(modelUsage)) {
     const thinking = usage.thinkingTokens;
+    const cacheRead = usage.cacheReadInputTokens;
+    const cacheCreation = usage.cacheCreationInputTokens;
     totals[model] = {
       inputTokens: (usage.inputTokens as number | undefined) ?? 0,
       outputTokens: (usage.outputTokens as number | undefined) ?? 0,
       ...(typeof thinking === 'number' ? { thinkingTokens: thinking } : {}),
+      ...(typeof cacheRead === 'number' ? { cacheReadTokens: cacheRead } : {}),
+      ...(typeof cacheCreation === 'number' ? { cacheCreationTokens: cacheCreation } : {}),
       costUsd: (usage.costUSD as number | undefined) ?? 0,
     };
   }
@@ -153,6 +165,8 @@ export function advanceUsageLedger(
   let costUsd = 0;
   let thinkingTokens = 0;
   let sawThinking = false;
+  let cacheReadTokens: number | undefined;
+  let cacheCreationTokens: number | undefined;
   for (const [model, now] of Object.entries(current)) {
     const before = from[model];
     inputTokens += now.inputTokens - (before?.inputTokens ?? 0);
@@ -162,12 +176,23 @@ export function advanceUsageLedger(
       thinkingTokens += Math.max(0, now.thinkingTokens - (before?.thinkingTokens ?? 0));
       sawThinking = true;
     }
+    if (now.cacheReadTokens !== undefined) {
+      cacheReadTokens =
+        (cacheReadTokens ?? 0) + Math.max(0, now.cacheReadTokens - (before?.cacheReadTokens ?? 0));
+    }
+    if (now.cacheCreationTokens !== undefined) {
+      cacheCreationTokens =
+        (cacheCreationTokens ?? 0) +
+        Math.max(0, now.cacheCreationTokens - (before?.cacheCreationTokens ?? 0));
+    }
   }
   return {
     turn: {
       inputTokens,
       outputTokens,
       ...(sawThinking ? { thinkingTokens } : {}),
+      ...(cacheReadTokens !== undefined ? { cacheReadTokens } : {}),
+      ...(cacheCreationTokens !== undefined ? { cacheCreationTokens } : {}),
       costUsd,
     },
     ledger: current,

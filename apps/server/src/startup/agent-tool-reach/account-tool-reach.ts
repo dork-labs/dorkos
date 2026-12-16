@@ -23,7 +23,9 @@
  * @module startup/agent-tool-reach/account-tool-reach
  */
 import { CREDITS_ACCOUNT_ID, IMPLICIT_ACCOUNT_ID } from '@dorkos/shared/account-usage';
+import { revealHiddenApprovalText } from '@dorkos/shared/approval-schemas';
 import type { AuditActor, AuditApprover } from '@dorkos/shared/audit-schemas';
+import { renderRequesterLabel } from '../../services/core/approvals/index.js';
 import { configManager } from '../../services/core/config-manager.js';
 import { projectOfFolderOrThrow } from '../../services/core/usage/account-eligibility.js';
 import {
@@ -51,7 +53,14 @@ import type {
 /** The one runtime whose agents name an account. */
 const ACCOUNT_RUNTIME = 'claude-code';
 
-/** Refusals, said to the agent that asked. */
+/** How the record names whoever answered a card with login off. */
+const LOCAL_OPERATOR = 'Local operator';
+
+/**
+ * Refusals, said to the agent that asked.
+ *
+ * @internal Exported for testing.
+ */
 export const ACCOUNT_PROPOSAL_REFUSALS = {
   notClaudeCode: 'Only an agent that runs on Claude Code has an account. Nothing was changed.',
   noProject: "DorkOS couldn't tell which project this agent works in. Nothing was changed.",
@@ -70,7 +79,7 @@ export const ACCOUNT_PROPOSAL_REFUSALS = {
  * Whether the person lets agents use the main sign-in (`runtimes.agentsUseMainSignIn`).
  * Read at each call, so a switch turned off between the card and the yes refuses.
  */
-export function agentsMayUseMainSignIn(): boolean {
+function agentsMayUseMainSignIn(): boolean {
   try {
     return configManager?.get('runtimes')?.agentsUseMainSignIn === true;
   } catch {
@@ -84,6 +93,7 @@ export function agentsMayUseMainSignIn(): boolean {
  * @param accountId - The account proposed, or `null` for the default, which is
  *   judged as the account it resolves to in the agent's project.
  * @param scope - The target agent, and the person's `runtimes.agentsUseMainSignIn`.
+ * @internal Exported for testing.
  */
 export async function judgeProposedAccount(
   accountId: string | null,
@@ -148,7 +158,7 @@ function registeredLabel(id: string): string | null {
  *
  * @param accountId - The account in the agent's file, if any.
  */
-export function currentAccountName(accountId: string | null | undefined): string | null {
+function currentAccountName(accountId: string | null | undefined): string | null {
   if (!accountId) return null;
   if (accountId === CREDITS_ACCOUNT_ID) return 'DorkOS credits';
   return registeredLabel(accountId) ?? (accountId === IMPLICIT_ACCOUNT_ID ? 'Main' : accountId);
@@ -161,7 +171,7 @@ export function currentAccountName(accountId: string | null | undefined): string
  *
  * @param scope - The target agent.
  */
-export async function defaultAccountName(scope: AccountProposalScope): Promise<string | null> {
+async function defaultAccountName(scope: AccountProposalScope): Promise<string | null> {
   if (scope.runtime !== ACCOUNT_RUNTIME) return null;
   try {
     const project = await projectOfFolderOrThrow(scope.home);
@@ -174,14 +184,16 @@ export async function defaultAccountName(scope: AccountProposalScope): Promise<s
 
 /**
  * Who said yes (M5), for the record's own field (DOR-5626): the signed-in
- * account, or the local operator at this computer with login off, who is not
- * a named person: recorded by the install, as the approval card names them.
+ * account, or, with login off, the local operator, who is no named person.
+ * With login off nobody is signed in to say who answered, so the row records
+ * the unidentified id, not the owner's.
  */
 function approverOf(approvedBy: string | null): AuditApprover | undefined {
   const accounts = auditTrail()?.accounts;
   if (!accounts) return undefined;
   if (approvedBy === null) {
-    return { accountId: accounts.installAccountId(), name: 'Local operator', signedIn: false };
+    const { accountId } = accounts.unidentified(LOCAL_OPERATOR);
+    return { accountId, name: LOCAL_OPERATOR, signedIn: false };
   }
   const { accountId, name } = accounts.forUser(approvedBy);
   return { accountId, name, signedIn: true };
@@ -216,24 +228,27 @@ function proposerActor(proposer: AccountProposer): AuditActor | undefined {
  *
  * @param change - The change.
  */
-export function recordAccountChange(change: AccountChangeRecord): void {
+function recordAccountChange(change: AccountChangeRecord): void {
   const actor = proposerActor(change.proposer);
   const approver = approverOf(change.approvedBy);
   const approvedBy =
     approver === undefined || !approver.signedIn
-      ? 'Local operator, login off'
+      ? `${LOCAL_OPERATOR}, login off`
       : `${approver.name}, signed in`;
+  // The agent's own name, which it chooses: hidden characters shown as marks,
+  // then capped and swept like a requester's name on a card.
+  const agentName = renderRequesterLabel(revealHiddenApprovalText(change.agent.name));
   recordAudit({
     ...(actor ? { actor } : {}),
     // Only for a card a person answered: a person acting directly is the request's own scope.
     ...(approver && change.approvalId ? { approver } : {}),
     action: 'agent.account_changed',
     operation: 'modify',
-    target: { type: 'agent', id: change.agent.id, name: change.agent.name },
+    target: { type: 'agent', id: change.agent.id, name: agentName },
     outcome: 'ok',
     change: [{ field: 'account', before: change.from, after: change.to }],
     ...(change.approvalId ? { links: { approvalId: change.approvalId } } : {}),
-    summary: `${change.agent.name} now runs on ${change.to.label}. Approved by ${approvedBy}.`,
+    summary: `${agentName} now runs on ${change.to.label}. Approved by ${approvedBy}.`,
     visibility: 'space',
   });
 }
