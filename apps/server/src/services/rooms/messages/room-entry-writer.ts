@@ -23,7 +23,13 @@ import { NO_MARKS, marksOfLevel, type TurnMarks } from '../../core/turn-power/tu
 import { ulid } from 'ulidx';
 import { roomEntries, type DbTransaction } from '@dorkos/db';
 import { and, eq } from 'drizzle-orm';
-import type { Room, RoomAttachment, RoomEntry, RoomMoment } from '@dorkos/shared/room-schemas';
+import type {
+  Room,
+  RoomAttachment,
+  RoomEntry,
+  RoomMoment,
+  RoomSharedFrom,
+} from '@dorkos/shared/room-schemas';
 import type { ForwardVia } from '@dorkos/shared/chat-messages';
 import { markCc } from '@dorkos/shared/mention-addressing';
 import { logger } from '../../../lib/logger.js';
@@ -291,6 +297,7 @@ export class RoomEntryWriter {
       mentions?: readonly string[];
       via?: ForwardVia;
       standInDispatchId?: string;
+      sharedFrom?: RoomSharedFrom;
     },
     within?: (tx: DbTransaction) => void,
     opts?: {
@@ -437,6 +444,7 @@ export class RoomEntryWriter {
           ...(input.moment && { moment: input.moment }),
           ...(input.answersEntryId !== undefined && { answersEntryId: input.answersEntryId }),
           ...(input.via && { via: input.via }),
+          ...(input.sharedFrom && { sharedFrom: input.sharedFrom }),
         },
         mentions,
         // The per-occurrence positions of the mentions THE TEXT names, resolved

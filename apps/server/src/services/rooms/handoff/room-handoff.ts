@@ -33,8 +33,9 @@ import {
  * **A hand-off is a turn in the seat.** It carries the draft, who asked for it, the room it came
  * from and the drafting chat's marks. The seat's turn re-reads the room (the stale-post check,
  * DOR-3398, holds its post until it has), then posts the draft or a better one, or posts nothing
- * and says why. A `verbatim` hand-off may be refused but not edited. The post reads "Shared from
- * #X at Y's request", or "Shared from #X" when nobody asked.
+ * and says why. A `verbatim` hand-off may be refused but not edited. People read the post
+ * as the agent's own words; where it came from rides on it as agent-only metadata (DOR-4065,
+ * `shared-from.ts`).
  *
  * **It routes a post and adds no ask.** Nothing here waits on a person, at any level, Full
  * included. The seat's turn runs under every bound a room turn has (one session per room, one
@@ -66,12 +67,14 @@ import { RoomError } from '../room-errors.js';
 import type { AsideResult } from '../room-trigger/aside.js';
 import { roomStartAnchor } from '../room-trigger/room-start-anchor.js';
 import type { RoomCore } from '../service/room-core.js';
+import type { RoomSharedFrom } from '@dorkos/shared/room-schemas';
 import { declineReason, noticeReason } from './decline-reason.js';
 import { HandoffOutcomes, type HandoffStatus, type HandoffWaiting } from './handoff-outcomes.js';
 import { HandoffQueue, handoffRetryDelay } from './handoff-queue.js';
 import { withRoomMarks } from './seat-carry.js';
 import { RoomSeatReports } from './seat-report.js';
 import { handoffOriginOf } from './handoff-origin.js';
+import { sharedFromIn } from './handoff-presentation.js';
 import { postForBusySeat, standInFor, type SeatStandInPort } from './seat-stand-in.js';
 import type { StandInResult } from './seat-stand-in.js';
 
@@ -156,9 +159,9 @@ export class RoomHandoffs {
   /**
    * The seat rule, before a post is written. A post from a session that is not the agent's seat
    * in that room is handed to the seat, and the sender gets the receipt back. A seat running a
-   * hand-off posts the draft's words (unchanged, on a verbatim one) with the line that says where
-   * they came from, in the sender's thread. Anything else posts as written. A caller with no
-   * verified session (the external server) has no seat to compare, and posts as written.
+   * hand-off posts the draft's words (unchanged, on a verbatim one) in the sender's thread, with
+   * where they came from kept as agent-only metadata (DOR-4065). Anything else posts as written.
+   * A caller with no verified session (the external server) has no seat to compare, and posts as written.
    *
    * @param author - Who is posting, as the capability resolved them.
    * @param input - The post as the tool was called.
@@ -170,7 +173,8 @@ export class RoomHandoffs {
     input: { roomId: string; text: string; replyTo?: string; verbatim?: boolean },
     sessionId: string | undefined
   ): Promise<
-    { result: Record<string, unknown> } | { text: string; replyTo?: string; handoff?: RoomHandoff }
+    | { result: Record<string, unknown> }
+    | { text: string; replyTo?: string; handoff?: RoomHandoff; sharedFrom?: RoomSharedFrom }
   > {
     const asWritten = {
       text: input.text,
@@ -202,7 +206,7 @@ export class RoomHandoffs {
         },
       };
     }
-    return renderPostedHandoff(handoff, input);
+    return renderPostedHandoff(handoff, input, sharedFromIn(this.core, handoff));
   }
 
   /**
@@ -537,7 +541,11 @@ export class RoomHandoffs {
           },
           entry: latest ?? roomStartAnchor(room, handoff.authorId),
           authorId: handoff.authorId,
-          prompt: seatPrompt(handoff, roomLabel(room, this.core.bridges)),
+          prompt: seatPrompt(
+            handoff,
+            roomLabel(room, this.core.bridges),
+            sharedFromIn(this.core, handoff)
+          ),
           carried: initialCarry,
           prepareCarry: () => {
             const currentRoom = this.core.store.getRoom(handoff.roomId);

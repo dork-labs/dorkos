@@ -16733,6 +16733,9 @@
             ],
             "description": "Set on a `halted` line when one agent is still working, in its own chat, on work this room handed off (DOR-5563). A room's Stop does not reach that work, so the line says it goes on and links the chat where it is stopped. The chat is the agent's own, not its room seat, so its id stays good."
           },
+          "sharedFrom": {
+            "$ref": "#/components/schemas/RoomSharedFrom"
+          },
           "greeting": {
             "type": "string",
             "enum": [
@@ -17014,6 +17017,46 @@
           "question",
           "elicitation"
         ]
+      },
+      "RoomSharedFrom": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The chat that wrote the draft."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "direct",
+              "spin-off",
+              "scheduled-task",
+              "heartbeat",
+              "room",
+              "other"
+            ]
+          },
+          "runtime": {
+            "type": "string",
+            "description": "The runtime that chat runs on, when known."
+          },
+          "draftedAt": {
+            "type": "string",
+            "description": "When that chat handed the draft over (ISO 8601)."
+          },
+          "replies": {
+            "type": "boolean",
+            "description": "Whether a chat message reaches that chat, so a reply can be passed on to it."
+          }
+        },
+        "required": [
+          "sessionId",
+          "kind",
+          "draftedAt",
+          "replies"
+        ],
+        "description": "Set on a post an agent's room chat made from a draft another of that agent's chats handed it (DOR-4065). People never see it; agents read it in room history and their turn context. Only the server writes it."
       },
       "MentionSpan": {
         "type": "object",
