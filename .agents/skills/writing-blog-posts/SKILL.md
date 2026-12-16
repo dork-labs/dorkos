@@ -23,7 +23,7 @@ The same rule applies to your own numbers. Every threshold in the rooms design i
 
 ## What this skill does not cover
 
-**Release posts.** `/system-release` Phase 6.7 (`.claude/skills/system-release/SKILL.md:395-428`) scaffolds `blog/dorkos-X-Y-Z.mdx`, and the release commit stages it. Entry quality inside it comes from `writing-changelogs`. If a release post needs to be better, edit that phase's template. Do not build a second authority over a file another command writes, because the two will drift the way the hand-written `## Install / Update` section already has.
+**Release posts.** `/system-release` 6.6 (`.claude/skills/system-release/SKILL.md`, "Blog post and the notes PR") scaffolds `blog/dorkos-X-Y-Z.mdx`, and the notes PR lands it once the version is on npm. Entry quality inside it comes from `writing-changelogs`. If a release post needs to be better, edit that phase's template. Do not build a second authority over a file another command writes, because the two will drift the way the hand-written `## Install / Update` section already has.
 
 ## Readability
 
