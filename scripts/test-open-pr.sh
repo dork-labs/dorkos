@@ -225,11 +225,26 @@ check 'a UI test does not take needs-design' 'review:light,skip-changelog' "$(la
 
 # --- hold --------------------------------------------------------------------
 branch 'feat(server): x' apps/server/src/services/widgets/e.ts changelog/unreleased/261120-000010-x.md
-open --hold 'waiting on Security for the token change'
+open --hold 'lands after #5700 merges; the PM lifts it'
 check 'with --hold it opens' 0 "$rc"
 check 'with --hold, hold is a label at creation' 'review:light,hold' "$(labels)"
 check 'with --hold, the reason is posted as a comment' yes \
-  "$(has "$(cat "$GH_LOG")" 'pr comment https://github.com/made-up/repo/pull/42 --body hold: waiting on Security for the token change')"
+  "$(has "$(cat "$GH_LOG")" 'pr comment https://github.com/made-up/repo/pull/42 --body hold: lands after #5700 merges; the PM lifts it')"
+# Security is not a hold reason: pr-gates enforces it (Dec 16, AGENTS principle 5).
+for reason in 'waiting on Security for the token change' 'waits on Security' 'Security review pending' \
+  'until sec signs' 'hold for security sign-off' 'needs SECURITY read first' 'security-deep-reviewed needed' \
+  'waiting for the security lens to pass'; do
+  open --hold "$reason"
+  check "--hold '$reason' (Security only) is refused" 1 "$rc"
+  check "--hold '$reason' says pr-gates enforces Security" yes "$(has "$out" 'pr-gates already enforces Security')"
+  check "--hold '$reason' runs no gh" '' "$(cat "$GH_LOG")"
+done
+for reason in 'ships with the release on Friday' 'after #5701; Security reviewed it already' \
+  'external: waiting on the npm org transfer' 'freeze until Dorian decides' 'security fix not ready yet, upstream patch pending' \
+  'waiting on QA' 'stacked on DOR-5098 work, lands after DOR-5099'; do
+  open --hold "$reason"
+  check "--hold '$reason' (a reason no gate sees) opens" 0 "$rc"
+done
 open
 check 'without --hold there is no hold label' 'review:light' "$(labels)"
 check 'without --hold there is no comment' no "$(grep -q '^pr comment' "$GH_LOG" && echo yes || echo no)"
@@ -635,6 +650,21 @@ check 'and it says the link was not recorded' yes \
 DORKOS_AGENT_TOKEN=tok-5264 DORKOS_API_URL='http://192.168.1.20:4242' OPEN_PR_CURL="$tmp/bin/curl-logger" wg
 check 'it never dials a DORKOS_API_URL that is not loopback' "yes," \
   "$(has "$out" 'work-graph: not recorded (DORKOS_API_URL is not a loopback origin)'),$(cat "$WG_DIR/curl-argv")"
+
+# --- skip-review on a security path (Dec 16) ---------------------------------
+# It turns off the automated review, which carries the cloud Security lens.
+# Last in the file: each branch below force-pushes the shared origin's topic.
+branch 'chore(server): x' apps/server/src/services/widgets/skip.ts changelog/unreleased/261120-000013-x.md
+open --extra-label skip-review
+check 'skip-review off a security path is kept' 'review:light,skip-review' "$(labels)"
+branch 'feat(server): x' apps/server/src/routes/skip.ts changelog/unreleased/261120-000011-x.md
+open --extra-label skip-review
+check 'skip-review on a security path is refused' 1 "$rc"
+check 'the skip-review refusal names the path' yes "$(has "$out" 'security path (apps/server/src/routes/skip.ts)')"
+check 'the skip-review refusal opens nothing' no "$(created)"
+branch 'feat(server): x' apps/server/src/services/core/auth/skip.ts changelog/unreleased/261120-000012-x.md
+open --extra-label skip-review --dry-run
+check 'skip-review on a P0 path is refused, dry run too' 1 "$rc"
 
 echo "open-pr fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
