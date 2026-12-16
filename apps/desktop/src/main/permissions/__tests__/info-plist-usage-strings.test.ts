@@ -31,9 +31,11 @@ const FILE_LOCATION_KEYS = [
   'NSDownloadsFolderUsageDescription',
 ];
 
+/** The camera, for one photo per click from the composer (DOR-4220). */
+const CAMERA_KEY = 'NSCameraUsageDescription';
+
 /** Electron's default strings for things the app never captures. */
 const STRIPPED_KEYS = [
-  'NSCameraUsageDescription',
   'NSMicrophoneUsageDescription',
   'NSBluetoothAlwaysUsageDescription',
   'NSBluetoothPeripheralUsageDescription',
@@ -67,7 +69,16 @@ describe('Info.plist usage strings', () => {
     expect(value).not.toMatch(/\bwe\b/i);
   });
 
-  // Purpose: camera, microphone, Bluetooth and audio capture stay stripped.
+  // Purpose: the macOS camera prompt says what the camera is for, and that no
+  // agent can turn it on — the promise camera-arm.ts keeps.
+  it('says the camera is for a photo the person takes, never an agent', () => {
+    const value = extendInfo()[CAMERA_KEY] as string;
+    expect(value).toMatch(/photo/);
+    expect(value).toMatch(/Agents can’t turn the camera on\.$/);
+    expect(value).not.toMatch(/\bwe\b/i);
+  });
+
+  // Purpose: microphone, Bluetooth and audio capture stay stripped.
   it.each(STRIPPED_KEYS)('keeps %s stripped', (key) => {
     const info = extendInfo();
     expect(key in info).toBe(true);
@@ -78,6 +89,6 @@ describe('Info.plist usage strings', () => {
   // photos…) slips in without a Security review.
   it('ships no other usage strings', () => {
     const usageKeys = Object.keys(extendInfo()).filter((key) => /UsageDescription$/.test(key));
-    expect(usageKeys.sort()).toEqual([...FILE_LOCATION_KEYS, ...STRIPPED_KEYS].sort());
+    expect(usageKeys.sort()).toEqual([...FILE_LOCATION_KEYS, CAMERA_KEY, ...STRIPPED_KEYS].sort());
   });
 });
