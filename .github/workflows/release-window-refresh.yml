@@ -13,9 +13,7 @@ name: release-window-refresh
 #
 # A push to main no longer changes any verdict (rule 1 reads only the
 # variable, rule 2 a PR's own merge base and head); that trigger stays as a
-# frequent backstop for the cron. The hand release (release.md) runs this by
-# hand right after setting RELEASE_HAND_PR, since setting a variable raises no
-# event either.
+# frequent backstop for the cron.
 #
 # Triggers: after every push to main, after a PR's release-window run fails on
 # its first attempt (so a run that read a freeze just before it lifted is

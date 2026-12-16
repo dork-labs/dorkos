@@ -178,6 +178,14 @@ const additions = [
   ['scripts/ci/release-branch-contents.sh', 'scripts/test-release-branch-contents.sh'],
   // pr-gates passes an exact auto-revert on this script's word (Dec 9); its fixtures stay ungated.
   ['scripts/ci/exact-revert-check.sh', 'scripts/test-exact-revert-check.sh'],
+  // The review runs main's copy of this to lift restrict_untrusted_prs on the daily release's two
+  // bot PRs (#5730, #5732); its fixtures stay ungated.
+  ['scripts/ci/review-release-pr-trust.sh', 'scripts/test-review-release-pr-trust.sh'],
+  // publish-community.yml publishes the Spaces image on this script's word, including on a
+  // release commit's parent's run (#5734); its fixtures stay ungated.
+  ['scripts/ci/community-pg-green.sh', 'scripts/test-community-pg-green.sh'],
+  // The jq it runs decides the verdict, so it is gated too (Security, #5734).
+  ['scripts/ci/community-pg-green.jq', 'scripts/ci/community-pg-green.jqx'],
   // The release tag and publish gate (#4660): what it runs, the gate script's fixtures,
   // the release-branch proof, the CLI publish step and the required set the gate reads.
   [

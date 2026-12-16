@@ -626,11 +626,82 @@ only from `release:tag`, which runs the ship gate first.
 
 On this hand path the gate's P is the **merged squash**, not the base you cut
 from. Main is not frozen, so PRs may have merged between the base you cut from and
-P. When the range is too long for the gate to read every merge, it needs Security's
-signed `RELEASE-OK` for `X.Y.Z` at P. Ask Security for it right after the merge,
-naming the base and P: Security signs once everything between them is either the
-release PR's own files or merges that passed `pr-gates` and Security's per-merge
-check.
+P.
+
+**Every release needs QA and Security to have passed P itself** (DOR-5689).
+However few commits the release holds, the gate refuses without both:
+
+- **QA's GO, always.** A comment from the repo's owner, a member or a
+  collaborator, carrying QA's agent provenance line, with this line on a line
+  of its own:
+  `dorkos-qa-go v1 repo=dork-labs/dorkos version=X.Y.Z p=<full 40-hex P>`
+- **Security, one of two ways.** Either Security's signed marker
+  `dorkos-security-release-ok v1 repo=dork-labs/dorkos version=X.Y.Z p=<full 40-hex P>`,
+  or the gate's own read of every merge since the previous release: each has a
+  passing `pr-gates` at its merged head (read run by run, so a hand or admin
+  merge that skipped the queue is caught and named), a passing
+  `security-verdict` or Security's signed review there, and Security's CHECKED
+  marker where it set conditions. A range too long for the gate to read needs
+  the RELEASE-OK.
+
+The GO and the RELEASE-OK go on any of the 10 newest issues labelled
+`release-ok`, open or closed; one issue per release keeps them together. One for
+the base, an older commit, another version or a short SHA does not count, with
+one exception: a rollback to a commit that already shipped reuses the GO that
+version got for that same commit, if it is still on one of those issues. A
+rollback built at a new commit needs a fresh GO. Right
+after the merge, send QA the full P and the version and ask for its GO (never
+paste the GO line itself when you ask: on a line of its own it counts); ask
+Security for a RELEASE-OK only when the gate says the range needs it. When the
+gate refuses, it names what is missing and the P it wanted. The daily cut picks
+P before QA can check it, so it cuts without the GO; the daily `tag` step and
+Release Publish's gate then wait for it. While the daily tag waits for the GO
+alone, the run opens (or finds) a `release-ok` issue titled
+`QA GO needed: vX.Y.Z at <P>` and links it from its summary: QA posts the GO
+there.
+
+**Who says go for a daily release (PM, Dec 16).** A routine daily release ships
+on QA's GO at the exact P plus the gate's SHIP, with no PM go per release. The
+PM's own GO, naming P, is still needed when the release carries any of:
+
+- a database or config migration;
+- a permission, trust or auth change;
+- a breaking or removed user feature;
+- a default flipped;
+- anything that makes a public claim (pricing, sharing, privacy).
+
+The `QA GO needed` issue lists these, so QA checks the range for them and takes
+any it finds to the PM before posting its GO. The gate does not tell these apart:
+QA holding its GO until the PM's go is what enforces it.
+
+**QA's GO, exactly as the gate reads it.** QA gets this same text.
+
+1. **Where:** a new comment on an issue labelled `release-ok`, one of the 10
+   newest, open or closed. The `QA GO needed: vX.Y.Z at <P>` issue is the
+   one to use. Not the issue body, not a PR, not a room.
+2. **Who:** an account with OWNER, MEMBER or COLLABORATOR standing on the
+   repo, and the comment must also carry DorkOS QA's agent provenance line on a
+   line of its own: `<!-- agent:provenance {...} -->` (or the older
+   `flow:provenance` name) whose `"agent"` is
+   `dork:agent:01M57RQ2F88MFMBCEQF1CF70DH`. Every agent posts through the same
+   GitHub login, so that line says which agent posted it. Build it with
+   `pnpm exec tsx scripts/provenance/provenance-line.ts --visibility public`.
+3. **The line:** on a line of its own (spaces around it are fine), exactly
+   `dorkos-qa-go v1 repo=dork-labs/dorkos version=<X.Y.Z> p=<P>`, with
+   `<X.Y.Z>` the version with no `v`, and `<P>` all 40 lowercase hex
+   characters of the commit QA checked. Other lines in the same comment are
+   fine.
+4. **What does not count:** a short SHA, another version, another repo, any
+   other words or backticks on the same line, or a comment over 16,384
+   characters. A line of its own inside a code block does count, so never
+   quote the line when asking for a GO.
+5. **When the release moves off it:** a GO names one commit. If the release
+   ends up at another P (main moved after QA checked, as #5538 did after
+   0.151.0's P), the gate refuses, names the commit QA checked and every PR
+   that merged after it, and asks QA to check the new P or the release to go
+   back. Main never freezes for a release; this is how the gate holds the line.
+6. **After posting:** close the `QA GO needed` issue. The release tags on its
+   next run.
 
 **If main moved fast, P's full run may never have run.** The `browser-test` and
 `test` push runs on main share one concurrency group per workflow that does not
@@ -649,11 +720,12 @@ replaces it again: re-run when nothing is in the merge queue (the query in
 `scripts/release-gate.sh`, the same one the daily release and Release Publish use, and it
 must answer exactly `SHIP` for the merged commit itself: it is on main's first-parent
 history and not reverted, its own full `browser-test` and `test` runs on main concluded
-success, and every required check passed on it in the merge queue. So wait for the
-merged commit's full run on main to finish green before tagging. It also refuses a commit
+success, every required check passed on it in the merge queue, Security passed it, and
+QA's GO names it (above). So wait for the merged commit's full run on main to finish
+green, and for QA's GO, before tagging. It also refuses a commit
 whose `VERSION` is not X.Y.Z and a tag that already exists. A refusal names the commit and
 the reason: fix that cause (a red full run is a real failure to fix or quarantine), then
-run it again. Never tag by hand. (This replaced the QA GO ledger once QA agents retired.)
+run it again. Never tag by hand.
 
 Then check whether any PR merged **behind** the release commit, leaving its
 fragment stranded (its fix is inside the tag but its fragment sits in

@@ -109,10 +109,10 @@ export interface TodoPromiseOwnerChecks {
    */
   isOwner(request: CapabilityRequestFacts): boolean;
   /**
-   * Whether this request proves the owner in person: the owner's own session cookie
-   * (`personProof`). Once an owner account exists, only then does a change carry `person`
-   * authority (DOR-3088); the open gate `isOwner` passes with login off is not proof, since any
-   * program here can reach it.
+   * Whether this request proves the owner in person (`personProof`): once an owner account exists,
+   * only the owner's own session cookie does, and only then does a change carry `person` authority
+   * (DOR-3088); the open gate `isOwner` passes with login off is not proof then. With no owner
+   * account, the person at this computer is (ADR 261215-195850).
    *
    * @param request - What the server worked out about the request.
    */

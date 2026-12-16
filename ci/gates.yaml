@@ -276,7 +276,7 @@ gates:
     purpose: On a v* tag push, refuses to publish the Community image and manifest unless the tag is exactly vX.Y.Z and main's tag-is-on-main.sh accepts its commit.
   - id: wf.publish-community.community-pg-green
     source: .github/workflows/publish-community.yml
-    purpose: On a v* tag push, refuses to publish the Community image unless test.yml's community-pg job (the space server's Postgres suite and route isolation census) passed in a push or canary run on main at the tagged commit. Never waits.
+    purpose: On a v* tag push, refuses to publish the Community image unless test.yml's community-pg job (the space server's Postgres suite and route isolation census) passed in a push or canary run on main at the tagged commit, or, when no run has tested a daily release commit, at its one parent on main's first-parent history if the commit changes only release files. Never waits.
   - id: wf.publish-community.build-and-publish
     source: .github/workflows/publish-community.yml
     purpose: On a v* tag push, publishes and attests the immutable Community image and its strict version-to-digest release manifest.
@@ -389,6 +389,9 @@ gates:
   - id: wf.daily-release.advance
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. Tags a merged release PR and dispatches the native artifact, or dispatches release-publish.yml once that is green; once npm has the version, makes the draft GitHub release and dispatches desktop-release.yml and publish-docker.yml, then update-homebrew.yml once it is published, and commits the back-merge through the Git Data API and opens its PR to main, or closes that PR and deletes its branch when it conflicts with main so the next run back-merges again (after two such closes it opens the issue instead; a refused step opens one issue); only while DAILY_RELEASE_LIVE is on (DOR-5123, DOR-5574).
+  - id: wf.daily-release.qa-ask
+    source: .github/workflows/daily-release.yml
+    purpose: Never gates a merge. When the daily tag waits for QA's GO and nothing else, finds or opens the release-ok issue that asks QA for its GO on that version and P, with the run's own token (issues write only, no secret) and links it from the run summary; skips on a rehearsal and while DAILY_RELEASE_LIVE is off (DOR-5689).
   - id: wf.daily-release.rehearse
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. On a dispatch with rehearse=true only, replays SURFACES, HOMEBREW and BACKMERGE for the newest version on npm, print only, with read-only permissions and no secret, and fails on any refusal the live step would give (DOR-5574).
@@ -430,7 +433,7 @@ gates:
   # --- release-window.yml ---
   - id: wf.release-window.release-window
     source: .github/workflows/release-window.yml
-    purpose: Fails while a freeze (MERGE_FREEZE variable, an emergency brake no release step sets) excludes the PR, while a PR into main changes VERSION and is neither the merge-tail app's release-backmerge/vX.Y.Z proven against tag vX.Y.Z's commit with the version on npm nor a hand release the RELEASE_HAND_PR variable names at its exact head that changes only release files, or while such a release is not alone in its merge group (DOR-5102, DOR-5098 Q9). Releases never hold other PRs (ledger 261206-013548). Required, from main's copy by org ruleset 28474099.
+    purpose: Fails while a freeze (MERGE_FREEZE variable, an emergency brake no release step sets) excludes the PR, while a PR into main changes VERSION and is not the merge-tail app's release-backmerge/vX.Y.Z proven against tag vX.Y.Z's commit with the version on npm, or while such a release is not alone in its merge group (DOR-5102, DOR-5098 Q9; no hand release since DOR-5612). Releases never hold other PRs (ledger 261206-013548). Required, from main's copy by org ruleset 28474099.
 
   # --- release-window-refresh.yml ---
   - id: wf.release-window-refresh.refresh

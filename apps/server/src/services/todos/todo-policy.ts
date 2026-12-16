@@ -2,12 +2,13 @@
  * Who may write each field of a to-do, and who may make each kind of change (DOR-3088, Security's
  * Must 6). Enforced from the stored row, on the server, never from what a caller sends.
  *
- * "The person" always means a PROVEN person (`personProof`). A request that only passed this
- * computer's open gate (any program here could have sent it) may make a to-do, at the stranger
- * bound. On an install with no owner account, where nobody can ever prove the person, it may do
- * one more thing: finish, reopen, note or reorder a to-do assigned to the person, which never
- * starts an agent turn (Security, #3460). With an owner account it may not. It never reassigns,
- * retitles or redates anything, and every change it makes lowers the row to the stranger bound.
+ * "The person" always means a PROVEN person (`personProof`). On an install with no owner account,
+ * the person at this computer is proven with no sign-in (`ownerlessPersonHere`, Dorian 2026-12-15).
+ * Any other request that only passed this computer's open gate may make a to-do, at the stranger
+ * bound. With no owner account it may do one more thing: finish, reopen, note or reorder a to-do
+ * assigned to the person, which never starts an agent turn (Security, #3460). With an owner
+ * account it may not. It never reassigns, retitles or redates anything, and every change it makes
+ * lowers the row to the stranger bound.
  *
  * The owner's sign-in on a network device not let run agents (`held`, DOR-5070) gets that allowance
  * too, but may never give an agent work ({@link mayGiveAgentWork}): otherwise anyone on the
@@ -203,8 +204,8 @@ export function requireMayGiveAgentWork(actor: {
 }
 
 /**
- * Why a person's request may not pick a folder: it did not carry the owner's own sign-in (no owner
- * account yet, or a held network device), so nothing proves the person sent it.
+ * Why a person's request may not pick a folder: it did not carry the owner's own sign-in (a window
+ * not signed in, or a held network device), so nothing proves the person sent it.
  */
 const FOLDER_NEEDS_SIGN_IN = 'Sign in as the owner on this device to pick a folder.';
 

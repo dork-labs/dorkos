@@ -147,6 +147,7 @@ Every time an agent finishes a turn, DorkOS knows a few plain facts about it: wh
 
 - It goes to dorkos.ai, which passes it to PostHog, the analytics service we use. Feature-usage events take the same path. The daily ping and install counts stay in our own database.
 - Each turn sends one small summary: the model, the runtime (Claude Code, Codex, OpenCode, or DorkOS's own engine), the input and output token counts, the turn's time, and its cost.
+- For about one turn in ten, and every turn that fails, it also sends a short outline of the turn: how long it took, whether it failed, and one line per tool call with only the kind of tool (such as read, edit or shell), how long it took, and whether it failed. Never the tool's name, what it was given, or what it returned. At most 50 outlines a day.
 - It carries **no** prompt, **no** code, **no** file path, and **nothing** you or the agent said. It is counts and a model name, full stop.
 
 This is the same AI data DorkOS can already put on your own traces (see [observability](/docs/self-hosting/observability)). That side is always yours and never reaches us. This setting is the opposite direction: it, and only it, shares those counts with DorkOS, and only when you turn it on.

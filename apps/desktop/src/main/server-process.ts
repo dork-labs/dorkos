@@ -375,28 +375,27 @@ function isChildMessage(msg: unknown, type: string): boolean {
 /**
  * Stop the server process, gracefully if it cooperates.
  *
- * Returns as soon as the child is gone. When it has already exited — after a
- * crash, or a previous call — there is nothing to wait for and this resolves
- * immediately; it used to sit out the full grace period listening for an
- * `exit` event from a process that had already exited, which made Cmd+Q
- * visibly hang after any server death.
- *
- * Safe to call twice: the quit sequence in `quit-guard.ts` and
- * `autoUpdater.quitAndInstall()` can both reach it.
+ * Returns as soon as the child is gone, at once when it already exited (waiting
+ * out the grace period for a dead child made Cmd+Q hang after any crash). Safe
+ * to call twice: `quit-guard.ts` and `autoUpdater.quitAndInstall()` both reach it.
  *
  * During a data update the child is killed hard at once: it listens for
  * `shutdown` only once ready, and its update rolls back either way.
+ *
+ * @param options.restart - A restart or an update install, which the server's
+ *   next start counts as one someone asked for, not a plain stop.
  */
-export async function stopServer(): Promise<void> {
-  await stopChild(isDataUpdateRunning());
+export async function stopServer(options: { restart?: boolean } = {}): Promise<void> {
+  await stopChild(isDataUpdateRunning(), options.restart === true);
 }
 
 /**
  * Stop the current child and wait for it to exit, or for the grace period.
  *
  * @param hard - Kill it at once instead of asking it to shut down.
+ * @param restart - Tell the child the stop is a restart (see {@link stopServer}).
  */
-async function stopChild(hard: boolean): Promise<void> {
+async function stopChild(hard: boolean, restart = false): Promise<void> {
   const stopping = child;
   if (!stopping) return;
 
@@ -408,7 +407,7 @@ async function stopChild(hard: boolean): Promise<void> {
       stopping.killHard();
     } else {
       try {
-        stopping.send({ type: 'shutdown' });
+        stopping.send(restart ? { type: 'shutdown', restart } : { type: 'shutdown' });
       } catch (err) {
         // Sending to a child that already died emits an `error` event, which
         // throws with no listener attached. Nothing left to ask nicely.
@@ -529,7 +528,7 @@ export async function restartServer(whileStopped?: () => Promise<void>): Promise
   }
   restarting = true;
   try {
-    await stopServer();
+    await stopServer({ restart: true });
 
     let interrupted: Error | null = null;
     if (whileStopped) {

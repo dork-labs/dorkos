@@ -50,6 +50,20 @@ describe('POST /api/telemetry/events takes exactly what the telemetry registry l
     expect(await (await post([leaky])).json()).toEqual({ ok: true, accepted: 0 });
   });
 
+  // DOR-5005: a trace or span names a tool by kind only, and carries no PostHog content field.
+  it.each([
+    ['$ai_span', { $ai_span_name: 'Bash' }],
+    ['$ai_span', { $ai_input_state: 'ls ~' }],
+    ['$ai_span', { $ai_output_state: 'notes.txt' }],
+    ['$ai_trace', { $ai_error: 'Connection timeout' }],
+    ['$ai_trace', { $ai_trace_id: 'Fix the login page' }],
+    ['$ai_trace', { $set: { plan: 'x' } }],
+  ] as const)('refuses a %s carrying %o', async (name, extra) => {
+    const example = EXAMPLES[name];
+    const leaky = { ...example, properties: { ...example.properties, ...extra } };
+    expect(await (await post([leaky])).json()).toEqual({ ok: true, accepted: 0 });
+  });
+
   it('refuses the heartbeat and install payloads, which have their own routes', async () => {
     const res = await post([{ event: 'heartbeat_sent', properties: {}, ...envelope }]);
     expect(await res.json()).toEqual({ ok: true, accepted: 0 });

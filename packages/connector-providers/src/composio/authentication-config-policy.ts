@@ -55,7 +55,8 @@ const policy = z.object({
   shared_connection_fields: z.object({}).strict().optional(),
   // Composio added these to config reads in December 2026. `managed_app_id`
   // names Composio's own managed OAuth app and is null on every other config,
-  // so a string is accepted only on the managed branch below. `keyring_routed`
+  // so a string is accepted only on the managed branch below (which also
+  // accepts null, for a managed config not linked to an app). `keyring_routed`
   // binds a config to an encryption keyring DorkOS does not use. Neither value
   // goes into the projection.
   managed_app_id: z.null().optional(),
@@ -144,7 +145,8 @@ export function projectComposioAuthenticationConfigPolicy(
     managed
       ? policy.extend({
           credentials: managedCredentialSchema.optional(),
-          managed_app_id: z.string().min(1).max(200).optional(),
+          // Composio documents null as "not linked to a managed app"; it carries nothing.
+          managed_app_id: z.string().min(1).max(200).nullable().optional(),
         })
       : policy
   ).safeParse(raw);

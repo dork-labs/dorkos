@@ -175,9 +175,24 @@ describe('to-do routes', () => {
     expect(list.body).toMatchObject({ doneCount: 0, badge: 0, answersAgentTodos: true });
   });
 
-  it('gives a program on an install with no owner the stranger bound, shown on the to-do, and lets it change nothing', async () => {
+  it('proves the person at this computer on an install with no owner (ADR 261215-195850)', async () => {
     const made = await request(fixtureServer)
       .post('/api/todos')
+      .send({ what: 'Run the deploy', assignee: { kind: 'agent', agentId: 'agent-ana' } });
+    expect(made.status).toBe(201);
+    expect(made.body.strangerBound).toBe(false);
+    expect(power(made.body.id)).toEqual({ authority: 'person', marks: '{}' });
+    const changed = await request(fixtureServer)
+      .patch(`/api/todos/${made.body.id}`)
+      .send({ state: 'kept' });
+    expect(changed.status).toBe(200);
+    expect((await request(fixtureServer).get('/api/todos')).body.answersAgentTodos).toBe(true);
+  });
+
+  it('gives a page on another site, on an install with no owner, the stranger bound, shown on the to-do, and lets it change nothing', async () => {
+    const made = await request(fixtureServer)
+      .post('/api/todos')
+      .set('Sec-Fetch-Site', 'cross-site')
       .send({ what: 'Run the deploy', assignee: { kind: 'agent', agentId: 'agent-ana' } });
     expect(made.status).toBe(201);
     expect(made.body.strangerBound).toBe(true);
@@ -188,11 +203,13 @@ describe('to-do routes', () => {
 
     const changed = await request(fixtureServer)
       .patch(`/api/todos/${made.body.id}`)
+      .set('Sec-Fetch-Site', 'cross-site')
       .send({ state: 'kept' });
     expect(changed.status).toBe(403);
     expect(changed.body.code).toBe('forbidden');
     // So the app's list does not offer it: no check, no Run again (DOR-5700 follow-up).
-    expect((await request(fixtureServer).get('/api/todos')).body.answersAgentTodos).toBe(false);
+    const list = await request(fixtureServer).get('/api/todos').set('Sec-Fetch-Site', 'cross-site');
+    expect(list.body.answersAgentTodos).toBe(false);
   });
 
   it('reads one to-do for its card, with the chat its turn ran in, and 404s an unknown id', async () => {
@@ -242,7 +259,10 @@ describe('to-do routes', () => {
 
     it('lets it on an install with no owner account, at the stranger bound', async () => {
       const id = await personsTodo();
-      const res = await request(fixtureServer).patch(`/api/todos/${id}`).send({ state: 'kept' });
+      const res = await request(fixtureServer)
+        .patch(`/api/todos/${id}`)
+        .set('Sec-Fetch-Site', 'cross-site')
+        .send({ state: 'kept' });
       expect(res.status).toBe(200);
       expect(res.body.state).toBe('kept');
       expect(power(id)).toEqual({ authority: 'runtime-default', marks: '{"outsider":true}' });
