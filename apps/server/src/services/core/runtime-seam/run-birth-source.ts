@@ -13,7 +13,7 @@ export interface TaskRunBirthWriteContext {
 }
 
 /** A local heartbeat's selected day chat and its admitted run. */
-export interface HeartbeatBirthWriteContext {
+interface HeartbeatBirthWriteContext {
   kind: 'heartbeat';
   sessionId: string;
   runtime: string;

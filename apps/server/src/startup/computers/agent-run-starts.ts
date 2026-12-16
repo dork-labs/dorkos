@@ -13,7 +13,10 @@ import type { AgentRunBirth } from '../../services/core/runtime-seam/run-birth-s
 import { assertFreshSessionBirthKey } from '../../services/core/runtime-seam/session-birth-write.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { beatChatStartKey } from '../../services/heartbeats/beat-birth.js';
-import { messageOfRun } from '../../services/extensions/agent-send/agent-send-runs.js';
+import {
+  messageHoldsWords,
+  messageOfRun,
+} from '../../services/extensions/agent-send/agent-send-runs.js';
 import { requestOf } from '../../services/runs/effects/handlers/start-turn.js';
 import { StartPayloadSchema } from '../../services/runs/effects/start-payload.js';
 import { getRunRecord } from '../../services/runs/index.js';
@@ -23,7 +26,10 @@ export function localBirthGuard() {
   return isPersonalComputer() ? assertFreshSessionBirthKey : undefined;
 }
 
-/** Confirm the exact local start leased by this boot, including its admitted account and options. */
+/**
+ * Confirm the exact local start leased by this boot, including its admitted account and options.
+ * Returns the run with the words the port read for it, which the request was admitted with.
+ */
 function currentStart(db: Pick<Db, 'select'>, request: TurnStartRequest) {
   const record = getRunRecord();
   if (!record || request.attempt !== 1 || request.tier !== 'owner') return;
@@ -49,7 +55,7 @@ function currentStart(db: Pick<Db, 'select'>, request: TurnStartRequest) {
     go: true,
     ...(run.accountRef !== null ? { accountRef: run.accountRef } : {}),
   });
-  return isDeepStrictEqual(admitted, request) ? run : undefined;
+  return isDeepStrictEqual(admitted, request) ? { run, words } : undefined;
 }
 
 /** Prepare a local agent's reserved chat. Recheck the original owner at the first write. */
@@ -67,7 +73,7 @@ export function pendingAgentRunBirth(
     .get();
   if (!allocation) return;
   const record = getRunRecord();
-  const run = currentStart(db, request);
+  const run = currentStart(db, request)?.run;
   if (!run?.startKey) return;
   const key = run.startKey;
   const source = allocation.internalSource;
@@ -103,12 +109,12 @@ export function pendingAgentRunBirth(
         const agent = tx.select().from(agents).where(eq(agents.id, agentId)).get();
         return (
           record === getRunRecord() &&
-          current?.startKey === key &&
-          current.sourceRef === key &&
+          current?.run.startKey === key &&
+          current.run.sourceRef === key &&
           message?.agentId === agentId &&
           message.sessionId === sessionId &&
           message.status === 'queued' &&
-          message.content === request.content &&
+          messageHoldsWords(message, current.words) &&
           message.createdAt === allocation.createdAt &&
           starter?.kind === 'extension' &&
           !starter.carried &&
@@ -144,8 +150,8 @@ export function pendingAgentRunBirth(
       return (
         record === getRunRecord() &&
         key === beatChatStartKey(beatId, date, sessionId) &&
-        current?.startKey === key &&
-        current.sourceRef === null &&
+        current?.run.startKey === key &&
+        current.run.sourceRef === null &&
         owner === agentId &&
         beat?.agentId === agentId &&
         beat.turnSessionId === sessionId &&
