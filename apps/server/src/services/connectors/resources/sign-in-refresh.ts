@@ -47,7 +47,7 @@ export const SIGN_IN_REFRESH_INTERVAL_MS = 15 * 60_000;
  * How often sign-ins still waiting at the service are checked while nobody is
  * looking. A check with none waiting is one local read.
  */
-export const PENDING_SIGN_IN_CHECK_INTERVAL_MS = 30_000;
+const PENDING_SIGN_IN_CHECK_INTERVAL_MS = 30_000;
 
 /** The least time between two refreshes someone opening a page asks for. */
 export const SIGN_IN_REFRESH_MIN_GAP_MS = 60_000;
