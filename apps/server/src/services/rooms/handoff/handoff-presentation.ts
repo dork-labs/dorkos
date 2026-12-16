@@ -205,10 +205,7 @@ function kindOfLaunch(launchOrigin: string | null): RoomSharedFromKind {
  * @param roomKind - The kind of room the drafting chat is the agent's seat in, or `null` for a
  *   chat no room keeps.
  */
-export function sharedFromOf(
-  handoff: RoomHandoff,
-  roomKind: 'channel' | 'dm' | null
-): RoomSharedFrom {
+function sharedFromOf(handoff: RoomHandoff, roomKind: 'channel' | 'dm' | null): RoomSharedFrom {
   const { recipient } = handoff.admission;
   const kind: RoomSharedFromKind =
     roomKind === 'dm'

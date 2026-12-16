@@ -18437,7 +18437,7 @@ export interface components {
         };
         /** @enum {string} */
         RoomWaitingKind: "approval" | "question" | "elicitation";
-        /** @description Set on a post an agent's room chat made from a draft another of that agent's chats handed it (DOR-4065). People never see it; agents read it in room history and their turn context. Only the server writes it. */
+        /** @description Set on a post an agent's room chat made from a draft another of that agent's chats handed it (DOR-4065). The app never shows it; agents read it in room history and their turn context. It names no chat: a chat id opens nothing without that chat's own access. Only the server writes it. */
         RoomSharedFrom: {
             /** @description The chat that wrote the draft. */
             sessionId: string;
