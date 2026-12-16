@@ -962,7 +962,7 @@
     "@asteasolutions/zod-to-openapi": "9.1.0",
     "@dork-labs/cloud-api": "workspace:*",
     "@dork-labs/connector-providers": "workspace:*",
-    "semver": "^7.8.5",
+    "semver": "^7.8.6",
     "tldts": "7.0.28",
     "zod": "^4.6.6"
   },
