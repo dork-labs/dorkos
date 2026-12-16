@@ -18,6 +18,7 @@ import {
   pathPatternFromWorkflow,
   pathPatternOf,
   prGatesSignoff,
+  NOT_REQUIRED,
   securityPathPattern,
 } from './security-gate.mjs';
 import { REQUIRED_RULESET_NAME } from './security-required-checks.mjs';
@@ -534,7 +535,7 @@ test('unlabelled, no security paths: automatically approved', async () => {
   await checkPullRequest(f.api, prEvent, pattern, { write: true, requireApproval: false });
   await checkPullRequest(f.api, prEvent, pattern);
   assert.equal(f.statuses.head1[0].description, 'no security paths');
-  assert.match(f.comments[0].body, /github-actions\[bot\]/);
+  assert.deepEqual(f.comments, []);
 });
 
 test('Security approval followed by a rerun clears the PR gate', async () => {
@@ -1093,7 +1094,7 @@ test('fork verifier passes docs-only status written by trusted initializer', asy
   await checkPullRequest(f.api, prEvent, pattern, { write: true, requireApproval: false });
   await checkPullRequest(f.api, prEvent, pattern, { write: false });
   assert.equal(f.writes.length, 1);
-  assert.equal(f.comments.length, 1);
+  assert.equal(f.comments.length, 0);
 });
 
 test('privileged initializer is confined to main, never the fork head or a base branch', () => {
@@ -1150,50 +1151,61 @@ test('all verifier runs are read-only, including same-repo PRs and merge groups'
   assert.doesNotMatch(verifier, /^ {4}if:/m);
 });
 
-test('initializer audits only observed state changes, without rendering target_url', async () => {
+/** Run `fn` with console.log captured; returns the lines it logged. */
+async function logsOf(fn) {
+  const logged = [];
+  const log = console.log;
+  console.log = (line) => logged.push(String(line));
+  try {
+    await fn();
+  } finally {
+    console.log = log;
+  }
+  return logged.filter((line) => line.startsWith('security-gate audit: '));
+}
+
+test('the initializer posts no PR comment; who set the status goes to the job log (Dec 16)', async () => {
+  // The per-head "security-review = pending" comment read as a wait for Security:
+  // 70 of 109 post-open signs Dec 2-16 followed a hold "waiting on Security".
   const f = fixture();
+  f.api.comment = async () => {
+    throw new Error('the gate must not comment on a PR');
+  };
   const initialize = () =>
     checkPullRequest(f.api, prEvent, pattern, { write: true, requireApproval: false });
-  await initialize();
-  await initialize();
-  assert.equal(f.comments.length, 1);
-  f.statuses.head1 = [{ ...approved, target_url: 'https://untrusted.example/FAKE_APPROVAL' }];
-  await initialize();
-  await initialize();
-  assert.equal(f.comments.length, 2);
-  assert.match(f.comments[1].body, /head1.*@dorkos-security-review/);
-  assert.doesNotMatch(f.comments[1].body, /untrusted|FAKE_APPROVAL/);
-});
-
-test('the audit comment says pr-gates decides, not a label (Nov 30)', async () => {
-  const f = fixture();
-  await checkPullRequest(f.api, prEvent, pattern, { write: true, requireApproval: false });
-  assert.equal(f.comments.length, 1);
-  const [body] = f.comments.map((c) => c.body);
-  assert.match(body, /Not a merge requirement: `pr-gates` decides/);
-  assert.match(body, /cloud Security lens \(`security-verdict`\) or on Security's signed review/);
-  assert.doesNotMatch(body, /approvals require/i);
-  assert.ok(
-    body.indexOf('Not a merge requirement') < body.indexOf('For the record'),
-    'what decides the merge comes first'
-  );
-});
-
-test('label-at-head: the audit comment says pr-gates decides, then the label rule', async () => {
-  const f = fixture();
-  await checkPullRequest(f.api, prEvent, pattern, {
-    write: true,
-    requireApproval: false,
-    botUserId: '0',
+  const audits = await logsOf(async () => {
+    await initialize();
+    f.statuses.head1 = [{ ...approved, target_url: 'https://untrusted.example/FAKE_APPROVAL' }];
+    await initialize();
   });
-  assert.equal(f.comments.length, 1);
-  const [body] = f.comments.map((c) => c.body);
-  assert.match(body, /^Security gate: .*\n.*\n\nNot a merge requirement: `pr-gates` decides/s);
+  assert.deepEqual(f.comments, []);
+  assert.equal(audits.length, 2);
+  assert.match(audits[0], /PR #1 security-review = pending on head1, set by github-actions\[bot\]/);
   assert.match(
-    body,
-    /For the record, the `security-review` status itself turns success only on a security-reviewed label/
+    audits[1],
+    /= success on head1, set by dorkos-security-review\[bot\], status id 123/
   );
-  assert.doesNotMatch(body, /approvals require/i);
+  assert.doesNotMatch(audits.join('\n'), /untrusted|FAKE_APPROVAL/);
+});
+
+test('label-at-head: the initializer posts no PR comment either', async () => {
+  const f = fixture({ labels: [] });
+  f.api.comment = async () => {
+    throw new Error('the gate must not comment on a PR');
+  };
+  const audits = await logsOf(() =>
+    checkPullRequest(f.api, prEvent, pattern, {
+      write: true,
+      requireApproval: false,
+      botUserId: '0',
+    })
+  );
+  assert.deepEqual(f.comments, []);
+  assert.equal(audits.length, 1);
+  assert.doesNotMatch(
+    readFileSync(new URL('./security-gate.mjs', import.meta.url), 'utf8'),
+    /api\.comment\(/
+  );
 });
 
 test('a sensitive head gets a pending security-review that says it is not required', async () => {
@@ -1201,7 +1213,8 @@ test('a sensitive head gets a pending security-review that says it is not requir
   await checkPullRequest(f.api, prEvent, pattern, { write: true, requireApproval: false });
   const review = (f.statuses.head1 ?? []).find((s) => s.context === 'security-review');
   assert.equal(review?.state, 'pending');
-  assert.equal(review?.description, 'Not required: pr-gates decides (cloud lens or signed review)');
+  assert.equal(review?.description, NOT_REQUIRED);
+  assert.equal(NOT_REQUIRED, 'Not required: pr-gates decides (cloud review or signed marker)');
 });
 
 /** Local model of GitHub selecting main's workflow, followed by base checkout.
