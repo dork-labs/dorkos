@@ -31,7 +31,18 @@ The /telemetry table updates itself from the registry. Change the page's prose b
 
 ## The daily cap
 
-The usage reporter sends at most 60 usage events per install per UTC day (`USAGE_DAILY_CAP` in `usage-reporter.ts`). The count is kept in `telemetry-funnel.json` in the data directory, so a restart does not reset it. `instance_active` and `workspace_snapshot` are outside the cap: each already sends at most once a day. So are `app_updated`, `onboarding_step_completed` and `onboarding_completed`, which happen a handful of times in an install's life. `server_restarted` has its own allowance of 10 a day (`SERVER_RESTARTED_DAILY_CAP`), `telemetry_choice_made` one of 3 a day (`TELEMETRY_CHOICE_DAILY_CAP`) and `agent_turn_completed` one of 100 a day (`AGENT_TURN_DAILY_CAP`), each kept and reset the same way, and none counts toward the 60. The daily ping (`heartbeat_sent`) has its own sender and is not counted either. An event over the cap is dropped whole and counted in a local debug log line; nothing is sent about it.
+The usage reporter limits how many events one install sends per UTC day, with separate daily allowances so one kind of event can never use up another's (`usage-allowances.ts`). Each count is kept in `telemetry-funnel.json` in the data directory, so a restart does not reset it.
+
+| Allowance                    | Events                                                                                                                                                     | Per day |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| shared (`USAGE_DAILY_CAP`)   | every usage event not listed below                                                                                                                         | 60      |
+| chatty (`CHATTY_DAILY_CAP`)  | `message_sent`, `chat_opened`                                                                                                                              | 60      |
+| rare (`RARE_DAILY_CAP`)      | `agent_created`, `agent_paused`, `room_created`, `schedule_created`, `connection_granted`, `connection_removed`, `mcp_server_added`, `extension_installed` | 30      |
+| `SERVER_RESTARTED_DAILY_CAP` | `server_restarted`                                                                                                                                         | 10      |
+| `TELEMETRY_CHOICE_DAILY_CAP` | `telemetry_choice_made`                                                                                                                                    | 3       |
+| `AGENT_TURN_DAILY_CAP`       | `agent_turn_completed`                                                                                                                                     | 100     |
+
+`instance_active` and `workspace_snapshot` are outside every allowance: each already sends at most once a day. So are `app_updated`, `onboarding_step_completed` and `onboarding_completed`, which happen a handful of times in an install's life. The daily ping (`heartbeat_sent`) has its own sender and is not counted either. The rare events have their own small allowance because the dashboards count them one by one: on a busy day the chatty events used to fill the shared one soon after midnight UTC and silently drop them. An event over its allowance is dropped whole; nothing is sent about it. The drops are logged locally at info, once per UTC day (and at shutdown), as counts by allowance only.
 
 ## Changing a field that ships
 
