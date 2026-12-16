@@ -56,7 +56,7 @@ const CASES = ORIGINS.flatMap((launchOrigin) =>
 );
 
 describe('one reach rule for a mini app', () => {
-  it('lets ctx.agent.send reach exactly the chats it reached before the move', async () => {
+  it('lets ctx.agent.send and a watch reach exactly the chats send reached before the move', async () => {
     const allowed = CASES.filter((c) =>
       allowedBefore(c.launchOrigin, c.roomBound, ownerOf(c.owner))
     );
@@ -74,6 +74,8 @@ describe('one reach rule for a mini app', () => {
       // The moved rule, read directly, says the same.
       const facts = { bound: true, launchOrigin: c.launchOrigin, roomBound: c.roomBound, owner };
       expect(mayAppReachChat(EXT, facts) === null, JSON.stringify(c)).toBe(before);
+      // A watch's register asks the service the same question (P28, Security ask 3).
+      expect((await h.service.reachOf(EXT, to)) === null, JSON.stringify(c)).toBe(before);
       const send = h.service.send(EXT, { to, text: 'x', idempotencyKey: to });
       if (before) {
         await expect(send, JSON.stringify(c)).resolves.toMatchObject({ sessionId: to });

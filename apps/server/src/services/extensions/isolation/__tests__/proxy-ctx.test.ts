@@ -47,6 +47,7 @@ function setup(
     failSend?: boolean;
     tools?: ToolHandleCheck[];
     connections?: boolean;
+    wakes?: boolean;
   } = {}
 ) {
   const sent: ChildMessage[] = [];
@@ -61,6 +62,7 @@ function setup(
       displayName: 'Ext A',
       allowAgents: options.allowAgents ?? false,
       ...(options.connections !== undefined ? { connections: options.connections } : {}),
+      ...(options.wakes !== undefined ? { wakes: options.wakes } : {}),
       personRefusal: PERSON_REFUSAL,
       tools: options.tools ?? TOOLS,
       ctx: {
@@ -77,6 +79,29 @@ function setup(
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe('proxy ctx wakes (one-wake §7.4)', () => {
+  // Purpose: P23 in the child: a copy without allow.wakes has no ctx.wakes, so the probe tells the truth.
+  it('has no wakes unless the host says it has them', () => {
+    expect('wakes' in setup().ctx).toBe(false);
+    expect('wakes' in setup({ wakes: false }).ctx).toBe(false);
+  });
+
+  // Purpose: with them, each member is a plain call the host answers, carrying no chat.
+  it('sends register, fire, cancel and list as calls', () => {
+    const t = setup({ wakes: true });
+    void t.ctx.wakes!.register({ callId: 'c1', label: 'PR #1' });
+    void t.ctx.wakes!.fire({ registrationId: 'r1', eventId: 'e1', text: 'x' });
+    void t.ctx.wakes!.cancel({ registrationId: 'r1' });
+    void t.ctx.wakes!.list();
+    expect(t.sent.map((m) => (m as { path?: string }).path)).toEqual([
+      'wakes.register',
+      'wakes.fire',
+      'wakes.cancel',
+      'wakes.list',
+    ]);
+  });
 });
 
 describe('proxy ctx connections (DOR-3547)', () => {

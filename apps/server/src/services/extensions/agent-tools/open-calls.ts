@@ -18,8 +18,8 @@
  * or one made while the next turn runs, can't register (spec
  * `one-wake-and-watchers` §7.1). With no run at open, there is none to match.
  *
- * Nothing outside tests reads the table yet: a later wake API resolves a
- * `callId` through {@link getOpenCall}, for the calling extension only.
+ * `ctx.wakes.register` resolves a `callId` through {@link getOpenCall}, for the
+ * calling extension only (`wakes/extension-wakes.ts`).
  *
  * @module services/extensions/agent-tools/open-calls
  */
@@ -48,6 +48,9 @@ export interface OpenCall {
 }
 
 const openCalls = new Map<string, OpenCall>();
+
+/** Calls that have made (or are making) their one registration, until they close. */
+const registering = new Set<string>();
 
 /**
  * Open an entry for a call that is starting and return its new `callId`.
@@ -84,6 +87,29 @@ export function openCall(input: {
  */
 export function closeCall(callId: string): void {
   openCalls.delete(callId);
+  registering.delete(callId);
+}
+
+/**
+ * Claim an open call's one registration (spec `one-wake-and-watchers` §7.1):
+ * `true` the first time, `false` for a call that already claimed it.
+ *
+ * @param callId - An open call's id, already checked with {@link getOpenCall}.
+ */
+export function claimRegistration(callId: string): boolean {
+  if (registering.has(callId)) return false;
+  registering.add(callId);
+  return true;
+}
+
+/**
+ * Give a claim back when the registration was refused, so nothing was saved
+ * and the call may try again while it is open.
+ *
+ * @param callId - The call whose claim to drop.
+ */
+export function releaseRegistration(callId: string): void {
+  registering.delete(callId);
 }
 
 /**
@@ -93,7 +119,7 @@ export function closeCall(callId: string): void {
  *
  * @param callId - The id the extension was handed.
  * @param extensionId - The extension asking.
- * @internal Read only by tests until the wake API's `register` uses it.
+ * @internal Read by `ctx.wakes.register` (`wakes/extension-wakes.ts`).
  */
 export function getOpenCall(callId: string, extensionId: string): OpenCall | undefined {
   const entry = openCalls.get(callId);

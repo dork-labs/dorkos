@@ -78,6 +78,7 @@ export interface ProxyCtxDeps {
     | 'personRefusal'
     | 'tools'
     | 'connections'
+    | 'wakes'
   >;
   /** The extension API's error classes. */
   errors: ProxyErrorClasses;
@@ -463,6 +464,8 @@ export function createProxyCtx(deps: ProxyCtxDeps): ProxyCtx {
   // Only a copy the host gave connections to has them, so probing for the
   // member tells the truth (DOR-3547). The host refuses the calls either way.
   if (init.connections !== true) delete (ctx as { connections?: unknown }).connections;
+  // The same for `ctx.wakes`: only a copy that declares `allow.wakes` (one-wake §7.4).
+  if (init.wakes !== true) delete (ctx as { wakes?: unknown }).wakes;
 
   const answer = (id: number, ok: boolean, payload: unknown): void => {
     if (!running.delete(id)) return; // cancelled: the host no longer wants it

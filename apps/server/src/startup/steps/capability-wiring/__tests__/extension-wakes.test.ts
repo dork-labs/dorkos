@@ -15,6 +15,7 @@ import {
   resetSessionKeys,
 } from '../../../../services/session/resolution/session-key-registry.js';
 import { createWakesPortSlot } from '../../../../services/extensions/wakes/wake-port.js';
+import type { RecordAuditInput } from '../../../../services/record/audit/audit-trail.js';
 import { wireExtensionWakes } from '../extension-wakes.js';
 
 const APP = 'pr-watcher-demo';
@@ -28,9 +29,11 @@ beforeEach(() => {
   db = createTestDb();
   wakes = new WakeStore(db, { effects: new EffectStore(db) });
   live = new Map();
+  audited = [];
 });
 
-/** The port as startup wires it, over this test's store and live runs. */
+let audited: RecordAuditInput[];
+/** The port as startup wires it, over this test's store and live runs, auditing into `audited`. */
 const port = () => {
   const slot = createWakesPortSlot();
   wireExtensionWakes(
@@ -38,12 +41,16 @@ const port = () => {
       wakes,
       store: { liveRunOf: (id) => (live.has(id) ? ({ id: live.get(id) } as never) : undefined) },
     },
-    slot
+    slot,
+    (line) => void audited.push(line)
   );
   return slot.get()!;
 };
 const register = (extensionId: string, sessionId = 'chat-demo-1') =>
-  port().register({ sessionId, extensionId, label: 'PR #123 in acme/site' });
+  port().register(
+    { sessionId, extensionId, label: 'PR #123 in acme/site' },
+    { runId: 'run-demo-1', how: 'live-run' }
+  );
 const endedNotices = () =>
   db
     .select()
@@ -61,6 +68,23 @@ describe('the wake port over the wake store', () => {
     } finally {
       resetSessionKeys();
     }
+  });
+
+  // Purpose: Security's ask: until C10 the trail says the run is the chat's live run, not the call's own.
+  it('records the run and how it was bound, in the store and the audit line', () => {
+    const saved = register(APP);
+    expect(wakes.get(saved.id)?.askedByRunId).toBe('run-demo-1');
+    expect(audited).toHaveLength(1);
+    expect(audited[0]).toMatchObject({
+      action: 'wake.watch_registered',
+      target: { type: 'wake_registration', id: saved.id },
+    });
+    expect(audited[0]!.change).toEqual(
+      expect.arrayContaining([
+        { field: 'runId', after: 'run-demo-1' },
+        { field: 'runBinding', after: 'live-run' },
+      ])
+    );
   });
 
   // Purpose: removing a mini app ends exactly its active watches and tells each chat once.

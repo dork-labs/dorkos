@@ -25,9 +25,15 @@ import type {
 export interface ExtensionWakesPort {
   /**
    * Make a registration. Its `sessionId` is the one the surface bound the
-   * tool call to; the port resolves it to the chat's own key before saving.
+   * tool call to; the port resolves it to the chat's own key before saving,
+   * records the run, and writes the audit line naming how the run was bound:
+   * `live-run`, the chat's live run when the call opened and still live at
+   * `register`, until step 6's C10 (DOR-4926) binds each call to its own run.
    */
-  register(input: NewWakeRegistration): WakeRegistration;
+  register(
+    input: NewWakeRegistration,
+    binding: { runId: string; how: 'live-run' }
+  ): WakeRegistration;
   /** Fire one; saved before it answers. */
   fire(input: WakeFireInput): Promise<WakeFireAnswer>;
   /** Stop one the mini app holds (`cancelled` by `app`); its chat is told once. */

@@ -116,7 +116,7 @@ import {
   waitOf,
 } from './agent-send-runs.js';
 import { DeliveryListeners } from './agent-send-listeners.js';
-import { mayAppReachChat } from './chat-reach.js';
+import { mayAppReachChat, type ChatReachFacts, type ChatReachRefusal } from './chat-reach.js';
 
 export type { SessionFacts } from './agent-send-defaults.js';
 
@@ -512,12 +512,8 @@ export class AgentSendService {
         throw new AgentSendError('unavailable', 'Agents aren’t loaded yet. Try again in a moment.');
       throw new AgentSendError('not_found', 'There is no agent or chat with that id here.');
     }
-    // The one rule a watch meets too (`chat-reach.ts`). Whose chat it is: one
-    // an extension keeps with an agent, or one in a chain an extension started.
-    const refusal = mayAppReachChat(extensionId, {
-      ...facts,
-      owner: this.deps.store.keptChatOwner(to) ?? facts.startedByExtension,
-    });
+    // The one rule a watch meets too (`chat-reach.ts`, {@link reachOf}).
+    const refusal = mayAppReachChat(extensionId, this.reachFacts(to, facts));
     if (refusal === 'other_app') {
       throw new AgentSendError('not_allowed', 'That chat belongs to another extension.');
     }
@@ -528,6 +524,26 @@ export class AgentSendService {
       );
     }
     return { sessionId: to };
+  }
+
+  /**
+   * Whether `extensionId` may reach chat `chatId` by the one rule its messages
+   * meet (`chat-reach.ts`): `null` when it may, otherwise why not. A watch's
+   * `register` asks this, so the two can never answer differently.
+   *
+   * @param extensionId - The mini app asking.
+   * @param chatId - The chat, as the surface bound it.
+   */
+  async reachOf(extensionId: string, chatId: string): Promise<ChatReachRefusal | null> {
+    return mayAppReachChat(
+      extensionId,
+      this.reachFacts(chatId, await this.describeSession(chatId))
+    );
+  }
+
+  /** A chat's facts for the reach rule. Whose it is: one an extension keeps, or one in a chain it started. */
+  private reachFacts(chatId: string, facts: SessionFacts): ChatReachFacts {
+    return { ...facts, owner: this.deps.store.keptChatOwner(chatId) ?? facts.startedByExtension };
   }
 
   /**
