@@ -2,10 +2,10 @@
 id: 261123-005727
 title: credential-free-build stops running out of memory mid-build
 kind: incident-fix
-status: proposed
+status: active
 actor: agent
 gates: [wf.credential-free-build.credential-free-build]
-prs: []
+prs: [4151]
 hypothesis:
   metric: 'gate.wf.credential-free-build.credential-free-build.ejections_caused'
   slo: queue-green
@@ -58,3 +58,14 @@ own turbo call at a higher concurrency, after `build typecheck` at 2. Raise the 
 above 2 only if the memory watch's peaks at 2 stay under about 8 GB across wide affected
 sets. Look elsewhere (the runner, not these flags) if a kill-signature ejection recurs with
 the watch showing a peak well under 16 GB.
+
+## Evaluation, Dec 16
+
+Verdict (`ci-steward-data:verdicts/261123-005727.json`, computed 2026-12-01): **inconclusive**,
+confounded by 261124-012610, which changed the same gate inside the after-window. Metric
+`ejections_caused`: ledger baseline 6, before-window 9 (6 days), after-window 0 (6 days), target 0.
+The queue-green share it names went 0.8638 to 0.7879, but this gate caused no ejections in that
+window, so the drop is not this gate's.
+
+Decision: keep (`status: active`, PR #4151). The metric hit its target and two tasks at a time is
+still the only setting that fits in 16 GB.
