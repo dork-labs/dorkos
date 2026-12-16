@@ -66,3 +66,9 @@ Needs a decision (`status: active` for now, PR #4190): split the PR shard p50 by
 faster than fallback runs; otherwise cache or share the graph read across shards, or revert. This
 entry's own revert tests (an ejection traced to a skipped test, `ejections_caused` above its floor)
 were not checked here.
+
+**Decided, Dec 16: keep.** Ledger 261216-130117 (#5753) split the PR shard times by lane: the
+slowest shard's p50 is 13.8 min on runs the lane takes (16 runs), against 30.0 min on runs without
+it (40). The rise above came from the expired shard timings, not this lane. Each shard spends about
+100 s reading the import graph; planning once up front would lengthen the slowest shard, so the
+read stays per shard.
