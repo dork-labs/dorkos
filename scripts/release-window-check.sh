@@ -536,6 +536,10 @@ case "$mode" in
     version_changes "$MERGE_BASE" "$want" || no "#$pr does not change VERSION, so it is not a release."
     release_files "$pr"
     check_release "$pr" pr
+    # The file list was read live: a force-push after the head check could
+    # have swapped it for another head's. Same head again, or no pass.
+    gh_read "$work/again" "repos/$REPO/pulls/$pr" --jq .head.sha || err "could not read #$pr (pulls API)"
+    [ "$(cat "$work/again")" = "$want" ] || no "#$pr's head moved while this check read it."
     echo "backmerge v$V pr=$pr head=$want"
     ;;
   rerun-list)

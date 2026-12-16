@@ -33,6 +33,8 @@ NOTES=apps/server/src/services/session/new-since/agent-release-notes.ts
 #   FAKE_CHANGED   what pulls/<n> answers
 #   FAKE_PR_STATE  what pulls/<n> answers to --jq .state (default open)
 #   FAKE_BASE_REF  the base branch pulls/<n> answers beside the state (default main)
+#   FAKE_HEAD_SHA_AGAIN  what pulls/<n> answers to --jq .head.sha (a later read;
+#                  default FAKE_HEAD_SHA)
 #   FAKE_TAG_REF   what git/ref/tags/v<V> answers ("" is a 404)
 #   FAKE_COMMITS   the merge group's total_commits (compare/<GB>...)
 #   FAKE_GROUPING  main's merge queue grouping_strategy (rules/branches/main)
@@ -66,6 +68,7 @@ case $url in
     down pull
     [ "$jq" != .state ] || { echo "${FAKE_PR_STATE:-open}"; exit 0; }
     [ "$jq" != .head.ref ] || { echo "$FAKE_HEAD_REF"; exit 0; }
+    [ "$jq" != .head.sha ] || { echo "${FAKE_HEAD_SHA_AGAIN:-$FAKE_HEAD_SHA}"; exit 0; }
     case $jq in *.base.ref*) printf '%s\t%s\n' "${FAKE_PR_STATE:-open}" "${FAKE_BASE_REF:-main}"; exit 0 ;; esac
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$FAKE_AUTHOR" "$FAKE_TYPE" "$FAKE_HEAD_REPO" "$FAKE_HEAD_REF" \
       "$FAKE_HEAD_SHA" "${FAKE_CHANGED:-$(printf '%s\n' "$FAKE_FILES" | wc -l | tr -d ' ')}" ;;
@@ -203,7 +206,7 @@ fresh() {
   export FAKE_HEAD_REF=release-backmerge/v1.3.0 FAKE_HEAD_SHA=$HD FAKE_TAG_REF=$'tag\t'$AT
   export PR_BASE_REF=main PR_AUTHOR='dorkos-merge-tail[bot]' PR_AUTHOR_TYPE=Bot
   export PR_HEAD_REPO=made-up/repo PR_HEAD_REF=release-backmerge/v1.3.0 PR_HEAD_SHA=$HD
-  unset FAKE_PR_STATE FAKE_BASE_REF FAKE_CHANGED FAKE_FAIL FAKE_NPM FAKE_COMMITS FAKE_GROUPING FAKE_PARENTS FAKE_PARENT FAKE_TITLE FAKE_GROUP_FILES FAKE_NO_FILES
+  unset FAKE_PR_STATE FAKE_BASE_REF FAKE_HEAD_SHA_AGAIN FAKE_CHANGED FAKE_FAIL FAKE_NPM FAKE_COMMITS FAKE_GROUPING FAKE_PARENTS FAKE_PARENT FAKE_TITLE FAKE_GROUP_FILES FAKE_NO_FILES
   export MERGE_FREEZE='' RELEASE_HAND_PR=''
 }
 

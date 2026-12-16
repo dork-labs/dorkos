@@ -484,7 +484,9 @@ export function prGatesSignoff(number, sha, run = execFile) {
     run(
       'bash',
       [PR_GATES_CHECK, 'signoff', String(number), sha],
-      { env: process.env, timeout: 60_000, maxBuffer: 1 << 20 },
+      // 3 minutes: a release back-merge with no sign-off runs release-window's
+      // file-by-file proof here (ledger 261215-230000), about 35s measured.
+      { env: process.env, timeout: 180_000, maxBuffer: 1 << 20 },
       (error, stdout, stderr) => {
         const said = `${stdout ?? ''}\n${stderr ?? ''}`
           .split('\n')

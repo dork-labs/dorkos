@@ -394,6 +394,10 @@ fresh
 brun "$QH"
 refused 'backmerge: a head that moved' 'head is now bbbbbbbbbb, not ffffffffff'
 fresh
+FAKE_HEAD_SHA_AGAIN=$QH brun
+refused 'backmerge: a head that moves while its files are read (force-push)' 'head moved while this check read it'
+check 'backmerge: ... prints no proof line' no "$(has "$out" 'backmerge v')"
+fresh
 FAKE_PR_STATE=closed brun
 refused 'backmerge: a closed PR' '#31 is not open'
 fresh
