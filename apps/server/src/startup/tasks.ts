@@ -39,6 +39,7 @@ import { setTasksEnabled } from '../services/tasks/task-state.js';
 import { setTaskViewReader } from '../services/tasks/view/task-view-capabilities.js';
 import { taskViewReader } from '../routes/task-view-reader.js';
 import type { TaskStore } from '../services/tasks/task-store.js';
+import type { ConnectorReadDeps } from '../services/tasks/connector-reads/resolve-connector-reads.js';
 import { ensureDefaultTemplates } from '../services/tasks/task-templates.js';
 import { readOperatorTimeZone } from '../services/core/config/operator-time-zone.js';
 import { portTaskTurns } from '../services/tasks/execution/task-turns.js';
@@ -73,6 +74,8 @@ export interface TasksStartupDeps {
   currentAdapterManager: () => AdapterManager | undefined;
   /** The names of the routers mounted so far, for the boot log line. */
   mountedRouters: string[];
+  /** The owner's connector grants, for a schedule's connector reads (DOR-4832). */
+  connectorReads?: ConnectorReadDeps;
 }
 
 /** What `index.ts` keeps from Tasks, all absent when Tasks is off. */
@@ -215,6 +218,7 @@ export async function startTasks(deps: TasksStartupDeps): Promise<StartedTasks> 
       defaultTimezone: readOperatorTimeZone,
       ...(meshCore && { meshCore }),
       activity: activityService,
+      ...(deps.connectorReads && { connectorReads: deps.connectorReads }),
     };
     // The app's task reads, served by the capability mount (DOR-4978).
     setTaskViewReader(taskViewReader(honoDeps.tasks));

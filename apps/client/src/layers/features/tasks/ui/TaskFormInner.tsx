@@ -27,6 +27,7 @@ import { TimezoneCombobox } from './TimezoneCombobox';
 import { TaskAgentField, type TaskAgentRoster } from './TaskAgentField';
 import { TaskAutonomyConfirm } from './autonomy/TaskAutonomyConfirm';
 import { TaskAutonomyField } from './autonomy/TaskAutonomyField';
+import { ScheduleConnectorReads } from '@/layers/features/schedule-approval';
 import { TaskExecutionFields } from './TaskExecutionFields';
 import { useAgentRuntimeState, useTaskExecution } from './use-task-execution';
 import {
@@ -381,6 +382,7 @@ export function ScheduleForm({
               />
             )}
           </form.AppField>
+          {editTask && <ScheduleConnectorReads task={editTask} />}
 
           {/* ── Schedule (optional) ── */}
           <CollapsibleFieldCard

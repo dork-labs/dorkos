@@ -223,6 +223,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'tasks.view_list',
   'tasks.view_runs',
   'tasks.view_run',
+  'tasks.view_connector_reads',
   'tasks.list_templates',
   'sessions.get_runtime_type',
   'sessions.get_settings',

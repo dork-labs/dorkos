@@ -2576,6 +2576,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{id}/connector-reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See what a schedule’s connected-app reads match
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Each read from a connected app the schedule’s file asks for, as it matches the owner’s grants now: the account and the exact operation version, or why it can’t be approved.
+         */
+        get: operations["tasks.view_connector_reads"];
+        put?: never;
+        /**
+         * Approve a schedule’s connected-app reads
+         * @description Approves the matches you saw: each names its request, account and exact operation revision, which must still be what `GET` answers (DOR-4832). Its Never ask runs may then make that read, and only that one, while the file still asks for it. An approval never moves to a newer revision by itself. Only a person can use it, never from the network, and it waits for the owner to confirm it’s them.
+         */
+        post: operations["tasks.approveConnectorReads"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/runs/{id}": {
         parameters: {
             query?: never;
@@ -17618,6 +17644,8 @@ export interface components {
             requestedPermissionMode?: components["schemas"]["PermissionMode"] | null;
             requestedAllow?: string[] | null;
             approvedAllow?: string[] | null;
+            requestedConnectorReads?: string[];
+            approvedConnectorReads?: components["schemas"]["ApprovedConnectorRead"][];
             folderRules?: {
                 /** @enum {string} */
                 status: "approved" | "waiting" | "none" | "unavailable";
@@ -17678,6 +17706,14 @@ export interface components {
         };
         /** @enum {string} */
         PermissionMode: "default" | "plan" | "acceptEdits" | "dontAsk" | "bypassPermissions" | "auto";
+        ApprovedConnectorRead: components["schemas"]["ConnectorReadMatch"] & {
+            agentId: string;
+        };
+        ConnectorReadMatch: {
+            request: string;
+            connectionId: string;
+            operationRevisionId: string;
+        };
         TaskRunPlace: {
             /** @enum {string} */
             kind: "agent";
@@ -17821,6 +17857,25 @@ export interface components {
         TriggerTaskRequest: {
             /** @description The mode picked on the approval card; the stricter of it and the cap runs. */
             permissionMode?: string;
+        };
+        TaskConnectorReadsResponse: {
+            reads: components["schemas"]["TaskConnectorRead"][];
+        };
+        TaskConnectorRead: {
+            request: string;
+            toolkit: string;
+            operationSlug: string;
+            /** @enum {string} */
+            status: "approved" | "ready" | "stale" | "refused";
+            /** @enum {string} */
+            reason?: "no_agent" | "no_connection" | "several_connections" | "not_granted" | "not_a_read" | "unavailable";
+            connectionId?: string;
+            connectionLabel?: string;
+            operationRevisionId?: string;
+            toolkitVersion?: string;
+        };
+        ApproveTaskConnectorReadsRequest: {
+            reads: components["schemas"]["ConnectorReadMatch"][];
         };
         CancelTaskRunResponse: {
             /** @enum {boolean} */
@@ -33320,6 +33375,201 @@ export interface operations {
                 };
             };
             /** @description `precondition_failed`: the file changed again since the cap you saw */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "tasks.view_connector_reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The schedule. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description See what a schedule’s connected-app reads match result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskConnectorReadsResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "tasks.approveConnectorReads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveTaskConnectorReadsRequest"];
+            };
+        };
+        responses: {
+            /** @description Each request, as it matches now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskConnectorReadsResponse"];
+                };
+            };
+            /** @description The body names no read, or the schedule has no agent */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Only a person can do this, and not from the network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Schedule not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Connected apps are off on this computer */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: a read changed since you looked */
             412: {
                 headers: {
                     [name: string]: unknown;

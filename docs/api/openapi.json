@@ -13792,6 +13792,19 @@
             },
             "maxItems": 20
           },
+          "requestedConnectorReads": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20
+          },
+          "approvedConnectorReads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovedConnectorRead"
+            }
+          },
           "folderRules": {
             "type": "object",
             "properties": {
@@ -14031,6 +14044,46 @@
           "dontAsk",
           "bypassPermissions",
           "auto"
+        ]
+      },
+      "ApprovedConnectorRead": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ConnectorReadMatch"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "agentId": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "agentId"
+            ]
+          }
+        ]
+      },
+      "ConnectorReadMatch": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string"
+          },
+          "connectionId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
+          },
+          "operationRevisionId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
+          }
+        },
+        "required": [
+          "request",
+          "connectionId",
+          "operationRevisionId"
         ]
       },
       "TaskRunPlace": {
@@ -14727,6 +14780,88 @@
           }
         },
         "additionalProperties": false
+      },
+      "TaskConnectorReadsResponse": {
+        "type": "object",
+        "properties": {
+          "reads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskConnectorRead"
+            }
+          }
+        },
+        "required": [
+          "reads"
+        ]
+      },
+      "TaskConnectorRead": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string"
+          },
+          "toolkit": {
+            "type": "string"
+          },
+          "operationSlug": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "ready",
+              "stale",
+              "refused"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "no_agent",
+              "no_connection",
+              "several_connections",
+              "not_granted",
+              "not_a_read",
+              "unavailable"
+            ]
+          },
+          "connectionId": {
+            "type": "string"
+          },
+          "connectionLabel": {
+            "type": "string"
+          },
+          "operationRevisionId": {
+            "type": "string"
+          },
+          "toolkitVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "request",
+          "toolkit",
+          "operationSlug",
+          "status"
+        ]
+      },
+      "ApproveTaskConnectorReadsRequest": {
+        "type": "object",
+        "properties": {
+          "reads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorReadMatch"
+            },
+            "minItems": 1,
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "reads"
+        ]
       },
       "CancelTaskRunResponse": {
         "type": "object",
@@ -48502,6 +48637,253 @@
         },
         "operationId": "tasks.approveFile",
         "x-stability": "stable"
+      }
+    },
+    "/api/tasks/{id}/connector-reads": {
+      "post": {
+        "operationId": "tasks.approveConnectorReads",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Approve a schedule’s connected-app reads",
+        "description": "Approves the matches you saw: each names its request, account and exact operation revision, which must still be what `GET` answers (DOR-4832). Its Never ask runs may then make that read, and only that one, while the file still asks for it. An approval never moves to a newer revision by itself. Only a person can use it, never from the network, and it waits for the owner to confirm it’s them.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveTaskConnectorReadsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Each request, as it matches now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskConnectorReadsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body names no read, or the schedule has no agent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only a person can do this, and not from the network",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Schedule not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Connected apps are off on this computer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: a read changed since you looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "stable"
+      },
+      "get": {
+        "operationId": "tasks.view_connector_reads",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "See what a schedule’s connected-app reads match",
+        "description": "**Preview.** This operation may change in any release.\n\nEach read from a connected app the schedule’s file asks for, as it matches the owner’s grants now: the account and the exact operation version, or why it can’t be approved.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The schedule."
+            },
+            "required": true,
+            "description": "The schedule.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "See what a schedule’s connected-app reads match result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskConnectorReadsResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
       }
     },
     "/api/tasks/runs/{id}": {

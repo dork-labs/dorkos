@@ -29,6 +29,11 @@ import {
 import { mapTaskRow } from '../task-row-mappers.js';
 import { carryDeclaredTask } from '../../core/turn-power/declared-readers.js';
 import { resolveFileSwitch } from './file-switch.js';
+import {
+  CLEARED_RUN_GRANTS,
+  prunedApprovedConnectorReadsColumn,
+  requestedConnectorReadsColumn,
+} from '../connector-reads/connector-read-columns.js';
 import { scheduleContentKey } from '../schedule-permission-clamp.js';
 import { patchAgentModeColumn } from '../agent-mode/agent-mode-record-field.js';
 import { bodyHash } from '../agent-mode/file-cap/file-hash.js';
@@ -208,6 +213,18 @@ export class TaskFileSync {
         sticky: schedule.sticky,
         maxRuntime: maxRuntimeMs,
         permissionMode,
+        // What the file asks for; a person's approvals keep only reads it still asks for (DOR-4832).
+        requestedConnectorReads: requestedConnectorReadsColumn(schedule['connector-reads']),
+        // Approved for this agent's account only: a file that moves to another agent asks again.
+        // A person's own move through the app keeps them, and `liveConnectorReads` honors them
+        // only while the schedule is on the agent they were approved for.
+        approvedConnectorReads:
+          existing.agentId === (agentId ?? null)
+            ? prunedApprovedConnectorReadsColumn(
+                existing.approvedConnectorReads,
+                schedule['connector-reads']
+              )
+            : null,
         // The file is the source of truth for these three, like every other
         // scheduling column here — so a key REMOVED from the block clears the
         // row's override rather than leaving a stale one behind (DOR-1615).
@@ -252,7 +269,7 @@ export class TaskFileSync {
                 ? {
                     approvedContentKey: null,
                     ...CLEARED_APPROVAL_RECEIPT,
-                    approvedAllow: null,
+                    ...CLEARED_RUN_GRANTS,
                     // Kept for the card's "what changed" (DOR-2323).
                     previousApprovalKey:
                       existing.approvedContentKey ?? existing.previousApprovalKey,
@@ -336,6 +353,7 @@ export class TaskFileSync {
         sticky: schedule.sticky,
         maxRuntime: maxRuntimeMs,
         permissionMode,
+        requestedConnectorReads: requestedConnectorReadsColumn(schedule['connector-reads']),
         runtime: schedule.runtime ?? null,
         model: schedule.model ?? null,
         effort: schedule.effort ?? null,
@@ -355,7 +373,7 @@ export class TaskFileSync {
               cron: incomingCron,
               timezone: schedule.timezone,
             }),
-        approvedAllow: null,
+        ...CLEARED_RUN_GRANTS,
         ...(approval ? taskApprovalReceiptColumns(approval) : {}),
         filePath: def.filePath,
         packageOwned: options?.packageOwned ?? null,

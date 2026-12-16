@@ -946,6 +946,10 @@
       "types": "./src/space-page/index.ts",
       "default": "./dist/space-page/index.js"
     },
+    "./connector-read-requests": {
+      "types": "./src/connector-read-requests.ts",
+      "default": "./dist/connector-read-requests.js"
+    },
     "./schedule-file-problems": {
       "types": "./src/schedule-file-problems.ts",
       "default": "./dist/schedule-file-problems.js"

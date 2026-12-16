@@ -25,6 +25,7 @@ import { checkPins, type AllowListPins } from './allow-list-pins.js';
 import { runsAnyCommandUnasked } from './allow-list-rule.js';
 import { agentLevelNow } from '../agent-mode/agent-mode-decision.js';
 import { liveAgentModeSources } from '../agent-mode/agent-mode-sources.js';
+import { CLEARED_TASK_RUN_GRANTS } from '../connector-reads/connector-read-columns.js';
 
 /**
  * What a run refused for a changed program ends with.
@@ -77,10 +78,11 @@ export async function settleRunAllowList(
   sources: RunAllowListSources
 ): Promise<Task> {
   const rules = task.approvedAllow ?? [];
-  if (rules.length === 0) return task;
+  // Before the empty-list return, so approved connector reads are dropped here too (DOR-4832).
   if (task.runOnce && (run.trigger !== 'scheduled' || task.cron)) {
-    return { ...task, approvedAllow: null };
+    return { ...task, ...CLEARED_TASK_RUN_GRANTS };
   }
+  if (rules.length === 0) return task;
   const pins = sources.pinsOf(task.id);
   if (pins.unreadable) throw new Error(PINS_UNREADABLE_MESSAGE);
   const agentSet = rules.filter((rule) => Object.hasOwn(pins.programs, rule));

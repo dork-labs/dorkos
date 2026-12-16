@@ -5,6 +5,10 @@ import { MISPLACED_SCHEDULE_PERMISSIONS } from '@dorkos/shared/schedule-file-pro
 // ships to the browser through the barrel — the DRIFT NOTE below is about the
 // permission modes, which live in the heavy module and are mirrored instead.
 import { EFFORT_LEVELS } from '@dorkos/shared/constants';
+import {
+  isConnectorReadRequest,
+  MAX_CONNECTOR_READ_REQUESTS,
+} from '@dorkos/shared/connector-read-requests';
 import { DurationSchema } from './duration.js';
 import { coerceYamlBoolean, OptionalYamlBoolean } from './yaml-boolean.js';
 
@@ -37,6 +41,19 @@ export const TASK_PERMISSION_MODES = [
   'bypassPermissions',
   'auto',
 ] as const;
+
+/**
+ * Reads from connected apps a schedule asks for, each `<toolkit>:<OPERATION_SLUG>`, at most 20
+ * (DOR-4832). A request only: a person approves each one against their own account. Shared by
+ * the schedule file and a package manifest's `connectorReads`, so both hold the same strict shape.
+ */
+export const ConnectorReadsSchema = z
+  .array(
+    z.string().refine(isConnectorReadRequest, {
+      message: 'must be an app and an operation, like linear:LINEAR_LIST_LINEAR_ISSUES',
+    })
+  )
+  .max(MAX_CONNECTOR_READ_REQUESTS);
 
 /** Default IANA timezone a schedule's cron is evaluated in. */
 const DEFAULT_TIMEZONE = 'UTC';
@@ -141,6 +158,21 @@ export const ScheduleBlockSchema = z.object({
    * value it cannot read, means off.
    */
   readsOutsideText: OptionalYamlBoolean,
+
+  /**
+   * Reads from connected apps this schedule asks for, each as `<toolkit>:<OPERATION_SLUG>`
+   * (`linear:LINEAR_LIST_LINEAR_ISSUES`), at most 20 (DOR-4832).
+   *
+   * **A request, never a grant.** The file names only the app and the operation, because the
+   * account and the operation's exact revision differ on every install. When a person approves,
+   * DorkOS matches each one to their own account and the revision they see, and only that pair
+   * runs, at Never ask. A read added in a later version of the file waits for a new yes; one
+   * taken out loses its yes.
+   *
+   * Strict: one entry not in that exact shape makes the block unreadable, so it parks with a
+   * complaint rather than asking for something nobody can see.
+   */
+  'connector-reads': ConnectorReadsSchema.optional(),
 
   /**
    * Agent permission mode during a scheduled run. One of
@@ -473,6 +505,9 @@ export function scheduleToFrontmatter(schedule: ScheduleBlock): Record<string, u
   if (schedule.enabled !== true) out.enabled = schedule.enabled;
   if (schedule.sticky !== false) out.sticky = schedule.sticky;
   if (schedule.readsOutsideText) out.readsOutsideText = true;
+  if (schedule['connector-reads'] !== undefined) {
+    out['connector-reads'] = schedule['connector-reads'];
+  }
   if (schedule['max-runtime'] !== undefined) out['max-runtime'] = schedule['max-runtime'];
   if (schedule.permissions !== DEFAULT_PERMISSIONS) out.permissions = schedule.permissions;
   if (schedule.prompt !== undefined) out.prompt = schedule.prompt;

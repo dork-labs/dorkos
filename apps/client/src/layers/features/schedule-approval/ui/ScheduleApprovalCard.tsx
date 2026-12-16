@@ -35,6 +35,7 @@ import { formatCadence, formatFirstRuns } from '../lib/format-schedule-times';
 import { describeApprovalChanges } from '../lib/describe-approval-changes';
 import { useScheduleApprovalPower } from '../model/use-schedule-approval-power';
 import { SchedulePermissionChoice } from './SchedulePermissionChoice';
+import { ScheduleConnectorReads } from './ScheduleConnectorReads';
 import { scheduleConfirmReason, schedulePermissionLabel } from '../lib/schedule-permission-copy';
 import {
   cancelRejection,
@@ -626,6 +627,7 @@ function ScheduleApprovalContent({
             confirmReason={confirmReason}
           />
         )}
+        <ScheduleConnectorReads task={task} />
 
         {/* A test run uses the pick, held to the saved mode, or the baseline when the
             saved one is looser. Said only when that cap overrides the pick. */}
