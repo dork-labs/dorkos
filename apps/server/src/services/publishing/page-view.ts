@@ -34,6 +34,7 @@ export function pageRowOf(page: PublishPage): PageRow {
     title: page.title,
     link: page.link,
     waysIn: page.waysIn,
+    list: page.list,
     newestVersion: page.newestVersion,
     pinnedVersion: page.pinnedVersion,
     shownVersion: page.shownVersion,

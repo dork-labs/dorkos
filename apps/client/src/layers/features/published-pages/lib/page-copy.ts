@@ -4,7 +4,7 @@
  *
  * @module features/published-pages/lib/page-copy
  */
-import type { PageRow, PageUpdateOutput } from '@dorkos/shared/publishing-schemas';
+import type { PageOpen, PageRow, PageUpdateOutput } from '@dorkos/shared/publishing-schemas';
 import { responseErrorDetails } from '@/layers/shared/lib';
 
 /**
@@ -20,6 +20,27 @@ export function whoCanOpen(waysIn: PageRow['waysIn']): string {
     ...(waysIn.list ? ['People on its list'] : []),
   ];
   return ways.length > 0 ? ways.join(' · ') : 'Only you';
+}
+
+/**
+ * Who opened a page, in a person's words. Someone with the link or the
+ * password is never named; a way a later DorkOS Publish adds reads plainly.
+ *
+ * @param open - One entry of the open log.
+ */
+export function openerText(open: Pick<PageOpen, 'way' | 'email'>): string {
+  switch (open.way) {
+    case 'owner':
+      return 'You';
+    case 'list':
+      return open.email ?? 'Someone on its list';
+    case 'password':
+      return 'Someone with the password';
+    case 'link':
+      return 'Someone with the link';
+    default:
+      return 'Someone, in a way this app doesn’t know yet';
+  }
 }
 
 /**

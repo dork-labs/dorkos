@@ -400,7 +400,8 @@
           "page_changed",
           "not_publishable",
           "publish_limit",
-          "sharing_off"
+          "sharing_off",
+          "link_not_available"
         ],
         "description": "The machine-readable failure code. Permanent once published."
       },
@@ -19336,6 +19337,34 @@
             ],
             "description": "The ways in to a page beyond its owner, who can always open it."
           },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "address",
+                    "domain"
+                  ],
+                  "description": "A single mailbox, or every mailbox at a domain."
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 254,
+                  "description": "The address, or the domain written without `@`. A domain matches exactly; each subdomain is its own entry."
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ],
+              "description": "One entry on a page`s list. A domain lets in anyone who can receive mail there, through groups, aliases and forwards too."
+            },
+            "description": "The addresses and domains on the page`s list, kept while its link is on."
+          },
           "newestVersion": {
             "type": "integer",
             "minimum": 1
@@ -19373,6 +19402,7 @@
           "title",
           "link",
           "waysIn",
+          "list",
           "newestVersion",
           "pinnedVersion",
           "shownVersion",
@@ -97636,7 +97666,7 @@
           "Page"
         ],
         "summary": "Save a new version of a published page",
-        "description": "**Preview.** This operation may change in any release.\n\nCopy a published page`s source again and save it as a new version. Send the digest page.preview answered for the page, and the page as page.get answered it (`expect`).",
+        "description": "**Preview.** This operation may change in any release.\n\nCopy a published page`s source again and save it as a new version. Send the digest page.preview answered for the page, and the page as page.get answered it (`expect`). On a shared page, everyone who can open it sees the new version unless one is pinned.",
         "parameters": [
           {
             "schema": {
@@ -98268,6 +98298,203 @@
         }
       }
     },
+    "/api/pages/{pageId}/opens": {
+      "get": {
+        "operationId": "page.opens",
+        "x-stability": "preview",
+        "tags": [
+          "Page"
+        ],
+        "summary": "Read who opened a published page",
+        "description": "**Preview.** This operation may change in any release.\n\nWho opened one published page, newest first: how each got in, and the address of the owner or a list entry. Someone with the link or the password is never named.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "A published page`s id on DorkOS Publish; the id in `dork:page:<id>`."
+            },
+            "required": true,
+            "description": "A published page`s id on DorkOS Publish; the id in `dork:page:<id>`.",
+            "name": "pageId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read who opened a published page result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string"
+                          },
+                          "way": {
+                            "type": "string",
+                            "description": "owner, list, password, link, or unrecognised."
+                          },
+                          "email": {
+                            "type": "string",
+                            "description": "Only for the owner and a list entry."
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "way"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/pages/{pageId}/password": {
       "post": {
         "operationId": "page.share_password",
@@ -98293,6 +98520,154 @@
         "responses": {
           "200": {
             "description": "Share a published page with a password result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "page": {
+                      "$ref": "#/components/schemas/PublishedPage"
+                    },
+                    "password": {
+                      "type": "string",
+                      "description": "The new password, shown this once and only to a person. An agent never receives it."
+                    }
+                  },
+                  "required": [
+                    "page"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pages/{pageId}/link": {
+      "post": {
+        "operationId": "page.share_link",
+        "x-stability": "preview",
+        "tags": [
+          "Page"
+        ],
+        "summary": "Share a published page by link",
+        "description": "**Preview.** This operation may change in any release.\n\nLet anyone with a published page`s link open it. This turns its password off, so people who opened it with the password need the link instead. Stop with page_unshare.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "A published page`s id on DorkOS Publish; the id in `dork:page:<id>`."
+            },
+            "required": true,
+            "description": "A published page`s id on DorkOS Publish; the id in `dork:page:<id>`.",
+            "name": "pageId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Share a published page by link result",
             "content": {
               "application/json": {
                 "schema": {

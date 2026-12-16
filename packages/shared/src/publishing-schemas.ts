@@ -11,7 +11,12 @@
  *
  * @module shared/publishing-schemas
  */
-import { PublishPageExpectSchema, PublishWaysInSchema, Sha256Schema } from '@dork-labs/cloud-api';
+import {
+  PublishListEntrySchema,
+  PublishPageExpectSchema,
+  PublishWaysInSchema,
+  Sha256Schema,
+} from '@dork-labs/cloud-api';
 import { z } from 'zod';
 import { DORK_ID_PATTERN } from './dork-ref.js';
 import { PageQuerySchema, nextCursorOutput } from './paging.js';
@@ -170,6 +175,9 @@ export const PageRowSchema = z
     title: PageTitleSchema,
     link: z.string().url().describe('The page`s link. A private page opens for its owner alone.'),
     waysIn: PublishWaysInSchema,
+    list: z
+      .array(PublishListEntrySchema)
+      .describe('The addresses and domains on the page`s list, kept while its link is on.'),
     newestVersion: z.number().int().min(1),
     pinnedVersion: z.number().int().min(1).nullable(),
     shownVersion: z.number().int().min(1),
@@ -257,6 +265,32 @@ export const PageShareOutputSchema = z.object({
 /** A share change's answer. */
 export type PageShareOutput = z.infer<typeof PageShareOutputSchema>;
 
+/** `page.opens`: who opened one page, a page of the log at a time. */
+export const PageOpensInputSchema = PageQuerySchema.extend({ pageId: PageIdSchema }).strict();
+
+/**
+ * One open of a page. `way` is how they got in: `owner`, `list`, `password`,
+ * `link`, or `unrecognised` for a way a later DorkOS Publish adds. Only the
+ * owner and a list entry carry an `email`; a password or link opener is never named.
+ */
+export const PageOpenSchema = z.object({
+  at: z.string(),
+  way: z.string().describe('owner, list, password, link, or unrecognised.'),
+  email: z.string().optional().describe('Only for the owner and a list entry.'),
+});
+
+/** One open of a page. */
+export type PageOpen = z.infer<typeof PageOpenSchema>;
+
+/** `page.opens`'s answer: newest first. A page taken down has no log. */
+export const PageOpensOutputSchema = z.object({
+  items: z.array(PageOpenSchema),
+  nextCursor: nextCursorOutput,
+});
+
+/** One page of a page's open log. */
+export type PageOpensPage = z.infer<typeof PageOpensOutputSchema>;
+
 /** `page.get` and `page.take_down`: one page. */
 export const PageIdInputSchema = z.object({ pageId: PageIdSchema }).strict();
 
@@ -285,6 +319,9 @@ export const PageDetailSchema = z.object({
     'What it was copied from, when this app recorded it.'
   ),
 });
+
+/** `page.get`'s answer. */
+export type PageDetail = z.infer<typeof PageDetailSchema>;
 
 /** `page.take_down`'s answer. */
 export const PageTakeDownOutputSchema = z.object({

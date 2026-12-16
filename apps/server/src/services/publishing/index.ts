@@ -10,6 +10,7 @@ import type { CapabilityDomain } from '../core/capabilities/capability-definitio
 import {
   pageGetCapability,
   pageListCapability,
+  pageOpensCapability,
   pagePreviewCapability,
 } from './page-read-capabilities.js';
 import {
@@ -19,6 +20,7 @@ import {
 } from './page-write-capabilities.js';
 import {
   pageNewPasswordCapability,
+  pageShareLinkCapability,
   pageSharePasswordCapability,
   pageUnshareCapability,
 } from './page-share-capabilities.js';
@@ -42,8 +44,10 @@ export const pageDomain: CapabilityDomain = {
     pageUpdateCapability,
     pageListCapability,
     pageGetCapability,
+    pageOpensCapability,
     pageTakeDownCapability,
     pageSharePasswordCapability,
+    pageShareLinkCapability,
     pageNewPasswordCapability,
     pageUnshareCapability,
   ],

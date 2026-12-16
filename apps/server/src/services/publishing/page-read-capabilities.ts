@@ -7,6 +7,7 @@
  * | `page.preview` | `POST /api/page-previews` | `page_preview` | `page preview`| `local`    |
  * | `page.list`    | `GET /api/pages`          | `page_list`    | `page list`   | `self`     |
  * | `page.get`     | `GET /api/pages/{pageId}` | `page_get`     | `page show`   | `self`     |
+ * | `page.opens`   | `GET /api/pages/{pageId}/opens` | (none)   | (none)        | `self`     |
  *
  * `page.list` and `page.get` mark the calling turn as one that read outside
  * words when an answer holds a version a turn that read outside words saved,
@@ -25,6 +26,8 @@ import {
   PageIdInputSchema,
   PageListInputSchema,
   PageListOutputSchema,
+  PageOpensInputSchema,
+  PageOpensOutputSchema,
   PagePreviewInputSchema,
   PagePreviewSchema,
 } from '@dorkos/shared/publishing-schemas';
@@ -200,6 +203,44 @@ export const pageGetCapability = defineCapability({
         contentType: file.contentType,
       })),
       source: record?.source ?? null,
+    };
+  },
+});
+
+/**
+ * `page.opens`: who opened one page, newest first (step 5). A link or password
+ * opener is never named; a page taken down has no log. The app's Published
+ * pages screen reads it; no agent tool does, since it names the people on a
+ * page's list.
+ */
+export const pageOpensCapability = defineCapability({
+  id: 'page.opens',
+  title: 'Read who opened a published page',
+  description:
+    'Who opened one published page, newest first: how each got in, and the address of the ' +
+    'owner or a list entry. Someone with the link or the password is never named.',
+  tier: 'observe',
+  area: 'pages',
+  input: PageOpensInputSchema,
+  output: PageOpensOutputSchema,
+  surfaces: { http: pageDoor('get', '/api/pages/{pageId}/opens') },
+  invoke: async (deps, input) => {
+    const publishing = publishingDepsOf(deps);
+    const log = await withPublishClient(publishing, (client) =>
+      onService(() =>
+        client.opens(input.pageId, {
+          ...(input.cursor ? { cursor: input.cursor } : {}),
+          ...(input.limit ? { limit: input.limit } : {}),
+        })
+      )
+    );
+    return {
+      items: log.items.map((open) => ({
+        at: open.at,
+        way: open.way,
+        ...(open.email !== undefined ? { email: open.email } : {}),
+      })),
+      nextCursor: log.nextCursor,
     };
   },
 });
