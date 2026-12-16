@@ -325,9 +325,12 @@ gates:
   - id: wf.required-workflows-on-label-pr.rerun
     source: .github/workflows/required-workflows-on-label-pr.yml
     purpose: Never gates a merge. Owned by ci-steward. When hold, requeue-ok or security-reviewed is added or removed, re-runs the latest completed run of each required workflow (org ruleset 28474099's fixed ids) on the pull request's head, since the ruleset's copies do not run on label events. On pull_request since its pull_request_target original stopped starting (ledgers 261206-020000, 261208-120500).
+  - id: wf.security-verdict.poster
+    source: .github/workflows/security-verdict.yml
+    purpose: Never gates a merge. Reads which bot posts the security-verdict status from main's pinned SECURITY_VERDICT_BOT_USER_ID in ci/security/signoff.sh (0 is GitHub Actions; any other id is the dedicated verdict App), so the poster switches with pr-gates and the release gate.
   - id: wf.security-verdict.security-verdict
     source: .github/workflows/security-verdict.yml
-    purpose: After each Claude review run, posts a security-verdict commit status that is success only when the review's Security lens posted a pass for that exact head (DOR-5099), then re-runs that head's finished, unpassed pr-gates runs after a pass (DOR-5119).
+    purpose: After each Claude review run, posts a security-verdict commit status that is success only when the review's Security lens posted a pass for that exact head (DOR-5099), as GitHub Actions or, once pinned, the verdict App from the security-verdict environment; then re-runs that head's finished, unpassed pr-gates runs after a pass (DOR-5119).
 
   # --- after-merge-alert.yml ---
   - id: wf.after-merge-alert.alert

@@ -474,6 +474,127 @@ run run 12
 check 'needs-design with only a cloud pass: passes' 0 "$rc"
 check 'and notes the design gate' yes "$(has "$out" 'no-design-ok')"
 
+# --- who may post the verdict: main's pinned SECURITY_VERDICT_BOT_USER_ID ---
+check 'main pins GitHub Actions as the poster (0) until the verdict App exists' 1 \
+  "$(grep -cxF 'SECURITY_VERDICT_BOT_USER_ID=0' "$repo_root/ci/security/signoff.sh")"
+# A copy of main's scripts with the verdict App pinned (made-up bot user id).
+APP_BOT=424242
+svb() { # state login id type time
+  printf '{"context":"security-verdict","state":"%s","creator":{"login":"%s","id":%s,"type":"%s"},"created_at":"%s","id":1}' "$@"
+}
+pin_copy() { # dir id [since]: main's scripts with the poster pinned
+  mkdir -p "$1/scripts" "$1/ci/security"
+  cp "$main"/scripts/*.sh "$1/scripts/"
+  cp "$main/ci/required-checks.json" "$1/ci/"
+  cp "$main/ci/security/allowed_signers" "$1/ci/security/"
+  sed -e "s/^SECURITY_VERDICT_BOT_USER_ID=0\$/SECURITY_VERDICT_BOT_USER_ID=$2/" \
+    -e "s/^SECURITY_VERDICT_APP_SINCE=\$/SECURITY_VERDICT_APP_SINCE=${3:-}/" \
+    "$repo_root/ci/security/signoff.sh" >"$1/ci/security/signoff.sh"
+}
+pin_copy "$tmp/appmain" "$APP_BOT"
+apprun() { : >"$GH_LOG"; out=$(cd "$tmp/prco" && env -u ALLOWED_SIGNERS bash "$tmp/appmain/scripts/pr-gates-check.sh" "$@" 2>&1); rc=$?; }
+check 'the pinned copy names the App' 1 "$(grep -cxF "SECURITY_VERDICT_BOT_USER_ID=$APP_BOT" "$tmp/appmain/ci/security/signoff.sh")"
+
+reset_fixtures
+comments
+echo "[$(svb success 'made-up-verdict[bot]' "$APP_BOT" Bot 2026-11-23T10:10:00Z)]" >"$fx/statuses"
+apprun run 12
+check 'App pinned: the App'"'"'s pass counts' 0 "$rc"
+apprun signoff 12 "$H"
+check 'App pinned: and passes the queue the same way' 0 "$rc"
+mainrun
+check 'nothing pinned: the App'"'"'s pass does not count' 1 "$rc"
+
+reset_fixtures
+comments
+echo "[$(svb success 'github-actions[bot]' 41898282 Bot 2026-11-23T10:10:00Z)]" >"$fx/statuses"
+apprun run 12
+check 'App pinned: a GitHub Actions pass no longer counts' 1 "$rc"
+apprun signoff 12 "$H"
+check 'App pinned: nor in the queue' 1 "$rc"
+mainrun
+check 'nothing pinned: the GitHub Actions pass still counts' 0 "$rc"
+
+reset_fixtures
+comments
+echo "[$(svb success 'made-up-verdict[bot]' 424243 Bot 2026-11-23T10:10:00Z)]" >"$fx/statuses"
+apprun run 12
+check 'App pinned: another bot id does not count, whatever its name' 1 "$rc"
+
+reset_fixtures
+comments
+echo "[$(svb success 'someone' "$APP_BOT" User 2026-11-23T10:10:00Z)]" >"$fx/statuses"
+apprun run 12
+check 'App pinned: a user with the same numeric id does not count' 1 "$rc"
+
+reset_fixtures
+comments
+echo "[$(svb success 'made-up-verdict[bot]' "$APP_BOT" Bot 2026-11-23T10:10:00Z),$(svb failure 'made-up-verdict[bot]' "$APP_BOT" Bot 2026-11-23T10:20:00Z)]" >"$fx/statuses"
+apprun run 12
+check 'App pinned: the App'"'"'s newest verdict wins (fail after pass)' 1 "$rc"
+
+reset_fixtures
+comments
+echo "[$(svb success 'made-up-verdict[bot]' "$APP_BOT" Bot 2026-11-23T10:10:00Z),$(svb failure 'github-actions[bot]' 41898282 Bot 2026-11-23T10:20:00Z)]" >"$fx/statuses"
+apprun run 12
+check 'App pinned: a newer status from anyone else does not override the App' 0 "$rc"
+
+reset_fixtures
+apprun run 12
+check 'App pinned: a signed review still counts on its own' 0 "$rc"
+
+# --- the switch-over time: GitHub Actions verdicts from before it still count ---
+pin_copy "$tmp/sincemain" "$APP_BOT" 2026-11-23T10:15:00Z
+sincerun() { : >"$GH_LOG"; out=$(cd "$tmp/prco" && env -u ALLOWED_SIGNERS bash "$tmp/sincemain/scripts/pr-gates-check.sh" "$@" 2>&1); rc=$?; }
+reset_fixtures
+comments
+echo "[$(svb success 'github-actions[bot]' 41898282 Bot 2026-11-23T10:10:00Z)]" >"$fx/statuses"
+sincerun run 12
+check 'App since 10:15: a GitHub Actions pass from 10:10 still counts' 0 "$rc"
+apprun run 12
+check 'App with no start time: the same pass does not' 1 "$rc"
+reset_fixtures
+comments
+echo "[$(svb success 'github-actions[bot]' 41898282 Bot 2026-11-23T10:20:00Z)]" >"$fx/statuses"
+sincerun run 12
+check 'App since 10:15: a GitHub Actions pass from 10:20 does not count' 1 "$rc"
+reset_fixtures
+comments
+echo "[$(svb success 'github-actions[bot]' 41898282 Bot 2026-11-23T10:10:00Z),$(svb failure 'made-up-verdict[bot]' "$APP_BOT" Bot 2026-11-23T10:30:00Z)]" >"$fx/statuses"
+sincerun run 12
+check 'App since 10:15: the App'"'"'s newer fail wins over an earlier pass' 1 "$rc"
+reset_fixtures
+comments
+echo "[$(svb success 'github-actions[bot]' 41898282 Bot 2026-11-23T10:10:00Z),$(svb failure 'github-actions[bot]' 41898282 Bot 2026-11-23T10:20:00Z)]" >"$fx/statuses"
+sincerun run 12
+check 'App since 10:15: a later GitHub Actions status is ignored, not obeyed' 0 "$rc"
+pin_copy "$tmp/badsince" "$APP_BOT" '2026-11-23 10:15'
+reset_fixtures
+comments
+echo "[$(svb success 'made-up-verdict[bot]' "$APP_BOT" Bot 2026-11-23T10:10:00Z)]" >"$fx/statuses"
+: >"$GH_LOG"; out=$(cd "$tmp/prco" && env -u ALLOWED_SIGNERS bash "$tmp/badsince/scripts/pr-gates-check.sh" run 12 2>&1); rc=$?
+check 'a start time that is not a UTC timestamp: no verdict counts' 1 "$rc"
+check 'main leaves the start time empty' 1 "$(grep -cxF 'SECURITY_VERDICT_APP_SINCE=' "$repo_root/ci/security/signoff.sh")"
+
+# 1e3 is valid JSON (1000), so only signoff.sh's own whole-number check refuses it.
+pin_copy "$tmp/badpin" '1e3'
+reset_fixtures
+comments
+echo "[$(svb success 'made-up-verdict[bot]' 1000 Bot 2026-11-23T10:10:00Z),$(svb success 'github-actions[bot]' 41898282 Bot 2026-11-23T10:10:00Z)]" >"$fx/statuses"
+: >"$GH_LOG"; out=$(cd "$tmp/prco" && env -u ALLOWED_SIGNERS bash "$tmp/badpin/scripts/pr-gates-check.sh" run 12 2>&1); rc=$?
+check 'a pin that is not a whole number: no verdict counts' 1 "$rc"
+reset_fixtures
+comments
+echo "[$(svb success 'github-actions[bot]' 41898282 Bot 2026-11-23T10:10:00Z)]" >"$fx/statuses"
+: >"$GH_LOG"; out=$(cd "$tmp/prco" && SECURITY_VERDICT_BOT_USER_ID=$APP_BOT env -u ALLOWED_SIGNERS bash "$main/scripts/pr-gates-check.sh" run 12 2>&1); rc=$?
+check 'the environment cannot change the pin' 0 "$rc"
+vwf=$repo_root/.github/workflows/security-verdict.yml
+check 'security-verdict.yml reads the pin from main'"'"'s signoff.sh' yes \
+  "$(grep -qF "sed -nE 's/^SECURITY_VERDICT_BOT_USER_ID=(0|[1-9][0-9]{0,14})\$/\\1/p' ci/security/signoff.sh" "$vwf" && echo yes || echo no)"
+# shellcheck disable=SC2016 # the ${{ }} are the workflow's, matched literally
+check 'security-verdict.yml enters the security-verdict environment only for the App' yes \
+  "$(grep -qF "environment: \${{ needs.poster.outputs.app == 'true' && 'security-verdict' || '' }}" "$vwf" && echo yes || echo no)"
+
 # --- outside contributions: another repository's PR that changes workflows,
 # scripts, package manifests or lockfiles needs Security's signed review ---
 cloud_pass() { echo "[$(sv success 'github-actions[bot]' 2026-11-23T10:10:00Z)]" >"$fx/statuses"; }
