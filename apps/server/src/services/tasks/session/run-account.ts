@@ -1,6 +1,6 @@
 /** Account checks before either scheduled dispatch path starts a conversation. */
 import type { Task, TaskRun } from '@dorkos/shared/types';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { isRegisteredClaudeAccount } from '../../runtimes/claude-code/claude-config-dir.js';
 import type { RunExecution } from '../execution/resolve-run-execution.js';
 import type { TaskTurns } from '../execution/task-turns.js';

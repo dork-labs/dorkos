@@ -28,6 +28,7 @@ export type TodoPatch = Partial<
     | 'note'
     | 'notes'
     | 'rank'
+    | 'folder'
     | 'titleFromSource'
     | 'authority'
     | 'authorityMarks'

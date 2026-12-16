@@ -30,11 +30,14 @@ export const conformancePersonDoorDeps: Pick<
   | 'providerKeyDeps'
   | 'terminalCloseDeps'
   | 'harnessStatusDeps'
+  | 'mcpConfigDeps'
   | 'claimFeedDeps'
   | 'profileDoorDeps'
   | 'readStateDoorDeps'
   | 'continueOptionsDeps'
   | 'canvasDocReadDeps'
+  | 'telemetryDestinationDeps'
+  | 'publishingDeps'
 > = {
   // `/api/programs`: behind the person bar, so a call with no mount pass is refused
   // before any of these run (DOR-5313).
@@ -97,6 +100,14 @@ export const conformancePersonDoorDeps: Pick<
   terminalCloseDeps: { destroy: () => undefined },
   // `/api/harness/status`: no project folder is there.
   harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
+  // `/api/mcp-config`: no runtime here, and no folder is there.
+  mcpConfigDeps: {
+    hasRuntime: () => false,
+    read: async () => {
+      throw new Error('no folder');
+    },
+    pathRefusal: () => null,
+  },
   // `/api/relay/unclaimed-chats`: an empty feed, and no connection here can leave a chat.
   claimFeedDeps: {
     store: {
@@ -114,6 +125,9 @@ export const conformancePersonDoorDeps: Pick<
   canvasDocReadDeps: { channel: () => undefined },
   // `GET /api/agents/current` and the persona move: no agent lives in any folder.
   agentHomeDeps: { agentAt: async () => null },
+  // `/api/telemetry-destinations`: behind the person bar, so a call with no mount pass is
+  // refused before any of these run (DOR-5000).
+  telemetryDestinationDeps: {} as NonNullable<CapabilityDeps['telemetryDestinationDeps']>,
   // `/api/mcp-servers`: person-only, so the anonymous probe is refused before any of these run.
   globalMcpPersonDeps: {
     store: {} as NonNullable<CapabilityDeps['globalMcpPersonDeps']>['store'],
@@ -135,5 +149,21 @@ export const conformancePersonDoorDeps: Pick<
     passkeys: { readKeys: () => null, keysUnreadable: () => false },
     withPinLock: async (change) => change(),
     recordAudit: () => undefined,
+  },
+  // Published pages (publish-and-share §8): no DorkOS Publish address and no key, so every
+  // page call answers `no_account` before it reads a file or a record; the key doors are
+  // behind the person bar.
+  publishingDeps: {
+    copy: {} as NonNullable<CapabilityDeps['publishingDeps']>['copy'],
+    records: {} as NonNullable<CapabilityDeps['publishingDeps']>['records'],
+    keys: { read: async () => undefined, set: async () => {}, clear: async () => {} },
+    serviceUrl: () => undefined,
+    copyLimits: () => ({ versionBytes: 1, versionFiles: 1 }),
+    docThread: {} as NonNullable<CapabilityDeps['publishingDeps']>['docThread'],
+    agentFolderOf: () => undefined,
+    agentIdOf: () => undefined,
+    turnReadOutsideWords: () => false,
+    markOutside: () => undefined,
+    audit: () => undefined,
   },
 };

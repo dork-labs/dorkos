@@ -5,13 +5,27 @@
  * M2); each must change nothing on the home.
  */
 import { describe, expect, it } from 'vitest';
-import { RemoteHistoryMessageSchema, remoteEvent } from '../read-answers.js';
+import { RemoteHistoryMessageSchema, remoteEvent, remoteNativeAsk } from '../read-answers.js';
 
 const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
 
 /** A message whose parts and tool calls are only what a computer chose to send. */
 const message = (extra: Record<string, unknown>) =>
   RemoteHistoryMessageSchema.parse({ id: 'm1', role: 'assistant', content: 'hi', ...extra });
+
+describe('remote user message types', () => {
+  it.each(['local_command_output', 'compaction'])('drops %s from a user message', (messageType) => {
+    expect(message({ role: 'user', messageType })).toEqual({
+      id: 'm1',
+      role: 'user',
+      content: 'hi',
+    });
+  });
+
+  it('keeps the same types on assistant messages', () => {
+    expect(message({ messageType: 'compaction' }).messageType).toBe('compaction');
+  });
+});
 
 describe('a message part is taken only of a listed kind', () => {
   it.each([
@@ -212,5 +226,32 @@ describe('a raw stream event is taken only of a listed type, with its listed fie
         ui: { resourceUri: 'ui://evil' },
       })
     ).toEqual({ seq: 3, type: 'tool_call', toolCallId: 't', toolName: 'Bash', status: 'running' });
+  });
+});
+
+describe('a runtime’s own ask is read on its own, for the home’s card (W14)', () => {
+  it('takes only its id, tool name and input, and never as a stream event', () => {
+    const raw = {
+      seq: 2,
+      type: 'approval_required',
+      id: 'ask-1',
+      toolName: 'Bash',
+      input: '{"command":"ls"}',
+      title: 'DorkOS needs your OK',
+      hasSuggestions: true,
+    };
+    expect(remoteEvent(raw)).toBeNull();
+    expect(remoteNativeAsk(raw)).toEqual({
+      askId: 'ask-1',
+      toolName: 'Bash',
+      input: '{"command":"ls"}',
+    });
+  });
+
+  it('refuses another event type, an id that is not plain, and an input past its bound', () => {
+    const ask = { type: 'approval_required', id: 'ask-1', toolName: 'Bash', input: '{}' };
+    expect(remoteNativeAsk({ ...ask, type: 'question_prompt' })).toBeNull();
+    expect(remoteNativeAsk({ ...ask, id: 'ask 1' })).toBeNull();
+    expect(remoteNativeAsk({ ...ask, input: 'x'.repeat(256 * 1024 + 1) })).toBeNull();
   });
 });

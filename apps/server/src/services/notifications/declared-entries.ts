@@ -109,9 +109,15 @@ import {
   type InstallIdMissingPayloads,
 } from './emitters/install-id-missing.js';
 import {
+  MARKETPLACE_UPDATE_ENTRIES,
+  type MarketplaceUpdatePayloads,
+} from './emitters/marketplace/update-notices.js';
+import {
   RESTART_NOTICE_ENTRIES,
+  WAKE_NOT_DELIVERED_ENTRIES,
   WORK_NOT_STARTED_ENTRIES,
   type RestartNoticePayloads,
+  type WakeNotDeliveredPayloads,
   type WorkNotStartedPayloads,
 } from '../runs/effects/notice-kinds.js';
 
@@ -139,7 +145,9 @@ export interface DeclaredPayloads
     ExtensionStoppedPayloads,
     WorkNotStartedPayloads,
     RestartNoticePayloads,
+    WakeNotDeliveredPayloads,
     InstallIdMissingPayloads,
+    MarketplaceUpdatePayloads,
     SpendingPayloads {}
 
 /** Every declared entry, spread into the registry's `ENTRIES`. */
@@ -165,7 +173,9 @@ export const DECLARED_ENTRIES = {
   ...EXTENSION_STOPPED_ENTRIES,
   ...WORK_NOT_STARTED_ENTRIES,
   ...RESTART_NOTICE_ENTRIES,
+  ...WAKE_NOT_DELIVERED_ENTRIES,
   ...INSTALL_ID_MISSING_ENTRIES,
+  ...MARKETPLACE_UPDATE_ENTRIES,
   ...SPENDING_ENTRIES,
 };
 
@@ -197,6 +207,9 @@ export const DECLARED_WIRED_KINDS = [
   'extension.stopped',
   'extension.work_not_started',
   'turn.restarted',
+  'wake.expired',
   'install.id_missing',
+  'marketplace.security_update',
+  'marketplace.updates_available',
   ...SPENDING_NOTIFICATION_KINDS,
 ] as const;

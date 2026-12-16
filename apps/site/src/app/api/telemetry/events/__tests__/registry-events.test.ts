@@ -1,83 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  TELEMETRY_REGISTRY,
-  type TelemetryIngestEventName,
-  type TelemetryWirePayloads,
-} from '@dorkos/shared/telemetry-registry';
+import { TELEMETRY_REGISTRY, isTelemetryIngestEventName } from '@dorkos/shared/telemetry-registry';
 
 import { resetEventsTelemetryRateLimit } from '@/lib/telemetry/events-rate-limit';
 
 import { POST } from '../route';
-
-const envelope = {
-  distinctId: '7c6d2b9a-9f44-4f3a-bf67-3f3aa6bbf7c4',
-  timestamp: '2026-12-03T09:30:00.000Z',
-  dorkosVersion: '0.144.0',
-};
-
-/**
- * One made-up, valid example of every registered event this ingest takes. Typed
- * by the registry, so a new event that rides `/api/telemetry/events` does not
- * compile until it has an example here.
- */
-const EXAMPLES: { [N in TelemetryIngestEventName]: TelemetryWirePayloads[N] } = {
-  app_started: {
-    event: 'app_started',
-    properties: { os: 'darwin-arm64', runtimesConfigured: 2, $process_person_profile: false },
-    ...envelope,
-  },
-  session_created: {
-    event: 'session_created',
-    properties: { runtime: 'codex' },
-    ...envelope,
-  },
-  first_run_completed: {
-    event: 'first_run_completed',
-    properties: { installRef: 'k3j4mnb8x2qa', utmSource: 'hn' },
-    ...envelope,
-  },
-  instance_active: { event: 'instance_active', properties: {}, ...envelope },
-  $exception: {
-    event: '$exception',
-    properties: {
-      $exception_list: [
-        {
-          type: 'TypeError',
-          value: '',
-          mechanism: { handled: false, synthetic: false },
-          stacktrace: {
-            type: 'raw',
-            frames: [
-              {
-                platform: 'node:javascript',
-                filename: 'apps/server/src/x.ts',
-                function: 'run',
-                in_app: true,
-              },
-            ],
-          },
-        },
-      ],
-      $exception_level: 'error',
-      $process_person_profile: false,
-      surface: 'server',
-      release: 'dorkos@0.144.0',
-      environment: 'production',
-      os: 'linux-x64',
-    },
-    ...envelope,
-  },
-  $ai_generation: {
-    event: '$ai_generation',
-    properties: {
-      $ai_trace_id: '3f3aa6bb-9f44-4f3a-bf67-7c6d2b9a1234',
-      $ai_provider: 'opencode',
-      $ai_latency: 3.1,
-      $process_person_profile: false,
-    },
-    ...envelope,
-  },
-};
+import { envelope, EXAMPLES } from './ingest-examples';
 
 function post(events: unknown[]): Promise<Response> {
   return POST(
@@ -95,10 +22,19 @@ beforeEach(() => {
 
 describe('POST /api/telemetry/events takes exactly what the telemetry registry lists', () => {
   it('has an example for every registered event that rides this ingest', () => {
-    const ingestNames = TELEMETRY_REGISTRY.filter((entry) => 'event' in entry.schema.shape).map(
-      (entry) => entry.name
-    );
+    const ingestNames = TELEMETRY_REGISTRY.filter((entry) =>
+      isTelemetryIngestEventName(entry.name)
+    ).map((entry) => entry.name);
     expect(Object.keys(EXAMPLES).sort()).toEqual([...ingestNames].sort());
+  });
+
+  it('drops the owner’s test event: only its Test button sends it, never to this ingest', async () => {
+    const test = {
+      ...EXAMPLES.instance_active,
+      event: 'telemetry_destination_test',
+      properties: {},
+    };
+    expect(await (await post([test])).json()).toEqual({ ok: true, accepted: 0 });
   });
 
   it.each(Object.entries(EXAMPLES))('accepts a valid %s', async (_name, example) => {
@@ -111,6 +47,20 @@ describe('POST /api/telemetry/events takes exactly what the telemetry registry l
       ...EXAMPLES.session_created,
       properties: { runtime: 'codex', prompt: 'Draft the Q3 plan' },
     };
+    expect(await (await post([leaky])).json()).toEqual({ ok: true, accepted: 0 });
+  });
+
+  // DOR-5005: a trace or span names a tool by kind only, and carries no PostHog content field.
+  it.each([
+    ['$ai_span', { $ai_span_name: 'Bash' }],
+    ['$ai_span', { $ai_input_state: 'ls ~' }],
+    ['$ai_span', { $ai_output_state: 'notes.txt' }],
+    ['$ai_trace', { $ai_error: 'Connection timeout' }],
+    ['$ai_trace', { $ai_trace_id: 'Fix the login page' }],
+    ['$ai_trace', { $set: { plan: 'x' } }],
+  ] as const)('refuses a %s carrying %o', async (name, extra) => {
+    const example = EXAMPLES[name];
+    const leaky = { ...example, properties: { ...example.properties, ...extra } };
     expect(await (await post([leaky])).json()).toEqual({ ok: true, accepted: 0 });
   });
 

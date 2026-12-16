@@ -177,6 +177,7 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       'runtimes.environment.inherit.opencode',
       'runtimes.environment.inherit.doe',
       'runtimes.doe.inference.source',
+      'runtimes.doe.profiles',
       'runtimes.doe.inference.provider',
       'runtimes.doe.inference.protocol',
       'runtimes.doe.inference.endpoint',
@@ -197,6 +198,18 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       // its own (re-seat). Which account the work runs on: an agent clearing it
       // would move itself onto an account a person kept it off.
       'runtimes.claudeCode.accounts[].noAutoMove',
+      // The owner's own telemetry destinations: where consented data goes and
+      // the references to the keys it is sent with (DOR-5000).
+      'telemetry.destinations.list[].id',
+      'telemetry.destinations.list[].name',
+      'telemetry.destinations.list[].enabled',
+      'telemetry.destinations.list[].format',
+      'telemetry.destinations.list[].url',
+      'telemetry.destinations.list[].host',
+      'telemetry.destinations.list[].projectKeyRef',
+      'telemetry.destinations.list[].endpoint',
+      'telemetry.destinations.list[].headers[].name',
+      'telemetry.destinations.list[].headers[].valueRef',
       // Whether an agent may start work on this account by naming it (DOR-5033):
       // an agent setting it would open the account to its own spending.
       'runtimes.claudeCode.accounts[].agentsMayPick',
@@ -266,6 +279,14 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       'telemetry.usage',
       'telemetry.linkAnalyticsToAccount',
       'telemetry.aiMetadata',
+      'telemetry.channelNotice.version',
+      'telemetry.channelNotice.informed',
+      'telemetry.channelNotice.cardShown',
+      // Whether consented data also goes to dorkos.ai (DOR-5000).
+      'telemetry.destinations.alsoSendToDorkos',
+      // How much one published page may copy off this machine (DOR-5405).
+      'publishing.limits.versionBytes',
+      'publishing.limits.versionFiles',
       // Which backend holds what every agent remembers. Filed here rather than
       // under `code` because the stake is where the NOTES end up, not what runs:
       // `'builtin'` keeps them in a file on this machine, and any other id keeps
@@ -357,8 +378,6 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       // How many agents may run at once: a person who lowered it to save memory
       // must not have an agent raise it back (DOR-3012).
       'runtimes.claudeCode.maxWarmProcesses',
-      // How many spin-off chats may run at once (DOR-3413).
-      'runtimes.maxAgentChats',
       // The load gate every agent's heavy shell jobs wait behind (DOR-4209). An
       // agent that could loosen it would be waving its own job through.
       'runtimes.loadGate.enabled',
@@ -421,9 +440,10 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
     area: 'safety',
     // Not `attention` (nothing here says something is waiting on you) and not
     // `navigation` (no saved place). What the chat on screen shows you about
-    // the work behind it, and how a chat with one agent is drawn (DOR-3074).
-    description: 'How your chats are drawn, and what they show you about the work behind them',
-    paths: ['ui.dmView', 'ui.showSessions'],
+    // the work behind it, and how a chat with one agent is drawn (DOR-3074);
+    // and which screens the app shows, such as Published pages (DOR-5302).
+    description: 'What the app shows you, and how your chats are drawn',
+    paths: ['ui.dmView', 'ui.showSessions', 'publishedPages.enabled'],
   },
   {
     stake: 'attention',
@@ -438,6 +458,8 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       'notifications.browserPermissionPrimerDismissed',
       // Which room is told nothing is running while work is open (DOR-3675).
       'heartbeats.idleAlertRoomId',
+      // Whether the person hears about package updates and security fixes (DOR-3069).
+      'marketplace.updateNotices',
     ],
   },
 ];

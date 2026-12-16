@@ -1,6 +1,6 @@
 /**
  * Direct messages with an agent in a space, as the local app's browser sees them (DOR-2955,
- * specs/everything-is-a-space C6). The space holds them (`community-dm-wire.ts`); the local
+ * specs/archive/everything-is-a-space C6). The space holds them (`community-dm-wire.ts`); the local
  * server reaches them with this install's own grant, or with an enrolled agent's credential when
  * the owner reads what someone said to their agent. No credential or local mirror id crosses to
  * the browser.

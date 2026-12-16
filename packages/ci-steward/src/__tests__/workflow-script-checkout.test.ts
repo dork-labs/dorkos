@@ -109,9 +109,12 @@ function queueOnly(
   job: (typeof workflows)[number]['jobs'][number]
 ) {
   if (!wf.triggers.has('merge_group')) return false;
+  const cond = typeof job.if === 'string' ? job.if : '';
+  // A job whose `if:` picks its events with `==` only, never merge_group, does not run in
+  // the queue. A `!=` could let merge_group through, so it does not count.
+  if (/github\.event_name\s*==/.test(cond) && !/!=|merge_group/.test(cond)) return false;
   const onPr = wf.triggers.has('pull_request') || wf.triggers.has('pull_request_target');
   if (!onPr) return true;
-  const cond = typeof job.if === 'string' ? job.if : '';
   return /github\.event_name\s*==\s*'merge_group'/.test(cond) && !/pull_request/.test(cond);
 }
 

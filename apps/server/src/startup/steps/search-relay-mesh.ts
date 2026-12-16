@@ -9,6 +9,7 @@
 import { selectSearchSources, SearchIndexer } from '../../services/search/index.js';
 import { env } from '../../env.js';
 import { logger, logError } from '../../lib/logger.js';
+import { bootProgress } from '../boot-watch/boot-progress.js';
 import { configManager } from '../../services/core/config-manager.js';
 import { resolveTasksFiring } from '../../services/tasks/resolve-firing.js';
 import { TaskStore } from '../../services/tasks/task-store.js';
@@ -19,11 +20,12 @@ import { relayStartsEnabled, setRelayInitError } from '../../services/relay/rela
 import path from 'path';
 import { AdapterRegistry, RelayCore, SignalEmitter } from '@dorkos/relay';
 import { TraceStore } from '../../services/relay/trace-store.js';
-import { traceRelay } from '../../services/observability/index.js';
+import { traceRelay } from '../../services/telemetry/index.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { notify } from '../../services/notifications/notification-service.js';
 import { deadLetterPayload } from '../../services/notifications/emitters/dead-letter.js';
 import { MeshCore } from '@dorkos/mesh';
+import { isUnfitAgentFolderPath } from '../../lib/fs/agent-folder.js';
 import { recordAgentIdSet } from './boot-upgrades/fold-agent-ids.js';
 import { registerConnectorAgentCleanup } from '../../services/connectors/agent-access-cleanup.js';
 import {
@@ -226,10 +228,8 @@ export async function startSearchRelayAndMesh(
     }
   }
 
-  // Initialize Mesh (always-on, ADR-0062)
-  // Wire SignalEmitter when Relay is enabled so MeshCore can broadcast lifecycle
-  // signals. When Relay is absent, signalEmitter stays undefined and MeshCore
-  // silently skips signal emission.
+  // Initialize Mesh (always-on, ADR-0062). Wire SignalEmitter when Relay is
+  // enabled so MeshCore can broadcast lifecycle signals; without Relay it skips them.
   const meshSignalEmitter = refs.relayCore ? new SignalEmitter() : undefined;
 
   try {
@@ -240,8 +240,10 @@ export async function startSearchRelayAndMesh(
       // ADR-0043: the reconciler rebuilds the DB from files by walking the
       // managed agents home dir (DorkBot + installed agents) every pass.
       agentsHomeDir: path.join(dorkHome, 'agents'),
-      // A room's files are never an agent's home (spec `agent-home-desk` §3.3).
+      // Never an agent's home: a room's files (spec `agent-home-desk` §3.3), or
+      // a folder every agent shares, however its manifest got there (DOR-4102).
       roomFilesDir: path.join(dorkHome, 'rooms'),
+      isSharedFolder: isUnfitAgentFolderPath,
       logger,
       onAgentIdSet: recordAgentIdSet(activityService),
     });
@@ -526,6 +528,7 @@ export async function startSearchRelayAndMesh(
   // The room worktree folders room turns stood in before they moved home, read
   // once and never grown — see `setAgentSessionSources` above.
   refs.frozenWorktrees = await frozenRoomWorktrees(dorkHome).catch(() => []);
+  bootProgress.mark('search, relay and mesh started');
   return { schedulerConfig, tasksEnabled, firing, relayEnabled, meshSignalEmitter };
 }
 

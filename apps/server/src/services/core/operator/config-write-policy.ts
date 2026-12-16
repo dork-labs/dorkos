@@ -213,8 +213,13 @@ import { ONBOARDING_WRITE_POLICY } from './onboarding-write-policy.js';
  * - `agent-writable` — a preference. An agent may change it on the user's word.
  * - `operator-only` — changing it removes or widens a security control, so the
  *   agent surface refuses it and the person changes it in Settings themselves.
+ * - `own-action` — the leaf has an action of its own whose rule reads the
+ *   agent's access level, and every general door (`config_patch`,
+ *   `PATCH /api/config`, `dorkos config set`) applies that rule itself. One
+ *   leaf only: `MAX_AGENT_CHATS_PATH` (`agent-chats/max-agent-chats.ts`), and a
+ *   test pins that this table names no other.
  */
-export type ConfigWriteAccess = 'agent-writable' | 'operator-only';
+export type ConfigWriteAccess = 'agent-writable' | 'operator-only' | 'own-action';
 
 /**
  * Every leaf of `UserConfigSchema`, classified for the AGENT write surface. Keys
@@ -365,6 +370,9 @@ export const CONFIG_WRITE_POLICY = {
   'notifications.sounds.allClear': 'operator-only',
   'notifications.sounds.turnEnd': 'operator-only',
   'notifications.notifyOnTurnCompleteWhileAway': 'operator-only',
+  // Turning it down hides security fixes from the person (DOR-3069); `all` is
+  // in SAFEST_VALUES, so an agent may only turn it back up.
+  'marketplace.updateNotices': 'operator-only',
   'notifications.browserPermissionPrimerDismissed': 'operator-only',
 
   'logging.level': 'agent-writable',
@@ -394,6 +402,9 @@ export const CONFIG_WRITE_POLICY = {
   // Whether the Docs experiment is on (DOR-2993). Like every experiment, a
   // person tries it, never an agent.
   'docs.enabled': 'operator-only',
+  // Whether the Published pages experiment is on (DOR-5302). Like every
+  // experiment, a person tries it, never an agent.
+  'publishedPages.enabled': 'operator-only',
   // Whether agents may set a scheduled task's mode or approve one (DOR-3703).
   // It widens what an agent may arm, so a person turns it on, never an agent.
   'tasks.agentModeControl': 'operator-only',
@@ -448,6 +459,12 @@ export const CONFIG_WRITE_POLICY = {
   // `audit-trail` §3.5). Shortening it deletes rows a person may not have read
   // yet; lengthening it spends disk. Either is the person's call.
   'activity.retentionDays': 'operator-only',
+  // How long the turn usage ledger keeps what each turn used (DOR-5017).
+  // Security's call (DOR-5015): any caller whose level allows a settings
+  // change may set it, our own agents included; the change is audited like
+  // every config write, a turn marked by an outsider's words still asks a
+  // person, and the schema's one-month floor means no setting wipes it.
+  'turnUsage.retentionMonths': 'agent-writable',
 
   // Company certificates the desktop app adds to what it trusts (DOR-3361).
   // A certificate authority vouches for every server the app talks to, so
@@ -621,6 +638,12 @@ export const CONFIG_WRITE_POLICY = {
   'uploads.maxFiles': 'operator-only',
   'uploads.allowedTypes': 'operator-only',
 
+  // The copy maker's limits for a published page (DOR-5405, spec
+  // `publish-and-share` §5.7): only a person may raise them, and a person who
+  // lowered one keeps it across a wipe (`PROTECTIVE_CARRYOVERS`).
+  'publishing.limits.versionBytes': 'operator-only',
+  'publishing.limits.versionFiles': 'operator-only',
+
   // Where agent manifests are created. `agent-creator.ts` DOES boundary-check the
   // resolved path (403 on a violation), so this is not an unchecked write. It is
   // operator-only for a narrower reason: it is the default home for every agent
@@ -700,6 +723,28 @@ export const CONFIG_WRITE_POLICY = {
   'telemetry.usage': 'operator-only',
   'telemetry.linkAnalyticsToAccount': 'operator-only',
   'telemetry.aiMetadata': 'operator-only',
+  // The record that the per-build default's notice or card was shown (ADR
+  // 261122-133041). Only the server writes it; `refuseDedicatedConfigPaths`
+  // refuses it to every config door, people included, so this is the second
+  // guard, not the only one.
+  'telemetry.channelNotice.version': 'operator-only',
+  'telemetry.channelNotice.informed': 'operator-only',
+  'telemetry.channelNotice.cardShown': 'operator-only',
+  // Where usage data goes and the keys for it (DOR-5000). Only the destination
+  // doors on `/api/telemetry-destinations` write it, and `refuseDedicatedConfigPaths` refuses
+  // it to every config door, so this is the second guard. Every field,
+  // the name included, is the owner's alone.
+  'telemetry.destinations.alsoSendToDorkos': 'operator-only',
+  'telemetry.destinations.list[].name': 'operator-only',
+  'telemetry.destinations.list[].id': 'operator-only',
+  'telemetry.destinations.list[].enabled': 'operator-only',
+  'telemetry.destinations.list[].format': 'operator-only',
+  'telemetry.destinations.list[].url': 'operator-only',
+  'telemetry.destinations.list[].host': 'operator-only',
+  'telemetry.destinations.list[].projectKeyRef': 'operator-only',
+  'telemetry.destinations.list[].endpoint': 'operator-only',
+  'telemetry.destinations.list[].headers[].name': 'operator-only',
+  'telemetry.destinations.list[].headers[].valueRef': 'operator-only',
 
   'workspace.enabled': 'agent-writable',
   // Where worktrees are created, resolved without a boundary check.
@@ -864,13 +909,14 @@ export const CONFIG_WRITE_POLICY = {
   // person sets it, like `scheduler.maxConcurrentRuns`.
   'runtimes.claudeCode.maxWarmProcesses': 'operator-only',
   // How many spin-off chats may run at once (DOR-3413): the bound that keeps
-  // agents from launching agents until the machine falls over. An agent that
-  // could raise it would be raising its own limit, so only a person may.
-  'runtimes.maxAgentChats': 'operator-only',
+  // agents from launching agents until the machine falls over. It follows the
+  // agent's access level through its own action (DOR-3441 follow-up): a raise
+  // asks unless that action is Allowed, a turn that read outside words never
+  // raises it, 64 is the most, and anyone may lower it (`agent-chats/max-agent-chats.ts`).
+  'runtimes.maxAgentChats': 'own-action',
   // An agent would be granting itself the person's own sign-in (DOR-5190).
   'runtimes.agentsUseMainSignIn': 'operator-only',
-  // The machine-wide load gate every agent's heavy shell jobs wait behind
-  // (DOR-4209). Every leaf is the person's: an agent that could switch it off,
+  // The machine load gate (DOR-4209) is the person's. An agent that could switch it off,
   // raise the limit, add slots, shorten the hard cap or take a command off the
   // heavy list would be letting its own job past the wait.
   'runtimes.loadGate.enabled': 'operator-only',
@@ -885,6 +931,7 @@ export const CONFIG_WRITE_POLICY = {
   'runtimes.codex.defaultEffort': 'agent-writable',
   'runtimes.doe.enabled': 'agent-writable',
   'runtimes.doe.defaultModel': 'agent-writable',
+  'runtimes.doe.profiles': 'operator-only',
   'runtimes.doe.inference.source': 'operator-only',
   'runtimes.doe.inference.provider': 'operator-only',
   'runtimes.doe.inference.protocol': 'operator-only',

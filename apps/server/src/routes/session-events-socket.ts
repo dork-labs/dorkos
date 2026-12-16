@@ -39,7 +39,7 @@ import { validateBoundaryOrDorkHome, BoundaryError } from '../lib/boundary.js';
 import { parseSessionId } from '../lib/route-utils.js';
 import { parseResumeCursor } from '../lib/stream-cursor.js';
 import { logger } from '../lib/logger.js';
-import { readableSessionIds } from '../services/audit/session-visibility.js';
+import { readableSessionIds } from '../services/record/audit/session-visibility.js';
 import { readerOfRequest } from './audit-reader.js';
 
 /** Matches `/api/sessions/:id/events`, capturing the session id. */

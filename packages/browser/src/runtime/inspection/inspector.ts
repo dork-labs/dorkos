@@ -16,9 +16,9 @@ import { InspectionOwner, type InspectionPort, type Root } from './owner.js';
 import { scanJSON } from './scanner.js';
 
 const PINNED = Object.freeze({
-  pinnedPackageVersion: '1.65.0-alpha-2026-10-30' as const,
-  chromiumRevision: '1252',
-  observedVersion: '157.0.8103.15',
+  pinnedPackageVersion: '1.65.2' as const,
+  chromiumRevision: '1255',
+  observedVersion: '159.0.8154.6',
 });
 type Snapshot = Readonly<{ path: string; identity: Identity }>;
 /** Project only a closed own data field; thrown objects carry no diagnostic authority. */

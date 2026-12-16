@@ -30,6 +30,11 @@ import type { RelayStreamFrame } from '../connection-types.js';
 import { readFailed } from './remote-errors.js';
 import type { ReadSlots } from './read-slots.js';
 
+/**
+ * The raw stream ask, for the in-memory channel the forwarding tests read through.
+ *
+ * @internal Exported for testing.
+ */
 export type { RawStreamAsk };
 
 /** The channel to one computer, as a forwarding runtime reads through it. */
@@ -50,12 +55,20 @@ export interface ReadChannel {
 }
 
 /** How long a read may go without a part before it is given up. */
-export const READ_IDLE_MS = 30_000;
+const READ_IDLE_MS = 30_000;
 
-/** How long one read may take in all, however steadily its parts come. */
+/**
+ * How long one read may take in all, however steadily its parts come.
+ *
+ * @internal Exported for testing.
+ */
 export const READ_DEADLINE_MS = 5 * 60_000;
 
-/** The joined parts of one answer, held only until the last arrives. */
+/**
+ * The joined parts of one answer, held only until the last arrives.
+ *
+ * @internal Exported for testing.
+ */
 export class ReadJoiner {
   private next = 0;
   private bytes = 0;

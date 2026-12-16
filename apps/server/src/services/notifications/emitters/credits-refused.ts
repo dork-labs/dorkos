@@ -6,7 +6,7 @@
  * scheduled task, a relay delivery and a room turn each consume their own
  * stream, so a turn refused at 3am because credits were off, the computer was
  * signed out, or the folder has a sign-in of its own simply did nothing, and
- * nobody knew. The runtime-registry wrap (`observability/runtime-signin-watch.ts`)
+ * nobody knew. The runtime-registry wrap (`telemetry/runtime-signin-watch.ts`)
  * sees every one of those turns; this installs what it says.
  *
  * One notification per runtime and reason an hour (the registry's dedupe), so
@@ -16,7 +16,7 @@
  *
  * @module services/notifications/emitters/credits-refused
  */
-import { setCreditsRefusedSink } from '../../observability/index.js';
+import { setCreditsRefusedSink } from '../../telemetry/index.js';
 import { notify } from '../notification-service.js';
 
 /**

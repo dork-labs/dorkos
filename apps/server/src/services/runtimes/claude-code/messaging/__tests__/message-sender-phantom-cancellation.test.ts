@@ -16,7 +16,7 @@ import { executeSdkQuery, type MessageSenderOpts } from '../message-sender.js';
 import {
   phantomCancellationStats,
   resetPhantomCancellations,
-} from '../../../../observability/phantom-cancellations.js';
+} from '../../../../telemetry/phantom-cancellations.js';
 import type { AgentSession } from '../../agent-types.js';
 import { CLI_INTERRUPT_SENTINEL } from '../phantom-cancellation.js';
 import { DEFERRED_CLOSE_TIMEOUT_MS } from '../stdin-hold.js';

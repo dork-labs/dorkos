@@ -1,5 +1,5 @@
 {
-  "$comment": "Each pending hand route's Wi-Fi reach, pinned before it moves onto the capability mount (DOR-4978, ADR 261125-114705 decision 3), signed by Security (t2d). reach: list (the central Wi-Fi list refuses it before routing), refused (the mount refuses it not_from_network), observe (a read), handler-rules (the mount lets Wi-Fi through and the handler keeps its rules). rules: the Wi-Fi rules a handler-rules handler keeps ('none', or each of no-raise, no-yes, no-standing-yes, turn-limit, no-reason-on-held-deny, own-sign-out-only, owner-lowers); every rule needs a proof on the REST path and on /invoke once the route moves, and a no-yes row also a deny-runs proof that a no from Wi-Fi still runs (network-reach-proofs.ts). bar: the caller bar it keeps (only these routes may take handler-rules behind one). movesWith: the ticket a route waits for. Rows are written once and never changed; one leaves only when its route is deleted. The one change Security signed: POST /api/connectors/connections/:connectionId/pause, list to handler-rules with owner-lowers (DOR-4977, t2d 12-04). Checked by apps/server/src/http/__tests__/network-reach-census.test.ts.",
+  "$comment": "Each pending hand route's network reach, pinned before it moves onto the capability mount (DOR-4978, ADR 261125-114705 decision 3), signed by Security (t2d). reach: list (the central network list refuses it before routing), refused (the mount refuses it not_from_network), observe (a read), handler-rules (the mount lets the network through and the handler keeps its rules). rules: the network rules a handler-rules handler keeps ('none', or each of no-raise, no-yes, no-standing-yes, turn-limit, no-reason-on-held-deny, own-sign-out-only, owner-lowers); every rule needs a proof on the REST path and on /invoke once the route moves, and a no-yes row also a deny-runs proof that a no from the network still runs (network-reach-proofs.ts). bar: the caller bar it keeps (only these routes may take handler-rules behind one). movesWith: the ticket a route waits for. Rows are written once and never changed; one leaves only when its route is deleted. The one change Security signed: POST /api/connectors/connections/:connectionId/pause, list to handler-rules with owner-lowers (DOR-4977, t2d 12-04). Checked by apps/server/src/http/__tests__/network-reach-census.test.ts.",
   "routes": {
     "POST /api/approvals/:id/ask-again": {
       "reach": "handler-rules",
@@ -11,7 +11,7 @@
       "reach": "handler-rules",
       "rules": ["no-yes", "no-reason-on-held-deny"],
       "bar": "person",
-      "reason": "An answer to an approval: from Wi-Fi only a Deny, and a held Deny carries no reason."
+      "reason": "An answer to an approval: from the network only a Deny, and a held Deny carries no reason."
     },
     "POST /api/approvals/:id/dismiss-suggestion": {
       "reach": "handler-rules",
@@ -21,15 +21,15 @@
     },
     "GET /api/approvals/:id/full-detail": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "GET /api/approvals/declined-hooks": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "GET /api/approvals/pending": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "POST /api/browser-viewers": {
       "reach": "refused",
@@ -66,7 +66,7 @@
     },
     "PUT /api/canvas/docs/:id/routes/:routeId/grant": {
       "reach": "refused",
-      "reason": "Allowing a document route is a standing grant: refused from Wi-Fi."
+      "reason": "Allowing a document route is a standing grant: refused from the network."
     },
     "POST /api/cloud/account-link/checks": {
       "reach": "handler-rules",
@@ -143,23 +143,23 @@
     },
     "DELETE /api/config/backups/:name": {
       "reach": "refused",
-      "reason": "Backups: the handler’s own person bar refuses plain-http Wi-Fi."
+      "reason": "Backups: the handler’s own person bar refuses a plain-http caller on the network."
     },
     "PATCH /api/config/backups/:name": {
       "reach": "refused",
-      "reason": "Backups: the handler’s own person bar refuses plain-http Wi-Fi."
+      "reason": "Backups: the handler’s own person bar refuses a plain-http caller on the network."
     },
     "GET /api/connectors/connections": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "DELETE /api/connectors/connections/:connectionId": {
       "reach": "list",
-      "reason": "The central Wi-Fi list refuses it before routing."
+      "reason": "The central network list refuses it before routing."
     },
     "GET /api/connectors/connections/:connectionId": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "DELETE /api/connectors/connections/:connectionId/events/subscriptions/:subscriptionId": {
       "reach": "handler-rules",
@@ -192,13 +192,13 @@
     },
     "DELETE /api/connectors/providers/:provider/credential": {
       "reach": "list",
-      "reason": "The central Wi-Fi list refuses it before routing."
+      "reason": "The central network list refuses it before routing."
     },
     "POST /api/connectors/reviews/:reviewRequestId/decision": {
       "reach": "handler-rules",
       "rules": ["no-yes"],
       "bar": "account-decision",
-      "reason": "An answer to an agent’s request: a no from Wi-Fi runs; a yes is refused there. Its batch proves deny-runs."
+      "reason": "An answer to an agent’s request: a no from the network runs; a yes is refused there. Its batch proves deny-runs."
     },
     "PUT /api/connectors/sessions/:sessionId/connections/:connectionId": {
       "reach": "handler-rules",
@@ -209,7 +209,7 @@
     "DELETE /api/devices/sessions/:id": {
       "reach": "handler-rules",
       "rules": ["own-sign-out-only"],
-      "reason": "Your own sign-out from anywhere; from Wi-Fi the handler refuses signing out any other device."
+      "reason": "Your own sign-out from anywhere; from the network the handler refuses signing out any other device."
     },
     "POST /api/errors": {
       "reach": "handler-rules",
@@ -218,7 +218,7 @@
     },
     "GET /api/extensions/:id/data": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "PUT /api/extensions/:id/data": {
       "reach": "handler-rules",
@@ -232,7 +232,7 @@
     },
     "GET /api/extensions/:id/prefs": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "PUT /api/extensions/:id/prefs": {
       "reach": "handler-rules",
@@ -241,11 +241,11 @@
     },
     "GET /api/extensions/:id/project-settings": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "PUT /api/extensions/:id/project-settings": {
       "reach": "list",
-      "reason": "The central Wi-Fi list refuses it before routing."
+      "reason": "The central network list refuses it before routing."
     },
     "POST /api/extensions/cwd-changed": {
       "reach": "handler-rules",
@@ -259,23 +259,23 @@
     },
     "GET /api/hub/computers": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "DELETE /api/hub/computers/:computerId": {
       "reach": "refused",
-      "reason": "Hub only: a hub has no Wi-Fi listener."
+      "reason": "Hub only: a hub has no network listener."
     },
     "GET /api/hub/computers/:computerId/agents/:agentId/chats": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "POST /api/hub/computers/link-code": {
       "reach": "refused",
-      "reason": "Hub only: a hub has no Wi-Fi listener."
+      "reason": "Hub only: a hub has no network listener."
     },
     "POST /api/hub/link": {
       "reach": "refused",
-      "reason": "Hub only: a hub has no Wi-Fi listener."
+      "reason": "Hub only: a hub has no network listener."
     },
     "POST /api/local-browser/disconnect": {
       "reach": "refused",
@@ -357,11 +357,11 @@
     },
     "DELETE /api/marketplace/dev-links/:name": {
       "reach": "list",
-      "reason": "The central Wi-Fi list refuses it before routing."
+      "reason": "The central network list refuses it before routing."
     },
     "POST /api/marketplace/dev-links/previews": {
       "reach": "list",
-      "reason": "The central Wi-Fi list refuses it before routing."
+      "reason": "The central network list refuses it before routing."
     },
     "POST /api/marketplace/held-back/:name/review": {
       "reach": "handler-rules",
@@ -380,15 +380,15 @@
     },
     "POST /api/marketplace/packages/:name/update-checks": {
       "reach": "list",
-      "reason": "The central Wi-Fi list refuses it before routing."
+      "reason": "The central network list refuses it before routing."
     },
     "DELETE /api/marketplace/sources": {
       "reach": "list",
-      "reason": "The central Wi-Fi list refuses it before routing."
+      "reason": "The central network list refuses it before routing."
     },
     "POST /api/marketplace/sources/refreshes": {
       "reach": "list",
-      "reason": "The central Wi-Fi list refuses it before routing."
+      "reason": "The central network list refuses it before routing."
     },
     "PATCH /api/notifications": {
       "reach": "handler-rules",
@@ -407,21 +407,21 @@
     "POST /api/onboarding/welcome": {
       "reach": "handler-rules",
       "rules": ["none"],
-      "reason": "The owner’s welcome note after setup: only the owner bar, with no Wi-Fi check, as the hand route ran it."
+      "reason": "The owner’s welcome note after setup: only the owner bar, with no network check, as the hand route ran it."
     },
     "PATCH /api/permissions/defaults": {
       "reach": "handler-rules",
       "rules": ["no-raise"],
-      "reason": "Only narrows from Wi-Fi: the handler refuses a raise."
+      "reason": "Only narrows from the network: the handler refuses a raise."
     },
     "POST /api/permissions/history/:eventId/reversal": {
       "reach": "refused",
-      "reason": "From Wi-Fi the handler refuses every Undo; the mount answers not_from_network."
+      "reason": "From the network the handler refuses every Undo; the mount answers not_from_network."
     },
     "PUT /api/permissions/preset": {
       "reach": "handler-rules",
       "rules": ["no-raise"],
-      "reason": "Only narrows from Wi-Fi: the handler refuses a raise."
+      "reason": "Only narrows from the network: the handler refuses a raise."
     },
     "PATCH /api/profile": {
       "reach": "handler-rules",
@@ -491,36 +491,36 @@
     "PATCH /api/sessions/:id": {
       "reach": "handler-rules",
       "rules": ["no-raise"],
-      "reason": "Only narrows from Wi-Fi: the handler refuses a raise of the chat’s mode."
+      "reason": "Only narrows from the network: the handler refuses a raise of the chat’s mode."
     },
     "POST /api/sessions/:id/answers": {
       "reach": "handler-rules",
       "rules": ["no-yes", "no-standing-yes", "turn-limit", "no-reason-on-held-deny"],
-      "reason": "An answer inside a chat: from Wi-Fi no yes and no standing yes; a held turn takes only offered answers and a Deny with no reason."
+      "reason": "An answer inside a chat: from the network no yes and no standing yes; a held turn takes only offered answers and a Deny with no reason."
     },
     "GET /api/relay/adapters": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "GET /api/relay/adapters/:id": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "GET /api/relay/adapters/catalog": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "GET /api/relay/bindings": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "GET /api/relay/bindings/:id": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "GET /api/sessions/:id/canvas": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "POST /api/sessions/:id/canvas": {
       "reach": "handler-rules",
@@ -534,7 +534,7 @@
     },
     "GET /api/sessions/:id/canvas/:documentId": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "PATCH /api/sessions/:id/canvas/:documentId": {
       "reach": "handler-rules",
@@ -569,7 +569,7 @@
     },
     "GET /api/sessions/:id/limit-history": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "POST /api/sessions/:id/mcp-app/resource": {
       "reach": "handler-rules",
@@ -588,13 +588,13 @@
     },
     "GET /api/sessions/:id/tasks": {
       "reach": "observe",
-      "reason": "A read: Wi-Fi reads."
+      "reason": "A read: allowed from the network."
     },
     "POST /api/sessions/:id/ui-action": {
       "reach": "handler-rules",
       "rules": ["turn-limit"],
       "movesWith": "DOR-5521",
-      "reason": "A widget action starts a turn: a held Wi-Fi request runs it at the runtime’s default at most."
+      "reason": "A widget action starts a turn: a held network request runs it at the runtime’s default at most."
     },
     "POST /api/shapes/:name/fork": {
       "reach": "handler-rules",

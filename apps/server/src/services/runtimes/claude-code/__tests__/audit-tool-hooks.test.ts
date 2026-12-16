@@ -7,9 +7,13 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { HookInput } from '@anthropic-ai/claude-agent-sdk';
 import { auditEvents, type Db } from '@dorkos/db';
-import { resetAuditTrail } from '../../../audit/audit-trail.js';
+import { resetAuditTrail } from '../../../record/audit/audit-trail.js';
 import { setAgentHomeRegistry } from '../../../core/agent-identity/agent-home.js';
-import { SCOUT, setUpAuditTrail, toolRows } from '../../../audit/__tests__/tool-use-harness.js';
+import {
+  SCOUT,
+  setUpAuditTrail,
+  toolRows,
+} from '../../../record/audit/__tests__/tool-use-harness.js';
 import { createAuditToolHook, createShellRefusalRecorder } from '../audit-tool-hooks.js';
 
 const base = {

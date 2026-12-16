@@ -72,6 +72,7 @@ const { setChatReportBack } =
 const { setRoomOutboxOwner } =
   await import('../../services/runs/effects/handlers/room-outboxes.js');
 const { RelayDialer } = await import('../../services/core/session-relay/relay-dialer.js');
+const { takeDailySnapshot } = await import('@dorkos/db');
 
 const resolved = () => ({ catch: () => undefined, then: () => ({ catch: () => undefined }) });
 /** Everything `startAfterListen` reads, as inert stubs. */
@@ -83,6 +84,7 @@ function built() {
     recoverAcceptedPrivateSessions: vi.fn(),
     db: {},
     backupsDir: '/tmp/backups',
+    firstBoot: false,
     dorkHome: '/tmp/dork',
     connectorEventInbox: sweeps,
     connectorEventSessionSource: sweeps,
@@ -214,5 +216,21 @@ describe('the relay at startAfterListen', () => {
     } finally {
       keepUp.mockRestore();
     }
+  });
+});
+
+// The boot's daily snapshot scrubs its copy synchronously, a minute or more on a big install. Taken
+// before listen() it read as a hung start to the desktop app, so it is taken here, once, after.
+describe('the daily snapshot at startAfterListen', () => {
+  it('is taken once, right away, on a server that holds data', async () => {
+    const input = built() as { db: unknown };
+    await startAfterListen(refs as never, input as never);
+    expect(takeDailySnapshot).toHaveBeenCalledTimes(1);
+    expect(takeDailySnapshot).toHaveBeenCalledWith(input.db, '/tmp/backups', expect.anything());
+  });
+
+  it('is not taken on a first boot', async () => {
+    await startAfterListen(refs as never, { ...(built() as object), firstBoot: true } as never);
+    expect(takeDailySnapshot).not.toHaveBeenCalled();
   });
 });

@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import {
   mkdir,
@@ -13,7 +14,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { windowsOwnerResolver } from '../../../../startup/runtimes/opencode-sidecar.js';
+// Relative on purpose: a self-import through the export map is TS2209 without `rootDir`.
+// The first test still proves `@dorkos/server/windows-owner` resolves to this file.
+import {
+  windowsHostOwnerResolver,
+  windowsOwnerResolver,
+} from '../../../../startup/runtimes/opencode-sidecar.js';
 import { resolveWindowsSidecarOwner } from '../sidecar-owner/windows-resource.js';
 
 const digest = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
@@ -70,6 +76,21 @@ async function layout(architecture: 'x64' | 'arm64', desktop = false) {
 }
 
 describe('packaged Windows OpenCode owner', () => {
+  it('exposes the same server-owned lazy entry without creating a missing data home', async () => {
+    const entry = createRequire(import.meta.url).resolve('@dorkos/server/windows-owner');
+    expect(entry.replaceAll('\\', '/')).toMatch(
+      /apps\/server\/src\/startup\/runtimes\/opencode-sidecar\.ts$/
+    );
+    const missing = join(root, 'missing-owned-home');
+    const resolve = windowsHostOwnerResolver(missing);
+    if (process.arch === 'x64' || process.arch === 'arm64') {
+      expect(resolve).toBeTypeOf('function');
+      await expect(readFile(missing)).rejects.toMatchObject({ code: 'ENOENT' });
+      await expect(resolve!()).rejects.toMatchObject({ code: 'ENOENT' });
+    } else expect(resolve).toBeUndefined();
+    await expect(readFile(missing)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it('selects the matching startup pin and keeps a missing build unavailable', async () => {
     const { image, selection } = await layout('arm64');
     const { moduleUrl, manifestSha256 } = selection;

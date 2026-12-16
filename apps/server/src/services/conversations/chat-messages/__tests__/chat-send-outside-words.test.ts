@@ -21,8 +21,8 @@ import { noopLogger } from '@dorkos/shared/logger';
 import type { StreamEvent } from '@dorkos/shared/types';
 import type { LocalBrowserState } from '@dorkos/shared/local-browser';
 
-vi.mock('../../../audit/audit-trail.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../audit/audit-trail.js')>()),
+vi.mock('../../../record/audit/audit-trail.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../record/audit/audit-trail.js')>()),
   recordAudit: vi.fn(),
 }));
 vi.mock('../../../session/context-assembler.js', () => ({

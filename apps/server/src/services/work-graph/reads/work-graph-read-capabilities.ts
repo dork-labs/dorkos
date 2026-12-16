@@ -53,7 +53,7 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityInvocationContext } from '../../core/capabilities/index.js';
-import type { AuditReader } from '../../audit/visibility.js';
+import type { AuditReader } from '../../record/audit/visibility.js';
 import { chatStartersOf, LINEAGE_MAX_DEPTH, readChatLineage, readLineageReads } from '../index.js';
 import { LineageReads } from '../lineage-reads.js';
 import { readAgentChats } from './agent-chats.js';

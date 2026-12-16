@@ -23,6 +23,11 @@ import { createCapabilityAttributionObserver } from '../../../core/agent-identit
 import { tasksAgentToolsDomain } from '../task-agent-capabilities.js';
 import { getTasksTools, type TaskToolDefinition } from '../task-tool-definitions.js';
 import { createTaskToolReach } from '../../../../startup/agent-tool-reach/task-tool-reach.js';
+import { useRealComputerReads } from '../../../runs/__tests__/computer-reads.fixture.js';
+
+// Every test that drives the tasks tools asks the computer about a folder and a level
+// when it creates or runs a schedule (T17c): the real reads, for each test.
+useRealComputerReads();
 
 /** Who calls, and over which server. */
 export interface TaskToolCaller {

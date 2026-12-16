@@ -18,7 +18,7 @@ import type { gateCallerOf } from '../../tasks/agent-mode/agent-mode-escalation.
 import type { readOutside } from '../../tasks/credits/credits-work.js';
 import type { noteBeatBypass } from '../../heartbeats/beat-turns.js';
 import type { deliverOverRelay, RelayDeliveryOutcome } from '../../notifications/channels/relay.js';
-import type { readableSessionIds } from '../../audit/session-visibility.js';
+import type { readableSessionIds } from '../../record/audit/session-visibility.js';
 
 /** The helpers the relay tools call in other domains. */
 export interface RelayToolReach {

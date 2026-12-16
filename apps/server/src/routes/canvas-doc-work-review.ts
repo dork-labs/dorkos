@@ -36,7 +36,7 @@ import { problem, readJsonBody } from '@dorkos/http-kit';
 import { readQuery } from '../http/request-query.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { heldNetworkOwner } from '../services/todos/caller.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
 import {
   decideAsPerson,
   type DocRoutePersonDecision,
@@ -49,7 +49,11 @@ import { workRefusal } from '../services/canvas/doc-channel/doors/doc-refusals.j
 
 const IdSchema = z.string().min(1).max(200);
 
-/** What a held device reads when it asks to run document work again. */
+/**
+ * What a held device reads when it asks to run document work again.
+ *
+ * @internal Exported for testing.
+ */
 export const HELD_DEVICE_REPLAY =
   'Run this work again at this computer, or from a device allowed to run agents.';
 

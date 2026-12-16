@@ -60,11 +60,13 @@ export function sessionListWaitMs(silentReason: string | undefined): number {
  *
  * @param iterator - A subscribed `subscribeSessionList` iterator.
  * @param silentReason - The runtime's `RuntimeConformanceOpts.sessionListSilentReason`.
+ * @param observe - Receives the original event after schema validation.
  * @returns Null when the stream satisfies the contract, else the failure message.
  */
 export async function evaluateSessionListStream(
   iterator: AsyncIterator<SessionListEvent>,
-  silentReason: string | undefined
+  silentReason: string | undefined,
+  observe?: (event: SessionListEvent) => void
 ): Promise<string | null> {
   const waitMs = sessionListWaitMs(silentReason);
   // Cleared in `finally` rather than left to expire: when the event wins the
@@ -93,7 +95,10 @@ export async function evaluateSessionListStream(
   }
 
   const parsed = SessionListEventSchema.safeParse(race.result.value);
-  if (parsed.success) return null;
+  if (parsed.success) {
+    observe?.(race.result.value);
+    return null;
+  }
   return (
     `subscribeSessionList produced an event that fails SessionListEventSchema ` +
     `(SessionListBroadcaster would silently drop it): ${parsed.error.message}`

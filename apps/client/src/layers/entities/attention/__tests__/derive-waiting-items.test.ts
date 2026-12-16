@@ -97,3 +97,29 @@ describe('deriveWaitingItems — connections paused until their owner confirms (
     expect(items).toEqual([{ id: 'connection:wh:fp-1', kind: 'connection-confirmation' }]);
   });
 });
+
+describe('deriveWaitingItems — security fixes (DOR-3069)', () => {
+  it('adds one security-update item per installation and offered version', () => {
+    const notice = {
+      installPath: '/p/flow',
+      packageName: 'flow',
+      marketplace: 'm',
+      installedVersion: '1.4.1',
+      latestVersion: '1.4.2',
+      scope: 'global' as const,
+      securityFixes: [{ version: '1.4.2' }],
+    };
+
+    const items = deriveWaitingItems({
+      approvals: [],
+      asks: [],
+      schedules: [],
+      securityUpdates: [notice, { ...notice, installPath: '/q/flow' }],
+    });
+
+    expect(items).toEqual([
+      { id: 'security-update:/p/flow:1.4.2', kind: 'security-update' },
+      { id: 'security-update:/q/flow:1.4.2', kind: 'security-update' },
+    ]);
+  });
+});

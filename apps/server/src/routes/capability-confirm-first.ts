@@ -41,7 +41,7 @@ import type { Context } from 'hono';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import { refuseFrontDoorChange } from '../lib/caller-authority.js';
-import { recordAudit } from '../services/audit/audit-trail.js';
+import { recordAudit } from '../services/record/audit/audit-trail.js';
 import {
   personConfirmed,
   type ConfirmFirstBar,

@@ -17,7 +17,7 @@ vi.mock('../../../../lib/logger.js', () => ({
 }));
 
 import { logger } from '../../../../lib/logger.js';
-import type { RecordAuditInput } from '../../../audit/audit-trail.js';
+import type { RecordAuditInput } from '../../../record/audit/audit-trail.js';
 import {
   ApprovalKeyStoreError,
   KEYS_READ_ERROR,

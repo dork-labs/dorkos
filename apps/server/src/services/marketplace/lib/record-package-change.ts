@@ -13,7 +13,7 @@
  * @module services/marketplace/lib/record-package-change
  */
 import type { AuditChange } from '@dorkos/shared/audit-schemas';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 
 /** What a package's sidecar said, either side of a change. */
 export interface PackageVersionFacts {

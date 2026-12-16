@@ -64,6 +64,7 @@ test('completes a standalone smoke probe with the selected Windows guardian', as
       pid: result.pid,
       status: 23,
       signal: null,
+      start: 'confirmed',
       cleanup: 'cleaned-owned',
     });
     assert.equal(

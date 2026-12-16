@@ -55,7 +55,7 @@ import {
   type CapabilityDeps,
   type CapabilityDomain,
 } from '../capabilities/capability-definition.js';
-import type { RecordAuditInput } from '../../audit/audit-trail.js';
+import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import type { RelayPin } from '../session-relay/pin-store.js';
 import type { ApprovalKeys } from '../session-relay/approval-key-store.js';
 import { SESSION_RELAY_SAYS } from './session-relay-refusals.js';

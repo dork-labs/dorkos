@@ -56,6 +56,7 @@ import type { MeshCore } from '@dorkos/mesh';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import {
   isRelayOrigin,
+  originCarriesOutsideWords,
   personsOwnStart,
   TurnStartRequestSchema,
   wordsWaitInComposer,
@@ -76,6 +77,7 @@ import {
 import { relayClientId } from '@dorkos/shared/session-relay';
 import type { PermissionModeId } from '@dorkos/shared/schemas';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
+import { holdsCappedLaunch, type PreparedLaunch } from '../launch/launch-cap.js';
 import {
   dispatchSessionMessage,
   isSessionLaunchRefusal,
@@ -89,7 +91,7 @@ import type { AgentRunBirth } from '../../core/runtime-seam/run-birth-source.js'
 import { cancelPendingDispatch } from '../message-dispatcher/queue-upkeep.js';
 import { cancelQueuedMessage } from '../queued-message-edits.js';
 import { launching, pending } from '../message-dispatcher/state.js';
-import { queueKeyOf } from '../resolution/session-key-registry.js';
+import { isOriginalChat, queueKeyOf } from '../resolution/session-key-registry.js';
 import { isRunHeld, turnFacts } from './facts.js';
 import { toRuns } from '../message-dispatcher/run-feed.js';
 import { chatBoxLaunchOf, landedWithoutTurn } from './chat-box-launch.js';
@@ -98,6 +100,7 @@ import { protectedRuntimeMoved, protectedTurnOf } from './protected-start.js';
 import { markLaunchDead } from './protected-line.js';
 import { stopRunTurn } from './run-events.js';
 import { stopChatBackground } from './stop-background-work.js';
+import { launchReadsOf, watcherWakeRefusal, type LaunchRegistry } from './launch-reads.js';
 import type { ComputerTurnPort, HandOverResult } from './computer-face.js';
 import { turnPortClientId } from './client-id.js';
 import { launchRoomTurn, type RoomLaunchDeps } from './room-launch.js';
@@ -154,6 +157,11 @@ export interface ComputerTurnPortDeps {
   followChat?: (request: FollowChatRequest) => Promise<FollowChatAnswer>;
   /** Write a person's out chat's usage limit (`recordChatAccountOut`); startup wires it. */
   chatAccountOut?: (request: ChatAccountOutRequest) => void;
+  /**
+   * This computer's runtimes, for the three launch reads (`launchFacts`,
+   * `folderMayHoldTurns`, `chatBusy`; T17c). Without it the face gives no answer.
+   */
+  registry?: LaunchRegistry;
   /** The runtime a chat runs on; without it "Stop all background work" is `unsupported`. */
   runtimeOf?: (
     sessionId: string
@@ -240,10 +248,13 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
   };
   async function handOver(
     input: unknown,
-    source?: DispatchSessionMessageOpts['chatBirthSource']
+    source?: DispatchSessionMessageOpts['chatBirthSource'],
+    prepared?: PreparedLaunch
   ): Promise<HandOverResult> {
     const request = TurnStartRequestSchema.parse(input);
     if (holds(request.runId)) return { answer: { refused: 'already_held' } };
+    if (prepared && !holdsCappedLaunch(prepared.reservation, request))
+      return { answer: { refused: 'chat_busy' }, capFull: true };
     if (request.room) return handOverRoom(request, request.room);
     // A continuation after a restart (attempt 2 on) carries DorkOS's own
     // words, never a person's: they stay at their source, out of every
@@ -266,6 +277,8 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     // was accepted for, and a chat bound to another since is refused here.
     if (protectedRuntimeMoved(request, deps.boundRuntimeOf))
       return { answer: { refused: 'runtime_mismatch' } };
+    const unreachable = watcherWakeRefusal(request, deps.registry);
+    if (unreachable) return { answer: { refused: unreachable } };
     let agentPath: string | undefined;
     if (request.agentId !== undefined) {
       agentPath = deps.meshCore()?.getProjectPath(request.agentId);
@@ -283,6 +296,11 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
         ? deps.agentRunBirth?.(request, agentPath)
         : undefined;
     if (request.accountRef !== undefined) accountOfRun.set(request.runId, request.accountRef);
+    const protectedTurn = request.protectedWords || prepared ? protectedTurnOf(request) : undefined;
+    if (prepared && protectedTurn) {
+      const lineHolds = protectedTurn.lineHolds;
+      protectedTurn.lineHolds = () => lineHolds?.() !== false && prepared.ownerIsCurrent();
+    }
     // Nothing awaits between admission's cap check and the launch path's own
     // claim of a slot, which it takes before its first await.
     inFlight.add(request.runId);
@@ -291,6 +309,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       origin: request.origin,
       runId: request.runId,
       messageId: box?.messageId ?? request.runId,
+      ...(prepared ? { preparedLaunch: prepared } : {}),
       ...message,
       ...(agentRun ? { chatBirthSource: { agentRun } } : {}),
       ...(composer ? {} : { wordsAtSource: true as const }),
@@ -317,7 +336,10 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
         : {}),
       ...(request.unattended ? { unattended: true } : {}),
       ...(request.continuationHold ? { continuationHold: true as const } : {}),
-      ...(request.carriedMarks ? { carriedMarks: request.carriedMarks } : {}),
+      // The space side's rule over the origin it sent: the computer adds, never sources (§6.4).
+      ...(request.carriedMarks || originCarriesOutsideWords(request.origin)
+        ? { carriedMarks: request.carriedMarks ?? { outsider: true as const } }
+        : {}),
       turnOptions: {
         ...(request.systemPromptAppend !== undefined
           ? { systemPromptAppend: request.systemPromptAppend }
@@ -335,7 +357,8 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
             }
           : {}),
         ...(request.relay ? { relayTurn: request.relay } : {}),
-        ...(request.protectedWords ? { protectedTurn: protectedTurnOf(request) } : {}),
+        ...(protectedTurn ? { protectedTurn } : {}),
+        ...(prepared ? { whenBusy: 'refuse' as const } : {}),
       },
     }).finally(() => inFlight.delete(request.runId));
     if (result === 'runtime_mismatch') return { answer: { refused: 'runtime_mismatch' } };
@@ -361,7 +384,10 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
         },
       };
     }
-    if (!result.accepted) throw new Error('The dispatcher did not take a run it was handed');
+    if (!result.accepted) {
+      if (prepared) return { answer: { refused: 'chat_busy' } };
+      throw new Error('The dispatcher did not take a run it was handed');
+    }
     // A steer or a stage that landed without a turn ends its run now: no
     // queue row holds its words, and none may run them a second time (§3.8).
     if (landedWithoutTurn(result)) {
@@ -400,6 +426,11 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
   }
   return {
     holds,
+    prepared: {
+      holdsSlot: holdsCappedLaunch,
+      isOriginalChat,
+      handOver: (request, prepared) => handOver(request, undefined, prepared),
+    },
     withdraw: (runId) => {
       // A protected launch already under way is dropped at the line (T11b).
       markLaunchDead(runId);
@@ -421,6 +452,10 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
         return false;
       }
     },
+    // The three launch reads (T17c), when startup handed this face the runtimes to read.
+    ...(deps.registry
+      ? launchReadsOf({ registry: deps.registry, roomSessionPlace: deps.roomSessionPlace })
+      : {}),
     async start(input) {
       const handed = await handOver(input);
       // The worker's hand-over retries with its backoff, as it always has.

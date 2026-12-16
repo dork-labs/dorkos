@@ -86,7 +86,6 @@ export {
   classifySchemaLeaves,
   configSchemaLeafPaths,
   configSchemaLeaves,
-  type SchemaLeaf,
   type SchemaLeafShape,
 } from './config-schema-leaves.js';
 
@@ -228,6 +227,7 @@ export const CONFIG_DISCLOSURE = {
   'notifications.sounds.turnEnd': 'expose',
   'notifications.notifyOnTurnCompleteWhileAway': 'expose',
   'notifications.browserPermissionPrimerDismissed': 'expose',
+  'marketplace.updateNotices': 'expose',
 
   'logging.level': 'expose',
   'logging.maxLogSizeKb': 'expose',
@@ -261,6 +261,8 @@ export const CONFIG_DISCLOSURE = {
 
   // How long the Activity feed keeps its rows (spec `audit-trail` §3.5).
   'activity.retentionDays': 'expose',
+  // How long the turn usage ledger keeps its rows (DOR-5017).
+  'turnUsage.retentionMonths': 'expose',
 
   // Where the company certificates the desktop app trusts live (DOR-3361).
   // Withheld: it names the one file whose contents decide whom every
@@ -356,6 +358,11 @@ export const CONFIG_DISCLOSURE = {
   'uploads.maxFiles': 'expose',
   'uploads.allowedTypes': 'expose',
 
+  // The copy maker's limits for a published page (DOR-5405): two plain
+  // numbers, so an agent can say why a folder is too big to publish.
+  'publishing.limits.versionBytes': 'expose',
+  'publishing.limits.versionFiles': 'expose',
+
   'agents.defaultDirectory': 'expose',
   'agents.defaultAgent': 'expose',
 
@@ -409,6 +416,22 @@ export const CONFIG_DISCLOSURE = {
   'telemetry.usage': 'expose',
   'telemetry.linkAnalyticsToAccount': 'expose',
   'telemetry.aiMetadata': 'expose',
+  'telemetry.channelNotice.version': 'expose',
+  'telemetry.channelNotice.informed': 'expose',
+  'telemetry.channelNotice.cardShown': 'expose',
+  // Where usage data goes, and references to its keys (DOR-5000): never shown to
+  // an agent. The owner reads it through `/api/telemetry-destinations`.
+  'telemetry.destinations.alsoSendToDorkos': 'withhold',
+  'telemetry.destinations.list[].name': 'withhold',
+  'telemetry.destinations.list[].id': 'withhold',
+  'telemetry.destinations.list[].enabled': 'withhold',
+  'telemetry.destinations.list[].format': 'withhold',
+  'telemetry.destinations.list[].url': 'withhold',
+  'telemetry.destinations.list[].host': 'withhold',
+  'telemetry.destinations.list[].projectKeyRef': 'withhold',
+  'telemetry.destinations.list[].endpoint': 'withhold',
+  'telemetry.destinations.list[].headers[].name': 'withhold',
+  'telemetry.destinations.list[].headers[].valueRef': 'withhold',
 
   'workspace.enabled': 'expose',
   'workspace.rootPath': 'expose',
@@ -533,8 +556,7 @@ export const CONFIG_DISCLOSURE = {
   // work runs on this machine, names no credential and no person, and an agent
   // that can see it can say why a session behaves the way it does.
   'runtimes.claudeCode.persistentSession': 'expose',
-  // How many agents may run at once here (DOR-3012). A number about this
-  // machine, naming no credential and no person.
+  // Machine capacity only (DOR-3012). This names no person or credential.
   'runtimes.claudeCode.maxWarmProcesses': 'expose',
   'runtimes.opencode.defaultModel': 'expose',
   'runtimes.codex.defaultModel': 'expose',
@@ -547,6 +569,7 @@ export const CONFIG_DISCLOSURE = {
   'runtimes.doe.enabled': 'expose',
   'runtimes.doe.defaultTrustStop': 'expose',
   'runtimes.doe.defaultModel': 'expose',
+  'runtimes.doe.profiles': 'withhold',
   'runtimes.doe.inference.source': 'expose',
   'runtimes.doe.inference.provider': 'expose',
   'runtimes.doe.inference.protocol': 'expose',

@@ -41,6 +41,20 @@ describe('toRawSessionEvent — fidelity, interactions, errors and devtools', ()
       expected: { type: 'system_status', message: 'Running hook "format"…' },
     },
     {
+      // The full computer's wait keeps its reason, so the app offers the limit (DOR-3441).
+      name: 'system_status → system_status (slot wait, machine_full)',
+      input: {
+        type: 'system_status',
+        data: { message: 'Busy.', status: 'waiting_for_slot', reason: 'machine_full' },
+      },
+      expected: {
+        type: 'system_status',
+        message: 'Busy.',
+        status: 'waiting_for_slot',
+        reason: 'machine_full',
+      },
+    },
+    {
       name: 'operation_progress → operation_progress (compaction started, DOR-110)',
       input: {
         type: 'operation_progress',

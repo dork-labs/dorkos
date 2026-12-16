@@ -1,12 +1,12 @@
 import { failedRunTerminal, finalizeRunTerminal } from './session/finalize-run-terminal.js';
 import { Cron } from 'croner';
-import { outsideAuditScope } from '../audit/audit-context.js';
+import { outsideAuditScope } from '../record/audit/audit-context.js';
 import type { RelayCore } from '@dorkos/relay';
 import type { MeshCore } from '@dorkos/mesh';
 import type { Task, TaskRun, TaskRunTrigger, PermissionMode } from '@dorkos/shared/types';
 import type { TaskStore } from './task-store.js';
 import { isTerminalRunStatus } from './lifecycle/run-statuses.js';
-import type { ActivityService } from '../activity/activity-service.js';
+import type { ActivityService } from '../record/activity/activity-service.js';
 import { isRelayEnabled } from '../relay/relay-state.js';
 import {
   describeRelayRefusal,
@@ -23,10 +23,10 @@ import {
 import { runTimeLimitError } from '@dorkos/shared/run-time-limit';
 import { createTaggedLogger, logError } from '../../lib/logger.js';
 import { runInDispatch } from '../../lib/dispatch-context.js';
-import { recordDispatchEnd, recordDispatchStart } from '../observability/dispatch-buffers.js';
+import { recordDispatchEnd, recordDispatchStart } from '../telemetry/dispatch-buffers.js';
 import { formatDuration } from '../../lib/format-duration.js';
 import { SchedulerLock, SCHEDULER_HEARTBEAT_MS, type LeaderLock } from './scheduler-lock.js';
-import { withSpan, SPAN, ATTR } from '../observability/index.js';
+import { withSpan, SPAN, ATTR } from '../telemetry/index.js';
 import { consumeRunStream } from './run-stream.js';
 import {
   publishRunStop,
@@ -64,7 +64,7 @@ import { resolveRunExecution, type RunExecution } from './execution/resolve-run-
 import { portTaskTurns, type TaskTurns } from './execution/task-turns.js';
 import type { ScheduleCapSource } from '../runs/index.js';
 import type { SchedulerRuntimes } from './execution/scheduler-runtimes.js';
-import type { AgentExecutionDefaults } from '../session/resolution/resolve-session-defaults.js';
+import type { AgentExecutionDefaults } from '@dorkos/shared/agent-execution-defaults';
 import type { TaskAwakeHold, TaskAwakeHolds } from '../core/keep-awake/index.js';
 import {
   AGENT_PAUSED_SKIP_REASON,
@@ -100,11 +100,7 @@ import {
 export type RelayRuntimePredicate = (runtimeType: string, subject: string) => RelayDispatchVerdict;
 
 export type { CancelRunOutcome } from './run-cancel.js';
-export {
-  singleRuntimeSource,
-  type SchedulerAgentManager,
-  type SchedulerRuntimes,
-} from './execution/scheduler-runtimes.js';
+export { singleRuntimeSource, type SchedulerRuntimes } from './execution/scheduler-runtimes.js';
 
 const logger = createTaggedLogger('Tasks');
 
@@ -1305,9 +1301,9 @@ export class TaskSchedulerService {
       // without one, and answers with the same ladder the task was created
       // with (spec `full-power-defaults`, D6), in the resolved runtime's modes.
       const permissionMode = (task.permissionMode ??
-        resolveScheduledRunPermissionMode({
-          capabilities: execution.capabilities,
-        })) as PermissionMode;
+        (await resolveScheduledRunPermissionMode({
+          runtime: execution.runtimeType,
+        }))) as PermissionMode;
 
       // Through the turn port, as every other turn starts (T12): the chat's one
       // writer, the launch cap and the scheduler's own cap all apply, and a

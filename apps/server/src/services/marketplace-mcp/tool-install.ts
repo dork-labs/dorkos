@@ -42,7 +42,9 @@ import type {
   ConfirmationResult,
   MarketplaceConfirmationContext,
 } from './confirmation-provider.js';
+import { WITHDRAW_PENDING_HINT } from './confirmation-provider.js';
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
+import { toolErrorText } from './tool-errors.js';
 
 /**
  * Zod input schema for `marketplace_install`. Exported as a property bag (not
@@ -95,7 +97,7 @@ function jsonContent(data: unknown, isError = false) {
 function errorContent(err: unknown, code: string, extras: Record<string, unknown> = {}) {
   return jsonContent(
     {
-      error: err instanceof Error ? err.message : String(err),
+      error: toolErrorText(err),
       code,
       ...extras,
     },
@@ -141,6 +143,7 @@ async function resolveConfirmation(
       ...(args.marketplace !== undefined && { source: args.marketplace }),
     },
     ...(context?.requestedBy ? { requestedBy: context.requestedBy } : {}),
+    ...(context?.requestedByPath ? { requestedByPath: context.requestedByPath } : {}),
     ...(context?.outsideWords ? { outsideWords: true } : {}),
   };
   if (args.confirmationToken) {
@@ -183,7 +186,7 @@ export function createInstallHandler(deps: MarketplaceMcpDeps) {
       } catch (err) {
         if (err instanceof BoundaryError) {
           return errorContent(
-            new Error('Access denied: projectPath outside directory boundary'),
+            'That project is outside the folders DorkOS may use.',
             'OUTSIDE_BOUNDARY'
           );
         }
@@ -203,6 +206,11 @@ export function createInstallHandler(deps: MarketplaceMcpDeps) {
         projectPath,
       });
     } catch (err) {
+      // A package the preview refuses, one that needs a newer DorkOS included
+      // (DOR-4254), is refused before any card, with the reasons.
+      if (err instanceof InvalidPackageError) {
+        return errorContent(err, 'INVALID_PACKAGE', { errors: err.errors, codes: err.codes });
+      }
       return errorContent(err, 'INSTALL_FAILED');
     }
     // The staged files the card is about: bound into the approval, and what
@@ -224,12 +232,13 @@ export function createInstallHandler(deps: MarketplaceMcpDeps) {
         status: 'requires_confirmation',
         preview: preview.preview,
         confirmationToken: confirmation.token,
+        approvalId: confirmation.approvalId,
         // A `reason` means this card REPLACED an approval that no longer covered
         // the install — a stale token, or a package whose declared commands moved
         // between the card and the retry. Leading with it is the difference
         // between "still waiting" and "what you were approved for is not what
         // this is any more".
-        message: `${confirmation.reason ? `${confirmation.reason} ` : ''}User must confirm install before proceeding. Re-call this tool with the confirmationToken once the user has approved.`,
+        message: `${confirmation.reason ? `${confirmation.reason} ` : ''}User must confirm install before proceeding. Re-call this tool with the confirmationToken once the user has approved. ${WITHDRAW_PENDING_HINT}`,
       });
     }
     if (confirmation.status === 'declined') {
@@ -272,7 +281,7 @@ export function createInstallHandler(deps: MarketplaceMcpDeps) {
         return errorContent(err, 'CONFLICT', { conflicts: err.conflicts });
       }
       if (err instanceof InvalidPackageError) {
-        return errorContent(err, 'INVALID_PACKAGE', { errors: err.errors });
+        return errorContent(err, 'INVALID_PACKAGE', { errors: err.errors, codes: err.codes });
       }
       return errorContent(err, 'INSTALL_FAILED');
     }

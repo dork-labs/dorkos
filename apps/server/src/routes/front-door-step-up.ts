@@ -21,6 +21,8 @@ export interface FrontDoorWrite extends Omit<StepUpActionInput, 'commit'> {
   subject: string;
   /** Recheck mutable prerequisites, then write using the confirming caller. */
   run: (confirming: RequestFacts) => Promise<Response>;
+  /** Optional continuation for an action that passed the owner's confirmation. */
+  runConfirmed?: (confirming: RequestFacts) => Promise<Response>;
   /**
    * How an agent's request for this write goes on a card instead of being refused
    * (DOR-4355 M4). Only a route that can describe the effect from stored state, and
@@ -85,7 +87,7 @@ export async function runFrontDoorWrite(
   c: Context<ApiEnv>,
   action: FrontDoorWrite
 ): Promise<Response> {
-  const { subject, run, agentCard, onConfirmed, bindIngress, ...held } = action;
+  const { subject, run, runConfirmed, agentCard, onConfirmed, bindIngress, ...held } = action;
   const facts = honoRequestFacts(c);
   const refusal = refuseFrontDoorChange(facts, subject);
   if (refusal && agentCard && (facts.agentIdentity || presentsAgentIdentity(facts))) {
@@ -116,7 +118,7 @@ export async function runFrontDoorWrite(
           onConfirmed?.(403);
           return { status: 403, body: problemBody('operator_only', { detail: stale.error }) };
         }
-        const result = await resultOf(await run(confirming));
+        const result = await resultOf(await (runConfirmed ?? run)(confirming));
         if (result.status >= 400) held.onDiscard?.();
         onConfirmed?.(result.status);
         return result;

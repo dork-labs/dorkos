@@ -50,10 +50,10 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
   'browser-schemas': "Shared's own browser-frame-wire (read by the client) imports its schemas.",
   'wire/link':
     "A contract, so it stays in shared for good: the link messages and the bytes both ends sign, which name a linked computer's role, pipe and dial path (spec space-computer-contract §4.2 and §4.7, DOR-5286). The home and the computer both live in the server today; the contract is what lets them run on two machines.",
+  'wire/rekey':
+    "A contract, so it stays in shared for good: a linked computer's re-key with its hub after the hub signed everyone out, and the bytes the computer signs with the key the hub pinned. The hub and the computer both live in the server today; the contract is what lets them run on two machines.",
   'space-computers':
     "The computer record's public shapes (spec space-computer-contract §8, DOR-5168): the views `/api/space-computers` answers with, which the app's sidebar grouped by computer reads (item 13), and the closed list of what a link code makes a computer. Only the server reads them until item 13 lands.",
-  'connector-agent-allowance-schemas':
-    "Which agents change an app without asking (DOR-5645): the Connections page's per-agent row reads these shapes. Only the server reads them until that row lands.",
   'room-session-copy':
     "A shared home between the space side and the computer side of the computer wall (T10a, DOR-5221): the room's place rule (rooms/repo) and a room turn's launch (session/turn-port) ask the same question of a chat's folder. Both sides live in the server today.",
   'session-activity':
@@ -66,12 +66,20 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "Part of the turn port's contract (spec turns-survive-restarts §4.7, T11b, DOR-5500): what a protected source's start carries beside its words, spread into turn-port's caller fields. Both sides live in the server today; the contract is what lets them part.",
   'computer-records':
     'A contract, so it stays in shared for good: what a computer reports beside its run facts, for the space side to write (spec computer-side-starts-alone §5.5, DOR-5484). A remote computer will send the same records over the wire; both ends live in the server today.',
+  'chat-origin':
+    "A shared home between the space side and the computer side of the computer wall (C13, DOR-5152): the started-by and touch row types the space-side stores write and the computer side's overlays read. Both sides live in the server today.",
+  'hub-owned-actions':
+    "A shared home between the space side and the computer side of the computer wall (W12, DOR-5291): what only the hub may do to an agent computer, which the agent computer refuses locally and the home's wire table refuses or cards over the wire. Both sides live in the server today; one list keeps them from disagreeing.",
   'tools-port':
     "A contract, so it stays in shared for good: the tools port's context, list entries, answers and refusals, between a runtime's turn and the space side's tools (spec computer-side-starts-alone §5.1, DOR-5484). An agent computer's tools.list and tools.call carry the same shapes (W12); both ends live in the server today.",
+  'wire/records':
+    "A contract, so it stays in shared for good: the records.put frames a computer sends its home, and the home's one answer (spec space-computer-contract §5.7, W14, DOR-5292). The home and the computer both live in the server today; the contract is what lets them run on two machines.",
+  'wire/turns':
+    'A contract, so it stays in shared for good: the run.fact frames a computer sends its home (spec space-computer-contract §6.6, W14, DOR-5292). The home and the computer both live in the server today; the contract is what lets them run on two machines.',
+  'wire/tools':
+    'A contract, so it stays in shared for good: the fields tools.list and tools.call carry beyond their base shapes, and which agreed feature each needs (spec space-computer-contract §5.3, W12, DOR-5291). The home and the computer both live in the server today; the contract is what lets them run on two machines.',
   'wire/read-answers':
     "A contract, so it stays in shared for good: what a home takes from a computer's answer to each read, the allow list Security's R1 to R5 rule (spec space-computer-contract §6.2, DOR-5289). The home and the computer both live in the server today; the contract is what lets them run on two machines.",
-  'turn-port':
-    'A contract, so it stays in shared for good: the one between the space side and the computer side (ADR 261124-150516). Both live in the server today; the contract is what lets them part.',
   'entity-ref':
     'A pure reference parser, so it stays in shared for good: other workspaces import it from here (the work graph), and @dorkos/db stores the same spelling.',
   'room-export-schemas':
@@ -96,6 +104,12 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     'The asks port between the space side and the computer side (C14, DOR-5459); both sides live in the server today.',
   'folder-allows-card':
     'The asks port between the space side and the computer side (C14, DOR-5459); both sides live in the server today.',
+  'turn-launch-facts':
+    "The computer face's launch reads between the space side and the computer side (spec turns-survive-restarts §3.4.1, T17c, DOR-5233); both sides live in the server today.",
+  'agent-execution-defaults':
+    'Space data a computer face reads beside its launch facts (spec turns-survive-restarts §3.4.1, T17c, DOR-5233); both sides live in the server today.',
+  'verify-chat-agent':
+    "A check both the space side and the computer side run on a chat's claimed agent (spec turns-survive-restarts §3.4.1, T17c, DOR-5233); both sides live in the server today.",
 };
 
 /**

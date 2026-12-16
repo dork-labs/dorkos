@@ -11,10 +11,23 @@ import {
 } from '../../core/tool-names/tool-names.js';
 import { SERVICE_CATALOG_TOOL_NAME } from '@dorkos/shared/connections-lease';
 import { outsideWordsNote } from '../../core/turn-power/marked-turn-copy.js';
+import {
+  AGENT_ALLOWANCE_ARCHIVES_PER_HOUR,
+  AGENT_ALLOWANCE_WRITES_PER_HOUR,
+} from '@dorkos/shared/connector-agent-allowance-schemas';
 
 /** Select a snapshot now; record it only after the adapter delivers the context. */
 export class AccountsAccessContext {
   private readonly seen = new Map<string, string>();
+
+  /**
+   * Build the selector for one runtime.
+   *
+   * @param options - `shellReads`: this runtime's turns reach connected apps from the chat's own
+   *   shell (Claude Code and Codex mint a chat-holding token; OpenCode and Doe don't), so the
+   *   block says so. The sentence and the reach stay in step (`accounts-access-shell.test.ts`).
+   */
+  constructor(private readonly options: { readonly shellReads?: boolean } = {}) {}
 
   /** Read only this canonical agent/session's latest state, coalescing intervening changes. */
   async select(
@@ -35,6 +48,7 @@ export class AccountsAccessContext {
             accountCount: snapshot.accountCount,
             changed: previous !== undefined && previous !== snapshot.revision,
             serviceCatalog: turn.serviceCatalog,
+            ...(this.options.shellReads ? { shellReads: true } : {}),
           },
         };
         return {
@@ -51,11 +65,23 @@ export class AccountsAccessContext {
     const entry: AdditionalContextEntry = {
       kind: 'accounts_access',
       scope: 'per-turn',
-      data: { accountCount: null, changed: false, serviceCatalog: turn.serviceCatalog },
+      data: {
+        accountCount: null,
+        changed: false,
+        serviceCatalog: turn.serviceCatalog,
+        ...(this.options.shellReads ? { shellReads: true } : {}),
+      },
     };
     return { entry, commit: () => {} };
   }
 }
+
+/**
+ * What a turn whose shell reaches its connected apps is told (DOR-5645). It names no tool: there
+ * is none to call. `flow` is the one command that uses it.
+ */
+const SHELL_READS =
+  " A command in this chat's own shell reaches this chat's connected apps through DorkOS, with this chat's access. If the flow command is installed, it reads Linear there with read-only queries, and each one marks this turn like any read.";
 
 /** Render only server-authored guidance with the names exposed by this runtime. */
 export function formatAccountsAccess(
@@ -88,8 +114,9 @@ Choose the exact operation matching the task and its input schema; a profile loo
 If a call returns approval_required, wait for the person's answer. Once allowed, retry the SAME call with its top-level approvalToken, never inside arguments, including after the ten-minute wait ends. Never reuse a token after success. If it expired or was refused, follow the returned note instead of retrying it.
 If you have no account for the service at all (not even under unavailable), or yours only lets you read and the task needs to change something, use ${tool('request_connection')} to ask the owner for it by level: access "read" to look at things there, "read-write" to also change things. Never name actions; it grants nothing by itself.${lookup} While it waits, say plainly that you asked for access and that the owner can answer in DorkOS, on the card in the conversation where you asked or under Needs you on the Connections page; you carry on with their answer. Never promise how long it takes or say it is instant: it waits on the person, who may first have to sign in to the app or choose how DorkOS reaches apps. Every result carries a note saying what happens next: follow it and pass it on in your own words. Never send a link to DorkOS, in any chat. ${tool('get_connection_request')} checks your request. In Claude Code, load a deferred tool by its full name before calling it.
 To give up access you no longer need, use ${tool('narrow_own_access')}. ${tool('narrow_agent_access')} takes another agent's access to an app away, with a one-line reason that's shown to the person and not sent to the other agent; the person can undo it. ${tool('list_access_changes')} lists those changes. Neither tool gives access or disconnects an app. ${tool('approve_request')} gives another agent the Read it asked for, from an app you hold at a level yourself, never write; ${tool('undo_access_change')} undoes one change. The person sees both and can undo them.
-A command-line login in a shell (Composio's or any other service's) grants DorkOS nothing; only the owner connects services, in the DorkOS app.
+A command-line login in a shell (Composio's or any other service's) grants DorkOS nothing; only the owner connects services, in the DorkOS app.${data.shellReads && runtime !== 'opencode' ? SHELL_READS : ''}
 Never ask for or inspect account credentials. These tools recheck grants on every call; approval requirements and revocations still apply.
 ${outsideWordsNote().trimStart()}
-"Let agents write back without asking" allows writes to the same connection when only reading it marked this turn (Linear only). Only the person can enable it on that app’s Connections page; never ask them to flip it to bypass a prompt. Sends and deletes still ask, and other approval rules still apply.`;
+"Let agents write back without asking" allows writes to the same connection when only reading it marked this turn (Linear only). Only the person can enable it on that app’s Connections page; never ask them to flip it to bypass a prompt. Sends and deletes still ask, and other approval rules still apply.
+A person can also let you change issues in chosen Linear teams without asking: create and update issues, add and edit comments, and archive issues, up to ${AGENT_ALLOWANCE_WRITES_PER_HOUR} changes and ${AGENT_ALLOWANCE_ARCHIVES_PER_HOUR} archives an hour. It applies only when someone on the team started this chain and this turn read nothing but that Linear connection. Deletes and everything else still ask; never ask the person to grant it to get past a prompt.`;
 }

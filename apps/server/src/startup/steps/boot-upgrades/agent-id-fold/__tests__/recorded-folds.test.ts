@@ -22,8 +22,8 @@ import {
   resetInstanceIdCreationForTests,
 } from '../../../../../lib/instance-id.js';
 import { ExtensionSecretStore } from '../../../../../lib/secret-store/extension-secrets.js';
-import { ActivityService } from '../../../../../services/activity/activity-service.js';
-import type { AuditInput } from '../../../../../services/audit/audit-append.js';
+import { ActivityService } from '../../../../../services/record/activity/activity-service.js';
+import type { AuditInput } from '../../../../../services/record/audit/audit-append.js';
 import { ArrivalRecord } from '../../../../../services/core/permissions/arrival-record.js';
 import { PersonSetPermissions } from '../../../../../services/core/permissions/person-set-permissions.js';
 import { DeclaredReaders } from '../../../../../services/core/turn-power/declared-readers.js';

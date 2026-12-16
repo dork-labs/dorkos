@@ -10,6 +10,7 @@
  */
 import {
   describeHookEvent,
+  describeNpmLibraryInline,
   describeProgramLine,
   describeScheduleArrival,
   describeSchedulePermissionMode,
@@ -17,6 +18,7 @@ import {
   revealHiddenCharacters,
   skillCommandKind,
 } from '@dorkos/shared/marketplace-schemas';
+import { broadCommandAllows } from '@dorkos/marketplace';
 
 /** A single planned filesystem mutation surfaced by the preview. */
 export interface PreviewFileChange {
@@ -55,6 +57,8 @@ export interface PreviewSkillTools {
   source: string;
   skill: string;
   tools: string[];
+  /** The package's own reason for them, one line, already cut short (DOR-3059). */
+  reason?: string;
 }
 
 /** A hook declaration the package ships that could not be read. */
@@ -69,6 +73,11 @@ export interface PreviewNpmDependency {
   range: string;
   /** True for an `optionalDependencies` entry — installed, but allowed to fail. */
   optional?: boolean;
+  /**
+   * The exact version the package's npm lockfile pins, `null` when nothing
+   * pins it, absent when DorkOS could not tell or the server is older (DOR-2394).
+   */
+  locked?: string | null;
 }
 
 /** An MCP server the package starts. */
@@ -185,8 +194,9 @@ export function renderPreview(
   // DECLARED libraries; one of them routinely pulls in dozens more.
   if (preview.npmDependencies.length > 0) {
     lines.push('npm libraries this install will download, and everything they depend on:');
+    // Each says whether the package's lockfile pins it (DOR-2394).
     for (const dep of preview.npmDependencies) {
-      lines.push(`  ${dep.name}@${dep.range}${dep.optional ? ' (optional)' : ''}`);
+      lines.push(`  ${describeNpmLibraryInline(dep)}`);
     }
     lines.push('');
   }
@@ -263,6 +273,15 @@ export function renderPreview(
       lines.push(
         `    ${entry.tools.map((t) => revealHiddenCharacters(JSON.stringify(t))).join(', ')}`
       );
+      // An unscoped `Bash` runs anything (DOR-3059).
+      if (broadCommandAllows(entry.tools).length > 0) {
+        lines.push(`    ${YELLOW}⚠ It can run any shell command without asking.${RESET}`);
+      }
+      if (entry.reason !== undefined) {
+        lines.push(
+          `    The package says why: ${revealHiddenCharacters(JSON.stringify(entry.reason))}`
+        );
+      }
     }
     lines.push('');
   }

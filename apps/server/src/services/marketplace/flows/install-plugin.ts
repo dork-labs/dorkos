@@ -17,6 +17,7 @@ import type { ExtensionRecord } from '@dorkos/extension-api';
 import type { PluginPackageManifest } from '@dorkos/marketplace';
 import type { Logger } from '@dorkos/shared/logger';
 import { atomicMove } from '../lib/atomic-move.js';
+import { leavesAppsOut } from '../lib/extension-scope.js';
 import { installFolderDigest } from '../lib/install-digest.js';
 import { installRootDirForType } from '../lib/install-roots.js';
 import { installStagedNpmDependencies } from '../lib/npm-dependencies.js';
@@ -27,8 +28,17 @@ import {
   discoverStagedExtensions,
 } from '../lib/staged-extensions.js';
 import { flowOwnership } from '../lib/flow-ownership.js';
+import {
+  ApprovalCarry,
+  landedOnlyWhatWasSeen,
+  planApprovalCarry,
+  type ApprovedPackage,
+  type LandedCarry,
+  type UpdateApprovalsPort,
+} from './approval-carry.js';
 import { runTransaction } from '../transaction.js';
 import type { InstallRequest, InstallResult } from '../types.js';
+import { reportExtensionInstalled } from '../../../lib/telemetry-events/product-events.js';
 
 /**
  * Structural interface for the extension compiler dependency. Mirrors the
@@ -78,6 +88,12 @@ export interface PluginFlowDeps {
   extensionManager: ExtensionManagerLike;
   /** Logger for diagnostic output. */
   logger: Logger;
+  /**
+   * The extension side of an approved update's carry (DOR-4987), wired by
+   * the composition root. Optional: without it, an update's mini apps ask
+   * again in Activity.
+   */
+  updateApprovals?: UpdateApprovalsPort;
 }
 
 /**
@@ -115,10 +131,17 @@ export class PluginInstallFlow {
   async install(
     packagePath: string,
     manifest: PluginPackageManifest,
-    opts: Pick<InstallRequest, 'projectPath' | 'ownership'>
+    opts: Pick<InstallRequest, 'projectPath' | 'ownership' | 'approvalCarry' | 'installRoot'>
   ): Promise<InstallResult> {
     const installRoot = computeInstallRoot(this.deps.dorkHome, manifest, opts.projectPath);
+    // Only a plan the update made, for this very folder (DOR-4987).
+    const carry =
+      opts.approvalCarry instanceof ApprovalCarry && opts.approvalCarry.installRoot === installRoot
+        ? opts.approvalCarry
+        : undefined;
     const { ownership, finish } = flowOwnership(manifest, opts);
+    // A plugin that keeps its apps for all agents leaves them out here (DOR-3539).
+    const omitApps = leavesAppsOut(manifest, opts.projectPath, this.deps.dorkHome);
 
     // Capture the prior install's bundled extension IDs BEFORE the transaction
     // moves the existing target aside. Empty for a fresh install.
@@ -129,20 +152,113 @@ export class PluginInstallFlow {
     // a dependency note for a package that did not land.
     const warnings: string[] = [];
 
-    const result = await runTransaction<InstallResult>({
-      name: `install-plugin-${manifest.name}`,
-      target: installRoot,
-      stage: (staging) => this.stage(staging.path, packagePath, installRoot, warnings),
-      activate: (staging) => this.activate(staging.path, installRoot, manifest, warnings),
-      ownership,
-    });
+    // Set once an approved update's pins moved, so a rollback after the move
+    // puts them back (DOR-4987).
+    let landed: LandedCarry | undefined;
+    let result: InstallResult;
+    try {
+      result = await runTransaction<InstallResult>({
+        name: `install-plugin-${manifest.name}`,
+        target: installRoot,
+        stage: (staging) => this.stage(staging.path, packagePath, installRoot, warnings, omitApps),
+        activate: (staging) =>
+          this.activate(staging.path, installRoot, manifest, warnings, carry, (done) => {
+            landed = done;
+          }),
+        ownership,
+      });
+    } catch (err) {
+      // The old files are back, so the approvals that named them are too.
+      await landed?.revert().catch((revertErr: unknown) => {
+        this.deps.logger.warn(
+          `[install-plugin] Could not put ${manifest.name}'s mini app approvals back after a failed update: ${revertErr instanceof Error ? revertErr.message : String(revertErr)}`
+        );
+      });
+      throw err;
+    }
 
     // Success path only: retire extensions the reinstalled version dropped.
     // Runs after activation so a rolled-back install never disables the
     // restored prior install's extensions.
-    await this.disableDroppedExtensions(priorExtensionIds, installRoot);
+    if (omitApps) {
+      await this.forgetLeftOutApprovals(priorExtensionIds, installRoot);
+    } else {
+      await this.disableDroppedExtensions(priorExtensionIds, installRoot);
+    }
+    await this.reportNewExtensions(priorExtensionIds, installRoot, opts.installRoot !== undefined);
 
     return finish(result);
+  }
+
+  /**
+   * Report the anonymous `extension_installed` usage event (DOR-5002) once per
+   * mini app this install newly added, after the install is saved. An update
+   * (which names the install root it replaces) adds none. Never throws.
+   */
+  private async reportNewExtensions(
+    priorExtensionIds: string[],
+    installRoot: string,
+    isUpdate: boolean
+  ): Promise<void> {
+    if (isUpdate) return;
+    try {
+      const prior = new Set(priorExtensionIds);
+      for (const id of await discoverExtensionIds(installRoot)) {
+        if (!prior.has(id)) reportExtensionInstalled('marketplace');
+      }
+    } catch {
+      // Telemetry must never fail a completed install.
+    }
+  }
+
+  /**
+   * Plan which mini app approvals an approved update of this plugin may move
+   * to its new files (DOR-4987). Call it before anything is removed.
+   *
+   * @param manifest - The new version's manifest; names the install folder.
+   * @param projectPath - The project, for a project install.
+   * @param ids - The extension ids the new version carries.
+   * @param approved - The staged package and the content hash the person approved.
+   * @returns The plan, or undefined when nothing may be carried.
+   */
+  async planApprovalCarry(
+    manifest: PluginPackageManifest,
+    projectPath: string | undefined,
+    ids: readonly string[],
+    approved: ApprovedPackage
+  ): Promise<ApprovalCarry | undefined> {
+    const port = this.deps.updateApprovals;
+    if (!port) return undefined;
+    const installRoot = computeInstallRoot(this.deps.dorkHome, manifest, projectPath);
+    return planApprovalCarry(installRoot, ids, port, approved);
+  }
+
+  /**
+   * For an install that left the package's apps out (DOR-3539): forget the
+   * approvals of the apps this folder carried before, and turn nothing off.
+   * The package did not drop its apps; they run from another copy, normally
+   * the install for all agents. `disable` works by id, so it would stop that
+   * copy for every agent. An approval for this folder's old copy must not
+   * outlive it: an app that later turns up here asks again.
+   *
+   * Only ids the folder really carried: for any other id, the call would also
+   * stop the running copy's server and drop its tool settings. An update has
+   * already done this in its uninstall half (`appsLeftOut`), so it reaches
+   * here with none. Best-effort, like {@link disableDroppedExtensions}.
+   */
+  private async forgetLeftOutApprovals(
+    priorExtensionIds: string[],
+    installRoot: string
+  ): Promise<void> {
+    for (const id of priorExtensionIds) {
+      try {
+        await this.deps.extensionManager.forgetRunApproval(id, installRoot);
+      } catch (err) {
+        this.deps.logger.warn(
+          `[install-plugin] Could not forget this folder's approval for ${id} (install already succeeded): ${err instanceof Error ? err.message : String(err)}`
+        );
+      }
+    }
   }
 
   /**
@@ -206,9 +322,18 @@ export class PluginInstallFlow {
     stagingDir: string,
     packagePath: string,
     installRoot: string,
-    warnings: string[]
+    warnings: string[],
+    omitApps: boolean
   ): Promise<void> {
-    await stagePackageContents(packagePath, stagingDir, this.deps.logger);
+    await stagePackageContents(packagePath, stagingDir, this.deps.logger, { omitApps });
+    // Asked of the file system itself, not of a spelling: a name it folds onto
+    // `.dork/extensions` that a lowercase match missed would still be read by
+    // discovery (DOR-3539).
+    if (omitApps && (await discoverExtensionIds(stagingDir)).length > 0) {
+      throw new Error(
+        'This package keeps its apps for all agents, but one was still staged for this project.'
+      );
+    }
     warnings.push(
       ...(await installStagedNpmDependencies({
         stagingDir,
@@ -248,16 +373,40 @@ export class PluginInstallFlow {
    * staged write and BEFORE the move: it is the one moment the files are
    * provably DorkOS's own, and the installer keeps the digest in a project
    * install's record (spec `flow-multiproject` §9.1).
+   *
+   * An approved update moves on the extension scan queue, and the mini app
+   * approvals it may carry move to the landed files in the same turn
+   * (DOR-4987), so no scan asks about files the person just approved.
    */
   private async activate(
     stagingDir: string,
     installRoot: string,
     manifest: PluginPackageManifest,
-    warnings: string[]
+    warnings: string[],
+    carry?: ApprovalCarry,
+    onLanded?: (landed: LandedCarry) => void
   ): Promise<InstallResult> {
     const staged = await installFolderDigest(stagingDir);
     await mkdir(path.dirname(installRoot), { recursive: true });
-    await atomicMove(stagingDir, installRoot);
+    const move = () => atomicMove(stagingDir, installRoot);
+    const port = this.deps.updateApprovals;
+    if (carry && staged.kind === 'digest' && port) {
+      const landed = staged.digest;
+      const done = await port.land(carry.planned, installRoot, landed, async () => {
+        await move();
+        // The files landed: a check that cannot read them moves no pin.
+        return landedOnlyWhatWasSeen(carry, landed).catch(() => false);
+      });
+      onLanded?.(done);
+      const { moved } = done;
+      if (moved > 0) {
+        this.deps.logger.info(
+          `[install-plugin] Kept ${moved} mini app approval(s) for ${manifest.name}`
+        );
+      }
+    } else {
+      await move();
+    }
 
     const extensions = await discoverStagedExtensions(installRoot);
     for (const ext of extensions) {

@@ -5,12 +5,17 @@
  * members it refuses are declared, each with its reason; and its capabilities
  * answer while the computer is away.
  *
- * `runtimeConformance` drives every case through a turn, which a forwarding
- * runtime refuses by design (the turn port carries turns), so its reads are
- * held to this suite instead, against the computer's real read server.
+ * The read cases are shared with local runtimeConformance. This fixture
+ * checks the exact wire projection without asking the forwarding runtime
+ * to start a turn (the turn port owns that).
  */
 import { describe, expect, it } from 'vitest';
-import { FakeAgentRuntime } from '@dorkos/test-utils';
+import {
+  FakeAgentRuntime,
+  runtimeReads,
+  readRuntimeCapabilities,
+  readSessionListEvents,
+} from '@dorkos/test-utils';
 import type { SessionListEvent } from '@dorkos/shared/session-stream';
 import type { Session } from '@dorkos/shared/types';
 import type { ForwardingRuntime } from '../forwarding-runtime.js';
@@ -26,92 +31,71 @@ const SESSION: Session = {
   runtime: 'test',
 };
 
-/** Each read member: how the computer's runtime answers, and how the home reads it. */
-const READS: [
-  string,
-  (runtime: FakeAgentRuntime) => unknown,
-  (forwarding: ForwardingRuntime) => Promise<unknown>,
-  unknown,
-][] = [
-  [
-    'listSessions',
+type ReadName = keyof typeof runtimeReads;
+
+/** Seed and expected home answer for every shared request. */
+const READS: Record<ReadName, [(runtime: FakeAgentRuntime) => unknown, unknown]> = {
+  listSessions: [
     (r) => r.listSessions.mockResolvedValue([{ ...SESSION, cwd: COMPUTER_FOLDER }]),
-    (f) => f.listSessions(COMPUTER_FOLDER),
     [{ ...SESSION, runtime: 'remote:01KJXYKJYW4N8QGQ5W4GB6YH05:test' }],
   ],
-  [
-    'getSession',
+  getSession: [
     (r) => r.getSession.mockResolvedValue(SESSION),
-    (f) => f.getSession(COMPUTER_FOLDER, CHAT),
     { ...SESSION, runtime: 'remote:01KJXYKJYW4N8QGQ5W4GB6YH05:test' },
   ],
-  [
-    'getMessageHistory',
+  getMessageHistory: [
     (r) => r.getMessageHistory.mockResolvedValue([{ id: 'a1', role: 'assistant', content: 'hi' }]),
-    (f) => f.getMessageHistory(COMPUTER_FOLDER, CHAT),
     [{ id: 'a1', role: 'assistant', content: 'hi' }],
   ],
-  [
-    'getSessionTasks',
+  getSessionTasks: [
     (r) =>
       r.getSessionTasks.mockResolvedValue([{ id: 't1', subject: 'Write copy', status: 'pending' }]),
-    (f) => f.getSessionTasks(COMPUTER_FOLDER, CHAT),
     [{ id: 't1', subject: 'Write copy', status: 'pending' }],
   ],
-  [
-    'getSessionETag',
-    (r) => r.getSessionETag.mockResolvedValue('"v7"'),
-    (f) => f.getSessionETag(COMPUTER_FOLDER, CHAT),
-    '"v7"',
-  ],
-  [
-    'getLastMessageIds',
+  getSessionETag: [(r) => r.getSessionETag.mockResolvedValue('"v7"'), '"v7"'],
+  getLastMessageIds: [
     (r) => r.getLastMessageIds.mockResolvedValue({ user: 'u1', assistant: 'a1' }),
-    (f) => f.getLastMessageIds(CHAT),
     { user: 'u1', assistant: 'a1' },
   ],
-  [
-    'readFromOffset',
+  readFromOffset: [
     (r) => r.readFromOffset.mockResolvedValue({ content: 'more', newOffset: 14 }),
-    (f) => f.readFromOffset(COMPUTER_FOLDER, CHAT, 10),
     { content: 'more', newOffset: 14 },
   ],
-  [
-    'getSupportedModels',
+  getSupportedModels: [
     (r) =>
       r.getSupportedModels.mockResolvedValue([{ value: 'm1', displayName: 'M1', description: '' }]),
-    (f) => f.getSupportedModels(),
     [{ value: 'm1', displayName: 'M1', description: '' }],
   ],
-  [
-    'getSupportedSubagents',
+  getSupportedSubagents: [
     (r) => r.getSupportedSubagents.mockResolvedValue([{ name: 'Explore', description: 'Looks.' }]),
-    (f) => f.getSupportedSubagents(),
     [{ name: 'Explore', description: 'Looks.' }],
   ],
-  [
-    'checkDependencies',
+  checkDependencies: [
     () => undefined,
-    (f) => f.checkDependencies(),
     [{ name: 'Fake Runtime', description: 'No deps required.', status: 'satisfied' }],
   ],
-  [
-    'getCommands',
+  getCommands: [
     (r) =>
       r.getCommands.mockResolvedValue({ commands: [], lastScanned: '2026-12-02T00:00:00.000Z' }),
-    (f) => f.getCommands(false, COMPUTER_FOLDER),
     { commands: [], lastScanned: '2026-12-02T00:00:00.000Z' },
   ],
-];
+};
 
 describe('forwarding runtime reads conformance (O5)', () => {
-  it.each(READS)(
+  it.each(Object.keys(READS) as ReadName[])(
     '%s answers what the computer’s runtime answers',
-    async (_name, given, read, expected) => {
+    async (name) => {
+      const [given, expected] = READS[name];
       const runtime = new FakeAgentRuntime('test');
       given(runtime);
       const { forwarding } = forwardingFixture(runtime);
-      expect(await read(forwarding)).toEqual(expected);
+      const request = {
+        runtime: forwarding,
+        projectDir: COMPUTER_FOLDER,
+        sessionId: CHAT,
+        offset: 10,
+      };
+      expect(await runtimeReads[name](request)).toEqual(expected);
     }
   );
 
@@ -127,11 +111,11 @@ describe('forwarding runtime reads conformance (O5)', () => {
       yield { type: 'session_removed', sessionId: CHAT };
     });
     const { forwarding } = forwardingFixture(runtime);
-    const events: SessionListEvent[] = [];
-    for await (const event of forwarding.subscribeSessionList()) {
-      events.push(event);
-      if (events.length === 2) break;
-    }
+    const events = await readSessionListEvents(
+      forwarding,
+      { cwd: COMPUTER_FOLDER, permissionMode: 'default' },
+      { count: 2 }
+    );
     expect(events).toEqual([
       {
         type: 'session_upserted',
@@ -176,7 +160,7 @@ describe('forwarding runtime reads conformance (O5)', () => {
     const { forwarding, state } = forwardingFixture(runtime);
     await forwarding.describe();
     state.present = false;
-    expect(forwarding.getCapabilities()).toMatchObject({
+    expect(readRuntimeCapabilities(forwarding)).toMatchObject({
       type: forwarding.type,
       supportsResume: true,
       supportsCostTracking: true,

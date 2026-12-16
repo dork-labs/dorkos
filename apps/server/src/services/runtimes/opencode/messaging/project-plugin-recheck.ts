@@ -30,7 +30,9 @@
 import path from 'node:path';
 import type { OpenCodeClientProvider } from '../sessions/session-mapper.js';
 import type { StreamEvent } from '@dorkos/shared/types';
-import type { ActivityService } from '../../../activity/activity-service.js';
+import type { ActivityService } from '../../../record/activity/activity-service.js';
+import type { NoticeWarn } from '../../../core/record-producer/record-producer.js';
+import { computerProjectConfigLines } from '../../project-config-report.js';
 import { logger, logError } from '../../../../lib/logger.js';
 import {
   assertNoProjectPlugins,
@@ -38,7 +40,11 @@ import {
   projectPluginRefusal,
 } from './project-plugin-guard.js';
 
-/** One Activity line: OpenCode restarted because a folder gained plugins. */
+/**
+ * One Activity line: OpenCode restarted because a folder gained plugins.
+ *
+ * @internal Exported for testing.
+ */
 export interface PluginRestartActivityEntry {
   /** The first folder found with plugins. */
   folder: string;
@@ -46,6 +52,8 @@ export interface PluginRestartActivityEntry {
   summary: string;
   /** Every folder the turn used that has plugins now. */
   folders: string[];
+  /** The chat whose turn found them, when known: another computer's line names its run (W14). */
+  chatId?: string;
 }
 
 type PluginRestartActivityPort = (entry: PluginRestartActivityEntry) => void;
@@ -81,6 +89,19 @@ export function createPluginRestartActivityWriter(
       metadata: { folders: entry.folders },
     });
   };
+}
+
+/**
+ * The computer's half of this slot (spec `space-computer-contract` §5.7): each restart's line
+ * as a record on its chat's live run, for its home to write (`project-config-report.ts`).
+ *
+ * @param warn - Where a line that cannot be sent is said.
+ * @public Staged for W20 (DOR-5292): the computer's entry installs it in this slot.
+ */
+export function createPluginRestartHomeWriter(warn: NoticeWarn): PluginRestartActivityPort {
+  const send = computerProjectConfigLines('opencode_project_plugins.restarted', warn);
+  return ({ chatId, folder, folders }) =>
+    send({ folder, files: folders, ...(chatId !== undefined ? { chatId } : {}) });
 }
 
 /** What a turn may do, decided when it starts. */
@@ -152,13 +173,25 @@ export function killNow(provider: OpenCodeClientProvider): Promise<void> | undef
   return provider.recycle?.({ immediate: true });
 }
 
-/** How long after a turn's request goes out its folders are checked even if no event came. */
+/**
+ * How long after a turn's request goes out its folders are checked even if no event came.
+ *
+ * @internal Exported for testing.
+ */
 export const ARMED_CHECK_MS = 1_500;
 
-/** Said when a turn was setting up, or running, as OpenCode restarted. */
+/**
+ * Said when a turn was setting up, or running, as OpenCode restarted.
+ *
+ * @internal Exported for testing.
+ */
 export const PLUGIN_RESTART_MESSAGE = 'OpenCode restarted. Send your message again.';
 
-/** Said when OpenCode needed a restart and it did not finish. */
+/**
+ * Said when OpenCode needed a restart and it did not finish.
+ *
+ * @internal Exported for testing.
+ */
 export const PLUGIN_RESTART_FAILED_MESSAGE = 'OpenCode couldn’t restart. Try again in a moment.';
 
 /**
@@ -183,9 +216,10 @@ export class ProjectPluginRecheck {
    * Wait out any restart, then decide whether a turn in `cwd` may run.
    *
    * @param cwd - The turn's folder.
+   * @param chatId - The turn's chat, named by the Activity line's record on another computer.
    * @throws {Error} When a needed restart failed twice.
    */
-  async admit(cwd: string): Promise<PluginTurnPass> {
+  async admit(cwd: string, chatId?: string): Promise<PluginTurnPass> {
     if (this.failed) this.begin();
     while (this.restarting) await this.restarting;
     if (this.failed) throw new Error(PLUGIN_RESTART_FAILED_MESSAGE);
@@ -199,7 +233,7 @@ export class ProjectPluginRecheck {
     let turnDir: string | undefined;
     const check = (): boolean => {
       if (restartedEarly) return true;
-      restartedEarly = this.restartFor(turnDir === undefined ? [cwd] : [cwd, turnDir]);
+      restartedEarly = this.restartFor(turnDir === undefined ? [cwd] : [cwd, turnDir], chatId);
       if (restartedEarly) stop(new Error(PLUGIN_RESTART_MESSAGE));
       return restartedEarly;
     };
@@ -241,7 +275,7 @@ export class ProjectPluginRecheck {
       },
       afterTurn: (directory) => {
         clearTimeout(timer);
-        if (!restartedEarly) this.restartFor([cwd, directory]);
+        if (!restartedEarly) this.restartFor([cwd, directory], chatId);
       },
     };
   }
@@ -253,9 +287,10 @@ export class ProjectPluginRecheck {
    * it is stopping.
    *
    * @param dirs - The turn's `cwd` and the session's stored folder.
+   * @param chatId - The turn's chat, when known.
    * @returns Whether any of them has plugins.
    */
-  private restartFor(dirs: string[]): boolean {
+  private restartFor(dirs: string[], chatId?: string): boolean {
     const folders = [...new Set(dirs)].filter((dir) => projectHasPlugins(dir));
     if (folders.length === 0) return false;
     const folder = folders[0]!;
@@ -268,6 +303,7 @@ export class ProjectPluginRecheck {
       folder,
       summary: `OpenCode restarted because ${path.basename(folder)} gained its own plugins.`,
       folders,
+      ...(chatId !== undefined ? { chatId } : {}),
     });
     return true;
   }

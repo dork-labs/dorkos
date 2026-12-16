@@ -16,7 +16,7 @@
  */
 import { useCallback, useMemo } from 'react';
 import { useReducedMotion } from 'motion/react';
-import { BookUser, LayoutGrid, MessageSquareReply, Plus, SquareCheck } from 'lucide-react';
+import { BookUser, Globe, LayoutGrid, MessageSquareReply, Plus, SquareCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { SidebarItemRef } from '@dorkos/shared/config-schema';
 import { isWithinDirectory } from '@dorkos/shared/paths';
@@ -103,6 +103,7 @@ const ICON: Record<SidebarIconId, LucideIcon> = {
   directory: BookUser,
   add: Plus,
   apps: LayoutGrid,
+  pages: Globe,
 };
 
 /**

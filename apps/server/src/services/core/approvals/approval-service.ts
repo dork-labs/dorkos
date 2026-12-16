@@ -609,11 +609,6 @@ export class ApprovalService {
       capabilityId: row.capabilityId,
       ...(row.requestedBy ? { requestedBy: row.requestedBy } : {}),
       ...(row.decidedByUserId ? { decidedByUserId: row.decidedByUserId } : {}),
-      // Both halves or neither: a label with no id behind it is the shape this
-      // field exists to avoid, since the id is what makes the name checkable.
-      ...(row.subjectKind && row.subjectLabel && row.subjectId
-        ? { subject: { kind: row.subjectKind, label: row.subjectLabel, id: row.subjectId } }
-        : {}),
       ...(row.origin && !row.requestedBy ? { origin: row.origin } : {}),
       ...(row.authorityBindingDigest ? { authorityBindingDigest: row.authorityBindingDigest } : {}),
     };
@@ -1161,8 +1156,8 @@ export class ApprovalService {
    * @param approvalId - ULID of the approval that ended.
    * @param outcome - How it ended.
    */
-  private settle(approvalId: string, outcome: ApprovalOutcome): void {
-    settleApproval(approvalId, outcome);
+  private settle(approvalId: string, outcome: ApprovalOutcome, askedAt?: string): void {
+    settleApproval(approvalId, outcome, askedAt);
   }
 
   /**
@@ -1224,7 +1219,7 @@ export class ApprovalService {
     if (!row) return 'unknown';
     if (row.consumedAt || row.state !== 'pending') return 'not_pending';
     if (isApprovalExpired(row)) {
-      if (this.markConsumed(row.id)) this.settle(row.id, 'expired');
+      if (this.markConsumed(row.id)) this.settle(row.id, 'expired', row.createdAt);
       return 'expired';
     }
 
@@ -1258,7 +1253,7 @@ export class ApprovalService {
       .run();
     if (result.changes !== 1) return 'not_pending';
 
-    this.settle(approvalId, decision);
+    this.settle(approvalId, decision, row.createdAt);
     return undefined;
   }
 }

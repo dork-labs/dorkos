@@ -28,6 +28,7 @@ const COMMENT = /^\s*(?:#|\/\/|\*)\s?/;
  *
  * @param {string} source - The gate's source text.
  * @returns {string}
+ * @internal Exported for testing.
  */
 export function readGateHelp(source) {
   const out = [];

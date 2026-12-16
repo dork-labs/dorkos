@@ -47,7 +47,7 @@ import type { UiCanvasContent, UiCommand } from '@dorkos/shared/types';
  * the 15th-variant case that proves an untaught variant fails rather than
  * shipping silently.
  */
-export interface DiscriminatedUnionLike {
+interface DiscriminatedUnionLike {
   readonly options: readonly { readonly shape: Record<string, unknown> }[];
 }
 
@@ -78,6 +78,7 @@ function variantLiterals(union: DiscriminatedUnionLike, discriminator: string): 
  * @param schema - The union to read. Defaults to the real one; tests pass their
  *   own to prove an unknown variant is refused rather than silently skipped.
  * @returns The `type` literals, in schema order.
+ * @internal Exported for testing.
  */
 export function canvasContentTypes(
   schema: DiscriminatedUnionLike = UiCanvasContentSchema
@@ -90,6 +91,7 @@ export function canvasContentTypes(
  *
  * @param schema - The union to read. Defaults to the real one.
  * @returns The `action` literals, in schema order.
+ * @internal Exported for testing.
  */
 export function uiActionNames(schema: DiscriminatedUnionLike = UiCommandSchema): readonly string[] {
   return variantLiterals(schema, 'action');

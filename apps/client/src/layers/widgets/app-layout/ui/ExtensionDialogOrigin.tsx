@@ -13,7 +13,7 @@ import { cn } from '@/layers/shared/lib';
 import { useExtensionNames } from '@/layers/shared/lib/extension-names';
 
 /** What {@link ExtensionDialogOrigin} draws. */
-export interface ExtensionDialogOriginProps {
+interface ExtensionDialogOriginProps {
   /** The app's name, from DorkOS's record of it. */
   name: string;
   /** The app's icon (its home page's), drawn through `ContributedIcon`; a puzzle piece when absent. */

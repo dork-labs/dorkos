@@ -29,6 +29,7 @@ import { editBaselineStore } from '../../../diff/index.js';
 import type { HomeResolution, RelayConnectionsSource } from '@dorkos/shared/agent-facts';
 import type { SessionAttachmentStore } from '../../../session/attachments/index.js';
 import type { ClaudeToolLaunchSettings } from '../tool-turn/live-tool-turn.js';
+import type { ClaudeModelAttempt } from '../sdk/first-model-response.js';
 import type { AgentSession } from '../agent-types.js';
 import type { LaunchParams } from '../sessions/launch-fingerprint.js';
 import type { ClaudeAgentSdkPlugin } from './plugin-activation.js';
@@ -208,12 +209,10 @@ export interface MessageSenderOpts {
    * (thinking, effort, auto mode, fast mode) of the model that will really run.
    */
   lookupModel?: (value: string | undefined) => ModelOption | undefined;
-  /**
-   * Make a model the session's own: the in-memory record and the stored
-   * settings. Called when credits ran another model than the session named, so
-   * the status line, the picker and the next turn all show the model that ran.
-   */
-  rememberSessionModel?: (model: string) => Promise<void>;
+  /** Capture an ordinary saved choice before the credits catalog is requested. */
+  creditsChoice?: () => { check?: () => void; remember(model: string): Promise<void> };
+  /** Saved-model attempt owned by this send, when proof can be captured. */
+  modelAttempt?: ClaudeModelAttempt | undefined;
   /**
    * Pre-resolved marketplace plugin entries for the Claude Agent SDK
    * `options.plugins` field (marketplace-05, ADR-0239). Populated by the
@@ -374,7 +373,7 @@ export interface ResolvedLaunch {
    * status events (the notice among them, unless this session was already told
    * about this model). Absent when no model was swapped.
    */
-  substitution?: { commit: () => Promise<void> };
+  substitution?: { check?: () => void; commit: () => Promise<void> };
   /**
    * What this launch is pinned to, in the shape `captureLaunchFingerprint`
    * takes. Resolved even on the turn path, where nothing reads it: computing it
@@ -414,6 +413,10 @@ export function resolveEffectiveCwd(opts: MessageSenderOpts, messageOpts?: Messa
 export async function* deliverStatusEvents(
   resolved: Pick<ResolvedLaunch, 'statusEvents' | 'substitution'>
 ): AsyncGenerator<StreamEvent> {
-  for (const event of resolved.statusEvents) yield event;
+  for (const event of resolved.statusEvents) {
+    resolved.substitution?.check?.();
+    yield event;
+  }
+  resolved.substitution?.check?.();
   await resolved.substitution?.commit();
 }

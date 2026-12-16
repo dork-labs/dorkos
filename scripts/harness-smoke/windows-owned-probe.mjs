@@ -25,6 +25,7 @@ export async function runWindowsOwnedProbe(probe, cwd, env, timeoutMs, selection
     pid: completion.pid,
     status: completion.kind === 'completed' ? completion.status : null,
     signal: null,
+    start: completion.started,
     cleanup: completion.cleanup,
   };
   if (completion.kind === 'completed') return result;
@@ -33,6 +34,8 @@ export async function runWindowsOwnedProbe(probe, cwd, env, timeoutMs, selection
   if (completion.kind === 'spawn-failed' && completion.code === 'ENOENT') {
     error.code = 'ENOENT';
     error.message = 'The selected executable was not found.';
+  } else if (completion.kind === 'incomplete' && completion.reason === 'helper-unavailable') {
+    error.message = 'Prepare the Windows smoke helper and use its matching build digest.';
   } else if (completion.kind === 'incomplete' && completion.reason === 'output-limit') {
     error.code = 'ENOBUFS';
     error.message = 'The probe exceeded the output limit.';

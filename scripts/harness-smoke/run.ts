@@ -30,7 +30,6 @@
  *
  * @module harness-smoke/run
  */
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -46,7 +45,6 @@ import {
   SMOKE_HARNESS_IDS,
   smokeHarnessFor,
   type ListingObservation,
-  type ProbeCommand,
   type SmokeHarness,
   type TurnObservation,
 } from './harnesses.js';
@@ -62,8 +60,9 @@ import {
   type Verdict,
 } from './oracles.js';
 import { userTierNotRun, userTierVerdicts } from './user-tier.js';
-import { ownedProbe, usesOwnedProbe, UnsettledProbe } from './owned-probe.js';
-import { processStarted, turnProcessNote, type ProbeResult } from './probe-report.js';
+import { UnsettledProbe } from './owned-probe.js';
+import { runDirectProbe, selectTurnProbe } from './probe-process.js';
+import { processStarted, turnProcessNote } from './probe-report.js';
 import {
   armLine,
   renderRunReport,
@@ -258,46 +257,6 @@ export function probeEnv(
   };
 }
 
-/** Run one probe in the fixture and hand back what it printed. */
-function runProbe(
-  probe: ProbeCommand,
-  cwd: string,
-  env: Record<string, string>,
-  timeoutMs: number
-): ProbeResult {
-  const result = spawnSync(probe.command, probe.args, {
-    cwd,
-    env,
-    encoding: 'utf8',
-    timeout: timeoutMs,
-    // Close stdin immediately. `claude --print` waits three seconds for piped
-    // input before giving up on it, and an open pipe nobody writes to is three
-    // seconds of nothing on every run.
-    input: '',
-    // Nothing here goes through a shell: every argument is passed as an
-    // argument, so a fixture path with a space in it cannot become two words and
-    // a prompt cannot become a command.
-    shell: false,
-  });
-  return {
-    stdout: result.stdout ?? '',
-    stderr: result.stderr ?? '',
-    pid: result.pid,
-    status: result.status,
-    signal: result.signal,
-    ...(result.error
-      ? {
-          error: {
-            message: result.error.message,
-            ...((result.error as NodeJS.ErrnoException).code === undefined
-              ? {}
-              : { code: (result.error as NodeJS.ErrnoException).code as string }),
-          },
-        }
-      : {}),
-  };
-}
-
 export { processStarted } from './probe-report.js';
 
 /**
@@ -423,7 +382,7 @@ export async function runSmoke(
     for (const note of observed.notes) process.stdout.write(`${note}\n`);
     return { exitCode: overallStatus(verdicts) === 'failed' ? 1 : 0, reportPath };
   } finally {
-    fixture.cleanup();
+    if (observed.cleanup !== 'uncertain') fixture.cleanup();
   }
 }
 
@@ -438,7 +397,7 @@ export async function runSmoke(
  * free turn costs 45 seconds of nothing.
  *
  * It shares the whole spine with the project scenario — the same gate, the same
- * curated environment, the same `spawnSync`, the same verdict vocabulary. What
+ * curated environment, probe runner and verdict vocabulary. What
  * differs is the fixture it stages and the question it asks, which is why this
  * is a branch rather than a second runner.
  *
@@ -501,7 +460,7 @@ async function runUserTierSmoke(
         notes: observed.notes,
       });
     } finally {
-      fixture.cleanup();
+      if (observed.cleanup !== 'uncertain') fixture.cleanup();
     }
   }
 
@@ -559,6 +518,7 @@ function modelFor(harness: SmokeHarness, options: SmokeOptions): string {
 /** Everything the probes observed, and what they could not reach. */
 interface ProbeOutcome {
   processFailure?: Verdict[];
+  cleanup?: 'uncertain';
   /** What the harness listed, if anything did. */
   listing?: ListingObservation;
   /** Why a listing is missing, when one is. */
@@ -625,7 +585,7 @@ async function probeHarness(
   if (harness.listingProbe && harness.parseListing) {
     const probe = harness.listingProbe(context);
     listingCommand = [probe.command, ...probe.args].join(' ');
-    const result = runProbe(probe, fixture.repoRoot, { ...env, ...probe.env }, timeout);
+    const result = runDirectProbe(probe, fixture.repoRoot, { ...env, ...probe.env }, timeout);
     if (!processStarted(result)) {
       notes.push(`Note: the listing probe never started — ${result.error?.message ?? ''}`);
     }
@@ -652,8 +612,7 @@ async function probeHarness(
   }
 
   const probe = harness.turnProbe(context);
-  const owned = harness.id === 'opencode' && usesOwnedProbe();
-  const run = owned ? ownedProbe : runProbe;
+  const { owned, run } = selectTurnProbe(harness.id);
   const result = await run(probe, fixture.repoRoot, { ...env, ...probe.env }, timeout);
   const turnRan = processStarted(result, owned);
   const turn = harness.parseTurn(result.stdout);
@@ -666,9 +625,10 @@ async function probeHarness(
             cites: 'specs/opencode-run-custody',
             status: 'fail',
             question: 'Did the OpenCode probe finish?',
-            detail: turnRan
-              ? result.error.message
-              : `The turn did not start. ${result.error.message}`,
+            detail:
+              turnRan || result.start === 'unobserved'
+                ? result.error.message
+                : `The turn did not start. ${result.error.message}`,
           },
         ]
       : [];
@@ -684,6 +644,9 @@ async function probeHarness(
   }
   const processNote = turnProcessNote(result, timeout, turnRan);
   if (processNote) notes.push(processNote);
+  if (result.cleanup === 'uncertain') {
+    notes.push('Note: Cleanup could not be confirmed. The fixture was kept.');
+  }
 
   return {
     ...(listing ? { listing } : {}),
@@ -694,6 +657,7 @@ async function probeHarness(
       harness.listing.kind === 'in-turn' && !turn.startupSeen ? 'no-startup-record' : 'no-surface',
     turn,
     processFailure,
+    ...(result.cleanup === 'uncertain' ? { cleanup: result.cleanup } : {}),
     turnRan,
     skillProbeRan: !free,
     turnCommand: [probe.command, ...probe.args].join(' '),
@@ -703,7 +667,7 @@ async function probeHarness(
 }
 
 /**
- * The entry point `run.sh` calls.
+ * The entry point for `run.sh` and for native Windows Node with the tsx loader.
  *
  * @param argv - arguments after the script name.
  * @param defaultReportDir - where reports go when `--report` is absent.
@@ -720,8 +684,7 @@ export async function main(argv: readonly string[], defaultReportDir: string): P
   return (await runSmoke(parsed.options)).exitCode;
 }
 
-// Executed, not imported: `run.sh` is the only caller, and the tests drive
-// `main`/`runSmoke` directly so that nothing here fires while they are loaded.
+// Execute only as an entry point so tests can import and drive the runner.
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
   process.exitCode = await main(

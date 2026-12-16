@@ -104,8 +104,12 @@
  * @module evals/runner/isolation/docker-launcher
  */
 import { spawn } from 'node:child_process';
-import path from 'node:path';
-import type { IsolationLauncher, LaunchedServer, ServerExit, ServerLaunchSpec } from './types.js';
+import {
+  CONTAINER_LIMITS,
+  CONTAINER_SANDBOX_ROOT,
+  dockerServerInputs,
+  LOG_TAIL_BYTES,
+} from './docker-workload.js';
 import {
   startNetnsProxy,
   execDockerChannel,
@@ -113,49 +117,31 @@ import {
   type NetnsProxy,
   type OpenNetnsChannel,
 } from './netns-proxy.js';
+import {
+  launchDirectDocker,
+  launchSelectedDocker,
+  type SelectedDockerLaunch,
+} from './selected-docker-launcher.js';
+import {
+  probeSelectedDockerCliImage,
+  probeSelectedDockerImage,
+  type SelectedDockerImage,
+} from './selected-docker-image.js';
+import type { IsolationLauncher, LaunchedServer, ServerExit, ServerLaunchSpec } from './types.js';
+
+export { CONTAINER_SANDBOX_ROOT } from './docker-workload.js';
 
 /** The image the docker tier boots when `DORKOS_EVAL_IMAGE` is unset. */
 export const DEFAULT_EVAL_IMAGE = 'dorkos-eval:latest';
 
-/** Mount point of the eval sandbox inside the container. */
-export const CONTAINER_SANDBOX_ROOT = '/eval';
-
 /** Label every eval container carries, so strays are greppable and sweepable. */
 export const EVAL_CONTAINER_LABEL = 'dorkos-eval';
-
-/** Cap on the retained log tail (bytes) — enough to diagnose a boot crash. */
-const LOG_TAIL_BYTES = 8_192;
 
 /** Grace period (ms) to wait for `docker rm -f` before giving up. */
 const REMOVE_GRACE_MS = 10_000;
 
 /** How long (ms) to allow a `docker` CLI probe before treating it as unavailable. */
 const PROBE_TIMEOUT_MS = 10_000;
-
-/**
- * Resource ceilings for one eval container. Generous enough for a real
- * credentialed turn (a Node server plus the `claude` binary), tight enough that a
- * runaway turn cannot take the developer's machine or a CI runner with it.
- * `--memory-swap` equals `--memory`, which DISABLES swap — a container allowed to
- * swap can blow past its memory ceiling in wall-clock cost instead of failing.
- */
-const CONTAINER_LIMITS = {
-  /** Total memory (and, with swap disabled, the hard ceiling). */
-  memory: '4g',
-  /** CPU quota, as a fraction of host cores. */
-  cpus: '2',
-  /**
-   * Process/thread cap — a fork bomb's ceiling.
-   *
-   * COUPLED to the namespace proxy: every relay is a container process costing
-   * about `PIDS_PER_RELAY` pids from this same budget, alongside the server and
-   * the agent's own subprocesses. `relayCeilingFor` derives the proxy's
-   * concurrency cap from this number, so raising it raises that too and the two
-   * cannot silently drift apart. Lower it below `PIDS_RESERVED_FOR_WORKLOAD` and
-   * the proxy is squeezed to its floor of one connection.
-   */
-  pidsLimit: 512,
-} as const;
 
 /**
  * The seam through which this launcher shells out to `docker`, injectable so
@@ -214,6 +200,8 @@ export interface DockerAvailability {
   reason?: string;
   /** The image the check resolved (whether or not it was found). */
   image: string;
+  /** Immutable image identity when the caller supplied a selected daemon. */
+  selectedImage?: SelectedDockerImage;
 }
 
 /** Resolve the eval image: `DORKOS_EVAL_IMAGE`, else {@link DEFAULT_EVAL_IMAGE}. */
@@ -260,43 +248,57 @@ async function imagePresent(docker: DockerCli, image: string): Promise<boolean> 
  * @returns The availability verdict; see {@link DockerAvailability}.
  */
 export async function ensureDockerAvailable(
-  opts: { docker?: DockerCli; image?: string } = {}
+  opts: {
+    docker?: DockerCli;
+    image?: string;
+    selected?: Pick<SelectedDockerLaunch, 'endpoint' | 'main' | 'cliPlan'>;
+  } = {}
 ): Promise<DockerAvailability> {
-  const docker = opts.docker ?? execDocker;
   const image = opts.image ?? resolveEvalImage();
+  if (opts.selected) {
+    const { endpoint, main, cliPlan } = opts.selected;
+    const verdict = cliPlan
+      ? await probeSelectedDockerCliImage(cliPlan, image, main)
+      : await probeSelectedDockerImage(endpoint, image, main);
+    if (verdict.kind === 'available')
+      return { available: true, image, selectedImage: verdict.selected };
+    return unavailableDocker(image, verdict.reason);
+  }
 
+  const docker = opts.docker ?? execDocker;
   const info = await docker.run(['version', '--format', '{{.Server.Version}}'], {
     timeoutMs: PROBE_TIMEOUT_MS,
   });
-  if (info.code !== 0) {
-    return {
-      available: false,
-      image,
-      reason:
-        'Docker isolation tier skipped: no reachable Docker daemon ' +
-        '(is Docker Desktop running?). Other tiers are unaffected.',
-    };
-  }
+  if (info.code !== 0) return unavailableDocker(image, 'daemon');
 
-  if (!(await imagePresent(docker, image))) {
-    return {
-      available: false,
-      image,
-      reason:
-        `Docker isolation tier skipped: image '${image}' is not present locally. ` +
-        'Build it once with: pnpm --filter=dorkos run build && ' +
-        'cd packages/cli && pnpm pack --pack-destination ../../ && cd ../.. && ' +
-        `docker build -t ${image} .` +
-        ' (or point DORKOS_EVAL_IMAGE at an existing image).',
-    };
-  }
+  return (await imagePresent(docker, image))
+    ? { available: true, image }
+    : unavailableDocker(image, 'image');
+}
 
-  return { available: true, image };
+function unavailableDocker(
+  image: string,
+  cause: 'daemon' | 'image' | 'unconfirmed'
+): DockerAvailability {
+  const reasons = {
+    daemon:
+      'Docker isolation tier skipped: no reachable Docker daemon (is Docker Desktop running?). Other tiers are unaffected.',
+    unconfirmed: `Docker could not verify the local eval image '${image}'.`,
+    image:
+      `Docker isolation tier skipped: image '${image}' is not present locally. ` +
+      'Build it once with: pnpm --filter=dorkos run build && ' +
+      'cd packages/cli && pnpm pack --pack-destination ../../ && cd ../.. && ' +
+      `docker build -t ${image} .` +
+      ' (or point DORKOS_EVAL_IMAGE at an existing image).',
+  };
+  return { available: false, image, reason: reasons[cause] };
 }
 
 /** Options for {@link DockerLauncher}. */
 export interface DockerLauncherOptions {
-  /** The docker CLI seam. Defaults to {@link execDocker}. */
+  /** Explicit owned scope for the selected local daemon. */
+  selection?: SelectedDockerLaunch;
+  /** The docker CLI seam for callers without a selected scope. */
   docker?: DockerCli;
   /** Image to run. Defaults to {@link resolveEvalImage}. */
   image?: string;
@@ -324,7 +326,8 @@ export interface DockerLauncherOptions {
 export class DockerLauncher implements IsolationLauncher {
   readonly id = 'docker';
 
-  private readonly docker: DockerCli;
+  private readonly selection?: SelectedDockerLaunch;
+  private readonly docker?: DockerCli;
   private readonly image: string;
   private readonly runId: string | undefined;
   private readonly retainOnFailure: boolean;
@@ -338,7 +341,8 @@ export class DockerLauncher implements IsolationLauncher {
    *   `new DockerLauncher()` runs the resolved eval image through the real CLI.
    */
   constructor(opts: DockerLauncherOptions = {}) {
-    this.docker = opts.docker ?? execDocker;
+    this.selection = opts.selection;
+    this.docker = opts.docker;
     this.image = opts.image ?? resolveEvalImage();
     this.runId = opts.runId;
     this.retainOnFailure = opts.retainOnFailure ?? true;
@@ -364,31 +368,13 @@ export class DockerLauncher implements IsolationLauncher {
    *   host-side proxy cannot bind its loopback port.
    */
   async launch(spec: ServerLaunchSpec): Promise<LaunchedServer> {
-    // The sandbox ROOT is the parent of dorkHome (`<root>/.dork`), and also
-    // holds `<root>/project` — mounting the root gives the container both, and
-    // nothing else from the host.
-    const sandboxRoot = path.dirname(spec.dorkHome);
-    const dorkHomeName = path.basename(spec.dorkHome);
-    const containerDorkHome = `${CONTAINER_SANDBOX_ROOT}/${dorkHomeName}`;
-
-    const env: Record<string, string> = {
-      ...spec.env,
-      DORK_HOME: containerDorkHome,
-      // Confine the container's filesystem boundary to the mounted sandbox, so a
-      // sandbox project cwd validates while nothing else in the container is
-      // reachable through the API.
-      DORKOS_BOUNDARY: CONTAINER_SANDBOX_ROOT,
-      DORKOS_PORT: String(spec.port),
-      // With `--network none` the container has ONLY loopback, so binding all
-      // interfaces binds nothing reachable from outside it — the namespace proxy
-      // connects from inside. These two are what the product image already sets;
-      // naming them keeps the boot legible rather than dependent on the image.
-      DORKOS_HOST: '0.0.0.0',
-      DORKOS_ALLOW_INSECURE_BIND: 'true',
-    };
-    // A credentialed run uses the real runtime — never the harness's in-process
-    // test-mode flags, unless a caller explicitly asked for test-mode.
-    const envArgs = Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
+    if (this.selection)
+      return launchSelectedDocker(spec, this.selection, this.image, this.retainOnFailure);
+    // The selected-daemon delivery is POSIX-only; preserve ordinary Windows CLI behavior.
+    const docker = this.docker ?? (process.platform === 'win32' ? execDocker : undefined);
+    if (!docker) return launchDirectDocker(spec, this.image, this.retainOnFailure, this.runId);
+    const { sandboxRoot, env } = dockerServerInputs(spec);
+    const envArgs = env.flatMap((entry) => ['-e', entry]);
 
     const labels = [`${EVAL_CONTAINER_LABEL}=1`];
     if (this.runId) labels.push(`${EVAL_CONTAINER_LABEL}-run=${this.runId}`);
@@ -425,7 +411,7 @@ export class DockerLauncher implements IsolationLauncher {
       this.image,
     ];
 
-    const started = await this.docker.run(args);
+    const started = await docker.run(args);
     if (started.code !== 0) {
       throw new Error(
         `docker run failed (exit ${String(started.code)}) for image '${this.image}': ${started.stderr.trim()}`
@@ -439,9 +425,9 @@ export class DockerLauncher implements IsolationLauncher {
     // `docker wait` resolves when the container exits ON ITS OWN, carrying the
     // exit code; the logs give the stderr tail a boot crash needs. This mirrors
     // the child-process launcher's `exited` contract and never rejects.
-    const exited: Promise<ServerExit> = this.docker.run(['wait', containerId]).then(async (res) => {
+    const exited: Promise<ServerExit> = docker.run(['wait', containerId]).then(async (res) => {
       const code = Number.parseInt(res.stdout.trim(), 10);
-      const logs = await this.docker.run(['logs', '--tail', '200', containerId]);
+      const logs = await docker.run(['logs', '--tail', '200', containerId]);
       return {
         code: Number.isNaN(code) ? null : code,
         signal: null,
@@ -469,7 +455,7 @@ export class DockerLauncher implements IsolationLauncher {
     } catch (err) {
       // A proxy that cannot bind leaves a running container behind unless we
       // remove it here — the caller never got a handle to kill.
-      await this.docker.run(['rm', '--force', containerId], { timeoutMs: REMOVE_GRACE_MS });
+      await docker.run(['rm', '--force', containerId], { timeoutMs: REMOVE_GRACE_MS });
       throw new Error(
         `Could not open the container namespace proxy on ${spec.host}:${String(spec.port)}: ${err instanceof Error ? err.message : String(err)}`,
         { cause: err }
@@ -486,12 +472,12 @@ export class DockerLauncher implements IsolationLauncher {
       const retain = this.retainOnFailure && opts.failed === true;
       if (retain) {
         // Stop it but KEEP the container so `docker logs <id>` still works.
-        await this.docker.run(['stop', '--timeout', '5', containerId], {
+        await docker.run(['stop', '--timeout', '5', containerId], {
           timeoutMs: REMOVE_GRACE_MS,
         });
         return;
       }
-      await this.docker.run(['rm', '--force', containerId], { timeoutMs: REMOVE_GRACE_MS });
+      await docker.run(['rm', '--force', containerId], { timeoutMs: REMOVE_GRACE_MS });
     };
 
     return {

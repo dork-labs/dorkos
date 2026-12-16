@@ -3,6 +3,11 @@
  * again (DOR-3298). Names only: a file name or a settings key, never what it
  * says.
  *
+ * Each line is an `activity` record on the turn port's facts sink, by the
+ * Claude Code runtime and DorkOS, with no run or chat of its own (step C13-4).
+ * The space side writes the row, so this computer code imports no Activity
+ * writer.
+ *
  * Each worktree and kind says "paused" once per content, and "running again"
  * once after that, so a chat that runs twenty turns in a paused worktree
  * leaves one line, not twenty. Remembered in memory only: a restart may say
@@ -10,11 +15,12 @@
  *
  * @module services/runtimes/claude-code/repo-settings/repo-config-activity
  */
-import type { ActivityService } from '../../../activity/activity-service.js';
+import { logger } from '../../../../lib/logger.js';
+import { recordProducer } from '../../../core/record-producer/record-producer.js';
 import type { RepoConfigKind } from './repo-config-consent.js';
 
 /** One line for the feed. */
-export interface RepoConfigActivityEntry {
+interface RepoConfigActivityEntry {
   /** Which setting. */
   kind: RepoConfigKind;
   /** Whether it paused or runs again. */
@@ -25,32 +31,19 @@ export interface RepoConfigActivityEntry {
   summary: string;
 }
 
-/** Where entries go; set at boot. */
-type RepoConfigActivityPort = (entry: RepoConfigActivityEntry) => void;
-
-let port: RepoConfigActivityPort | undefined;
+const report = recordProducer('repo-config-activity', ['activity']);
 
 /**
- * Hand the launch the Activity writer.
- *
- * @param next - The writer, or `undefined` to stop writing (tests).
+ * Report one line. Recording is never worth a launch: a report that throws is
+ * logged, never raised.
  */
-export function setRepoConfigActivity(next: RepoConfigActivityPort | undefined): void {
-  port = next;
-}
-
-/**
- * Build the writer that records paused repo settings in the Activity feed.
- *
- * @param activityService - The Activity feed writer.
- */
-export function createRepoConfigActivityWriter(
-  activityService: ActivityService
-): RepoConfigActivityPort {
-  return (entry) => {
-    void activityService.emit({
-      actorType: 'system',
-      actorLabel: 'DorkOS',
+function reportLine(entry: RepoConfigActivityEntry): void {
+  try {
+    report({
+      kind: 'activity',
+      actor: { kind: 'runtime', runtime: 'claude-code' },
+      at: Date.now(),
+      by: 'dorkos',
       category: 'system',
       eventType: entry.state === 'paused' ? 'repo_config.paused' : 'repo_config.running',
       resourceType: 'folder',
@@ -58,7 +51,13 @@ export function createRepoConfigActivityWriter(
       summary: entry.summary,
       metadata: { kind: entry.kind },
     });
-  };
+  } catch (error) {
+    logger.warn('[RepoConfig] a repo settings line could not be recorded', {
+      producer: 'repo-config-activity',
+      kind: 'activity',
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 }
 
 /** What each kind is called in a line. */
@@ -95,7 +94,12 @@ export function notePaused(
   const key = `${kind}\u0000${cwd}`;
   if (pausedNow.get(key) === digest) return;
   pausedNow.set(key, digest);
-  port?.({ kind, state: 'paused', cwd, summary: `Paused ${NOUN[kind]} in ${worktree}: ${what}.` });
+  reportLine({
+    kind,
+    state: 'paused',
+    cwd,
+    summary: `Paused ${NOUN[kind]} in ${worktree}: ${what}.`,
+  });
 }
 
 /**
@@ -109,7 +113,7 @@ export function noteRunning(kind: RepoConfigKind, cwd: string, worktree: string)
   const key = `${kind}\u0000${cwd}`;
   if (!pausedNow.delete(key)) return;
   const noun = NOUN[kind];
-  port?.({
+  reportLine({
     kind,
     state: 'running',
     cwd,

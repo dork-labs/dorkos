@@ -28,6 +28,10 @@ export const RUNTIME_READ_SENTENCES = {
   invalidChatId: 'That chat id isn’t valid.',
   taskNotRunning: 'That task already stopped.',
   taskStopFailed: 'The task couldn’t be stopped. Try again.',
+  // A folder's MCP servers (`mcp-config-capability.ts`), as the hand route said them.
+  mcpConfigNoPath: 'Send the folder as `path`.',
+  noRuntime: 'There is no runtime by that name.',
+  mcpConfigFailed: "Couldn't read this folder's MCP servers.",
 } as const;
 
 /**
@@ -38,6 +42,8 @@ export const COMPUTER_READ_SENTENCES = {
   notReady: 'DorkOS is still starting. Try again in a moment.',
   chatIdInvalid: 'That isn’t a chat id.',
   chatNotFound: 'No chat with that id.',
+  // The document metrics (`debug-read-capabilities.ts`), as the hand route said it.
+  docMetricsUnavailable: 'Document metrics are not available.',
   // The hand route answered a bare `internal_error`, whose title is this sentence.
   gitFailed: 'DorkOS hit an error on its side.',
   // The runtime menus (`runtime-menu-capabilities.ts`), as the hand routes said them.
@@ -77,6 +83,10 @@ export const RUNTIME_TOOL_REFUSALS: Readonly<Record<string, RuntimeToolRefusal>>
   COMPUTER_READS_UNAVAILABLE: { code: 'temporarily_unavailable', detail: C.notReady },
   DEBUG_CHAT_ID_INVALID: { code: 'invalid_request', detail: C.chatIdInvalid },
   DEBUG_CHAT_NOT_FOUND: { code: 'session_not_found', detail: C.chatNotFound },
+  DEBUG_DOC_METRICS_UNAVAILABLE: {
+    code: 'temporarily_unavailable',
+    detail: C.docMetricsUnavailable,
+  },
   GIT_STATUS_FAILED: { code: 'internal_error', detail: C.gitFailed },
   RUNTIME_NOT_HERE: { code: 'invalid_request', detail: C.unknownRuntime },
   COMMANDS_LIST_FAILED: { code: 'internal_error', detail: C.commandsFailed },
@@ -85,4 +95,18 @@ export const RUNTIME_TOOL_REFUSALS: Readonly<Record<string, RuntimeToolRefusal>>
   TURNS_UNAVAILABLE: { code: 'temporarily_unavailable', detail: S.turnsNotReady },
   TASK_NOT_RUNNING: { code: 'task_not_running', detail: S.taskNotRunning },
   TASK_STOP_FAILED: { code: 'internal_error', detail: S.taskStopFailed },
+  // A person's switches at this computer (`this-computer-switches.ts`), as the hand routes said them.
+  LOAD_GATE_JOB_INVALID: { code: 'invalid_request', detail: 'That isn’t a waiting job’s id.' },
+  LOAD_GATE_JOB_GONE: { code: 'not_found', detail: 'That job isn’t waiting anymore.' },
+  LOAD_GATE_UNREACHABLE: {
+    code: 'temporarily_unavailable',
+    detail: 'Couldn’t reach the waiting jobs. Try again.',
+  },
+  SHELL_CHECK_NOT_OPEN: {
+    code: 'conflict',
+    detail: 'The check isn’t down, or a restart hasn’t been tried.',
+  },
+  MCP_CONFIG_NO_PATH: { code: 'invalid_request', detail: S.mcpConfigNoPath },
+  MCP_CONFIG_NO_SUCH_RUNTIME: { code: 'invalid_request', detail: S.noRuntime },
+  MCP_CONFIG_READ_FAILED: { code: 'internal_error', detail: S.mcpConfigFailed },
 };

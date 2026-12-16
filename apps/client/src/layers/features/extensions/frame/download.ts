@@ -9,11 +9,15 @@ import { create } from 'zustand';
  * @module features/extensions/frame/download
  */
 
-/** The largest file an app may offer to save: 10 MB. */
+/**
+ * The largest file an app may offer to save: 10 MB.
+ *
+ * @internal Exported for testing.
+ */
 export const APP_DOWNLOAD_MAX_BYTES = 10 * 1024 * 1024;
 
 /** The kinds of file an app may save. Anything else is refused before any prompt. */
-export const APP_DOWNLOAD_MIME_TYPES = new Set([
+const APP_DOWNLOAD_MIME_TYPES = new Set([
   'application/json',
   'text/plain',
   'text/csv',
@@ -58,6 +62,7 @@ const UNSAFE_CHARS = new RegExp(
  * @param raw - The name the app asked for.
  * @returns A name with no path, no control or bidi characters and no leading
  *   dot, at most 120 characters; `null` for a refused extension.
+ * @internal Exported for testing.
  */
 export function safeDownloadName(raw: string): string | null {
   const base = raw.split(/[\\/]/).pop() ?? '';

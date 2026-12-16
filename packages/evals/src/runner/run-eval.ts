@@ -245,6 +245,7 @@ async function bootServerForTier(
   signal.throwIfAborted();
   const localOpenCode =
     opts.runtime === 'opencode' && (!opts.launcher || opts.launcher.id === 'child-process');
+  const usesOwnedLaunch = localOpenCode || opts.launcher?.id === 'docker';
   return startChildProcessServer({
     dorkHome,
     ...(pin.pinned ? { claudeConfigDir: pin.configDir } : {}),
@@ -255,7 +256,7 @@ async function bootServerForTier(
     // An explicit case override takes precedence over the credential environment.
     env: { ...credential?.env, ...evalCase.serverEnv },
     ...(opts.launcher ? { launcher: opts.launcher } : {}),
-    ...(localOpenCode ? { signal } : {}),
+    ...(usesOwnedLaunch ? { signal } : {}),
   });
 }
 

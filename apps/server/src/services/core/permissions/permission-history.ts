@@ -42,7 +42,7 @@ import {
 } from '@dorkos/shared/permissions';
 import type { ActivityItem, ActorType } from '@dorkos/shared/activity-schemas';
 
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { isArrivalScreenLine, isExtensionRemovalLine } from './permission-values.js';
 
 /** Who made a permission change, as the Activity row records it. */

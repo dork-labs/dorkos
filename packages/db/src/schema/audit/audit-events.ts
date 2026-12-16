@@ -16,7 +16,7 @@ const APPEND_ONLY = "SELECT RAISE(ABORT, 'audit events are append-only');";
  * The three triggers that keep `audit_events` append-only and gap-free, as the
  * migrations write them. Drizzle does not know triggers exist, so a migration
  * that rebuilds the table drops them, and must end with these statements,
- * copied exactly (`apps/server/src/services/audit/__tests__/audit-program-rebuild.test.ts` holds every migration to that).
+ * copied exactly (`apps/server/src/services/record/audit/__tests__/audit-program-rebuild.test.ts` holds every migration to that).
  */
 export const AUDIT_EVENTS_TRIGGERS: readonly string[] = [
   ...(['UPDATE', 'DELETE'] as const).map(
@@ -124,6 +124,12 @@ export const auditEvents = sqliteTable(
      * flags one at verify, and a NULL adds nothing to the row's hash.
      */
     member: text('member', { enum: ['outside'] }),
+    /**
+     * JSON `{accountId, name, signedIn}`: the person who said yes on the card this
+     * action waited for (DOR-5626). NULL when no card was answered, and for every
+     * row written before the column existed, so a NULL adds nothing to the hash.
+     */
+    approver: text('approver'),
     /** The previous row's `hash`; 64 zeros for the first row. */
     prevHash: text('prev_hash').notNull(),
     /** sha256(prev_hash + canonical JSON of this row without `hash`), lowercase hex. */

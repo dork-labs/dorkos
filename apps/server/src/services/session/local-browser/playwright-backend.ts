@@ -20,14 +20,18 @@ import { prepareAgentLaunch } from './connection/agent-launch.js';
 import { childEnvironment } from '@dorkos/shared/child-environment';
 const runFile = promisify(execFile);
 const require = createRequire(import.meta.url);
-export const LOCAL_PLAYWRIGHT_VERSION = '1.65.0-alpha-2026-10-30';
-export const LOCAL_MANAGED_CHROMIUM_VERSION = '157.0.8103.15';
+export const LOCAL_PLAYWRIGHT_VERSION = '1.65.2';
+export const LOCAL_MANAGED_CHROMIUM_VERSION = '159.0.8154.6';
 const BROWSER_LAUNCH_TIMEOUT_MS = 15_000;
 // Exact disabledFeatures list from the pinned library. Chromium takes only the last
 // --disable-features argument, so replace that argument with one merged list.
+// The launch still appends the two HTTPS features itself, so HTTP stays HTTP even if a
+// later Playwright drops them from its defaults; a repeated feature name is harmless.
 const PINNED_DISABLED_FEATURES = [
   'AvoidUnnecessaryBeforeUnloadCheckSync',
   'DestroyProfileOnBrowserClose',
+  'HttpsUpgrades',
+  'HttpsFirstBalancedModeAutoEnable',
   'LensOverlay',
   'MediaRouter',
   'PaintHolding',

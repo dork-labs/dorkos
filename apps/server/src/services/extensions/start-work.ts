@@ -56,7 +56,7 @@ import { sessionPath } from '@dorkos/shared/session-link';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { logError, logger } from '../../lib/logger.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
-import type { ActivityService } from '../activity/activity-service.js';
+import type { ActivityService } from '../record/activity/activity-service.js';
 import type { ProjectRegistry } from '../projects/project-registry.js';
 import {
   RUN_ENDS,
@@ -68,7 +68,7 @@ import {
 import type {
   SessionStartedByStore,
   StartedByInsert,
-} from '../session/origin/session-started-by-store.js';
+} from '../conversations/chat-origin/session-started-by-store.js';
 import { checkStartWorkEligibility, type StartWorkEligibility } from './start-work-eligibility.js';
 
 /** The source kind a start keeps its words under: its `session_started_by` row. */

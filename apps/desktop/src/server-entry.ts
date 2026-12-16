@@ -27,8 +27,8 @@ import {
   readCompanyCertificatesPath,
 } from './extra-ca-certs';
 import { exitWhenOrphaned } from './orphan-watchdog';
-import { serverOrigin } from './shared/server-address';
-import { SERVER_READY_TIMEOUT_MS } from './shared/boot-timeouts';
+import { takeSharingCardKey } from './server-card-key';
+import { installBootHook, waitForServer } from './server-readiness';
 
 // Mark this file as a module so the ambient declaration above and the
 // top-level helpers below stay file-scoped instead of leaking into the
@@ -49,25 +49,6 @@ export {};
  */
 function serverDataDirectory(): string {
   return process.env.DORK_HOME ?? path.join(process.cwd(), '.temp', '.dork');
-}
-
-/**
- * Poll the health endpoint until the server is responding.
- *
- * The default window rationale lives on {@link SERVER_READY_TIMEOUT_MS}.
- */
-async function waitForServer(port: number, timeoutMs = SERVER_READY_TIMEOUT_MS): Promise<void> {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    try {
-      const res = await fetch(`${serverOrigin(port)}/api/health`);
-      if (res.ok) return;
-    } catch {
-      // Server not ready yet
-    }
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error('Server did not become ready in time');
 }
 
 /** Send a message to the parent process (works in both UtilityProcess and fork). */
@@ -116,14 +97,20 @@ async function main() {
   exitWhenOrphaned();
   const port = Number(process.env.DORKOS_PORT);
 
+  // Before the import: the server starts booting, and may migrate, before it resolves.
+  installBootHook(sendToParent);
+
   // Import triggers server start — the server reads DORKOS_PORT and DORK_HOME from env
   await import('@dorkos/server');
 
   // Verify server is actually responding
   await waitForServer(port);
 
-  // Signal to main process that server is ready
-  sendToParent({ type: 'ready' });
+  // Signal to main process that server is ready, with the per-launch
+  // sharing-card key: its mint leaves the global here, so no other code in
+  // this process can call it later (`server-card-key.ts`).
+  const sharingCardKey = takeSharingCardKey();
+  sendToParent({ type: 'ready', ...(sharingCardKey ? { sharingCardKey } : {}) });
 
   // Listen for shutdown signal from main process
   let shutdownRequested = false;
@@ -147,6 +134,18 @@ async function main() {
       // The server's signal handler joins runtime/computer cleanup before exit.
       // Repeated IPC must not become the second signal that forces an early exit.
       shutdownRequested = true;
+      // A restart or an update install: the next start counts it as one
+      // someone asked for (`funnel-state.ts` leaves the note on a global).
+      if ((msg as { restart?: unknown }).restart === true) {
+        const note = (globalThis as Record<symbol, unknown>)[
+          Symbol.for('dorkos.desktop.noteRestartRequested')
+        ];
+        try {
+          if (typeof note === 'function') note();
+        } catch {
+          // Telemetry must never stand between the server and its shutdown.
+        }
+      }
       process.emit('SIGTERM');
     }
   });

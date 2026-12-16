@@ -1,0 +1,39 @@
+name: dependabot-lockfile-repair-request
+
+# Asks main's copy of dependabot-lockfile-repair.yml to repair this PR's
+# lockfile. That workflow used to start on `pull_request_target`, which GitHub
+# refuses to start on a public repository since Dec 2, 2026 unless an Actions
+# policy allows it (ledger 261208-150000). Now this workflow runs on the old
+# trigger's events and paths, does nothing, and its finishing starts the repair
+# on `workflow_run`, which always runs the default branch's copy.
+#
+# This is the PR's own copy, so a branch can edit it. It holds no permission and
+# decides nothing: the repair re-checks the actor, the author, the repository,
+# the branch and the head itself, live. A branch that deletes or breaks it only
+# goes unrepaired. The `name:` above is what dependabot-lockfile-repair.yml
+# listens for: keep the two in step.
+#
+# The paths are the ones the repair has always watched (DOR-4458):
+# scripts/__tests__/dependabot-lockfile-repair-paths.test.ts pins them against
+# pnpm-workspace.yaml.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths:
+      - 'pnpm-lock.yaml'
+      - 'package.json'
+      - 'apps/*/package.json'
+      - 'packages/*/package.json'
+
+permissions: {}
+
+jobs:
+  request:
+    # Cheap filter only; the repair's own gate is what keeps it Dependabot's.
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ask main's dependabot-lockfile-repair to look at this head
+        run: echo "dependabot-lockfile-repair checks this head when this run finishes."

@@ -48,7 +48,11 @@ export async function openPosixGuardian({ directory, observer, signal, terminalC
   return bindPosixGuardian(child, connection, signal);
 }
 
-/** Keep an already acquired guardian handle through cancellation and reap. */
+/**
+ * Keep an already acquired guardian handle through cancellation and reap.
+ *
+ * @internal Exported for testing.
+ */
 export async function bindPosixGuardian(child, connection, signal) {
   const ready = latch();
   const connected = latch();

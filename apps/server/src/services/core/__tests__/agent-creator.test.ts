@@ -67,7 +67,9 @@ vi.mock('../../harness/project-agent-workspace.js', () => ({
 
 vi.mock('../../../lib/boundary.js', () => ({
   validateBoundary: vi.fn(),
-  validateBoundaryOrDorkHome: vi.fn(),
+  validateBoundaryOrDorkHome: vi.fn(async (p: string) => p),
+  resolveAgentsRoot: vi.fn(async () => '/mock-data/agents'),
+  resolveCanonicalPath: vi.fn(async (p: string) => (p === '~' ? '/mock-home' : p)),
   expandTilde: vi.fn((p: string) => p.replace(/^~/, '/home/test')),
   BoundaryError: class BoundaryError extends Error {
     code = 'BOUNDARY_VIOLATION';
@@ -108,7 +110,7 @@ vi.mock('fs/promises', () => ({
 }));
 
 import { createAgentWorkspace, AgentCreationError } from '../agent-creator.js';
-import { runWithAuditActor } from '../../audit/audit-context.js';
+import { runWithAuditActor } from '../../record/audit/audit-context.js';
 import { seedAgentFace, AGENT_COLOR_PRESETS, AGENT_EMOJI_SET } from '@dorkos/shared/agent-face';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 

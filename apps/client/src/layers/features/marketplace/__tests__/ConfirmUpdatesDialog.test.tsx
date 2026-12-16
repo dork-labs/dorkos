@@ -210,4 +210,16 @@ describe('ConfirmUpdatesDialog', () => {
     // Just the old command: the new row already says what the server is.
     expect(before).not.toHaveTextContent('MCP server');
   });
+
+  it('says where the app comes from when the new version leaves it out of this project (DOR-3539)', async () => {
+    const description =
+      "Scoped Suite's app for all agents is on v1.0.0. This agent gets v2.0.0. Update Scoped Suite for all agents so both are on v2.0.0.";
+    const item = stale('scoped', NOTHING, NOTHING);
+    item.check.appsLeftOut = { version: '2.0.0', sharedVersion: '1.0.0', description };
+
+    render(<ConfirmUpdatesDialog stale={[item]} onCancel={vi.fn()} onConfirm={vi.fn()} />);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('update-apps-left-out')).toHaveTextContent(description);
+  });
 });

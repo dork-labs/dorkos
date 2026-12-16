@@ -1,5 +1,5 @@
 /**
- * The space adapter with direct messages (DOR-2955, specs/everything-is-a-space C6).
+ * The space adapter with direct messages (DOR-2955, specs/archive/everything-is-a-space C6).
  *
  * A direct message is a channel of its own kind on the space: one person and one agent. Its
  * messages, files and stream use the channel routes the base adapter already speaks, so this

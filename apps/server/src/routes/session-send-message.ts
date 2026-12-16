@@ -41,6 +41,7 @@ import {
   type ChatBoxMessage,
 } from './session-chat-box.js';
 import type { SessionRouteDeps } from './sessions.js';
+import { refuseDoeAccountChange } from './runtimes-doe-setup.js';
 import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
 import {
   commandScopeCallerOf,
@@ -103,6 +104,11 @@ export function mountSessionSendMessage(
     if (parsed.data.account === CREDITS_ACCOUNT_ID) {
       const refusal = errorRefusalUnlessOwner(honoRequestFacts(c), RUN_ON_CREDITS);
       if (refusal) return ownerRefusalReply(c, refusal);
+    }
+
+    if (parsed.data.account?.startsWith('doe:')) {
+      const refusal = refuseDoeAccountChange(c);
+      if (refusal) return refusal;
     }
 
     const store = personBirth ?? deps.personBirth;

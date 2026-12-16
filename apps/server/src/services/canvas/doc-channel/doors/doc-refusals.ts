@@ -18,7 +18,7 @@
 import { z } from 'zod';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
-import type { DocChannelRejectionClass } from '../../../observability/doc-channel-metrics.js';
+import type { DocChannelRejectionClass } from '../../../telemetry/doc-channel-metrics.js';
 import { DOC_SAVE_REFUSED_BECAUSE } from '@dorkos/shared/file-save/recovery';
 import { DocChannelNotFoundError, disclosableRefusalReason } from '../authorization.js';
 
@@ -251,7 +251,7 @@ export function workRefusal(error: unknown): DocRefusal {
 }
 
 /** The file-save evidence routes' own sentences (`/file-saves`). */
-export const FILE_SAVE_SENTENCES = {
+const FILE_SAVE_SENTENCES = {
   invalid: 'That save recovery request isn’t valid.',
   missing: 'The document save evidence is not available.',
   unavailable: 'Save evidence isn’t available right now. Try again soon.',

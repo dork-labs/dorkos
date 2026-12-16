@@ -7,11 +7,10 @@
  * - `files.rename`: `POST /api/files/rename`, move or rename.
  * - `files.reveal`: `POST /api/files/reveal` (204), show it in Finder or File
  *   Explorer on the computer DorkOS runs on.
+ * - `files.copy`: `POST /api/files/copies`, a copy beside it or elsewhere in `cwd`;
+ *   unlike the others it keeps its hand route's callers, so it has no audience.
  *
- * Copying (`POST /api/files/copies`) stays a hand route in `routes/file-entries.ts`
- * until it moves onto the mount.
- *
- * Each is a person's (`http.audience: 'person'`): an agent changes files with its
+ * Each other one is a person's (`http.audience: 'person'`): an agent changes files with its
  * own runtime's tools, so these doors give it nothing. Every path keeps the hand
  * routes' checks exactly: confined to `cwd` by `resolveWithinCwd` (a `..` walk
  * or a symlinked parent is refused), and the chat's top folder is never
@@ -24,6 +23,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
+  CopyEntryRequestSchema,
   CreateEntryRequestSchema,
   CreateEntryResponseSchema,
   DeleteEntryQuerySchema,
@@ -197,6 +197,69 @@ export const filesRenameCapability = defineCapability({
       if (errnoOf(err) === 'EACCES') throw fileRefusal('FILE_CHANGE_NOT_ALLOWED', S.notAllowed);
       logger.error('[files] rename failed', { err, fromResolved, toResolved });
       throw fileRefusal('FILE_ACTION_FAILED', S.moveFailed);
+    }
+    return { ok: true as const };
+  },
+});
+
+/**
+ * `files.copy`: copy an entry within `cwd`, the destination free. A folder copies
+ * recursively, but never into itself or a folder inside it, since the copy would
+ * recurse into what it is still writing.
+ */
+export const filesCopyCapability = defineCapability({
+  id: 'files.copy',
+  title: 'Copy a file or folder',
+  description:
+    'Copy the entry at `from` to `to`, both under `cwd`, making any folders above `to`. A ' +
+    'folder copies with everything in it, never into itself. Refused when `from` is gone or ' +
+    '`to` is taken. Any caller the hand route answered may copy, as before.',
+  tier: 'act',
+  area: null,
+  areaNote: FILE_WRITE_AREA_NOTE,
+  input: CopyEntryRequestSchema,
+  output: FileMutationResponseSchema,
+  // No audience: the hand route asked nobody who was calling, and the move keeps its callers.
+  surfaces: { http: { method: 'post', path: '/api/files/copies' } },
+  invoke: async (_deps, { cwd, from, to }) => {
+    const { validatedCwd, fromResolved, toResolved } = await bothEnds(cwd, from, to, 'copy');
+    if (fromResolved === validatedCwd || toResolved === validatedCwd) {
+      throw fileRefusal('FILE_WORKING_FOLDER_ROOT', S.rootCopied);
+    }
+    let sourceIsDir: boolean;
+    try {
+      sourceIsDir = (await fs.stat(fromResolved)).isDirectory();
+    } catch {
+      throw fileRefusal('FILE_GONE', S.goneToCopy);
+    }
+    // `lstat`, not `access`: `access` follows symlinks, so a dangling link at the
+    // destination reads as free, and the rollback below would delete it.
+    const targetWasFree = await fs
+      .lstat(toResolved)
+      .then(() => false)
+      .catch(() => true);
+    if (!targetWasFree) throw fileRefusal('FILE_NAME_TAKEN', S.nameTaken);
+    if (
+      sourceIsDir &&
+      (toResolved === fromResolved || toResolved.startsWith(fromResolved + path.sep))
+    ) {
+      throw fileRefusal('FILE_COPY_INTO_ITSELF', S.copyIntoItself);
+    }
+    try {
+      await fs.mkdir(path.dirname(toResolved), { recursive: true });
+      await fs.cp(fromResolved, toResolved, { recursive: true, errorOnExist: true, force: false });
+    } catch (err) {
+      const code = errnoOf(err);
+      // Someone else took the name since the check: `fs.cp` refused to clobber it,
+      // so there is nothing of ours to undo, and deleting theirs is the damage to avoid.
+      if (code === 'ERR_FS_CP_EEXIST') throw fileRefusal('FILE_NAME_TAKEN', S.nameTaken);
+      // A case-insensitive filesystem's self-copy under another spelling.
+      if (code === 'ERR_FS_CP_EINVAL') throw fileRefusal('FILE_COPY_INTO_ITSELF', S.copyIntoItself);
+      // The destination was free before and we wrote to it, so removing a partial copy is safe.
+      await fs.rm(toResolved, { recursive: true, force: true }).catch(() => {});
+      if (code === 'EACCES') throw fileRefusal('FILE_CHANGE_NOT_ALLOWED', S.notAllowed);
+      logger.error('[files] copy failed', { err, fromResolved, toResolved });
+      throw fileRefusal('FILE_ACTION_FAILED', S.copyFailed);
     }
     return { ok: true as const };
   },

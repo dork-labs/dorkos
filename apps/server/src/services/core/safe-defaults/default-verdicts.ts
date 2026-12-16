@@ -93,6 +93,18 @@ export const NO_RISK_DEFAULTS: readonly string[] = [
   'server.open',
   'ui.theme',
   'ui.dismissedUpgradeVersions',
+  // The owner's own telemetry destinations (DOR-5000): the list starts empty,
+  // so none of these leaves has a value until an owner adds one.
+  'telemetry.destinations.list[].id',
+  'telemetry.destinations.list[].name',
+  'telemetry.destinations.list[].enabled',
+  'telemetry.destinations.list[].format',
+  'telemetry.destinations.list[].url',
+  'telemetry.destinations.list[].host',
+  'telemetry.destinations.list[].projectKeyRef',
+  'telemetry.destinations.list[].endpoint',
+  'telemetry.destinations.list[].headers[].name',
+  'telemetry.destinations.list[].headers[].valueRef',
   'ui.sidebar.pinned[].kind',
   'ui.sidebar.pinned[].path',
   'ui.sidebar.pinned[].roomId',
@@ -188,6 +200,9 @@ export const NO_RISK_DEFAULTS: readonly string[] = [
   // holds no message content, moves nothing off the machine and grants
   // nothing, and the audit log keeps every action whatever it says.
   'activity.retentionDays',
+  // How long the turn usage ledger keeps its rows (DOR-5017). Numbers only,
+  // kept on this computer, never sent anywhere; at least a month by schema.
+  'turnUsage.retentionMonths',
   // When an idle agent working copy is tidied away, and how long a queued merge
   // waits its turn. Neither enforces a safety bound: the reap sweep removes
   // nothing that is dirty, unmerged, or being worked in right now — a gate that
@@ -460,6 +475,10 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   // Upload size and count caps are real limits at their defaults.
   'uploads.maxFileSize': 10485760,
   'uploads.maxFiles': 10,
+  // The copy maker's limits for one published page (DOR-5405): real bounds,
+  // at the most DorkOS Publish's contract states.
+  'publishing.limits.versionBytes': 1000000,
+  'publishing.limits.versionFiles': 100,
   // Spin-off chats running at once: the fixed number it was before it became a
   // setting (DOR-3413), a real bound at its default.
   'runtimes.maxAgentChats': 8,
@@ -534,11 +553,23 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   'telemetry.install': false,
   'telemetry.heartbeat': false,
   'telemetry.usage': false,
+  // The person hears about every update, security fixes included (DOR-3069).
+  'marketplace.updateNotices': 'all',
   'telemetry.userHasDecided': false,
   'telemetry.lastPromptedVersion': null,
   'telemetry.errorReporting': false,
-  'telemetry.linkAnalyticsToAccount': false,
+  // Nothing is seeded (DOR-4999 part 2): no stored value is a no on a source
+  // build, and follows `usage` on an official build (ADR 261122-133041).
+  'telemetry.linkAnalyticsToAccount': undefined,
   'telemetry.aiMetadata': false,
+  // The per-build default's shown marker (ADR 261122-133041) starts `null`:
+  // never shown, so nothing stands in for an answer. Its leaves read undefined.
+  'telemetry.channelNotice.version': undefined,
+  'telemetry.channelNotice.informed': undefined,
+  'telemetry.channelNotice.cardShown': undefined,
+  // Consented data still goes to dorkos.ai only while a channel is on; this
+  // only lets an owner stop it going there (DOR-5000).
+  'telemetry.destinations.alsoSendToDorkos': true,
   // No Claude account is chosen, so DorkOS points at whatever the environment
   // already pointed at and reaches for no other sign-in. The directory this names
   // is where that account's credential material lives, which puts it on the same
@@ -548,8 +579,8 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   'runtimes.opencode.provider': null,
   'runtimes.opencode.baseURL': null,
   'runtimes.codex.credentialRef': null,
-  // The entire inference choice starts null. Every nested slot is absent:
-  // no payer, endpoint, model, token budget or key is silently chosen.
+  // No model, endpoint, budget, payer, key or named account is chosen by default.
+  'runtimes.doe.profiles': undefined,
   'runtimes.doe.inference.source': undefined,
   'runtimes.doe.inference.provider': undefined,
   'runtimes.doe.inference.protocol': undefined,
@@ -694,6 +725,11 @@ export const PERMISSIVE_DEFAULTS: Readonly<Record<string, PermissiveDefault>> = 
     value: true,
     reason:
       "Projecting `.agents/` and installed plugins into a project's harness directories is what makes an installed skill actually reach the agent; without it, every install would silently do nothing. Writes are confined to harness directories inside projects the person has already opened.",
+  },
+  'publishedPages.enabled': {
+    value: true,
+    reason:
+      'Sharing pages ships on from 0.153.2 (DOR-5302): the Published pages screen shows, and a person may share a page by password. On does nothing by itself: nothing is published, shared or sent to DorkOS Cloud until a person (or an agent, through the held share tools) acts on one page, and every share is audited. The three share tools stay off the remote /mcp, and a turn that read outside words asks first. Off is one switch, the Published pages row in the Control Center, closed to agent writes except to turn it off (operator-only).',
   },
   'runtimes.claudeCode.persistentSession': {
     value: true,

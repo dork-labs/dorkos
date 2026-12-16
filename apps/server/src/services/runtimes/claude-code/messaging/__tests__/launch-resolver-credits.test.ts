@@ -1,3 +1,4 @@
+import { creditsChoiceCases } from './credits-choice.cases.js';
 import { isolatedRequiredLaunchOwner } from './required-launch-fixture.js';
 /**
  * Who pays for a Claude Code turn, at the launch (ADR 261001-000811).
@@ -321,6 +322,7 @@ describe('who pays for a Claude Code turn', () => {
         },
       ],
     };
+    creditsChoiceCases(() => (service.list = SAYS_PROTOCOLS));
     /** A service older than the `protocols` field. */
     const SAYS_NOTHING = {
       catalogVersion: 'cv_0',
@@ -369,9 +371,7 @@ describe('who pays for a Claude Code turn', () => {
     let remembered: string[];
     const withCatalog = (): Partial<MessageSenderOpts> => ({
       lookupModel,
-      rememberSessionModel: async (model) => {
-        remembered.push(model);
-      },
+      creditsChoice: () => ({ remember: async (model) => void remembered.push(model) }),
     });
     beforeEach(() => {
       remembered = [];
@@ -473,7 +473,7 @@ describe('who pays for a Claude Code turn', () => {
     it('records the swap once per session and model', async () => {
       service.list = SAYS_PROTOCOLS;
       const session = { ...makeSession(creditsClaudeRoot()), model: 'claude-opus-4-6' };
-      const opts = { ...withCatalog(), rememberSessionModel: async () => {} };
+      const opts = withCatalog();
       expect(substitutions((await launch(session, undefined, opts)).events)).toHaveLength(1);
       expect(substitutions((await launch(session, undefined, opts)).events)).toHaveLength(0);
     });

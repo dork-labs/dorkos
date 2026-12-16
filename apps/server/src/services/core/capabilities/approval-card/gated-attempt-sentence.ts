@@ -16,6 +16,7 @@ import {
   joinSummaryFields,
   redactSecretsInText,
   renderRequesterLabel,
+  subjectDisplayFields,
   summaryFieldsNamingSubject,
 } from '../../approvals/index.js';
 // Type-only: the gate imports this module, never the reverse at runtime.
@@ -107,12 +108,13 @@ export function describeGatedAttempt(
   if (action.approvalSentence && !action.source) {
     return redactSecretsInText(`${who}${action.approvalSentence(input)}`);
   }
+  const { fields, subjectField } = subjectDisplayFields(action, input, subject !== undefined);
   const clause = joinSummaryFields(
     summaryFieldsNamingSubject(
       action.approvalView ? action.approvalView(input) : input,
-      action.approvalDisplayFields,
+      fields,
       subject,
-      action.approvalSubject?.field
+      subjectField
     )
   );
   const detail = clause ? ` with ${clause}` : '';

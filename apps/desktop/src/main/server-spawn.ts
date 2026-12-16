@@ -101,6 +101,12 @@ export interface ServerChild {
   send(msg: unknown): void;
   kill(): void;
   /**
+   * Kill at once (SIGKILL). For a child mid data update: its worker may sit in
+   * one long SQLite statement and never get to a graceful exit, and the
+   * update's transaction rolls back either way.
+   */
+  killHard(): void;
+  /**
    * The child's most recent stderr lines, redacted and truncated.
    *
    * A server that refuses to start explains itself here — a data directory
@@ -167,6 +173,15 @@ function wrapUtilityProcess(proc: Electron.UtilityProcess, tail: StderrTail): Se
     kill() {
       proc.kill();
     },
+    killHard() {
+      // A UtilityProcess's own kill() sends SIGTERM only.
+      if (proc.pid === undefined) return proc.kill();
+      try {
+        process.kill(proc.pid, 'SIGKILL');
+      } catch {
+        proc.kill();
+      }
+    },
     recentErrors: () => tail.lines(),
   } as ServerChild;
 }
@@ -185,6 +200,9 @@ function wrapChildProcess(proc: ChildProcess, tail: StderrTail): ServerChild {
     },
     kill() {
       proc.kill();
+    },
+    killHard() {
+      proc.kill('SIGKILL');
     },
     recentErrors: () => tail.lines(),
   } as ServerChild;
@@ -273,6 +291,15 @@ function forwardOutputToLog(
     tail.record(chunk.toString());
     logErrors(chunk);
   });
+}
+
+/**
+ * The operating system's locale for the server, as `DORKOS_SYSTEM_LOCALE`, or
+ * nothing when Electron reports none.
+ */
+function systemLocaleEnv(): Record<string, string> {
+  const locale = app.getSystemLocale().trim();
+  return locale ? { DORKOS_SYSTEM_LOCALE: locale } : {};
 }
 
 /**
@@ -375,6 +402,12 @@ function buildServerEnv(
     // every spawn so an inherited value can never stand in for it.
     DORKOS_DISTRIBUTION: app.isPackaged ? 'desktop' : 'dev',
     DORKOS_DESKTOP_VERSION: app.getVersion(),
+    // The system locale, one region signal for the per-build telemetry default
+    // (ADR 261122-133041). An app opened from Finder inherits no `LANG`, so
+    // without this the server always reads its locale as unknown. Its own
+    // name, never `LANG`: agents' shells inherit this env, and `en-US` is not
+    // a POSIX locale a terminal tool can use.
+    ...systemLocaleEnv(),
     ...parentWatchEnv,
     ...(dorkHome ? { DORK_HOME: dorkHome } : {}),
     ...(rendererUrl ? { DORKOS_CORS_ORIGIN: new URL(rendererUrl).origin } : {}),

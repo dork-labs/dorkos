@@ -49,6 +49,7 @@ import {
 } from './gatherers/index.js';
 import { recordBeat } from './record.js';
 import { standingKey, triageByRules } from './triage-rules.js';
+import { readStoredKeys } from './renamed-keys.js';
 import { decideBeat, type BeatTriagePort } from './triage/beat-triage.js';
 import type { BeatAgent, BeatOutboxPort, BeatWake, FinishedBeat } from './beat-runner.js';
 import {
@@ -229,7 +230,7 @@ async function openAndTriage(
     now,
     ownBeatSessions: deps.store.beatSessionIds(agent.id),
   });
-  const seenStanding = new Set<string>(parseKeys(state?.lastChangeKeys));
+  const seenStanding = new Set<string>(readStoredKeys(state?.lastChangeKeys));
   const triage = triageByRules(gathered.changes, {
     failureStorm: (state?.consecutiveFailures ?? 0) >= FAILURE_STORM_AT,
     seenStanding,
@@ -310,19 +311,6 @@ function beatKind(deps: BeatCycleDeps, plan: BeatPlan<BeatAgent>, now: Date): Be
   if (sweepMs === null || !isWithinWorkingHours(now, deps.hoursFor(plan.agent.id))) return 'pulse';
   const last = deps.store.lastSweepAt(plan.agent.id);
   return last === null || now.getTime() - Date.parse(last) >= sweepMs ? 'sweep' : 'pulse';
-}
-
-/** A stored JSON array of keys, or none. */
-function parseKeys(raw: string | null | undefined): string[] {
-  if (!raw) return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed.filter((key): key is string => typeof key === 'string')
-      : [];
-  } catch {
-    return [];
-  }
 }
 
 /**

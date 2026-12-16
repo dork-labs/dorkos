@@ -1,6 +1,6 @@
 /**
  * The one door of a sealed agent computer (DOR-2940,
- * `specs/everything-is-a-space/design-agent-computers.md`).
+ * `specs/archive/everything-is-a-space/design-agent-computers.md`).
  *
  * An agent computer serves no person. The classifier calls every request to
  * it `agent-computer` (`lib/request-classifier.ts`), and the gate policy turns

@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { PARENT_REPLY } from './lane.js';
+import { PARENT_REPLY, WAKE_REPLY } from './lane.js';
 
 interface NativeRequest {
   input?: unknown;
@@ -111,6 +111,9 @@ export function responsesFixture(dorkHome: string, project: string, reply?: Host
   let failure: string | null = null;
   let spawn: (() => void) | undefined;
   let waitIssued = false;
+  let parentFirst = false;
+  let helperId: string | undefined;
+  let wakeReceived = false;
   let childReply: (() => void) | undefined;
   let parentReply: (() => void) | undefined;
   let released = false;
@@ -134,19 +137,32 @@ export function responsesFixture(dorkHome: string, project: string, reply?: Host
           released,
           spawnHeld: spawn !== undefined,
           waitIssued,
+          helperId,
+          wakeReceived,
           helperHeld: childReply !== undefined,
           parentReplyHeld: parentReply !== undefined,
         })
       );
       return;
     }
-    if (route === 'POST /fixture/spawn' && spawn) {
+    if (
+      (route === 'POST /fixture/spawn' || route === 'POST /fixture/spawn-parent-first') &&
+      spawn
+    ) {
+      parentFirst = route === 'POST /fixture/spawn-parent-first';
       spawn();
       spawn = undefined;
       res.writeHead(204).end();
       return;
     }
-    if (route === 'POST /fixture/release' && waitIssued && childReply) {
+    if (route === 'POST /fixture/finish-parent' && parentFirst && parentReply && childReply) {
+      parentReply();
+      parentReply = undefined;
+      res.writeHead(204).end();
+      return;
+    }
+    const canRelease = parentFirst ? parentRequests === 2 && !parentReply : waitIssued;
+    if (route === 'POST /fixture/release' && canRelease && childReply) {
       released = true;
       childReply();
       childReply = undefined;
@@ -200,6 +216,9 @@ export function responsesFixture(dorkHome: string, project: string, reply?: Host
             fork_turns: 'none',
           },
         });
+    } else if (isParent && index === 2 && parentFirst) {
+      begin();
+      parentReply = () => finish(res, responseId, { text: PARENT_REPLY });
     } else if (isParent && index === 2 && offered('wait_agent')) {
       // Let Codex subscribe to its own activity regardless of when the child reaches this server.
       waitIssued = true;
@@ -207,7 +226,28 @@ export function responsesFixture(dorkHome: string, project: string, reply?: Host
       finish(res, responseId, { tool: 'wait_agent', args: {} });
     } else if (!isParent && index === 1) {
       begin();
+      helperId = threadId;
+      res.on('close', () => {
+        if (!released) failure ??= 'The held helper disconnected before release';
+      });
       childReply = () => finish(res, responseId, { text: 'Helper reply complete' });
+    } else if (isParent && index === 3 && parentFirst && released) {
+      // Only answer a genuine DorkOS wake on the original thread.
+      const last = Array.isArray(payload.input)
+        ? payload.input.filter((item) => item?.role === 'user').at(-1)
+        : undefined;
+      const content: unknown = last?.content;
+      wakeReceived =
+        Array.isArray(content) &&
+        content.some(
+          (part) =>
+            typeof part?.text === 'string' &&
+            part.text.includes('<background_update>') &&
+            part.text.includes('Helper agent (completed)')
+        );
+      if (!wakeReceived) return fail(res, 'No completed helper in the parent wake');
+      begin();
+      finish(res, responseId, { text: WAKE_REPLY });
     } else if (isParent && index === 3 && waitIssued) {
       begin();
       const reply = () => finish(res, responseId, { text: PARENT_REPLY });

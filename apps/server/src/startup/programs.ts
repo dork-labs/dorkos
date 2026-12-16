@@ -12,7 +12,7 @@
 import type { Db } from '@dorkos/db';
 import { resolveDorkHome } from '../lib/dork-home.js';
 import { callerOwnerAccountId } from '../routes/capability-caller.js';
-import { recordAudit } from '../services/audit/audit-trail.js';
+import { recordAudit } from '../services/record/audit/audit-trail.js';
 import type { CarriedOverNoticePort } from '../services/core/auth/programs/carried-over-notice.js';
 import { programDepsFor } from '../services/core/auth/programs/program-deps.js';
 import { lastRemoteMcpUseAt } from '../services/core/auth/remote-mcp-audit.js';

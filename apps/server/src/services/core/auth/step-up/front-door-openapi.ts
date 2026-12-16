@@ -22,7 +22,11 @@ const AUTH_WRITES = [
   'revoke-sessions',
 ] as const;
 
-/** Guarded route keys, checked against the front-door census. */
+/**
+ * Guarded route keys, checked against the front-door census.
+ *
+ * @internal Exported for testing.
+ */
 export const HELD_WRITES = new Set([
   ...AUTH_WRITES.map((path) => `post /api/auth/${path}`),
   'post /api/remote-access/enrolment',
@@ -39,6 +43,10 @@ export const HELD_WRITES = new Set([
   'put /api/mcp-servers/{name}',
   // Letting more agents run one of them holds mid-write (`routes/mcp-servers.ts`).
   'patch /api/mcp-servers/{name}',
+  // Adding a place usage data goes, sending to one more widely, and dorkos.ai again (DOR-5000).
+  'post /api/telemetry-destinations',
+  'patch /api/telemetry-destinations/{id}',
+  'put /api/telemetry-destinations/built-in',
   // Making a program, and giving one more (DOR-5313).
   'post /api/programs',
   'patch /api/programs/{programId}',

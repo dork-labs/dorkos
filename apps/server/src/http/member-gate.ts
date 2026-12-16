@@ -17,7 +17,7 @@ import type { Context } from 'hono';
 import { problem } from '@dorkos/http-kit';
 import type { CapabilityTier } from '@dorkos/shared/capabilities';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
-import { recordAudit } from '../services/audit/audit-trail.js';
+import { recordAudit } from '../services/record/audit/audit-trail.js';
 import { memberGateRuns } from '../services/core/agent-computer/hub-owned.js';
 import {
   memberListFilter,
@@ -54,6 +54,7 @@ export interface RouteAction {
  * the agent's id is `null` here, as at the registry's gate (DOR-5316).
  *
  * @param facts - The request's facts.
+ * @internal Exported for testing.
  */
 export function routeCaller(
   facts: Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>

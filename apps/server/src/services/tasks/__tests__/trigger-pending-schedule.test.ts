@@ -36,6 +36,7 @@ import { SkillFrontmatterSchema } from '@dorkos/skills/schema';
 import { readScheduleFromSkill } from '../skills-root-discovery.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
+import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { TaskSchedulerService } from '../task-scheduler-service.js';
 import { TaskStore } from '../task-store.js';
 import { registerClaudeCodeFacts } from '../../../startup/register-claude-code-facts.js';
@@ -77,6 +78,7 @@ describe('a schedule waiting for approval can still be run once', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     db = createTestDb();
+    runtimeRegistry.setDb(db);
     store = new TaskStore(db);
     agent = {
       ensureSession: vi.fn(),

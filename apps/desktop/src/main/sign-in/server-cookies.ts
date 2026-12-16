@@ -20,7 +20,11 @@ import { session } from 'electron';
 
 import { serverDialHost, serverOrigin } from '../../shared/server-address';
 
-/** How long a read of the cookie store may take before the request goes without one. */
+/**
+ * How long a read of the cookie store may take before the request goes without one.
+ *
+ * @internal Exported for testing.
+ */
 export const COOKIE_READ_TIMEOUT_MS = 2_000;
 
 /**

@@ -12,14 +12,14 @@ import { roomTurnStarter } from './turn-starter.js';
 import { noteRoomTurnWakers } from '../../conversations/chat-messages/chat-started-turns.js';
 import type { Room, RoomEntry } from '@dorkos/shared/room-schemas';
 import { logger } from '../../../lib/logger.js';
-import { recordDispatchStart } from '../../observability/dispatch-buffers.js';
+import { recordDispatchStart } from '../../telemetry/dispatch-buffers.js';
 import { agentKey, type ClaimOutcome, type TriggerTarget } from '../room-claims.js';
 import {
   answersUntrustedText,
   ceilingForEntries,
   isEntryAuthorExternal,
 } from '../limits/turn-ceiling.js';
-import { marksForShown } from '../limits/context-entries.js';
+import { chainOriginForShown, marksForShown } from '../limits/context-entries.js';
 import { env } from '../../../env.js';
 import { teammateOf } from '../limits/space-teammates.js';
 import { pausedDuringTurnOf, turnRefusalOf } from '../turn-guards/paused-turn.js';
@@ -150,6 +150,14 @@ export async function runOneInDispatch(
       // stranger's does (DOR-4023).
       ...marksForShown(
         env.DORKOS_MARK_STRANGER_TURNS,
+        self.deps,
+        room.id,
+        answered,
+        turnContext.context,
+        target.authorId
+      ),
+      // Who started its chain, over the same messages; only the Linear allowance reads it.
+      chainOrigin: chainOriginForShown(
         self.deps,
         room.id,
         answered,

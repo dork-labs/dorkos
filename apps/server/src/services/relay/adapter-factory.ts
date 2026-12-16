@@ -49,11 +49,10 @@ import {
 import { logger, createTaggedLogger } from '../../lib/logger.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
 import { relayTurnOrigin } from '../session/origin/turn-origin.js';
-import { resolveTurnRuntimeType } from '../runtimes/shared/resolve-agent-runtime-type.js';
 import { AdapterError } from './adapter-error.js';
 import { env } from '../../env.js';
 import { createTurnExecutionSettingsResolver } from './turn-execution-settings.js';
-import { heldChatPlace } from '../session/launch/resolve-chat-place.js';
+import { launchFacts } from '../core/computer-reads/computer-reads.js';
 import {
   portBackedRuntimes,
   registeredAgentIdOf,
@@ -410,8 +409,15 @@ export async function createAdapter(
         // ask, so one agent DM'ing another cannot get a different program than
         // the same agent reached from Telegram would (DOR-1627), and a
         // conversation that already has an owner keeps it (DOR-1774).
-        resolveTurnRuntimeType: ({ agentDirectory, sessionId }) =>
-          resolveTurnRuntimeType({ sessionId, agentPath: agentDirectory }),
+        resolveTurnRuntimeType: async ({ agentDirectory, sessionId }) => {
+          const facts = await launchFacts({
+            agent: agentDirectory,
+            ...(sessionId !== null ? { chat: sessionId } : {}),
+          });
+          // No answer: the adapter keeps its own default runtime (it logs this).
+          if (!facts) throw new Error('this computer has not answered which runtime it runs on');
+          return facts.runtime;
+        },
         // And where that owner gets written. The relay is the only thing that
         // can record it for this shape: a mesh endpoint creates no session, so
         // no session-creation path ever ran for it. First-write-wins inside the
@@ -437,7 +443,8 @@ export async function createAdapter(
         // A relay chat that has already run keeps its recorded folder and agent
         // on every turn, after a restart too (DOR-5245). A room-bound chat's
         // room folders are not read here.
-        recallChatPlace: ({ sessionKey }) => heldChatPlace(sessionKey),
+        recallChatPlace: async ({ sessionKey }) =>
+          (await launchFacts({ chat: sessionKey, place: { kind: 'held' } }))?.chat?.held ?? null,
         // Every approval that arrives on the relay bus is checked here, before
         // the runtime is touched (spec `ask-entitlement` §5.3).
         approvalAuthorizer: deps.approvalAuthorizer,

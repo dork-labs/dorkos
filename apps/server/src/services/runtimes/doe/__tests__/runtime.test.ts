@@ -279,10 +279,12 @@ it('preserves tightened session settings while model resolution is pending', asy
   let entered = false;
   const runtime = makeRuntime({
     resolveModel: async () => {
-      entered = true;
-      await new Promise<void>((resolve) => {
-        release = resolve;
-      });
+      if (!entered) {
+        entered = true;
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      }
       return { ...model, contextWindow: 8192 };
     },
   });
@@ -292,16 +294,21 @@ it('preserves tightened session settings while model resolution is pending', asy
   });
   const running = collect(runtime.sendMessage('model-settings-race', 'Work'));
   await vi.waitFor(() => expect(entered).toBe(true));
-  await runtime.updateSession('model-settings-race', {
-    permissionMode: 'default',
-    model: 'changed',
-  });
+  expect(
+    await runtime.updateSession('model-settings-race', {
+      permissionMode: 'default',
+      model: 'changed',
+    })
+  ).toMatchObject({ updated: true, permissionModePendingUntilNextTurn: true });
   release();
   await running;
   expect(runtime.sessions.get('model-settings-race')?.session).toMatchObject({
     permissionMode: 'default',
     model: 'changed',
   });
+  expect(runtime.sessions.get('model-settings-race')?.inference).toBeUndefined();
+  expect(await runtime.readContextUsage('model-settings-race')).toBeNull();
+  await collect(runtime.sendMessage('model-settings-race', 'Work'));
   expect(await runtime.readContextUsage('model-settings-race')).toMatchObject({
     contextMaxTokens: 8192,
   });

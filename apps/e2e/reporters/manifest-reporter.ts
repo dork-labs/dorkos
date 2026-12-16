@@ -127,7 +127,7 @@ export function isFullSuiteRun(
 
 /**
  * Playwright reporter that keeps `apps/e2e/manifest.json` — the test
- * registry AI commands like `/browsertest:maintain` read for health
+ * registry AI commands like `/browsertest-maintain` read for health
  * dashboards and stale-test detection — in sync with the actual suite.
  */
 class ManifestReporter implements Reporter {
@@ -264,7 +264,7 @@ class ManifestReporter implements Reporter {
       // specFile/feature are per-file facts, true of any run that saw the
       // file at all — a moved spec needs no full-suite gate to be reported
       // at its current location. Left stale, they misdirect
-      // `/browsertest:maintain`'s existence check: it globs the STORED
+      // `/browsertest-maintain`'s existence check: it globs the STORED
       // specFile, and a spec that moved directories would fail that glob
       // and get classified Orphaned — offering to DELETE the still-live test
       // (DOR-1555 follow-up).

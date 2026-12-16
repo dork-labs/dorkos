@@ -33,14 +33,22 @@ import {
   canonicalAccountPath,
   type RuntimeAccount,
 } from '../../../core/usage/runtime-accounts.js';
-import { onAccountSigninChange } from '../../../observability/index.js';
+import { onAccountSigninChange } from '../../../telemetry/index.js';
 import { claudeCliConfigFile } from '../claude-config-dir.js';
 import { PROBE_FLOOR_MS, probeAccount, type AccountProbeOutcome } from './account-probe.js';
 
-/** How long after a burst's first file event the probe is asked for; the rest join it. */
+/**
+ * How long after a burst's first file event the probe is asked for; the rest join it.
+ *
+ * @internal Exported for testing.
+ */
 export const CREDENTIAL_CHANGE_DEBOUNCE_MS = 1_000;
 
-/** What `lstat` says about the file: metadata only. */
+/**
+ * What `lstat` says about the file: metadata only.
+ *
+ * @internal Exported for testing.
+ */
 export interface CliConfigFileFacts {
   /** The path is itself a symlink. Never watched. */
   isSymbolicLink: boolean;
@@ -53,7 +61,7 @@ export interface CliConfigFileFacts {
 }
 
 /** A running file watch. */
-export interface CliConfigFileWatch {
+interface CliConfigFileWatch {
   /** Stop watching. */
   close(): void;
 }
@@ -61,6 +69,8 @@ export interface CliConfigFileWatch {
 /**
  * Starts a watch on one file. Production uses `fs.watch`, unreferenced so it
  * never keeps the process alive.
+ *
+ * @internal Exported for testing.
  */
 export type CliConfigWatchFactory = (
   file: string,

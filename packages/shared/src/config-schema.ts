@@ -51,9 +51,11 @@ import {
 } from './config-schema/auth-cloud.js';
 import { CommunityNavigationPrefsSchema } from './config-schema/community-navigation.js';
 import { UserProfileSchema } from './config-schema/profile.js';
+import { PublishingConfigSchema } from './config-schema/publishing.js';
 import { RoomsConfigSchema } from './config-schema/rooms.js';
 import { RuntimesConfigSchema } from './config-schema/runtime-settings.js';
 import { SidebarPrefsSchema } from './config-schema/sidebar.js';
+import { TelemetryConfigSchema } from './config-schema/telemetry.js';
 import type { SidebarItemRef } from './config-schema/sidebar.js';
 import {
   DEFAULT_AGENTS_DIRECTORY,
@@ -64,12 +66,14 @@ import {
   WorkspaceConfigSchema,
 } from './config-schema/tooling.js';
 import { ShapeUserPrefsSchema, StatusBarPrefsSchema } from './config-schema/ui-prefs.js';
+import { WelcomeBackConfigSchema } from './config-schema/welcome-back.js';
 import {
   ActivityConfigSchema,
   HeartbeatsConfigSchema,
   KeepAwakeConfigSchema,
   NetworkConfigSchema,
   RemoteAccessConfigSchema,
+  TurnUsageConfigSchema,
   RemoteComputersConfigSchema,
   ServerConfigSchema,
 } from './config-sections.js';
@@ -144,6 +148,14 @@ export {
 } from './config-schema/ui-prefs.js';
 export type { ShapeUserPrefs, StatusBarPin, StatusBarPrefs } from './config-schema/ui-prefs.js';
 export { DEFAULT_AGENTS_DIRECTORY } from './config-schema/tooling.js';
+export { TURN_USAGE_MIN_RETENTION_MONTHS } from './config-sections.js';
+export {
+  PublishingConfigSchema,
+  PUBLISHING_LIMIT_MAX,
+  PUBLISHING_LIMIT_DEFAULTS,
+  clampPublishingLimits,
+} from './config-schema/publishing.js';
+export type { PublishingConfig, PublishingLimits } from './config-schema/publishing.js';
 export {
   ProjectAccountsRuleSchema,
   ClaudeCodeAccountSchema,
@@ -718,6 +730,23 @@ export const UserConfigSchema = z.object({
     })
     .default(() => ({ enabled: false })),
   /**
+   * Published pages: the app's screen listing the pages on the person's
+   * DorkOS Publish account, with Open, Update and Take down (DOR-5302,
+   * spec `publish-and-share` §12.2).
+   *
+   * ON by default since 0.153.2 (graduated from Settings → Experiments): off,
+   * the `/published-pages` screen says how to turn it on, the sidebar has no
+   * entry for it, and setting or renewing a password refuses. Unsharing, take-down
+   * and the other `page.*` capabilities answer either way. Its switch is the Published pages row in
+   * the Control Center. `0.152.0` wrote `false` into every config, so the
+   * `0.153.2` key turns a stored `false` on once (`turnOnPublishedPages`).
+   */
+  publishedPages: z
+    .object({
+      enabled: z.boolean().default(true),
+    })
+    .default(() => ({ enabled: true })),
+  /**
    * Scheduled tasks, as agents may handle them (DOR-3703).
    *
    * `agentModeControl` ships ON, as a kill switch. On, both become permission
@@ -751,6 +780,18 @@ export const UserConfigSchema = z.object({
       enabled: z.boolean().default(false),
     })
     .default(() => ({ enabled: false })),
+  /**
+   * Marketplace settings. `updateNotices` (DOR-3069, DOR-3829) says what the
+   * background update check tells the person about installed packages: every
+   * new version, only releases a marketplace marks as security fixes, or
+   * nothing. Only a person may lower it: an agent turning it off would hide
+   * security fixes from them.
+   */
+  marketplace: z
+    .object({
+      updateNotices: z.enum(['all', 'security-only', 'off']).default('all'),
+    })
+    .default(() => ({ updateNotices: 'all' as const })),
   scheduler: z
     .object({
       enabled: z.boolean().default(true),
@@ -778,6 +819,8 @@ export const UserConfigSchema = z.object({
   heartbeats: HeartbeatsConfigSchema,
   /** The Activity feed (`config-sections.ts`). */
   activity: ActivityConfigSchema,
+  /** The turn usage ledger's retention (`config-sections.ts`, DOR-5017). */
+  turnUsage: TurnUsageConfigSchema,
   /** Company certificates the desktop app trusts (`config-sections.ts`). */
   network: NetworkConfigSchema,
   /** Whether other devices may reach DorkOS at all (`config-sections.ts`, DOR-3650). */
@@ -788,69 +831,8 @@ export const UserConfigSchema = z.object({
     })
     .default(() => ({ scanRoots: [] })),
   rooms: RoomsConfigSchema,
-  /**
-   * What your agents may say when you come back after being away (spec
-   * `team-room-home`, D5.2).
-   *
-   * The iron rule the numbers here enforce is **news, not noise**: coming back
-   * to three useful lines is a welcome; coming back to twelve is a reason to
-   * turn the feature off. Every leaf is a ceiling on the noise, never a target
-   * to fill, so an install where nothing happened while you were gone stays
-   * silent whatever these say.
-   */
-  welcomeBack: z
-    .object({
-      /**
-       * Whether agents may post at all when you return. Off means no post, and
-       * no work done to decide there was nothing to post.
-       */
-      enabled: z.boolean().default(true),
-      /**
-       * How long you have to be away before coming back counts as a return.
-       *
-       * Four hours by default — long enough that something real has happened
-       * since, short enough to catch a morning. The floor is a quarter of an
-       * hour because anything shorter is a coffee, not an absence, and would
-       * turn the feature into the thing it exists to avoid. The ceiling is a
-       * week, past which "what changed" is a question the feed answers better
-       * than a greeting does.
-       */
-      absenceThresholdMinutes: z.number().int().min(15).max(10_080).default(240),
-      /**
-       * The most posts one return may produce, however many agents qualify.
-       *
-       * Three, because a welcome is read at a glance. When more agents have
-       * news than this allows, the most useful ones post and the rest stay
-       * quiet — the cap is never spent for its own sake. `0` silences the posts
-       * while leaving the feature on; turning it off with `enabled` is the
-       * cheaper way to get the same silence, since that also skips the work of
-       * deciding who had news.
-       */
-      maxPosts: z.number().int().min(0).max(10).default(3),
-      /**
-       * Whether a greeting may also carry a next-step offer — and with it, the
-       * one model turn per agent that finding out costs.
-       *
-       * **On by default, and still its own switch, which is the point.** A note
-       * that ends in "want me to open the PR?" is the part of coming back that
-       * is worth reading, so an install where nobody ever finds that switch is
-       * an install that never sees the feature. Everything else in this block is
-       * derived from session state and costs nothing; an offer is not — the only
-       * honest way to learn whether an agent has a next step worth your decision
-       * is to ask it, which runs it for a turn. So the spend is bounded to the
-       * agents `maxPosts` already let speak (never every agent, never one with
-       * no news), the switch itself states the cost in the sentence beside it,
-       * and turning it off is one click that this feature never takes back:
-       * nothing — no upgrade, no migration, no config wipe — flips it on again.
-       */
-      offersEnabled: z.boolean().default(true),
-    })
-    .default(() => ({
-      enabled: true,
-      absenceThresholdMinutes: 240,
-      maxPosts: 3,
-      offersEnabled: true,
-    })),
+  /** What your agents may say when you come back (`config-schema/welcome-back.ts`). */
+  welcomeBack: WelcomeBackConfigSchema,
   // Parsed from the section's own schema rather than restated as a literal, so
   // a field added above can never be missing from a fresh install's section.
   onboarding: OnboardingStateSchema.default(() => OnboardingStateSchema.parse({})),
@@ -913,124 +895,8 @@ export const UserConfigSchema = z.object({
     .default(() => ({ provider: BUILTIN_MEMORY_PROVIDER_ID })),
   extensions: ExtensionsConfigSchema,
   mcp: McpConfigSchema,
-  /**
-   * Shared consent namespace for everything DorkOS can send to dorkos.ai, split
-   * into two tiers (ADR 260713-143958):
-   *
-   * - **Tier 1 — anonymous, opt-IN:** `install`, `heartbeat` and `usage` default
-   *   to `false`. They are genuinely anonymous aggregate signals (no IP, no
-   *   fingerprint, no content, no paths — only a random per-machine id), which
-   *   is what once justified collecting them by default. They no longer are:
-   *   ADR 260727-181825 holds that a default lands on the option protecting the
-   *   person, and "anonymous" is a property of the payload, not a substitute for
-   *   an answer. The notice-before-first-send rule (`hasTier1SendGate`) still
-   *   applies on top, so nothing sends before the notice either way.
-   * - **Tier 2 — identified/third-party, opt-in:** `errorReporting` defaults to
-   *   `false` and never turns on without an explicit choice.
-   *
-   * `userHasDecided` is the one shared gate: it records that the user has
-   * answered a consent prompt (kept sharing or turned off) so no channel
-   * re-prompts. The namespace is deliberately per-channel so future work hangs
-   * off the same object without a schema redesign. See the /telemetry page.
-   */
-  telemetry: z
-    .object({
-      /**
-       * Shared consent gate. `true` once the user has answered a telemetry
-       * consent prompt either way (kept sharing or turned off), which stops the
-       * first-run consent dialog from asking again for any channel.
-       */
-      userHasDecided: z.boolean().default(false),
-      /**
-       * Tier 1 channel (anonymous, opt-in): send anonymous marketplace install
-       * events to dorkos.ai so we can rank packages and spot install failures.
-       * Defaults `false` — sharing starts when a person says so (ADR
-       * 260727-181825). The notice-before-first-send gate (`hasTier1SendGate`)
-       * still applies. Formerly `telemetry.enabled`. Privacy contract:
-       * https://dorkos.ai/marketplace/privacy
-       */
-      install: z.boolean().default(false),
-      /**
-       * Tier 1 channel (anonymous, opt-in): send a daily anonymous heartbeat to
-       * dorkos.ai (instance id, version, OS/arch, configured runtimes, tunnel +
-       * cloud-link flags, and rough counts — never prompts, code, paths, or
-       * session content). Defaults `false` — sharing starts when a person says
-       * so (ADR 260727-181825). The notice-before-first-send gate
-       * (`hasTier1SendGate`) still applies. Payload documented verbatim at
-       * https://dorkos.ai/telemetry.
-       */
-      heartbeat: z.boolean().default(false),
-      /**
-       * Tier 2 channel (opt-in): send scrubbed crash reports to DorkOS's own
-       * ingest at dorkos.ai (which forwards to PostHog Error Tracking), never to
-       * a third party. Defaults `false` and turns on only by an explicit opt-in
-       * (never the first-run consent dialog); the notice-before-send gate does not apply.
-       * The raw message is never sent and paths/tokens are scrubbed. See ADR
-       * 260711-153307 (scrubbing) + 260713-143958 Phase 6 (destination).
-       */
-      errorReporting: z.boolean().default(false),
-      /**
-       * The DorkOS version whose consent notice this install last saw, or `null`
-       * if the user has never been prompted. Anchors the "re-prompt on a data
-       * policy change" idiom (mirroring `dismissedUpgradeVersions`): a
-       * never-answered install is only enrolled in the Tier 1 opt-out channels
-       * after the first-run notice for that version has been shown. Read by
-       * `hasTier1SendGate` to enforce notice-before-first-send. See ADR
-       * 260713-143958.
-       */
-      lastPromptedVersion: z.string().nullable().default(null),
-      /**
-       * Channel: send curated, anonymous feature-usage events to dorkos.ai
-       * (e.g. `app_started`, `session_created`) so we can see adoption funnels
-       * and which runtimes get used. Curated named events only — never
-       * autocaptured, never prompts, code, paths, or session content; the exact
-       * catalog lives in `@dorkos/shared/telemetry-events`.
-       *
-       * Tier 1 posture: defaults to `false` — sharing starts when a person says
-       * so (ADR 260727-181825, superseding 260713-143958 Phase 3). Like
-       * `heartbeat`/`install` it also never sends until the first-run notice
-       * gate is satisfied. Payload documented verbatim at
-       * https://dorkos.ai/telemetry.
-       */
-      usage: z.boolean().default(false),
-      /**
-       * Tier 2 channel (opt-in): when linking this install to a DorkOS account,
-       * also include the anonymous per-install telemetry `instanceId` in the
-       * device-link descriptor, so the cloud can merge this install's anonymous
-       * usage history onto the signed-in account person (DOR-320, ADR
-       * 260713-143958 Phase 4). Defaults `false` and turns on only by an explicit
-       * choice in the account-link flow (never the first-run consent dialog); the env
-       * kill switches (`DO_NOT_TRACK` / `DORKOS_TELEMETRY_DISABLED`) suppress it
-       * too. The app treats this flag as the sole opt-in signal: the id is
-       * threaded into the link descriptor ONLY when this is `true`, and its
-       * presence there is what the site reads to alias the anonymous history (see
-       * the app-side `cloud-link-client.ts` and the site's
-       * `aliasInstanceToAccount`). The alias fires at link time, so opting in
-       * after already linking only takes effect on a future re-link.
-       */
-      linkAnalyticsToAccount: z.boolean().default(false),
-      /**
-       * Tier 2 channel (opt-in): bridge anonymous AI-run METADATA to DorkOS's
-       * own ingest at dorkos.ai (which forwards to PostHog's LLM analytics) — one
-       * `$ai_generation` event per completed agent turn carrying only the model,
-       * the runtime, token counts, timing, and cost. Never prompts, code, file
-       * paths, or conversation content. Defaults `false` and turns on only by an
-       * explicit opt-in (never the first-run consent dialog); the notice-before-send gate
-       * does not apply. Independent of `usage`. See ADR 260713-143958 Phase 7 and
-       * https://dorkos.ai/telemetry.
-       */
-      aiMetadata: z.boolean().default(false),
-    })
-    .default(() => ({
-      userHasDecided: false,
-      install: false,
-      heartbeat: false,
-      errorReporting: false,
-      lastPromptedVersion: null,
-      usage: false,
-      linkAnalyticsToAccount: false,
-      aiMetadata: false,
-    })),
+  /** Consent for everything DorkOS can send to dorkos.ai. See {@link TelemetryConfigSchema}. */
+  telemetry: TelemetryConfigSchema,
   workspace: WorkspaceConfigSchema,
   harness: HarnessConfigSchema,
   workbench: WorkbenchConfigSchema,
@@ -1054,6 +920,8 @@ export const UserConfigSchema = z.object({
    * runtime env-injection seam (ADR-0315).
    */
   providers: z.record(z.string(), CredentialReferenceSchema).default(() => ({})),
+  /** The copy maker's limits for a published page (`config-schema/publishing.ts`). */
+  publishing: PublishingConfigSchema,
 });
 
 export type UserConfig = z.infer<typeof UserConfigSchema>;

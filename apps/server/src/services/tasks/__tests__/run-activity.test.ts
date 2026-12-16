@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createRelayRefusedAskEmitter, emitTerminalRunActivity } from '../run-activity.js';
 import { TaskStore, type CreateTaskStoreInput } from '../task-store.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { Task, TaskRun } from '@dorkos/shared/types';
 import { createTestDb } from '@dorkos/test-utils/db';
 

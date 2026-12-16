@@ -94,7 +94,7 @@ export default function register(_router: any, ctx: any) {
   const stats = { calls: 0, aborts: 0, deleted: 0 };
   ctx.tools.handle('echo', (input: any, call: any) => {
     stats.calls++;
-    return { message: input.message, pid: process.pid, agentId: call.agentId };
+    return { message: input.message, pid: process.pid, agentId: call.agentId, callId: call.callId };
   });
   ctx.tools.handle('stats', () => ({ ...stats, pid: process.pid, sendType: typeof process.send }));
   // Forge a binding for a declared tool after register() returned, on the

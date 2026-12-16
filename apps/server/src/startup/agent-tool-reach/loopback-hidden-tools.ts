@@ -15,6 +15,7 @@ import { CORE_AGENT_TOOL_NAMES } from '../../services/core/operator/agent-tools/
 import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
 import {
   BINDING_TOOL_NAMES,
+  HOME_SKILL_TOOL_NAME,
   MESH_AGENT_TOOL_NAMES,
   RELAY_SETTINGS_TOOL_NAMES,
   TASKS_AGENT_TOOL_NAMES,
@@ -45,7 +46,11 @@ const CONVERTED_TOOLS_STILL_HIDDEN: readonly string[] = [
 
 const WITHOUT_SCHEDULES = [...CONVERTED_TOOLS_STILL_HIDDEN, ...TASKS_AGENT_TOOL_NAMES];
 
-/** The hidden list for loopback clients outside the native tool rollout. */
+/**
+ * The hidden list for loopback clients outside the native tool rollout.
+ *
+ * @internal Exported for testing.
+ */
 export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
   ...WITHOUT_SCHEDULES,
   ...MESH_AGENT_TOOL_NAMES,
@@ -55,7 +60,11 @@ export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
   ...BINDING_TOOL_NAMES,
 ];
 
-/** Native chats get the directory, Relay groups and, when its service is ready, Schedules. */
+/**
+ * Native chats get the directory, Relay groups and, when its service is ready, Schedules.
+ *
+ * @internal Exported for testing.
+ */
 export function loopbackHiddenToolNames(runtime: string | undefined): readonly string[] {
   if (runtime !== 'codex' && runtime !== 'opencode' && runtime !== 'doe')
     return LOOPBACK_HIDDEN_TOOL_NAMES;
@@ -83,5 +92,6 @@ export function runtimeHiddenToolNames(
   return new Set([
     ...loopbackHiddenToolNames(claims.kind === 'runtime' ? claims.runtime : undefined),
     ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
+    ...(claims.kind === 'runtime' && claims.runtime === 'codex' ? [] : [HOME_SKILL_TOOL_NAME]),
   ]);
 }

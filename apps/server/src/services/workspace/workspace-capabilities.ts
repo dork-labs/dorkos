@@ -3,14 +3,16 @@
  * served by the capability mount on `/api/workspaces/*` and reachable by
  * agents through `dorkos call`.
  *
- * The port block of the workspace a folder is in is one too (`workspaces.read_ports`).
+ * The port block of the workspace a folder is in is one too (`workspaces.read_ports`),
+ * and so are reading one workspace by its id (`workspaces.get`) and finding the
+ * one that holds a path (`workspaces.lookup`). The mount registers its literal
+ * paths before `GET /api/workspaces/{id}`, so `/lookup` and `/disk-checkouts`
+ * are never read as an id.
  *
- * Making and removing a workspace stay hand routes (`routes/workspaces.ts`):
- * they show a person what a new workspace brings and wait for their password,
- * which a capability does not express yet. Resolving a path stays there until
- * its verb path is renamed, and reading one by id with it: the mount runs
- * before the hand routes, so its `GET /api/workspaces/{id}` would answer
- * `/resolve`.
+ * Making and removing a workspace stay hand routes (`routes/workspaces.ts`)
+ * until DOR-5540: their confirm must run exactly what the ask worked out (the
+ * reviewed setup or removal commands), and an agent gets an approval card for
+ * it, which the mount's confirm does not do yet.
  *
  * @module services/workspace/workspace-capabilities
  */
@@ -20,9 +22,9 @@ import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 
 import { logger } from '../../lib/logger.js';
 import { assertPageCursor, pageInOwnOrder } from '../../lib/paging/keyset-page.js';
-import { readerFor } from '../audit/audit-capabilities.js';
-import { auditTrail } from '../audit/audit-trail.js';
-import { readableSessionIds } from '../audit/session-visibility.js';
+import { readerFor } from '../record/audit/audit-capabilities.js';
+import { auditTrail } from '../record/audit/audit-trail.js';
+import { readableSessionIds } from '../record/audit/session-visibility.js';
 import {
   CapabilityToolError,
   defineCapability,
@@ -32,7 +34,7 @@ import {
 import { getWorkspaceManager, getWorkspaceRoot, scanWorktrees } from './index.js';
 
 /** `workspaces.list`: every workspace, or one project's, with the chats in each. */
-export const workspacesListCapability = defineCapability({
+const workspacesListCapability = defineCapability({
   id: 'workspaces.list',
   title: 'List workspaces',
   description:
@@ -64,11 +66,78 @@ export const workspacesListCapability = defineCapability({
   },
 });
 
+/**
+ * Read the workspace records, answering the hand routes' `500 internal_error`
+ * for any failure (`WORKSPACE_READ_FAILED`), with the line they logged.
+ */
+async function readWorkspaces<T>(
+  route: string,
+  read: (manager: ReturnType<typeof getWorkspaceManager>) => Promise<T>
+): Promise<T> {
+  try {
+    return await read(getWorkspaceManager());
+  } catch (err) {
+    logger.error(`[workspaces] ${route} failed`, { err });
+    throw new CapabilityToolError({ error: 'failed', code: 'WORKSPACE_READ_FAILED' });
+  }
+}
+
+/**
+ * `workspaces.get`: one workspace by its id. Its answer names no chat, so every
+ * caller reads the same thing, as the hand route let them.
+ */
+const workspacesGetCapability = defineCapability({
+  id: 'workspaces.get',
+  title: 'Read one workspace',
+  description:
+    'One workspace DorkOS made, by its id: its project, branch, folder, ports and status. ' +
+    'Changes nothing. `404` when no workspace has that id.',
+  tier: 'observe',
+  area: null,
+  areaNote: 'reading',
+  input: z.object({ id: z.string().describe('The workspace’s id.') }),
+  output: WorkspaceSchema,
+  httpErrors: {
+    404: { description: '`not_found`: no workspace has that id.' },
+  },
+  // Stable, as the hand route's group promised.
+  surfaces: { http: { method: 'get', path: '/api/workspaces/{id}', stability: 'stable' } },
+  invoke: async (_deps, { id }) => {
+    const workspace = await readWorkspaces('GET /:id', (manager) => manager.get(id));
+    if (!workspace) {
+      throw new CapabilityToolError({
+        error: 'No workspace with that id.',
+        code: 'WORKSPACE_NOT_FOUND',
+      });
+    }
+    return workspace;
+  },
+});
+
+/** `workspaces.lookup`: the workspace whose folder holds a path, or `null`. */
+const workspacesLookupCapability = defineCapability({
+  id: 'workspaces.lookup',
+  title: 'Find the workspace that holds a path',
+  description:
+    'The workspace whose folder holds an absolute `path`, such as a chat’s folder, or ' +
+    '`workspace: null` when none does. Changes nothing.',
+  tier: 'observe',
+  area: null,
+  areaNote: 'reading',
+  input: z.object({ path: z.string().min(1).describe('An absolute path.') }),
+  output: z.object({ workspace: WorkspaceSchema.nullable() }),
+  // Stable, as the hand route's group promised.
+  surfaces: { http: { method: 'get', path: '/api/workspaces/lookup', stability: 'stable' } },
+  invoke: async (_deps, { path }) => ({
+    workspace: await readWorkspaces('GET /lookup', (manager) => manager.resolveByPath(path)),
+  }),
+});
+
 /** The scan's list name, bound into its cursors. */
 const SCAN_LIST = 'workspaces:disk-checkouts';
 
 /** `workspaces.scan`: the real checkouts on disk under the workspace root. */
-export const workspacesScanCapability = defineCapability({
+const workspacesScanCapability = defineCapability({
   id: 'workspaces.scan',
   title: 'List the real checkouts on disk',
   description:
@@ -95,7 +164,7 @@ export const workspacesScanCapability = defineCapability({
 });
 
 /** `workspaces.pin`: keep a workspace at the top of the list, or stop. */
-export const workspacesPinCapability = defineCapability({
+const workspacesPinCapability = defineCapability({
   id: 'workspaces.pin',
   title: 'Pin a workspace',
   description:
@@ -124,7 +193,7 @@ export const workspacesPinCapability = defineCapability({
 });
 
 /** `workspaces.read_ports`: the dev ports of the managed workspace a folder is in. */
-export const workspacesReadPortsCapability = defineCapability({
+const workspacesReadPortsCapability = defineCapability({
   id: 'workspaces.read_ports',
   title: 'Read a workspace’s dev ports',
   description:
@@ -170,6 +239,8 @@ export const workspacesDomain: CapabilityDomain = {
   name: 'workspaces',
   capabilities: [
     workspacesListCapability,
+    workspacesGetCapability,
+    workspacesLookupCapability,
     workspacesScanCapability,
     workspacesPinCapability,
     workspacesReadPortsCapability,

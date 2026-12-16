@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SHARING_CARD_KEY_MINT } from '../server-card-key';
 
 const cleanup = vi.hoisted(() => ({
   computer: vi.fn<() => Promise<void>>(),
@@ -40,6 +41,8 @@ type ShutdownFactory = (
   services: () => Promise<void>,
   deps: { exit: (code: number) => void }
 ) => () => Promise<void>;
+/** Where the desktop app's server leaves its restart note (`funnel-state.ts`). */
+const RESTART_NOTE = Symbol.for('dorkos.desktop.noteRestartRequested');
 const originalParentPort = Object.getOwnPropertyDescriptor(process, 'parentPort');
 let receive: (event: { data: unknown }) => void;
 let signals: EventEmitter;
@@ -89,8 +92,15 @@ beforeEach(async () => {
   signals.on('SIGTERM', () => {
     completed = shutdown();
   });
+  // The mint the desktop app's server leaves on a global (`server-card-key.ts`).
+  (globalThis as Record<symbol, unknown>)[SHARING_CARD_KEY_MINT] = () => 'made-up-card-key';
   await import('../server-entry');
-  await vi.waitFor(() => expect(port.postMessage).toHaveBeenCalledWith({ type: 'ready' }));
+  await vi.waitFor(() =>
+    expect(port.postMessage).toHaveBeenCalledWith({
+      type: 'ready',
+      sharingCardKey: 'made-up-card-key',
+    })
+  );
 });
 
 afterEach(() => {
@@ -98,6 +108,12 @@ afterEach(() => {
   else Reflect.deleteProperty(process, 'parentPort');
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe('the sharing-card key at ready', () => {
+  it('rides the ready message, and the mint’s global is gone after it', () => {
+    expect(SHARING_CARD_KEY_MINT in globalThis).toBe(false);
+  });
 });
 
 describe('desktop shutdown IPC joins the server runtime cleanup', () => {
@@ -137,6 +153,28 @@ describe('desktop shutdown IPC joins the server runtime cleanup', () => {
     // Settle the first call so the test leaves no pending cleanup behind.
     finishComputer();
     await firstShutdown;
+  });
+
+  it('notes a restart before the server starts shutting down, and only for a restart', async () => {
+    const note = vi.fn(() => cleanup.order.push('restart-noted'));
+    (globalThis as Record<symbol, unknown>)[RESTART_NOTE] = note;
+    receive({ data: { type: 'shutdown', restart: true } });
+    receive({ data: { type: 'shutdown', restart: true } });
+    expect(cleanup.order).toEqual(['restart-noted', 'computer-start']);
+    finishComputer();
+    await completed;
+    expect(note).toHaveBeenCalledTimes(1);
+    Reflect.deleteProperty(globalThis, RESTART_NOTE);
+  });
+
+  it('notes no restart for a plain shutdown', async () => {
+    const note = vi.fn();
+    (globalThis as Record<symbol, unknown>)[RESTART_NOTE] = note;
+    receive({ data: { type: 'shutdown' } });
+    finishComputer();
+    await completed;
+    expect(note).not.toHaveBeenCalled();
+    Reflect.deleteProperty(globalThis, RESTART_NOTE);
   });
 
   it('ignores unrelated parent messages', () => {

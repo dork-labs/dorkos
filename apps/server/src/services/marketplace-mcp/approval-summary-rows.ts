@@ -28,6 +28,7 @@
  * @module services/marketplace-mcp/approval-summary-rows
  */
 import { stableStringify } from '@dorkos/shared/capabilities';
+import { broadCommandAllows } from '@dorkos/marketplace';
 import {
   describeHookEvent,
   describeProgramLine,
@@ -103,6 +104,10 @@ interface Item {
   was: string;
   /** Tools, for a skill, so a narrower change can be proven. */
   tools?: readonly string[];
+  /** A skill's own reason for its tools, quoted, or `undefined` (DOR-3059). */
+  reason?: string;
+  /** A skill's row text once tools are taken away, built whole, never edited. */
+  removedText?: string;
   /** The event a hook runs on, so a removed guard can be told apart. */
   event?: string;
 }
@@ -188,11 +193,21 @@ function itemsOf(effects: DisclosedEffects | null, where: string): Item[] {
       value: stableStringify(entry),
       row: {
         kind: 'skillTools',
-        text: `The ${skillCommandKind(entry.source)} ${whole(entry.skill)} may use these without asking`,
+        // The card where the person says yes says no less than the detail
+        // sheet: a broad allow and the package's reason (DOR-3059).
+        text:
+          // Worded exactly as the install card's row.
+          `Skill ${whole(entry.skill)} ` +
+          (broadCommandAllows(entry.tools).length > 0
+            ? 'can run any shell command without asking.'
+            : 'can use these without asking.') +
+          (entry.reason !== undefined ? ` The package says why: ${whole(entry.reason)}` : ''),
         items: entry.tools.map(whole),
       },
       was: entry.tools.map(whole).join(', '),
       tools: entry.tools,
+      ...(entry.reason !== undefined ? { reason: whole(entry.reason) } : {}),
+      removedText: `Skill ${whole(entry.skill)} can no longer use these without asking.`,
     })),
   ];
 }
@@ -223,16 +238,21 @@ function changedRows(next: Item, prev: Item): MarketplaceRisk[] {
     if (!widened) {
       const after = new Set(next.tools);
       const lost = prev.tools.filter((tool) => !after.has(tool)).map(whole);
-      return lost.length > 0
-        ? [
-            {
-              ...next.row,
-              change: 'removed',
-              text: next.row.text.replace(' may use these', ' may no longer use these'),
-              items: lost,
-            },
-          ]
-        : [];
+      const rows: MarketplaceRisk[] = [];
+      if (lost.length > 0) {
+        rows.push({
+          ...next.row,
+          change: 'removed',
+          text: next.removedText ?? next.row.text,
+          items: lost,
+        });
+      }
+      // A new reason is new words the person agrees to, so it is shown
+      // (DOR-3059), with the old one as what it was.
+      if (next.reason !== prev.reason) {
+        rows.push({ ...next.row, change: 'broader', was: prev.reason ?? 'no reason given' });
+      }
+      return rows;
     }
   }
   return [{ ...next.row, change: 'broader', was: prev.was }];

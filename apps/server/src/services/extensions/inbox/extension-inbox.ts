@@ -42,7 +42,7 @@ import {
   extensionOfferStepUp,
   pendingOffersForRows,
 } from './extension-step-up-view.js';
-import { outsideAuditScope } from '../../audit/audit-context.js';
+import { outsideAuditScope } from '../../record/audit/audit-context.js';
 import fs from 'fs';
 import { monotonicFactory } from 'ulidx';
 import { and, eq, isNull, isNotNull, lt, extensionDecisions, type Db } from '@dorkos/db';

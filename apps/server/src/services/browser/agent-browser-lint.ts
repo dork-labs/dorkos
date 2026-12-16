@@ -63,6 +63,7 @@ function asConnection(entry: unknown) {
  * Playwright browser or has none of the problems.
  *
  * @param entry - The raw entry, as a config file holds it.
+ * @internal Exported for testing.
  */
 export function browserServerRisks(entry: unknown): string[] {
   const connection = asConnection(entry);
@@ -87,7 +88,7 @@ export function browserServerRisks(entry: unknown): string[] {
  * @param source - Where the map came from, for the warning.
  * @param servers - The map, as a config file holds it.
  */
-export function riskyBrowserServers(source: string, servers: unknown): RiskyBrowserServer[] {
+function riskyBrowserServers(source: string, servers: unknown): RiskyBrowserServer[] {
   if (!servers || typeof servers !== 'object') return [];
   return Object.entries(servers as Record<string, unknown>).flatMap(([server, entry]) => {
     const risks = browserServerRisks(entry);
@@ -122,6 +123,7 @@ export interface BrowserLintSources {
  * Every risky browser server the given agents' Claude Code would load.
  *
  * @param sources - The folders and account files to read.
+ * @internal Exported for testing.
  */
 export function findRiskyAgentBrowsers(sources: BrowserLintSources): RiskyBrowserServer[] {
   const found: RiskyBrowserServer[] = [];

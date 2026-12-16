@@ -22,7 +22,7 @@ import { mayAutoPickClaudeFolder } from '../../../core/usage/account-ranking.js'
 import {
   recordAccountSignin,
   resetAccountSignins,
-} from '../../../observability/account-signin-state.js';
+} from '../../../telemetry/account-signin-state.js';
 
 const NEW = '/staged/claude-new';
 const OLD = '/staged/claude-old';

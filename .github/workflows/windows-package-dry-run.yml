@@ -1,0 +1,258 @@
+name: Windows packaging dry run
+
+# Packages the Windows desktop app once a day the way Desktop Release's
+# build-windows job does, unsigned and unpublished, so a break in Windows
+# packaging turns this red hours before the daily release instead of on
+# release day.
+#
+# WHY THIS EXISTS. Windows packaging broke twice in one week, and both breaks
+# were found only by the release itself:
+#
+#   - v0.148.0: `pnpm install` failed in @posthog/cli's postinstall under pwsh
+#     (run 48570525290); fixed by #5496 (install under bash, PSModulePath unset).
+#   - v0.150.0: the windows-2022 image 20261207 moved Node 24.22.3 to 24.23.0,
+#     which broke the `npx` shim, and the package step failed with "Cannot find
+#     module 'D:\a\dorkos\dorkos\apps\electron-builder\cli.js'" (run 48815723870);
+#     fixed by #5532 (`pnpm exec electron-builder`).
+#
+# Node is deliberately not pinned (PM, Dec 11), so the runner image can change
+# under the release at any time. This run is the guard: same runner label, same
+# steps, earlier.
+#
+# WHAT IT MIRRORS. desktop-release.yml's build-windows job, step for step, in
+# the same order and with the same commands, shells and env: checkout, pnpm,
+# Node 24, the bash install with PSModulePath unset, the turbo desktop build
+# with its heap ceiling, the native rebuild for Electron, the pinned icons
+# toolset, the unsigned `electron-builder --win --x64 --publish never` package
+# step, and the silent-install check of the installer it wrote. It runs on
+# `windows-2022`, build-windows's label, so a new image reaches this run first.
+# When build-windows changes, change this file with it.
+#
+# WHAT IT SKIPS, on purpose:
+#
+#   - tag-is-on-main and "Confirm the checkout is the checked commit": there is
+#     no tag to check. This run builds the commit it was started on (main's tip
+#     on the schedule and on push).
+#   - "Stamp the official desktop build": build-windows runs it only for a
+#     tagged, signed, non-rehearsal release, which this never is.
+#   - "Upload Windows artifact" and the whole publish job: nothing leaves this
+#     run. No release is read or written.
+#   - Signing: Windows has no signing wired today, and this run would not sign
+#     if it had. It names no environment and reads no secret. The only token is
+#     the job's own read-only GITHUB_TOKEN, which build-windows also passes as
+#     GH_TOKEN (the icons toolset download needs it; electron-builder reads it
+#     but publishes nothing with `--publish never`).
+#
+# WHEN IT RUNS. Daily at 03:23 UTC, about four hours before the 07:15 daily
+# release, so a red run is seen and fixed first. Also on a push to main that
+# changes a packaging input (the desktop package's builder config, manifest
+# and scripts, the lockfile, desktop-release.yml or this file), so a break a
+# merge brings in is pinned on its commit instead of waiting for the night.
+# That is about 2 or 3 runs a day (36 such commits from Nov 27 to Dec 11); the
+# repository is public, so the minutes cost nothing, and a newer run cancels
+# an older one still running. A manual run on any branch tests that branch.
+#
+# HOW IT ALERTS. Only for a run on main: when packaging fails, `alert` opens
+# one issue titled "Windows packaging dry run is red" (label ci-alert), or
+# comments on the one already open, so a red stretch is one issue. When a
+# later run on main is green, it comments and closes that issue. A cancelled
+# run says nothing. main-red-alarm.sh leaves this workflow out of its
+# scheduled-workflow sweep (SELF_ALERTING), so it never gets a second issue.
+# The issue text holds only run links, a commit SHA and the event name, never
+# a log line: this repository is public.
+#
+# Never gates a merge and is not a required check. Owned by ci-steward.
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/desktop/electron-builder.yml'
+      - 'apps/desktop/package.json'
+      - 'apps/desktop/scripts/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/desktop-release.yml'
+      - '.github/workflows/windows-package-dry-run.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer run tests a newer commit, so it replaces an older one still running.
+concurrency:
+  group: windows-package-dry-run-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  package:
+    # build-windows's runner label, not windows-latest (see that job's comment:
+    # node-gyp does not yet find windows-latest's Visual Studio 18).
+    runs-on: windows-2022
+    # build-windows's measured ceiling (CI Steward phase 0, 2026-09-19: p95
+    # 12.90 min, ceiling max(10, ceil(3 x p95))). This run skips no build step.
+    timeout-minutes: 39
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      # NO dependency cache, as in build-windows: a cold install from the
+      # registry is what the release does, so it is what this run checks.
+
+      # Bash with PSModulePath unset, as in build-windows (the v0.148.0 break).
+      - name: Install dependencies
+        shell: bash
+        run: env -u PSModulePath pnpm install --frozen-lockfile
+
+      - name: Build desktop app
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: pnpm exec turbo build --filter=@dorkos/desktop
+
+      - name: Rebuild native modules for Electron
+        run: pnpm --filter @dorkos/desktop exec tsx scripts/rebuild-natives.ts
+
+      # build-windows's step byte for byte, except that the token is named
+      # github.token (the same read-only job token as secrets.GITHUB_TOKEN).
+      - name: Fetch the icons toolset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ICONS_RELEASE: icons@1.2.3
+          ICONS_SHA256: 4e5bb546c9d3ab0c2bbacc22857467bf415f742a34c2be9dd138779d2fc066f9
+        run: |
+          set -euo pipefail
+          icons_js="$(cd apps/desktop && node -p "require.resolve('app-builder-lib/out/toolsets/icons.js', { paths: [require.resolve('electron-builder/package.json')] })")"
+          icons_js="${icons_js//\\//}"
+          if ! grep -qF "\"${ICONS_RELEASE}\"" "$icons_js" || ! grep -qF "\"${ICONS_SHA256}\"" "$icons_js"; then
+            echo "::error::electron-builder no longer pins ${ICONS_RELEASE} with this hash (${icons_js}). Update ICONS_RELEASE and ICONS_SHA256 in desktop-release.yml (both build jobs) and here." >&2
+            exit 1
+          fi
+          dir="${RUNNER_TEMP}/icons-toolset"
+          rm -rf "$dir"
+          mkdir -p "$dir"
+          gh release download "$ICONS_RELEASE" --repo electron-userland/electron-builder-binaries --pattern icons-bundle.tar.gz --dir "$dir"
+          cd "$dir"
+          if ! echo "${ICONS_SHA256}  icons-bundle.tar.gz" | sha256sum -c; then
+            echo "::error::icons-bundle.tar.gz does not match the pinned SHA-256." >&2
+            exit 1
+          fi
+          tar -xzf icons-bundle.tar.gz
+          if [ ! -f icons-bundle/icon-tool.js ]; then
+            echo "::error::icons-bundle.tar.gz has no icons-bundle/icon-tool.js." >&2
+            exit 1
+          fi
+          echo "ELECTRON_BUILDER_ICONS_TOOLSET_DIR=${dir}/icons-bundle" >> "$GITHUB_ENV"
+
+      # The step that broke in v0.150.0. Unsigned and never published, exactly
+      # as build-windows runs it.
+      - name: Package Windows installer (unsigned)
+        shell: bash
+        run: |
+          cd apps/desktop
+          pnpm exec electron-builder --win --x64 --config electron-builder.yml --publish never
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # build-windows's installer check, unchanged: a silent install of the
+      # .exe just written, then the launcher must exist where NSIS puts it.
+      - name: Verify the Windows installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Get-ChildItem -Path apps/desktop/release -Filter *.exe | Select-Object -First 1
+          if (-not $exe) {
+            Write-Error 'No .exe installer found in apps/desktop/release.'
+            exit 1
+          }
+          Write-Host "Running silent install of $($exe.FullName)…"
+          $proc = Start-Process -FilePath $exe.FullName -ArgumentList '/S' -PassThru
+          if (-not $proc.WaitForExit(180000)) {
+            $proc.Kill()
+            Write-Error 'Installer did not finish within 180s.'
+            exit 1
+          }
+          if ($proc.ExitCode -ne 0) {
+            Write-Error "Installer exited with code $($proc.ExitCode)."
+            exit 1
+          }
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\DorkOS'
+          $appExe = Join-Path $installDir 'DorkOS.exe'
+          if (-not (Test-Path $appExe)) {
+            if (Test-Path $installDir) {
+              Write-Host "Contents of ${installDir}:"
+              Get-ChildItem -Recurse $installDir | Select-Object -First 50 | Format-Table FullName
+            }
+            Write-Error "Expected installed executable not found at $appExe."
+            exit 1
+          }
+          Write-Host "Windows installer verification passed: $appExe exists."
+
+  # One issue per red stretch on main. The only job with a write token, and it
+  # checks out nothing and runs no repository code.
+  alert:
+    needs: package
+    if: >-
+      always() && github.ref == 'refs/heads/main' &&
+      (needs.package.result == 'failure' || needs.package.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open, comment on or close the red issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RESULT: ${{ needs.package.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          title='Windows packaging dry run is red'
+          label=ci-alert
+          # The oldest open issue with this exact title that this workflow opened.
+          open=$(gh api "repos/$REPO/issues?state=open&labels=$label&per_page=100" |
+            jq -r --arg t "$title" '[.[] | select(.pull_request == null and .title == $t and .user.login == "github-actions[bot]")]
+              | sort_by(.number) | first | .number // empty')
+          if [ "$RESULT" = success ]; then
+            [ -n "$open" ] || { echo "Green, and no open issue."; exit 0; }
+            gh api --method POST "repos/$REPO/issues/$open/comments" \
+              -f body="Windows packaging is green again on main: $RUN_URL" >/dev/null
+            gh api --method PATCH "repos/$REPO/issues/$open" -f state=closed -f state_reason=completed >/dev/null
+            echo "Green: closed #$open."
+            exit 0
+          fi
+          if [ -n "$open" ]; then
+            gh api --method POST "repos/$REPO/issues/$open/comments" \
+              -f body="Still red: the $EVENT run at \`${SHA:0:7}\` failed: $RUN_URL" >/dev/null
+            echo "Red: commented on #$open."
+            exit 0
+          fi
+          gh api "repos/$REPO/labels/$label" >/dev/null 2>&1 ||
+            gh api --method POST "repos/$REPO/labels" -f name="$label" -f color=b60205 \
+              -f description="A scheduled CI check outside the merge path is red (ci-steward)" >/dev/null 2>&1 || true
+          body="The Windows packaging dry run failed on main, so the next Desktop Release's \`build-windows\` will most likely fail the same way.
+
+          - Run: $RUN_URL
+          - Commit: [\`${SHA:0:7}\`](https://github.com/$REPO/commit/$SHA)
+          - Event: $EVENT
+
+          windows-package-dry-run.yml mirrors build-windows in desktop-release.yml on the same \`windows-2022\` runner. Read the failing step, fix it in desktop-release.yml (and mirror the fix here), and dispatch this workflow on the fix's branch to prove it. Owner: ci-steward. This issue gets a comment on each red run on main and closes itself on the next green one."
+          n=$(gh api --method POST "repos/$REPO/issues" -f title="$title" -f body="$body" \
+            -f "labels[]=$label" --jq .number)
+          echo "Red: opened #$n."

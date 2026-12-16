@@ -271,6 +271,21 @@ export class AgentIdentityService {
   }
 
   /**
+   * Recheck one previously authenticated REST caller before delayed work. No new
+   * authentication, last-used refresh, or authority from the process's chat.
+   */
+  currentBoundAgent(agentPath: string, binding: string): AgentIdentity | undefined {
+    const row = this.db
+      .select()
+      .from(agentIdentityTokens)
+      .where(eq(agentIdentityTokens.tokenHash, binding))
+      .get();
+    if (!row || row.agentPath !== agentPath || row.revokedAt || isTokenExpired(row, Date.now()))
+      return;
+    return this.identityOf(row);
+  }
+
+  /**
    * Shape a stored row into the identity every surface reads.
    *
    * @param row - The stored token row.

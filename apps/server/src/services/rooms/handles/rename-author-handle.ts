@@ -19,7 +19,7 @@
  *
  * @module server/services/rooms/handles/rename-author-handle
  */
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { AuthorRecord } from '../author-registry.js';
 import type { RoomService } from '../room-service.js';
 import { authorRoomViewer } from '../../core/member-checks/member-gate.js';

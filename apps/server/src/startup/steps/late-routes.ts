@@ -6,8 +6,11 @@
  *
  * @module startup/steps/late-routes
  */
-import { setTeamRosterReader } from '../../services/identity/team-capabilities.js';
-import { teamRosterReader } from '../../routes/team.js';
+import {
+  setTeamMemberRoomsReader,
+  setTeamRosterReader,
+} from '../../services/identity/team-capabilities.js';
+import { teamMemberRoomsReader, teamRosterReader, type TeamRouterDeps } from '../../routes/team.js';
 import { listRecentSessions } from '../../services/session/index.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import {
@@ -24,8 +27,10 @@ import { env } from '../../env.js';
 import { checkA2aExposure } from '../../services/core/auth/exposure-guard.js';
 import { hasAnyUser } from '../../services/core/auth/index.js';
 import { logger } from '../../lib/logger.js';
+import { bootProgress } from '../boot-watch/boot-progress.js';
 import { startMarketplace } from '../marketplace.js';
 import { TerminalManager } from '../../services/terminal/index.js';
+import { wireToolsStep } from '../wire-tools/index.js';
 import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
 import type { WireRoomsResult } from './rooms.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
@@ -33,6 +38,7 @@ import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import type { WireConnectorEventsAndApprovalsResult } from './connector-events-approvals.js';
 import type { WireCoreStoresResult } from './core-stores.js';
 import type { MountCoreRoutesResult } from './core-routes.js';
+import type { StartSearchRelayAndMeshResult } from './search-relay-mesh.js';
 import type { WireSessionServicesResult } from './session-services.js';
 import type { StartTelemetryExtensionsAndRuntimesResult } from './telemetry-extensions-runtimes.js';
 import type { ServerRefs } from '../server-refs.js';
@@ -65,6 +71,7 @@ export interface MountLateRoutesInput {
   shapeScheduleService: MountCoreRoutesResult['shapeScheduleService'];
   legacyRecordSweep: AbortController;
   resolvedBoundary: StartTelemetryExtensionsAndRuntimesResult['resolvedBoundary'];
+  relayEnabled: StartSearchRelayAndMeshResult['relayEnabled'];
 }
 
 /**
@@ -93,13 +100,14 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     shapeScheduleService,
     legacyRecordSweep,
     resolvedBoundary,
+    relayEnabled,
   } = built;
   // The team roster — one READ of every identity on this install (ADR
   // 260806-222535). Always mounted, and mounted even when the mesh did not
   // start: the person reading the page is on the roster, so a missing agent
-  // registry is a `warnings[]` entry rather than a dead route. Served from the
-  // Hono `/api` app (`http/hono-api.ts`), which reads this.
-  deps.team = {
+  // registry is a `warnings[]` entry rather than a dead route. Served by the
+  // capability mount (`team.list`, `team.member_rooms`, DOR-4978).
+  const team: TeamRouterDeps = {
     authors: roomAuthors,
     // `GET /api/team/:memberId/rooms` — where one member can be found (spec
     // `profile-unification` §3.2). The store rather than `RoomService`: this
@@ -135,8 +143,8 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     configDisplayNameSource: () => configManager.getAll().profile.displayNameSource,
     defaultAgentName: () => configManager.getAll().agents.defaultAgent,
   };
-  // `GET /api/team` reads it through the capability mount (`team.list`, DOR-4978).
-  setTeamRosterReader(teamRosterReader(deps.team));
+  setTeamRosterReader(teamRosterReader(team));
+  setTeamMemberRoomsReader(teamMemberRoomsReader(team));
 
   // The operator's own profile — their photo and their name (spec
   // `identity-consistency` §W3.3, §W3.5). The store is chosen HERE and nowhere
@@ -323,15 +331,12 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
   deps.admin = { dorkHome, shutdownServices, closeDb: () => db.$client.close() };
   mountedRouters.push('admin');
 
-  // Mount Marketplace routes. The install pipeline has two optional
-  // collaborators — `extensionManager` (needed by plugin + uninstall flows)
-  // and `adapterManager` (needed by adapter + uninstall flows). When either
-  // is absent the corresponding flows will surface a clear error on call,
-  // but source listing, cache, discovery, agent installs, and skill-pack
-  // installs remain fully functional, so we always mount the router rather
-  // than gating the entire namespace.
+  // Mount Marketplace routes. They need both `extensionManager` and
+  // `adapterManager`; without either the real group is not mounted, and every
+  // `/api/marketplace` call says why instead (DOR-4777).
   ({
     devLinkWatcher: refs.devLinkWatcher,
+    cacheRetention: refs.marketplaceCacheRetention,
     templateConfirmationProvider: refs.templateConfirmationProvider,
     agentPackageInstaller: refs.agentPackageInstaller,
     marketplaceMcpDeps: refs.marketplaceMcpDeps,
@@ -339,6 +344,8 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     dorkHome,
     extensionManager: refs.extensionManager,
     adapterManager: refs.adapterManager,
+    relayEnabled,
+    relayOverride: env.DORKOS_RELAY_ENABLED,
     claudeRuntime: refs.claudeRuntime,
     approvalService,
     shapeScheduleService,
@@ -365,5 +372,12 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
   });
   deps.terminal = refs.terminalManager;
   mountedRouters.push('terminal');
+  // DorkOS tools for an agent computer's agents, served over its channel (W12).
+  wireToolsStep({
+    db,
+    registry: () => refs.capabilityRegistry,
+    meshCore: () => refs.meshCore,
+  });
   logger.info('[DorkOS] routes mounted', { routers: mountedRouters.join(' ') });
+  bootProgress.mark('routes mounted');
 }

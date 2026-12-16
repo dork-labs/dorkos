@@ -42,6 +42,7 @@ import {
 } from '../../capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../capabilities/registry.js';
 import type { ConnectorRuntimePrincipalPort } from '../../connections-lease/index.js';
+import { preparationOf, SPIN_OFF_ID } from './prepare-spin-off.js';
 import { coreReachOf } from './core-tool-reach.js';
 
 declare module '../../capabilities/capability-definition.js' {
@@ -60,7 +61,11 @@ export const START_SPIN_OFF_TOOL_NAMES = ['session_start'] as const;
 /** What a call answers when the registry was composed without the tool deps. */
 const NOTHING_WIRED = 'The DorkOS tools are still starting on this server.';
 
-/** `session_start`'s description, which the model reads. */
+/**
+ * `session_start`'s description, which the model reads.
+ *
+ * @internal Exported for testing.
+ */
 export const START_SPIN_OFF_DESCRIPTION =
   'Start a new session of your own (it runs as you) with a first message, in a folder, and ' +
   'return its id at once (the session then works on its own). Optionally on a named account (the account usage ' +
@@ -163,7 +168,7 @@ export const chatStartSpinOffToolsDomain: CapabilityDomain = {
   name: 'chat',
   capabilities: [
     defineCapability({
-      id: 'chat.start_spin_off',
+      id: SPIN_OFF_ID,
       gateActionId: 'session_start',
       title: 'Start a spin-off chat',
       description: START_SPIN_OFF_DESCRIPTION,
@@ -195,7 +200,12 @@ export const chatStartSpinOffToolsDomain: CapabilityDomain = {
         }
         try {
           const caller = (await nativeCaller(deps, context)) ?? callerOf(context);
-          return unwrapMcpEnvelope(await reach.startSpinOff(tools, input, () => caller));
+          const preparation = preparationOf(context, input);
+          return unwrapMcpEnvelope(
+            await reach.startSpinOff(tools, input, () =>
+              preparation && caller ? { ...caller, preparation } : caller
+            )
+          );
         } catch (err) {
           if (!(err instanceof RuntimeToolContextUnavailableError)) throw err;
           throw new CapabilityToolError({

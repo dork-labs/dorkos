@@ -203,7 +203,7 @@ import {
 import { noteTaskTypes } from './diagnostics/task-type-log.js';
 import { readRequiredClaudeLaunch } from '../messaging/launch/required-launch.js';
 import { dropMissingResumeAnchor } from '../messaging/launch/resume-anchor.js';
-import { keySourceBillsPerToken } from '../messaging/per-token-billing.js';
+import { observePumpResponse, preparePumpPrompt } from './dispatch/model-response.js';
 import type { SessionBundle, PersistentDispatchArgs } from './dispatch/state.js';
 export type { PersistentDispatchArgs } from './dispatch/state.js';
 import { drainUnprojected } from './dispatch/unprojected-window.js';
@@ -806,7 +806,15 @@ export class PersistentDispatch {
           this.registry.recheckSlotWaits();
         }
         return bundle.recovery.dispatch(
-          [{ content: plan.enrichedContent, messageId }],
+          [
+            preparePumpPrompt(
+              bundle,
+              plan,
+              messageId,
+              opts.modelAttempt,
+              (owner) => this.bundles.get(key) === owner
+            ),
+          ],
           effectiveCwd
         );
       });
@@ -1215,16 +1223,7 @@ export class PersistentDispatch {
         bundle
       ),
       onMessage: (message, query) => {
-        if (query === bundle.live && message.type === 'system' && message.subtype === 'init') {
-          const source: unknown = (message as unknown as Record<string, unknown>).apiKeySource;
-          const root = bundle.fingerprint?.account.root;
-          bundle.recoveryBilling =
-            root !== undefined &&
-            typeof source === 'string' &&
-            ['none', 'oauth', 'ANTHROPIC_API_KEY', 'user', 'project', 'org'].includes(source)
-              ? { root, sessionId: message.session_id, perToken: keySourceBillsPerToken(source) }
-              : undefined;
-        }
+        observePumpResponse(bundle, query, message);
         noteTaskTypes(key, bundle.seenTaskTypes, message);
         bundle.windows.onMessage(message);
       },
@@ -1258,8 +1257,10 @@ export class PersistentDispatch {
         // A resume point the CLI could not find would kill every relaunch (DOR-4590).
         dropMissingResumeAnchor(session, crash.error, key);
         bundle.recovery.handleCrash(stopRequested ? { ...crash, stopRequested } : crash);
-        // Only a restart wakes a chat. The CLI's own "stopped" notice reaches
-        // the agent on its next turn.
+        // A crash is not DorkOS ending the work: the record is cleared, and the
+        // CLI's own "stopped" notice reaches the agent on its next turn. A chat
+        // that ended its turn holding the work is woken once, within 15 minutes,
+        // by the held-work watch (`report-back/held-work-watch.ts`).
         this.clearBackgroundWork(key, bundle);
       },
       onStateChange: (change) => {
@@ -1281,8 +1282,10 @@ export class PersistentDispatch {
         // Work still held when DorkOS ends the process dies with it. Only a
         // shutdown keeps the record, for the next boot to wake the chat; every
         // other ending (the ceiling, an eviction, a replace, a slot reclaim)
-        // clears it, and the chat is told why (`onWorkEnded`, DOR-3844).
-        // Waking for those could loop on a shell that never ends, every four hours.
+        // clears it, and the chat is told why (`onWorkEnded`, DOR-3844). The
+        // ceiling also wakes the chat once through that same report
+        // (`runs/effects/background-wake.ts`), never twice in a row for a
+        // shell that never ends; a reclaim leaves only its note.
         if (change.to === 'reaped' || (change.to === 'cold' && !shuttingDown)) {
           this.clearBackgroundWork(key, bundle);
         }

@@ -61,6 +61,9 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   // An approval's verdict, a finished sign-in: DorkOS carries the bound chat on (wakes, T7).
   'services/core/approvals/approval-verdict-delivery.ts': ['resume'],
   'services/mesh/mcp-signin-resume.ts': ['resume'],
+  // A chat's background work ended with no turn after it, so DorkOS carries it on (a wake),
+  // no stronger than the chat's latest turn.
+  'services/runs/effects/background-wake.ts': ['resume'],
   // A widget click, by a person or an agent caller (a wake, T7).
   'routes/session-ui-action-handler.ts': ['agent-launch', 'interactive'],
   // A limited session's work carried over to a new session on another account.

@@ -1,7 +1,10 @@
 import { app, dialog } from 'electron';
 import log from 'electron-log';
 import { signInWindow, type WindowSignInOutcome } from './sign-in/window-sign-in';
-import { SERVER_READY_PARENT_TIMEOUT_MS } from '../shared/boot-timeouts';
+import { rememberSharingCardKey, sharingCardKeyFor } from './sign-in/sharing-card-key';
+import { watchStartup, type StartupMessage, type StartupWatchdog } from './startup-watchdog';
+import { watchDataUpdate } from './data-update/watch';
+import { isDataUpdateRunning } from './data-update/progress';
 import { chooseServerPort } from './server-port';
 import { spawnServer, type ServerChild } from './server-spawn';
 import { formatServerOutput } from './server-output';
@@ -26,6 +29,9 @@ import { describeLogLocation } from './log-location';
 
 /** How long a graceful shutdown gets before the child is killed outright. */
 const SHUTDOWN_GRACE_MS = 5_000;
+
+/** What a starting child says before `ready` (`startup-watchdog/`). */
+const STARTUP_MESSAGES: readonly StartupMessage[] = ['booting', 'migrating', 'migrated'];
 
 /**
  * What the supervised child is doing.
@@ -61,7 +67,7 @@ let expectedExit = false;
 let pendingStart: {
   resolve: () => void;
   reject: (err: Error) => void;
-  timeout: NodeJS.Timeout;
+  watchdog: StartupWatchdog;
 } | null = null;
 
 /** Callbacks waiting on the current child's exit (see {@link stopServer}). */
@@ -130,7 +136,7 @@ function withServerOutput(message: string, output: string[]): Error {
 
 /**
  * Settle the in-flight readiness wait exactly once, whichever way it went, and
- * drop its timeout. A no-op after the first call, so a child that reports
+ * drop its timers. A no-op after the first call, so a child that reports
  * ready and then dies during the same turn doesn't settle twice.
  *
  * @param err - The failure to reject with, or `null` for a successful start.
@@ -139,7 +145,7 @@ function settleStart(err: Error | null): void {
   const pending = pendingStart;
   if (!pending) return;
   pendingStart = null;
-  clearTimeout(pending.timeout);
+  pending.watchdog.stop();
   if (err) pending.reject(err);
   else pending.resolve();
 }
@@ -243,8 +249,9 @@ function reportCrash(code: number | null, output: string[], uptimeMs: number): v
  * @throws If a server is already running; if a pinned port is unavailable or no
  *   port in the scanned range is free (a `PortUnavailableError`, which
  *   `index.ts` shows without its usual "try restarting" preamble); if the child
- *   cannot be spawned; or if it exits or stays silent before signalling
- *   readiness (within {@link SERVER_READY_PARENT_TIMEOUT_MS}).
+ *   cannot be spawned; or if it exits, goes quiet, or runs out of time before
+ *   signalling readiness (`startup-watchdog/`). A start that fails during a
+ *   data update throws a `DataUpdateFailedError` (`data-update/`).
  */
 export async function startServer(): Promise<number> {
   installSafetyNet();
@@ -266,18 +273,33 @@ export async function startServer(): Promise<number> {
   }
 
   const started = child;
+  // A data update gets its own liveness window and reports its progress
+  // (`data-update/watch.ts`); the watchdog's overall cap still holds over it.
+  const update = watchDataUpdate({
+    isCurrent: () => pendingStart !== null && child === started,
+    fail: settleStart,
+  });
   await new Promise<void>((resolve, reject) => {
-    const timeout = setTimeout(
-      () =>
-        settleStart(
-          withServerOutput('The DorkOS server did not start in time.', started.recentErrors())
-        ),
-      SERVER_READY_PARENT_TIMEOUT_MS
-    );
-    pendingStart = { resolve, reject, timeout };
+    const watchdog = watchStartup((reason, logLine, kind) => {
+      log.warn(`[server] ${logLine}`);
+      if (update.timedOut(reason, kind)) return;
+      settleStart(withServerOutput(reason, started.recentErrors()));
+    });
+    pendingStart = { resolve, reject, watchdog };
 
     started.on('message', (msg: unknown) => {
-      if (isReadyMessage(msg)) settleStart(null);
+      // A big install boots for minutes, talking as it goes (`server-readiness.ts`).
+      const said = STARTUP_MESSAGES.find((type) => isChildMessage(msg, type));
+      if (said && pendingStart && child === started) {
+        const step = (msg as { step?: unknown }).step;
+        pendingStart.watchdog.heard(said, typeof step === 'string' ? step : undefined);
+      }
+      // The data update's messages, `migrating` and `migrated` among them, also
+      // drive its progress window and its log lines (`data-update/watch.ts`).
+      if (update.handle(msg) || said || !isChildMessage(msg, 'ready')) return;
+      // The ready message carries this process's sharing-card key.
+      rememberSharingCardKey(started, msg);
+      settleStart(null);
     });
     // A spawn that never got off the ground (missing or unspawnable
     // executable) reports itself here, not through `exit`.
@@ -296,15 +318,20 @@ export async function startServer(): Promise<number> {
     started.on('exit', (code: number | null) => {
       if (child === started) handleExit(code);
     });
-  }).catch((err: unknown) => {
+  }).catch(async (err: unknown) => {
     // Leave nothing behind: a half-started child would keep the port, the
-    // SQLite lock, and any agent sessions it already opened.
-    if (child === started) {
+    // SQLite lock, and any agent sessions it already opened. Mid-update it is
+    // killed hard and waited for, so "Try again" never opens the database
+    // beside a worker still holding it.
+    if (child === started && update.running()) {
+      await stopChild(true);
+    } else if (child === started) {
       started.kill();
       clearChild();
     }
-    throw err;
+    throw update.explain(err);
   });
+  update.finish();
 
   state = 'ready';
   serverPort = port;
@@ -325,42 +352,68 @@ export async function signInWindowSession(): Promise<WindowSignInOutcome> {
   return outcome;
 }
 
-/** Is this the child's "I'm serving" handshake message? */
-function isReadyMessage(msg: unknown): boolean {
+/**
+ * The running server's sharing-card key (`sign-in/sharing-card-key.ts`), or
+ * `null` while no server is serving. Each server process hands over its own
+ * with its ready message, so a restarted server's replaces the last.
+ */
+export function sharingCardKeyForWindow(): string | null {
+  if (!child || state !== 'ready') return null;
+  return sharingCardKeyFor(child);
+}
+
+/** Is this a `{ type }` message from the child (`ready`, or a {@link StartupMessage})? */
+function isChildMessage(msg: unknown, type: string): boolean {
   return (
     typeof msg === 'object' &&
     msg !== null &&
     'type' in msg &&
-    (msg as { type: unknown }).type === 'ready'
+    (msg as { type: unknown }).type === type
   );
 }
 
 /**
  * Stop the server process, gracefully if it cooperates.
  *
- * Returns as soon as the child is gone. When it has already exited — after a
- * crash, or a previous call — there is nothing to wait for and this resolves
- * immediately; it used to sit out the full grace period listening for an
- * `exit` event from a process that had already exited, which made Cmd+Q
- * visibly hang after any server death.
+ * Returns as soon as the child is gone, at once when it already exited (waiting
+ * out the grace period for a dead child made Cmd+Q hang after any crash). Safe
+ * to call twice: `quit-guard.ts` and `autoUpdater.quitAndInstall()` both reach it.
  *
- * Safe to call twice: the quit sequence in `quit-guard.ts` and
- * `autoUpdater.quitAndInstall()` can both reach it.
+ * During a data update the child is killed hard at once: it listens for
+ * `shutdown` only once ready, and its update rolls back either way.
+ *
+ * @param options.restart - A restart or an update install, which the server's
+ *   next start counts as one someone asked for, not a plain stop.
  */
-export async function stopServer(): Promise<void> {
+export async function stopServer(options: { restart?: boolean } = {}): Promise<void> {
+  await stopChild(isDataUpdateRunning(), options.restart === true);
+}
+
+/**
+ * Stop the current child and wait for it to exit, or for the grace period.
+ *
+ * @param hard - Kill it at once instead of asking it to shut down.
+ * @param restart - Tell the child the stop is a restart (see {@link stopServer}).
+ */
+async function stopChild(hard: boolean, restart = false): Promise<void> {
   const stopping = child;
   if (!stopping) return;
 
   if (state !== 'stopping') {
     expectedExit = true;
     state = 'stopping';
-    try {
-      stopping.send({ type: 'shutdown' });
-    } catch (err) {
-      // Sending to a child that already died emits an `error` event, which
-      // throws with no listener attached. Nothing left to ask nicely.
-      log.warn('[server] Could not deliver the shutdown message; killing the server.', err);
-      stopping.kill();
+    if (hard) {
+      log.info('[server] Stopping the server mid data update; the update rolls back.');
+      stopping.killHard();
+    } else {
+      try {
+        stopping.send(restart ? { type: 'shutdown', restart } : { type: 'shutdown' });
+      } catch (err) {
+        // Sending to a child that already died emits an `error` event, which
+        // throws with no listener attached. Nothing left to ask nicely.
+        log.warn('[server] Could not deliver the shutdown message; killing the server.', err);
+        stopping.kill();
+      }
     }
   }
 
@@ -475,7 +528,7 @@ export async function restartServer(whileStopped?: () => Promise<void>): Promise
   }
   restarting = true;
   try {
-    await stopServer();
+    await stopServer({ restart: true });
 
     let interrupted: Error | null = null;
     if (whileStopped) {

@@ -303,8 +303,9 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/local-browser');
     // 73 -> 74: a hub's routes for its owner's linked computers (DOR-2944).
     expect(mounts).toContain('/api/hub/computers');
-    // 74 -> 75: a computer redeeming its owner's link code on a hub (DOR-2946).
-    expect(mounts).toContain('/api/hub/link');
+    // 74 -> 75: a computer redeeming its owner's link code on a hub (DOR-2946), and
+    // re-keying after the hub signed everyone out, mounted together at `/api/hub`.
+    expect(mounts).toContain('/api/hub');
     // 75 -> 76: a computer's own switch for chatting from the web (DOR-2946).
     expect(mounts).toContain('/api/session-relay');
     // 76 -> 77: the sign-in landing page's record and Try again (DOR-2985).
@@ -327,7 +328,6 @@ describe('main HTTP admission through the real app', () => {
     // 86 -> 87: to-dos (DOR-3088); a capability the mount serves now (DOR-4978).
     // The off-by-default discovery route remains mounted and must meet admission too.
     expect(mounts).toContain('/api/your-browser');
-    // 88 -> 89: the empty, sandboxed document every app's screens run in (DOR-3293).
     expect(mounts).toContain('/api/extension-frame');
     // 89 -> 90: every schedule and heartbeat that cannot wake (DOR-3641).
     // 90 -> 91: the owner-only browser watch stream (DOR-2667).
@@ -336,9 +336,8 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/owner-factors');
     // 92 -> 93: the person's own backup copies, ahead of `/api/config` (DOR-4253).
     expect(mounts).toContain('/api/config/backups');
-    // 93 -> 90: the activity feed, the audit reads and every chat running now
-    // are capabilities the mount serves (DOR-4978), so they are asked for by
-    // hand below. 90 -> 88: a person's work queue doors moved there too.
+    // 93 -> 90: the activity feed, the audit reads and every chat running now are capabilities
+    // the mount serves (DOR-4978), asked for by hand below. 90 -> 88: work queue doors too.
     // 88 -> 86: what cannot wake and a person's "add a promise" moved there
     // too (DOR-4978). 86 -> 84: a person's to-do writes and promise changes
     // moved there too, so `/api/todos` and `/api/todo-promises` are asked for by hand.
@@ -350,8 +349,15 @@ describe('main HTTP admission through the real app', () => {
     // asked for by hand. 77 -> 74: the runtime menus moved there too (DOR-4978), so
     // `/api/models`, `/api/commands`, `/api/subagents` and `/api/capabilities` are asked
     // for by hand. 74 -> 73: the push reads moved there too (DOR-4978), so `/api/push`
-    // is asked for by hand.
-    expect(mounts).toHaveLength(73);
+    // is asked for by hand. The prepared chat body guard adds one mount. 74 -> 75: the sharing
+    // card's report (DOR-4999). 75 -> 74: template writes moved there too, so `/api/templates`
+    // is asked for by hand. 74 -> 73: `/api/mcp-config` moved there too, asked for by hand.
+    // 73 -> 72: the diagnostic reads moved there too, so `/api/debug/*` is asked for by hand.
+    // 72 -> 70: the read cursor and a member's rooms moved there too (DOR-4978), so
+    // `/api/read-cursors` and `/api/team` are asked for by hand. 70 -> 69: the load gate and
+    // the shell check moved there too (DOR-4978), so `/api/system` is asked for by hand.
+    expect(mounts).toContain('/api/runtime-control/starts/admission-fixture');
+    expect(mounts).toHaveLength(69);
     const byHand = [
       '/',
       '/x/fixture',
@@ -383,6 +389,13 @@ describe('main HTTP admission through the real app', () => {
       '/api/subagents',
       '/api/capabilities',
       '/api/push/subscriptions',
+      '/api/system/load-gate/waiting',
+      '/api/templates',
+      '/api/mcp-config',
+      '/api/debug/dispatches',
+      '/api/debug/doc-channels',
+      '/api/read-cursors/room/admission-fixture',
+      '/api/team/admission-fixture/rooms',
     ];
     for (const mount of [...mounts, ...byHand, '/unknown']) {
       expectTerminal(

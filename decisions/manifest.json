@@ -1707,7 +1707,7 @@
       "extractedFrom": null,
       "specSlug": null,
       "lastVerified": "2026-08-06",
-      "affects": ["apps/server/src/services/observability/**"]
+      "affects": ["apps/server/src/services/telemetry/**"]
     },
     {
       "id": "260711-143626",
@@ -2885,7 +2885,7 @@
       "lastVerified": "2026-08-06",
       "affects": [
         "apps/server/src/routes/activity.ts",
-        "apps/server/src/services/activity/activity-service.ts"
+        "apps/server/src/services/record/activity/activity-service.ts"
       ]
     },
     {
@@ -2897,7 +2897,7 @@
       "extractedFrom": "activity-feed",
       "specSlug": "activity-feed",
       "lastVerified": "2026-08-06",
-      "affects": ["apps/server/src/services/activity/activity-service.ts"]
+      "affects": ["apps/server/src/services/record/activity/activity-service.ts"]
     },
     {
       "number": 217,
@@ -2908,7 +2908,10 @@
       "extractedFrom": "activity-feed",
       "specSlug": "activity-feed",
       "lastVerified": "2026-08-06",
-      "affects": ["packages/db/src/schema/activity.ts", "apps/server/src/services/activity/**"],
+      "affects": [
+        "packages/db/src/schema/activity.ts",
+        "apps/server/src/services/record/activity/**"
+      ],
       "supersedes": 162
     },
     {
@@ -4911,7 +4914,7 @@
       "specSlug": null,
       "lastVerified": "2026-08-06",
       "affects": [
-        "apps/server/src/services/core/error-reporter.ts",
+        "apps/server/src/services/telemetry/reporters/error-reporter.ts",
         "packages/shared/src/error-report.ts"
       ]
     },
@@ -7987,7 +7990,7 @@
       "id": "261122-133041",
       "slug": "telemetry-defaults-follow-the-build-channel",
       "title": "Telemetry defaults follow the build channel, and each turn is captured once for three outputs",
-      "status": "proposed",
+      "status": "accepted",
       "created": "2026-11-22",
       "extractedFrom": null,
       "specSlug": null,
@@ -7999,8 +8002,8 @@
         "apps/server/src/lib/distribution/**",
         "apps/server/src/services/core/safe-defaults/default-verdicts.ts",
         "apps/server/src/services/session/session-event-normalizer.ts",
-        "apps/server/src/services/observability/ai-metadata.ts",
-        "apps/server/src/services/observability/trace-runtime.ts",
+        "apps/server/src/services/telemetry/ai-metadata.ts",
+        "apps/server/src/services/telemetry/trace-runtime.ts",
         "apps/server/src/services/core/auth/link-telemetry.ts",
         "packages/cli/**",
         "apps/desktop/**",
@@ -8031,7 +8034,7 @@
       "affects": [
         "meta/ROADMAP.md",
         "contributing/prioritization.md",
-        "specs/everything-is-a-space/**",
+        "specs/archive/everything-is-a-space/**",
         "specs/server-merge/**"
       ]
     },
@@ -8305,7 +8308,7 @@
         "apps/server/src/services/core/self-description/dorkos-registry.ts",
         "apps/server/src/routes/capability-http.ts",
         "apps/server/src/services/work-graph/**",
-        "apps/server/src/services/audit/visibility.ts",
+        "apps/server/src/services/record/audit/visibility.ts",
         "packages/shared/src/paging.ts",
         "packages/cli/src/commands/call.ts"
       ]
@@ -8338,6 +8341,99 @@
       "supersedes": null,
       "amends": [],
       "affects": ["packages/cloud-api/**"]
+    },
+    {
+      "id": "261207-140705",
+      "slug": "where-things-live-and-run",
+      "title": "Where things live and run",
+      "status": "accepted",
+      "created": "2026-12-07",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "amends": [
+        "261006-235238",
+        "261015-042933",
+        "261122-173853",
+        "261124-194115",
+        "261125-113808"
+      ],
+      "affects": [
+        "apps/server/src/lib/server-role.ts",
+        "apps/server/src/services/rooms/**",
+        "apps/server/src/services/spaces/**",
+        "apps/server/src/services/core/hub/**",
+        "packages/cloud-api/**"
+      ]
+    },
+    {
+      "id": "261207-140706",
+      "slug": "the-permission-gate-across-the-wire",
+      "title": "The permission gate across the wire",
+      "status": "accepted",
+      "created": "2026-12-07",
+      "extractedFrom": null,
+      "specSlug": "space-computer-contract",
+      "supersedes": null,
+      "amends": ["261124-150516"],
+      "affects": [
+        "apps/server/src/services/core/session-relay/**",
+        "apps/server/src/services/core/hub-relay/**",
+        "apps/server/src/services/core/turn-power/**",
+        "packages/shared/src/wire/**"
+      ]
+    },
+    {
+      "id": "261213-003832",
+      "slug": "repo-entry-points-are-hyphen-named-skills",
+      "title": "Repo entry points are hyphen-named skills, not commands",
+      "status": "accepted",
+      "created": "2026-12-13",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "affects": [
+        ".claude/commands/**",
+        ".claude/skills/**",
+        ".agents/skills/**",
+        ".agents/harness.manifest.json",
+        ".claude/README.md"
+      ]
+    },
+    {
+      "id": "261214-165920",
+      "slug": "an-agents-work-queue-is-its-ranked-to-dos",
+      "title": "An agent's work queue is its ranked to-dos, and \"commitment\" retires",
+      "status": "proposed",
+      "created": "2026-12-14",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "amends": null,
+      "affects": [
+        "apps/server/src/services/todos/**",
+        "apps/server/src/services/work-queue/**",
+        "apps/server/src/services/heartbeats/**",
+        "packages/db/src/schema/todos/**",
+        "packages/db/src/schema/work-queue/**"
+      ]
+    },
+    {
+      "id": "261215-195850",
+      "slug": "with-sign-in-off-the-person-at-this-computer-is-the-owner",
+      "title": "With sign-in off, the person at this computer is the owner",
+      "status": "accepted",
+      "created": "2026-12-15",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "amends": null,
+      "affects": [
+        "apps/server/src/services/todos/caller.ts",
+        "apps/server/src/routes/extensions-forward.ts",
+        "apps/server/src/routes/your-browser.ts",
+        "apps/server/src/lib/caller-authority.ts"
+      ]
     }
   ]
 }

@@ -37,6 +37,7 @@ function showable(text: string, max: number): string {
  * The program name to show for a job.
  *
  * @param job - The job's label, from this server's memory or the ticket.
+ * @internal Exported for testing.
  */
 export function jobLabelForPerson(job: string): string {
   return showable(job, MAX_LABEL_CHARS) || UNNAMED_JOB;

@@ -1,3 +1,5 @@
+import type { StreamEvent } from '@dorkos/shared/types';
+
 function completion(id: string) {
   return {
     type: 'response.completed',
@@ -56,22 +58,30 @@ export function sse(text: string): string {
 /** One streamed Responses tool call, defaulting to `exec_command`. */
 export function sseCall(
   args: Record<string, unknown>,
-  tool: { name: string; namespace?: string } = { name: 'exec_command' }
+  tool: { name: string; namespace?: string; callId?: string } = { name: 'exec_command' }
 ): string {
+  const responseId = tool.callId === undefined ? 'resp_call' : 'resp_' + tool.callId;
   const call = {
     type: 'function_call',
-    id: 'fc_1',
-    call_id: `call_${Math.random().toString(36).slice(2, 8)}`,
+    id: tool.callId === undefined ? 'fc_1' : 'fc_' + tool.callId,
+    call_id: tool.callId ?? `call_${Math.random().toString(36).slice(2, 8)}`,
     name: tool.name,
     ...(tool.namespace ? { namespace: tool.namespace } : {}),
     arguments: JSON.stringify(args),
   };
   return [
-    { type: 'response.created', response: { id: 'resp_call' } },
+    { type: 'response.created', response: { id: responseId } },
     { type: 'response.output_item.added', output_index: 0, item: { ...call, arguments: '' } },
     { type: 'response.output_item.done', output_index: 0, item: call },
-    completion('resp_call'),
+    completion(responseId),
   ]
     .map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
     .join('');
+}
+
+/** Drain the transport's native turn events in delivery order. */
+export async function collectTurnEvents(turn: AsyncIterable<StreamEvent>): Promise<StreamEvent[]> {
+  const events: StreamEvent[] = [];
+  for await (const event of turn) events.push(event);
+  return events;
 }

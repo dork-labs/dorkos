@@ -25,6 +25,7 @@
  * at the repository root, which the account rules name as a project.
  */
 import { execFileSync } from 'node:child_process';
+import { EMPTY_DOE_SETUP } from './fixtures/doe-setup.js';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, realpathSync, rmSync } from 'node:fs';
 import path from 'node:path';
@@ -673,7 +674,7 @@ contractSuite(
       expect: {
         status: 200,
         headers: JSON_TYPE,
-        body: { inference: null, hasKey: false, autoProtocol: null },
+        body: EMPTY_DOE_SETUP.expect.body,
       },
     },
     {
@@ -984,7 +985,7 @@ describe('contract: tasks, account rules and model setup, driven by hand (login 
       path: '/api/runtimes/doe/inference',
       expect: {
         status: 200,
-        body: { inference: LOCAL_INFERENCE, hasKey: false, autoProtocol: null },
+        body: { inference: LOCAL_INFERENCE, hasKey: false, autoProtocol: null, profileIds: [] },
       },
     });
   });
@@ -1285,9 +1286,8 @@ describe('contract: the same groups with login on', () => {
       expect: { status: 403, schema: PERSON_ONLY_HERE },
     });
     await check(server, {
-      path: '/api/runtimes/doe/inference',
+      ...EMPTY_DOE_SETUP,
       headers: cookie,
-      expect: { status: 200, body: { inference: null, hasKey: false, autoProtocol: null } },
     });
     await check(server, {
       method: 'PUT',

@@ -126,7 +126,7 @@ import { runPrepareLaunch } from './launch/prepare-turn-launch.js';
 import { noteRoomTurnWords } from '../core/turn-power/turn-levels.js';
 import type { AsideCarry } from '../rooms/room-trigger/aside.js';
 import { SESSIONS } from '../../config/constants.js';
-import { startSpan, SPAN, ATTR } from '../observability/index.js';
+import { startSpan, SPAN, ATTR } from '../telemetry/index.js';
 import { logError, logger } from '../../lib/logger.js';
 import { watchSpinOffTurn } from '../conversations/chat-messages/startup/spin-off-turn.js';
 import { tapEachEvent, warnOnRuntimeError } from './turn-stream/tap-each-event.js';

@@ -6,9 +6,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { auditEvents, todos, type Db } from '@dorkos/db';
-import { AuditLog } from '../../audit/audit-log.js';
-import { AccountIds } from '../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../audit/audit-trail.js';
+import { AuditLog } from '../../record/audit/audit-log.js';
+import { AccountIds } from '../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../record/audit/audit-trail.js';
 import { TodoPromiseStore } from '../todo-promise-store.js';
 import { TODO_GRACE_MS } from '../timing/todo-wake-plan.js';
 import { TodoPromiseService, type TodoPromiseDueEvent } from '../todo-promise-service.js';
@@ -71,9 +71,9 @@ describe('TodoPromiseService', () => {
 
       const [row] = auditRows();
       expect(row).toMatchObject({
-        action: 'commitment.created',
+        action: 'todo.created',
         operation: 'create',
-        targetType: 'commitment',
+        targetType: 'todo',
         targetId: made.id,
         containerId: 'agent-a',
         outcome: 'ok',
@@ -113,7 +113,7 @@ describe('TodoPromiseService', () => {
         note: 'Merged',
       });
       expect(kept).toMatchObject({ state: 'kept', note: 'Merged', closedAt: START.toISOString() });
-      expect(auditRows().map((r) => r.action)).toEqual(['commitment.created', 'commitment.kept']);
+      expect(auditRows().map((r) => r.action)).toEqual(['todo.created', 'todo.kept']);
     });
 
     it('lets a person drop it, with a dropped audit row', () => {
@@ -121,7 +121,7 @@ describe('TodoPromiseService', () => {
       expect(service.update({ kind: 'person' }, made.id, { state: 'dropped' }).state).toBe(
         'dropped'
       );
-      expect(auditRows().at(-1)!.action).toBe('commitment.dropped');
+      expect(auditRows().at(-1)!.action).toBe('todo.dropped');
     });
 
     it("refuses another agent closing someone else's promise, and changes nothing", () => {
@@ -165,7 +165,7 @@ describe('TodoPromiseService', () => {
         moveCount: 1,
         closedAt: null,
       });
-      expect(auditRows().at(-1)!.action).toBe('commitment.reopened');
+      expect(auditRows().at(-1)!.action).toBe('todo.reopened');
     });
 
     it('lets a person undo a kept mark, keeping the old date, with no second wake', () => {
@@ -246,7 +246,7 @@ describe('TodoPromiseService', () => {
   });
 
   describe('moving the date', () => {
-    it('renegotiates early and records commitment.moved with lateMove false', () => {
+    it('renegotiates early and records todo.moved with lateMove false', () => {
       const made = service.create('agent-a', {
         what: 'Reply to Sam',
         dueAt: '2026-10-11T09:00:00.000Z',
@@ -263,7 +263,7 @@ describe('TodoPromiseService', () => {
         moveCount: 1,
       });
       const row = auditRows().at(-1)!;
-      expect(row.action).toBe('commitment.moved');
+      expect(row.action).toBe('todo.moved');
       expect(row.operation).toBe('modify');
       expect(JSON.parse(row.change!)).toEqual([
         { field: 'dueAt', before: '2026-10-11T09:00:00.000Z', after: '2026-10-12T09:00:00.000Z' },
@@ -310,7 +310,7 @@ describe('TodoPromiseService', () => {
       vi.advanceTimersByTime(1);
       expect(due).toHaveLength(1);
       expect(due[0]).toMatchObject({
-        type: 'commitment.due',
+        type: 'todo.due',
         phase: 'start',
         todoPromise: { id: made.id },
       });
@@ -323,7 +323,7 @@ describe('TodoPromiseService', () => {
       expect(service.get(made.id)!.state).toBe('missed');
 
       const missed = auditRows().at(-1)!;
-      expect(missed).toMatchObject({ action: 'commitment.missed', actorId: 'system' });
+      expect(missed).toMatchObject({ action: 'todo.missed', actorId: 'system' });
     });
 
     it('wakes to start before a guessed half day, then checks in partway, once each (DOR-3034)', () => {

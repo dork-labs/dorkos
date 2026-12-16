@@ -8,8 +8,8 @@
  */
 import type { MeshCore } from '@dorkos/mesh';
 import type { Task, UpdateTaskRequest } from '@dorkos/shared/types';
-import type { ActivityService } from '../../activity/activity-service.js';
-import { recordAudit } from '../../audit/audit-trail.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import { resolveStanding } from '../../notifications/notification-service.js';
 import { raiseStanding } from '../../notifications/standing-events.js';
 import { resolveScheduleParkPayload } from '../../notifications/emitters/schedule-park.js';

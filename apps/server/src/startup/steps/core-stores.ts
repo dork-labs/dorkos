@@ -15,8 +15,8 @@ import path from 'path';
 import { ConnectorAuthorityCleanupService } from '../../services/connectors/authority-cleanup-service.js';
 import { randomUUID } from 'node:crypto';
 import { SessionConnectorAttachmentStore } from '../../services/connectors/attachment-store.js';
-import { takeDailySnapshot } from '@dorkos/db';
 import { logError, logger } from '../../lib/logger.js';
+import { bootProgress } from '../boot-watch/boot-progress.js';
 import { watchSessionStreamHealth } from '../../services/core/streams/session-stream-watch.js';
 import {
   SessionEventStore,
@@ -42,6 +42,12 @@ import { reportLostChatMessage } from '../../services/conversations/chat-message
 import { knownChatCwd } from '../../services/core/runtime-seam/live-runtime-cwd.js';
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
 import { ulid } from 'ulidx';
+import { countBackgroundCallsInto, turnLevelAtEnd } from '../agent-tool-reach/background-calls.js';
+import { chatTurnRunOf } from '../../services/session/turn-port/live-runs.js';
+import {
+  createBackgroundCalls,
+  setBackgroundCalls,
+} from '../agent-tool-reach/background-call-reads.js';
 import {
   outboxLeases,
   setOutboxLeases,
@@ -63,10 +69,8 @@ import {
 } from '../../services/extensions/person-record/person-record.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { chatFolderById } from '../../services/core/agent-identity/session-agent.js';
-import {
-  ceilingForContinuation,
-  setContinuationHoldDb,
-} from '../../services/core/turn-power/continuation-hold.js';
+import { setContinuationHoldDb } from '../../services/core/turn-power/continuation-hold.js';
+import { ceilingForCarryOn } from '../../services/core/turn-power/carry-on-ceiling.js';
 import { setOutsideWordsDb } from '../../services/core/turn-power/outside-words.js';
 import {
   createChatRiseFacts,
@@ -85,9 +89,9 @@ import { setRuntimeMove } from '../../services/core/runtime-doors/runtime-move-c
 import { accountMoveInto } from '../../services/runs/account-move-of.js';
 import { carryMovedChatMarks } from '../../services/core/turn-power/seat-marks.js';
 import { writeContinuationSettings } from '../../services/core/runtime-seam/save-session-settings.js';
-import { readableSessionIds } from '../../services/audit/session-visibility.js';
-import { readerFor } from '../../services/audit/audit-capabilities.js';
-import { auditTrail } from '../../services/audit/audit-trail.js';
+import { readableSessionIds } from '../../services/record/audit/session-visibility.js';
+import { readerFor } from '../../services/record/audit/audit-capabilities.js';
+import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
 import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { onSessionAccountLaunched } from '../../services/runtimes/claude-code/accounts/account-usage-feed.js';
 import {
@@ -114,30 +118,30 @@ import {
   wireTodoLinks,
   wireWorktreeLinks,
 } from './work-graph.js';
-import { ActivityService } from '../../services/activity/activity-service.js';
-import { wireAuditTrail } from '../../services/audit/index.js';
+import { ActivityService } from '../../services/record/activity/activity-service.js';
+import { wireAuditTrail } from '../../services/record/audit/index.js';
 import { wireAgentPause } from '../../services/mesh/pause/index.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
 import { isAgentLaunchCapFull } from '../../services/session/launch/launch-cap.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import type { ServerRefs } from '../server-refs.js';
-import { wireScheduledChatMoves } from '../space-views.js';
+import { wireSpaceRecords } from '../space-views.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { startSpaceComputers } from '../space-computers.js';
 import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
 import { localExtensionSource } from '../computers/extension-starts.js';
 import { currentServerRole } from '../../lib/server-role.js';
-import { requireRecordSink } from '../../services/session/turn-port/index.js';
+import { wireRecordPorts } from '../records/record-ports.js';
+import { wireTurnUsage } from './capability-wiring/turn-usage-wiring.js';
 import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
 import { setStoredUsageLimitReader } from '../../services/rooms/notices/usage-limit.js';
+import { exposeDesktopCardKeyMint } from '../../services/telemetry/desktop-card-key.js';
 
 /** What {@link wireCoreStores} reads from the startup steps before it. */
 export interface WireCoreStoresInput {
   dorkHome: ClaimDataDirectoryResult['dorkHome'];
   db: OpenConfigAndDatabaseResult['db'];
-  firstBoot: OpenConfigAndDatabaseResult['firstBoot'];
-  backupsDir: OpenConfigAndDatabaseResult['backupsDir'];
 }
 
 /**
@@ -147,7 +151,7 @@ export interface WireCoreStoresInput {
  * @param built - What the steps before this one built.
  */
 export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInput) {
-  const { dorkHome, db, firstBoot, backupsDir } = built;
+  const { dorkHome, db } = built;
   // Construct canonical connector identity and attachment services before Mesh
   // can reconcile any agent away. The unregister callback is installed as soon
   // as MeshCore exists below, before its first startup pass. Provider bootstrap
@@ -172,16 +176,6 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   const connectorAuthorityCleanup = new ConnectorAuthorityCleanupService({ db });
   const connectorBootEpoch = randomUUID();
   const sessionConnectorAttachmentStore = new SessionConnectorAttachmentStore(db);
-
-  // The daily safety net, under everything a migration cannot see coming. Once
-  // per UTC day, here and again on the timer started after listen() so a server
-  // left running for a week still takes one. A failure here is logged and
-  // survived: unlike the pre-migration snapshot, nothing irreversible follows it.
-  //
-  // Skipped on a first boot so a brand-new install is not handed a `backups`
-  // folder holding a copy of an empty database. The hourly tick picks the day up
-  // later, by which time there may be something in it worth copying.
-  if (!firstBoot) void takeDailySnapshot(db, backupsDir, logger);
 
   // Durable session-event store for LOG-BACKED runtimes (codex/opencode/
   // test-mode), injected once here so their completed-turn history survives a
@@ -229,8 +223,17 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     move: continueOnRuntime,
     links: (chatId) => chatLinkLines(chatId, accountMoveInto),
   });
+  // The turn usage ledger's pieces get what they read from other domains (DOR-5015).
+  wireTurnUsage();
   const runs = installRunRecord(db, {
     epoch: ulid(),
+    // The level and marks a run's turn ended at, frozen for its background work (C11-3).
+    turnLevelAtEnd,
+    // The run a chat's ended-run marker names: where a stop after the turn lands (C11-3).
+    endedRunOf: (chatKey) => {
+      const marker = chatTurnRunOf(chatKey);
+      return marker?.ended ? marker.runId : undefined;
+    },
     extensionStarts: localExtensionSource(db),
     takeSeed: (sessionId, runId) => chatLinks.takeSeed(sessionId, runId),
     returnSeed: (sessionId, runId, seed) => chatLinks.returnSeed(sessionId, runId, seed),
@@ -253,11 +256,12 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     onResumed: (listener) => agentPause()?.onResumed(listener) ?? (() => {}),
     // What recovery reads after a restart (spec §7.2, §7.3): each runtime's own
     // declaration, never an assumption about one, and the bound a turn that
-    // picks a chat up on its own carries (DOR-3037).
+    // picks a chat up on its own carries: the chat's hold (DOR-3037) and the
+    // limit of a teammate whose room turn started its chain.
     recovery: {
       capabilitiesOf: (type) =>
         runtimeRegistry.has(type) ? runtimeRegistry.get(type).getCapabilities() : undefined,
-      ceilingOf: (sessionId) => ceilingForContinuation(sessionId).permissionCeiling,
+      ceilingOf: (sessionId) => ceilingForCarryOn(sessionId).permissionCeiling,
       cwdOf: (sessionId) => knownChatCwd(db, sessionId),
       // A room turn that already answered is history after a restart, never carried on.
       chainAnswered: (chainId) => new RoomTurnAnswers(db).answered(chainId),
@@ -275,10 +279,14 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
         const runtime = await runtimeRegistry.resolveForSession(sessionId);
         return runtime.hasSession(sessionId) || (await runtime.getSession(cwd, sessionId)) != null;
       },
+      // A watcher's wake into a room's chat is dropped by the space side (one-wake §5.3). Read at
+      // call time: the room binding port is wired later in boot.
+      roomForSession: (sessionId) => refs.roomSessionPlacePort?.roomFor(sessionId)?.roomId,
+      // A watcher's notices name its app (one-wake §5.4, §6.5). Read at call time: apps load later.
+      appNameOf: (extensionId) => refs.extensionManager?.get(extensionId)?.manifest.name,
+      audit: (line) => void recordAudit(line),
     },
   });
-  // Turn code that reports records needs a sink that takes them, before any turn starts (R4).
-  requireRecordSink();
   // Which boot carries out a room hand-off or a report is the outbox worker's lease on the
   // row's effect (spec §6.5, DOR-5217): registered before any room or report is written.
   setOutboxLeases(createRoomOutboxLeases(getRunRecord()!.effects, runs.epoch));
@@ -371,8 +379,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // and write the `session_metadata` table. Must happen before any route or
   // service uses these methods. See ADR 0255.
   runtimeRegistry.setDb(db);
-  // A scheduled chat's task run and beat rows move with its rekey (DOR-3703, §5.12).
-  wireScheduledChatMoves();
+  // Re-keys move space rows by record; another computer's reports are written once (W14).
+  wireSpaceRecords(db);
   // Whether each chat's latest turn was held, for the turns that pick it up on their own (DOR-3037).
   setContinuationHoldDb(db);
   // Whether each chat's latest turn read outside words, so a restart cannot clear it (DOR-4148).
@@ -445,6 +453,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     ownerId: ownerAccountId,
     asksOnThisComputer: () => readGatePosture().askOnThisComputer,
   });
+  // Its per-launch sharing-card key, the same way (`services/telemetry/desktop-card-key.ts`).
+  exposeDesktopCardKeyMint();
   setRemoteCommunityDb(db);
 
   // One-time migration: fold a pre-auth global `mcp.apiKey` into an owner-owned
@@ -489,11 +499,20 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     installId: connectorInstallationId,
     readOwnerAccount,
   });
+  // A run's background calls are counted from their audit records as they land (C11-3).
+  auditLog.observe(countBackgroundCallsInto());
+  // What the run rule reads for a call from a run's background work, at the call (C11-3).
+  setBackgroundCalls(
+    createBackgroundCalls({ db, homeOf: (agentId) => refs.meshCore?.getProjectPath(agentId) })
+  );
+  // The record writers' ports, then a sink for each kind a producer reports, before turns (R4).
+  wireRecordPorts(db, () => refs.meshCore);
 
   // Pausing an agent everywhere (spec `audit-trail` PR5). Read before any
   // runtime registers, so the hold at the runtime seam sees a pause that
   // outlived a restart from the first turn on.
   const agentPauses = wireAgentPause(db, () => refs.schedulerService);
+  bootProgress.mark('core stores wired');
   return {
     connectorInstallationId,
     connectorOwner,

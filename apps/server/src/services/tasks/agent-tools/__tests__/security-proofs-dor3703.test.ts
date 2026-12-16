@@ -98,9 +98,9 @@ import {
   initPermissionGate,
   resetPermissionGate,
 } from '../../../core/capabilities/permission-enforcement.js';
-import { AuditLog } from '../../../audit/audit-log.js';
-import { AccountIds } from '../../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../../audit/audit-trail.js';
+import { AuditLog } from '../../../record/audit/audit-log.js';
+import { AccountIds } from '../../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-trail.js';
 import {
   clearTestHomes,
   registerEveryFolderAsHome,

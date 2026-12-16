@@ -189,7 +189,7 @@ const OWNER_REFUSALS = {
 } as const;
 
 /** `profile.update`: what the person wants to be called. */
-export const updateProfileCapability = defineCapability({
+const updateProfileCapability = defineCapability({
   id: 'profile.update',
   title: 'Change your name',
   description:
@@ -217,7 +217,7 @@ export const updateProfileCapability = defineCapability({
 });
 
 /** `profile.remove_photo`: take the person's photo off both records. */
-export const removeProfilePhotoCapability = defineCapability({
+const removeProfilePhotoCapability = defineCapability({
   id: 'profile.remove_photo',
   title: 'Remove your photo',
   description:
@@ -254,7 +254,7 @@ export const removeProfilePhotoCapability = defineCapability({
 });
 
 /** `profile.link_identity`: "this account on another platform is me" (DOR-1778). */
-export const linkProfileIdentityCapability = defineCapability({
+const linkProfileIdentityCapability = defineCapability({
   id: 'profile.link_identity',
   title: 'Claim an identity as yours',
   description:
@@ -283,7 +283,7 @@ export const linkProfileIdentityCapability = defineCapability({
 });
 
 /** `profile.unlink_identity`: take that claim back. */
-export const unlinkProfileIdentityCapability = defineCapability({
+const unlinkProfileIdentityCapability = defineCapability({
   id: 'profile.unlink_identity',
   title: 'Release a claimed identity',
   description:

@@ -31,7 +31,11 @@ import {
   type WorkClaimService,
 } from './work-claim-service.js';
 
-/** How a claim's holder is named to the chat asking. */
+/**
+ * How a claim's holder is named to the chat asking.
+ *
+ * @internal Exported for testing.
+ */
 export interface ClaimHolderChat {
   /** The chat's title, or `null` when it has none or is private to the caller. */
   title: string | null;

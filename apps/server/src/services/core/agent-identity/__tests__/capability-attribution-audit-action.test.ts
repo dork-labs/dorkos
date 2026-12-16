@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { activityEvents, auditEvents, type Db } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
-import { ActivityService } from '../../../activity/activity-service.js';
+import { ActivityService } from '../../../record/activity/activity-service.js';
 import { composeRegistry, defineCapability } from '../../capabilities/index.js';
 import {
   initCapabilityTierGate,
@@ -28,8 +28,8 @@ import {
 } from '../../approvals/approval-subject.js';
 import { createCapabilityAttributionObserver } from '../capability-attribution.js';
 import type { AgentIdentity } from '../agent-identity-service.js';
-import { wireAuditTrail } from '../../../audit/wire-audit-trail.js';
-import { resetAuditTrail } from '../../../audit/audit-trail.js';
+import { wireAuditTrail } from '../../../record/audit/wire-audit-trail.js';
+import { resetAuditTrail } from '../../../record/audit/audit-trail.js';
 
 const IDENTITY: AgentIdentity = {
   agentPath: '/made-up/agents/researcher',

@@ -50,6 +50,7 @@ const LABELS: Partial<Record<StepUpActionKind, string>> = {
   'devices.sign-out-others': 'Sign out others',
   'devices.sign-out-all': 'Sign out everywhere',
   'owner-factor.change': 'Confirm',
+  'telemetry-destination.change': 'Save',
 };
 
 /** The sheet button's action, using the designer's names for guarded writes. */

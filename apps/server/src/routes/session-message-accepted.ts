@@ -14,6 +14,7 @@ import {
   type SignedInChatWork,
 } from '../services/core/auth/sessions/signed-in-turns.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
+import { recordStopReceipt, recordStopRequest } from '../services/runs/index.js';
 import { cancelQueuedMessage } from '../services/session/index.js';
 import { logError, logger } from '../lib/logger.js';
 import { recordWroteIfPerson } from './session-touch-handler.js';
@@ -44,8 +45,19 @@ function stopSignedInWork(chatId: string, work: SignedInChatWork): void {
     .resolveForSession(chatId)
     .then((runtime) => {
       const holder = runtime.getLockInfo(chatId)?.clientId;
-      if (holder !== undefined && work.clientIds.has(holder)) return runtime.interruptQuery(chatId);
-      return undefined;
+      if (holder === undefined || !work.clientIds.has(holder)) return undefined;
+      // Written on the run as the Stop button writes it, so its ending and usage say so (DOR-5015).
+      const stopped = recordStopRequest(chatId, { via: 'stop' });
+      return runtime.interruptQuery(chatId).then(
+        (receipt) => {
+          recordStopReceipt(stopped, receipt);
+          return receipt;
+        },
+        (err: unknown) => {
+          recordStopReceipt(stopped, { outcome: 'failed' });
+          throw err;
+        }
+      );
     })
     .catch((err: unknown) => {
       logger.warn('[Sessions] Could not stop a signed-out chat', { chatId, ...logError(err) });

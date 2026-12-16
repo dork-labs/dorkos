@@ -52,8 +52,8 @@
  *
  * @module services/core/agent-identity/capability-gate-audit
  */
-import type { ActivityService } from '../../activity/activity-service.js';
-import { activityActorForIdentity } from '../../activity/activity-actor.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
+import { activityActorForIdentity } from '../../record/activity/activity-actor.js';
 import type { TierEnforcementAttempt } from '../capabilities/index.js';
 
 /**
@@ -77,7 +77,7 @@ export function createCapabilityGateAuditObserver(
 ): (attempt: TierEnforcementAttempt) => void {
   return ({ action, identity, decision, permission }) => {
     // One naming of an actor, shared with the attribution observer next door and
-    // the extension write routes (`services/activity/activity-actor.ts`).
+    // the extension write routes (`services/record/activity/activity-actor.ts`).
     const actor = activityActorForIdentity(identity);
     const label = actor.actorLabel;
 

@@ -5,7 +5,7 @@
  * - **Turn code** is `src/services/session/**` plus `src/services/runtimes/**`. The conversation
  *   folders (`services/conversations/`, space side by `contributing/architecture-target.md` §3) are
  *   outside the rule's domains until a follow-up brings them under it after T6b.
- * - **The space-side domains** under the rule are the fourteen of §3.4. `routes/` and
+ * - **The space-side domains** under the rule are those of §3.4 (fourteen there; audit and activity are one `record` domain here). `routes/` and
  *   `services/core/` join when DOR-4921 sorts `core` into sides.
  * - A file in a space-side domain imports nothing from turn code, type-only imports included (a
  *   type the space side needs belongs in `packages/shared`), beyond what its entry in
@@ -29,7 +29,7 @@ const SRC = resolve(SERVER, 'src');
 /** The baseline file, relative to the server package. */
 export const BASELINE_FILE = 'eslint-rules/turn-port-boundary.baseline.json';
 
-/** The fourteen space-side domains the rule holds (§3.4). */
+/** The space-side domains the rule holds: §3.4's fourteen, with audit and activity under `record`. */
 export const SPACE_DOMAINS = [
   'rooms',
   'tasks',
@@ -42,8 +42,7 @@ export const SPACE_DOMAINS = [
   'todos',
   'work-queue',
   'notifications',
-  'audit',
-  'activity',
+  'record', // audit and activity (§3.4 names them apart; both live under record/)
   'search',
 ];
 

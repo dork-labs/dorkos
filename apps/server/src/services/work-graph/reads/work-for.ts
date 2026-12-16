@@ -15,7 +15,7 @@
  * the chat's own.
  *
  * **What a reader may not read (Security, DOR-4970; the audit scrub rule,
- * `audit/audit-session-scrub.ts`).** What was done is the space's to read;
+ * `record/audit/audit-session-scrub.ts`).** What was done is the space's to read;
  * where it was done is private. So an item linked only from chats the reader
  * may not read is still listed, but each such link carries only its relation
  * and the day it was recorded: no chat, no time finer than the day, no
@@ -33,7 +33,7 @@ import type { WorkItem, WorkItemLink, WorkKind, WorkPage } from '@dorkos/shared/
 import type { LineageReads } from '../lineage-reads.js';
 import { decodePageCursor, encodePageCursor, pairOf } from './page-cursor.js';
 import { PrivateRows } from './private-rows.js';
-import type { AuditReader } from '../../audit/visibility.js';
+import type { AuditReader } from '../../record/audit/visibility.js';
 import { WORK_LINK_RELATIONS, type WorkLink, type WorkLinkStore } from '../work-link-store.js';
 
 /** The relations an item's links list: every one but a claim's end (see the module header). */

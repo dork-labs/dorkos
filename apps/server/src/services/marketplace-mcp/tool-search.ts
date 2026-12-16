@@ -2,8 +2,12 @@
  * `marketplace_search` MCP tool handler.
  *
  * Aggregates `marketplace.json` entries across every configured marketplace
- * source and applies filters (type, category, tags, free-text query) before
- * returning a JSON-encoded result list. Used by the external `/mcp` server so
+ * source, merged with each source's `dorkos.json` sidecar (where a package's
+ * `type`, `categories` and `featured` flag live), and applies filters (type,
+ * category, tags, free-text query) before returning a JSON-encoded result
+ * list. A source whose sidecar cannot be read (offline: the sidecar has no
+ * cache) is searched on its `marketplace.json` alone, as the package listing
+ * does. Used by the external `/mcp` server so
  * client agents (Claude Code, Cursor, etc.) can discover installable
  * DorkOS packages.
  *
@@ -15,8 +19,14 @@
  * @module services/marketplace-mcp/tool-search
  */
 import { z } from 'zod';
-import type { MarketplaceJsonEntry } from '@dorkos/marketplace';
+import {
+  mergeMarketplace,
+  primaryCategory,
+  type DorkosSidecar,
+  type MergedMarketplaceEntry,
+} from '@dorkos/marketplace';
 
+import type { MarketplaceSource } from '../marketplace/types.js';
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
 
 /**
@@ -44,8 +54,20 @@ export const SearchInputZodSchema = z.object(SearchInputSchema);
 /** Validated input for the `marketplace_search` tool. */
 export type SearchInput = z.infer<typeof SearchInputZodSchema>;
 
-/** Internal shape used while aggregating entries from multiple sources. */
-type EntryWithMarketplace = MarketplaceJsonEntry & { marketplace: string };
+/**
+ * Internal shape used while aggregating entries from multiple sources: the
+ * merged entry plus the sidecar-or-inline fields the filters and the result
+ * read, resolved once.
+ */
+type EntryWithMarketplace = MergedMarketplaceEntry & {
+  marketplace: string;
+  /** Sidecar type, else an inline `type`, else `'plugin'`. */
+  resolvedType: string;
+  /** Every category the package belongs to, primary first. */
+  resolvedCategories: string[];
+  /** Sidecar featured flag, else an inline `featured`. */
+  resolvedFeatured: boolean | undefined;
+};
 
 /**
  * Build the `marketplace_search` MCP tool handler bound to a dependency
@@ -54,8 +76,9 @@ type EntryWithMarketplace = MarketplaceJsonEntry & { marketplace: string };
  * Filter ordering — applied in this exact sequence so each pass narrows the
  * working set before the next runs:
  *
- *   1. `type` (defaults missing types to `'plugin'`)
- *   2. `category` (exact match)
+ *   1. `type` (sidecar, then inline, then `'plugin'`)
+ *   2. `category` (case-insensitive; any of the sidecar `categories`, an
+ *      inline `categories` list, or the legacy singular `category`)
  *   3. `tags` (any-of match)
  *   4. `query` (case-insensitive substring across name, description, tags)
  *
@@ -75,12 +98,13 @@ export function createSearchHandler(
     const payload = {
       results: filtered.slice(0, args.limit).map((r) => ({
         name: r.name,
-        type: r.type ?? 'plugin',
+        type: r.resolvedType,
         description: r.description,
-        category: r.category,
+        category: r.resolvedCategories[0],
+        categories: r.resolvedCategories.length > 0 ? r.resolvedCategories : undefined,
         tags: r.tags,
         marketplace: r.marketplace,
-        featured: r.featured,
+        featured: r.resolvedFeatured,
       })),
       total: filtered.length,
     };
@@ -98,8 +122,10 @@ export function createSearchHandler(
 
 /**
  * Walk every relevant marketplace source and collect its `marketplace.json`
- * entries, tagging each entry with the source name it came from. Failures to
- * fetch a single source are logged via `deps.logger.warn` and skipped.
+ * entries merged with its `dorkos.json` sidecar, tagging each entry with the
+ * source name it came from. Failures to fetch a single source's
+ * `marketplace.json` are logged via `deps.logger.warn` and skipped; a sidecar
+ * that cannot be read counts as absent, as it does in the package listing.
  */
 async function collectEntries(
   deps: MarketplaceMcpDeps,
@@ -113,9 +139,12 @@ async function collectEntries(
   const aggregated: EntryWithMarketplace[] = [];
   for (const source of candidates) {
     try {
-      const json = await deps.fetcher.fetchMarketplaceJson(source);
-      for (const entry of json.plugins) {
-        aggregated.push({ ...entry, marketplace: source.name });
+      const [json, sidecar] = await Promise.all([
+        deps.fetcher.fetchMarketplaceJson(source),
+        fetchSidecar(deps, source),
+      ]);
+      for (const entry of mergeMarketplace(json, sidecar).entries) {
+        aggregated.push(resolveEntry(entry, source.name));
       }
     } catch (err) {
       deps.logger.warn('[marketplace_search] failed to fetch marketplace.json', {
@@ -128,6 +157,62 @@ async function collectEntries(
 }
 
 /**
+ * Read a source's sidecar. The real fetcher already answers `null` for any
+ * failure; the catch keeps a fetcher that throws from dropping the whole
+ * source, since its `marketplace.json` is still searchable without it.
+ */
+async function fetchSidecar(
+  deps: MarketplaceMcpDeps,
+  source: MarketplaceSource
+): Promise<DorkosSidecar | null> {
+  try {
+    return await deps.fetcher.fetchDorkosSidecar(source);
+  } catch (err) {
+    deps.logger.debug('[marketplace_search] dorkos.json unreadable, searching without it', {
+      marketplace: source.name,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return null;
+  }
+}
+
+/**
+ * Resolve the fields search reads from a merged entry. The sidecar wins, the
+ * way the package listing reads it; inline values (a passthrough key in a
+ * non-strict `marketplace.json`) are the fallback, and the legacy singular
+ * `category` is folded in so packages that predate `categories[]` still match.
+ */
+function resolveEntry(entry: MergedMarketplaceEntry, marketplace: string): EntryWithMarketplace {
+  const inline = entry as MergedMarketplaceEntry & {
+    type?: unknown;
+    categories?: unknown;
+    featured?: unknown;
+  };
+  const inlineCategories = Array.isArray(inline.categories)
+    ? inline.categories.filter((c): c is string => typeof c === 'string')
+    : undefined;
+  const list = entry.dorkos?.categories ?? inlineCategories;
+  const primary = primaryCategory(list, entry.category);
+  const resolvedCategories = [
+    ...new Set([
+      ...(primary ? [primary] : []),
+      ...(list ?? []),
+      ...(entry.category ? [entry.category] : []),
+    ]),
+  ];
+  return {
+    ...entry,
+    marketplace,
+    resolvedType:
+      entry.dorkos?.type ?? (typeof inline.type === 'string' ? inline.type : undefined) ?? 'plugin',
+    resolvedCategories,
+    resolvedFeatured:
+      entry.dorkos?.featured ??
+      (typeof inline.featured === 'boolean' ? inline.featured : undefined),
+  };
+}
+
+/**
  * Apply the four filter passes (type → category → tags → query) in order.
  * Pure function — does not touch I/O — so it stays trivially testable.
  */
@@ -136,12 +221,14 @@ function applyFilters(entries: EntryWithMarketplace[], args: SearchInput): Entry
 
   if (args.type) {
     const wantedType = args.type;
-    results = results.filter((r) => (r.type ?? 'plugin') === wantedType);
+    results = results.filter((r) => r.resolvedType === wantedType);
   }
 
   if (args.category) {
-    const wantedCategory = args.category;
-    results = results.filter((r) => r.category === wantedCategory);
+    const wantedCategory = args.category.toLowerCase();
+    results = results.filter((r) =>
+      r.resolvedCategories.some((c) => c.toLowerCase() === wantedCategory)
+    );
   }
 
   if (args.tags?.length) {

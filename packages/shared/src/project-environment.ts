@@ -60,6 +60,10 @@ export const SYSTEM_NAMES_DORKOS_READS: ReadonlySet<string> = new Set([
   // The shell Claude Code runs commands in, which the shell guard reads its words as.
   'CLAUDE_CODE_SHELL',
   'TERM',
+  // The locale: one region signal for the per-build telemetry default.
+  'LC_ALL',
+  'LC_MESSAGES',
+  'LANG',
   'EDITOR',
   'NO_COLOR',
   'COMSPEC',

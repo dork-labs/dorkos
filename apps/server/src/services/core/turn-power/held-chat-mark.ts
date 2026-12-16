@@ -93,7 +93,11 @@ export function isOwnersCleanTurn(opts: MessageOpts | undefined): boolean {
   return opts !== undefined && ownersCleanTurns.has(opts);
 }
 
-/** Forget every vouched send. For tests. */
+/**
+ * Forget every vouched send. For tests.
+ *
+ * @internal Exported for testing.
+ */
 export function resetHeldChatMarks(): void {
   ownersCleanSends.clear();
 }

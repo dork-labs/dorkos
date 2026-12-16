@@ -20,7 +20,7 @@ import {
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import {
   WritesBackConnectionNotFoundError,
   WritesBackUnsupportedAppError,
@@ -41,7 +41,7 @@ import { CONNECTED_APPS } from './connector-step-up.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 
 /** Event type for writes back turned on or off for one connected app. */
-export const WRITES_BACK_CHANGED_EVENT = 'connectors.writes_back_changed';
+const WRITES_BACK_CHANGED_EVENT = 'connectors.writes_back_changed';
 
 /** What the writes-back routes read. */
 export interface ConnectorWritesBackRouterDeps extends ConnectorOwnerBoundaryDeps {

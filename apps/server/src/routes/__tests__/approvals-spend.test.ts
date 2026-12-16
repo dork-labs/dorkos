@@ -20,7 +20,7 @@ import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { ApprovalService, hashApprovalInput } from '../../services/core/approvals/index.js';
 import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import { createApprovalsRoutes } from '../approvals.js';
 import { createStepUpRoutes } from '../step-up.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';

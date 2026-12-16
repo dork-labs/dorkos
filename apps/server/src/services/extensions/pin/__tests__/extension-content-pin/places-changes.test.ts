@@ -16,7 +16,7 @@ import { ExtensionCompiler } from '../../../extension-compiler.js';
 import { BASE_BUILD, HEAD_BUILD, writeDorkAppBuild } from '../dork-apps-build-fixture.js';
 import { placeSnapshots } from '../../extension-snapshot-placement.js';
 import { isPendingApproval } from '../../../extension-approval-queue.js';
-import { initAuditTrail, type AuditTrail } from '../../../../audit/audit-trail.js';
+import { initAuditTrail, type AuditTrail } from '../../../../record/audit/audit-trail.js';
 import { waitingPlacesOf } from '../../../isolation/place-grace.js';
 import type { ExtensionsConfig } from '../../../extension-enable-resolution.js';
 import { approvedVersionOf } from '../../extension-content-pin.js';

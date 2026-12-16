@@ -39,6 +39,8 @@ export interface ServerLaunchSpec {
   host: string;
   /** Pre-allocated TCP port the server binds. */
   port: number;
+  /** The owning eval scope, also used by the harness to cancel startup and health polling. */
+  signal?: AbortSignal;
   /**
    * The controlled `CLAUDE_CONFIG_DIR` the launched server's runtime must read
    * its USER-level Claude configuration from — the sandbox's seeded config dir

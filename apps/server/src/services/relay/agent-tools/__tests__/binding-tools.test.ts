@@ -14,7 +14,7 @@ import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../../audit/session-visibility.js';
+} from '../../../record/audit/session-visibility.js';
 import { createRelayToolReach } from '../../../../startup/agent-tool-reach/relay-tool-reach.js';
 
 /** Create a mock BindingStore with default stubs. */

@@ -9,7 +9,7 @@
  *
  * @module services/decisions/triage-wiring
  */
-import { recordAudit } from '../audit/audit-trail.js';
+import { recordAudit } from '../record/audit/audit-trail.js';
 import { configManager } from '../core/config-manager.js';
 import { creditsCanBeHad, creditsKilled } from '../core/cloud/credits-availability.js';
 import { heldCreditsToken } from '../core/cloud/credits-inference.js';

@@ -229,8 +229,9 @@ describe('UserConfigSchema telemetry', () => {
     errorReporting: false,
     lastPromptedVersion: null,
     usage: false,
-    linkAnalyticsToAccount: false,
     aiMetadata: false,
+    channelNotice: null,
+    destinations: { alsoSendToDorkos: true, list: [] },
   };
 
   it('telemetry defaults every channel off when omitted', () => {

@@ -27,10 +27,14 @@
 import type { Items } from './rules.ts';
 
 /** Why a list never pages. */
-export type ListPagingExemptionCategory =
+type ListPagingExemptionCategory =
   'avoid-list' | 'order-not-reproducible' | 'small-fixed' | 'read-whole' | 'waits-later-item';
 
-/** Every category, for the tests. */
+/**
+ * Every category, for the tests.
+ *
+ * @internal Exported for testing.
+ */
 export const LIST_PAGING_EXEMPTION_CATEGORIES: readonly ListPagingExemptionCategory[] = [
   'avoid-list',
   'order-not-reproducible',
@@ -55,8 +59,7 @@ const RELAY = 'Relay message view; the one message system (roadmap item 17) reti
 const EVENTS = 'Connection events wait for one wake (roadmap item 9).';
 const PER_CHAT = "One chat's own read; the architect keeps per-chat reads out of paging.";
 const ROOMS = 'Room lists wait for the rooms and mini app rework; paged then if still a list.';
-const MESH_PATHS =
-  'Every agent, unpaged; the A5 paging work pages it with the reads routes/mesh.ts:6 names.';
+const MESH_PATHS = 'Every agent, unpaged; the A5 paging work pages it.';
 const RUNTIME = "One runtime's accounts on this computer: a handful at most.";
 
 const e = (
@@ -65,7 +68,11 @@ const e = (
   reason: string
 ): ListPagingExemption => ({ method: 'GET', path, category, reason });
 
-/** Every list `list-paging` never counts, grouped by category. */
+/**
+ * Every list `list-paging` never counts, grouped by category.
+ *
+ * @internal Exported for testing.
+ */
 export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   // The architect's avoid list.
   e('/api/relay/dead-letters', 'avoid-list', RELAY),
@@ -130,11 +137,6 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     '/api/extensions/{id}/room-access',
     'small-fixed',
     "One mini app's picked room ids: at most 50 (ROOM_ACCESS_MAX)."
-  ),
-  e(
-    '/api/agents/{agentId}/work-queue',
-    'small-fixed',
-    "One agent's queue: at most 200 waiting, what runs, and the last 20 ended."
   ),
   e(
     '/api/canvas/docs/{id}/channel',
@@ -351,6 +353,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   ),
   e('/api/debug/refusals', 'small-fixed', 'Incident read: the last 256 refusals at most.'),
   e(
+    '/api/telemetry-destinations',
+    'small-fixed',
+    'Where usage data goes: at most five destinations, one view.'
+  ),
+  e(
     '/api/debug/phantom-cancellations',
     'small-fixed',
     'Counters since boot and the last 64 cancelled batches at most.'
@@ -424,6 +431,7 @@ export function withoutExemptLists(
  *
  * @param items - What `listPagingItems` found, before exemptions.
  * @param exemptions - The lists never counted.
+ * @internal Exported for testing.
  */
 export function staleExemptions(
   items: Items,

@@ -20,6 +20,8 @@ import { logger } from '../../../../lib/logger.js';
 /**
  * The one message the agent gets after a hand back. Fixed text, with nothing from
  * the page in it: the agent reads the page through its own tools.
+ *
+ * @internal Exported for testing.
  */
 export const HANDED_BACK_MESSAGE = 'I’m done in the browser. Please continue.';
 
@@ -49,6 +51,7 @@ export function handBackWake(deps: HandBackWakeDeps): (handoff: LocalBrowserHand
           // message, sent to the chat they were helping.
           origin: { kind: 'interactive' },
           tier: 'owner',
+          // No ceiling on purpose: the person's own message, never one DorkOS starts (`ceilingForCarryOn`).
         },
       });
     } catch (error) {

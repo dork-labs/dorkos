@@ -290,6 +290,8 @@ vi.mock('@/layers/features/approvals', () => ({
 vi.mock('@/layers/features/command-palette', () => ({
   CommandPaletteDialog: () => null,
   MessageSearchDialog: () => null,
+  registerPaletteCommandHandler: () => {},
+  unregisterPaletteCommandHandler: () => {},
 }));
 
 vi.mock('@/layers/features/shortcuts', () => ({
@@ -492,9 +494,7 @@ vi.mock('@/layers/features/right-panel', () => ({
 // with the panel they open — stubbed here so the shell mounts without a router.
 vi.mock('@/layers/features/profile', () => ({
   useProfileShortcut: () => {},
-  useProfileDockDeepLink: () => {},
   useProfileRootLinks: () => {},
-  useLegacyProfileLinkRedirect: () => {},
 }));
 
 vi.mock('@/layers/shared/model/use-favicon', () => ({

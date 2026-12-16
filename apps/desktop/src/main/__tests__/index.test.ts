@@ -252,9 +252,7 @@ describe('dorkos:// deep links (D2) and the pending-navigation handoff (D3)', ()
   });
 
   /** Look up the handler `../index` registered for `ipcMain.handle(channel, ...)`. */
-  async function getHandler(
-    channel: string
-  ): Promise<(event: Electron.IpcMainInvokeEvent) => unknown> {
+  async function getHandler(channel: string) {
     const { ipcMain } = await getElectronMock();
     const call = vi.mocked(ipcMain.handle).mock.calls.find(([ch]) => ch === channel);
     if (!call) throw new Error(`no ipcMain.handle registered for "${channel}"`);
@@ -330,9 +328,7 @@ describe('Windows/Linux deep links (argv delivery)', () => {
   });
 
   /** Look up the handler `../index` registered for `ipcMain.handle(channel, ...)`. */
-  async function getHandler(
-    channel: string
-  ): Promise<(event: Electron.IpcMainInvokeEvent) => unknown> {
+  async function getHandler(channel: string) {
     const { ipcMain } = await getElectronMock();
     const call = vi.mocked(ipcMain.handle).mock.calls.find(([ch]) => ch === channel);
     if (!call) throw new Error(`no ipcMain.handle registered for "${channel}"`);
@@ -396,11 +392,12 @@ describe('update IPC handlers', () => {
 
   /**
    * An IPC event from a frame at `url`. `subframe` makes the sender a frame
-   * inside the page rather than the page itself.
+   * inside the page rather than the page itself; `origin` is the frame's real
+   * security origin, `"null"` for a document served with a CSP sandbox.
    */
-  function ipcEventFrom(url: string, { subframe = false } = {}): Electron.IpcMainEvent {
+  function ipcEventFrom(url: string, { subframe = false, origin = new URL(url).origin } = {}) {
     const mainFrame = { url: OWN_URL };
-    const senderFrame = subframe ? { url } : Object.assign(mainFrame, { url });
+    const senderFrame = subframe ? { url } : Object.assign(mainFrame, { url, origin });
     return { senderFrame, sender: { mainFrame } } as unknown as Electron.IpcMainEvent;
   }
 
@@ -444,10 +441,11 @@ describe('update IPC handlers', () => {
         expect(action).not.toHaveBeenCalled();
       });
 
-      it('ignores a page at a foreign origin', async () => {
+      it('ignores a page at a foreign origin, or a sandboxed one at our own URL', async () => {
         const { handler, action } = await bootUpdateHandler(channel);
 
         handler(ipcEventFrom('https://example.test/'));
+        handler(ipcEventFrom(OWN_URL, { origin: 'null' }));
 
         expect(action).not.toHaveBeenCalled();
       });

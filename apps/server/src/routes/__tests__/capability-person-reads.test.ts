@@ -44,10 +44,10 @@ import {
   PERSON_READ_REASON,
   PERSON_READ_WINDOW_MS,
 } from '../../services/core/agent-identity/capability-attribution.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
-import { AuditLog } from '../../services/audit/audit-log.js';
-import { AccountIds } from '../../services/audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import { todoViewDomain } from '../../services/todos/todo-http-capabilities.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import type { ApiEnv } from '../../http/api-chain.js';
@@ -207,7 +207,8 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
   it('lets the person read on the REST path, audited as the person’s rest-proof read', async () => {
     const res = await request(serve()).get('/api/todos');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ...LIST, nextCursor: null });
+    // With no owner account the person here is proven, so they answer agents' to-dos too.
+    expect(res.body).toEqual({ ...LIST, answersAgentTodos: true, nextCursor: null });
     expect(personReads()).toEqual([
       expect.objectContaining({
         operation: 'access',
@@ -293,6 +294,7 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
     expect(context.personRead).toBe('rest-proof');
     expect(Object.keys(context.request).sort()).toEqual([
       'accountOwner',
+      'agentShellDoor',
       'atThisComputerWithoutProgramKey',
       'clearsAgentBar',
       'fromNetwork',

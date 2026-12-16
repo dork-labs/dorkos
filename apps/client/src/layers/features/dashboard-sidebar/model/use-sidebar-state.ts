@@ -29,12 +29,16 @@ import {
   useExecutionExceptions,
   useResolvedAgents,
 } from '@/layers/entities/agent';
-import { toSidebarModelPrefs, useSidebarPrefs } from '@/layers/entities/config';
+import {
+  toSidebarModelPrefs,
+  usePublishedPagesState,
+  useSidebarPrefs,
+} from '@/layers/entities/config';
 import { appAccessibleName, useAppCatalog } from '@/layers/entities/extension';
 import { useInteractionTimestamps } from '@/layers/entities/interactions';
 import { useMeshAgentPaths } from '@/layers/entities/mesh';
 import { useRooms } from '@/layers/entities/room';
-import { useTodoBadge, useTodosEnabled } from '@/layers/entities/todo';
+import { useTodoBadge } from '@/layers/entities/todo';
 import {
   RECENT_SESSIONS_WINDOW,
   useAgentAttentionMap,
@@ -192,6 +196,7 @@ function useActiveTarget(roomKindOf: (roomId: string) => 'channel' | 'dm'): Side
     if (pathname === '/todos') return { kind: 'command', commandId: 'open-todos' };
     if (pathname === '/team') return { kind: 'command', commandId: 'open-directory' };
     if (pathname === '/apps') return { kind: 'command', commandId: 'open-apps' };
+    if (pathname === '/published-pages') return { kind: 'command', commandId: 'open-pages' };
     if (addOnExtensionId !== null && addOnPath !== null) {
       return { kind: 'add-on', extensionId: addOnExtensionId, path: addOnPath };
     }
@@ -378,14 +383,13 @@ export function useSidebarState(): SidebarState {
   }, [catalog]);
 
   // ── The To-dos door (DOR-3088) ──
-  // Absent while to-dos are off. Its count is the list answer's own badge, a number, so the memo
-  // holds across refetches that leave it where it was.
-  const todosEnabled = useTodosEnabled();
-  const todoBadge = useTodoBadge({ enabled: todosEnabled });
-  const todos = useMemo<SidebarTodosDoor | null>(
-    () => (todosEnabled ? { badge: todoBadge } : null),
-    [todosEnabled, todoBadge]
-  );
+  // Its count is the list answer's own badge, a number, so the memo holds across refetches that
+  // leave it where it was.
+  const todoBadge = useTodoBadge();
+  const todos = useMemo<SidebarTodosDoor>(() => ({ badge: todoBadge }), [todoBadge]);
+
+  // ── The Published pages door (DOR-5302) ── absent while a person has it off.
+  const publishedPages = usePublishedPagesState().enabled;
 
   return useMemo(
     () => ({
@@ -401,6 +405,7 @@ export function useSidebarState(): SidebarState {
       mentions,
       apps,
       todos,
+      publishedPages,
       activeTarget,
     }),
     [
@@ -416,6 +421,7 @@ export function useSidebarState(): SidebarState {
       mentions,
       apps,
       todos,
+      publishedPages,
       activeTarget,
     ]
   );

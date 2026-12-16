@@ -47,7 +47,7 @@ import {
 } from '../../../core/capabilities/permission-enforcement.js';
 import { escalatedGrantFor } from '../../../core/capabilities/tool-call-escalation.js';
 import { eventFanOut } from '../../../core/event-fan-out.js';
-import { runWithAuditActor } from '../../../audit/audit-context.js';
+import { runWithAuditActor } from '../../../record/audit/audit-context.js';
 import type { AgentIdentity } from '../../../core/agent-identity/index.js';
 import { permissionActions } from '../../../core/permissions/index.js';
 import { composeCapabilityRegistryForDocs } from '../../../core/self-description/dorkos-registry.js';

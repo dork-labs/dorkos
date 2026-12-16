@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expandTilde } from '../../../lib/boundary.js';
-import { isProtectedLaunchFolder } from '../../session/launch/launch-caller.js';
+import { folderMayHoldTurns } from '../../core/computer-reads/computer-reads.js';
 import type { CreateScheduledTaskRefusal } from './create-task.js';
 import type { TaskLifecycleDeps } from './create-task-deps.js';
 
@@ -77,7 +77,11 @@ async function isSafeRunHome(
     const atOrAboveHome =
       aboveHome !== '..' && !aboveHome.startsWith(`..${path.sep}`) && !path.isAbsolute(aboveHome);
     const refusedHome = atOrAboveHome && !(allowHome && aboveHome === '');
-    if (refusedHome || real === (await realOr(dorkHome)) || isProtectedLaunchFolder(real, real)) {
+    if (
+      refusedHome ||
+      real === (await realOr(dorkHome)) ||
+      folderMayHoldTurns(real, real) === 'no'
+    ) {
       return false;
     }
     return (await fs.stat(real)).isDirectory();

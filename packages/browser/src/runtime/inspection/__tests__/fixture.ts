@@ -19,7 +19,7 @@ const library = new Map(
     return [f.path, bytes] as const;
   })
 );
-if (library.size !== 116 || [...library.values()].reduce((n, b) => n + b.length, 0) !== 13747382)
+if (library.size !== 116 || [...library.values()].reduce((n, b) => n + b.length, 0) !== 13973206)
   throw Error('SOURCE_CENSUS_CHANGED');
 export { corpus };
 export function fixture() {
@@ -28,10 +28,10 @@ export function fixture() {
     schemaVersion: 1,
     installationId: 'fixture_installation',
     packageName: 'playwright-core',
-    packageVersion: '1.65.0-alpha-2026-10-30',
+    packageVersion: '1.65.2',
     libraryDistributionSHA256: DISTRIBUTION,
-    chromiumRevision: '1252',
-    observedVersion: '157.0.8103.15',
+    chromiumRevision: '1255',
+    observedVersion: '159.0.8154.6',
     platform: 'darwin',
     arch: 'arm64',
     executablePath: 'bin/chromium',

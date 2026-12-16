@@ -21,9 +21,9 @@ const SEVERAL: WorkLeftRunningPart = {
   tasks: [
     { taskId: 'tail', command: 'tail -f ~/.dork/logs/dorkos.log' },
     {
-      taskId: 'linear',
+      taskId: 'export',
       command:
-        'composio execute LINEAR_CREATE_LINEAR_ISSUE --account dorkos -d @/tmp/lin-c/a.json && composio execute LINEAR_CREATE_LINEAR_ISSUE --account dorkos -d @/tmp/lin-c/b.json',
+        'node scripts/export-report.mjs --input /tmp/report/a.json && node scripts/export-report.mjs --input /tmp/report/b.json',
     },
     { taskId: 'build', command: 'pnpm --filter @dorkos/server build' },
   ],

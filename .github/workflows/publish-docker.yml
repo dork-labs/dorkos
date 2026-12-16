@@ -214,9 +214,13 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           platforms: linux/amd64,linux/arm64
+          # The last build-arg writes the official-release Docker stamp
+          # (ADR 261122-133041). This job is the only place it is set: the hub
+          # image below carries none, and a local `docker build` none either.
           build-args: |
             INSTALL_MODE=npm
             DORKOS_VERSION=${{ steps.version.outputs.version }}
+            DORKOS_BUILD_STAMP=docker
           cache-from: type=gha
           # No cache-to (DOR-4635): mode=max multi-arch layers wrote ~3.9 GB
           # per release and pushed the repo past its 10 GB cache budget,

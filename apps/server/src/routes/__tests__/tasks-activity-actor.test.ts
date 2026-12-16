@@ -72,7 +72,7 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { TaskRegistrar } from '../../services/tasks/task-registrar.js';
 import { TaskStore } from '../../services/tasks/task-store.js';
 import type { TaskSchedulerService } from '../../services/tasks/task-scheduler-service.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import { createScheduledTask } from '../../services/tasks/lifecycle/create-task.js';
 import { deleteOrDeclineTask } from '../../services/tasks/lifecycle/delete-task.js';
 

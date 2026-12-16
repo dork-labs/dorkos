@@ -17,13 +17,13 @@
 import type { Context } from 'hono';
 import { problemBody, sendProblem, type ProblemStatus } from '@dorkos/http-kit';
 import { PROBLEM_CODES, type Problem, type ProblemCode } from '@dorkos/shared/problem';
-import { WORK_QUEUE_MAX_QUEUED } from '@dorkos/shared/work-queue-schemas';
 import { PERSON_ONLY_AGENT_HINTS } from '@dorkos/shared/capabilities';
 import { TODO_TOOL_REFUSALS } from '../services/todos/todo-refusals.js';
 import { MESH_TOOL_REFUSALS } from '../services/mesh/doors/mesh-refusals.js';
 import { PROGRAM_TOOL_REFUSALS } from '../services/core/auth/programs/program-refusals.js';
 import { PROGRAM_CLAIM_TOOL_REFUSALS } from '../services/conversations/claims/program-claim-refusals.js';
 import { GLOBAL_MCP_TOOL_REFUSALS } from '../services/mesh/global-mcp/global-mcp-refusals.js';
+import { TELEMETRY_DESTINATION_TOOL_REFUSALS } from '../services/telemetry/sink/destination-refusals.js';
 import { SESSION_RELAY_TOOL_REFUSALS } from '../services/core/session-relay-doors/session-relay-refusals.js';
 import { MARKETPLACE_TOOL_REFUSALS } from '../services/marketplace/doors/marketplace-refusals.js';
 import {
@@ -48,6 +48,9 @@ import { PROJECT_TOOL_REFUSALS } from '../services/projects/project-capabilities
 import { TEAM_TOOL_REFUSALS } from '../services/identity/team-capabilities.js';
 import { CANVAS_DOC_TOOL_REFUSALS } from '../services/canvas/doc-channel/doors/doc-read-refusals.js';
 import { CONTINUE_OPTIONS_TOOL_REFUSALS } from '../services/core/runtime-doors/continue-options-capability.js';
+import { PUBLISHING_TOOL_REFUSALS } from '../services/publishing/publishing-refusals.js';
+import { ONBOARDING_TOOL_REFUSALS } from '../services/core/onboarding/welcome-capability.js';
+import { LINEAR_QUERY_TOOL_REFUSALS } from '../services/connectors/execution/linear-query/linear-query-refusals.js';
 import {
   CAPABILITY_SERVICES,
   serviceOffSentence,
@@ -77,10 +80,19 @@ interface Refusal {
    * The refusal's own fields sent beside the sentence as extension members, when
    * a client needs them to recover (a stale save's file as it is now). Only the
    * names listed here, and only string values or one flat object of strings, are
-   * sent. Two entries use it, `FILE_CHANGED_SINCE_OPENED` (`files.save`) and
-   * `CHAT_ALREADY_BOUND` (the chat route writes); {@link codesThatCarry} pins that.
+   * sent. Three entries use it, `FILE_CHANGED_SINCE_OPENED` (`files.save`),
+   * `CHAT_ALREADY_BOUND` (the chat route writes) and `LINEAR_QUERY_REFUSED` (the rule a
+   * checked Linear query broke, DOR-5645); {@link codesThatCarry} pins that.
    */
   readonly carries?: readonly string[];
+  /**
+   * The extension members, drawn from the refusal by the entry's own schema, for a
+   * refusal whose members are more than strings (a published page's limit and its
+   * number, the new file list). Only what the schema reads is sent.
+   */
+  readonly extensions?: (payload: unknown) => Readonly<Record<string, unknown>> | undefined;
+  /** Send the refusal's own `retryAfterMs`, and so a `Retry-After` header. */
+  readonly retries?: true;
 }
 
 /** The sentence each refusal family answers with, when no tool code says more. */
@@ -294,14 +306,6 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
     detail: 'Send an id or a dork: reference of the right kind.',
   },
   INVALID_CURSOR: { code: 'invalid_request', detail: INVALID_CURSOR_DETAIL },
-  WORK_ITEM_NOT_FOUND: { code: 'not_found', detail: 'No item in a work queue has that id.' },
-  WORK_ITEM_STARTED: { code: 'conflict', detail: 'That item has already started.' },
-  WORK_ITEM_NOT_ENDED: { code: 'conflict', detail: 'That item has not ended.' },
-  WORK_QUEUE_FULL: {
-    code: 'conflict',
-    detail: `This queue already has ${WORK_QUEUE_MAX_QUEUED} items waiting.`,
-  },
-  WORK_ITEM_BAD_CWD: { code: 'invalid_request', detail: 'The folder must be an absolute path.' },
   // The task reads kept the hand routes' sentence (`tasks/view/task-view-capabilities.ts`).
   TASK_RUN_NOT_FOUND: { code: 'not_found', detail: 'No run has that id.' },
   TASKS_UNAVAILABLE: {
@@ -322,6 +326,7 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // The MCP servers a person adds for every agent keep their hand routes' codes and
   // sentences (`services/mesh/global-mcp/global-mcp-person-capabilities.ts`).
   ...GLOBAL_MCP_TOOL_REFUSALS,
+  ...TELEMETRY_DESTINATION_TOOL_REFUSALS,
   // Chat from the web's doors (`services/core/session-relay-doors/session-relay-refusals.ts`).
   ...SESSION_RELAY_TOOL_REFUSALS,
   TODO_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent on the team has that id.' },
@@ -375,6 +380,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...RELAY_SETUP_TOOL_REFUSALS,
   // The chat route writes kept the hand routes' codes and sentences (A1 ruling R6).
   ...CHAT_ROUTE_TOOL_REFUSALS,
+  // The shell's checked Linear query (DOR-5645): a refusal carries only its rule's name.
+  ...LINEAR_QUERY_TOOL_REFUSALS,
   // A project's agent-file status kept its hand route's codes and sentences (DOR-4978).
   ...HARNESS_TOOL_REFUSALS,
   // The claim feed kept its hand routes' codes and sentences (DOR-4978).
@@ -386,6 +393,10 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...CANVAS_DOC_TOOL_REFUSALS,
   // The default agent kept its hand route's code and sentence (DOR-4978).
   ...DEFAULT_AGENT_TOOL_REFUSALS,
+  // Published pages (spec publish-and-share §8.3), each with its own members.
+  ...PUBLISHING_TOOL_REFUSALS,
+  // DorkBot's first-run welcome kept its hand route's codes and sentences (DOR-4978).
+  ...ONBOARDING_TOOL_REFUSALS,
 };
 
 /** How a tool code ends or starts, and the family that spelling means. */
@@ -471,7 +482,11 @@ function carried(
     : undefined;
 }
 
-/** The tool codes whose refusal carries fields to the caller; pinned by a test. */
+/**
+ * The tool codes whose refusal carries fields to the caller; pinned by a test.
+ *
+ * @internal Exported for testing.
+ */
 export function codesThatCarry(): string[] {
   return Object.keys(TOOL_REFUSALS).filter((code) => TOOL_REFUSALS[code]?.carries);
 }
@@ -509,11 +524,15 @@ export function toolRefusalProblem(payload: unknown): Problem {
       ? family('invalid_request')
       : (TOOL_REFUSALS[code] ?? sharedCode(code) ?? familyOf(code));
   const listed = typeof error === 'string' && refusal.alsoSays?.includes(error);
-  const extensions = carried(payload, refusal.carries);
+  const extensions = refusal.extensions?.(payload) ?? carried(payload, refusal.carries);
+  const wait = refusal.retries
+    ? (payload as { retryAfterMs?: unknown } | null)?.retryAfterMs
+    : undefined;
   return problemBody(refusal.code, {
     detail: listed ? error : refusal.detail,
     ...(refusal.status === undefined ? {} : { status: refusal.status }),
     ...(extensions ? { extensions } : {}),
+    ...(typeof wait === 'number' ? { retryAfterMs: wait } : {}),
   });
 }
 
@@ -556,6 +575,7 @@ const GATE_REFUSALS: Readonly<Record<TierDeniedReason, Refusal>> = {
  *
  * @param payload - The gate's refusal.
  * @returns The problem document, always a `403`.
+ * @internal Exported for testing.
  */
 export function gateRefusalProblem(payload: TierDeniedPayload): Problem {
   const refusal = GATE_REFUSALS[payload.reason];

@@ -2,7 +2,8 @@
 import { lstat, readlink, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { LocalBrowserProfileIdSchema } from '@dorkos/shared/local-browser';
-import { recordAudit } from '../../../audit/audit-trail.js';
+import { logger } from '../../../../lib/logger.js';
+import { auditProducer } from '../../../core/record-producer/record-producer.js';
 import { LocalBrowserError } from '../errors.js';
 import { profileHeld } from '../plain-chromium.js';
 import type { LocalBrowserProfileStore } from '../profile-store.js';
@@ -11,7 +12,7 @@ import type { LocalBrowserProfileStore } from '../profile-store.js';
  * What Forget found changed outside DorkOS (DOR-4172): the profiles folder itself, or a
  * parent on a profile's path, isn't a real folder; or a link sits where a profile was.
  */
-export type ProfileTamperFinding = 'root_not_directory' | 'planted_link';
+type ProfileTamperFinding = 'root_not_directory' | 'planted_link';
 
 /**
  * A tamper record names what was found and which profile (`default`, a uuid, or null for
@@ -39,13 +40,18 @@ function folderChanged(): LocalBrowserError {
   );
 }
 
+/** Forget's audit rows: the computer's own `tool_use` records (step C13-4). */
+const auditForget = auditProducer('browser-profile-removal', (line, data) =>
+  logger.warn(line, data)
+);
+
 /**
  * Record a tamper finding in the audit trail. The actor is whoever ran Forget, so each
  * summary says what Forget found, never that the actor changed the folder. The target is
  * the profile id alone.
  */
 const auditTamper: ProfileTamperWriter = (finding, profileId) => {
-  recordAudit({
+  auditForget({
     action: `local_browser.profiles.${finding}`,
     operation: 'remove',
     summary:

@@ -21,7 +21,7 @@ import path from 'node:path';
 import { runSafeGit } from '@dorkos/shared/safe-git';
 
 /** One stage-0 index entry for a regular file. */
-export interface TrackedEntry {
+interface TrackedEntry {
   /** The absolute path, `/`-separated. */
   readonly file: string;
   /** The blob id the index records: 40 hex digits (SHA-1) or 64 (SHA-256). */
@@ -46,6 +46,7 @@ const lookups = new Map<string, Lookup>();
  *
  * @param base - The folder git ran in; paths are relative to it.
  * @param out - git's output.
+ * @internal Exported for testing.
  */
 export function parseIndexEntries(base: string, out: string): TrackedEntry[] {
   const entries: TrackedEntry[] = [];
@@ -75,6 +76,7 @@ export function parseIndexEntries(base: string, out: string): TrackedEntry[] {
  * following a link, a regular file, and hashed the way git hashes a blob.
  *
  * @param entry - One index entry.
+ * @internal Exported for testing.
  */
 export function matchesIndex(entry: TrackedEntry): boolean {
   let fd: number | undefined;

@@ -36,9 +36,9 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { AdapterManager } from '../../../../relay/adapter-manager.js';
 import { UnclaimedChatStore } from '../../../../relay/unclaimed-chat-store.js';
 import { auditEvents } from '@dorkos/db';
-import { AuditLog } from '../../../../audit/audit-log.js';
-import { AccountIds } from '../../../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../../../audit/audit-trail.js';
+import { AuditLog } from '../../../../record/audit/audit-log.js';
+import { AccountIds } from '../../../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../../../record/audit/audit-trail.js';
 
 /** Construct a no-op logger that satisfies the {@link Logger} interface. */
 function buildLogger(): Logger {

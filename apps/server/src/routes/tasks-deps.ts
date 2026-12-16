@@ -1,6 +1,6 @@
 /** Dependencies for the scheduled-task HTTP routes. */
 import type { MeshCore } from '@dorkos/mesh';
-import type { ActivityService } from '../services/activity/activity-service.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
 import type { TaskRegistrar } from '../services/tasks/task-registrar.js';
 import type { TaskSchedulerService } from '../services/tasks/task-scheduler-service.js';
 import type { TaskStore } from '../services/tasks/task-store.js';

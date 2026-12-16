@@ -42,7 +42,7 @@ import type {
   StreamEvent,
   QuestionItem,
 } from '@dorkos/shared/types';
-import { logRefusal } from '../../../observability/refusals.js';
+import { logRefusal } from '../../../telemetry/refusals.js';
 import { logger } from '../../../../lib/logger.js';
 import { PENDING_APPROVAL_TIMING } from '../../shared/timing/pending-approval-timing.js';
 import { describeWaited } from '../sessions/tool-result-outcome.js';

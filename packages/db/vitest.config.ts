@@ -15,5 +15,10 @@ export default defineConfig({
     // Rationale: apps/server/vitest.config.ts. Pinned for every project by
     // scripts/__tests__/vitest-projects.test.ts (DOR-1772).
     retry: process.env.VITEST_RETRY ? Number(process.env.VITEST_RETRY) : 0,
+    // Most tests here open a real SQLite file and run every migration first, so
+    // on a busy CI runner one can pass 5 s without anything being wrong: the
+    // backup, program-callers and waker-off-since tests did, on three PRs in
+    // Dec 2026, each passing on re-run and locally. 30 s still catches a hang.
+    testTimeout: 30_000,
   },
 });

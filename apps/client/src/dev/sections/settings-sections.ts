@@ -288,6 +288,39 @@ export const SETTINGS_SECTIONS: PlaygroundSection[] = [
     category: 'Control Center',
     keywords: ['programs', 'api key', 'keys', 'mcp', 'level', 'reach', 'login', 'security'],
   },
+  // Privacy & Data → Advanced — where shared usage data goes (DOR-5000).
+  {
+    id: 'privacy-and-data-advanced',
+    title: 'Privacy & Data: Advanced',
+    page: 'settings',
+    category: 'Privacy',
+    keywords: [
+      'privacy',
+      'telemetry',
+      'usage data',
+      'destinations',
+      'posthog',
+      'otlp',
+      'test event',
+      'kill switch',
+      'DORKOS_TELEMETRY_SINK',
+    ],
+  },
+  {
+    id: 'privacy-and-data-add-a-destination',
+    title: 'Privacy & Data: add a destination',
+    page: 'settings',
+    category: 'Privacy',
+    keywords: [
+      'privacy',
+      'telemetry',
+      'add destination',
+      'posthog',
+      'otlp',
+      'headers',
+      'project key',
+    ],
+  },
   // Keep awake — the top-bar cup and the Sleep card, on one status.
   {
     id: 'keep-awake',

@@ -13,7 +13,7 @@
  */
 import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import { sessionPath } from '@dorkos/shared/session-link';
-import type { ActivityService } from '../../services/activity/activity-service.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { coreRanking } from '../../services/core/usage/account-ranking.js';
 import { projectOfFolder } from '../../services/core/usage/account-eligibility.js';
@@ -65,6 +65,7 @@ const TRIGGER_WORDS: Record<ReseatActivity['trigger'], string> = {
  *
  * @param activity - The Activity feed writer, when the server has one.
  * @param entry - The move.
+ * @internal Exported for testing.
  */
 export function recordReseatActivity(
   activity: ActivityService | undefined,

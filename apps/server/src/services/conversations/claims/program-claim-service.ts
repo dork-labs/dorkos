@@ -41,7 +41,7 @@ import { formatEntityRef, parseEntityRef, type EntityRef } from '@dorkos/shared/
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import type { WorkKind } from '@dorkos/shared/work-graph-reads';
 import { logger } from '../../../lib/logger.js';
-import type { RecordAuditInput } from '../../audit/audit-trail.js';
+import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import type { OtherClaimHolder } from '@dorkos/shared/program-schemas';
 import { otherLiveHolders } from './claim-others.js';
 import {

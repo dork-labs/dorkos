@@ -18,7 +18,10 @@
  *   computer's dial sends neither (403);
  * - every dial while the hub has no signing key yet (503), checked before the
  *   secret so that a right and a wrong secret get the same answer;
- * - a missing, malformed or unknown secret (401), the same answer for each.
+ * - a missing, malformed or unknown secret (401), the same answer for each;
+ * - a computer's secret after the hub signed everyone out (409): its own
+ *   answer, so the computer knows to re-key with its pinned key
+ *   (`computer-rekey.ts`) rather than ask its owner to link it again.
  *
  * **What the computer is** comes from the record its secret matched, never
  * from anything it sends: a `computer` keeps the chat operations' frames, and
@@ -55,9 +58,25 @@ import {
   promoteConnection,
 } from './hub-relay-registry.js';
 import { SERVED_READ_FEATURES } from '@dorkos/shared/wire/reads';
-import { AGENTS_SYNC_FEATURES } from '@dorkos/shared/wire/agents';
+import { AGENTS_SYNC_FEATURES, AGENTS_SYNC_LAUNCH_FEATURE } from '@dorkos/shared/wire/agents';
 import { forwardingRuntimes } from './forwarding-runtime/index.js';
 import type { HomeCallServer } from './agent-computer-hello.js';
+import { serveAsk, serveReport } from './records-receiver/index.js';
+import { serveTools } from './tools-receiver/index.js';
+
+/**
+ * The tools features the home serves (W12, `tools-receiver/`): the two calls, the run they
+ * name, how each tool is listed, pictures in an answer, and the computer's marks and turn facts.
+ */
+const WIRE_TOOLS_FEATURES = [
+  'tools.list',
+  'tools.call',
+  'tools.call.run',
+  'tools.list.exposure',
+  'tools.call.images',
+  'tools.call.marks',
+  'tools.call.facts',
+] as const;
 
 /** A relay secret as computers present it: 32 random bytes, base64url. */
 const SECRET_PATTERN = /^Bearer ([A-Za-z0-9_-]{43})$/;
@@ -149,6 +168,7 @@ export function liveServingOrigin(): string | null {
  * @param computer - The record the secret matched.
  * @param agentComputers - Whether `remoteComputers.enabled` is on; the live
  *   reader by default.
+ * @internal Exported for testing.
  */
 export function recordedConnection(
   computer: LinkedComputer,
@@ -162,8 +182,12 @@ export function recordedConnection(
  * §5): its status, which the connection takes itself (with a run of refusals
  * it met, W6), giving up a call, the reads it sends (W8), and its agents'
  * facts (W11), which it sends only for a placed agent, so nothing goes before
- * W18 writes a placement. No other call is served yet; each later step adds
- * its own here.
+ * W18 writes a placement, with the runtime each computer says would run one
+ * (`agents.sync.launch`, W11 PR2), kept as a label. It serves the records and
+ * run facts a computer reports and the asks it raises (W14, `records-receiver/`), each once
+ * as that computer's. Each later step adds its own here.
+ *
+ * @internal Exported for testing.
  */
 export const HOME_CALLS: HomeCallServer = {
   features: [
@@ -173,8 +197,20 @@ export const HOME_CALLS: HomeCallServer = {
     'call.cancel',
     ...SERVED_READ_FEATURES,
     ...AGENTS_SYNC_FEATURES,
+    AGENTS_SYNC_LAUNCH_FEATURE,
+    'records.put',
+    'run.fact',
+    'asks.raise',
+    ...WIRE_TOOLS_FEATURES,
   ],
-  serve: () => Promise.reject(new Error('No call is served yet')),
+  serve: async (call, signal, caller) => {
+    if (call.op === 'records.put' || call.op === 'run.fact') return serveReport(call, caller);
+    if (call.op === 'asks.raise') return serveAsk(call, caller);
+    if (call.op === 'tools.list' || call.op === 'tools.call') {
+      return serveTools(call, signal, caller);
+    }
+    throw new Error('No such call is served yet');
+  },
 };
 
 /**
@@ -216,11 +252,12 @@ const liveDeps: HubRelayEndpointDeps = {
 };
 
 /** A refusal at the handshake, saying no more than its status. */
-function refuse(status: 401 | 403 | 404 | 503): UpgradeDecision {
+function refuse(status: 401 | 403 | 404 | 409 | 503): UpgradeDecision {
   const message = {
     401: 'Unauthorized',
     403: 'Forbidden',
     404: 'Not Found',
+    409: 'Rekey Required',
     503: 'Service Unavailable',
   }[status];
   return { ok: false, status, message, deliver: 'handshake' };
@@ -265,9 +302,18 @@ export function authorizeComputerDial(
   const secret = SECRET_PATTERN.exec(headers.authorization ?? '')?.[1];
   const computer = secret ? deps.findComputer(secret) : null;
   if (!computer) return refuse(401);
+  if (computer.rekeyNeeded) return refuse(409);
   return {
     ok: true,
-    open: (ws) => deps.accept(ws as unknown as HubRelaySocket, computer, { sign, origin }),
+    open: (ws) => {
+      // Read again: a sign-out may have ended this secret since the check.
+      const still = deps.findComputer(secret ?? '');
+      if (!still || still.rekeyNeeded) {
+        (ws as unknown as HubRelaySocket).close();
+        return;
+      }
+      deps.accept(ws as unknown as HubRelaySocket, still, { sign, origin });
+    },
   };
 }
 

@@ -26,8 +26,8 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { sessionPath } from '@dorkos/shared/session-link';
 import type { AgentRegistryPort, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { ActivityService } from '../../../activity/activity-service.js';
-import { AGENT_TOKEN_ENV_VAR } from '../../../core/agent-identity/index.js';
+import { ActivityService } from '../../../record/activity/activity-service.js';
+import { AGENT_TOKEN_ENV_VAR } from '@dorkos/shared/agent-facts';
 import {
   initPermissionGate,
   resetPermissionGate,

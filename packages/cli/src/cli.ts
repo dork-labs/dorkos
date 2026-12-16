@@ -1,4 +1,4 @@
-import os, { networkInterfaces } from 'os';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
@@ -7,7 +7,6 @@ import { checkCoreExtensions } from './check-core-extensions.js';
 import { checkExtensionCompilation } from './check-extension-compilation.js';
 import { checkForUpdate } from './update-check.js';
 import { maybeShowNewsletterTip } from './newsletter-tip.js';
-import { link } from './terminal-link.js';
 import { DEFAULT_PORT } from '@dorkos/shared/constants';
 import { LOG_LEVEL_MAP } from '@dorkos/shared/config-schema';
 import { attachTunnelPrintout } from './tunnel-printout.js';
@@ -23,6 +22,9 @@ import { defaultDorkHome } from './lib/dork-home.js';
 import { stampCliLaunch } from './lib/distribution.js';
 import { loadProjectEnv } from './lib/project-env.js';
 import { openInBrowser } from './lib/open-browser.js';
+import { installDataUpdateProgress } from './lib/data-update-progress.js';
+import { loadServerWatched } from './lib/startup-watchdog.js';
+import { printStartupBanner } from './lib/startup-banner.js';
 import { parseCliArgs } from './parse-cli-args.js';
 import { recordInstallRef } from '@dorkos/shared/install-ref';
 
@@ -59,6 +61,7 @@ const knownCommands = new Set([
   'agent',
   'task',
   'room',
+  'page',
   'activity',
   'program',
   'permissions',
@@ -371,7 +374,7 @@ if (process.argv[2] === 'telemetry') {
   process.exit(await runTelemetryDispatcher(DORK_HOME, process.argv[3], process.argv.slice(4)));
 }
 
-// Operator verbs (`agent`, `task`, `activity`, `program`, `connections`, `version`). Each has its own flag
+// Operator verbs (`agent`, `task`, `page`, `activity`, `program`, `connections`, `version`). Each has its own flag
 // namespace (`--json` plus per-verb fields), so intercept before the top-level
 // parseArgs call. They call the running server's HTTP API via the shared
 // api-client (server-discovery + local port resolution) — the CLI is the only
@@ -380,7 +383,7 @@ if (process.argv[2] === 'telemetry') {
 // cache when no server is running. Setting DORK_HOME lets the api-client resolve
 // the configured port and the version cache read the right data directory.
 const operatorVerbs = new Set(
-  'agent task room activity program permissions connections capabilities call debug version'.split(
+  'agent task room page activity program permissions connections capabilities call debug version'.split(
     ' '
   )
 );
@@ -389,18 +392,14 @@ if (operatorVerbs.has(process.argv[2] ?? '')) {
   const subArgs = process.argv.slice(3);
   if (process.argv[2] === 'program')
     process.exit(await (await import('./commands/program.js')).runProgramDispatcher(subArgs));
-  if (process.argv[2] === 'agent') {
-    const { runAgentDispatcher } = await import('./commands/agent.js');
-    process.exit(await runAgentDispatcher(subArgs));
-  }
-  if (process.argv[2] === 'task') {
-    const { runTaskDispatcher } = await import('./commands/task.js');
-    process.exit(await runTaskDispatcher(subArgs));
-  }
-  if (process.argv[2] === 'room') {
-    const { runRoomDispatcher } = await import('./commands/room.js');
-    process.exit(await runRoomDispatcher(subArgs));
-  }
+  if (process.argv[2] === 'agent')
+    process.exit(await (await import('./commands/agent.js')).runAgentDispatcher(subArgs));
+  if (process.argv[2] === 'task')
+    process.exit(await (await import('./commands/task.js')).runTaskDispatcher(subArgs));
+  if (process.argv[2] === 'room')
+    process.exit(await (await import('./commands/room.js')).runRoomDispatcher(subArgs));
+  if (process.argv[2] === 'page')
+    process.exit(await (await import('./commands/page.js')).runPageDispatcher(subArgs));
   if (process.argv[2] === 'activity') {
     if (subArgs[0] === '--help' || subArgs[0] === '-h') {
       const { ACTIVITY_HELP } = await import('./commands/activity.js');
@@ -517,6 +516,7 @@ Commands:
   program list         List your programs: your API keys and what each may do
   task <sub>           Manage scheduled tasks (list|create|trigger|runs)
   room export <room>   Save a channel or DM's history as a file (--out|--force)
+  page <sub>           Publish and manage pages (preview|publish|update|list|show|take-down)
   activity             Show the activity feed (--actor|--category|--type|--limit)
   connections <sub>    Use scoped connector access (list|schema|call|usage|request|status)
   capabilities         List capabilities you can invoke by id (--json for raw catalog)
@@ -575,7 +575,7 @@ if (values.version) {
 }
 
 if (values['post-install-check']) {
-  const claudeFound = checkClaude();
+  const claudeFound = await checkClaude();
   // A missing core-extensions/ dir means the package itself was built or
   // packed incorrectly (DOR-245) — unlike a missing Claude Code CLI, this
   // is never something the user can fix, so it always fails the check.
@@ -695,9 +695,6 @@ if (subcommand === 'init') {
   process.exit(0);
 }
 
-// Check for Claude CLI (only needed for server startup)
-checkClaude();
-
 // Initialize config manager for precedence merge
 const cfgMgr = await openConfigStore();
 
@@ -728,9 +725,7 @@ if (tunnelAuthtoken && !process.env.NGROK_AUTHTOKEN) {
   process.env.NGROK_AUTHTOKEN = tunnelAuthtoken;
 }
 const tunnelAuth = cfgMgr.getDot('tunnel.auth') as string | null;
-if (tunnelAuth && !process.env.TUNNEL_AUTH) {
-  process.env.TUNNEL_AUTH = tunnelAuth;
-}
+if (tunnelAuth && !process.env.TUNNEL_AUTH) process.env.TUNNEL_AUTH = tunnelAuth;
 const tunnelDomain = cfgMgr.getDot('tunnel.domain') as string | null;
 if (tunnelDomain && !process.env.TUNNEL_DOMAIN) {
   process.env.TUNNEL_DOMAIN = tunnelDomain;
@@ -840,9 +835,12 @@ uninstallCliErrorHandlers?.();
 // Only this bootstrap establishes the current distribution for agent CLI fallback.
 // It also says which kind of DorkOS this is, so agents' update steps fit it.
 stampCliLaunch(process.env, fileURLToPath(import.meta.url), __CLI_VERSION__);
+// Prints the data update the first start after an upgrade runs, if there is one.
+installDataUpdateProgress();
 let server: typeof import('../server/index.js');
 try {
-  server = await import('../server/index.js');
+  // A watchdog thread retries a load that hangs (startup freeze, item 66).
+  server = await loadServerWatched(() => import('../server/index.js'), { dorkHome: DORK_HOME });
 } catch (err) {
   // The server never finished importing, so its reporter never initialized —
   // report the startup failure from the CLI side (no-op unless opted in). This
@@ -853,42 +851,17 @@ try {
   process.exit(1);
 }
 
-// Print startup banner
+// Everything below waits for the server to listen, so a data update's progress
+// lines come first and the banner never claims a failed start is up. A failed
+// start never gets past this: the server prints why and exits (`serverListening`).
+const listening = server.serverListening;
+await new Promise<void>((resolve) => void listening.then(resolve, () => {}));
 const port = process.env.DORKOS_PORT || String(DEFAULT_PORT);
 const localUrl = `http://localhost:${port}`;
-const logo = [
-  '  ██████╗  ██████╗ ██████╗ ██╗  ██╗',
-  '  ██╔══██╗██╔═══██╗██╔══██╗██║ ██╔╝',
-  '  ██║  ██║██║   ██║██████╔╝█████╔╝ ',
-  '  ██║  ██║██║   ██║██╔══██╗██╔═██╗ ',
-  '  ██████╔╝╚██████╔╝██║  ██║██║  ██╗',
-  '  ╚═════╝  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝',
-].join('\n');
-const purple = '\x1b[35m';
-const ansiReset = '\x1b[0m';
-console.log('');
-console.log(`${purple}${logo}${ansiReset}`);
-console.log('');
-console.log(`  DorkOS v${__CLI_VERSION__}`);
-console.log(`  Local:   ${link(localUrl, localUrl)}`);
+printStartupBanner(__CLI_VERSION__, localUrl, port);
 
-// Find first non-internal IPv4 address
-const nets = networkInterfaces();
-let networkUrl: string | null = null;
-for (const name of Object.keys(nets)) {
-  for (const net of nets[name] ?? []) {
-    if (net.family === 'IPv4' && !net.internal) {
-      networkUrl = `http://${net.address}:${port}`;
-      break;
-    }
-  }
-  if (networkUrl) break;
-}
-if (networkUrl) {
-  console.log(`  Network: ${link(networkUrl, networkUrl)}`);
-}
-
-console.log('');
+// Warn about a missing Claude Code without waiting: a cold `--version` held the port ~8 s.
+void checkClaude();
 
 // Report the tunnel address, now and whenever it changes.
 //

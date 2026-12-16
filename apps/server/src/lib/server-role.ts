@@ -1,7 +1,7 @@
 /**
  * What this server is: a person's own computer, a hub (their own DorkOS in
  * the cloud, ADR 261015-042933), or an agent computer (a sealed machine in the
- * cloud where a hub's agents work, `specs/everything-is-a-space/
+ * cloud where a hub's agents work, `specs/archive/everything-is-a-space/
  * design-agent-computers.md`). The request classifier, the registration
  * policy, the settings pins and the startup steps all read it, so a role turns
  * every one of them on at once.

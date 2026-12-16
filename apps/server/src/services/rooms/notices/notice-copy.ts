@@ -492,6 +492,8 @@ const REFUSAL_LINES: Partial<Record<string, (agentName: string) => string>> = {
     `${agentName} is waiting on an answer in its chat, so it couldn't start here.`,
   'crash-loop': (agentName) =>
     `${agentName} keeps stopping, so it couldn't answer here. Open ${agentName}'s chat to see why.`,
+  'runtime-not-ready': (agentName) =>
+    `${agentName} didn't finish getting ready, so it didn't answer. Send it again.`,
 };
 
 /** Why a room seat moved to a fresh session, as its room line says it. */

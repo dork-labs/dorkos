@@ -59,10 +59,11 @@ export {
 export {
   initApprovalSubjectResolvers,
   resetApprovalSubjectResolvers,
-  resolveApprovalSubject,
   describeRemainingArguments,
+  subjectDisplayFields,
   type ApprovalSubjectDeclaration,
   type SubjectBearingAction,
+  type SubjectBinding,
   type ApprovalSubjectResolver,
   type ApprovalSubjectResolvers,
 } from './approval-subject.js';

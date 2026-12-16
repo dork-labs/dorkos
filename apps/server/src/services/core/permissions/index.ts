@@ -11,7 +11,7 @@ import type { AgentPermissions } from '@dorkos/shared/permissions';
 import { agentModeListedActions } from '../../tasks/agent-mode/agent-mode-actions.js';
 import type { CapabilityRegistry } from '../capabilities/index.js';
 import type { ConfigManager } from '../config-manager.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { PermissionObserver } from './permission-observer.js';
 import type { ArrivalRecord } from './arrival-record.js';
 import {
@@ -62,12 +62,17 @@ export { PersonSetPermissions } from './person-set-permissions.js';
 export { narrowArrivedPermissions, type NarrowingContext } from './arrival-narrowing.js';
 export { readAgentPermissionsFromManifest } from '../capabilities/permission-enforcement.js';
 export {
-  listPermissionHistory,
   personWriter,
   agentRequestWriter,
   recordPermissionChange,
   type PermissionWriter,
 } from './permission-history.js';
+/**
+ * The permission history read, for the permissions tests.
+ *
+ * @internal Exported for testing.
+ */
+export { listPermissionHistory } from './permission-history.js';
 
 /**
  * Every action an agent can reach, with its area: the registry's capabilities

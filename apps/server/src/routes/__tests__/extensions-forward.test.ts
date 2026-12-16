@@ -67,9 +67,9 @@ import {
   type RoomService,
 } from '../../services/rooms/index.js';
 import { wireDirectChats, type DirectChats } from '../../services/rooms/direct-chat/index.js';
-import { AuditLog } from '../../services/audit/audit-log.js';
-import { AccountIds } from '../../services/audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import { matchNetworkRefusedRoute } from '../../services/core/auth/sessions/network-level.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import type { RoomTurnRequest } from '../../services/rooms/room-turn-port.js';
@@ -392,11 +392,11 @@ describe('the forward bar', () => {
     await expectRefused(request(server).post(FORWARD).set(APP), 'api key');
   });
 
-  it('refuses when login is off, where the bar proves only "this computer"', async () => {
-    state.authEnabled = false;
+  it('forwards for the person at this computer with login off and no owner', async () => {
+    Object.assign(state, { authEnabled: false, ownerId: null });
     signedInUser = undefined;
-    await expectRefused(request(server).post(FORWARD).set(APP), 'login off');
-    expect(forwardAudits().map((row) => row.error)).toContain('login-off');
+    const res = await request(server).post(FORWARD).set(APP).send({ text: 'Go.', itemId: 'i' });
+    expect(res.status).toBe(201); // ADR 261215-195850
   });
 
   it('refuses a signed-in person who does not own this DorkOS', async () => {

@@ -45,6 +45,10 @@ const repoRoot = join(import.meta.dirname, '..', '..', '..', '..');
  */
 const UNDOCUMENTED_ON_PURPOSE: Record<string, string> = {
   HOME: 'the operating system sets it; DorkOS only reads it',
+  LC_ALL: 'the operating system sets the locale; DorkOS only reads it as a region signal',
+  LC_MESSAGES: 'the operating system sets the locale; DorkOS only reads it as a region signal',
+  LANG: 'the operating system sets the locale; DorkOS only reads it as a region signal',
+  DORKOS_SYSTEM_LOCALE: 'set by the desktop app for its own server, never by a person',
   NODE_ENV: 'set by the way the server is started, not by a person editing .env',
   GITHUB_TOKEN: 'the standard GitHub convention, already in the environment of anyone who uses gh',
   CLIENT_DIST_PATH: 'set by the CLI and the desktop shell to point at their own bundled client',
@@ -64,6 +68,8 @@ const UNDOCUMENTED_ON_PURPOSE: Record<string, string> = {
   DORKOS_TEST_RUNTIME_CLAUDE_ALIAS: 'e2e only — a third fake runtime under the claude-code name',
   DORKOS_TEST_RUNTIME_DOE: 'e2e only — the DorkOS runtime beside the fake one, on the fake Cloud',
   DORKOS_TEST_CLOUD_AUTO_APPROVE: 'capture only — the fake Cloud approves its own code',
+  DORKOS_TEST_MIGRATION_STOP_AFTER_STEP:
+    'tests only — stops the process mid data update; requires the test runtime',
   DORKOS_Q3_DURATION_MS: 'read only by the q3 contention harness (scripts/q3-contention/run.ts)',
   DORKOS_Q3_TICK_MS: 'read only by the q3 contention harness',
   DORKOS_Q3_CANARY_MAP: 'read only by the q3 contention harness',

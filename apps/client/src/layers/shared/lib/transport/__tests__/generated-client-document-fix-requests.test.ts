@@ -72,6 +72,8 @@ const sent: Record<string, () => Promise<unknown>> = {
   'PATCH /api/relay/bindings/b%2F1 {"label":"x"}': () => relay.updateBinding('b/1', { label: 'x' }),
   [`POST /api/runtimes/doe/credential {"inference":${JSON.stringify(doe)},"secret":"k"}`]: () =>
     system.storeDoeCredential(doe, 'k'),
+  [`POST /api/runtimes/doe/credential {"inference":${JSON.stringify(doe)},"secret":"k","profileId":"work"}`]:
+    () => system.storeDoeCredential(doe, 'k', 'work'),
   'POST /api/runtimes/a%2Fb/credential {"secret":"k"}': () =>
     system.storeRuntimeCredential('a/b', 'k'),
   'POST /api/runtimes/opencode/provider/credential {"providerId":"p","secret":"k","baseURL":null}':

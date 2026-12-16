@@ -27,7 +27,7 @@
  *
  * @module services/tasks/task-reconciler
  */
-import { outsideAuditScope } from '../audit/audit-context.js';
+import { outsideAuditScope } from '../record/audit/audit-context.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { TaskStore } from './task-store.js';

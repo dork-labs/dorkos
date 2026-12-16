@@ -38,7 +38,7 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import { notify } from '../../notifications/notification-service.js';
 import { logger } from '../../../lib/logger.js';
 import {
@@ -94,7 +94,7 @@ declare module '../../core/capabilities/capability-definition.js' {
 }
 
 /** The most Inbox lines one check says; the sheet lists the rest as new. */
-export const MAX_TOOL_NOTICES_PER_CHECK = 3;
+const MAX_TOOL_NOTICES_PER_CHECK = 3;
 
 /**
  * Refuse anyone but the owner at this computer, in the front-door bar's words.
@@ -133,7 +133,7 @@ const PERSON_ONLY_NOTE =
   'a person’s MCP servers for every agent; agents manage their own with mcp.*';
 
 /** `mcp.check_global_args`: whether typed arguments look like a secret. */
-export const checkGlobalArgsCapability = defineCapability({
+const checkGlobalArgsCapability = defineCapability({
   id: 'mcp.check_global_args',
   title: 'Check whether arguments look secret',
   description:
@@ -151,7 +151,7 @@ export const checkGlobalArgsCapability = defineCapability({
 });
 
 /** `mcp.remove_global_server`: remove a server and its stored secrets. */
-export const removeGlobalServerCapability = defineCapability({
+const removeGlobalServerCapability = defineCapability({
   id: 'mcp.remove_global_server',
   title: 'Remove an MCP server every agent gets',
   description:
@@ -177,7 +177,7 @@ export const removeGlobalServerCapability = defineCapability({
 });
 
 /** `mcp.check_global_tools`: what a server can do, checked now. */
-export const checkGlobalToolsCapability = defineCapability({
+const checkGlobalToolsCapability = defineCapability({
   id: 'mcp.check_global_tools',
   title: 'Check an MCP server’s tools',
   description:
@@ -220,7 +220,7 @@ export const checkGlobalToolsCapability = defineCapability({
 });
 
 /** `mcp.undo_global_allow`: take back one agent's standing yes for a server. */
-export const undoGlobalAllowCapability = defineCapability({
+const undoGlobalAllowCapability = defineCapability({
   id: 'mcp.undo_global_allow',
   title: 'Undo an agent’s standing yes for an MCP server',
   description:

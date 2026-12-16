@@ -1,6 +1,6 @@
 # Plan: accounts, login and devices before launch
 
-**Tickets:** DOR-2964 to DOR-2971, children of DOR-2932 (project "Everything is a space"). **Decision:** ADR [`261015-125850`](../decisions/261015-125850-this-computer-and-other-devices.md), which amends ADR 0320. **Spec it folds into:** [`everything-is-a-space`](../specs/everything-is-a-space/02-specification.md). **Approved:** Dorian, direct chat, 2026-10-15 ("Let's go with A for the slip"). **Written:** 2026-10-15, against `origin/main` `69f7e0c729`.
+**Tickets:** DOR-2964 to DOR-2971, children of DOR-2932 (project "Everything is a space"). **Decision:** ADR [`261015-125850`](../decisions/261015-125850-this-computer-and-other-devices.md), which amends ADR 0320. **Spec it folds into:** [`everything-is-a-space`](../specs/archive/everything-is-a-space/02-specification.md). **Approved:** Dorian, direct chat, 2026-10-15 ("Let's go with A for the slip"). **Written:** 2026-10-15, against `origin/main` `69f7e0c729`.
 
 > **Changed 2026-11-24 by ADR `261124-150515` (sequence, not dates).** The dates, the launch and the "before launch / after launch" split in this document are retired. What it decided to build, and the order where one step needs another, stand. The live order is `meta/ROADMAP.md`.
 

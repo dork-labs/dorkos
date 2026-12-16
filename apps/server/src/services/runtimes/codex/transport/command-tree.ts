@@ -36,13 +36,13 @@ import { childEnvironment } from '../../shared/runtime-environment-config.js';
 const run = promisify(execFile);
 
 /** How long survivors get after Codex's terminate, and again after SIGTERM. */
-export const COMMAND_TREE_GRACE_MS = 500;
+const COMMAND_TREE_GRACE_MS = 500;
 
 /** The most processes one listing holds; a fork bomb cannot make it unbounded. */
 const MAX_LISTED = 1_024;
 
 /** One process as it was listed: its pid, when it started, and its terminal. */
-export interface ListedProcess {
+interface ListedProcess {
   readonly pid: number;
   readonly startedAt: string;
   /** The terminal it descends from (itself, for a terminal). */
@@ -60,7 +60,7 @@ export interface ProcessTable {
 }
 
 /** The real table: `pgrep -P` and `ps -o lstart=`, by pid only, never a command line. */
-export const systemProcessTable: ProcessTable = {
+const systemProcessTable: ProcessTable = {
   async childrenOf(pid) {
     try {
       const { stdout } = await run('pgrep', ['-P', String(pid)], {
@@ -261,6 +261,7 @@ async function listTerminals(
  * @param table - The process table.
  * @param graceMs - Each wait.
  * @returns The pids it signalled, or `'may-remain'` when it bailed out.
+ * @internal Exported for testing.
  */
 export async function endLeftovers(
   listed: readonly ListedProcess[],

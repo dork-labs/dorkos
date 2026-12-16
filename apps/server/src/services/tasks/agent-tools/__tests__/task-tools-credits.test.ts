@@ -44,6 +44,9 @@ import type { AgentIdentity } from '../../../core/agent-identity/agent-identity-
 import { agentModeEscalators } from '../../agent-mode/agent-mode-escalation.js';
 import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
+import { useRealComputerReads } from '../../../runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
 // refuses every path and turn code knows no Claude transcript.

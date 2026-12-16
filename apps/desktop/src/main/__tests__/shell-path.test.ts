@@ -304,3 +304,49 @@ describe('resolveChildTelemetryEnv (DOR-4990)', () => {
     expect(spawnSync).not.toHaveBeenCalled();
   });
 });
+
+describe('reading the env dump one variable at a time (DOR-5052)', () => {
+  /** A login shell answer in `env -0`'s shape: every variable ends in a NUL. */
+  async function answerNulSeparated(vars: string[]): Promise<void> {
+    const { LOGIN_SHELL_PATH_MARKER } = await import('../../shared/login-shell-path');
+    const { spawnSync } = await getChildProcessMock();
+    const dump = vars.map((entry) => `${entry}\0`).join('');
+    spawnSync.mockReturnValue({
+      status: 0,
+      signal: null,
+      stdout: `nvm: using node v22.14.0\n${LOGIN_SHELL_PATH_MARKER}${dump}${LOGIN_SHELL_PATH_MARKER}`,
+      stderr: '',
+    });
+  }
+
+  it('asks the shell for env -0, so each variable ends in a NUL', async () => {
+    await answerNulSeparated([`PATH=${LOGIN_PATH}`]);
+    const { resolveChildPath } = await import('../shell-path');
+    const { spawnSync } = await getChildProcessMock();
+
+    resolveChildPath(LAUNCHD_PATH);
+
+    expect(spawnSync.mock.calls[0]?.[1]?.[1]).toContain('env -0');
+  });
+
+  it('never reads a line inside a multi-line value as a switch', async () => {
+    await answerNulSeparated([`PATH=${LOGIN_PATH}`, 'NOTE=hello\nDO_NOT_TRACK=1', 'SHLVL=1']);
+    const { resolveChildTelemetryEnv } = await import('../shell-path');
+
+    expect(resolveChildTelemetryEnv({})).toEqual({});
+  });
+
+  it('never reads a line inside a multi-line value as the PATH', async () => {
+    await answerNulSeparated(['NOTE=hello\nPATH=/Users/kai/Downloads/bin', `PATH=${LOGIN_PATH}`]);
+    const { resolveChildPath } = await import('../shell-path');
+
+    expect(resolveChildPath(LAUNCHD_PATH)).toBe(LOGIN_PATH);
+  });
+
+  it('still reads a switch that is its own variable', async () => {
+    await answerNulSeparated([`PATH=${LOGIN_PATH}`, 'NOTE=hello\nworld', 'DO_NOT_TRACK=1']);
+    const { resolveChildTelemetryEnv } = await import('../shell-path');
+
+    expect(resolveChildTelemetryEnv({})).toEqual({ DO_NOT_TRACK: '1' });
+  });
+});

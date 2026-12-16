@@ -117,7 +117,11 @@ export function forgetTimersStopped(sessionId: string): void {
   owed.delete(primaryOf(sessionId));
 }
 
-/** Clear every owed note. For tests. */
+/**
+ * Clear every owed note. For tests.
+ *
+ * @internal Exported for testing.
+ */
 export function resetTimersStopped(): void {
   owed.clear();
 }

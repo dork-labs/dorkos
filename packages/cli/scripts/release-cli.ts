@@ -16,6 +16,7 @@ import {
   type ReleaseBranchRequest,
 } from './release-branch/proof.ts';
 import { checkShipProof } from './release-gate/ship-proof.ts';
+import { writeBuildStamp } from './build-stamp.ts';
 import { discoverBrowserNativeProducer, type ProducerRun } from './release-gate/native-dispatch.ts';
 
 export {
@@ -386,6 +387,8 @@ export async function releaseCLI(
   proveMerged(); // Refresh remote ancestry before publication or the original build.
   if (publish) {
     // Existing release authorization is exactly invoking publish:cli; no admin/git-check bypass.
+    // This local path publishes with no npm build stamp (ADR 261122-133041), so
+    // its build fails safe: the per-build telemetry default stays off for it.
     execFileSync('pnpm', ['publish', '--filter=dorkos'], { cwd: root, stdio: 'inherit', env });
   } else {
     execFileSync('pnpm', ['--filter', 'dorkos', 'build'], { cwd: root, stdio: 'inherit', env });
@@ -394,6 +397,11 @@ export async function releaseCLI(
       throw Error('Release source changed during the original build.');
     const packed = join(retainedDirectory, 'packed');
     await mkdir(packed);
+    // The official npm stamp (ADR 261122-133041): only the Release Publish
+    // workflow's release-branch build writes it, into the built dist/ (ignored
+    // by git) right before the pack. A local prepare, `pnpm build` or
+    // `npm pack` carries none, so its telemetry default stays off.
+    if (branch) writeBuildStamp(join(root, 'packages/cli/dist'), 'npm', pkg.version);
     proveMerged();
     execFileSync('pnpm', ['pack', '--pack-destination', packed], {
       cwd: join(root, 'packages/cli'),

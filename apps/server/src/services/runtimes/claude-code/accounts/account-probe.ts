@@ -28,7 +28,7 @@ import { query } from '@anthropic-ai/claude-agent-sdk';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger } from '../../../../lib/logger.js';
-import { noteSigninProven } from '../../../observability/index.js';
+import { noteSigninProven } from '../../../telemetry/index.js';
 import type { AccountUsageStore } from '../../../core/usage/account-usage-store.js';
 import { getAccountUsageStore } from '../../../core/usage/current-usage-store.js';
 import {
@@ -82,12 +82,16 @@ export class AccountUsageUnavailableError extends Error {
 }
 
 /** The slice of the SDK `Query` the probe uses. */
-export type ProbeQuery = Pick<
+type ProbeQuery = Pick<
   ReturnType<typeof query>,
   'usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET' | 'close'
 >;
 
-/** Builds the probe's query; the SDK's `query` in production, a fake in tests. */
+/**
+ * Builds the probe's query; the SDK's `query` in production, a fake in tests.
+ *
+ * @internal Exported for testing.
+ */
 export type ProbeQueryFactory = (params: Parameters<typeof query>[0]) => ProbeQuery;
 
 /** Injectable collaborators, all defaulted for production. */
@@ -118,7 +122,7 @@ export interface AccountProbeDeps {
 export const PROBE_FLOOR_MS = 60_000;
 
 /** How long the usage call may take before the probe gives up. */
-export const PROBE_TIMEOUT_MS = 15_000;
+const PROBE_TIMEOUT_MS = 15_000;
 
 /** Probes running now, by account, so concurrent callers share one. */
 const inFlight = new Map<string, Promise<AccountProbeResult>>();

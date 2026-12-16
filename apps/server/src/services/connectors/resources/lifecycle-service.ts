@@ -41,6 +41,7 @@ import {
   inFlight,
   publicCleanup,
 } from './owed-cleanup.js';
+import { reportConnectionRemoved } from '../../../lib/telemetry-events/product-events.js';
 
 /** Result of synchronizing one close-first managed lifecycle command. */
 export interface ConnectorManagedLifecycleSyncResult {
@@ -139,10 +140,10 @@ export class ConnectorLifecycleService {
    */
   remove(owner: ConnectorOwnerAuthority, connectionId: string): void {
     const parsed = ConnectionIdSchema.parse(connectionId);
-    this.options.db.transaction((tx) => {
+    const removed = this.options.db.transaction((tx) => {
       const row = this.ownedConnection(owner, parsed);
       if (!row) throw new ConnectorLifecycleError('connection_not_found', 'Connection not found.');
-      if (row.removedAt) return;
+      if (row.removedAt) return false;
       if (row.lifecycleState !== 'disconnected') {
         throw new ConnectorLifecycleError(
           'connection_not_disconnected',
@@ -169,7 +170,10 @@ export class ConnectorLifecycleService {
           )
         )
         .run();
+      return true;
     });
+    // Anonymous usage (DOR-5002), after the removal is saved, once per account.
+    if (removed) reportConnectionRemoved();
   }
 
   /** Close one owned connection immediately, then synchronize hosted authority if needed. */

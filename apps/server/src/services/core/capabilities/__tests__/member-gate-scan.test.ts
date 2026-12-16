@@ -45,6 +45,8 @@ const EXPECTED = [
   'services/core/capabilities/registry.ts › memberGateFor › gateMember × 1',
   // A route that performs a capability itself, through the registry's gate.
   'services/core/capabilities/tier-enforcement.ts › authorizeCapability › memberGateFor × 1',
+  // Releasing a prepared chat rechecks membership for the original spin-off action.
+  'startup/agent-tool-reach/session-start.ts › recheckRegisteredSpinOff › memberGateFor × 1',
 ];
 
 /** Every `.ts` file under `apps/server/src`, excluding tests and declaration files. */

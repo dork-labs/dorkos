@@ -51,8 +51,8 @@ import {
 import { BoundaryError, validateBoundary } from '../lib/boundary.js';
 import { readCallerAuthority } from '../lib/caller-authority.js';
 import { logger } from '../lib/logger.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import { configManager } from '../services/core/config-manager.js';
 import { logConfigWrite } from '../services/core/operator/config-write.js';
 import { resolveDecisionAuthority } from '../services/core/approvals/index.js';

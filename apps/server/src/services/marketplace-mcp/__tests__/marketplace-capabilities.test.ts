@@ -83,6 +83,7 @@ function buildDeps(): {
     async (_req: ConfirmationRequest): Promise<ConfirmationResult> => ({
       status: 'pending',
       token: 'confirmation-token',
+      approvalId: 'approval-1',
     })
   );
   const ranUninstall = vi.fn(async (req: UninstallRequest): Promise<UninstallResult> => ({

@@ -27,6 +27,33 @@
 
 import { z } from 'zod';
 
+import {
+  AgentApprovalAnsweredProperties,
+  AgentApprovalRequestedProperties,
+  AgentCreatedProperties,
+  AgentPausedProperties,
+  AgentTurnCompletedProperties,
+  AppUpdatedProperties,
+  ChatOpenedProperties,
+  ConnectionGrantedProperties,
+  ConnectionRemovedProperties,
+  ExtensionInstalledProperties,
+  McpServerAddedProperties,
+  MessageSentProperties,
+  OnboardingCompletedProperties,
+  OnboardingStepCompletedProperties,
+  RoomCreatedProperties,
+  ScheduleCreatedProperties,
+  ScheduleRunCompletedProperties,
+  ServerRestartedProperties,
+  TELEMETRY_RUNTIMES,
+  TelemetryChoiceMadeProperties,
+} from './telemetry-product-events.js';
+import {
+  WorkspaceSnapshotProperties,
+  WorkspaceSnapshotWireProperties,
+} from './telemetry-snapshot.js';
+
 /** Maximum length for the free-form string properties carried by an event. */
 const MAX_STRING_LEN = 64;
 
@@ -41,6 +68,26 @@ export const TELEMETRY_EVENT_NAMES = [
   'session_created',
   'first_run_completed',
   'instance_active',
+  'workspace_snapshot',
+  'app_updated',
+  'onboarding_step_completed',
+  'onboarding_completed',
+  'telemetry_choice_made',
+  'server_restarted',
+  'agent_created',
+  'agent_paused',
+  'agent_approval_requested',
+  'agent_approval_answered',
+  'chat_opened',
+  'room_created',
+  'message_sent',
+  'connection_granted',
+  'connection_removed',
+  'mcp_server_added',
+  'extension_installed',
+  'schedule_created',
+  'schedule_run_completed',
+  'agent_turn_completed',
 ] as const;
 
 /** One of the curated {@link TELEMETRY_EVENT_NAMES}. */
@@ -61,12 +108,12 @@ export const AppStartedProperties = z
 
 /**
  * Properties for `session_created`: emitted once when a new agent session is
- * first bound to a runtime. Carries only which runtime owns the session (e.g.
- * `claude-code`) — never the cwd, prompt, agent name, or session id.
+ * first bound to a runtime. Carries only which runtime owns the session, one
+ * of `TELEMETRY_RUNTIMES` — never the cwd, prompt, agent name, or session id.
  */
 export const SessionCreatedProperties = z
   .object({
-    runtime: z.string().min(1).max(MAX_STRING_LEN),
+    runtime: z.enum(TELEMETRY_RUNTIMES),
   })
   .strict();
 
@@ -126,6 +173,29 @@ const sendTimeUsageFields = {
 };
 
 /**
+ * One usage event's wire member: its name, its properties plus the send-time
+ * field, and the envelope, strict at both levels.
+ */
+function usageWire<E extends string, P extends z.ZodRawShape>(
+  event: E,
+  properties: z.ZodObject<P>
+) {
+  return z.strictObject({
+    event: z.literal(event),
+    properties: properties.extend(sendTimeUsageFields).strict(),
+    ...TELEMETRY_ENVELOPE_FIELDS,
+  });
+}
+
+/** One usage event's caller-supplied member: its name and its properties. */
+function usageInput<E extends string, P extends z.ZodRawShape>(
+  event: E,
+  properties: z.ZodObject<P>
+) {
+  return z.strictObject({ event: z.literal(event), properties });
+}
+
+/**
  * A single fully-enveloped telemetry event, discriminated on `event` so the
  * `properties` shape is correlated to the name at the type level. Strict at both
  * levels: unknown envelope keys and unknown property keys are both rejected.
@@ -159,6 +229,34 @@ export const TelemetryEventSchema = z.discriminatedUnion('event', [
       ...TELEMETRY_ENVELOPE_FIELDS,
     })
     .strict(),
+  // Its own send-time fields: `$process_person_profile` or, linked, a `$set` (DOR-5072).
+  z
+    .object({
+      event: z.literal('workspace_snapshot'),
+      properties: WorkspaceSnapshotWireProperties,
+      ...TELEMETRY_ENVELOPE_FIELDS,
+    })
+    .strict(),
+  // The core product events (DOR-5002), `./telemetry-product-events`.
+  usageWire('app_updated', AppUpdatedProperties),
+  usageWire('onboarding_step_completed', OnboardingStepCompletedProperties),
+  usageWire('onboarding_completed', OnboardingCompletedProperties),
+  usageWire('telemetry_choice_made', TelemetryChoiceMadeProperties),
+  usageWire('server_restarted', ServerRestartedProperties),
+  usageWire('agent_created', AgentCreatedProperties),
+  usageWire('agent_paused', AgentPausedProperties),
+  usageWire('agent_approval_requested', AgentApprovalRequestedProperties),
+  usageWire('agent_approval_answered', AgentApprovalAnsweredProperties),
+  usageWire('chat_opened', ChatOpenedProperties),
+  usageWire('room_created', RoomCreatedProperties),
+  usageWire('message_sent', MessageSentProperties),
+  usageWire('connection_granted', ConnectionGrantedProperties),
+  usageWire('connection_removed', ConnectionRemovedProperties),
+  usageWire('mcp_server_added', McpServerAddedProperties),
+  usageWire('extension_installed', ExtensionInstalledProperties),
+  usageWire('schedule_created', ScheduleCreatedProperties),
+  usageWire('schedule_run_completed', ScheduleRunCompletedProperties),
+  usageWire('agent_turn_completed', AgentTurnCompletedProperties),
 ]);
 
 /** A single fully-enveloped, registry-validated telemetry event. */
@@ -193,6 +291,28 @@ export const TelemetryEventInputSchema = z.discriminatedUnion('event', [
     .object({ event: z.literal('first_run_completed'), properties: FirstRunCompletedProperties })
     .strict(),
   z.object({ event: z.literal('instance_active'), properties: InstanceActiveProperties }).strict(),
+  z
+    .object({ event: z.literal('workspace_snapshot'), properties: WorkspaceSnapshotProperties })
+    .strict(),
+  usageInput('app_updated', AppUpdatedProperties),
+  usageInput('onboarding_step_completed', OnboardingStepCompletedProperties),
+  usageInput('onboarding_completed', OnboardingCompletedProperties),
+  usageInput('telemetry_choice_made', TelemetryChoiceMadeProperties),
+  usageInput('server_restarted', ServerRestartedProperties),
+  usageInput('agent_created', AgentCreatedProperties),
+  usageInput('agent_paused', AgentPausedProperties),
+  usageInput('agent_approval_requested', AgentApprovalRequestedProperties),
+  usageInput('agent_approval_answered', AgentApprovalAnsweredProperties),
+  usageInput('chat_opened', ChatOpenedProperties),
+  usageInput('room_created', RoomCreatedProperties),
+  usageInput('message_sent', MessageSentProperties),
+  usageInput('connection_granted', ConnectionGrantedProperties),
+  usageInput('connection_removed', ConnectionRemovedProperties),
+  usageInput('mcp_server_added', McpServerAddedProperties),
+  usageInput('extension_installed', ExtensionInstalledProperties),
+  usageInput('schedule_created', ScheduleCreatedProperties),
+  usageInput('schedule_run_completed', ScheduleRunCompletedProperties),
+  usageInput('agent_turn_completed', AgentTurnCompletedProperties),
 ]);
 
 /** The caller-supplied `{ event, properties }` half of a telemetry event. */
@@ -213,7 +333,7 @@ export type TelemetryEventInput = z.infer<typeof TelemetryEventInputSchema>;
 //     clicks Send has asked us to receive it; honoring DO_NOT_TRACK by silently
 //     dropping their message would be a bug, not a privacy win. (The server-side
 //     `feedback-reporter` therefore does no consent resolution at all — see
-//     `apps/server/src/services/core/feedback-reporter.ts`.)
+//     `apps/server/src/services/telemetry/reporters/feedback-reporter.ts`.)
 //
 //   - The no-PII invariant that governs the usage events above DOES NOT apply to
 //     the volunteered fields here. `message` and `contact` are user-typed and
@@ -971,8 +1091,8 @@ export type ExceptionEvent = z.infer<typeof ExceptionEventSchema>;
 // FALSE), independent of `telemetry.usage`. `$process_person_profile: false`
 // keeps it anonymous (no PostHog person) even though the anonymous per-install
 // `instanceId` rides along as `distinctId`. Kept self-contained so it validates
-// independently of the usage union. See `services/observability/ai-metadata.ts`
-// (span harvest) and `services/core/ai-metadata-reporter.ts` (the sender).
+// independently of the usage union. See `services/telemetry/ai-metadata.ts`
+// (span harvest) and `services/telemetry/reporters/ai-metadata-reporter.ts` (the sender).
 // ===========================================================================
 
 /**
@@ -991,6 +1111,8 @@ export const AI_PROVIDER_RUNTIMES = ['claude-code', 'codex', 'opencode', 'doe'] 
  * built-in dashboards (Users / Traces / Costs) render without extra mapping:
  *   - `$ai_trace_id`: an ephemeral, random per-turn UUID (opaque correlation id,
  *     never derived from content). PostHog requires it on every AI event.
+ *   - `$ai_parent_id`: on a sampled turn only, the same UUID, so the generation
+ *     sits under that turn's `$ai_trace` (`./telemetry-ai-trace`).
  *   - `$ai_provider`: the DorkOS runtime id, one of {@link AI_PROVIDER_RUNTIMES}.
  *   - `$ai_model`: the answering model, when the runtime reports one.
  *   - `$ai_input_tokens` / `$ai_output_tokens`: turn totals, when known.
@@ -1002,6 +1124,8 @@ export const AI_PROVIDER_RUNTIMES = ['claude-code', 'codex', 'opencode', 'doe'] 
 export const AiGenerationEventPropertiesSchema = z
   .object({
     $ai_trace_id: z.string().uuid().max(MAX_STRING_LEN),
+    // On a sampled turn, the trace it hangs under (DOR-5005): the same UUID.
+    $ai_parent_id: z.string().uuid().max(MAX_STRING_LEN).optional(),
     $ai_provider: z.enum(AI_PROVIDER_RUNTIMES),
     // The one free string here: whatever model id the runtime reports, capped
     // at 64 characters. Allowed because AI run summaries are a separate opt-in.

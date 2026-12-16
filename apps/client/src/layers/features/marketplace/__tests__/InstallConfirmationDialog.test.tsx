@@ -470,7 +470,8 @@ describe('InstallConfirmationDialog', () => {
           {
             level: 'warning',
             type: 'package-name',
-            description: 'Package is installed globally; agent-local will override it.',
+            description:
+              "Already installed for all agents. This agent's own copy takes over for this agent.",
             conflictingPackage: '@dorkos/code-reviewer',
           },
         ],

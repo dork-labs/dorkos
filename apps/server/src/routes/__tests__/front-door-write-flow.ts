@@ -9,6 +9,7 @@ export const CONFIRM_FIRST_ROUTES = [
   'delete /api/connectors/connections/{connectionId}/exclusions/{agentId}',
   'delete /api/relay/adapters/{id}',
   'patch /api/programs/{programId}',
+  'patch /api/telemetry-destinations/{id}',
   'post /api/cloud/account/deletion',
   'post /api/cloud/account/exports',
   'post /api/cloud/billing/{page}',
@@ -23,9 +24,11 @@ export const CONFIRM_FIRST_ROUTES = [
   'post /api/mcp-servers',
   'post /api/programs',
   'post /api/relay/bindings/widenings',
+  'post /api/telemetry-destinations',
   'put /api/connectors/connections/{connectionId}/agent-allowances/{agentId}',
   'put /api/heartbeats/triage-credits',
   'put /api/mcp-servers/{name}',
+  'put /api/telemetry-destinations/built-in',
 ];
 
 const HELD = new Set(['runFrontDoorWrite', 'runAccountWrite']);

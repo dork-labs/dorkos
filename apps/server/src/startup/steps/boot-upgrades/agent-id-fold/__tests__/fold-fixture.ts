@@ -16,7 +16,10 @@ import {
 } from '@dorkos/shared/agent-id-fold';
 import { resetAgentIdFoldConflictForTests } from '../../../../../services/notifications/emitters/install-id-missing.js';
 import { configureAgentIdFold } from '../../../../../lib/identity/agent-id-fold.js';
-import { appendAuditRow, type AuditInput } from '../../../../../services/audit/audit-append.js';
+import {
+  appendAuditRow,
+  type AuditInput,
+} from '../../../../../services/record/audit/audit-append.js';
 import { AGENT_ID_FOLD_ACTOR, AGENT_ID_FOLDED_ACTION } from '../recorded-folds.js';
 import {
   INSTANCE_ID_FILENAME,

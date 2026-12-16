@@ -12,9 +12,9 @@ import { ACCOUNT_DECISION_OWNER_ONLY } from '@dorkos/shared/capabilities';
 import { user as userTable } from '@dorkos/db';
 import { z } from 'zod';
 
-import type { AccountIds } from '../../services/audit/account-ids.js';
-import type { AuditLog } from '../../services/audit/audit-log.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import type { AccountIds } from '../../services/record/audit/account-ids.js';
+import type { AuditLog } from '../../services/record/audit/audit-log.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import type { RequestFacts } from '../../http/request-facts.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import {

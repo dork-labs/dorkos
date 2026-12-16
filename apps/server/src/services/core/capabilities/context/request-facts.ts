@@ -45,6 +45,8 @@ export const SPACE_NOT_FOUND = Object.freeze({
  * Who is calling, as the server worked it out (spec `send-to-an-agent` §6.2).
  * Never a key, a token, an address or a header: a program's key reaches no
  * handler, only its id.
+ *
+ * @internal Exported for testing.
  */
 export type CallerIdentity =
   | { kind: 'person'; accountId: string | null } // null while no owner exists
@@ -55,6 +57,8 @@ export type CallerIdentity =
 /**
  * What the server resolved about a call's credentials, each by the code that
  * already decides it. Absent means the request carried none of that kind.
+ *
+ * @internal Exported for testing.
  */
 export interface CallerCredentialFacts {
   /** An agent token was presented: the live agent it resolved to, or `null` when it did not resolve. */
@@ -82,6 +86,7 @@ export interface CallerCredentialFacts {
  * Called by the member gate (`member-checks` G5) for HTTP calls.
  *
  * @param facts - What the server resolved about the call's credentials.
+ * @internal Exported for testing.
  */
 export function callerIdentityOf(facts: CallerCredentialFacts): CallerIdentity | null {
   if (facts.agentToken) {
@@ -119,7 +124,8 @@ export interface CapabilityRequestFacts {
   readonly accountOwner: boolean;
   /**
    * Whether the request proves the owner in person: their own session
-   * cookie, and not a network request the network hold holds (`personProof`).
+   * cookie, and not a network request the network hold holds, or, with no
+   * owner account, the person at this computer (`personProof`).
    */
   readonly ownerProven: boolean;
   /**
@@ -198,6 +204,13 @@ export interface CapabilityRequestFacts {
    * ADR 261125-114705, amendment 15).
    */
   readonly trustedOrigin: boolean;
+  /**
+   * Whether the request is a command in an agent's own shell on this computer and nothing a
+   * browser or another computer could send (`isAgentShellDoor`, `routes/agent-shell-door.ts`): this computer, not the
+   * network, no program credential, and no cookie, `Origin` or `Sec-Fetch-Site`. Only the
+   * `agent-shell` caller bar reads it (DOR-5645).
+   */
+  readonly agentShellDoor: boolean;
   /**
    * Whether this call is a person's read on the capability's own REST path:
    * that path minted its person proof for an `observe` call (`personCaller`)

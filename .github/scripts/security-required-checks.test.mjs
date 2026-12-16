@@ -117,15 +117,54 @@ test('a context reported only as a commit status uses its status time', () => {
   });
 });
 
-test('the newest run wins, so a re-run after the label refuses', () => {
+test('a check that turns green after the label refuses', () => {
   const last = lastRequiredCheck({
     contexts: ['test'],
-    checkRuns: [run('test', EARLY), run('test', LATE)],
+    checkRuns: [run('test', EARLY, { conclusion: 'failure' }), run('test', LATE)],
     statuses: [],
     sha: SHA,
   });
   assert.equal(last.at, LATE);
   assert.equal(label('2026-11-08T10:30:00Z', [last.at]).passed, false);
+});
+
+test('an old run re-attempted after the label with the same result keeps the label (#5105)', () => {
+  // release-window failed in a freeze, passed once it lifted, then each relabel re-ran it.
+  const last = lastRequiredCheck({
+    contexts: ['release-window'],
+    checkRuns: [
+      run('release-window', '2026-11-08T09:00:00Z', { conclusion: 'failure' }),
+      run('release-window', EARLY),
+      run('release-window', LATE),
+      run('release-window', '2026-11-08T12:00:00Z'),
+    ],
+    statuses: [],
+    sha: SHA,
+  });
+  assert.equal(last.at, EARLY);
+  assert.equal(label('2026-11-08T10:30:00Z', [last.at]).passed, true);
+});
+
+test('a failure and a pass at the same second refuse', () => {
+  for (const checkRuns of [
+    [run('test', LATE), run('test', LATE, { conclusion: 'failure' })],
+    [run('test', LATE, { conclusion: 'failure' }), run('test', LATE)],
+  ]) {
+    assert.match(
+      lastRequiredCheck({ contexts: ['test'], checkRuns, statuses: [], sha: SHA }).reason,
+      /test did not pass/
+    );
+  }
+});
+
+test('a status that fails again in between restarts the clock', () => {
+  const last = lastRequiredCheck({
+    contexts: ['test'],
+    checkRuns: [run('test', EARLY)],
+    statuses: [status('test', '2026-11-08T10:15:00Z', 'failure'), status('test', LATE)],
+    sha: SHA,
+  });
+  assert.equal(last.at, LATE);
 });
 
 test('label-triggered required contexts are ignored even when they finish later', () => {

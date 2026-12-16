@@ -18,6 +18,13 @@ import {
 import path from 'node:path';
 import { logger } from '../../../../lib/logger.js';
 
+/** Observe a registered Home through one turn. An expired owner has no mode. */
+export type SetupObserver = (
+  sessionId: string,
+  home: string,
+  mode: () => string | undefined
+) => Promise<(() => Promise<void>) | undefined>;
+
 /** Runtime facts for one launch, read from the same sources as the tool gate. */
 interface OwnFolderDecision {
   home: string | undefined;

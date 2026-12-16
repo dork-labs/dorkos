@@ -19,7 +19,7 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn(), getDot: vi.fn() },
 }));
-vi.mock('../../services/core/feedback-reporter.js', () => ({
+vi.mock('../../services/telemetry/reporters/feedback-reporter.js', () => ({
   sendFeedback: vi.fn(),
   resolveFeedbackIdentity: vi.fn(),
   listMyFeedback: vi.fn(),
@@ -45,7 +45,7 @@ import {
   sendFeedback,
   resolveFeedbackIdentity,
   listMyFeedback,
-} from '../../services/core/feedback-reporter.js';
+} from '../../services/telemetry/reporters/feedback-reporter.js';
 import { getRecentLogExcerpt } from '../../lib/log-excerpt.js';
 import { getSessionTranscriptExcerpt } from '../../lib/transcript-excerpt.js';
 import { getRoomTranscriptExcerpt } from '../../services/rooms/messages/room-transcript-excerpt.js';

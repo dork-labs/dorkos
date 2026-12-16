@@ -5,6 +5,7 @@ import { UserConfigSchema } from '../config-schema.js';
 import { HeartbeatPayloadSchema } from '../heartbeat-telemetry.js';
 import { InstallTelemetryEventSchema } from '../marketplace-install-telemetry.js';
 import { HEARTBEAT_PAYLOAD_EXAMPLE, INSTALL_PAYLOAD_EXAMPLE } from '../telemetry-payloads.js';
+import { AiSpanEventSchema, AiTraceEventSchema } from '../telemetry-ai-trace.js';
 import {
   AiGenerationEventSchema,
   ExceptionEventSchema,
@@ -23,6 +24,9 @@ import {
   checkTelemetryPayload,
   telemetryDropCounts,
   telemetryEntryFields,
+  TelemetryDestinationTestEventSchema,
+  isTelemetryIngestEventName,
+  findTelemetryEntry,
 } from '../telemetry-registry.js';
 
 /** The longest string a registry field may carry without a `length` exemption. */
@@ -159,8 +163,31 @@ describe('the telemetry registry', () => {
       session_created: TelemetryEventSchema.options[1],
       first_run_completed: TelemetryEventSchema.options[2],
       instance_active: TelemetryEventSchema.options[3],
+      workspace_snapshot: TelemetryEventSchema.options[4],
+      app_updated: TelemetryEventSchema.options[5],
+      onboarding_step_completed: TelemetryEventSchema.options[6],
+      onboarding_completed: TelemetryEventSchema.options[7],
+      telemetry_choice_made: TelemetryEventSchema.options[8],
+      server_restarted: TelemetryEventSchema.options[9],
+      agent_created: TelemetryEventSchema.options[10],
+      agent_paused: TelemetryEventSchema.options[11],
+      agent_approval_requested: TelemetryEventSchema.options[12],
+      agent_approval_answered: TelemetryEventSchema.options[13],
+      chat_opened: TelemetryEventSchema.options[14],
+      room_created: TelemetryEventSchema.options[15],
+      message_sent: TelemetryEventSchema.options[16],
+      connection_granted: TelemetryEventSchema.options[17],
+      connection_removed: TelemetryEventSchema.options[18],
+      mcp_server_added: TelemetryEventSchema.options[19],
+      extension_installed: TelemetryEventSchema.options[20],
+      schedule_created: TelemetryEventSchema.options[21],
+      schedule_run_completed: TelemetryEventSchema.options[22],
+      agent_turn_completed: TelemetryEventSchema.options[23],
       $exception: ExceptionEventSchema,
       $ai_generation: AiGenerationEventSchema,
+      $ai_trace: AiTraceEventSchema,
+      $ai_span: AiSpanEventSchema,
+      telemetry_destination_test: TelemetryDestinationTestEventSchema,
     };
     expect(TELEMETRY_REGISTRY.map((entry) => [entry.name, entry.schema])).toEqual(
       TELEMETRY_REGISTRY.map((entry) => [entry.name, expected[entry.name]])
@@ -329,6 +356,8 @@ describe('no content, ever: every registry schema', () => {
     'apiKey',
     '$ai_input',
     '$ai_input_tokens',
+    '$ai_error',
+    '$ai_input_state',
     'toolName',
     'stdout',
     'diffSummary',
@@ -359,6 +388,12 @@ describe('checkTelemetryPayload (the send-side check)', () => {
     const payload = { ...HEARTBEAT_PAYLOAD_EXAMPLE, cwd: '/Users/sam/projects' };
     expect(checkTelemetryPayload('heartbeat_sent', payload)).toBeNull();
     expect(telemetryDropCounts().heartbeat_sent).toBe(before + 1);
+  });
+
+  it('keeps the owner’s test event out of the ingest and off every consent channel', () => {
+    expect(isTelemetryIngestEventName('telemetry_destination_test')).toBe(false);
+    expect(findTelemetryEntry('telemetry_destination_test')?.channel).toBe('owner-test');
+    expect(TELEMETRY_CHANNELS).not.toContain('owner-test');
   });
 
   it('refuses and counts a name the registry does not list', () => {

@@ -64,7 +64,7 @@ import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { relaySetupReadDomain } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
 import { relayMessageAgentToolsDomain } from '../../services/relay/agent-tools/relay-message-capabilities.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import { BindingStore } from '../../services/relay/binding-store.js';
 import type { AdapterManager } from '../../services/relay/adapter-manager.js';
 

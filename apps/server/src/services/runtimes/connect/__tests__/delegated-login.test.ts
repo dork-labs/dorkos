@@ -28,7 +28,7 @@ vi.mock('../../claude-code/claude-config-dir.js', () => ({
   claudeConfigDirEnv: vi.fn(),
 }));
 
-vi.mock('../../../observability/index.js', () => ({
+vi.mock('../../../telemetry/index.js', () => ({
   noteSigninRepaired: vi.fn(),
 }));
 
@@ -46,7 +46,7 @@ import {
   resolveClaudeRootSet,
   claudeConfigDirEnv,
 } from '../../claude-code/claude-config-dir.js';
-import { noteSigninRepaired } from '../../../observability/index.js';
+import { noteSigninRepaired } from '../../../telemetry/index.js';
 import { logger } from '../../../../lib/logger.js';
 import { loginFailureMessage } from '../login-failure.js';
 import { env } from '../../../../env.js';

@@ -7,6 +7,7 @@ import { ShowcaseDemo } from '../ShowcaseDemo';
 import { ApprovalList, ApprovalsUnavailable } from '@/layers/features/approvals';
 import { AgentRequestApprovalShowcase } from './AgentRequestApprovalShowcase';
 import { AgentRaiseCardShowcase } from './AgentRaiseCardShowcase';
+import { AgentAccountCardShowcase } from './AgentAccountCardShowcase';
 import { ConfigPatchCardShowcase } from './ConfigPatchCardShowcase';
 import { INSTALL_SUMMARY, UPDATE_SUMMARY } from './marketplace-summary-samples';
 
@@ -315,6 +316,11 @@ export function ApprovalCardShowcase() {
       </ShowcaseLabel>
       <ShowcaseDemo responsive>
         <AgentRequestApprovalShowcase />
+      </ShowcaseDemo>
+
+      <ShowcaseLabel>An agent moving another agent to another account</ShowcaseLabel>
+      <ShowcaseDemo responsive>
+        <AgentAccountCardShowcase />
       </ShowcaseDemo>
 
       <ShowcaseLabel>An agent’s raise: what changes, and its name kept apart</ShowcaseLabel>

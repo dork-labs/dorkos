@@ -5,7 +5,7 @@
  * or a room post later in that turn carries the mark.
  *
  * Two places ask: Claude Code's `PreToolUse` hook, before the tool runs (`outside-text-hook.ts`),
- * and the stream every runtime's turn passes through (`audit/record-tool-use.ts`), as the call
+ * and the stream every runtime's turn passes through (`record/audit/record-tool-use.ts`), as the call
  * starts, for Codex, OpenCode and Doe, which have no hook that runs first.
  *
  * DorkOS's own tools, its connected-app tools included, are never answered here: the server marks

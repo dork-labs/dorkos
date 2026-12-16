@@ -67,9 +67,12 @@ case "$*" in
   *"/matching-refs/heads/release/v"*) f=branches ;;
   *"/matching-refs/tags/"*) f=tags ;;
   *"/git/ref/tags/v"*) f=tagref ;;
-  *"/git/commits/"*) f=rcommit ;;
+  *"/git/commits/"*) f=rcommit; [ -f "$FX/rcommit_${2##*/}" ] && f=rcommit_${2##*/} ;;
+  *"/commits?sha="*"&path=VERSION&"*) f=versioncommits ;;
+  *"/commits/"*) f=commit_${2##*/} ;;
   *"/compare/main...v"*) f=comparetag ;;
   *"/compare/main..."*) f=compare ;;
+  *"/compare/"*"...main"*) f=onmain ;;
   *"/issues?"*) f=holds ;;
   *"/pulls?state=open&head="*) f=openprs ;;
   *"/pulls?state=all&base="*) f=releaseprs ;;
@@ -167,8 +170,97 @@ echo '[{"ref":"refs/tags/v0.141.0"},{"ref":"refs/tags/v0.142.0"}]' >"$tmp/fx/tag
 check 'G3 a tag newer than npm (the tags ahead of npm): refuse' "REFUSE npm's latest dorkos is 0.141.0, but tag v0.142.0 is newer" "$(facts)"
 fx
 echo "{\"content\":\"$(b64 0.141.0)\"}" >"$tmp/fx/version_$A"
-check "G3 tag on the wrong commit (its parent already reads 0.141.0): refuse" \
-  "REFUSE tag v0.141.0 is at ${D:0:12}, which is not the commit that made VERSION read 0.141.0 (VERSION there reads 0.141.0, and in its parent 0.141.0)" "$(facts)"
+echo '{"commit":{"message":"feat(x): something"},"files":[{"status":"modified","filename":"CHANGELOG.md"}]}' >"$tmp/fx/commit_$D"
+check "G3 tag on the wrong commit (its parent already reads 0.141.0, and it is no re-cut): refuse" \
+  "REFUSE tag v0.141.0 is at ${D:0:12}, which is not the commit that made VERSION read 0.141.0 nor a re-cut of it: its subject is not chore(release): v0.141.0" "$(facts)"
+# A re-cut by hand (the 0.153.3 re-cut, #5710): $A made VERSION read 0.141.0
+# (its one parent $B reads 0.140.1); other PRs landed; then $D, a second
+# chore(release): v0.141.0 that only takes fragments into the changelog, and
+# the tag on $D. VERSION reads 0.141.0 at $D and at its parent $C.
+recut() {
+  fx
+  echo "{\"parents\":[{\"sha\":\"$C\"}]}" >"$tmp/fx/rcommit"
+  echo "{\"content\":\"$(b64 0.141.0)\"}" >"$tmp/fx/version_$C"
+  echo "{\"content\":\"$(b64 0.141.0)\"}" >"$tmp/fx/version_$A"
+  echo "{\"content\":\"$(b64 0.140.1)\"}" >"$tmp/fx/version_$B"
+  echo '[]' >"$tmp/fx/branches"
+  jq -n '{commit: {message: "chore(release): v0.141.0 changelog takes in the changes since the first cut (#5710)\n\nbody"},
+    files: [{status: "modified", filename: "CHANGELOG.md"}, {status: "modified", filename: "docs/changelog.mdx"},
+      {status: "removed", filename: "changelog/unreleased/261215-084500-one-ranked-todo-list.md"}]}' >"$tmp/fx/commit_$D"
+  echo '{"status":"ahead"}' >"$tmp/fx/onmain"
+  echo "[{\"sha\":\"$A\"}]" >"$tmp/fx/versioncommits"
+  echo "{\"parents\":[{\"sha\":\"$B\"}],\"message\":\"chore(release): v0.141.0 (#5688)\"}" >"$tmp/fx/rcommit_$A"
+}
+recut
+check 'G3 re-cut by hand (0.153.3, #5710): a chore(release) on top that changes only the changelog: cut' CUT "$(facts)"
+check 'G3 re-cut: nothing refused, and only GET calls' 'none no' "$(why) $(grep -qE -- '--method|-X ' "$GH_LOG" && echo yes || echo no)"
+check 'G3 re-cut: the commit that made VERSION read 0.141.0 is checked' 'yes yes' \
+  "$(has "$(cat "$GH_LOG")" "contents/VERSION?ref=$A") $(has "$(cat "$GH_LOG")" "contents/VERSION?ref=$B")"
+recut_not="REFUSE tag v0.141.0 is at ${D:0:12}, which is not the commit that made VERSION read 0.141.0 nor a re-cut of it"
+recut
+jq '.commit.message = "fix(todos): one Inbox item per ended run (#5707)"' "$tmp/fx/commit_$D" >"$tmp/fx/x" && mv "$tmp/fx/x" "$tmp/fx/commit_$D"
+check 'G3 re-cut: the tag on a commit that is not chore(release): refuse' \
+  "$recut_not: its subject is not chore(release): v0.141.0" "$(facts)"
+recut
+jq '.commit.message = "chore(release): v0.141.00"' "$tmp/fx/commit_$D" >"$tmp/fx/x" && mv "$tmp/fx/x" "$tmp/fx/commit_$D"
+check 'G3 re-cut: a subject naming another version: refuse' \
+  "$recut_not: its subject is not chore(release): v0.141.0" "$(facts)"
+recut
+jq '.files += [{status: "modified", filename: "scripts/daily-release.sh"}]' "$tmp/fx/commit_$D" >"$tmp/fx/x" && mv "$tmp/fx/x" "$tmp/fx/commit_$D"
+check 'G3 re-cut: a chore(release) that changes a file that is not the changelog: refuse' \
+  "$recut_not: it changes scripts/daily-release.sh (modified), which is not a changelog file" "$(facts)"
+for f in package.json VERSION apps/server/src/services/session/new-since/agent-release-notes.ts; do
+  recut
+  jq --arg f "$f" '.files += [{status: "modified", filename: $f}]' "$tmp/fx/commit_$D" >"$tmp/fx/x" && mv "$tmp/fx/x" "$tmp/fx/commit_$D"
+  check "G3 re-cut: a re-cut changes no version file ($f): refuse" \
+    "$recut_not: it changes $f (modified), which is not a changelog file" "$(facts)"
+done
+recut
+jq '.files += [{status: "added", filename: "changelog/unreleased/new.md"}]' "$tmp/fx/commit_$D" >"$tmp/fx/x" && mv "$tmp/fx/x" "$tmp/fx/commit_$D"
+check 'G3 re-cut: a fragment added, not removed: refuse' \
+  "$recut_not: it changes changelog/unreleased/new.md (added), which is not a changelog file" "$(facts)"
+recut
+jq '.files = []' "$tmp/fx/commit_$D" >"$tmp/fx/x" && mv "$tmp/fx/x" "$tmp/fx/commit_$D"
+check 'G3 re-cut: no files listed: refuse' "$recut_not: GitHub lists 0 files on it, so they cannot all be checked" "$(facts)"
+recut
+jq '.files = [range(300) | {status: "removed", filename: "changelog/unreleased/f\(.).md"}]' "$tmp/fx/commit_$D" >"$tmp/fx/x" && mv "$tmp/fx/x" "$tmp/fx/commit_$D"
+check 'G3 re-cut: 300 files listed (the list may be cut): refuse' "$recut_not: GitHub lists 300 files on it, so they cannot all be checked" "$(facts)"
+recut
+echo "{\"parents\":[{\"sha\":\"$B\"}],\"message\":\"feat(x): set VERSION (#1)\"}" >"$tmp/fx/rcommit_$A"
+check 'G3 re-cut: VERSION was last changed by a commit that is not chore(release): refuse' \
+  "$recut_not: ${A:0:12}, the last commit before it to change VERSION, is not a chore(release): v0.141.0 commit with one parent" "$(facts)"
+recut
+echo "{\"content\":\"$(b64 0.141.0)\"}" >"$tmp/fx/version_$B"
+check 'G3 re-cut: the first chore(release) did not make VERSION read 0.141.0: refuse' \
+  "$recut_not: ${A:0:12}, the last commit before it to change VERSION, did not make it read 0.141.0 (VERSION there reads 0.141.0, and in its parent 0.141.0)" "$(facts)"
+recut
+echo "[{\"ref\":\"refs/heads/release/v0.141.0\",\"object\":{\"sha\":\"$B\"}}]" >"$tmp/fx/branches"
+check 'G3 re-cut: the tip check still applies: refuse' \
+  "REFUSE tag v0.141.0 is at ${D:0:12}, not at the tip of release/v0.141.0 (${B:0:12})" "$(facts)"
+for st in diverged behind; do
+  recut
+  echo "{\"status\":\"$st\"}" >"$tmp/fx/onmain"
+  check "G3 re-cut: the tag commit not on main (main is $st): refuse" \
+    "$recut_not: it is not on main's history (main compared with it: $st)" "$(facts)"
+done
+recut
+echo '{"status":"identical"}' >"$tmp/fx/onmain"
+check 'G3 re-cut: the tag commit is main itself: cut' CUT "$(facts)"
+recut
+rm "$tmp/fx/onmain"
+check 'G3 re-cut: whether the tag commit is on main unreadable: refuse' "REFUSE unreadable: whether tag v0.141.0's commit is on main" "$(facts)"
+recut
+check "G3 re-cut: main is compared with the tag's commit" yes "$(facts >/dev/null; has "$(cat "$GH_LOG")" "compare/$D...main")"
+recut
+rm "$tmp/fx/commit_$D"
+check 'G3 re-cut: the commit unreadable: refuse' "REFUSE unreadable: tag v0.141.0's commit files" "$(facts)"
+# The changelog files a re-cut may change are release files on main too.
+for name in 'modified:CHANGELOG.md' 'modified:docs/changelog.mdx' 'modified:docs/changelog-archive.mdx' \
+  "ARCHIVE_RE='^changelog/archive/CHANGELOG-v0\\.1\\.0-to-v[0-9]+\\.[0-9]+\\.[0-9]+\\.md\$'" \
+  "FRAGMENT_RE='^changelog/unreleased/[A-Za-z0-9][A-Za-z0-9._-]*\\.md\$'"; do
+  check "G3 re-cut: $name, in daily-release-previous.sh, is a release file in release-window-check.sh" 'yes yes' \
+    "$(has "$(cat "$repo_root/scripts/release/daily-release-previous.sh")" "$name") $(has "$(cat "$repo_root/scripts/release-window-check.sh")" "$name")"
+done
 fx
 echo "{\"content\":\"$(b64 0.140.1)\"}" >"$tmp/fx/version_$D"
 check 'G3 tag on the wrong commit (VERSION there is not 0.141.0): refuse' \
@@ -422,7 +514,7 @@ plan_job=$(job plan)
 cut_job=$(job cut)
 contains 'G2: the plan job checks out main'"'"'s chromium-age.ts' '            scripts/release-checks/chromium-age.ts' "$plan_job"
 contains 'G2: the plan step plans and checks the Chromium' 'bash tools/scripts/daily-release.sh plan p "$P" "$RUNNER_TEMP" >>"$GITHUB_OUTPUT"' "$plan_job"
-contains 'G2: the plan job permissions are unchanged, all read' $'    permissions:\n      contents: read\n      actions: read\n      checks: read\n      pull-requests: read\n      # The hold: open issues labelled release-hold.\n      issues: read\n    outputs:' "$plan_job"
+contains 'G2: the plan job permissions are unchanged, all read' $'    permissions:\n      contents: read\n      actions: read\n      checks: read\n      pull-requests: read\n      # The hold: open issues labelled release-hold.\n      issues: read\n      # release-gate.sh rule 4: Security\'s statuses on each merge.\n      statuses: read\n    outputs:' "$plan_job"
 contains 'RESUME: the pick step runs for it' "startsWith(steps.decide.outputs.decision, 'RESUME ')" "$plan_job"
 contains 'RESUME: the gate must still ship P' 'pick=$(bash tools/scripts/daily-release.sh pin "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}")' "$plan_job"
 contains 'RESUME: the cut job takes it' "<<<\"\${DECISION%% *}\" | sed 's/^resume\$/cut/')" "$(cat "$repo_root/scripts/release/daily-release-summary.sh")"

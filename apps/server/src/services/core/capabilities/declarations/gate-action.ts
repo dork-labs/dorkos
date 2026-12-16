@@ -31,7 +31,11 @@ import type { CapabilityTier } from '@dorkos/shared/capabilities';
 import type { CapabilityDefinition } from '../capability-definition.js';
 import type { CapabilityRegistry } from '../registry.js';
 
-/** The hand tools' names a converted capability may be gated by. Frozen: each C9b group adds its own. */
+/**
+ * The hand tools' names a converted capability may be gated by. Frozen: each C9b group adds its own.
+ *
+ * @internal Exported for testing.
+ */
 export const LEGACY_GATE_ACTION_IDS = Object.freeze([
   // C9a: the tasks tools.
   'tasks_list',
@@ -144,19 +148,24 @@ export function gateViewOf<C extends CapabilityDefinition>(
 }
 
 /**
- * What an approval's hash covers: the input (and the change it was decided on),
- * plus the capability's own id when it is gated by an old one.
+ * What an approval's hash covers: the input (and the change it was decided on,
+ * and the subject it was decided about when the action names its own), plus
+ * the capability's own id when it is gated by an old one.
  *
  * @param action - The action being decided.
  * @param input - The parsed input.
  * @param change - The described change, when there is one.
+ * @param subject - What the action's own subject is bound by (its id and real
+ *   folder, DOR-5626), when it names one; `undefined` leaves every other hash as it was.
  */
 export function approvalBindingInput(
   action: { readonly boundCapabilityId?: string },
   input: unknown,
-  change: string | undefined
+  change: string | undefined,
+  subject?: unknown
 ): unknown {
-  const base = change === undefined ? input : { input, change };
+  const decided = change === undefined ? input : { input, change };
+  const base = subject === undefined ? decided : { decided, subject };
   return action.boundCapabilityId === undefined
     ? base
     : { capability: action.boundCapabilityId, binding: base };

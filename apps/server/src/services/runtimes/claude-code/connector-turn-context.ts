@@ -1,4 +1,7 @@
 /** Turn-scoped structural connector authority for Claude Code MCP tools. */
+import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
+import { homeOf } from '@dorkos/shared/agent-facts';
+import { runtimeFacts } from '../agent-facts.js';
 import type { Query } from '@anthropic-ai/claude-agent-sdk';
 import type { AgentSession } from './agent-types.js';
 import { readClaudeToolTurn, type ClaudeToolLaunchSettings } from './tool-turn/live-tool-turn.js';
@@ -13,6 +16,7 @@ import { logger } from '../../../lib/logger.js';
 import { aliasTurnLevel } from '../../core/turn-power/turn-levels.js';
 import type { ConnectorTurnLeaseSupervisorHandle } from '../connectors/connector-turn-lease-supervisor.js';
 import { openTurnOrSkip, startConnectorLease } from '../connectors/open-connector-turn.js';
+import { registerChatPrincipal } from '../connectors/chat-principals.js';
 
 /** Inputs whose live values identify one Claude turn. */
 export interface ClaudeConnectorTurnContextOptions {
@@ -47,6 +51,7 @@ export class ClaudeConnectorTurnContext {
   private binding: OpenConnectorTurnResult | undefined;
   private revocation: Promise<void> | undefined;
   private supervisor: ConnectorTurnLeaseSupervisorHandle | undefined;
+  private leaveShell: (() => void) | undefined;
   private active = true;
 
   constructor(private readonly options: ClaudeConnectorTurnContextOptions) {}
@@ -87,6 +92,21 @@ export class ClaudeConnectorTurnContext {
         logger.warn('[ClaudeConnectorTurnContext] Producer retirement failed', { error });
       });
     };
+  }
+
+  /**
+   * Offer this turn's own principal to a command in its shell (the agent-shell connector door,
+   * DOR-5645) until the turn is revoked. The command gets exactly what this turn's MCP tools get:
+   * {@link resolvePrincipal}, which opens the binding on first use and throws once retired.
+   *
+   * @param chatId - The chat's DorkOS id.
+   * @param alsoAnswersTo - Whether the chat answers to another id (the SDK's, after a rekey).
+   */
+  offerToShell(chatId: string, alsoAnswersTo: (id: string) => boolean): void {
+    this.leaveShell = registerChatPrincipal(chatId, {
+      answersTo: (id) => id === chatId || alsoAnswersTo(id),
+      resolve: () => this.resolvePrincipal(),
+    });
   }
 
   /** Whether the broker's exact allowlist marks this as connector execution. */
@@ -141,6 +161,7 @@ export class ClaudeConnectorTurnContext {
    */
   async revoke(reason: RevokeConnectorTurnReason): Promise<void> {
     this.active = false;
+    this.leaveShell?.();
     this.toolTurn?.retire();
     this.toolTurn = undefined;
     this.supervisor?.stop();
@@ -241,5 +262,35 @@ export function claudeConnectorTurn(
     ownsCurrentTurn: () => session.connectorTurn === context,
   });
   session.connectorTurn = context;
+  context.offerToShell(turn.sessionId, (id) => id === turn.session.sdkSessionId);
   return context;
+}
+
+/**
+ * The registered agent a session's connector tools act for, when this
+ * runtime has the connector boundary at all (DOR-2685).
+ *
+ * One answer for the per-turn connector context in {@link sendMessage} and
+ * for whether the in-session server lists the connector tools, so the two
+ * cannot disagree, and a stage that warms a process builds the same list as
+ * the turn after it.
+ *
+ * @param tools - The runtime's connector tools, when wired.
+ * @param agents - The runtime's registered agent reader.
+ * @param cwdKey - The folder the turn or stage runs in
+ * @param turnAgent - The agent a turn is dispatched as, when it names one
+ * @returns The agent's home and its registry entry, or `undefined`
+ */
+export function claudeConnectorAgentFor(
+  tools: ConnectorRuntimeTools | undefined,
+  agents: AgentRegistryPort | null,
+  cwdKey: string,
+  turnAgent?: string
+):
+  | { agentPath: string; meshAgent: NonNullable<ReturnType<AgentRegistryPort['getByPath']>> }
+  | undefined {
+  if (!tools) return undefined;
+  const agentPath = homeOf(runtimeFacts().home(cwdKey, turnAgent));
+  const meshAgent = agentPath ? agents?.getByPath(agentPath) : undefined;
+  return agentPath && meshAgent ? { agentPath, meshAgent } : undefined;
 }

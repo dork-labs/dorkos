@@ -35,7 +35,7 @@ import {
 import { AGENT_ID_PATTERN } from '@dorkos/shared/dork-ref';
 import { logger } from '../../../../lib/logger.js';
 import { deriveFoldedAgentId } from '../../../../lib/identity/agent-id-fold.js';
-import { SYSTEM_ACCOUNT_ID } from '../../../../services/audit/account-ids.js';
+import { SYSTEM_ACCOUNT_ID } from '../../../../services/record/audit/account-ids.js';
 import { noteAgentIdFoldConflict } from '../../../../services/notifications/emitters/install-id-missing.js';
 import type { FoldedAgentId } from './types.js';
 
@@ -50,7 +50,7 @@ export const AGENT_ID_FOLD_ACTOR = {
 } as const;
 
 /** One fold the audit log holds, as the boot step checked it. */
-export interface RecordedFold extends FoldedAgentId {
+interface RecordedFold extends FoldedAgentId {
   /** The agent's folder when it was folded (S-C); absent on an entry from before. */
   readonly path?: string;
   /** Its new id is the one this install's id derives (P1). */

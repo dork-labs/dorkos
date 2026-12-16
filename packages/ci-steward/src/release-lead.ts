@@ -205,10 +205,7 @@ export function mergedToReleased(
  * @param load - Reads the snapshots of the given days that exist.
  * @param day - The last day of the window.
  */
-export function releaseLeadWeek(
-  load: (days: readonly string[]) => Snapshot[],
-  day: string
-): ReleaseLead {
+function releaseLeadWeek(load: (days: readonly string[]) => Snapshot[], day: string): ReleaseLead {
   const start = addDays(day, -6);
   return mergedToReleased(
     load(daysBetween(addDays(start, -MERGE_LOOKBACK_DAYS), day)),

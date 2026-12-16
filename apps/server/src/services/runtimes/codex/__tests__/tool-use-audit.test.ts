@@ -12,8 +12,12 @@ import {
   commandExecutionItem,
   fileChangeItem,
 } from './codex-scenarios.js';
-import { resetAuditTrail } from '../../../audit/audit-trail.js';
-import { runTurn, setUpAuditTrail, toolRows } from '../../../audit/__tests__/tool-use-harness.js';
+import { resetAuditTrail } from '../../../record/audit/audit-trail.js';
+import {
+  runTurn,
+  setUpAuditTrail,
+  toolRows,
+} from '../../../record/audit/__tests__/tool-use-harness.js';
 
 describe('Codex tool calls in the audit log', () => {
   afterEach(() => resetAuditTrail());

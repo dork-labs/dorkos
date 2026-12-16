@@ -5,9 +5,13 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { AuditEvent } from '@dorkos/shared/audit-schemas';
-import { AuditLog } from '../../../audit/audit-log.js';
-import { AccountIds } from '../../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../../audit/audit-trail.js';
+import { AuditLog } from '../../../record/audit/audit-log.js';
+import { AccountIds } from '../../../record/audit/account-ids.js';
+import { initAuditTrail, recordAudit, resetAuditTrail } from '../../../record/audit/audit-trail.js';
+import {
+  stopWritingRecords,
+  writeRecordsThrough,
+} from '../../turn-port/__tests__/record-capture.js';
 import { BrowserProfileRemoval } from '../profile-removal/index.js';
 import { createLocalBrowserProfileStore } from '../profile-store.js';
 import { prepareProfileFolder } from '../profile-folders.js';
@@ -489,19 +493,24 @@ describe('whole-profile disk removal (DOR-3887)', () => {
       expect(findings).toEqual([['root_not_directory', null]]);
     });
 
-    it('writes one audit event per finding with the profile id and no path or contents', async () => {
+    /** An audit trail on a fresh store, its rows reaching it as records do (C13-4). */
+    const trail = () => {
       const db = createTestDb();
       const log = new AuditLog(db);
       const events: AuditEvent[] = [];
       log.observe((event) => events.push(event));
-      initAuditTrail({
-        log,
-        accounts: new AccountIds({
-          db,
-          installId: 'profile-removal-test',
-          readOwnerAccount: () => null,
-        }),
+      const accounts = new AccountIds({
+        db,
+        installId: 'profile-removal-test',
+        readOwnerAccount: () => null,
       });
+      initAuditTrail({ log, accounts });
+      writeRecordsThrough({ audit: (input) => recordAudit(input) !== undefined });
+      return { log, events };
+    };
+
+    it('writes one audit event per finding with the profile id and no path or contents', async () => {
+      const { log, events } = trail();
       try {
         const theirs = await mkdtemp(path.join(tmpdir(), 'dorkos-persons-own-'));
         try {
@@ -534,22 +543,12 @@ describe('whole-profile disk removal (DOR-3887)', () => {
         }
       } finally {
         resetAuditTrail();
+        stopWritingRecords();
       }
     });
 
     it('records a swapped folder as what Forget found, with no target and no path', async () => {
-      const db = createTestDb();
-      const log = new AuditLog(db);
-      const events: AuditEvent[] = [];
-      log.observe((event) => events.push(event));
-      initAuditTrail({
-        log,
-        accounts: new AccountIds({
-          db,
-          installId: 'profile-removal-test',
-          readOwnerAccount: () => null,
-        }),
-      });
+      const { log, events } = trail();
       try {
         const theirs = await mkdtemp(path.join(tmpdir(), 'dorkos-persons-own-'));
         try {
@@ -572,6 +571,7 @@ describe('whole-profile disk removal (DOR-3887)', () => {
         }
       } finally {
         resetAuditTrail();
+        stopWritingRecords();
       }
     });
   });

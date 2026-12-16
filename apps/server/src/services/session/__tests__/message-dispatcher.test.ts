@@ -62,7 +62,7 @@ import { assembleAdditionalContext } from '../context-assembler.js';
 import { logger } from '../../../lib/logger.js';
 import type { DispatchContext } from '../../../lib/dispatch-context.js';
 import { currentDispatch } from '../../../lib/dispatch-context.js';
-import { recentDispatches, resetDispatchBuffers } from '../../observability/dispatch-buffers.js';
+import { recentDispatches, resetDispatchBuffers } from '../../telemetry/dispatch-buffers.js';
 // The routes' mutation API, driven here because what it changes is what the
 // dispatcher then RUNS — the edit and the turn are one promise, not two.
 import {

@@ -16,7 +16,7 @@ import { withSessionBirthWrite } from '../runtime-seam/session-birth-write.js';
  * @module services/core/turn-power/chat-rise-facts
  */
 import { eq, sessionMetadata, type Db } from '@dorkos/db';
-import { primaryOf } from '../../session/resolution/session-key-registry.js';
+import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 import { logger } from '../../../lib/logger.js';
 
 /** What the seam asks about one chat. */
@@ -51,13 +51,23 @@ export function chatRiseFacts(): ChatRiseFacts | null {
  * @param db - The database `session_metadata` and the room tables live in.
  */
 export function createChatRiseFacts(db: Db): ChatRiseFacts {
-  /** The chat's row, read under its first id. */
-  const rowOf = (sessionId: string) =>
+  const read = (id: string) =>
     db
       .select({ byPerson: sessionMetadata.permissionModeByPerson })
       .from(sessionMetadata)
-      .where(eq(sessionMetadata.sessionId, primaryOf(sessionId)))
+      .where(eq(sessionMetadata.sessionId, id))
       .get();
+  /** A canonical cap also binds the live alias. A missing primary still cannot authorize a rise. */
+  const rowOf = (sessionId: string) => {
+    const primary = primaryOf(sessionId);
+    const canonical = queueKeyOf(sessionId);
+    const row = read(primary);
+    if (primary !== canonical && !row?.byPerson) {
+      const moved = read(canonical);
+      if (moved?.byPerson) return moved;
+    }
+    return row;
+  };
   /** Run a read, answering `fallback` (and saying so) when it throws. */
   const guarded = (sessionId: string, fallback: boolean, read: () => boolean): boolean => {
     try {

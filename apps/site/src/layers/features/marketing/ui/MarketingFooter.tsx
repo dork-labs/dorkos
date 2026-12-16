@@ -134,6 +134,12 @@ export function MarketingFooter({
             Cloud terms
           </Link>
           <Link
+            href="/cloud/privacy"
+            className="text-2xs text-cream-tertiary/60 hover:text-brand-orange transition-smooth font-mono tracking-[0.1em]"
+          >
+            Cloud privacy
+          </Link>
+          <Link
             href="/cookies"
             className="text-2xs text-cream-tertiary/60 hover:text-brand-orange transition-smooth font-mono tracking-[0.1em]"
           >

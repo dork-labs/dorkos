@@ -28,6 +28,7 @@ import type { UninstallFlow } from '../../../services/marketplace/flows/uninstal
 import type { UpdateFlow } from '../../../services/marketplace/flows/update.js';
 import type { InstallResult, PermissionPreview } from '../../../services/marketplace/types.js';
 import type { DisclosedEffects } from '../../../services/marketplace/preview/disclosed-effects.js';
+import type { AgentIdentity } from '../../../services/core/agent-identity/agent-identity-service.js';
 import { createMarketplaceRoutes } from '../../marketplace.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
 import { marketplaceReadsDomain } from '../../../services/marketplace/doors/marketplace-read-capabilities.js';
@@ -163,6 +164,7 @@ export function enableLogin(): void {
 export interface FakeFetcher {
   fetchMarketplaceJson: Mock;
   fetchDorkosSidecar: Mock;
+  readDorkosSidecar: Mock;
   fetchAtCommit: Mock;
 }
 
@@ -185,6 +187,8 @@ export interface MarketplaceHarness {
   agentScopes: Array<{ projectPath: string; id?: string; name?: string }>;
   /** Set to make a request look like an agent's rather than the app's. */
   agentHeader: string | undefined;
+  /** The verified agent behind an agent's request, when a test needs one. */
+  agentIdentity: AgentIdentity | undefined;
   /** Stands in for what the session gate attaches once login is on. */
   signedInUser:
     { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined;
@@ -255,6 +259,7 @@ export function useMarketplaceRoutes(): MarketplaceHarness {
           // Stands in for the agent-identity middleware: with no agent
           // header the request is the app's own (DOR-467).
           if (h.agentHeader) c.env.incoming.headers['x-dorkos-agent'] = h.agentHeader;
+          if (h.agentIdentity) c.set('agentIdentity', h.agentIdentity);
           if (h.signedInUser) c.set('user', h.signedInUser);
           await next();
         },
@@ -270,6 +275,7 @@ export function useMarketplaceRoutes(): MarketplaceHarness {
     h.fetcher = {
       fetchMarketplaceJson: vi.fn().mockResolvedValue(SAMPLE_MARKETPLACE_JSON),
       fetchDorkosSidecar: vi.fn().mockResolvedValue(null),
+      readDorkosSidecar: vi.fn().mockResolvedValue({ kind: 'absent' }),
       fetchAtCommit: vi.fn().mockRejectedValue(new Error('no network in tests')),
     };
     h.installer = { preview: vi.fn(), install: vi.fn() };
@@ -284,6 +290,7 @@ export function useMarketplaceRoutes(): MarketplaceHarness {
     h.consent = { settle: vi.fn(async () => {}), removed: vi.fn() };
     h.agentScopes = [];
     h.agentHeader = undefined;
+    h.agentIdentity = undefined;
     h.signedInUser = undefined;
     // With no config manager the gate fails closed (assumes login on); these
     // tests run in the real default posture, login off.

@@ -33,9 +33,9 @@ import {
 import { ApprovalService } from '../../services/core/approvals/index.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
-import { AuditLog } from '../../services/audit/audit-log.js';
-import { AccountIds } from '../../services/audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import { AgentPauseService } from '../../services/mesh/pause/agent-pause.js';
 import { agentPauseDomain } from '../../services/mesh/pause/pause-capabilities.js';
 import { mcpDomain } from '../../services/mesh/mcp-capabilities.js';

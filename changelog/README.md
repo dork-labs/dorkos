@@ -196,7 +196,7 @@ to everyone else. Once, that shipped almost verbatim; only a human reviewer caug
 structural stopped it (PR #1409).
 
 So every fragment `changelog-populator.py` writes carries an HTML comment above its entry.
-`.claude/scripts/changelog_backfill.py --apply` (the backfill command behind `/changelog:backfill`)
+`.claude/scripts/changelog_backfill.py --apply` (the backfill command behind `/changelog-backfill`)
 seeds the identical marker on its own writes, for the same reason: its entries are commit
 subjects nobody has read either.
 
@@ -260,13 +260,13 @@ GitHub renders should embed a shot's poster PNG (`<shot-id>-dark.png` for a loop
 `<shot-id>-light.png` for a still-only shot) and link the caption to a docs page or `/features`
 section for the motion version — never link a bare `.webm` URL as the "see it move" affordance.
 
-`/system:release` automates the archive-at-release step (its media phase, Phase 6.6): it checks
+`/system-release` automates the archive-at-release step (its media phase, Phase 6.6): it checks
 manifest freshness against recent UI-affecting commits, selects the shots a release's notes
 embed, and runs `capture:archive` for exactly those before the release commit.
 
 ## What happens at release
 
-`/system:release` compiles every fragment in `unreleased/` into the new version section:
+`/system-release` compiles every fragment in `unreleased/` into the new version section:
 
 1. Collect all fragments, sorted by filename (chronological).
 2. For each category in standard order (Added, Changed, Deprecated, Removed, Fixed,

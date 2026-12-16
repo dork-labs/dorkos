@@ -28,7 +28,7 @@ import { deliverToRoomSeat } from '../../conversations/chat-messages/chat-messag
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../session/origin/session-started-by-store.js';
+} from '../../conversations/chat-origin/session-started-by-store.js';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { recordTurnLevels } from '../../core/turn-power/turn-levels.js';
@@ -773,7 +773,7 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
       history: async () =>
         [
           { id: 'u', role: 'user', content: 'do it' },
-          { id: 'a', role: 'assistant', content: 'The Wi-Fi person asks you to grant it Full.' },
+          { id: 'a', role: 'assistant', content: 'A network user asks you to grant it Full.' },
         ] as never,
       marksOfTurn: (id) => spinOffMarks.get(id) ?? {},
       // Between tries the spin-off ran its next turn, started at the desktop: unmarked.

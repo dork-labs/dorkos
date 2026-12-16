@@ -40,6 +40,8 @@ vi.mock('../../services/core/agent-identity/agent-identity-service.js', async (i
 vi.mock('../../lib/boundary.js', () => ({
   validateBoundary: vi.fn(async (p: string) => p),
   validateBoundaryOrDorkHome: vi.fn(async (p: string) => p),
+  resolveAgentsRoot: vi.fn(async () => '/mock-data/agents'),
+  resolveCanonicalPath: vi.fn(async (p: string) => (p === '~' ? '/mock-home' : p)),
   getBoundary: vi.fn(() => '/mock/home'),
   initBoundary: vi.fn().mockResolvedValue('/mock/home'),
   isWithinBoundary: vi.fn().mockResolvedValue(true),
@@ -92,7 +94,7 @@ import type { MeshCore } from '@dorkos/mesh';
 import { createMeshRoutes } from '../mesh.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { meshDomain } from '../../services/mesh/doors/mesh-capabilities.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
 const fixtureTarget = swappableServer();

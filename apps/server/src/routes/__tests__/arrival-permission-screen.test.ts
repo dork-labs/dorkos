@@ -21,6 +21,8 @@ import { meshDoorPorts } from './mesh/mesh-read-views.js';
 vi.mock('../../lib/boundary.js', () => ({
   validateBoundary: vi.fn(async (p: string) => p),
   validateBoundaryOrDorkHome: vi.fn(async (p: string) => p),
+  resolveAgentsRoot: vi.fn(async () => '/mock-data/agents'),
+  resolveCanonicalPath: vi.fn(async (p: string) => (p === '~' ? '/mock-home' : p)),
   getBoundary: vi.fn(() => '/mock/home'),
   initBoundary: vi.fn().mockResolvedValue('/mock/home'),
   isWithinBoundary: vi.fn().mockResolvedValue(true),
@@ -76,7 +78,7 @@ import {
 } from '../../services/core/permissions/permission-service.js';
 import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
 import type { ConfigManager } from '../../services/core/config-manager.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
 
 const target = swappableServer();
 const tempDirs: string[] = [];

@@ -28,6 +28,7 @@ const SAMPLE_IDS: Record<EntityKind, string> = {
   todo: '01KJ5Z8Y3M2N4P6Q8R0S2T4V6Z',
   run: '01KJ5Z8Y3M2N4P6Q8R0S2T4V70',
   program: 'kQ3vX9mPzR7tYb2NwL5cHd8FjS4gA6eU',
+  page: 'q4mz7xk2vbn5rt3wyh6pjc2dfa',
   pr: 'dork-labs/dorkos#4242',
   ticket: 'DOR-4968',
   branch: 'feat/dor-4968-work-links',

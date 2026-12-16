@@ -11,7 +11,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { ApprovalServiceActionSchema } from '@dorkos/shared/approval-schemas';
 import { PROBLEM_CODE_LIST } from '@dorkos/shared/problem';
 
-import { AuditLog } from '../../../../audit/audit-log.js';
+import { AuditLog } from '../../../../record/audit/audit-log.js';
 import { cannotAllowCard } from '../../../approvals/approval-completeness.js';
 import { withServiceAction } from '../../../approvals/approval-storable.js';
 

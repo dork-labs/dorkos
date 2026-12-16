@@ -1,9 +1,9 @@
 import type { RequestFacts } from '../../../http/request-facts.js';
 import { classifyRequest } from '../../../lib/request-classifier.js';
 import { currentServerRole } from '../../../lib/server-role.js';
-import { credentialRef } from '../../audit/account-ids.js';
-import { auditTrail, recordAudit } from '../../audit/audit-trail.js';
-import { OWNER_READER } from '../../audit/visibility.js';
+import { credentialRef } from '../../record/audit/account-ids.js';
+import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
+import { OWNER_READER } from '../../record/audit/visibility.js';
 import { describeUserAgent } from '../../../lib/http/user-agent.js';
 
 const REMOTE_SESSION_ACTION = 'mcp.remote_session';

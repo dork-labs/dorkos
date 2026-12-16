@@ -17,9 +17,13 @@ export const SERVER = 'apps/server';
 export const BASELINE_PATH = `${SERVER}/eslint-rules/owner-checks.baseline.json`;
 
 /** The classes a site can have (spec §8.1), and the definitions. */
-export type SiteClass = 'a' | 'b' | 'c' | 'd' | 'e' | 'definition';
+type SiteClass = 'a' | 'b' | 'c' | 'd' | 'e' | 'definition';
 
-/** One classed entry: how many sites of one name in one file share a class. */
+/**
+ * One classed entry: how many sites of one name in one file share a class.
+ *
+ * @internal Exported for testing.
+ */
 export interface Entry {
   /** The class (§8.1): `a` and `d` in `counted`; `b`, `c`, `e` and `definition` in `allowed`. */
   class: SiteClass;
@@ -32,7 +36,7 @@ export interface Entry {
 }
 
 /** File (relative to `apps/server/src`) → counted name → its entries. */
-export type Section = Record<string, Record<string, Entry[]>>;
+type Section = Record<string, Record<string, Entry[]>>;
 
 /** The baseline file. */
 export interface Baseline {
@@ -64,13 +68,13 @@ export interface Finding {
 export class OwnerChecksError extends Error {}
 
 const COMMENT =
-  "The owner-checks ratchet (apps/server/eslint-rules/owner-checks.js, scripts/owner-checks/check-owner-checks.ts; spec member-checks §11, DOR-5331). Every owner test in apps/server/src, per file and name, by resolved binding. `counted`: classes a (a member check, moved to memberMay) and d (this computer's own things, moved to the computer-owner check), each with the step that moves it; only falls, empty after G12. `allowed`: classes b (front door), c (place), e (who is calling) and definition; they stay, and only fall. Run `pnpm check:owner-checks -- --update` after removing owner tests; never raise or add an entry by hand. Security reads every change to this file.";
+  "The owner-checks ratchet (apps/server/eslint-rules/owner-checks.js, scripts/owner-checks/check-owner-checks.ts; spec member-checks §11, DOR-5331). Every owner test in apps/server/src, per file and name, by resolved binding. `counted`: classes a (a member check, moved to memberMay) and d (this computer's own things, moved to the computer-owner check), each with the step that moves it; only falls, empty after G12. `allowed`: classes b (front door), c (place), e (who is calling) and definition; they stay, and only fall. Run `pnpm check:owner-checks -- --update` after removing owner tests; never raise or add an entry by hand. An `allowed` entry may move between files when the total for its class and name across all files does not grow (DOR-4978). Security reads every change to this file.";
 
 const COUNTED_CLASSES: readonly SiteClass[] = ['a', 'd'];
 const ALLOWED_CLASSES: readonly SiteClass[] = ['b', 'c', 'e', 'definition'];
 
 /** Every entry's total for each `file|name`, both sections together. */
-export function totals(baseline: Pick<Baseline, 'counted' | 'allowed'>): Record<string, number> {
+function totals(baseline: Pick<Baseline, 'counted' | 'allowed'>): Record<string, number> {
   const out: Record<string, number> = {};
   for (const section of [baseline.counted, baseline.allowed]) {
     for (const [file, names] of Object.entries(section)) {
@@ -121,6 +125,11 @@ export function compare(
  * only changed its name in the same file passes; a move across files, classes
  * or steps, or a rename that grows, is still raised.
  *
+ * And one more (Security, DOR-4978): an `allowed` entry the base lacked is a
+ * move between files when the total for its class and name across every file
+ * in `allowed` is no higher than at base. A move that changes class or name, or
+ * any `counted` move across files, is still raised.
+ *
  * A file git renamed since the base keeps its entries (architecture, DOR-5598):
  * when this tree has no entry under the old name and the base none under the
  * new one, the base's entries are read under the new name. So a rename with
@@ -139,13 +148,19 @@ export function raisedAgainst(
   const findings: Finding[] = [];
   const nowSums = groupSums(current);
   const baseSums = groupSums(base);
+  const nowTotals = allowedTotals(current);
+  const baseTotals = allowedTotals(base);
   for (const section of ['counted', 'allowed'] as const) {
     for (const [file, names] of Object.entries(current[section])) {
       for (const [name, entries] of Object.entries(names)) {
         for (const entry of entries) {
           const before = base[section][file]?.[name]?.find((e) => e.class === entry.class);
           const group = groupKey(section, file, entry);
-          const moved = !before && (nowSums[group] ?? 0) <= (baseSums[group] ?? 0);
+          const total = `${entry.class}|${name}`;
+          const acrossFiles =
+            section === 'allowed' && (nowTotals[total] ?? 0) <= (baseTotals[total] ?? 0);
+          const sameFile = (nowSums[group] ?? 0) <= (baseSums[group] ?? 0);
+          const moved = !before && (sameFile || acrossFiles);
           if ((!before && !moved) || (before && entry.n > before.n)) {
             findings.push({
               kind: 'raised',
@@ -208,6 +223,20 @@ export function renamesSince(root: string, ref: string): Record<string, string> 
 /** A group for {@link raisedAgainst}'s move rule: section, file, class and, for `counted`, step. */
 function groupKey(section: 'counted' | 'allowed', file: string, entry: Entry): string {
   return [section, file, entry.class, section === 'counted' ? (entry.step ?? '') : ''].join('|');
+}
+
+/** Each `allowed` class and name's total across every file, for the cross-file move rule. */
+function allowedTotals(baseline: Pick<Baseline, 'allowed'>): Record<string, number> {
+  const totals: Record<string, number> = {};
+  for (const names of Object.values(baseline.allowed)) {
+    for (const [name, entries] of Object.entries(names)) {
+      for (const entry of entries) {
+        const key = `${entry.class}|${name}`;
+        totals[key] = (totals[key] ?? 0) + entry.n;
+      }
+    }
+  }
+  return totals;
 }
 
 /** Each group's total across names. */

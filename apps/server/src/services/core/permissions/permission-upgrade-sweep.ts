@@ -51,7 +51,7 @@ import {
 } from '@dorkos/shared/permissions';
 import type { Logger } from '@dorkos/shared/logger';
 
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { UPGRADE_WRITER, recordPermissionChange } from './permission-history.js';
 import type { PermissionAgentRef } from './permission-service.js';
 

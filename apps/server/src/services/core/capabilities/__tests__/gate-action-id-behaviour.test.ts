@@ -18,7 +18,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import { ApprovalService } from '../../approvals/index.js';
 import { eventFanOut } from '../../event-fan-out.js';
-import { ActivityService } from '../../../activity/activity-service.js';
+import { ActivityService } from '../../../record/activity/activity-service.js';
 import { TaskStore } from '../../../tasks/task-store.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import { defineCapability } from '../capability-definition.js';

@@ -19,7 +19,7 @@
  * @module services/core/auth/auth-audit
  */
 import { createAuthMiddleware, isAPIError } from 'better-auth/api';
-import { recordAudit, auditTrail } from '../../audit/audit-trail.js';
+import { recordAudit, auditTrail } from '../../record/audit/audit-trail.js';
 
 /** The fields of a stored session row these hooks read. */
 interface SessionRow {

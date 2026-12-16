@@ -71,7 +71,7 @@ import { ConnectorExecutionAuthorizationService } from '../authorization-service
 import type { ConnectorExecutionBroker } from '../execution-broker.js';
 import type { ConnectorAccessQueryService } from '../access-query-service.js';
 import { connectorExecutionDomain } from '../execution-capabilities.js';
-import { recordToolUse } from '../../../audit/record-tool-use.js';
+import { recordToolUse } from '../../../record/audit/record-tool-use.js';
 import { outsideTextHookMatcher } from '../../../runtimes/claude-code/tool-gate/outside-text-hook.js';
 
 const OWNER = { kind: 'local_install', installationId: 'install-a' } as const;

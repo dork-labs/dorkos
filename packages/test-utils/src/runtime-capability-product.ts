@@ -40,11 +40,46 @@ function tested(tier: 'U' | 'E', file: string, ...titles: string[]): MatrixCell 
   };
 }
 
+const CODEX_RESTART = '[offline Linux ARM64 test](../../apps/e2e/codex-native/host-restart.ts)';
+
+/** The resumed Codex turn receives the earlier exchange after the server restarts. */
+export const CODEX_RESUME_EVIDENCE: MatrixCell = {
+  status: 'partial',
+  reason: `In an ${CODEX_RESTART}, the resumed Codex turn receives the earlier messages after the DorkOS server restarts. Live models remain unverified.`,
+};
+
+/** The same chat and native thread IDs survive a server restart and another send. */
+export const CODEX_SESSION_ID_EVIDENCE: MatrixCell = {
+  status: 'partial',
+  reason: `In an ${CODEX_RESTART}, reopening the chat and sending another message preserves the DorkOS chat ID and Codex thread ID. Session listing remains unverified.`,
+};
+
 /** The OpenCode session restores native history from a reopened binding. */
 export const OPENCODE_RESUME_EVIDENCE: MatrixCell = {
   status: 'partial',
   reason:
-    'An [offline native test](../../apps/server/src/services/runtimes/opencode/__tests__/package-grants.binary.test.ts) verifies history after an OpenCode restart. A full DorkOS server restart remains unverified.',
+    'Offline checks cover an [OpenCode restart](../../apps/server/src/services/runtimes/opencode/__tests__/package-grants.binary.test.ts) and a [graceful DorkOS restart on Linux x64](../../apps/e2e/README.md#native-opencode-restart-test). Only the resumed chat sent its earlier exchange to the scripted model. Resume with a live model remains unverified.',
+};
+
+/** The OpenCode chat is listed with its original ID and resumes with the same native ID. */
+export const OPENCODE_SESSION_ID_EVIDENCE: MatrixCell = {
+  status: 'supported',
+  evidence: ['U'],
+  reason:
+    'After a graceful restart, the [offline Linux x64 check](../../apps/e2e/README.md#native-opencode-restart-test) received the original chat ID on the live list before another fetch. The next send to the scripted model kept both the DorkOS and OpenCode IDs.',
+  references: [
+    {
+      tier: 'U',
+      file: 'apps/server/src/services/runtimes/opencode/__tests__/session-map.test.ts',
+      title: 're-lists the same OpenCode session under its ORIGINAL DorkOS id after a restart',
+    },
+    {
+      tier: 'U',
+      file: 'apps/server/src/services/runtimes/opencode/__tests__/cold-session-list.test.ts',
+      title:
+        'finishes a timed-out cold list through the registry stream once, sharing the owned project read',
+    },
+  ],
 };
 
 function unverified(reason: string): MatrixCell {

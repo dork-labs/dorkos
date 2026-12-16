@@ -77,6 +77,7 @@ export function flowOwnership(
     userEditable: manifest.userEditable ?? [],
     ...(req.ownership?.rebuildLegacy && { rebuildLegacy: req.ownership.rebuildLegacy }),
     ...(req.ownership?.prepareStaged && { prepareStaged: req.ownership.prepareStaged }),
+    ...(req.ownership?.onRecorded && { onRecorded: req.ownership.onRecorded }),
     onNotices: (n, w) => {
       notices = n;
       warnings = w;

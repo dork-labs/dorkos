@@ -16,14 +16,20 @@ import {
 } from '@dorkos/db';
 import type { TaskRunBirthWriteContext } from '../../core/runtime-seam/session-birth-write.js';
 
-function scheduledBirthIsCurrent(tx: DbTransaction, context: TaskRunBirthWriteContext): boolean {
+type BirthTrigger = 'scheduled' | 'manual';
+
+function taskBirthIsCurrent(
+  tx: DbTransaction,
+  context: TaskRunBirthWriteContext,
+  trigger: BirthTrigger
+): boolean {
   const run = tx.select().from(pulseRuns).where(eq(pulseRuns.id, context.runId)).get();
   return (
     run?.scheduleId === context.scheduleId &&
     run.sessionId === context.sessionId &&
     run.status === 'running' &&
     run.finishedAt === null &&
-    run.trigger === 'scheduled' &&
+    run.trigger === trigger &&
     run.resolvedRuntime === context.runtime
   );
 }
@@ -43,10 +49,11 @@ export class RunSessionStore {
     runId: string,
     scheduleId: string,
     runtime: string,
-    sessionId: string
+    sessionId: string,
+    trigger: BirthTrigger = 'scheduled'
   ): TaskRunBirthWriteContext {
     return this.db.transaction(
-      (tx) => {
+      (tx): TaskRunBirthWriteContext => {
         if (
           tx.select().from(pulseRuns).where(eq(pulseRuns.sessionId, sessionId)).get() ||
           tx.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, sessionId)).get() ||
@@ -66,7 +73,7 @@ export class RunSessionStore {
               eq(pulseRuns.id, runId),
               eq(pulseRuns.scheduleId, scheduleId),
               eq(pulseRuns.resolvedRuntime, runtime),
-              eq(pulseRuns.trigger, 'scheduled'),
+              eq(pulseRuns.trigger, trigger),
               eq(pulseRuns.status, 'running'),
               isNull(pulseRuns.finishedAt),
               isNull(pulseRuns.sessionId)
@@ -91,7 +98,7 @@ export class RunSessionStore {
           sessionId,
           runtime,
           allocationCreatedAt,
-          sourceIsCurrent: scheduledBirthIsCurrent,
+          sourceIsCurrent: (binding, context) => taskBirthIsCurrent(binding, context, trigger),
         };
       },
       { behavior: 'immediate' }

@@ -8,14 +8,14 @@ import type { RunSession } from './sticky-session.js';
 
 const logger = createTaggedLogger('Tasks');
 
-/** The scheduled run could not publish its selected fresh chat. */
+/** The task run could not save its selected fresh chat. */
 export class TaskRunSessionReservationError extends Error {
   constructor(cause: unknown) {
-    super('Could not reserve the scheduled task chat.', { cause });
+    super('Could not save the task chat.', { cause });
   }
 }
 
-/** Attach a turn to its task run, certifying only its genuinely fresh scheduled chat. */
+/** Attach a turn to its task run and record a fresh chat when the run owns one. */
 export async function bindRunSession(
   store: Pick<TaskStore, 'getRun' | 'runSessions' | 'updateRun'>,
   run: TaskRun,
@@ -27,9 +27,15 @@ export async function bindRunSession(
   const { sessionId, hasStarted } = session;
   const runtime = execution.runtimeType;
   let birth: TaskRunBirthWriteContext | undefined;
-  if (run.trigger === 'scheduled' && !hasStarted) {
+  if (!hasStarted && (run.trigger === 'scheduled' || run.trigger === 'manual')) {
     try {
-      birth = store.runSessions.reserveFreshSession(run.id, run.scheduleId, runtime, sessionId);
+      birth = store.runSessions.reserveFreshSession(
+        run.id,
+        run.scheduleId,
+        runtime,
+        sessionId,
+        run.trigger
+      );
     } catch (cause) {
       throw new TaskRunSessionReservationError(cause);
     }
@@ -41,7 +47,7 @@ export async function bindRunSession(
   const connectedAgent = store.getRun(run.id)?.cappedAt ? undefined : forAgent;
   await recordRunSession(sessionId, runtime, connectedAgent, birth);
   // An attended run's chat must remain reachable while it waits for an answer.
-  if (run.trigger !== 'scheduled') store.updateRun(run.id, { sessionId });
+  if (!birth && run.trigger !== 'scheduled') store.updateRun(run.id, { sessionId });
 }
 
 /**

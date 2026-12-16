@@ -8,6 +8,7 @@ import {
   resolveTier1ChannelConsent,
   effectiveTier1Telemetry,
   tier1ChannelsSettledByFirstAnswer,
+  effectiveTelemetrySwitches,
   TIER1_CHANNELS,
   TELEMETRY_DISABLE_ENV_VARS,
   TELEMETRY_DEBUG_ENV_VAR,
@@ -215,5 +216,38 @@ describe('resolveTelemetryConsent (DOR-4400 S3)', () => {
     for (const value of [1, 'true', null, undefined, {}]) {
       expect(resolveTelemetryConsent(value as unknown as boolean, {})).toBe(false);
     }
+  });
+});
+
+describe('effectiveTelemetrySwitches (DOR-4406)', () => {
+  const allOn = {
+    install: true,
+    heartbeat: true,
+    usage: true,
+    errorReporting: true,
+    aiMetadata: true,
+    linkAnalyticsToAccount: true,
+  };
+
+  it('shows every stored switch when the person answered and nothing forces it off', () => {
+    expect(effectiveTelemetrySwitches({ ...allOn, userHasDecided: true }, {})).toEqual(allOn);
+  });
+
+  it('shows the Tier 1 channels off until the person answers', () => {
+    expect(effectiveTelemetrySwitches({ ...allOn, userHasDecided: false }, {})).toEqual({
+      ...allOn,
+      install: false,
+      heartbeat: false,
+      usage: false,
+    });
+  });
+
+  it.each(TELEMETRY_DISABLE_ENV_VARS)('shows every switch off when %s is set', (name) => {
+    const inForce = effectiveTelemetrySwitches({ ...allOn, userHasDecided: true }, { [name]: '1' });
+    expect(Object.values(inForce).every((on) => on === false)).toBe(true);
+  });
+
+  it('reads a missing block as all off', () => {
+    expect(Object.values(effectiveTelemetrySwitches(undefined, {})).some(Boolean)).toBe(false);
   });
 });

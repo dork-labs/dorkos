@@ -258,7 +258,7 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
     enrollments: refs.remoteCommunityRuntime.enrollments,
     spaces: getRemoteCommunityAdapter,
     // Every agent this app runs is on this person's computer. An app running as an agent
-    // computer (specs/everything-is-a-space A8, DOR-2748) answers 'agent-computer' here.
+    // computer (specs/archive/everything-is-a-space A8, DOR-2748) answers 'agent-computer' here.
     runsOn: () => 'computer',
     reachable: spaceReachable,
     resolveConnectionAccess: async (communityRef, ownerAuthorId) =>

@@ -63,7 +63,11 @@ import {
   recordTurnStart,
 } from './run-turn.js';
 
-/** How many times a recovered row may fail to start before it is given up (DOR-3287). */
+/**
+ * How many times a recovered row may fail to start before it is given up (DOR-3287).
+ *
+ * @internal Exported for testing.
+ */
 export const RECOVERED_START_TRIES = 3;
 
 /** Failed starts of recovered rows, by row id; kept across adoptions, cleared once one runs. */
@@ -525,6 +529,7 @@ function endFailedStart(plan: DispatchPlan): void {
  * @param plan - The launching message.
  * @param feed - The run record's feed.
  * @param runId - Its run.
+ * @internal Exported for testing.
  */
 export function endUnstartedLaunch(
   plan: Pick<DispatchPlan, 'turn'>,

@@ -20,7 +20,7 @@ import { logger } from '../../../../../lib/logger.js';
 import {
   phantomCancellationStats,
   resetPhantomCancellations,
-} from '../../../../observability/phantom-cancellations.js';
+} from '../../../../telemetry/phantom-cancellations.js';
 import { CLI_INTERRUPT_SENTINEL } from '../../messaging/phantom-cancellation.js';
 import type { MessageSenderOpts } from '../../messaging/message-sender-shared.js';
 import type { AgentSession } from '../../agent-types.js';

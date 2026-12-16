@@ -410,8 +410,7 @@ export class BindingSubsystem {
             // — this is the manifest-then-server ladder, every time.
             ...(await resolveSettings({ sessionId: id, runtimeType, agentDirectory: agentPath })),
           });
-          // Relay's origin seeds no permission mode. The binding chose it above
-          // (DOR-604, DOR-2105). Only a genuinely fresh sticky entry can certify birth.
+          // The binding chose the mode above. Relay's origin never seeds one (DOR-604, DOR-2105).
           const birth = prepareBirth?.(id, runtimeType, agentPath);
           const persistLegacy = () =>
             runtimeRegistry.persistSessionRuntime(
@@ -431,6 +430,7 @@ export class BindingSubsystem {
               );
             else await persistLegacy();
           } catch (err) {
+            if (birth?.stateless) throw err; // No sticky map to recover from a failed first bind.
             birth?.assertCurrent();
             logger.warn('[BindingSubsystem] could not persist Relay session ownership', err);
             if (birth) {

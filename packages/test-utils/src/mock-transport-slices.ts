@@ -14,7 +14,8 @@
  * level, where every agent runs at Full autonomy, confirming a paused
  * connection's settings, which succeeds, and undoing an agent's task mode,
  * where there is nothing to undo, and sending another chat's queued message
- * now, which joins the running turn, and `dork:` links, which open nothing.
+ * now, which joins the running turn, `dork:` links, which open nothing, and
+ * an agent's memory tidy, which has never run.
  * Heartbeats, a hub's computers, the spend limit, a connected app's
  * writes-back switch and the work graph's reads come from their own mocks.
  *
@@ -30,6 +31,7 @@ import { createMockHeartbeatTransport } from './mock-heartbeat-transport.js';
 import { createMockHubTransport, createMockSessionRelayTransport } from './mock-hub-transport.js';
 import { createMockConnectorSpendingTransport } from './mock-connector-spending-transport.js';
 import { createMockConnectorWritesBackTransport } from './mock-connector-writes-back-transport.js';
+import { createMockConnectorAgentAllowanceTransport } from './mock-connector-agent-allowance-transport.js';
 import { createMockWorkGraphTransport } from './mock-work-graph-transport.js';
 
 /** The methods {@link transportSliceMocks} covers. */
@@ -94,7 +96,12 @@ type SliceMethods =
   | 'steerQueuedChatMessage'
   | 'getRuntimeMoveTargets'
   | 'continueOnRuntime'
-  | 'getChatLinks';
+  | 'getChatLinks'
+  | 'getMemoryTidyStatus'
+  | 'listMemoryTidyRuns'
+  | 'setMemoryTidyMode'
+  | 'runMemoryTidy'
+  | 'undoMemoryTidy';
 
 /** An instructions view with no blocks, for tests that never open the viewer. */
 const EMPTY_INSTRUCTIONS_VIEW: InstructionsView = {
@@ -120,6 +127,7 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
   ReturnType<typeof createMockSessionRelayTransport> &
   ReturnType<typeof createMockConnectorSpendingTransport> &
   ReturnType<typeof createMockConnectorWritesBackTransport> &
+  ReturnType<typeof createMockConnectorAgentAllowanceTransport> &
   ReturnType<typeof createMockWorkGraphTransport> {
   return {
     ...createMockWorkGraphTransport(),
@@ -131,6 +139,7 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
     })),
     getSessionLocation: vi.fn().mockResolvedValue({ cwd: '/test/project' }),
     ...createMockConnectorWritesBackTransport(),
+    ...createMockConnectorAgentAllowanceTransport(),
     ...createMockHeartbeatTransport(),
     ...createMockComputerTransport(),
     ...createMockLocalBrowserTransport(),
@@ -242,5 +251,19 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
     getRuntimeMoveTargets: vi.fn().mockResolvedValue([]),
     continueOnRuntime: vi.fn().mockRejectedValue(new Error('No other runtime here.')),
     getChatLinks: vi.fn().mockResolvedValue({}),
+    // An empty memory that has never been tidied; tidy now queues, and Undo works.
+    getMemoryTidyStatus: vi.fn().mockResolvedValue({
+      mode: 'off',
+      inherited: true,
+      fullness: 0,
+      inboxNotes: 0,
+      lastTidiedAt: null,
+      queued: false,
+      supported: true,
+    }),
+    listMemoryTidyRuns: vi.fn().mockResolvedValue({ runs: [], nextCursor: null }),
+    setMemoryTidyMode: vi.fn().mockResolvedValue({ mode: 'off', inherited: true }),
+    runMemoryTidy: vi.fn().mockResolvedValue({ queued: true }),
+    undoMemoryTidy: vi.fn().mockResolvedValue({ undone: true }),
   };
 }

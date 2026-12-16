@@ -288,3 +288,47 @@ describe('stagePackageContents size limits (DOR-2321)', () => {
     }
   });
 });
+
+describe('stagePackageContents leaving the apps out (DOR-3539)', () => {
+  const cleanupDirs: string[] = [];
+
+  afterEach(async () => {
+    while (cleanupDirs.length > 0) {
+      const dir = cleanupDirs.pop();
+      if (dir) await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('leaves the apps folder out when asked, in any letter case, and keeps the rest', async () => {
+    const source = await mkdtemp(path.join(tmpdir(), 'stage-src-'));
+    const dest = path.join(await mkdtemp(path.join(tmpdir(), 'stage-dst-')), 'out');
+    cleanupDirs.push(source, path.dirname(dest));
+    await mkdir(path.join(source, '.dork', 'Extensions', 'app'), { recursive: true });
+    await writeFile(path.join(source, '.dork', 'Extensions', 'app', 'extension.json'), '{}');
+    await writeFile(path.join(source, '.dork', 'manifest.json'), '{}');
+    await mkdir(path.join(source, '.dork', 'extensions-notes'), { recursive: true });
+    await writeFile(path.join(source, '.dork', 'extensions-notes', 'a.md'), 'near miss');
+    const logger = buildLogger();
+
+    await stagePackageContents(source, dest, logger, { omitApps: true });
+
+    expect(await exists(path.join(dest, '.dork', 'Extensions'))).toBe(false);
+    expect(await exists(path.join(dest, '.dork', 'manifest.json'))).toBe(true);
+    expect(await exists(path.join(dest, '.dork', 'extensions-notes', 'a.md'))).toBe(true);
+    expect(logger.info).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the apps folder by default', async () => {
+    const source = await mkdtemp(path.join(tmpdir(), 'stage-src-'));
+    const dest = path.join(await mkdtemp(path.join(tmpdir(), 'stage-dst-')), 'out');
+    cleanupDirs.push(source, path.dirname(dest));
+    await mkdir(path.join(source, '.dork', 'extensions', 'app'), { recursive: true });
+    await writeFile(path.join(source, '.dork', 'extensions', 'app', 'extension.json'), '{}');
+
+    await stagePackageContents(source, dest, buildLogger());
+
+    expect(await exists(path.join(dest, '.dork', 'extensions', 'app', 'extension.json'))).toBe(
+      true
+    );
+  });
+});

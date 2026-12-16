@@ -31,18 +31,18 @@ MANIFEST="$REPO_ROOT/decisions/manifest.json"
 if [ -f "$MANIFEST" ]; then
   PROPOSED=$(node -e "console.log((require('$MANIFEST').decisions||[]).filter(d=>d.status==='proposed').length)" 2>/dev/null || echo 0)
   if [ "$PROPOSED" -ge 10 ] 2>/dev/null; then
-    echo "[Harness] $PROPOSED proposed ADRs await /adr:review"
+    echo "[Harness] $PROPOSED proposed ADRs await /adr-review"
   fi
 fi
 
 # --- (b2) Accepted-ADR verification age ---------------------------------------
-# `lastVerified` is stamped per manifest entry by /adr:audit; a missing field
+# `lastVerified` is stamped per manifest entry by /adr-audit; a missing field
 # counts as never verified. Threshold 25 keeps this quiet under a normal
 # quarterly audit cadence and loud when a backlog accumulates.
 if [ -f "$MANIFEST" ]; then
   UNVERIFIED=$(node -e "const c=Date.now()-120*86400000;console.log((require('$MANIFEST').decisions||[]).filter(d=>d.status==='accepted'&&(!d.lastVerified||Date.parse(d.lastVerified)<c)).length)" 2>/dev/null || echo 0)
   if [ "$UNVERIFIED" -ge 25 ] 2>/dev/null; then
-    echo "[Harness] $UNVERIFIED accepted ADRs unverified in 120+ days — run /adr:audit"
+    echo "[Harness] $UNVERIFIED accepted ADRs unverified in 120+ days — run /adr-audit"
   fi
 fi
 
@@ -59,20 +59,20 @@ if [ -f "$DOCS_MARKER" ] && [ -f "$COVERAGE_MAP" ]; then
     HITS=$(git -C "$REPO_ROOT" log --since="$LAST_TS" --name-only --pretty=format: 2>/dev/null |
       sort -u | node "$COVERAGE_MAP" --match 2>/dev/null | grep -c . || true)
     if [ "${HITS:-0}" -gt 0 ] 2>/dev/null; then
-      echo "[Harness] docs review >21d old with changes in $HITS tracked area(s) — run /docs:status"
+      echo "[Harness] docs review >21d old with changes in $HITS tracked area(s) — run /docs-status"
     fi
   fi
 fi
 
 # --- (d) Unclassified research ------------------------------------------------
 # One grep -L pass over research/*.md (no per-file spawns). README.md and
-# plan.md are meta files that /research:curate skips.
+# plan.md are meta files that /research-curate skips.
 RESEARCH_DIR="$REPO_ROOT/research"
 if [ -d "$RESEARCH_DIR" ]; then
   UNCLASSIFIED=$(grep -L '^status:' "$RESEARCH_DIR"/*.md 2>/dev/null |
     grep -cv -e '/README\.md$' -e '/plan\.md$' || true)
   if [ "${UNCLASSIFIED:-0}" -gt 10 ] 2>/dev/null; then
-    echo "[Harness] $UNCLASSIFIED research files lack status: frontmatter — run /research:curate"
+    echo "[Harness] $UNCLASSIFIED research files lack status: frontmatter — run /research-curate"
   fi
 fi
 

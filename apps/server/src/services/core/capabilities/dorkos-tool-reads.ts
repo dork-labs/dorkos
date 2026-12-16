@@ -26,8 +26,18 @@
  * @module services/core/capabilities/dorkos-tool-reads
  */
 import { PERSONAL_MARKETPLACE_NAME } from '../../marketplace-mcp/personal-marketplace.js';
+import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
+import { COMPUTER_READS } from './declarations/computer-reads.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
+import { MESH_READS } from './declarations/mesh-reads.js';
+import { PAGE_READS } from './declarations/page-reads.js';
+import { PERSON_READS } from './declarations/person-reads.js';
+import { PERSON_TOOL_READS } from './declarations/person-tool-reads.js';
+import { SYSTEM_READS } from './declarations/system-reads.js';
+import { ACCOUNT_READS } from './declarations/account-reads.js';
+import { TEMPLATE_READS } from './declarations/template-reads.js';
+import { anySecuritySummary } from './declarations/security-summary-reads.js';
 
 /**
  * A check on what a tool returned: whether it holds outside text. For a hand-registered tool, the
@@ -117,7 +127,34 @@ const anyInstalledFromOutside =
     );
   };
 
-/** Every DorkOS tool an agent can reach, by capability id or hand-registered tool name. */
+/** How deep {@link holdsAuditFinding} looks into a result before it stops and marks. */
+const AUDIT_SEARCH_DEPTH = 8;
+
+/**
+ * Whether a marketplace result carries what npm's audit found (DOR-2395): a library's name and an
+ * advisory's title, both written by strangers. Searched anywhere in the result, since installs,
+ * updates and installed lists put the warning in different places; a result too deep to search
+ * marks.
+ */
+function holdsAuditFinding(value: unknown, depth = 0): boolean {
+  if (typeof value === 'string') return value.startsWith(NPM_AUDIT_FINDINGS_PREFIX);
+  if (!value || typeof value !== 'object') return false;
+  if (depth >= AUDIT_SEARCH_DEPTH) return true;
+  const children = Array.isArray(value) ? value : Object.values(value);
+  return children.some((child) => holdsAuditFinding(child, depth + 1));
+}
+
+/** A check that also marks a result carrying an npm audit finding. */
+const orAuditFinding =
+  (check?: ReturnsOutsideText): ReturnsOutsideText =>
+  (returned) =>
+    holdsAuditFinding(returned) || (check?.(returned) ?? false);
+
+/**
+ * Every DorkOS tool an agent can reach, by capability id or hand-registered tool name.
+ *
+ * @internal Exported for testing.
+ */
 export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // ── Pages and browsers: whatever the page says ─────────────────────────────
   'ui.read_page': 'outside',
@@ -135,6 +172,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'local_browser.screenshot': 'outside',
   'local_browser.act': 'outside',
   // ── Text a third party wrote ───────────────────────────────────────────────
+  'harness.home_skill': (returned) =>
+    (returned as { status?: unknown } | null)?.status === 'available',
   'marketplace.search': 'outside',
   'marketplace.get': 'outside',
   'marketplace.recommend': 'outside',
@@ -145,15 +184,16 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.list_held_back': 'outside',
   'connector.list_toolkits': 'outside',
   'connector.recommend': 'outside',
-  'connectors.list_granted_operations': 'outside',
   // What the app answered: an updated issue, a thread, an event, written by other people.
-  'connectors.execute_write': 'outside',
   'connectors.execute_destructive': 'outside',
   'mcp.test': 'outside',
   // A server's own tool names and descriptions, which its publisher wrote.
   'mcp.check_global_tools': 'outside',
   // A person's Heartbeat page: each beat's summary can quote what the beat read (agents are refused).
   'heartbeat.view_page': 'outside',
+  // A person's list of memory tidies: a failed run's summary can quote the model's plan, which
+  // read the notes (person-only, DOR-4308).
+  'memory.tidy_runs': 'outside',
   mesh_discover: 'outside',
   test_extension: 'outside',
   // ── What other turns read or said ──────────────────────────────────────────
@@ -185,11 +225,12 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // An opened note marks when a line of it was saved while reading outside words.
   'memory.read': 'self',
   // Every to-do tool marks when a to-do it hands back carries a stranger's words, never for the
-  // team's own, through one check (DOR-4666, `todos/todo-word-marks.ts`). `todos.*` are behind
-  // `DORKOS_TODOS_ENABLED`.
+  // team's own, through one check (DOR-4666, `todos/todo-word-marks.ts`).
   'todos.add': 'self',
   'todos.update': 'self',
   'todos.list': 'self',
+  // "Run it again", the answer when a to-do's run ended with it open (DOR-5703).
+  'todos.run_again': 'self',
   'todo_promises.add': 'self',
   'todo_promises.update': 'self',
   'todo_promises.list': 'self',
@@ -200,14 +241,25 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'todos.add_promise_for_agent': 'self',
   'todos.add_as_person': 'self',
   'todos.change_as_person': 'self',
+  'todos.run_again_as_person': 'self',
   'todos.change_promise': 'self',
   'todos.confirm_promise': 'self',
   'connectors.execute_read': 'self',
+  // Both mark with the verified connection's own source, or a generic one when no single
+  // connection answered (DOR-5646), so a write back to that one connection can skip the ask.
+  'connectors.execute_write': 'self',
+  'connectors.list_granted_operations': 'self',
   // ── Marks when a listed entry came from a third-party package ──────────────
-  'marketplace.list_installed': anyInstalledFromOutside('installed'),
+  // ...or carried a marketplace's security-fix summary (DOR-3069).
+  'marketplace.list_installed': orAuditFinding(
+    (returned) =>
+      anyInstalledFromOutside('installed')(returned) || anySecuritySummary('installed')(returned)
+  ),
   // The marketplace's reads on `/api/marketplace/*` (DOR-4978) mark the same way.
-  'marketplace.list_installations': anyInstalledFromOutside('packages'),
-  'marketplace.read_installed': anyInstalledFromOutside('installations'),
+  'marketplace.list_installations': orAuditFinding(anyInstalledFromOutside('packages')),
+  'marketplace.read_installed': orAuditFinding(anyInstalledFromOutside('installations')),
+  // A security fix's summary is the marketplace's words (DOR-3069).
+  'marketplace.list_update_notices': anySecuritySummary('security', 'skipped'),
   // A failed fetch's `reason` can carry git's stderr or a remote's `remote:` lines.
   'marketplace.list_sources': anySourceFetchReason,
   'marketplace.list_marketplaces': anySourceFetchReason,
@@ -216,9 +268,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
     (returned as { outcome?: unknown } | null)?.outcome === 'fetch-failed',
   mesh_list: anyFromPackage('agents'),
   mesh_inspect: anyFromPackage('agent'),
-  // The registry's doors on `/api/mesh/*` (DOR-4978): an agent a package brought marks, as
-  // `mesh_list` does.
-  'mesh.list_agents': anyFromPackage('agents'),
   list_extensions: anyFromPackage('extensions'),
   // The mini app lists on `/api/extensions` (DOR-4978): one a plugin brought marks, as
   // `list_extensions` does, and every waiting set is a plugin's.
@@ -251,8 +300,12 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'operator.config_patch': 'local',
   'operator.sidebar_add_to_group': 'local',
   'operator.sidebar_remove_from_group': 'local',
-  'marketplace.install': 'local',
-  'marketplace.update': 'local',
+  // What a package's npm libraries were found to have (DOR-2395) is a stranger's words.
+  'marketplace.install': orAuditFinding(),
+  // A person's skip answers with nothing (DOR-3069).
+  'marketplace.skip_security_update': 'local',
+  // ...and its checks carry a security fix's summary, the marketplace's words (DOR-3069).
+  'marketplace.update': orAuditFinding(anySecuritySummary('checks')),
   'marketplace.uninstall': 'local',
   'marketplace.create_package': 'local',
   'marketplace.link': 'local',
@@ -273,6 +326,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'connectors.cancel_held_action': 'local',
   // The owner's connector doors: agents are refused every one (`declarations/connector-door-reads.ts`).
   ...CONNECTOR_OWNER_DOOR_READS,
+  ...PAGE_READS,
+  ...PERSON_READS,
+  ...MESH_READS,
+  ...PERSON_TOOL_READS,
+  ...TEMPLATE_READS,
   // The person's extension doors (DOR-4978): agents are refused; extension records only.
   'extensions.dismiss_approval': 'local',
   'extensions.remove': 'local',
@@ -317,13 +375,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workbench.check_port': 'local',
   // Closing a terminal (DOR-4978): it answers nothing.
   'terminal.close': 'local',
-  // The person's profile writes and read cursors (DOR-4978): an agent is refused each; each
-  // answers a name the person typed, nothing, or a read position.
-  'profile.update': 'local',
-  'profile.remove_photo': 'local',
-  'profile.link_identity': 'local',
-  'profile.unlink_identity': 'local',
-  'read-cursors.advance': 'local',
   // A canvas document's reads (DOR-5595): its channel holds the events its page sent, and a
   // page may be any site, so it is outside text; a receipt, the routes, the waiting work and the
   // save evidence are ids, statuses and labels DorkOS or the team wrote.
@@ -359,6 +410,14 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'program.list': 'local',
   'program.update': 'local',
   'program.revoke': 'local',
+  // Where a person's usage data goes (DOR-5000): agents are refused, and each returns the
+  // owner's own settings, keys never.
+  'telemetry.list_destinations': 'local',
+  'telemetry.add_destination': 'local',
+  'telemetry.update_destination': 'local',
+  'telemetry.remove_destination': 'local',
+  'telemetry.test_destination': 'local',
+  'telemetry.set_built_in_destination': 'local',
   'rooms.post': 'local',
   'rooms.react': 'local',
   'rooms.merge': 'local',
@@ -378,21 +437,13 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'link.resolve': 'local',
   'chat.send': 'local',
   'chat.stop': 'local',
-  'work-queue.add': 'local',
-  'work-queue.remove': 'local',
   'work-queue.list': 'local',
   'work-queue.read_agent': 'local',
   'work-queue.configure': 'local',
-  'work-queue.reorder': 'local',
-  'work-queue.requeue': 'local',
   // A person's own queue doors: agents are refused, and the queue is the team's own words.
   'work-queue.view_queue': 'local',
   'work-queue.change_settings': 'local',
   'work-queue.stop_all': 'local',
-  'work-queue.set_order': 'local',
-  'work-queue.add_item': 'local',
-  'work-queue.remove_item': 'local',
-  'work-queue.requeue_item': 'local',
   'work-claims.claim': 'local',
   'work-claims.check': 'local',
   'work-claims.release': 'local',
@@ -424,6 +475,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'local_browser.state': 'local',
   'local_browser.ask_person': 'local',
   'memory.write': 'local',
+  // A person's memory tidy doors (DOR-4308): a mode, counts, a time and yes-or-no answers.
+  'memory.tidy_status': 'local',
+  'memory.tidy_now': 'local',
+  'memory.tidy_undo': 'local',
+  'memory.tidy_mode': 'local',
   'ui.configure_doc_channel': 'local',
   'ui.approve_doc_route': 'local',
   'ui.revoke_doc_route': 'local',
@@ -453,6 +509,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runs.chat_runs': 'local',
   // Account and agent ids of the runs waiting for an account: no words.
   'runs.account_waits': 'local',
+  // Clearing the turn usage ledger answers a row count: no words.
+  'runs.clear_turn_usage': 'local',
+  // Usage totals: numbers, ids, model ids and the names of agents the space knows.
+  'runs.turn_usage': 'local',
   // The computer record: names a person set and ids the home minted (W5).
   'space-computers.list': 'local',
   'space-computers.get': 'local',
@@ -487,18 +547,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.runtime_move_targets': 'local',
   'sessions.continue_on_runtime': 'local',
   'sessions.links': 'local',
-  // The rest of the registry's doors: ids, health, counts, folders and a person's changes.
-  'mesh.status': 'local',
-  'mesh.topology': 'local',
-  'mesh.list_denied': 'local',
-  'mesh.register_agent': 'local',
-  'mesh.remove_agent': 'local',
-  'mesh.delete_agent_data': 'local',
-  'mesh.deny_folder': 'local',
-  'mesh.clear_denial': 'local',
-  'mesh.set_access_rule': 'local',
-  // Folder names, workspaces and the template catalog: what is on this
-  // computer, written by the team.
+  // Folder names and workspaces: what is on this computer, written by the team.
   'directory.browse': 'local',
   'directory.default': 'local',
   'directory.create': 'local',
@@ -508,27 +557,17 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'diff.pending': 'local',
   'diff.revert': 'local',
   'workspaces.list': 'local',
+  // One workspace, by its id or a path inside it (DOR-4978): what DorkOS recorded making it.
+  'workspaces.get': 'local',
+  'workspaces.lookup': 'local',
   'workspaces.scan': 'local',
   'workspaces.pin': 'local',
   // A workspace's dev ports (DOR-4978): numbers DorkOS gave it.
   'workspaces.read_ports': 'local',
   // The default agent (DOR-4978): the name the caller sent.
   'config.set_default_agent': 'local',
-  // The file browser (DOR-4978): a file's text can come from anywhere.
-  'files.read_text': 'outside',
   // A project's agent-file status (DOR-4978): file, skill and package names from its folder.
   'harness.status': 'outside',
-  'files.save': 'local',
-  'files.create': 'local',
-  'files.delete': 'local',
-  'files.rename': 'local',
-  'files.reveal': 'local',
-  // The file lists (DOR-4978): names are labels, as folder names are.
-  'files.list': 'local',
-  'files.list_tree': 'local',
-  'templates.list': 'local',
-  // The installed Shapes on `/api/shapes` (DOR-4978): names and flags of what the team installed.
-  'shapes.list': 'local',
   ping: 'local',
   get_server_info: 'local',
   get_session_count: 'local',
@@ -537,8 +576,16 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // Who used an account's window (DOR-3590): counts, ids and chat titles; marks the turn itself
   // when a listed title may quote outside words.
   'runtimes.read_account_usage_breakdown': 'self',
+  // Answers with the setting before and after, and how many chats run: DorkOS's own numbers.
+  'runtimes.set_max_agent_chats': 'local',
   accounts_probe: 'local',
   session_start: 'local',
+  // Prepared spin-offs return host-generated lease and run facts.
+  'runtime-control.capabilities': 'local',
+  'runtime-control.prepare': 'local',
+  'runtime-control.release': 'local',
+  'runtime-control.cancel': 'local',
+  'runtime-control.status': 'local',
   tasks_list: 'local',
   tasks_create: 'local',
   tasks_update: 'local',
@@ -551,9 +598,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'models.get': 'local',
   'commands.list': 'outside',
   'subagents.list': 'outside',
-  // The project list and the team roster (DOR-4978): names and statuses on this install.
+  // The project list (DOR-4978): names and statuses on this install.
   'projects.list': 'local',
-  'team.list': 'local',
   // The app's runtime setup reads (DOR-4978): settings, labels, folder names, key hints.
   'runtimes.account_usage': 'local',
   'runtimes.found_accounts': 'local',
@@ -561,33 +607,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.key_status': 'local',
   'runtimes.opencode_key_setup': 'local',
   'runtimes.doe_model_setup': 'local',
-  // This computer's own reads (DOR-4978): counts, statuses and settings DorkOS wrote. The
-  // OpenRouter sign-in's error is one of DorkOS's own sentences, never OpenRouter's words.
-  'runtimes.openrouter_sign_in_status': 'local',
-  'debug.auto_mode_stops': 'local',
-  'debug.chat_spine': 'local',
-  'system.requirements': 'local',
-  'system.memory': 'local',
-  'system.shell_check': 'local',
-  'keep-awake.status': 'local',
-  'git.status': 'local',
-  // The DorkOS account's reads (DOR-4978): what DorkOS's own service keeps for this account.
-  'cloud.link_summary': 'local',
-  'cloud.plan': 'local',
-  'cloud.usage': 'local',
-  'cloud.nudge': 'local',
-  'cloud.offers': 'local',
-  'cloud.check_community_name': 'local',
-  // Its held writes (DOR-4978): the account's own answers, or the service's refusal.
-  'cloud.start_link_flow': 'local',
-  'cloud.assign_seat': 'local',
-  'cloud.open_billing_page': 'local',
-  'cloud.request_account_export': 'local',
-  'cloud.request_account_deletion': 'local',
-  'cloud.start_community': 'local',
-  'cloud.take_community_claim_link': 'local',
-  'cloud.keep_community': 'local',
-  'cloud.restore_community': 'local',
+  ...COMPUTER_READS,
+  ...SYSTEM_READS,
+  ...ACCOUNT_READS,
   relay_list_endpoints: 'local',
   relay_notify_user: 'local',
   relay_list_adapters: 'local',
@@ -616,6 +638,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
  * fails closed.
  *
  * @param name - The capability id or hand-registered tool name.
+ * @internal Exported for testing.
  */
 export function dorkosToolReadOf(name: string): DorkosToolRead {
   return Object.hasOwn(DORKOS_TOOL_READS, name) ? DORKOS_TOOL_READS[name]! : 'outside';

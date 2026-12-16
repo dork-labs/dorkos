@@ -311,8 +311,7 @@ describe('offline Composio browser upstream', () => {
     expect(source).toMatch(
       /start\(\)\.catch\(async \(err\) => \{[\s\S]*?await testComposioFixture\?\.close\(\)/
     );
-    expect(source).toMatch(
-      /async function shutdownServices\([^)]*\) \{[\s\S]*?await testComposioFixture\?\.close\(\)/
-    );
+    const shutdown = /^async function shutdownServices\([\s\S]*?^}/m.exec(source)?.[0];
+    expect(shutdown).toContain('await testComposioFixture?.close()');
   });
 });

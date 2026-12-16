@@ -18,7 +18,7 @@ import { eventFanOut } from '../../core/event-fan-out.js';
 import { RuntimeRegistry } from '../../core/runtime-registry.js';
 import { NotificationStore } from '../notification-store.js';
 import { NotificationService, setNotificationService } from '../notification-service.js';
-import { resetSigninEpisodes, setCreditsRefusedSink } from '../../observability/index.js';
+import { resetSigninEpisodes, setCreditsRefusedSink } from '../../telemetry/index.js';
 import { watchCreditsRefusals } from '../emitters/credits-refused.js';
 import { CreditsUnavailableError } from '../../core/cloud/credits-protocols.js';
 

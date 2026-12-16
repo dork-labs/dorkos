@@ -23,7 +23,7 @@ const UPDATE: MarketplaceApprovalSummary = {
   packages: [
     {
       name: 'sample-flow',
-      where: 'plugin, installed globally',
+      where: 'plugin, for all agents',
       fromVersion: '0.66.0',
       toVersion: '0.66.1',
       power: 'adds',
@@ -152,7 +152,7 @@ describe('ApprovalCard with a Marketplace summary', () => {
   it('shows a package-wide note under the verdict, outside every row (DOR-4895)', () => {
     const summary = structuredClone(UPDATE);
     summary.packages[0]!.note =
-      'All 5 mini apps: any new code waits in Activity, unless you trust its source.';
+      'All 5 mini apps: ones you allowed, unchanged since, keep running on the new code; others, and anything new they ask to reach, wait in Activity unless you trust their source.';
     renderCard(buildApproval(summary));
     const note = screen.getByText(summary.packages[0]!.note);
     expect(note).toHaveAttribute('data-slot', 'marketplace-package-note');
@@ -214,7 +214,7 @@ describe('ApprovalCard with a Marketplace summary', () => {
         packages: [
           {
             name: 'sample-flow',
-            where: 'plugin, installed globally',
+            where: 'plugin, for all agents',
             toVersion: '0.66.1',
             power: 'adds',
             unchangedCount: 0,
@@ -256,7 +256,7 @@ describe('ApprovalCard with a Marketplace summary', () => {
         packages: [
           {
             name: 'sample',
-            where: 'plugin, installed globally',
+            where: 'plugin, for all agents',
             toVersion: '1.0.0',
             power: 'adds',
             unchangedCount: 0,
@@ -286,7 +286,7 @@ describe('ApprovalCard with a Marketplace summary', () => {
           ...UPDATE.packages,
           {
             name: 'quiet-one',
-            where: 'plugin, installed globally',
+            where: 'plugin, for all agents',
             fromVersion: '1.0.0',
             toVersion: '1.0.1',
             power: 'none',

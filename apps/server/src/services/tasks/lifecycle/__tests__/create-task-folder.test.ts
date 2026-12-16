@@ -12,6 +12,9 @@ import { parseSkillFile } from '@dorkos/skills/parser';
 import { SkillFrontmatterSchema } from '@dorkos/skills/schema';
 import { readScheduleFromSkill } from '../../skills-root-discovery.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
+import { useRealComputerReads } from '../../../runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
 // refuses every path and turn code knows no Claude transcript.

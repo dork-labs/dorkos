@@ -6,9 +6,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { todos as todoTable, eq, todoTurns, type TodoRow, type Db } from '@dorkos/db';
-import { AuditLog } from '../../audit/audit-log.js';
-import { AccountIds } from '../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../audit/audit-trail.js';
+import { AuditLog } from '../../record/audit/audit-log.js';
+import { AccountIds } from '../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../record/audit/audit-trail.js';
 import { RoomTurnBudget } from '../../rooms/limits/turn-budget.js';
 import { TodoPromiseService } from '../todo-promise-service.js';
 import { TodoPromiseStore } from '../todo-promise-store.js';
@@ -17,6 +17,7 @@ import { TodoStore } from '../todo-store.js';
 import type { WakeRequest } from '@dorkos/shared/turn-port';
 import { TODO_TURNS_PER_ASSIGNER_PER_DAY, TodoTurns, type TodoTurnLaunch } from '../todo-turns.js';
 import { buildTodoTurnPrompt } from '../todo-turn-prompt.js';
+import { runnerSeams } from './todo-turn-fixture.js';
 import type { TodoActor } from '../todo-authority.js';
 
 vi.mock('../../../lib/logger.js', () => ({
@@ -80,6 +81,7 @@ describe('to-do turns', () => {
     promises = new TodoPromiseService({ store: new TodoPromiseStore(db), now: () => now });
     turns = new TodoTurns({
       db,
+      ...runnerSeams(db),
       now: () => now,
       prepare: async (request) => {
         launches.push(request);
@@ -328,9 +330,7 @@ describe('to-do turns', () => {
       expect(launches).toHaveLength(TODO_TURNS_PER_ASSIGNER_PER_DAY + 1);
 
       now = new Date(START.getTime() + DAY);
-      await turns.drainQueued((id) =>
-        db.select().from(todoTable).where(eq(todoTable.id, id)).get()
-      );
+      await turns.pump();
       expect(launches).toHaveLength(TODO_TURNS_PER_ASSIGNER_PER_DAY + 3);
       expect(ledger().filter((t) => t.status === 'queued')).toEqual([]);
     });
@@ -357,32 +357,31 @@ describe('to-do turns', () => {
       });
       await settled();
       expect(asked).toEqual(['agent-a']);
-      expect(launches).toEqual([]);
+      expect(wakes).toEqual([]);
       expect(ledger()[0]).toMatchObject({
         status: 'retry',
         reason: 'rooms budget',
         chargedTo: 'agent-a',
       });
-      // The next check, with room in the budget, starts it.
+      // A check within ten minutes leaves it; the next one after, with room, starts it.
       budget = () => true;
-      await turns.drainQueued((id) =>
-        db.select().from(todoTable).where(eq(todoTable.id, id)).get()
-      );
-      expect(launches).toHaveLength(1);
+      await turns.pump();
+      expect(wakes).toEqual([]);
+      now = new Date(START.getTime() + 11 * 60 * 1000);
+      await turns.pump();
+      expect(wakes).toHaveLength(1);
     });
   });
 
   describe('paused agents', () => {
-    it('holds the turn, and wakes nothing when the agent resumes', async () => {
+    it('holds the turn while paused, and starts it when the agent resumes', async () => {
       paused.add('agent-a');
       todos.create(PERSON, { what: 'Ship it', assignee: { kind: 'agent', agentId: 'agent-a' } });
       await settled();
+      expect(ledger()).toEqual([expect.objectContaining({ status: 'held', reason: 'paused' })]);
       paused.delete('agent-a');
-      await turns.drainQueued((id) =>
-        db.select().from(todoTable).where(eq(todoTable.id, id)).get()
-      );
-      expect(launches).toEqual([]);
-      expect(ledger()[0]).toMatchObject({ status: 'held', reason: 'paused' });
+      await turns.pump();
+      expect(launches).toHaveLength(1);
     });
   });
 
@@ -395,6 +394,7 @@ describe('to-do turns', () => {
       await settled();
       todos.update(PERSON, made.id, { notes: 'more context' });
       todos.update(PERSON, made.id, { assignee: { kind: 'agent', agentId: 'agent-b' } });
+      await settled();
       todos.update(agent('agent-b'), made.id, { state: 'kept' });
       todos.update(PERSON, made.id, { state: 'open' });
       todos.create(PERSON, { what: 'Mine', assignee: { kind: 'person', account: 'owner' } });
@@ -418,8 +418,8 @@ describe('to-do turns', () => {
       );
       todos.create(PERSON, { what: 'w', assignee: { kind: 'agent', agentId: 'agent-a' } });
       await settled();
+      // Moved before its first turn started, it starts once, for its new agent.
       expect(ledger().map((t) => t.chargedTo)).toEqual([
-        'agent-a',
         'agent-a',
         'outsider:guest-1',
         'unproven-person',
@@ -469,6 +469,7 @@ describe('to-do turns', () => {
     it('keeps a turn whose launch failed to retry, uncounted, rather than losing it', async () => {
       turns = new TodoTurns({
         db,
+        ...runnerSeams(db),
         now: () => now,
         prepare: async () => {
           throw new Error('runtime down');

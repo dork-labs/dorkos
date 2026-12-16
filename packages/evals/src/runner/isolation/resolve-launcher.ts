@@ -29,10 +29,18 @@
  * @module evals/runner/isolation/resolve-launcher
  */
 import type { IsolationLauncher } from './types.js';
+import { onInterrupt } from '../interrupt.js';
+import {
+  selectCurrentDockerEndpoint,
+  type selectDockerEndpoint,
+} from './selected-docker-endpoint.js';
+import { captureDockerCliEnginePlan } from './selected-docker-engine-wire.js';
+import type { SelectedDockerLaunch } from './selected-docker-launcher.js';
 import { ChildProcessLauncher } from './child-process-launcher.js';
 import {
   DockerLauncher,
   ensureDockerAvailable,
+  resolveEvalImage,
   type DockerAvailability,
   type DockerCli,
 } from './docker-launcher.js';
@@ -64,6 +72,10 @@ export interface LauncherResolverOptions {
   isolation?: IsolationTier;
   /** The docker CLI seam, for tests. Defaults to the real `docker` binary. */
   docker?: DockerCli;
+  /** A run that already admitted a selected local Docker endpoint. */
+  selected?: Pick<SelectedDockerLaunch, 'endpoint' | 'main' | 'runId' | 'localCli' | 'cliPlan'>;
+  /** Select the existing Docker context after a case requires Docker. */
+  selectEndpoint?: typeof selectDockerEndpoint;
   /** Run id stamped onto eval containers, so a run's strays are greppable. */
   runId?: string;
   /** Sink for the one-time availability notice. Defaults to `process.stderr`. */
@@ -98,6 +110,8 @@ export interface LauncherResolver {
    * @returns The launcher to boot with, or `undefined` for the default tier.
    */
   forCase(opts: { preferDocker?: boolean }): Promise<IsolationLauncher | undefined>;
+  /** Close the run's own Docker selection once every eval has joined. */
+  close(): void;
 }
 
 /**
@@ -117,30 +131,61 @@ export function createLauncherResolver(opts: LauncherResolverOptions = {}): Laun
 
   const credentialIsPortable = opts.credentialIsPortable ?? true;
 
-  let probe: DockerAvailability | undefined;
+  type Selection = NonNullable<LauncherResolverOptions['selected']>;
+  let probe: Promise<{ verdict: DockerAvailability; selected?: Selection }> | undefined;
+  let releaseInterrupt: (() => void) | undefined;
   let notified = false;
   let notifiedCredential = false;
+  let closed = false;
+  const main = new AbortController();
+
+  async function admitDocker(): Promise<{ verdict: DockerAvailability; selected?: Selection }> {
+    let selected = opts.selected;
+    // Windows keeps its existing CLI path until its production custody adapter is proved.
+    if (!selected && !opts.docker && process.platform !== 'win32') {
+      const runId = opts.runId;
+      if (!runId) throw new Error('Docker isolation needs an owning run.');
+      releaseInterrupt = onInterrupt(async () => main.abort());
+      try {
+        const endpoint = await selectCurrentDockerEndpoint(main.signal, opts.selectEndpoint);
+        const cliPlan = await captureDockerCliEnginePlan(endpoint, main.signal);
+        main.signal.throwIfAborted();
+        selected = { endpoint, runId, main: main.signal, cliPlan };
+      } catch {
+        main.signal.throwIfAborted();
+        return {
+          verdict: {
+            available: false,
+            image: resolveEvalImage(),
+            reason: 'Could not select a Docker daemon.',
+          },
+        };
+      }
+    }
+    return { verdict: await ensureDockerAvailable({ docker: opts.docker, selected }), selected };
+  }
 
   /** Probe docker once per run and announce the verdict once. */
-  const probeOnce = async (): Promise<DockerAvailability> => {
-    if (!probe) {
-      probe = await ensureDockerAvailable({ ...(opts.docker ? { docker: opts.docker } : {}) });
-    }
-    if (!probe.available && !notified) {
+  const probeOnce = async () => {
+    const admission = await (probe ??= admitDocker());
+    const { verdict } = admission;
+    if (!verdict.available && !notified) {
       notified = true;
       // An EXPLICIT `--isolation docker` deserves the loud reason; under `auto`
       // the fallback is expected on machines without docker, so keep it terse.
       notify(
         isolation === 'docker'
-          ? `${probe.reason} Falling back to the child-process tier for this run.`
-          : `${probe.reason} Cases preferring docker run on the child-process tier.`
+          ? `${verdict.reason} Falling back to the child-process tier for this run.`
+          : `${verdict.reason} Cases preferring docker run on the child-process tier.`
       );
     }
-    return probe;
+    return admission;
   };
 
   return {
     async forCase({ preferDocker = false }) {
+      if (closed) throw new Error('The eval run is closed.');
+      main.signal.throwIfAborted();
       if (isolation === 'child-process') return undefined;
       if (isolation === 'auto' && !preferDocker) return undefined;
 
@@ -156,13 +201,33 @@ export function createLauncherResolver(opts: LauncherResolverOptions = {}): Laun
         return undefined;
       }
 
-      const verdict = await probeOnce();
+      // An explicit request with a local sign-in is refused by runEval before it boots.
+      if (!credentialIsPortable) return new DockerLauncher({ docker: opts.docker });
+      const { verdict, selected } = await probeOnce();
+      main.signal.throwIfAborted();
       if (!verdict.available) return undefined;
+      if (selected) {
+        if (!verdict.selectedImage)
+          throw new Error('Docker eval requires verified image admission.');
+        return new DockerLauncher({
+          image: verdict.selectedImage.imageId,
+          selection: {
+            ...selected,
+            cliPlan: verdict.selectedImage.cliPlan,
+            pin: verdict.selectedImage.pin,
+          },
+        });
+      }
       return new DockerLauncher({
         image: verdict.image,
         ...(opts.docker ? { docker: opts.docker } : {}),
         ...(opts.runId ? { runId: opts.runId } : {}),
       });
+    },
+    close() {
+      closed = true;
+      main.abort();
+      releaseInterrupt?.();
     },
   };
 }

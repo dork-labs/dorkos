@@ -2,7 +2,7 @@
 
 **Status:** Draft for review. No code lands until Dorian approves this note.
 **Date:** 2026-10-15
-**Carries out:** decisions D3 and D10 and "Step 2: agents become members" in [02-specification.md](02-specification.md); row C4 of [`everything-is-a-space`](../everything-is-a-space/02-specification.md).
+**Carries out:** decisions D3 and D10 and "Step 2: agents become members" in [02-specification.md](../archive/server-merge/02-specification.md); row C4 of [`everything-is-a-space`](../archive/everything-is-a-space/02-specification.md).
 **Surveyed at:** `b0cada05ec` (migrations up to 0039, `apps/community/src`).
 
 ## In one paragraph

@@ -163,7 +163,7 @@ render() {
 
   echo "## Daily sweep: merged since $since"
   echo
-  echo "$total PR(s) merged. Review each one listed for you once, at main, and fix forward: open a PR or a Linear issue, then tick it here. Nothing here blocks a merge or the release (DOR-5120)."
+  echo "$total PR(s) merged. Review each one listed for you once, at main, then tick it here. Fix what is wrong with a PR, note anything smaller in one comment here (Security: in your private review file, never here), and file a Linear issue only for a Must. Nothing to do is a fine tick. Nothing here blocks a merge or the release (DOR-5120)."
   echo
   echo "### Design (the designer agent): $(grep -c . <<<"$design" || true)"
   echo

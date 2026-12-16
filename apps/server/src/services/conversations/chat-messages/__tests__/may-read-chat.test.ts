@@ -9,11 +9,11 @@ import type { Db } from '@dorkos/db';
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../../session/origin/session-started-by-store.js';
+} from '../../chat-origin/session-started-by-store.js';
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../../audit/session-visibility.js';
+} from '../../../record/audit/session-visibility.js';
 import { ChatMessageStore } from '../chat-message-store.js';
 import { mayReadChat, maySeeChat } from '../chat-message-wiring.js';
 

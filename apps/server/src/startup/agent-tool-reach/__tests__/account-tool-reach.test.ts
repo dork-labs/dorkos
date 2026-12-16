@@ -22,7 +22,7 @@ import { initAccountSigninPolicy } from '../../../services/health/account-signin
 import {
   recordAccountSignin,
   resetAccountSignins,
-} from '../../../services/observability/account-signin-state.js';
+} from '../../../services/telemetry/account-signin-state.js';
 import {
   accountFactOf,
   moveTargetFacts,

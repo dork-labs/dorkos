@@ -225,6 +225,7 @@ export function directLaunchOf(
  *
  * @param message - The checked message.
  * @param agentId - The agent the message names, by its Mesh id; `null` for none.
+ * @internal Exported for testing.
  */
 export function chatBoxStart(message: ChatBoxMessage, agentId: string | null): StartTurnInput {
   const { request, launch } = message;
@@ -246,6 +247,9 @@ export function chatBoxStart(message: ChatBoxMessage, agentId: string | null): S
     ...(launch.carriedMarks ? { carriedMarks: launch.carriedMarks } : {}),
     chatBox: {
       window: message.clientId,
+      ...(person &&
+        launch.launcher.kind === 'person' &&
+        request.create === true && { create: true as const }),
       ...(message.messageId !== undefined ? { messageId: message.messageId } : {}),
       ...(request.disposition !== undefined ? { disposition: request.disposition } : {}),
       ...(request.context !== undefined ? { clientContext: JSON.stringify(request.context) } : {}),

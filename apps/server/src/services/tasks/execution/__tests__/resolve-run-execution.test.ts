@@ -4,6 +4,8 @@
  * runs for real: faking the delegate made two surfaces disagree once (DOR-1344).
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { installReads } from '../../../runs/__tests__/computer-reads.fixture.js';
+import type { ComputerLaunchReads } from '@dorkos/shared/turn-launch-facts';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -25,6 +27,7 @@ import {
   initPermissionGate,
   resetPermissionGate,
 } from '../../../core/capabilities/permission-enforcement.js';
+import { resolveUnattendedSessionDefaults } from '../../../session/resolution/resolve-session-defaults.js';
 
 // The server's per-runtime default tier reads the stored config through this
 // singleton, which is undefined until the server boots. Mocked so the tier can
@@ -80,9 +83,32 @@ let root: string;
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'resolve-run-execution-'));
   storedRuntimes.current = undefined;
+  // The computer answers the model and effort a turn nobody is watching would take,
+  // from the real ladder over the shipped profiles and the agent's real manifest.
+  installReads({
+    launchFacts: async (question) => {
+      const runtime = question.runtime ?? 'claude-code';
+      const declared = SHIPPED[runtime]?.settings;
+      const ladder = await resolveUnattendedSessionDefaults({
+        runtimeType: runtime,
+        ...(question.agent !== undefined ? { agentPath: question.agent } : {}),
+        ...(declared ? { declared } : {}),
+        ...(question.agentDefaults ? { agent: question.agentDefaults } : {}),
+      });
+      return {
+        runtime,
+        runtimeKnown: declared !== undefined,
+        runtimesReady: true,
+        stop: null,
+        ...(ladder.model !== undefined ? { model: ladder.model } : {}),
+        ...(ladder.effort !== undefined ? { effort: ladder.effort } : {}),
+      };
+    },
+  } as ComputerLaunchReads);
 });
 
 afterEach(async () => {
+  installReads(undefined);
   await rm(root, { recursive: true, force: true });
 });
 

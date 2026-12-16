@@ -6,7 +6,7 @@
  * @module services/notifications/emitters/account-signin-review
  */
 import path from 'node:path';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { configManager } from '../../core/config-manager.js';
 import {
   setAccountLoginNoticeSink,

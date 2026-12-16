@@ -27,7 +27,7 @@ interface SharedCardProps {
  * answer (DOR-2420) sits beside it as a sibling choice above the checklist;
  * the level switch and the save path below do not change for it.
  */
-export interface PageAccessCardProps extends SharedCardProps {
+interface PageAccessCardProps extends SharedCardProps {
   /** Pick agents for one connected account. */
   mode: 'page';
   /** The connected account whose access is chosen. */

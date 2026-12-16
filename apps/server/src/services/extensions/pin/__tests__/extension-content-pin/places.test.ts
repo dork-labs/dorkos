@@ -10,7 +10,7 @@ import { PIN_MOVED_SUMMARY, repinPlacesOnlyUpdates } from '../../places-only-upd
 import { placeSnapshots, recheckAtItsLevel } from '../../extension-snapshot-placement.js';
 import { isPendingApproval } from '../../../extension-approval-queue.js';
 import { toPublic } from '../../../extension-manager-types.js';
-import { initAuditTrail, type AuditTrail } from '../../../../audit/audit-trail.js';
+import { initAuditTrail, type AuditTrail } from '../../../../record/audit/audit-trail.js';
 import { allowedPlacesOf, placeGraceOf, waitingPlacesOf } from '../../../isolation/place-grace.js';
 
 describe('an update that only adds places keeps its app running (DOR-4282, C2)', () => {

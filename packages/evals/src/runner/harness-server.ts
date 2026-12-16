@@ -28,8 +28,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import net, { type AddressInfo } from 'node:net';
 import { createServer, type Server } from 'node:http';
 import { bootInProcessTestServer } from '@dorkos/server/harness-boot';
+import { ServerBootCleanupError } from './eval-server.js';
 import type { IsolationLauncher, ServerExit } from './isolation/index.js';
-import { ChildProcessLauncher } from './isolation/index.js';
+import { defaultChildLauncher } from './isolation/child-process-launcher.js';
 import { buildOpenCodeSandboxConfig, writeSandboxConfig } from './opencode-sandbox.js';
 import type { EvalRuntime } from '../types.js';
 
@@ -208,19 +209,18 @@ function allocatePort(host: string): Promise<number> {
 
 /**
  * Poll `GET /api/health` until it returns 200 or the budget expires — the
- * `apps/e2e` webServer precedent. Rejects early (with the crash's stderr tail)
- * if the launched server exits before it ever became healthy, so a boot crash
- * is a clear error, not a silent timeout.
+ * `apps/e2e` webServer precedent. Returns an early exit immediately so the
+ * caller can join shutdown before reading the final stderr tail.
  *
  * @param baseUrl - The launched server's base URL.
  * @param opts.timeoutMs - Total budget before giving up.
  * @param opts.exited - Resolves if the server process dies first.
- * @throws {Error} On timeout or an early server exit.
+ * @throws {Error} On timeout or cancellation.
  */
 async function waitForHealth(
   baseUrl: string,
   opts: { timeoutMs: number; exited: Promise<ServerExit>; signal?: AbortSignal }
-): Promise<void> {
+): Promise<ServerExit | undefined> {
   const deadline = Date.now() + opts.timeoutMs;
   let crashed: ServerExit | undefined;
   void opts.exited.then((exit) => {
@@ -229,11 +229,7 @@ async function waitForHealth(
 
   while (Date.now() < deadline) {
     opts.signal?.throwIfAborted();
-    if (crashed) {
-      throw new Error(
-        `Harness server exited before becoming healthy (code=${crashed.code}, signal=${crashed.signal}).\n${crashed.stderr}`
-      );
-    }
+    if (crashed) return crashed;
     try {
       const res = await fetch(`${baseUrl}/api/health`, { signal: opts.signal });
       if (res.status === 200) return;
@@ -298,7 +294,7 @@ export interface StartChildProcessServerOptions {
   readyTimeoutMs?: number;
   /** Cancel pending startup. Once healthy, the caller owns disposal. */
   signal?: AbortSignal;
-  /** The isolation launcher. Defaults to {@link ChildProcessLauncher}. */
+  /** Override the stock child-process launcher for this boot. */
   launcher?: IsolationLauncher;
 }
 
@@ -356,9 +352,8 @@ async function configureOpenCodeSandbox(opts: StartChildProcessServerOptions): P
  * a {@link HarnessServer} — the credentialed tier (`claude-code-cheap` /
  * `real-provider`). Allocates a free port, launches the server through the
  * {@link IsolationLauncher} (default: a Node child process), and polls
- * `/api/health` until ready. `dispose()` kills the launched server (and its
- * descendant runtime binaries) and frees the port EVEN if the boot never became
- * healthy — the launch is torn down on the health-timeout / crash path too.
+ * `/api/health` until ready. Disposal and failed startup both await the
+ * launcher's stop. A direct child launch confirms only server exit.
  *
  * @param opts - Sandbox, credentials, model, launcher; see
  *   {@link StartChildProcessServerOptions}.
@@ -370,7 +365,8 @@ export async function startChildProcessServer(
 ): Promise<HarnessServer> {
   const host = opts.host ?? '127.0.0.1';
   opts.signal?.throwIfAborted();
-  const launcher = opts.launcher ?? new ChildProcessLauncher();
+  const launcher =
+    opts.launcher ?? defaultChildLauncher(opts.runtime === OPENCODE_RUNTIME, opts.signal);
   const port = await allocatePort(host);
 
   // `ANTHROPIC_MODEL` is claude-code's model selector and NOTHING else's, so it
@@ -393,24 +389,36 @@ export async function startChildProcessServer(
   const launched = await launcher.launch({
     dorkHome: opts.dorkHome,
     ...(opts.claudeConfigDir !== undefined ? { claudeConfigDir: opts.claudeConfigDir } : {}),
+    ...(opts.signal ? { signal: opts.signal } : {}),
     host,
     port,
     env,
   });
 
+  let failure: (() => unknown) | undefined;
   try {
-    await waitForHealth(launched.baseUrl, {
+    const exit = await waitForHealth(launched.baseUrl, {
       timeoutMs: opts.readyTimeoutMs ?? DEFAULT_HEALTH_TIMEOUT_MS,
       exited: launched.exited,
       signal: opts.signal,
     });
     opts.signal?.throwIfAborted();
+    if (exit)
+      failure = () =>
+        new Error(
+          `Harness server exited before becoming healthy (code=${exit.code}, signal=${exit.signal}).\n${exit.stderr}`
+        );
   } catch (err) {
-    // A server that never became healthy must still be torn down — otherwise a
-    // half-booted process (and its port) leaks past the failed boot.
-    await launched.kill();
+    failure = () => err;
+  }
+  if (failure) {
+    try {
+      await launched.kill();
+    } catch (stopError) {
+      throw new ServerBootCleanupError(failure(), stopError);
+    }
     opts.signal?.throwIfAborted();
-    throw err;
+    throw failure();
   }
 
   let disposal: Promise<void> | undefined;

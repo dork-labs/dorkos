@@ -1,5 +1,5 @@
 {
-  "$comment": "Folder moves for the services import boundary (scripts/import-boundary/moves.mjs, DOR-4924). Each entry is one folder under services/ (from) whose files now make a domain of their own (to), with the ticket. With --base, the checker counts the base's files under from as domain to, so a pure move reads as a relabel and a move that adds a real import still fails. An entry serves only the pull request that makes the move: once the base has domain to, it is stale and fails, so delete it then.",
+  "$comment": "Folder moves for the services import boundary (scripts/import-boundary/moves.mjs, DOR-4924). Each entry is one folder under services/ (from), or one file with its extension, whose files now make a domain of their own (to), with the ticket. With --base, the checker counts the base's files under from as domain to, so a pure move reads as a relabel and a move that adds a real import still fails. An entry serves only the pull request that makes the move: once the base has domain to, it is stale and fails, so delete it then.",
   "moves": [
     {
       "from": "session/chat-messages",
@@ -15,6 +15,56 @@
       "from": "session/private-messages",
       "to": "conversations",
       "ticket": "DOR-5233"
+    },
+    {
+      "from": "observability",
+      "to": "telemetry",
+      "ticket": "DOR-4929"
+    },
+    {
+      "from": "core/telemetry",
+      "to": "telemetry",
+      "ticket": "DOR-4929"
+    },
+    {
+      "from": "core/usage-reporter.ts",
+      "to": "telemetry",
+      "ticket": "DOR-4929"
+    },
+    {
+      "from": "core/heartbeat-reporter.ts",
+      "to": "telemetry",
+      "ticket": "DOR-4929"
+    },
+    {
+      "from": "core/ai-metadata-reporter.ts",
+      "to": "telemetry",
+      "ticket": "DOR-4929"
+    },
+    {
+      "from": "core/error-reporter.ts",
+      "to": "telemetry",
+      "ticket": "DOR-4929"
+    },
+    {
+      "from": "core/feedback-reporter.ts",
+      "to": "telemetry",
+      "ticket": "DOR-4929"
+    },
+    {
+      "from": "core/telemetry-first-run.ts",
+      "to": "telemetry",
+      "ticket": "DOR-4929"
+    },
+    {
+      "from": "audit",
+      "to": "record",
+      "ticket": "DOR-4929"
+    },
+    {
+      "from": "activity",
+      "to": "record",
+      "ticket": "DOR-4929"
     }
   ]
 }

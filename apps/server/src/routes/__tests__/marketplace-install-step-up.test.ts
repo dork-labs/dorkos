@@ -5,11 +5,12 @@
  *
  * @vitest-environment node
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { initBoundary } from '../../lib/boundary.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../marketplace.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
@@ -38,7 +39,9 @@ const RUNS: DisclosedEffects = {
 };
 
 describe('marketplace install and update confirmation', () => {
-  const dorkHome = mkdtempSync(join(tmpdir(), 'marketplace-install-step-up-'));
+  // Real path: on macOS the temp folder is a link (/var -> /private/var), and the
+  // route hands the installer the resolved project path.
+  const dorkHome = realpathSync(mkdtempSync(join(tmpdir(), 'marketplace-install-step-up-')));
   const installPath = join(dorkHome, 'plugins', PACKAGE);
   const installer = {
     preview: vi.fn(),
@@ -150,6 +153,29 @@ describe('marketplace install and update confirmation', () => {
     });
     expect(installer.install).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ name: PACKAGE, approvedDisclosure: RUNS })
+    );
+  });
+
+  it('passes a project preview hash to the installer only after the owner confirms', async () => {
+    await initBoundary(dorkHome);
+    const projectPath = join(dorkHome, 'fixture-home');
+    mkdirSync(projectPath);
+    const contentHash = 'sha256:' + 'a'.repeat(64);
+    const held = await owner
+      .call('post', `/api/marketplace/packages/${PACKAGE}/install`, 'direct')
+      .send({ projectPath, approvedDisclosure: RUNS, approvedContentHash: contentHash });
+    expect(held.status).toBe(428);
+    expect(installer.install).not.toHaveBeenCalled();
+
+    const confirmed = await owner.confirm(held.body.heldActionId, 'direct');
+    expect(confirmed.body).toMatchObject({ ok: true, status: 200 });
+    expect(installer.install).toHaveBeenCalledExactlyOnceWith(
+      { name: PACKAGE, projectPath, approvedDisclosure: RUNS },
+      { kind: 'owner-step-up', contentHash }
+    );
+    expect(consent.settle).toHaveBeenLastCalledWith(
+      { installPath, type: 'plugin', global: false },
+      { disclosed: RUNS, contentHash }
     );
   });
 

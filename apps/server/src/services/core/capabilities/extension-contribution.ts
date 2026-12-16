@@ -97,7 +97,11 @@ export function isAlwaysAskingExtensionTool(action: {
 export interface ExtensionToolContext {
   /** The calling agent, when the call carries an agent identity. */
   readonly agent?: { readonly path: string; readonly name: string };
-  /** The session the call was made from, when the surface has one. */
+  /**
+   * The session the call was made from, when the surface has one. It decides
+   * which chat a call belongs to (the open-call table), so only the surface
+   * sets it, from its own binding, never from the tool's input.
+   */
   readonly sessionId?: string;
   /** That session's working directory, when the surface has one. */
   readonly cwd?: string;

@@ -8,7 +8,7 @@
  *
  * @module server/services/search/indexer
  */
-import { outsideAuditScope } from '../audit/audit-context.js';
+import { outsideAuditScope } from '../record/audit/audit-context.js';
 import type { Db } from '@dorkos/db';
 import { logger } from '../../lib/logger.js';
 import { sweepFileSource } from './jsonl-frontier.js';

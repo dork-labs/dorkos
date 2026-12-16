@@ -37,6 +37,8 @@ export const SPIN_OFF_START_TIMEOUT_MS = 5 * 60_000;
  * How long one slot-wait beat holds the clock. The runtime repeats the beat
  * every minute while it waits (`SLOT_WAIT_BEAT_MS`), so two missed beats mean
  * the wait is no longer being reported, and the time since the last one counts.
+ *
+ * @internal Exported for testing.
  */
 export const WAIT_LEASE_MS = 2 * 60_000;
 
@@ -304,7 +306,7 @@ export function setSpinOffTurnPort(port: SpinOffTurnPort | undefined): void {
 }
 
 /** How often a waiting spin-off holds its first-turn deadline: inside the startup's lease. */
-export const SPIN_OFF_WAIT_BEAT_MS = 60_000;
+const SPIN_OFF_WAIT_BEAT_MS = 60_000;
 
 /** A run's statuses once its turn is over or never comes. */
 const OVER: ReadonlySet<RunStatus> = new Set(['ended', 'settled', 'cancelled', 'superseded']);

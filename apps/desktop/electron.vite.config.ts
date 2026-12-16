@@ -15,6 +15,12 @@ import {
   STEP_UP_PAGE_SOURCE_DIR,
   STEP_UP_PRELOAD_FILE,
 } from './src/shared/step-up-page';
+import {
+  DATA_UPDATE_ICON_FILE,
+  DATA_UPDATE_PAGE_FILE,
+  DATA_UPDATE_PAGE_SOURCE_DIR,
+  DATA_UPDATE_PRELOAD_FILE,
+} from './src/shared/data-update-page';
 import { clientDefines } from '../client/vite-define';
 
 const clientRoot = path.resolve(__dirname, '../client');
@@ -84,6 +90,20 @@ function emitFallbackPage(): Plugin {
         fileName: STEP_UP_PAGE_FILE,
         source: fs.readFileSync(path.join(__dirname, STEP_UP_PAGE_SOURCE_DIR, STEP_UP_PAGE_FILE)),
       });
+      // The "Updating your data" window's page, and the app icon it shows,
+      // which lives in `build/` like the tray images and is not packaged there.
+      this.emitFile({
+        type: 'asset',
+        fileName: DATA_UPDATE_PAGE_FILE,
+        source: fs.readFileSync(
+          path.join(__dirname, DATA_UPDATE_PAGE_SOURCE_DIR, DATA_UPDATE_PAGE_FILE)
+        ),
+      });
+      this.emitFile({
+        type: 'asset',
+        fileName: DATA_UPDATE_ICON_FILE,
+        source: fs.readFileSync(path.join(buildResources, 'icon.svg')),
+      });
     },
   };
 }
@@ -119,14 +139,20 @@ export default defineConfig({
   preload: {
     build: {
       outDir: 'dist/preload',
-      // The app's own preload, and the "Confirm it's you" window's (DOR-3234),
-      // which `src/main/step-up/` loads as `STEP_UP_PRELOAD_FILE`.
+      // The app's own preload, the "Confirm it's you" window's (DOR-3234),
+      // which `src/main/step-up/` loads as `STEP_UP_PRELOAD_FILE`, and the
+      // "Updating your data" window's (`src/main/data-update/`). Each must stay
+      // one file: a sandboxed preload cannot load a shared chunk.
       rollupOptions: {
         input: {
           index: path.resolve(__dirname, 'src/preload/index.ts'),
           [STEP_UP_PRELOAD_FILE.replace(/\.js$/, '')]: path.resolve(
             __dirname,
             'src/preload/step-up.ts'
+          ),
+          [DATA_UPDATE_PRELOAD_FILE.replace(/\.js$/, '')]: path.resolve(
+            __dirname,
+            'src/preload/data-update.ts'
           ),
         },
       },

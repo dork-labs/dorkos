@@ -30,7 +30,7 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { TaskRegistrar } from '../../services/tasks/task-registrar.js';
 import { TaskStore } from '../../services/tasks/task-store.js';
 import type { TaskSchedulerService } from '../../services/tasks/task-scheduler-service.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import { raiseStanding } from '../../services/notifications/standing-events.js';
 import type { MeshCore } from '@dorkos/mesh';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -42,6 +42,9 @@ import {
 import { CLAUDE_CODE_CAPABILITIES } from '../../services/runtimes/claude-code/runtime-constants.js';
 import { CODEX_CAPABILITIES } from '../../services/runtimes/codex/runtime-constants.js';
 import { registerClaudeCodeFacts } from '../../startup/register-claude-code-facts.js';
+import { useRealComputerReads } from '../../services/runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
 // refuses every path and turn code knows no Claude transcript.

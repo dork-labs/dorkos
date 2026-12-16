@@ -48,10 +48,7 @@ import {
   movedToolTierOf,
 } from '../../../../core/capabilities/declarations/gate-action.js';
 import { composeCapabilityRegistryForDocs } from '../../../../core/self-description/dorkos-registry.js';
-import {
-  resetAutoModeStops,
-  autoModeStopStats,
-} from '../../../../observability/auto-mode-stops.js';
+import { resetAutoModeStops, autoModeStopStats } from '../../../../telemetry/auto-mode-stops.js';
 import { inSessionToolName } from '../../../../core/tool-names/tool-names.js';
 import {
   CLASSIFIER_CONTEXT_MATCHER,

@@ -14,7 +14,7 @@ import {
 } from '../mesh-tools.js';
 import { type AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 import type { PageCaller } from '../../../../lib/paging/caller-reader-key.js';
-import { runWithAuditActor } from '../../../audit/audit-context.js';
+import { runWithAuditActor } from '../../../record/audit/audit-context.js';
 
 vi.mock('@dorkos/shared/manifest', () => ({
   readManifest: vi.fn().mockResolvedValue(null),

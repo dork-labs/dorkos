@@ -21,7 +21,7 @@
  */
 import { ACCOUNT_RESUME_PROMPT } from '@dorkos/shared/account-usage';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
-import type { TurnPermissionBound } from '@dorkos/shared/agent-runtime';
+import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { logger } from '../../../lib/logger.js';
 import { dispatchSessionMessage, isSessionLaunchRefusal } from '../launch/launch-session.js';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
@@ -139,8 +139,8 @@ export interface ResumeSend {
   /** The reset's mark before this resume, restored when nothing was saved. */
   previous: string | null;
   cwd: string | undefined;
-  /** The continuation's hold, when the chat's latest turn was held (`ceilingForContinuation`). */
-  hold: { permissionCeiling?: TurnPermissionBound; continuationHold?: true };
+  /** The ceiling a turn nobody asked for carries (`ceilingForCarryOn`). */
+  hold: { permissionCeiling?: TurnPermissionCeiling; continuationHold?: true };
   port: ResumeRunPort | undefined;
   marks: ResumeMarks;
   launch: { meshCore: MeshCore | undefined; roomSessionPlace: RoomSessionPlacePort | undefined };

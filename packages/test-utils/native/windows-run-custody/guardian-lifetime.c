@@ -115,10 +115,12 @@ static BOOL active_processes(HANDLE job, DWORD *active) {
 }
 
 static void run_while_owned(const DorkosSuspendedTarget *target, OwnerWatch watches[2],
-                            HANDLE stop_event, DorkosRunResult *result) {
-  HANDLE observed[4] = {watches[0].operation.hEvent, watches[1].operation.hEvent};
+                            HANDLE stop_event, HANDLE relay_failed, DorkosRunResult *result) {
+  HANDLE observed[5] = {watches[0].operation.hEvent, watches[1].operation.hEvent};
   DWORD watch_count = 2;
   if (stop_event != NULL) observed[watch_count++] = stop_event;
+  DWORD relay_index = watch_count;
+  if (relay_failed != NULL) observed[watch_count++] = relay_failed;
   observed[watch_count] = target->process.hProcess;
   BOOL leader_exited = FALSE;
   for (;;) {
@@ -132,6 +134,10 @@ static void run_while_owned(const DorkosSuspendedTarget *target, OwnerWatch watc
     }
     if (stop_event != NULL && signaled == WAIT_OBJECT_0 + 2) {
       result->end = DORKOS_RUN_STOPPED;
+      return;
+    }
+    if (relay_failed != NULL && signaled == WAIT_OBJECT_0 + relay_index) {
+      result->error = ERROR_WRITE_FAULT;
       return;
     }
     if (signaled != WAIT_OBJECT_0 + watch_count && signaled != WAIT_TIMEOUT) {
@@ -247,7 +253,8 @@ DorkosRunResult dorkos_run_owned_target(DorkosSuspendedTarget *target, LPCWSTR e
     result.error = control->publish_spawn(&child.process, control->context);
     if (result.error != ERROR_SUCCESS) goto cleanup;
   }
-  run_while_owned(&child, watches, stop_event, &result);
+  run_while_owned(&child, watches, stop_event,
+                  control == NULL ? NULL : control->relay_failed, &result);
 
 cleanup:
   if (result.end == DORKOS_RUN_FAILED && result.error == ERROR_CANCELLED && stop_event != NULL &&
@@ -256,6 +263,10 @@ cleanup:
   closing_started = GetTickCount64();
   dorkos_clear_owner_attempt(attempt);
   cancel_watches(watches, &result);
+  if (control != NULL && control->join_relay != NULL) {
+    DWORD relay_error = control->join_relay(control->context, closing_started + IO_CANCEL_MS);
+    if (relay_error != ERROR_SUCCESS) record_cleanup_error(&result, relay_error);
+  }
   join_job(&child, &result, closing_started + JOIN_MS);
   if (!CloseHandle(child.process.hThread)) record_cleanup_error(&result, GetLastError());
   if (!CloseHandle(child.process.hProcess)) record_cleanup_error(&result, GetLastError());

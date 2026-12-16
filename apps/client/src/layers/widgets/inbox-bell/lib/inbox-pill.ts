@@ -86,6 +86,35 @@ function unreadLabel(count: number): string {
     : `${count} unread notifications. Open your Inbox.`;
 }
 
+/**
+ * The label when only security fixes wait (DOR-3069), or `undefined` when
+ * anything else does too.
+ */
+function securityLabel(counts: {
+  waitingCount: number;
+  securityCount?: number;
+  browserHandoff?: boolean;
+}): string | undefined {
+  const fixes = counts.securityCount ?? 0;
+  const handoff = counts.browserHandoff ? 1 : 0;
+  // Only security fixes (and maybe a site waiting) need you: say them, never a
+  // list of other kinds that would all be zero.
+  if (fixes === 0 || fixes + handoff !== counts.waitingCount) return undefined;
+  const sentence =
+    fixes === 1
+      ? '1 security fix is ready to install.'
+      : `${fixes} security fixes are ready to install.`;
+  return handoff
+    ? `${sentence} ${BROWSER_HANDOFF_WAITING} Open to answer them.`
+    : `${sentence} Open to review ${fixes === 1 ? 'it' : 'them'}.`;
+}
+
+/** What the mixed label adds for security fixes: nothing when there are none. */
+function securitySuffix(fixes = 0): string {
+  if (fixes === 0) return '';
+  return fixes === 1 ? ' 1 security fix is ready too.' : ` ${fixes} security fixes are ready too.`;
+}
+
 /** What the pill draws this frame. */
 interface PillState {
   tone: 'waiting' | 'neutral';
@@ -120,6 +149,8 @@ export function resolvePill(counts: {
   extensionCount: number;
   decisionCount: number;
   pausedCount: number;
+  /** Security fixes on offer (DOR-3069); counted in `waitingCount`. */
+  securityCount?: number;
   browserHandoff?: boolean;
   settlingCount: number;
   unreadable: boolean;
@@ -134,14 +165,15 @@ export function resolvePill(counts: {
       label:
         counts.browserHandoff && counts.waitingCount === 1
           ? `${BROWSER_HANDOFF_WAITING} Open to answer it.`
-          : `${waitingLabel(
+          : (securityLabel(counts) ??
+            `${waitingLabel(
               counts.approvalCount,
               counts.scheduleCount,
               counts.askCount,
               counts.extensionCount,
               counts.decisionCount,
               counts.pausedCount
-            )}${counts.browserHandoff ? ` ${BROWSER_HANDOFF_WAITING}` : ''}`,
+            )}${securitySuffix(counts.securityCount)}${counts.browserHandoff ? ` ${BROWSER_HANDOFF_WAITING}` : ''}`),
     };
   }
   if (counts.settlingCount > 0) {

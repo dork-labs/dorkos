@@ -24,8 +24,24 @@ const pairs = [
     'apps/server/src/services/runtimes/claude-code/messaging/permission-mode-guardx.ts',
   ],
   [
-    'apps/server/src/services/runtimes/claude-code/mcp-tools/session-start-permission.ts',
-    'apps/server/src/services/runtimes/claude-code/mcp-tools/session-start-permissionx.ts',
+    'apps/server/src/services/runtimes/claude-code/messaging/turn-context/tasks-tools-context.ts',
+    'apps/server/src/services/runtimes/claude-code/messaging/turn-context/tasks-tools-contextx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/index.ts',
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/indexx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/session-turn-facts.ts',
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/session-turn-factsx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/tool-exposure.ts',
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/tool-exposurex.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/helper-calls.ts',
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/helper-callsx.ts',
   ],
   [
     'apps/server/src/services/runtimes/shared/permission-tool-filter.ts',
@@ -124,6 +140,26 @@ const pairs = [
     (p) => [`packages/${p}/x.ts`, `packages/${p}x/x.ts`]
   ),
   ['scripts/security-paths-check.mjs', 'scripts/other-security-paths-check.mjs'],
+  // The whole turn-port folder is listed too, so the miss sits beside the folder, not in it.
+  [
+    'apps/server/src/services/session/turn-port/live-runs.ts',
+    'apps/server/src/services/session/turn-portx/live-runsx.ts',
+  ],
+  [
+    'scripts/in-session-direct/check-in-session-direct.ts',
+    'scripts/in-session-directx/check-in-session-direct.ts',
+  ],
+  [
+    'scripts/__tests__/check-in-session-direct.test.ts',
+    'scripts/__tests__/check-in-session-directx.test.ts',
+  ],
+  // The run record's one insert, the seat it writes and the type it is read as (C11-3).
+  ['apps/server/src/services/runs/run-store.ts', 'apps/server/src/services/runsx/run-store.ts'],
+  [
+    'apps/server/src/services/runs/seat/run-seat.ts',
+    'apps/server/src/services/runsx/seat/run-seat.ts',
+  ],
+  ['apps/server/src/services/runs/run-types.ts', 'apps/server/src/services/runsx/run-types.ts'],
   ['tools/security-approve/main.swift', 'tools/security-approver/x'],
 ];
 for (const [match, miss] of pairs)

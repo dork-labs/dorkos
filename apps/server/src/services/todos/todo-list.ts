@@ -12,7 +12,24 @@
 import type { TodoRow } from '@dorkos/db';
 import { PERSON_ASSIGNER } from './todo-promise-service.js';
 import { isOverdue } from './todo-promise-view.js';
-import type { TodoListFilter } from './todo-service.js';
+
+/** Which to-dos a list shows, and how. Every field is optional. */
+export interface TodoListFilter {
+  /** `mine` (assigned to the person, the default), `by-me`, `agents`, or `everyone`. */
+  view?: 'mine' | 'by-me' | 'agents' | 'everyone';
+  /** Only to-dos assigned to this agent. */
+  agentId?: string;
+  /** Only to-dos from this room. */
+  roomId?: string;
+  /** Only those overdue, due today, due within a week, or with no date. */
+  due?: 'overdue' | 'today' | 'week' | 'none';
+  /** Include done and declined ones. */
+  showDone?: boolean;
+  /** `due` (soonest first, the default) or `rank` (the assignee's own order). */
+  sort?: 'due' | 'rank';
+  /** How many to return at most. */
+  limit?: number;
+}
 
 /** The rows a list shows, before they are turned into to-dos. */
 export interface TodoRowList {

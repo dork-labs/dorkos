@@ -237,4 +237,26 @@ describe('serverEnv', () => {
     const { env } = await import('../env.js');
     expect(env.NANGO_BASE_URL).toBe('http://localhost:3003');
   });
+
+  it('refuses to boot with a plain-http DORKOS_PUBLISH_URL off this computer (DOR-4841)', async () => {
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubEnv('DORKOS_TEST_RUNTIME', 'false');
+    vi.stubEnv('DORKOS_PUBLISH_URL', 'http://publish.example.com');
+    await import('../env.js');
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    expect(errorSpy.mock.calls.flat().join(' ')).toContain('DORKOS_PUBLISH_URL');
+    exitSpy.mockRestore();
+    errorSpy.mockRestore();
+  });
+
+  it.each(['https://publish.example.com', 'http://localhost:4300', 'http://127.0.0.1:4300'])(
+    'accepts DORKOS_PUBLISH_URL %s',
+    async (url) => {
+      vi.stubEnv('DORKOS_TEST_RUNTIME', 'false');
+      vi.stubEnv('DORKOS_PUBLISH_URL', url);
+      const { env } = await import('../env.js');
+      expect(env.DORKOS_PUBLISH_URL).toBe(url);
+    }
+  );
 });

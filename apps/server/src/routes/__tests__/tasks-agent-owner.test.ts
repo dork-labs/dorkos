@@ -31,8 +31,8 @@ vi.mock('../../services/core/config-manager.js', () => ({
           : undefined,
   },
 }));
-vi.mock('../../services/audit/audit-trail.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../services/audit/audit-trail.js')>()),
+vi.mock('../../services/record/audit/audit-trail.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/record/audit/audit-trail.js')>()),
   recordAudit: vi.fn(),
 }));
 
@@ -42,9 +42,12 @@ import type { AgentIdentity } from '../../services/core/agent-identity/agent-ide
 import { TaskRegistrar } from '../../services/tasks/task-registrar.js';
 import { TaskStore } from '../../services/tasks/task-store.js';
 import type { TaskSchedulerService } from '../../services/tasks/task-scheduler-service.js';
-import { recordAudit } from '../../services/audit/audit-trail.js';
+import { recordAudit } from '../../services/record/audit/audit-trail.js';
 import { promptHashOf } from '../../services/tasks/approvals/schedule-owner.js';
 import { registerClaudeCodeFacts } from '../../startup/register-claude-code-facts.js';
+import { useRealComputerReads } from '../../services/runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
 // refuses every path and turn code knows no Claude transcript.

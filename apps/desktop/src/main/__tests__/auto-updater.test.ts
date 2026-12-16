@@ -4,6 +4,8 @@ import type { UpdateDownloadedEvent } from 'electron-updater';
 vi.mock('electron', () => import('./electron-mock'));
 vi.mock('electron-updater', () => import('./electron-updater-mock'));
 vi.mock('electron-log', () => import('./electron-log-mock'));
+// The background checks read the login shell's switches; never run a real shell.
+vi.mock('node:child_process', () => import('./child-process-mock'));
 // The restart path stops the server itself now (DOR-1455): it has to be down
 // before the installer's quit begins, and *when* it goes down is the ordering
 // these tests pin.
@@ -299,6 +301,8 @@ describe('handing the restart to the installer (DOR-1455)', () => {
     await autoUpdaterModule.restartToUpdate();
 
     expect(order).toEqual(['confirm', 'stopServer', 'quitAndInstall']);
+    // So the next start counts a requested restart, not a plain stop.
+    expect(stopServer).toHaveBeenCalledWith({ restart: true });
     // Written before the shutdown: a server that hangs on the way down must not
     // cost us the record of what this restart was about to install.
     expect(seen.intentAtStop).toMatchObject({ offeredVersion: '0.64.0', attempts: 1 });

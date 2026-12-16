@@ -30,6 +30,35 @@ export class InvalidPackageError extends Error {
   }
 }
 
+/** The validator-style code on a refusal for a DorkOS that is too old (DOR-4254). */
+export const NEEDS_NEWER_DORKOS = 'NEEDS_NEWER_DORKOS';
+
+/** A package's minimum DorkOS version, and the older one running here. */
+export interface NeedsNewerDorkos {
+  /** The version the package's `minDorkosVersion` names. */
+  required: string;
+  /** The version this computer runs. */
+  running: string;
+}
+
+/**
+ * The install refusal for a too-old DorkOS, naming both versions. Here rather
+ * than beside the check (`lib/dorkos-compat.ts`) so every surface that maps
+ * installer errors can raise it without a new import.
+ *
+ * @param needs - The two versions.
+ * @returns An {@link InvalidPackageError} with code {@link NEEDS_NEWER_DORKOS}.
+ */
+export function needsNewerDorkosError(needs: NeedsNewerDorkos): InvalidPackageError {
+  return new InvalidPackageError(
+    [
+      `This package needs DorkOS ${needs.required} or newer, and this computer has ` +
+        `${needs.running}. Update DorkOS, then try again.`,
+    ],
+    [NEEDS_NEWER_DORKOS]
+  );
+}
+
 /**
  * Thrown when the permission preview contains one or more error-level
  * conflicts and the caller did not pass `force: true`. The full conflict

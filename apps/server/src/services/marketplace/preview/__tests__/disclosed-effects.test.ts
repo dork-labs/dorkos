@@ -324,4 +324,17 @@ describe('describeDisclosedEffects', () => {
     expect(said).toContain('1 shell command');
     expect(said).toContain('no scheduled jobs');
   });
+
+  it('names the skills that may run any command (DOR-3059)', () => {
+    const said = (tools: string[]) =>
+      describeDisclosedEffects(
+        disclosedEffectsOf(
+          preview({ skillTools: [{ source: 'skills/a/SKILL.md', skill: 'a', tools }] })
+        )
+      );
+    expect(said(['Bash'])).toContain(
+      '1 skill that uses tools without asking (1 may run any command)'
+    );
+    expect(said(['Bash(git:*)'])).not.toContain('any command');
+  });
 });

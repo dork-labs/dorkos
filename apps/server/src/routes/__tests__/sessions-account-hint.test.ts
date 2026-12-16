@@ -84,7 +84,7 @@ import { disposeProjector } from '../../services/session/session-state-projector
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../services/audit/session-visibility.js';
+} from '../../services/record/audit/session-visibility.js';
 
 const admission = new MainRequestAdmission();
 const server = createServer(composedListener(admission));

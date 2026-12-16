@@ -25,9 +25,9 @@
 import path from 'node:path';
 import type { Task } from '@dorkos/shared/types';
 
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { initAgentExecutionWrites } from '../../core/agent-observation/agent-execution-writes.js';
-import type { AgentExecutionDefaults } from '../../session/resolution/resolve-session-defaults.js';
+import type { AgentExecutionDefaults } from '@dorkos/shared/agent-execution-defaults';
 import type { TaskStore } from '../task-store.js';
 import { AgentExecutionObserver, type AgentExecutionValues } from './agent-execution-observer.js';
 

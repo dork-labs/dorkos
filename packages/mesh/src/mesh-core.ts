@@ -44,6 +44,7 @@ import { reconcile } from './reconciler.js';
 import type { ReconcileResult, ReconcilerDeps } from './reconciler.js';
 import * as discovery from './mesh-discovery.js';
 import type { AdoptedAgent, DiscoveryDeps } from './mesh-discovery.js';
+import type { FolderGuardOptions } from './folder-guards.js';
 import * as agentMgmt from './mesh-agent-management.js';
 import type { AgentManagementDeps } from './mesh-agent-management.js';
 import * as denial from './mesh-denial.js';
@@ -59,7 +60,7 @@ import type { DenialDeps } from './mesh-denial.js';
 const RECONCILE_DISCOVERY_MAX_DEPTH = 2;
 
 /** Options for creating a MeshCore instance. */
-export interface MeshOptions {
+export interface MeshOptions extends FolderGuardOptions {
   /** Drizzle database instance from @dorkos/db createDb(). */
   db: Db;
   /** Optional RelayCore for automatic endpoint registration. */
@@ -76,13 +77,6 @@ export interface MeshOptions {
    * but skips the agents home dir.
    */
   agentsHomeDir?: string;
-  /**
-   * A room's files (`${dorkHome}/rooms`). No folder under it is ever an agent's
-   * home: a room repo, its checkout or a worktree of it may carry a committed
-   * `.dork/agent.json`, and registering it would hand that file an identity
-   * (spec `agent-home-desk` §3.3). Optional: absent, nothing is refused.
-   */
-  roomFilesDir?: string;
   /** Optional SignalEmitter for lifecycle event broadcasting (graceful no-op when absent). */
   signalEmitter?: SignalEmitter;
   /** Optional logger for structured output (defaults to console). */
@@ -173,6 +167,7 @@ export class MeshCore {
       // and the reconciler five minutes later give one answer (DOR-1342).
       agentsHomeDir: options.agentsHomeDir,
       roomFilesDir: options.roomFilesDir,
+      isSharedFolder: options.isSharedFolder,
       logger,
       onAgentIdSet: options.onAgentIdSet,
       generateUlid: monotonicFactory(),

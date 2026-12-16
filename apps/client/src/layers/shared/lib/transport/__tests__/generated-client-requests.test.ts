@@ -152,13 +152,6 @@ const plain: Record<string, () => Promise<unknown>> = {
   'PATCH /api/agents/a/work-queue {"enabled":true}': () =>
     queue.updateWorkQueue('a', { enabled: true }),
   'PUT /api/work-queues/stopped {"stopped":true}': () => queue.setWorkQueuesStopped(true),
-  'PUT /api/agents/a/work-queue/order {"itemIds":["i1","i2"]}': () =>
-    queue.reorderWorkQueue('a', ['i1', 'i2']),
-  'POST /api/agents/a/work-queue/items {"title":"Ship","prompt":"Ship it"}': () =>
-    queue.addWorkItem('a', { title: 'Ship', prompt: 'Ship it' }),
-  'DELETE /api/agents/a/work-queue/items/i%2F1': () => queue.removeWorkItem('a', 'i/1'),
-  'PATCH /api/agents/a%201/work-queue/items/i%2F1 {"status":"queued"}': () =>
-    queue.requeueWorkItem('a 1', 'i/1'),
   // Tasks. `null` clears a schedule's effort, so it must reach the server as `null`.
   'GET /api/tasks?limit=200': () => tasks.listTasks(),
   // The task id is escaped now; the hand-written call sent it raw.
@@ -454,6 +447,9 @@ const plain: Record<string, () => Promise<unknown>> = {
   'POST /api/marketplace/packages/n/keep-files {"keepKey":"k"}': () =>
     market.keepPackageFiles('n', { keepKey: 'k' }),
   'GET /api/marketplace/sources?limit=200': () => market.listMarketplaceSources(),
+  'GET /api/marketplace/update-notices?limit=200': () => market.listUpdateNotices(),
+  'POST /api/marketplace/update-notices/skip {"installPath":"/p/flow","version":"1.4.2"}': () =>
+    market.skipSecurityUpdate('/p/flow', '1.4.2'),
   'POST /api/marketplace/sources {"name":"s","source":"github.com/o/r"}': () =>
     market.addMarketplaceSource({ name: 's', source: 'github.com/o/r' }),
   'POST /api/marketplace/sources/refreshes {"name":"a/b"}': () =>

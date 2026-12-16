@@ -7,7 +7,7 @@ import {
   initSessionVisibility,
   resetSessionVisibility,
   sessionVisibilities,
-} from '../../../audit/session-visibility.js';
+} from '../../../record/audit/session-visibility.js';
 import { BINDING_TOOL_NAMES } from '../../../core/tool-names/tool-names.js';
 import { noteChosenTurn, resetChosenTurns } from '../../../core/turn-power/full-autonomy.js';
 import { noteRoomTurnWords, setOutsideWordsDb } from '../../../core/turn-power/outside-words.js';

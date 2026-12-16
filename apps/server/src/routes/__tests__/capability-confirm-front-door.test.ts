@@ -9,9 +9,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { user } from '@dorkos/db';
-import type { AccountIds } from '../../services/audit/account-ids.js';
-import type { AuditLog } from '../../services/audit/audit-log.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import type { AccountIds } from '../../services/record/audit/account-ids.js';
+import type { AuditLog } from '../../services/record/audit/audit-log.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import { createHash } from 'node:crypto';
 import {
   resetHeldStepUpsForTests,

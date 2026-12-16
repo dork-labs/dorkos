@@ -29,10 +29,10 @@ import type { PermissionAreaId } from '@dorkos/shared/permissions';
  *   setting, to see the receipts with no owner beside its own, never another
  *   user's; with no account, login off sees all (the operator) and login on is refused.
  */
-export type CallerRule = 'ladder' | 'account' | 'in-person' | 'receipts';
+type CallerRule = 'ladder' | 'account' | 'in-person' | 'receipts';
 
 /** One site a named action serves: a check, or the field copy or wiring that goes with one. */
-export interface NamedActionSite {
+interface NamedActionSite {
   /** `path:line`, under `apps/server/src/`, as §8.5 lists it. */
   readonly at: string;
   /** A check, or a field copy (`this.x = core.x`) or wiring line that serves the row's check. */
@@ -42,7 +42,7 @@ export interface NamedActionSite {
 }
 
 /** What a site answers today when it refuses, or what it shows instead when it refuses nothing. */
-export type TodaysAnswer =
+type TodaysAnswer =
   { readonly code: string; readonly words: string } | { readonly refusesNothing: string };
 
 /** Every named action's name. */
@@ -113,8 +113,8 @@ export const NAMED_ACTIONS: readonly NamedActionRow[] = [
   {
     name: 'work_queue.owner_action',
     sites: [
-      check('services/work-queue/work-queue-person-capabilities.ts:79'),
-      { at: 'services/work-queue/work-queue-wiring.ts:268', role: 'wiring' },
+      check('services/work-queue/work-queue-person-capabilities.ts:67'),
+      { at: 'services/work-queue/work-queue-wiring.ts:62', role: 'wiring' },
     ],
     area: null,
     tier: 'act',

@@ -19,15 +19,22 @@
  *
  * @module commands/telemetry
  */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   isTelemetryDisabledByEnv,
   isTelemetryDebugEnabled,
+  resolveAccountLinkConsent,
   resolveTelemetryConsent,
   resolveTier1ChannelConsent,
   tier1ChannelsSettledByFirstAnswer,
   TELEMETRY_DISABLE_ENV_VARS,
+  type ChannelDefault,
   type Tier1Channel,
 } from '@dorkos/shared/telemetry-consent';
+import { TELEMETRY_CLI_CHOICE_FILENAME } from '@dorkos/shared/telemetry-product-events';
+import { cliDistribution } from '../../lib/distribution.js';
 import type { ConfigStore } from '../../config-commands.js';
 
 /** A user-facing telemetry channel name (as typed after `--channel`). */
@@ -44,7 +51,7 @@ export const TELEMETRY_CHANNELS: readonly TelemetryChannel[] = [
 /** Maps a channel name to its `telemetry.*` config key and a display label. */
 const CHANNEL_META: Record<TelemetryChannel, { configKey: string; label: string }> = {
   install: { configKey: 'install', label: 'Install events' },
-  heartbeat: { configKey: 'heartbeat', label: 'Daily heartbeat' },
+  heartbeat: { configKey: 'heartbeat', label: 'Daily ping' },
   errors: { configKey: 'errorReporting', label: 'Crash reports' },
   usage: { configKey: 'usage', label: 'Feature usage' },
 };
@@ -63,7 +70,62 @@ export interface TelemetryDeps {
   env: Record<string, string | undefined>;
   /** Output sink. */
   io: TelemetryCommandIO;
+  /**
+   * This build's per-build default (ADR 261122-133041), `off` when left out.
+   * While it is `off` (a source build, or `DORKOS_TELEMETRY_DEFAULT=off`) status prints
+   * exactly what it printed before the ADR.
+   */
+  channelDefault?: ChannelDefault;
+  /**
+   * Leave (`true`) or clear (`false`) the note that sharing was turned on here,
+   * which the server reports once on its next start with sharing on. Left out
+   * in tests; the dispatcher writes it beside `config.json`.
+   */
+  noteChoice?: (turnedOn: boolean) => void;
 }
+
+/**
+ * Write or clear the command-line choice note beside `config.json` in
+ * `dorkHome`. Never throws: a note that cannot be written only goes unreported.
+ *
+ * @param dorkHome - The data directory.
+ * @param turnedOn - Whether sharing was just turned on.
+ * @internal Exported for testing.
+ */
+export function writeChoiceNote(dorkHome: string, turnedOn: boolean): void {
+  const file = path.join(dorkHome, TELEMETRY_CLI_CHOICE_FILENAME);
+  // Through a fresh temp file and a rename, so a link at the note's name is
+  // replaced, never written through.
+  const tmp = `${file}.${process.pid}.tmp`;
+  try {
+    if (turnedOn) {
+      fs.writeFileSync(tmp, '{}\n', { encoding: 'utf8', flag: 'wx' });
+      fs.renameSync(tmp, file);
+    } else {
+      fs.rmSync(file, { force: true });
+    }
+  } catch {
+    // Telemetry must never fail the command.
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {
+      // Nothing more to do.
+    }
+  }
+}
+
+/** Whether a person's stored answer has the usage channel on. */
+function usageAnsweredOn(store: ConfigStore): boolean {
+  return store.getDot('telemetry.userHasDecided') === true && readConfigFlag(store, 'usage');
+}
+
+/** One line on what this build does for an install that never answered. */
+const CHANNEL_DEFAULT_LINES: Record<Exclude<ChannelDefault, 'off'>, string> = {
+  inform:
+    'This official build shares by default once its notice was shown. Turn it off with dorkos telemetry disable.',
+  choice:
+    'This official build asks first: your region needs a choice, so nothing is sent until you say yes.',
+};
 
 /** Read a channel's raw config flag (defaults to `false` when unreadable). */
 function readConfigFlag(store: ConfigStore, channel: TelemetryChannel): boolean {
@@ -79,9 +141,11 @@ function readConfigFlag(store: ConfigStore, channel: TelemetryChannel): boolean 
  */
 export function runTelemetryStatus(deps: TelemetryDeps): number {
   const { store, env, io } = deps;
+  const channelDefault = deps.channelDefault ?? 'off';
   const killed = isTelemetryDisabledByEnv(env);
 
   const decided = store.getDot('telemetry.userHasDecided') === true;
+  const channelNotice = store.getDot('telemetry.channelNotice');
 
   io.log('Telemetry status');
   io.log('');
@@ -92,19 +156,41 @@ export function runTelemetryStatus(deps: TelemetryDeps): number {
     const tier1 = channel !== 'errors';
     const effective = tier1
       ? resolveTier1ChannelConsent(
-          { userHasDecided: decided, [CHANNEL_META[channel].configKey]: configValue },
+          {
+            userHasDecided: decided,
+            [CHANNEL_META[channel].configKey]: configValue,
+            channelNotice,
+          },
           channel as Tier1Channel,
-          env
+          env,
+          channelDefault
         )
       : resolveTelemetryConsent(configValue, env);
     const state = effective ? 'on ' : 'off';
     const note =
       killed && configValue
         ? ' (forced off by env)'
-        : tier1 && configValue && !decided
-          ? ' (off until you choose)'
-          : ` (config: ${configValue})`;
+        : tier1 && effective && !decided
+          ? " (on by this build's default)"
+          : tier1 && configValue && !decided
+            ? ' (off until you choose)'
+            : ` (config: ${configValue})`;
     io.log(`  ${CHANNEL_META[channel].label.padEnd(18)}${state}${note}`);
+  }
+  if (channelDefault !== 'off') {
+    const linked = resolveAccountLinkConsent(
+      {
+        userHasDecided: decided,
+        usage: readConfigFlag(store, 'usage'),
+        channelNotice,
+        linkAnalyticsToAccount: store.getDot('telemetry.linkAnalyticsToAccount'),
+      },
+      env,
+      channelDefault
+    );
+    io.log(`  ${'Account link'.padEnd(18)}${linked ? 'on ' : 'off'}`);
+    io.log('');
+    io.log(CHANNEL_DEFAULT_LINES[channelDefault]);
   }
   io.log('');
 
@@ -145,6 +231,7 @@ function writeChannels(deps: TelemetryDeps, enabled: boolean, channel?: Telemetr
   const { store, io } = deps;
   const targets = channel ? [channel] : TELEMETRY_CHANNELS;
 
+  const usageWasOn = usageAnsweredOn(store);
   const written: Record<string, unknown> = { userHasDecided: true };
   for (const target of targets) written[CHANNEL_META[target].configKey] = enabled;
   // A first answer about one channel stores the unnamed Tier 1 channels off,
@@ -157,6 +244,9 @@ function writeChannels(deps: TelemetryDeps, enabled: boolean, channel?: Telemetr
     if (key !== 'userHasDecided') store.setDot(`telemetry.${key}`, value);
   }
   store.setDot('telemetry.userHasDecided', true);
+  // Only a turn ON is noted; turning sharing off sends nothing and clears it.
+  const usageIsOn = usageAnsweredOn(store);
+  if (usageIsOn !== usageWasOn) deps.noteChoice?.(usageIsOn);
 
   const verb = enabled ? 'Enabled' : 'Disabled';
   const scope = channel ? CHANNEL_META[channel].label.toLowerCase() : 'all telemetry channels';
@@ -197,17 +287,20 @@ export function runTelemetryDisable(deps: TelemetryDeps, channel?: TelemetryChan
 export const HELP_TEXT = `
 Usage: dorkos telemetry <subcommand>
 
-See and control what anonymous data DorkOS sends. The anonymous heartbeat,
-install counts, and feature-usage events are off until you turn them on. Crash
-reports are a separate choice. Env kill switches DO_NOT_TRACK and
-DORKOS_TELEMETRY_DISABLED force every channel off, beating this config.
+See and control what anonymous data DorkOS sends: a daily ping, install counts,
+and feature-usage events. Official builds share them by default, after a notice
+or card. In the EU, EEA, UK and Switzerland, or when DorkOS can't tell where
+you are, nothing is sent until you choose. Builds from source share nothing until
+you turn it on. Crash reports are always a separate choice. Env kill switches
+DO_NOT_TRACK and DORKOS_TELEMETRY_DISABLED force every channel off, beating
+this config.
 
 Subcommands:
   status                 Show each channel's state and any env override
   enable [--channel C]   Turn on all channels, or just one
   disable [--channel C]  Turn off all channels, or just one
 
-Channels (C): install | heartbeat | errors | usage
+Channels (C): install | heartbeat (the daily ping) | errors | usage
 
 Examples:
   dorkos telemetry status
@@ -238,7 +331,7 @@ function isChannel(word: string): word is TelemetryChannel {
  * @param args - The argv slice after the subcommand.
  * @returns The channel, `undefined` for all channels, or an `error` to print.
  */
-export function parseChannelArgs(args: readonly string[]): {
+function parseChannelArgs(args: readonly string[]): {
   channel?: TelemetryChannel;
   error?: string;
 } {
@@ -274,7 +367,7 @@ export function parseChannelArgs(args: readonly string[]): {
  * @param subArgs - The argv slice following the subcommand.
  * @returns The intended process exit code.
  */
-export function runTelemetryCommand(
+function runTelemetryCommand(
   deps: TelemetryDeps,
   subcommand: string,
   subArgs: readonly string[]
@@ -315,13 +408,31 @@ export async function runTelemetryDispatcher(
   }
 
   try {
-    const { initConfigManager } = await import('../../../server/services/core/config-manager.js');
-    const store = initConfigManager(dorkHome) as unknown as ConfigStore;
     // The CLI resolves its environment imperatively (see the DORK_HOME
     // convention in cli.ts); read process.env directly at call time.
     // eslint-disable-next-line no-restricted-syntax -- call-time env resolution (CLI convention)
     const env = process.env;
-    return runTelemetryCommand({ store, env, io: consoleIo }, subcommand, subArgs);
+    // Which kind of DorkOS this is, as `dorkos start` would stamp it, set before
+    // the server modules read their env, so the per-build default is this build's.
+    env.DORKOS_DISTRIBUTION = cliDistribution(
+      fileURLToPath(import.meta.url),
+      env.DORKOS_DISTRIBUTION
+    );
+    const { initConfigManager } = await import('../../../server/services/core/config-manager.js');
+    const { channelDefaultHere } =
+      await import('../../../server/lib/distribution/channel-default.js');
+    const store = initConfigManager(dorkHome) as unknown as ConfigStore;
+    return runTelemetryCommand(
+      {
+        store,
+        env,
+        io: consoleIo,
+        channelDefault: channelDefaultHere(),
+        noteChoice: (turnedOn) => writeChoiceNote(dorkHome, turnedOn),
+      },
+      subcommand,
+      subArgs
+    );
   } catch (err) {
     console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
     return 1;

@@ -36,6 +36,7 @@ import { registerSessionRelayOpenApi } from '../session-relay/session-relay-open
 import { registerDirectChatOpenApi } from '../../rooms/direct-chat/direct-chat-openapi.js';
 import { registerDocLinksOpenApi } from '../../docs/links/doc-links-openapi.js';
 import { registerDevicesOpenApi } from '../auth/sessions/devices-openapi.js';
+import { registerTelemetryCardOpenApi } from './telemetry-card-openapi.js';
 import { registerOwnerFactorsOpenApi } from '../auth/factors/owner-factors-openapi.js';
 import { registerCommunityRoomsOpenApi } from './communities/rooms-openapi.js';
 import { registerCommunityAgentsOpenApi } from './communities/agents-openapi.js';
@@ -46,7 +47,6 @@ import { registerExtensionAppOpenApi } from './extensions/extension-app-openapi.
 import { registerExtensionRoomsOpenApi } from './extensions/extension-rooms-openapi.js';
 import { registerRelayTracesOpenApi } from './relay/relay-traces-openapi.js';
 import { registerCloudOpenApi } from './host/cloud-openapi.js';
-import { registerDebugOpenApi } from './host/debug-openapi.js';
 import { registerAdminSystemOpenApi } from './host/admin-system-openapi.js';
 import { registerProblemOpenApi } from './problem-openapi.js';
 import { registerEventsOpenApi } from './events-openapi.js';
@@ -93,6 +93,7 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerDirectChatOpenApi(registry);
   registerDocLinksOpenApi(registry);
   registerDevicesOpenApi(registry);
+  registerTelemetryCardOpenApi(registry);
   registerOwnerFactorsOpenApi(registry);
   registerAccountSigninOpenApi(registry);
   registerCommunityRoomsOpenApi(registry);
@@ -104,7 +105,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerExtensionRoomsOpenApi(registry);
   registerRelayTracesOpenApi(registry);
   registerCloudOpenApi(registry);
-  registerDebugOpenApi(registry);
   registerAdminSystemOpenApi(registry);
   registerEventsOpenApi(registry);
   // B12 of DOR-4978: hand routes described as they answer today.

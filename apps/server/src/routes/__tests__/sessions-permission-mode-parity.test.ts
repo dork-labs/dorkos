@@ -62,8 +62,17 @@ import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { composedListener } from '../../http/__tests__/composed-listener.js';
 import { createTestDb } from '@dorkos/test-utils/db';
-import type { Db } from '@dorkos/db';
+import { sessionMetadata, type Db } from '@dorkos/db';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import {
+  createChatRiseFacts,
+  setChatRiseFacts,
+} from '../../services/core/turn-power/chat-rise-facts.js';
+import { SessionStore } from '../../services/runtimes/claude-code/sessions/session-store.js';
+import {
+  forgetSessionAliases,
+  linkSessionId,
+} from '../../services/session/resolution/session-key-registry.js';
 
 const admission = new MainRequestAdmission();
 const testServer = listeningServer(composedListener(admission));
@@ -252,6 +261,63 @@ describe('permissionMode parity between GET /api/sessions and GET /api/sessions/
     const canonicalRead = await request(testServer).get(`/api/sessions/${CANONICAL_ID}`);
     expect(canonicalRead.body.permissionMode).toBe('plan');
   });
+
+  it('keeps the chosen limit when a chat gets its canonical id during a refused live update', async () => {
+    const facts = createChatRiseFacts(db);
+    const store = new SessionStore();
+    store.configureSettings(runtimeRegistry, 'default');
+    store.ensureSession(RETIRED_ID, { permissionMode: 'acceptEdits' });
+    const live = store.findSession(RETIRED_ID)!;
+    await runtimeRegistry.persistSessionRuntime(RETIRED_ID, RUNTIME_TYPE, { kind: 'interactive' });
+    runtimeRegistry.get(RUNTIME_TYPE).updateSession = store.updateSession.bind(store);
+    let markedAtSave: boolean | undefined;
+    live.activeQuery = {
+      setPermissionMode: async () => {
+        markedAtSave = facts.personSet(RETIRED_ID);
+        live.sdkSessionId = CANONICAL_ID;
+        await store.rebindSdkSession(RETIRED_ID, CANONICAL_ID, RETIRED_ID, live);
+        linkSessionId(RETIRED_ID, CANONICAL_ID);
+        throw new Error('The live turn ended');
+      },
+    } as unknown as NonNullable<typeof live.activeQuery>;
+    setChatRiseFacts(facts);
+    try {
+      const reply = await request(testServer)
+        .patch(`/api/sessions/${RETIRED_ID}`)
+        .send({ permissionMode: 'default' });
+      expect(reply.status).toBe(202);
+      expect(reply.body.permissionModePendingUntilNextTurn).toBe(true);
+      expect(db.select().from(sessionMetadata).all()).toMatchObject([
+        { sessionId: CANONICAL_ID, permissionMode: 'default', permissionModeByPerson: true },
+      ]);
+      expect(markedAtSave).toBe(true);
+      expect(facts.personSet(RETIRED_ID)).toBe(true);
+      forgetSessionAliases(RETIRED_ID);
+      expect(facts.mayRise(CANONICAL_ID)).toBe(false);
+    } finally {
+      forgetSessionAliases(RETIRED_ID);
+      setChatRiseFacts(null);
+    }
+  });
+
+  it.each([CANONICAL_ID, RETIRED_ID])(
+    'honors a limit stored only on %s while both ids are live',
+    async (id) => {
+      const facts = createChatRiseFacts(db);
+      await runtimeRegistry.saveSessionSettings(CANONICAL_ID, { permissionMode: 'default' });
+      facts.notePersonSetMode(id);
+      linkSessionId(RETIRED_ID, CANONICAL_ID);
+      try {
+        expect(facts.mayRise(RETIRED_ID)).toBe(false);
+        await runtimeRegistry.saveSessionSettings(RETIRED_ID, { effort: 'high' });
+        expect(facts.personSet(CANONICAL_ID)).toBe(true);
+        expect(facts.mayRise(RETIRED_ID)).toBe(false);
+        expect(facts.mayRise(PLAIN_ID)).toBe(false);
+      } finally {
+        forgetSessionAliases(RETIRED_ID);
+      }
+    }
+  );
 
   it('agrees with no aliasing at all (the ordinary session)', async () => {
     runtime.listSessions.mockResolvedValue([makeSession(PLAIN_ID)]);

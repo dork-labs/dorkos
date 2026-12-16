@@ -175,12 +175,10 @@ vi.mock('../../core/runtime-registry.js', () => ({
     // The real read, shape for shape: a row's runtime is `bound`, and an id with
     // no row falls through to the legacy claude-code inference, which is
     // explicitly NOT an owner.
-    resolveSessionRuntime: (sessionId: string) =>
-      Promise.resolve(
-        sessionOwners.has(sessionId)
-          ? { type: sessionOwners.get(sessionId), bound: true }
-          : { type: 'claude-code', bound: false }
-      ),
+    resolveSessionRuntime: async (sessionId: string) =>
+      sessionOwners.has(sessionId)
+        ? { type: sessionOwners.get(sessionId), bound: true }
+        : { type: 'claude-code', bound: false },
     // Faithful to the real `get`, which THROWS for a type it does not hold
     // rather than answering `undefined` (DOR-1720). The stub used to return
     // nothing there, and the runner's `if (!runtime)` guards read as live code
@@ -218,6 +216,10 @@ vi.mock('../../core/runtime-registry.js', () => ({
       };
     },
     has: (type: string) => registeredRuntimes.includes(type),
+    // The computer's launch reads ask for every registered runtime's capabilities
+    // at once (T17c); the same single answer as `has`.
+    getAllCapabilities: () =>
+      Object.fromEntries(registeredRuntimes.map((type) => [type, getCapabilities()])),
     getDefaultType: () => 'claude-code',
   },
 }));
@@ -356,7 +358,6 @@ vi.mock('../../session/index.js', async (importOriginal) => ({
     return turnBehaviour(opts);
   },
 }));
-
 const { directRoomRunner: createSessionRoomTurnRunner } = await import('./room-door.fixture.js');
 const { createAgentLevelReader } = await import('../../core/permissions/agent-level.js');
 const { initPermissionGate, resetPermissionGate } =

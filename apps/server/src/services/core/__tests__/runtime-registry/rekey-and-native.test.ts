@@ -17,6 +17,7 @@ import {
 } from '@dorkos/db';
 import { RuntimeRegistry } from '../../runtime-registry.js';
 import { readDraftSource } from '../../runtime-seam/person-draft-settings.js';
+import { createChatRiseFacts } from '../../turn-power/chat-rise-facts.js';
 import { logger } from '../../../../lib/logger.js';
 import {
   SessionLimitStore,
@@ -155,6 +156,21 @@ describe('RuntimeRegistry', () => {
       expect(allRows()).toEqual(before);
     });
 
+    it('keeps a person’s approval limit when only the old id has a mode', async () => {
+      const facts = createChatRiseFacts(db);
+      await registry.persistSessionRuntime('old', 'claude-code', A_PERSON);
+      await registry.saveSessionSettings('old', { permissionMode: 'plan' });
+      facts.notePersonSetMode('old');
+      await registry.saveSessionSettings('new', { effort: 'high' });
+
+      await registry.rekeySessionSettings('old', 'new');
+
+      expect(allRows()).toMatchObject([
+        { sessionId: 'new', permissionMode: 'plan', permissionModeByPerson: true, effort: 'high' },
+      ]);
+      expect(facts.mayRise('new')).toBe(false);
+    });
+
     it('merges field by field — the destination keeps only what it has set', async () => {
       // Not an all-or-nothing pick between two rows: each column is resolved on its own, so an
       // operator's newer mode survives alongside a model that was only ever chosen under the old
@@ -164,6 +180,8 @@ describe('RuntimeRegistry', () => {
         model: 'opus',
         effort: 'low',
       });
+      const facts = createChatRiseFacts(db);
+      facts.notePersonSetMode('old');
       await registry.saveSessionSettings('new', { permissionMode: 'plan', effort: 'high' });
 
       await registry.rekeySessionSettings('old', 'new');
@@ -173,6 +191,7 @@ describe('RuntimeRegistry', () => {
         effort: 'high', // newer, from the destination
         model: 'opus', // destination had none — the source fills it
       });
+      expect(facts.personSet('new')).toBe(false); // The source's marker belongs to its own mode.
     });
 
     it.each([

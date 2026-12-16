@@ -21,8 +21,8 @@ import type { MeshCore } from '@dorkos/mesh';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import { clearsTheAgentBar } from '../lib/caller-authority.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
 import type { TaskStore } from '../services/tasks/task-store.js';
 import type { TaskRegistrar } from '../services/tasks/task-registrar.js';
 import {

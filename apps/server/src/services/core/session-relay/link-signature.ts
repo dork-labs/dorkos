@@ -60,8 +60,15 @@ function ed25519FromRaw(rawBase64url: string): KeyObject | null {
   }
 }
 
-/** Verify a signature by a raw key, as `false` on anything malformed. */
-function verifyByRawKey(data: () => Uint8Array, rawKey: string, signature: string): boolean {
+/**
+ * Verify an Ed25519 signature by a raw public key (32 bytes, canonical
+ * base64url), as `false` on anything malformed.
+ *
+ * @param data - The signed bytes, built only once the key and signature parse.
+ * @param rawKey - The public key, as a computer's record pins it.
+ * @param signature - The signature, base64url.
+ */
+export function verifyByRawKey(data: () => Uint8Array, rawKey: string, signature: string): boolean {
   const key = ed25519FromRaw(rawKey);
   const bytes = Buffer.from(signature, 'base64url');
   if (!key || bytes.length !== 64) return false;

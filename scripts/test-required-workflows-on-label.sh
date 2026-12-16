@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# Fixture suite: .github/workflows/required-workflows-on-label.yml re-runs the
-# required workflows' runs on a pull request's head when a label they read
+# Fixture suite: .github/workflows/required-workflows-on-label-pr.yml re-runs
+# the required workflows' runs on a pull request's head when a label they read
 # changes (DOR-5242 follow-up). The step's run block is taken from the workflow
-# and run against a stub gh, so the rows test the shipped text.
+# and run against a stub gh, so the rows test the shipped text. Its
+# `pull_request_target` original was deleted on Dec 8 (ledger 261208-120500).
 #
-#   bash scripts/test-required-workflows-on-label.sh
+#   bash scripts/test-required-workflows-on-label.sh [workflow file]
 set -uo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-wf=$repo_root/.github/workflows/required-workflows-on-label.yml
+wf=${1:-$repo_root/.github/workflows/required-workflows-on-label-pr.yml}
+case "$(basename "$wf")" in
+  required-workflows-on-label-pr.yml) trigger=pull_request group=required-workflows-on-label-pr ;;
+  *) echo "unknown workflow file: $wf" >&2; exit 2 ;;
+esac
 module=$repo_root/.github/scripts/required-workflow-runs.jq
 pass=0 fail=0
 check() { # name, expected, actual
@@ -22,7 +27,8 @@ text=$(cat "$wf")
 # shellcheck disable=SC2016 # literal workflow text
 {
   # P4: the trigger and the label list, compared exactly.
-  check 'only pull_request_target labeled/unlabeled' 1 "$(count '^    types: \[labeled, unlabeled\]$' "$text")"
+  check "only $trigger labeled/unlabeled" '1 1' \
+    "$(count "^  $trigger:\$" "$text") $(count '^    types: \[labeled, unlabeled\]$' "$text")"
   check 'no other trigger' 1 "$(count '^  [a-z_]+:$' "$(sed -n '/^on:/,/^permissions:/p' <<<"$text")")"
   check 'the label list is fixed and exact' 1 \
     "$(count "^    if: contains\(fromJSON\('\[\"hold\", \"requeue-ok\", \"security-reviewed\"\]'\), github\.event\.label\.name\)$" "$text")"
@@ -45,7 +51,7 @@ text=$(cat "$wf")
   # its `if`, and a skipped job never joins a job-level group, so the first
   # run is not cancelled. A workflow-level group would cancel it.
   check 'concurrency per PR, cancel in progress, at the job' 2 \
-    "$(count '^      group: required-workflows-on-label-\$\{\{ github\.event\.pull_request\.number \}\}$|^      cancel-in-progress: true$' "$text")"
+    "$(count "^      group: $group-\\\$\\{\\{ github\\.event\\.pull_request\\.number \\}\\}\$"'|^      cancel-in-progress: true$' "$text")"
   check 'two labels back to back: no workflow-level concurrency' 0 "$(count '^concurrency:' "$text")"
   check '... the job holds it, after its label if' 'if concurrency' \
     "$(awk '/^  rerun:$/ {j = 1; next} j && /^    (if|concurrency):/ {sub(/:.*/, ""); gsub(/ /, ""); printf "%s ", $0} j && /^    runs-on:/ {exit}' "$wf" | sed 's/ $//')"
@@ -90,6 +96,12 @@ runs "$(run 11 436948047 completed 2026-12-01T10:00:00Z)" "$(run 12 436948047 co
 run_step
 check 'the latest completed run of each fixed-set id' '0|12 21' "$rc|$(reruns)"
 check 'a run named pr-gates from another workflow id is never re-run' 0 "$(grep -c 'runs/31/rerun' "$tmp/fx/calls")"
+# release-window reads no label: its old failed run is never re-run on a label
+# (Dec 8, #5105: each re-run finished after the label and voided it).
+runs "$(run 51 436948048 completed 2026-12-01T10:00:00Z)" "$(run 52 428197485 completed 2026-12-01T10:00:00Z)" \
+  "$(run 21 436948046 completed 2026-12-01T10:00:00Z)"
+run_step
+check 'release-window is never re-run on a label' '0|21' "$rc|$(reruns)"
 # A queued or in-progress run of an id leaves that id alone.
 runs "$(run 12 436948047 completed 2026-12-01T11:00:00Z)" "$(run 13 436948047 in_progress 2026-12-01T12:00:00Z)" \
   "$(run 21 436948046 completed 2026-12-01T10:00:00Z)"
@@ -114,5 +126,5 @@ runs "$(run 21 436948046 completed 2026-12-01T10:00:00Z)"
 run_step
 check 'a non-numeric id: nothing re-run' '0|' "$rc|$(reruns)"
 
-echo "required-workflows-on-label fixtures: $pass passed, $fail failed"
+echo "$(basename "$wf" .yml) fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

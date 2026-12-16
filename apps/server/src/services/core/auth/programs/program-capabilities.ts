@@ -58,7 +58,7 @@ import {
 import type { CapabilityHandlerContext } from '../../capabilities/registry.js';
 import { keysetPage } from '../../../../lib/paging/keyset-page.js';
 import { logger } from '../../../../lib/logger.js';
-import type { RecordAuditInput } from '../../../audit/audit-trail.js';
+import type { RecordAuditInput } from '../../../record/audit/audit-trail.js';
 import {
   deleteProgram,
   getProgram,
@@ -166,7 +166,7 @@ function effective(level: ProgramLevel | null): ProgramLevel {
  * @param stored - The program as stored now.
  * @param change - The change asked for.
  */
-export function givesMore(stored: StoredProgram, change: ProgramChange): boolean {
+function givesMore(stored: StoredProgram, change: ProgramChange): boolean {
   return programGains(stored, change).length > 0;
 }
 
@@ -277,7 +277,7 @@ function storedFor(deps: CapabilityDeps, programId: string): StoredProgram | und
 }
 
 /** `program.create`: make a key, with its level, switch and reach, once the owner confirms. */
-export const createProgramCapability = defineCapability({
+const createProgramCapability = defineCapability({
   id: 'program.create',
   title: 'Make a program',
   description:
@@ -341,7 +341,7 @@ export const createProgramCapability = defineCapability({
 });
 
 /** `program.list`: the owner's programs, newest made first, a page at a time. */
-export const listProgramsCapability = defineCapability({
+const listProgramsCapability = defineCapability({
   id: 'program.list',
   title: 'See your programs',
   description:
@@ -377,7 +377,11 @@ export const listProgramsCapability = defineCapability({
   },
 });
 
-/** `program.update`: rename a program, or change its level, switch or reach. */
+/**
+ * `program.update`: rename a program, or change its level, switch or reach.
+ *
+ * @internal Exported for testing.
+ */
 export const updateProgramCapability = defineCapability({
   id: 'program.update',
   title: 'Change a program',
@@ -458,7 +462,7 @@ export const updateProgramCapability = defineCapability({
 });
 
 /** `program.revoke`: delete a key and what was set for it; refused from the next request. */
-export const revokeProgramCapability = defineCapability({
+const revokeProgramCapability = defineCapability({
   id: 'program.revoke',
   title: 'Revoke a program',
   description:

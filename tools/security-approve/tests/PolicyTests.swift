@@ -48,6 +48,10 @@ func refuses(_ label: String, _ body: () throws -> Void) throws {
       throw ApprovalError(message: "TEST FAILED: DORKOS_GATE_FIXTURE not set")
     }
     try require(touchesGate("apps/server/src/services/core/auth/x.ts"), "gate path")
+    try require(
+      touchesGate("apps/server/src/services/publishing/x.ts")
+        && touchesGate("packages/shared/src/dork-ref.ts")
+        && touchesGate("packages/shared/src/publishing-schemas.ts"), "published pages (PS5)")
     try require(touchesGate("package.json") && touchesGate("apps/x/package.json"), "package.json")
     try require(!touchesGate("apps/client/src/app.ts") && !touchesGate("docs/guide.mdx"), "not gate")
     // The same case and Unicode spellings the gate's own tests use, from the shared fixture.

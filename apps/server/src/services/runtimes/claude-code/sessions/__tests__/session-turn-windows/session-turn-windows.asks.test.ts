@@ -7,7 +7,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { LOAD_WAIT_STATUS } from '@dorkos/shared/schemas';
-import { turnCostReader } from '../../../../../observability/ai-metadata.js';
+import { turnCostReader } from '../../../../../telemetry/ai-metadata.js';
 import { CWD, groupWindows, settlesWithin } from './session-turn-windows.fixtures.js';
 import { capturedHelperRun, helperProgress } from './helper-frames.fixtures.js';
 import { SESSION_ID, warmSession } from './asks.fixtures.js';

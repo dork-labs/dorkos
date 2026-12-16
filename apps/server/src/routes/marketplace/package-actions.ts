@@ -11,6 +11,7 @@ import {
   disclosedEffectsOf,
 } from '../../services/marketplace/preview/disclosed-effects.js';
 import type { ApprovedPackage } from '../../services/marketplace/consent/global-plugin-consent.js';
+import type { OwnerConfirmedInstallContent } from '../../services/marketplace/installer/metadata.js';
 import { packageContentHash } from '../../services/marketplace/lib/content-hash.js';
 import { PackageNotInstalledError } from '../../services/marketplace/flows/uninstall/support.js';
 import {
@@ -222,9 +223,13 @@ export function mountPackageActionRoutes(
         ...(heldToType !== undefined && { approvedPackageType: heldToType }),
         ...(confined.projectPath !== undefined && { projectPath: confined.projectPath }),
       };
-      const install = async (): Promise<Response> => {
+      const install = async (
+        confirmedContent?: OwnerConfirmedInstallContent
+      ): Promise<Response> => {
         try {
-          const result = await installer.install(installInput);
+          const result = confirmedContent
+            ? await installer.install(installInput, confirmedContent)
+            : await installer.install(installInput);
           // After the install landed, never before: a failed install records nothing.
           await consent.settle(
             { installPath: result.installPath, type: result.type, global },
@@ -247,6 +252,10 @@ export function mountPackageActionRoutes(
       };
       // An agent's install already waited on its card above, where one was owed.
       if (!person) return await install();
+      const confirmedContent: OwnerConfirmedInstallContent | undefined =
+        !global && approved
+          ? { kind: 'owner-step-up', contentHash: approved.contentHash }
+          : undefined;
       // A person's install brings new code, so the owner confirms it's them (DOR-4355).
       return await runFrontDoorWrite(c, {
         kind: 'marketplace.install',
@@ -257,7 +266,8 @@ export function mountPackageActionRoutes(
         },
         reason: `Install ${name}, which can run new code here.`,
         subject: 'which code runs here',
-        run: install,
+        run: () => install(),
+        ...(confirmedContent && { runConfirmed: () => install(confirmedContent) }),
       });
     } catch (err) {
       logger.error(`[Marketplace] Failed to install package ${name}`, err);

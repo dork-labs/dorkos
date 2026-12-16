@@ -8,13 +8,9 @@
  * in is pinned by id in `capability-pin-census.json`: an action that silently
  * lost its area would move from "what the person set for that area" to
  * "reachable by every agent", and that census turns red.
- *
- * Flag-gated domains are counted too: the census turns their flags on, so a tool hidden behind
- * one cannot land without an area and ship that way when the flag flips (DOR-3953).
  */
 import { gateViewOf } from '../declarations/gate-action.js';
-import { afterAll, describe, it, expect } from 'vitest';
-import { env } from '../../../../env.js';
+import { describe, it, expect } from 'vitest';
 import { PERMISSION_AREA_IDS, isFloorArea } from '@dorkos/shared/permissions';
 
 import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
@@ -42,17 +38,8 @@ function everyAction(): CensusEntry[] {
   return capabilities;
 }
 
-/** Flag-gated domains on, before `everyAction()` composes the registry at collection time. */
-const flags = env as { DORKOS_TODOS_ENABLED: boolean };
-const AMBIENT_TODOS = flags.DORKOS_TODOS_ENABLED;
-flags.DORKOS_TODOS_ENABLED = true;
-
 describe('permission-area census', () => {
   const actions = everyAction();
-
-  afterAll(() => {
-    flags.DORKOS_TODOS_ENABLED = AMBIENT_TODOS;
-  });
 
   it('counts a real population, so the rows below are not vacuous', () => {
     expect(actions.length).toBeGreaterThan(100);
@@ -73,6 +60,7 @@ describe('permission-area census', () => {
     'todos.add_promise_for_agent',
     'todos.add_as_person',
     'todos.change_as_person',
+    'todos.run_again_as_person',
     'todos.change_promise',
     'todos.confirm_promise',
   ]);

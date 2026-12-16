@@ -15,25 +15,32 @@
  *   proof, and `personCaller` mints none for a request that presents a key;
  * - the account-decision bar: its pass is the owner's alone, and the
  *   `chat-turn` bar wants a chat's own live turn (an agent token), so the
- *   registry's `callerBarContext` refuses a key at either;
+ *   registry's `callerBarContext` refuses a key at either; the `agent-shell`
+ *   bar (DOR-5645) wants that too, and only through its own door, which a
+ *   request carrying a key never is;
  * - the `program` bar (DOR-5463) admits exactly a key: a program's claims on
  *   work are its own to take, so those doors are reached on purpose;
  * - a confirm-first hold with no condition: it waits for the owner's password
  *   at this computer, which a key never gives;
  * - the person bar, run as the mount runs it (`assessPerson`, on the
- *   capability's own method): with login off and an owner present it lets a
+ *   capability's own method; behind `this-computer` the place after it, which
+ *   this computer's request meets): with login off and an owner present it lets a
  *   key through on a read (GET or HEAD) only, and asks a write for the owner's
  *   signed-in session, which a key is not;
  * - past the person bar, the handler: each such capability is invoked through
  *   the real registry with a program's pass, and a handler that refuses a
- *   program (`PERSON_ONLY`) keeps it out.
+ *   program (`PERSON_ONLY`) keeps it out. The prepared-chat handler likewise
+ *   requires a verified agent binding, which a program key cannot supply.
  *
  * What is left is what the key reaches, pinned in
  * `carried-over-reach.snapshot.json`; joining it is a reviewed edit there.
  * PR2 changed no other capability's declaration, so the set without the
  * `program.*` rows, which are never in it, was PR1's. Later steps join it only
  * by a reviewed edit there: the computer record's two reads
- * (`space-computers.*`, W5) answer a key with the narrowed view. What a listed door
+ * (`space-computers.*`, W5) answer a key with the narrowed view, and the page
+ * doors (`page.*`, PS5) take a program as a caller that is not the person, as
+ * spec `publish-and-share` §9 has it; the DorkOS Publish key's doors
+ * (`publishing.*`) stay out, refused by their handler. What a listed door
  * answers is out of scope: the hand-route reads PR2 takes away
  * (`clearsTheAgentBar`) have their rows in
  * `routes/__tests__/program-guarded-reads.test.ts`, and the read answers in
@@ -47,11 +54,17 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { user as userTable } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
 
+import type { PreparedStartOwner } from '../../../../conversations/chat-messages/spin-off/prepared-start-owner.js';
 import type { RequestFacts } from '../../../../../http/request-facts.js';
 import { assessPerson } from '../../../../../lib/http/person-bar.js';
+import { assessThisComputer } from '../../../../../lib/http/this-computer-bar.js';
+import { assessAccountOwner } from '../../../../../lib/http/account-owner-bar.js';
+import { runsPersonBar } from '@dorkos/shared/capabilities';
+import { thisComputerSwitches } from '../../../runtime-doors/this-computer-switches.js';
 import { configManager, initConfigManager } from '../../../config-manager.js';
 import { initAuth } from '../../index.js';
 import {
+  CapabilityToolError,
   composeRegistry,
   personCaller,
   type CapabilityDefinition,
@@ -61,6 +74,7 @@ import { assertCallerProofs } from '../../../capabilities/trusted-caller.js';
 import {
   callerBarContext,
   personBarPassed,
+  thisComputerPassed,
 } from '../../../capabilities/context/owner-authority.js';
 import { composeCapabilityRegistryForDocs } from '../../../self-description/dorkos-registry.js';
 import { extensionPersonDomain } from '../../../../extensions/http-capabilities/extension-person-capabilities.js';
@@ -68,7 +82,9 @@ import { directoryDomain } from '../../../directory/directory-capabilities.js';
 import { spaceComputersDomain } from '../../../../space-computers/space-computer-capabilities.js';
 import { conformancePersonDoorDeps } from '../../../capabilities/__tests__/capability-conformance-person-doors.js';
 import { conformanceSampleInputs } from '../../../capabilities/__tests__/capability-conformance-samples.js';
+import { telemetryDestinationDomain } from '../../../../telemetry/sink/destination-capabilities.js';
 import { programDomain } from '../program-capabilities.js';
+import { publishingDomain } from '../../../../publishing/index.js';
 
 /** The domains that hold every person-barred capability, with stand-in deps. */
 const BARRED_DOMAINS = [
@@ -76,6 +92,19 @@ const BARRED_DOMAINS = [
   extensionPersonDomain,
   directoryDomain,
   spaceComputersDomain,
+  telemetryDestinationDomain,
+  publishingDomain,
+  // A person's switches at this computer (DOR-4978), over an empty line.
+  {
+    name: 'system',
+    capabilities: thisComputerSwitches(() => ({
+      loadGateLine: () => ({ jobs: [] }),
+      actOnLoadGateJob: () => ({ result: 'not-found' }),
+      shellCheck: () => ({ down: false, full: false, canContinue: false, continuing: false }),
+      continueWithoutShellCheck: () => false,
+      recordSwitch: () => undefined,
+    })),
+  },
 ];
 
 const SNAPSHOT = new URL('./carried-over-reach.snapshot.json', import.meta.url);
@@ -117,7 +146,9 @@ type Verdict =
   | 'no-door'
   | 'person-proof'
   | 'account-decision'
+  | 'account-owner'
   | 'chat-turn'
+  | 'agent-shell'
   | 'held'
   | 'person-bar'
   | 'handler'
@@ -142,7 +173,11 @@ async function verdictOf(
     if (refusesTheCaller(error)) return 'person-proof';
     throw error;
   }
-  if (http.callerBar === 'account-decision' || http.callerBar === 'chat-turn') {
+  if (
+    http.callerBar === 'account-decision' ||
+    http.callerBar === 'chat-turn' ||
+    http.callerBar === 'agent-shell'
+  ) {
     try {
       await callerBarContext(capability, {}, {});
     } catch (error) {
@@ -151,11 +186,35 @@ async function verdictOf(
     }
   }
   if (capability.confirmFirst && capability.confirmFirst.when === undefined) return 'held';
-  if (http.callerBar !== 'person') return 'reached';
-  if (assessPerson(keyFacts(http.method), http.personCopy!) !== null) return 'person-bar';
+  if (capability.id.startsWith('runtime-control.')) {
+    // Present dependencies so a missing owner cannot hide a missing caller check.
+    const deps = { logger: noopLogger, registry: barred, preparedStarts: {} as PreparedStartOwner };
+    const input = capability.input.parse(SAMPLES[capability.id] ?? {});
+    try {
+      await capability.invoke(deps, input, {
+        caller: { kind: 'program', accountId: OWNER, keyId: 'fixture-key' },
+      });
+    } catch (error) {
+      const payload = error instanceof CapabilityToolError ? error.payload : undefined;
+      if ((payload as { code?: string } | undefined)?.code === 'AGENT_IDENTITY_UNVERIFIED')
+        return 'handler';
+      throw error;
+    }
+    return 'reached';
+  }
+  // The install's owner (DOR-4978): a key is never the owner's browser session.
+  if (http.callerBar === 'account-owner') {
+    const refused = assessAccountOwner(keyFacts(http.method), http.accountOwnerCopy!);
+    return refused ? 'account-owner' : 'reached';
+  }
+  if (!runsPersonBar(http.callerBar)) return 'reached';
+  // `this-computer` is the person bar, then the place: the key's request is from this computer.
+  const here = http.callerBar === 'this-computer';
+  const assess = here ? assessThisComputer : assessPerson;
+  if (assess(keyFacts(http.method), http.personCopy!) !== null) return 'person-bar';
   try {
     await barred.invoke(capability.id, SAMPLES[capability.id] ?? {}, {
-      personBar: personBarPassed('program'),
+      personBar: here ? thisComputerPassed('program') : personBarPassed('program'),
     });
   } catch (error) {
     return refusesTheCaller(error) ? 'handler' : 'reached';
@@ -232,7 +291,7 @@ describe('what a carried-over program can reach (Security t2d, condition a)', ()
     const barredIds = (domains: readonly { capabilities: readonly CapabilityDefinition[] }[]) =>
       domains
         .flatMap((d) => d.capabilities)
-        .filter((c) => c.surfaces.http?.callerBar === 'person')
+        .filter((c) => runsPersonBar(c.surfaces.http?.callerBar))
         .map((c) => c.id)
         .sort();
     expect(barredIds([{ capabilities: all }])).toEqual(barredIds(BARRED_DOMAINS));

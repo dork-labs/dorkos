@@ -11,7 +11,7 @@ vi.mock('../../../../../lib/logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-describe('SessionStore.rememberModel', () => {
+describe('SessionStore.creditsChoice', () => {
   it('makes the model the session’s own, in memory and in the stored settings', async () => {
     const store = new SessionStore();
     const saveSessionSettings = vi.fn(async () => {});
@@ -26,7 +26,7 @@ describe('SessionStore.rememberModel', () => {
     store.ensureSession('s1', { permissionMode: 'default', model: 'opus' });
     const session = store.findSession('s1')!;
 
-    await store.rememberModel(session, 's1', 'md_suggested');
+    await store.creditsChoice(session, 's1').remember('md_suggested');
 
     expect(session.model).toBe('md_suggested');
     expect(saveSessionSettings).toHaveBeenCalledWith('s1', { model: 'md_suggested' });
@@ -45,7 +45,9 @@ describe('SessionStore.rememberModel', () => {
     store.ensureSession('s1', { permissionMode: 'default' });
     const session = store.findSession('s1')!;
 
-    await expect(store.rememberModel(session, 's1', 'md_suggested')).resolves.toBeUndefined();
+    await expect(
+      store.creditsChoice(session, 's1').remember('md_suggested')
+    ).resolves.toBeUndefined();
     expect(session.model).toBe('md_suggested');
   });
 });

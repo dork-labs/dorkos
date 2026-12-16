@@ -10,9 +10,9 @@ import { auditEvents, heartbeatBeats, heartbeatReportItems, type Db } from '@dor
 import type { StreamEvent } from '@dorkos/shared/types';
 import type { EndBeatInput } from '@dorkos/shared/heartbeat-schemas';
 import { resolveWorkingHours } from '@dorkos/shared/working-hours';
-import { AuditLog } from '../../../audit/audit-log.js';
-import { AccountIds } from '../../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../../audit/audit-trail.js';
+import { AuditLog } from '../../../record/audit/audit-log.js';
+import { AccountIds } from '../../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-trail.js';
 import { HeartbeatStore } from '../../heartbeat-store.js';
 import { RaiseStore } from '../raise-store.js';
 import { BeatOutbox } from '../../outbox.js';

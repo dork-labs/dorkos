@@ -12,7 +12,7 @@ import {
   type CapabilityDeps,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityInvocationContext } from '../../core/capabilities/index.js';
-import type { AuditReader } from '../../audit/visibility.js';
+import type { AuditReader } from '../../record/audit/visibility.js';
 import type { Db } from '@dorkos/db';
 import type { EntityRef } from '@dorkos/shared/entity-ref';
 import type { WorkKind } from '@dorkos/shared/work-graph-reads';

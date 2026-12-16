@@ -7,7 +7,7 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
  * attribute may carry: ids, counts, durations, coarse enums, ISO timestamps. The
  * leak test below poisons every reachable input with message text, an absolute
  * path, and a token, then asserts none of it survives into any response —
- * mirroring the span-poisoning test in `observability/__tests__/`.
+ * mirroring the span-poisoning test in `telemetry/__tests__/`.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
@@ -59,17 +59,17 @@ import {
   recordDispatchEnd,
   resetDispatchBuffers,
   DISPATCH_BUFFER_SIZE,
-} from '../../services/observability/dispatch-buffers.js';
-import { logRefusal } from '../../services/observability/refusals.js';
+} from '../../services/telemetry/dispatch-buffers.js';
+import { logRefusal } from '../../services/telemetry/refusals.js';
 import {
   recordPhantomCancellation,
   resetPhantomCancellations,
-} from '../../services/observability/phantom-cancellations.js';
+} from '../../services/telemetry/phantom-cancellations.js';
 import {
   recordAutoModeStop,
   recordClassifierAssertion,
   resetAutoModeStops,
-} from '../../services/observability/auto-mode-stops.js';
+} from '../../services/telemetry/auto-mode-stops.js';
 import { runInDispatch } from '../../lib/dispatch-context.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import {
@@ -79,7 +79,7 @@ import {
 } from '../../services/session/session-state-projector.js';
 import type { RawSessionEvent } from '../../services/session/session-state-projector.js';
 import type { DebugDeps } from '../debug.js';
-import { computerReadsRegistry } from '../../http/__tests__/computer-reads-registry.js';
+import { computerReadsDeps } from '../../http/__tests__/computer-reads-registry.js';
 
 const SESSION_ID = '00000000-0000-4000-8000-0000000dbb01';
 const target = swappableServer();
@@ -91,12 +91,10 @@ const POISON = {
   token: 'sk-ant-oat01-POISONTOKEN',
 };
 
-// The auto-mode stops and one chat's spine are capabilities the mount serves (DOR-4978).
-const capabilities = computerReadsRegistry();
-
+// Every debug read is a capability the mount serves, reading `deps` (DOR-4978).
 function buildApp(deps?: DebugDeps) {
-  const admission = new MainRequestAdmission();
-  return target.mount(composedListener(admission, { capabilities, ...(deps && { debug: deps }) }));
+  const app = computerReadsDeps(() => deps);
+  return target.mount(composedListener(new MainRequestAdmission(), app));
 }
 
 beforeEach(() => {

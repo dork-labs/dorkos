@@ -17,7 +17,7 @@ import path from 'node:path';
 import type { MeshCore } from '@dorkos/mesh';
 import type { AuditChange } from '@dorkos/shared/audit-schemas';
 import type { Task } from '@dorkos/shared/types';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import { logError, logger } from '../../../lib/logger.js';
 import { agentSchedulesArmWithoutAsking } from './agent-trust.js';
 

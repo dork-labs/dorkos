@@ -2,11 +2,13 @@
 // Pre-push guard: don't push while CI is still running from the last push.
 //
 // --help
-// Purpose: refuse a push while this branch's `test` or `browser-test` run is
-//          queued or running and under ten minutes old: the push would cancel it.
+// Purpose: refuse a push while this branch's `test` or `browser-test` PR run on
+//          its last pushed commit is queued or running and under ten minutes
+//          old: the push would cancel it. Runs on older commits never block.
 //          It tests nothing; any trouble asking GitHub lets the push through.
 // Runs in: pre-push (`ci-midrun`).
-// To fix:  wait for the run, or push anyway with `CI_PUSH_ANYWAY=1 git push`
+// To fix:  push again at the time it prints (at most ten minutes; never wait
+//          for the run to finish), or push now with `CI_PUSH_ANYWAY=1 git push`
 //          (the override is logged in the common git dir's ci-midrun/).
 // Usage:   node scripts/pre-push-midrun-check.mjs   (CI_MIDRUN_TIMEOUT_MS, default 4000)
 // --help end
@@ -28,7 +30,19 @@
 // nothing at push claims to have tested anything). It refuses only while a run
 // on this branch is queued or in progress and under ten minutes old; past that
 // the run has spent most of what it will spend on a PR leg and the push is
-// cheaper than the wait. Everything that goes wrong (no gh, no auth, no
+// cheaper than the wait.
+//
+// ONLY RUNS THE PUSH WOULD CANCEL. A run counts only when it is a
+// `pull_request` run (the only event with `cancel-in-progress`) on the
+// branch's last pushed commit (the remote-tracking ref, or the newest run's
+// commit when there is none). A run still listed on an older commit is stale:
+// the last push already superseded it, so this push cancels nothing of value.
+// Before Dec 11 those stale runs could refuse a push, and the refusal said
+// "wait for them to finish", which an agent took literally and held a push for
+// about an hour (the "One agent ships it" pilot). The refusal now prints the
+// clock time it lifts and says not to wait for the run itself.
+//
+// Everything that goes wrong (no gh, no auth, no
 // network, a slow answer, a detached HEAD, output it cannot read) prints one
 // line and lets the push through.
 //
@@ -111,7 +125,7 @@ function runList(workflow, branch) {
           '--limit',
           '5',
           '--json',
-          'status,createdAt,databaseId',
+          'status,createdAt,databaseId,event,headSha',
         ],
         { stdio: ['ignore', 'pipe', 'ignore'] }
       );
@@ -155,15 +169,33 @@ const results = await Promise.all(WORKFLOWS.map((wf) => runList(wf, branch)));
 const failed = results.find((r) => !r.ok);
 if (failed) letThrough(failed.why);
 
+for (const result of results) {
+  if (!Array.isArray(result.runs)) letThrough('gh printed an unexpected shape');
+}
+
+// The commit this push replaces: the remote-tracking ref, or failing that the
+// commit of the newest run listed. Runs on any other commit are stale.
+let lastPushed = pushed;
+if (!lastPushed) {
+  let newest = -Infinity;
+  for (const run of results.flatMap((r) => r.runs)) {
+    const created = Date.parse(run?.createdAt);
+    if (typeof run?.headSha === 'string' && created > newest) {
+      newest = created;
+      lastPushed = run.headSha;
+    }
+  }
+}
+
 const now = Date.now();
 const running = [];
 for (const [i, result] of results.entries()) {
-  if (!Array.isArray(result.runs)) letThrough('gh printed an unexpected shape');
   for (const run of result.runs) {
     const created = Date.parse(run?.createdAt);
     if (!ACTIVE.has(run?.status) || Number.isNaN(created)) continue;
+    if (run?.event !== 'pull_request' || run?.headSha !== lastPushed) continue;
     const minutes = Math.max(0, Math.floor((now - created) / 60_000));
-    if (minutes < WINDOW_MINUTES) running.push({ workflow: WORKFLOWS[i], minutes, run });
+    if (minutes < WINDOW_MINUTES) running.push({ workflow: WORKFLOWS[i], minutes, created, run });
   }
 }
 
@@ -202,9 +234,13 @@ for (const { workflow, minutes, run } of running) {
     `  * ${workflow} — ${run.status}, started ${minutes} min ago (run ${run.databaseId})`
   );
 }
+// The refusal lifts when the newest counted run turns WINDOW_MINUTES old.
+const lifts = new Date(Math.max(...running.map((r) => r.created)) + WINDOW_MINUTES * 60_000);
+const wait = Math.max(1, Math.ceil((lifts.getTime() - now) / 60_000));
 console.log(
   '\nPushing now cancels those runs and throws away the job-hours they have spent.\n' +
-    `Wait for them to finish (or pass ${WINDOW_MINUTES} minutes), or batch your next commit.\n` +
-    'To push anyway:  CI_PUSH_ANYWAY=1 git push\n'
+    `Push again at ${lifts.toISOString().slice(11, 16)} UTC (in ${wait} min) and it goes through.\n` +
+    'Do not wait for the runs to finish. Batch your next commit meanwhile.\n' +
+    'To push now:  CI_PUSH_ANYWAY=1 git push\n'
 );
 process.exit(1);

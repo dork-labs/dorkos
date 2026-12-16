@@ -13,12 +13,14 @@ import { loopbackHold } from '../agent-tool-reach/loopback-hold.js';
 import { offeredAgentToolsReader } from '../agent-tool-reach/offered-agent-tools-reader.js';
 import type { ServerPrincipalProof } from '../../services/core/connections-lease/index.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
+import { wirePreparedStarts } from './capability-wiring/prepared-starts.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
+import { wireApprovalSubjectNames } from './capability-wiring/approval-subject-names.js';
 import { routeDoorDeps } from './capability-wiring/route-door-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
 import { logger } from '../../lib/logger.js';
-import { auditCapabilityDeps } from '../../services/audit/index.js';
+import { auditCapabilityDeps } from '../../services/record/audit/index.js';
 import { createDorkLinkLookups } from '../../services/core/links/link-lookups.js';
 import { callerViewer } from '../../services/rooms/service/room-caller-author.js';
 import { sessionExists } from '../../services/session/launch/session-exists.js';
@@ -33,10 +35,11 @@ import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { bindReadOnlyMcpToolRegistry } from '../../services/core/external-mcp/tool-security.js';
 import { movedToolTierOf } from '../../services/core/capabilities/declarations/gate-action.js';
 import { bindMovedToolTiers } from '../../services/runtimes/claude-code/messaging/classifier-context.js';
-import { bindDorkosToolNames } from '../../services/audit/record-tool-use.js';
-import { initApprovalSubjectResolvers } from '../../services/core/approvals/index.js';
+import { bindDorkosToolNames } from '../../services/record/audit/record-tool-use.js';
 import { initCapabilityTierGate } from '../../services/core/capabilities/index.js';
 import { onTrustStopChange } from '../../services/core/operator/config-write.js';
+import { onAgentChatsRunning } from '../../services/core/operator/agent-chats/max-agent-chats.js';
+import { agentLaunchSlotsInUse } from '../../services/session/launch/launch-cap.js';
 import {
   recordPermissionChange,
   agentRequestWriter,
@@ -49,13 +52,14 @@ import {
 import { agentScopedPrincipals } from '../agent-tool-reach/agent-scoped-principals.js';
 import { nativeToolTurns } from '../agent-tool-reach/native-tool-turns.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
+import { wireAllowanceGate } from './capability-wiring/allowance-gate.js';
+import { recordLinearQuery } from './capability-wiring/linear-query-audit.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
 import {
   connectorRuntimeConsumer,
   connectorRuntimeHeaders,
 } from '../../services/runtimes/connector-tools.js';
 import { connectorThreadKeys } from '../../services/connectors/principal/thread-keys.js';
-import { agentRequestSubjectName } from '../../services/connectors/access/approval-requests.js';
 import { getExtensionConnectionServices } from '../../services/connectors/extensions/extension-connections-seam.js';
 import { isConnectorRuntimeCapabilityId } from '../../services/connectors/runtime-capability-scope.js';
 import { operationsListNote } from '../../services/connectors/access/level-gap-lines.js';
@@ -79,6 +83,9 @@ import type { WireSessionServicesResult } from './session-services.js';
 import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
 import type { ServerRefs } from '../server-refs.js';
 import { globalMcpPersonDepsFor } from '../../services/mesh/global-mcp/global-mcp-person-capabilities.js';
+import { telemetryDestinationDepsFor } from './capability-wiring/telemetry-destination-deps.js';
+import { publishingDepsFor } from './capability-wiring/publishing-deps.js';
+import type { StartTelemetryExtensionsAndRuntimesResult } from './telemetry-extensions-runtimes.js';
 import { wirePrograms } from '../programs.js';
 import {
   connectionOwnerDepsFor,
@@ -86,7 +93,7 @@ import {
 } from '../../services/connectors/resources/owner-capabilities.js';
 import { enrichTopology } from '../../routes/mesh-topology.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
-import { captureClientError } from '../../services/core/error-reporter.js';
+import { captureClientError } from '../../services/telemetry/reporters/error-reporter.js';
 import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
@@ -101,6 +108,7 @@ import {
 import { agentPersonaDeps } from './agent-persona-deps.js';
 import { savePersonFile } from '../../services/canvas/doc-channel/writes/person-file-save.js';
 import { seedHeartbeatFile } from '../../services/heartbeats/heartbeat-file.js';
+import { memoryTidyDepsFor } from './capability-wiring/memory-tidy-wiring.js';
 
 /** What {@link composeCapabilities} reads from the startup steps before it. */
 export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
@@ -110,6 +118,7 @@ export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
   connectorRegistry: WireCoreStoresResult['connectorRegistry'];
   connectorOperatorQueries: WireConnectorServicesResult['connectorOperatorQueries'];
   connectorAuthorization: WireConnectorServicesResult['connectorAuthorization'];
+  linearQueryAuthorization: WireConnectorServicesResult['linearQueryAuthorization'];
   connectorBroker: WireDocDeliveryResult['connectorBroker'];
   connectorAccess: WireDocDeliveryResult['connectorAccess'];
   connectorHolds: WireDocDeliveryResult['connectorHolds'];
@@ -124,6 +133,7 @@ export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
   workQueue: WireSessionServicesResult['workQueue'];
   workClaims: WireSessionServicesResult['workClaims'];
   programClaims: WireSessionServicesResult['programClaims'];
+  telemetryDestinations: StartTelemetryExtensionsAndRuntimesResult['telemetryDestinations'];
   activityService: WireCoreStoresResult['activityService'];
   roomStore: WireRoomsResult['roomStore'];
   approvalService: WireConnectorEventsAndApprovalsResult['approvalService'];
@@ -156,6 +166,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
     connectorRegistry,
     connectorOperatorQueries,
     connectorAuthorization,
+    linearQueryAuthorization,
     connectorBroker,
     connectorAccess,
     connectorHolds,
@@ -170,6 +181,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
     workQueue,
     workClaims,
     programClaims,
+    telemetryDestinations,
     activityService,
     roomStore,
     approvalService,
@@ -201,6 +213,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   //
   // The MCP-server-management domain's deps: `capability-wiring/mcp-capability-deps.ts`.
   const mcpDeps = mcpCapabilityDepsOf(refs);
+  // Every gate asks an agent's allowance through the tool's own preflight (DOR-5645).
+  const allowanceReads = wireAllowanceGate(connectorAuthorization, connectorBroker, db);
   refs.capabilityRegistry = composeDorkOsCapabilityRegistry(
     {
       logger,
@@ -229,7 +243,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The default agent's writer, on `/api/config/agents/defaultAgent` on every server (DOR-4978).
       defaultAgentDeps: { write: writeDefaultAgent },
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),
-      ...(connectorRuntimePrincipals && nativeToolTurns(connectorRuntimePrincipals)),
+      preparedStarts: wirePreparedStarts(refs, db),
+      ...(connectorRuntimePrincipals && nativeToolTurns(connectorRuntimePrincipals, refs)),
       ...(refs.marketplaceMcpDeps && { marketplaceDeps: refs.marketplaceMcpDeps }),
       // Ordinary MCP surfaces expose only provider-neutral discovery. Private
       // account management stays in owner routes, while exact operation calls
@@ -247,11 +262,14 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       connectorExecutionDeps: {
         authorization: connectorAuthorization,
         broker: connectorBroker,
+        // The shell's checked Linear query (DOR-5645).
+        linearQuery: { authorization: linearQueryAuthorization, audit: recordLinearQuery },
         access: connectorAccess,
         ...(refs.connectorAgentRequests && { requests: refs.connectorAgentRequests }),
         holds: connectorHolds,
         operationsNote: (agentId, connectionId, toolkit) =>
           operationsListNote(db, agentId, connectionId, toolkit),
+        allowance: allowanceReads, // what a write's or archive's preflight reads it through
       },
       // Agents changing connection access (spec `agent-grant-autonomy` phases 2-3).
       accessChangeDeps: {
@@ -264,16 +282,19 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...(mcpDeps && { mcpDeps }),
       // The MCP servers a person adds for every agent, on their REST paths (DOR-4978).
       ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
+      // Where usage data goes, on `/api/telemetry-destinations` (DOR-5000).
+      ...telemetryDestinationDepsFor(telemetryDestinations),
+      ...publishingDepsFor(() => refs.meshCore), // published pages (publish-and-share §8)
       // The owner's programs (DOR-5313); building them sweeps and says the carried-over notice.
       // A revoke ends the program's claims at once (DOR-5463). The same hook, through the real
       // `program.revoke` and `wirePrograms`: `conversations/claims/__tests__/program-claim-doors.test.ts`.
       ...wirePrograms(db, { onRevoked: (keyId) => programClaims.service.endForKey(keyId) }),
-      // The owner's connection doors, behind the account-decision bar (DOR-4978): the
-      // same services the hand routes hold.
+      // The owner's doors (DOR-4978) on the hand routes' services; teams read as allowances do.
       connectionOwnerDeps: connectionOwnerDepsFor(
         built,
         refs.connectorAgentRequests,
-        managedCloudRefusalCode
+        managedCloudRefusalCode,
+        { authorization: connectorAuthorization, broker: connectorBroker, db }
       ),
       // The owner's access doors and the app keys, on the hand routes' instances (DOR-4978).
       connectionAccessDeps: built.connectionAccessDeps,
@@ -289,11 +310,10 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // rules, one cascade guard, one budget, one merge queue, whichever surface
       // reaches them.
       roomDeps: { rooms: roomService, merges: roomMerges, repos: roomRepos },
-      // How a saved note learns which room it was written in (DOR-632). The
-      // room service answers for the CALLING session, so the label is derived
-      // rather than supplied — a model that could name its own provenance could
-      // make a poisoned note claim it came from somewhere trustworthy.
+      // How a saved note learns which room it was written in (DOR-632), derived for the
+      // CALLING session so a model cannot name its own provenance.
       memoryDeps: { roomLabelForSession: (id: string) => roomService.roomLabelForSession(id) },
+      ...memoryTidyDepsFor(() => refs.meshCore), // the memory tidy and its doors (DOR-4308)
       // `audit.verify`: anyone may check the audit log's chain (spec `audit-trail`).
       auditDeps: {
         ...auditCapabilityDeps(auditLog, auditAccounts, runtimeRegistry),
@@ -321,10 +341,10 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // What agents promised (spec `heartbeats` §12): an agent records its
       // own, and anyone reads every agent's list.
       todoPromiseDeps: todoPromises.capabilityDeps,
-      // To-dos (DOR-3088), behind their flag until v1 is complete.
-      ...(env.DORKOS_TODOS_ENABLED ? { todoDeps: todoPromises.todoCapabilityDeps } : {}),
+      // To-dos (DOR-3088): the agents' to-do tools.
+      todoDeps: todoPromises.todoCapabilityDeps,
       // The app's to-do and promise doors, reads and a person's writes (DOR-4978).
-      ...todoPromises.httpCapabilityDeps(env.DORKOS_TODOS_ENABLED),
+      ...todoPromises.httpCapabilityDeps,
       workQueueDeps: workQueue.capabilityDeps,
       // A person's queue doors, served on the REST paths (DOR-4978).
       workQueuePersonDeps: workQueue.personDeps,
@@ -379,6 +399,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       return permissionService.forgetExtensionActions(extensionId, extensionName, opts);
     },
   });
+  // The approval card names what it acts on (DOR-1929): `capability-wiring/approval-subject-names.ts`.
+  wireApprovalSubjectNames(refs, roomStore, db);
   // Arm tier enforcement (spec `agent-trust` §3.2) now that both the approval
   // primitive and the Activity feed exist. The gate runs INSIDE `registry.invoke`
   // (DOR-467), so every surface that reaches a capability through the registry is
@@ -387,36 +409,6 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // `authorizeCapability`. Until this call the gate REFUSES destructive
   // invocations rather than allowing them, so a wiring mistake here fails loudly
   // instead of silently opening the gate.
-  // Teach the approval card to name what it is about to act on (DOR-1929). The
-  // registries are the ones the tools' own handlers already use, so a card names
-  // a thing exactly when the call that follows would find it.
-  //
-  // Wired beside the tier gate rather than inside it: this is legibility, not
-  // enforcement, and the two fail in opposite directions on purpose. An unwired
-  // tier gate REFUSES; unwired resolvers just leave the raw ids on the card, the
-  // way they read before this existed. Nothing here may ever be able to block a
-  // call — a card that cannot look up a name must still be a card.
-  // Both names come from the agent's own `agent.json`. The card also shows the id.
-  const agentName = (id: string) => {
-    const agent = refs.meshCore?.get(id);
-    return agent?.displayName ?? agent?.name;
-  };
-  initApprovalSubjectResolvers({
-    agent: agentName,
-    task: (id) => {
-      const task = refs.taskStore?.getTask(id);
-      return task ? (task.displayName ?? task.name) : undefined;
-    },
-    // What a person calls the room: `#slug` for a channel, the title otherwise,
-    // the same rule the client's `roomDisplayTitle` follows.
-    room: (id) => {
-      const room = roomStore.getRoom(id);
-      if (!room) return undefined;
-      return room.kind === 'channel' && room.slug ? `#${room.slug}` : room.title;
-    },
-    // The agent that asked and the app, for one agent approving another's request.
-    agent_request: agentRequestSubjectName(db, agentName),
-  });
   initCapabilityTierGate({
     approvals: approvalService,
     onAttempt: createCapabilityGateAuditObserver(activityService),
@@ -449,6 +441,9 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
           : personWriter('local-trust'),
     });
   });
+  // How many agent chats run now, for the agent-chats-at-once card and its log
+  // line (DOR-3441 follow-up), handed in so the rule reaches no other domain.
+  onAgentChatsRunning(agentLaunchSlotsInUse);
   configureDocFrameSdkProbe(undefined);
   if (connectorRuntimePrincipals) {
     const scopedPrincipals = agentScopedPrincipals(connectorRuntimePrincipals);
@@ -636,8 +631,6 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // Registry-wide rather than default-only: a relay-aware runtime needs the
   // relay whether or not it happens to be `runtimes.default`.
   if (refs.relayCore) {
-    for (const runtime of runtimeRegistry.listRuntimes()) {
-      runtime.setRelay?.(refs.relayCore);
-    }
+    for (const runtime of runtimeRegistry.listRuntimes()) runtime.setRelay?.(refs.relayCore);
   }
 }

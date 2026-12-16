@@ -21,7 +21,11 @@ import {
 } from './state.js';
 import { toRuns } from './run-feed.js';
 
-/** The largest combined prompt a drain join may build. */
+/**
+ * The largest combined prompt a drain join may build.
+ *
+ * @internal Exported for testing.
+ */
 export const CHAT_DRAIN_JOIN_MAX = 5 * CHAT_MESSAGE_MAX;
 
 /**

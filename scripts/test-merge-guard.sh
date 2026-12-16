@@ -160,6 +160,7 @@ block gh api graphql -F query='mutation { mergePullRequest(input: {pullRequestId
 block gh api graphql --raw-field=query='mutation{mergePullRequest(input:{pullRequestId:"PR_x"}){clientMutationId}}'
 # --- allowed: the sanctioned ways to land a PR. The queue still runs every check. ---
 allow gh pr merge --auto 1931
+allow gh pr merge --auto --match-head-commit 0123456789abcdef0123456789abcdef01234567 12
 allow gh pr merge --auto --squash 1931
 allow gh pr merge 1931 --auto
 allow gh pr merge 1931
@@ -310,7 +311,7 @@ message=$(MERGE_GUARD_FIXTURE_COMMAND='gh pr merge 1 --admin' node -e '
   require("fs").writeFileSync(process.env.MERGE_GUARD_FIXTURE_PAYLOAD,
     JSON.stringify({ tool_name: "Bash", tool_input: { command: process.env.MERGE_GUARD_FIXTURE_COMMAND } }));
 ' && node "$guard" <"$MERGE_GUARD_FIXTURE_PAYLOAD" 2>&1 >/dev/null)
-for needle in '/ci-break-glass' 'contributing/ci.md' 'gh pr merge --auto <number>'; do
+for needle in '/ci-break-glass' 'contributing/ci.md' 'gh pr merge --auto --match-head-commit <head-sha> <number>'; do
   case "$message" in
     *"$needle"*) check "refusal names $needle" yes yes ;;
     *) check "refusal names $needle" yes no ;;

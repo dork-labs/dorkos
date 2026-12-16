@@ -72,7 +72,7 @@ import { sessionEventsRoute } from '../session-events-socket.js';
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../services/audit/session-visibility.js';
+} from '../../services/record/audit/session-visibility.js';
 import { validateBoundaryOrDorkHome } from '../../lib/boundary.js';
 import type {
   UpgradeAttempt,

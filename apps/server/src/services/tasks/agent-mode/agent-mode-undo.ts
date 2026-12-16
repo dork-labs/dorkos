@@ -17,7 +17,7 @@ import type { TaskStore } from '../task-store.js';
 import { applyTaskFileUpdate } from '../lifecycle/update-task-file.js';
 import { auditScheduleUpdate } from '../approvals/schedule-owner.js';
 import { accountMayTakeMovedWork } from '../approvals/account-move.js';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import { TASK_SET_MODE_ACTION } from './agent-mode-actions.js';
 import { liveAgentModeSources } from './agent-mode-sources.js';
 import { isRaise } from './agent-mode-attest.js';
@@ -25,7 +25,11 @@ import { scheduleContentKey, taskWorkOf } from '../schedule-permission-clamp.js'
 import { undoFileCapLift } from './file-cap/file-cap-person.js';
 import { attestWrittenBody, fileEditsRunCapped } from './file-cap/file-cap-rule.js';
 
-/** The sentence a task parks with when Undo puts back an account that needs approval (DOR-5097). */
+/**
+ * The sentence a task parks with when Undo puts back an account that needs approval (DOR-5097).
+ *
+ * @internal Exported for testing.
+ */
 export const RESTORED_ACCOUNT_REASON =
   'Put back on an account that needs your approval. Approve it to run again.';
 

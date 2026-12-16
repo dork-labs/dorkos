@@ -10,7 +10,7 @@ import type {
   PermissionChange,
   PermissionConfigInput,
 } from '@dorkos/shared/permissions';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { PermissionActionInfo, PermissionAgentRef } from './permission-service.js';
 import type { LevelReach } from './level-reach-note.js';
 

@@ -60,7 +60,7 @@ import path from 'node:path';
 import { sql, type Db } from '@dorkos/db';
 import type { Logger } from '@dorkos/shared/logger';
 
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { STANDING_GRANT_ENDED_EVENT, UPGRADE_WRITER } from './permission-history.js';
 import type { PermissionAgentRef } from './permission-service.js';
 

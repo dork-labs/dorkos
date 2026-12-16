@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { eq } from 'drizzle-orm';
 import { pulseRuns, type Db } from '@dorkos/db';
+import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { recordedRunCreator } from '../approvals/cross-agent.js';
 import type { MeshCore } from '@dorkos/mesh';
 import {
@@ -17,6 +18,9 @@ import { TaskSchedulerService } from '../task-scheduler-service.js';
 import { TaskStore } from '../task-store.js';
 import { registerClaudeCodeFacts } from '../../../startup/register-claude-code-facts.js';
 import { onRuntime, type RuntimeDouble } from './support/runtime-task-turns.js';
+import { useRealComputerReads } from '../../runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
 // refuses every path and turn code knows no Claude transcript.
@@ -61,6 +65,7 @@ describe('a run of a task another agent made', () => {
   beforeEach(() => {
     registerTestHomes([HOME_A, HOME_B]);
     db = createTestDb();
+    runtimeRegistry.setDb(db);
     store = new TaskStore(db);
     turnStarted = new Promise<void>((resolve) => {
       manager = agentManager(resolve);

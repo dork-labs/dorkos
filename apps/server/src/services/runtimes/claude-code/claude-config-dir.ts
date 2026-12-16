@@ -128,7 +128,11 @@ export function canonicalClaudeAccountPath(dir: string): string {
   return canonicalAccountPath(dir, os.homedir());
 }
 
-/** The name of the CLI config file Claude Code keeps for each account. */
+/**
+ * The name of the CLI config file Claude Code keeps for each account.
+ *
+ * @internal Exported for testing.
+ */
 export const CLAUDE_CLI_CONFIG_FILE_NAME = '.claude.json';
 
 /**

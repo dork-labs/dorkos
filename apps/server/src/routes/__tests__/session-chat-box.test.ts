@@ -117,6 +117,7 @@ function launchFacts(opts: (typeof launched)[number]) {
     unattended: opts.unattended,
     clientId: opts.clientId,
     chatBirthSource: opts.chatBirthSource,
+    create: request.create,
     content: request.content,
     cwd: request.cwd,
     agentPath: request.agentPath,
@@ -136,6 +137,7 @@ describe('F38: the launch path is handed what the direct call gave, field by fie
     const id = chat();
     const msg = message(id, {
       agentPath: AGENT.home,
+      create: true,
       seedContext: 'Opened from the board.',
       runtime: inner.type,
       disposition: 'queue',

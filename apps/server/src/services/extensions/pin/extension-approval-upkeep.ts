@@ -116,9 +116,12 @@ export function ratchetFullAccessApprovals(records: readonly ExtensionRecord[]):
     // The places stay as the stored yes had them (DOR-4282): one that never
     // recorded places keeps reading as such, so it covers the same places,
     // keeps its grace (`isolation/place-grace.ts`), and a place its card
-    // never named still asks once. A ratchet never widens.
+    // never named still asks once. A ratchet never widens. Nor does it record
+    // wakes: no approval from before them covers them (one-wake §7.3).
     const reach: ApprovedPermissionSet = { ...declared };
     delete reach.slots;
+    delete reach.wakes;
+    delete reach.watchTools;
     additions[record.id] = stored?.slots ? { ...reach, slots: stored.slots } : reach;
   }
   if (Object.keys(additions).length === 0) return;
@@ -300,4 +303,26 @@ export function untrustSourceApprovals(
     configManager.get('extensions')
   );
   return true;
+}
+
+/**
+ * Trust `source` outright: written to `extensions.trustedSources`, unless it is
+ * trusted already or no copy DorkOS found came from it (spec `flow-multiproject`
+ * §9.3). Moved out of `extension-manager.ts` (Hard Rule 9).
+ *
+ * @param source - A normalized `owner/repo`.
+ * @param known - Whether a scanned copy, running or shadowed, came from it.
+ * @returns `added` when written, `already` when it was trusted, `unproven` otherwise.
+ */
+export function trustSourceWrite(source: string, known: boolean): 'added' | 'already' | 'unproven' {
+  const before = configManager.get('extensions');
+  const trusted = before.trustedSources ?? [];
+  if (trusted.some((entry) => entry.source === source)) return 'already';
+  if (!known) return 'unproven';
+  configManager.set('extensions', {
+    ...before,
+    trustedSources: [...trusted, { source, trustedAt: new Date().toISOString() }],
+  });
+  logConfigWrite('trusting a code source', 'extensions', before, configManager.get('extensions'));
+  return 'added';
 }

@@ -26,9 +26,12 @@ import { CLAUDE_CODE_CAPABILITIES } from '../../services/runtimes/claude-code/ru
 import { TaskRegistrar } from '../../services/tasks/task-registrar.js';
 import { TaskStore } from '../../services/tasks/task-store.js';
 import type { TaskSchedulerService } from '../../services/tasks/task-scheduler-service.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import type { Task } from '@dorkos/shared/types';
+import { useRealComputerReads } from '../../services/runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 /** What these routes answer: a task, or a list of them for GET `/`. */
 type ResponseBody = Partial<Task> & Record<string, unknown> & Pick<Task[], 'find'>;

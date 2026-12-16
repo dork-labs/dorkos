@@ -8,7 +8,7 @@
  * @module services/todos/notice/todo-confirm
  */
 import { TODO_CONFIRM_WINDOW_MS, type TodoPromise } from '@dorkos/shared/todo-promise-schemas';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import type { TodoPromiseStore } from '../todo-promise-store.js';
 import { TodoPromiseError, type TodoPromiseActor } from '../todo-promise-types.js';
 import { toTodoPromise } from '../todo-promise-view.js';
@@ -104,9 +104,9 @@ export class TodoConfirm {
     const updated = this.deps.store.update(id, { confirmState: 'confirmed' })!;
     this.deps.clearNotice?.(id);
     recordAudit({
-      action: 'commitment.confirmed',
+      action: 'todo.confirmed',
       operation: 'modify',
-      target: { type: 'commitment', id, containerId: row.agentId },
+      target: { type: 'todo', id, containerId: row.agentId },
       outcome: 'ok',
       change: [{ field: 'confirmState', before: 'asked', after: 'confirmed' }],
       summary: row.what,

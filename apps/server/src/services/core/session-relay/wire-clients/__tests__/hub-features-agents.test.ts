@@ -5,7 +5,8 @@
  * `space-computer-contract` §5.5, W11): a put only with `agents.sync.facts`
  * agreed, a remove under `agents.sync`, every other one refused with
  * `needs_update` while the connection stays, and a put naming any field the
- * allow list does not name refused whole.
+ * allow list does not name refused whole. Each is handed over saying whether
+ * both sides named `agents.sync.launch` (PR2).
  */
 import { describe, expect, it } from 'vitest';
 import { SESSION_RELAY_FEATURES } from '@dorkos/shared/session-relay';
@@ -39,7 +40,24 @@ const request = (body: unknown) => JSON.stringify({ type: 'request', id: 'r1', r
 describe('HubFeatureLink and agents.sync', () => {
   it('hands a put to the copies only with the facts agreed', () => {
     const read = linkAgreeing(['agents.sync', 'agents.sync.facts']).read(request(PUT));
-    expect(read).toEqual({ kind: 'agents', frame: { type: 'request', id: 'r1', request: PUT } });
+    expect(read).toEqual({
+      kind: 'agents',
+      frame: { type: 'request', id: 'r1', request: PUT },
+      launch: false,
+    });
+  });
+
+  it('says the answer carries the launch facts only when both named agents.sync.launch', () => {
+    const named = [...SESSION_RELAY_FEATURES, 'agents.sync', 'agents.sync.facts'];
+    const both = new HubFeatureLink([...named, 'agents.sync.launch'], 'agent-computer');
+    both.read(JSON.stringify({ type: 'features', features: [...named, 'agents.sync.launch'] }));
+    expect(both.read(request(PUT))).toMatchObject({ kind: 'agents', launch: true });
+    // The home names it and this computer does not, or the other way round.
+    const homeOnly = linkAgreeing(['agents.sync', 'agents.sync.facts', 'agents.sync.launch']);
+    expect(homeOnly.read(request(PUT))).toMatchObject({ kind: 'agents', launch: false });
+    const computerOnly = new HubFeatureLink([...named, 'agents.sync.launch'], 'agent-computer');
+    computerOnly.read(JSON.stringify({ type: 'features', features: named }));
+    expect(computerOnly.read(request(PUT))).toMatchObject({ kind: 'agents', launch: false });
   });
 
   it('refuses a put with facts the home did not agree, and keeps the connection', () => {

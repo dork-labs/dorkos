@@ -62,4 +62,11 @@ export const ONBOARDING_SECTIONS: PlaygroundSection[] = [
     category: 'Landing',
     keywords: ['trust', 'notice', 'trusted', 'careful', 'permissions', 'moment', 'without asking'],
   },
+  {
+    id: 'telemetry-card',
+    title: 'Telemetry card',
+    page: 'onboarding',
+    category: 'Landing',
+    keywords: ['telemetry', 'sharing', 'usage data', 'consent', 'privacy', 'moment', 'gdpr'],
+  },
 ];

@@ -53,13 +53,29 @@ import {
   deepMerge,
   describeConfigWrite,
 } from './config-patch.js';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
 import {
   findOperatorOnlyPaths,
   OPERATOR_ONLY_CONFIG_CODE,
   OPERATOR_ONLY_CONFIG_ERROR,
 } from './config-write-policy.js';
 import { describeOperatorOnlyRefusal } from './operator-only-refusal.js';
+import type { AuditApprover } from '@dorkos/shared/audit-schemas';
+import {
+  MAX_AGENT_CHATS_AUDIT_ACTION,
+  MAX_AGENT_CHATS_PATH,
+  MAX_AGENT_CHATS_REFUSAL_CODE,
+  MOVED_SINCE_ASKED,
+  agentChatsRunningNow,
+  maxAgentChatsDoorRefusal,
+  maxAgentChatsInPatch,
+  maxAgentChatsSummary,
+  raisesMaxAgentChats,
+  type MaxAgentChatsChange,
+  type MaxAgentChatsDecision,
+  type MaxAgentChatsTurn,
+} from './agent-chats/max-agent-chats.js';
+import { turnReadOutsideWords } from './outside-words/outside-words-turn.js';
 
 /**
  * A write this caller may not make, in the one shape all three doors answer
@@ -337,6 +353,19 @@ export interface GuardedConfigWrite {
    * come apart the moment a second non-human authority existed.
    */
   writer: DisplayNameWriter;
+  /**
+   * Set by the `config_patch` tool only: the agent's turn making this write.
+   * Its presence makes the door an agent's, so a raise of how many agent chats
+   * run at once is refused here and sent to its own action, whatever
+   * `authority` would allow (`agent-chats/max-agent-chats.ts`).
+   */
+  agentTurn?: MaxAgentChatsTurn;
+  /**
+   * Set only by {@link applyMaxAgentChatsActionWrite}: the
+   * `runtimes.set_max_agent_chats` action already decided this change by its own
+   * rule, and says how, for the log. No door sets it.
+   */
+  maxAgentChatsAction?: MaxAgentChatsDecision;
 }
 
 /**
@@ -432,6 +461,41 @@ function namesCloudRemote(patch: unknown): boolean {
   );
 }
 
+/** The refusal code a general config write answers a `telemetry.channelNotice` patch with. */
+export const SERVER_RECORDED_SETTING_CODE = 'SERVER_RECORDED_SETTING';
+
+/** The sentence that refusal carries. */
+const SERVER_RECORDED_SETTING_MESSAGE =
+  'DorkOS records this itself when it shows the sharing notice. DorkOS changed nothing.';
+
+/** The refusal code a general config write answers a `telemetry.destinations` patch with. */
+export const USE_TELEMETRY_DESTINATIONS_API_CODE = 'USE_TELEMETRY_DESTINATIONS_API';
+
+/** The sentence that refusal carries. */
+const USE_TELEMETRY_DESTINATIONS_API_MESSAGE =
+  'Change where usage data goes in Settings, under Privacy. DorkOS changed nothing.';
+
+/**
+ * Whether a config patch names `telemetry.<key>` at any depth, nested or dotted.
+ *
+ * @param patch - The raw patch a caller supplied.
+ * @param key - The member of `telemetry`.
+ */
+function namesTelemetryKey(patch: unknown, key: string): boolean {
+  if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) return false;
+  const dotted = `telemetry.${key}`;
+  for (const name of Object.keys(patch)) {
+    if (name === dotted || name.startsWith(`${dotted}.`)) return true;
+  }
+  const telemetry = (patch as Record<string, unknown>).telemetry;
+  return (
+    telemetry !== null &&
+    typeof telemetry === 'object' &&
+    !Array.isArray(telemetry) &&
+    Object.hasOwn(telemetry, key)
+  );
+}
+
 /** Refuse settings that only their dedicated consent routes may write. */
 export function refuseDedicatedConfigPaths(requested: unknown): ConfigWriteRefusal | undefined {
   // Step 0, before either bar: what agents may do is never written through a
@@ -464,6 +528,35 @@ export function refuseDedicatedConfigPaths(requested: unknown): ConfigWriteRefus
       error: USE_REMOTE_ACCESS_API_MESSAGE,
       message: USE_REMOTE_ACCESS_API_MESSAGE,
       paths: ['cloud.remote'],
+    };
+  }
+
+  // Step 0, once more: the record that the per-build telemetry notice or card
+  // was shown (ADR 261122-133041, DOR-4999) is written by the server alone,
+  // when it shows one to a person. Refused for every caller, the operator
+  // included: a record nobody was shown would stand in for an answer nobody
+  // gave. `CONFIG_WRITE_POLICY` marks it operator-only as a second line.
+  if (namesTelemetryKey(requested, 'channelNotice')) {
+    return {
+      status: 400,
+      code: SERVER_RECORDED_SETTING_CODE,
+      error: SERVER_RECORDED_SETTING_MESSAGE,
+      message: SERVER_RECORDED_SETTING_MESSAGE,
+      paths: ['telemetry.channelNotice'],
+    };
+  }
+
+  // Step 0, last: where usage data goes and the keys for it (DOR-5000) are
+  // written only by the destination doors on `/api/telemetry-destinations`, behind the
+  // front-door bar and "Confirm it's you", which keep secrets out of config.
+  // Refused for every caller at any depth; `CONFIG_WRITE_POLICY` is the second line.
+  if (namesTelemetryKey(requested, 'destinations')) {
+    return {
+      status: 400,
+      code: USE_TELEMETRY_DESTINATIONS_API_CODE,
+      error: USE_TELEMETRY_DESTINATIONS_API_MESSAGE,
+      message: USE_TELEMETRY_DESTINATIONS_API_MESSAGE,
+      paths: ['telemetry.destinations'],
     };
   }
 }
@@ -499,6 +592,55 @@ export function applyGuardedConfigWrite(write: GuardedConfigWrite): GuardedConfi
     if (refusal) return { ok: false, kind: 'refused', refusal };
   }
 
+  // How many agent chats run at once follows its own action's rule at every
+  // door (`agent-chats/max-agent-chats.ts`): over 64 is refused, a lower is open to anyone,
+  // and only a person raises it here. An agent raises it with the action.
+  // A person's door asks the person bar; an agent's door never raises it.
+  const personRefusal = () =>
+    write.agentTurn === undefined ? authority.refuseOperatorOnly([MAX_AGENT_CHATS_PATH]) : null;
+  const isPerson = () => personRefusal() === undefined;
+  const action = write.maxAgentChatsAction;
+  const namedChats = maxAgentChatsInPatch(requested);
+  const chatsBefore = namedChats ? currentMaxAgentChats() : 0;
+  const chats = maxAgentChatsDoorRefusal(
+    requested,
+    chatsBefore,
+    () => action !== undefined || isPerson()
+  );
+  if (chats) {
+    // A person held back only by the sign-in bar hears that bar, not the agent's answer.
+    const bar = chats.status === 403 ? personRefusal() : undefined;
+    const signIn = bar && bar.code !== OPERATOR_ONLY_CONFIG_CODE ? bar : undefined;
+    return {
+      ok: false,
+      kind: 'refused',
+      refusal: signIn ?? {
+        status: chats.status,
+        code: MAX_AGENT_CHATS_REFUSAL_CODE,
+        error: chats.message,
+        message: chats.message,
+        paths: [MAX_AGENT_CHATS_PATH],
+      },
+    };
+  }
+  // The action's yes covers the value a person saw on the card: once the
+  // setting moved, it no longer applies.
+  if (action?.expectedBefore !== undefined && action.expectedBefore !== chatsBefore) {
+    return {
+      ok: false,
+      kind: 'refused',
+      refusal: {
+        status: 409,
+        code: MAX_AGENT_CHATS_REFUSAL_CODE,
+        error: MOVED_SINCE_ASKED,
+        message: MOVED_SINCE_ASKED,
+        paths: [MAX_AGENT_CHATS_PATH],
+      },
+    };
+  }
+  const chatsRaised =
+    namedChats !== undefined && raisesMaxAgentChats(namedChats.value, chatsBefore);
+
   // The display-name provenance stamp is merged ON TOP of the patch rather
   // than written after it (DOR-1022): folded in, the name and the record of who wrote it
   // land in one write, so no reader can catch a new name still carrying the
@@ -526,11 +668,106 @@ export function applyGuardedConfigWrite(write: GuardedConfigWrite): GuardedConfi
   const touched = describeConfigWrite(result.before, result.config);
   if (touched) {
     logger.info(`[Config] Patched by ${source}: ${touched}`);
-    recordConfigChange(changedConfigLeaves(result.before, result.config), touched);
+    // Agent chats at once gets its own row below, so it is not recorded twice.
+    const leaves = changedConfigLeaves(result.before, result.config).filter(
+      (entry) => entry.field !== MAX_AGENT_CHATS_PATH
+    );
+    if (leaves.length > 0) recordConfigChange(leaves, touched);
+  }
+  if (namedChats) {
+    recordMaxAgentChatsChange({
+      before: result.before.runtimes.maxAgentChats,
+      after: result.config.runtimes.maxAgentChats,
+      ...(action ?? {
+        allowedBy: chatsRaised || isPerson() ? 'person' : 'lower',
+        marked: write.agentTurn ? turnReadOutsideWords(write.agentTurn) : false,
+        ...(write.agentTurn?.sessionId ? { sessionId: write.agentTurn.sessionId } : {}),
+        ...(writer.kind === 'agent' && writer.agentName ? { actorName: writer.agentName } : {}),
+      }),
+    });
   }
   reportTrustStopMoves(result.before, result.config, { source, writer });
 
   return { ok: true, config: result.config, warnings: result.warnings };
+}
+
+/**
+ * How many agent chats may run at once right now, as stored. When it can't be
+ * read, 1: then every value above 1 counts as a raise, which is the safe answer.
+ */
+export function currentMaxAgentChats(): number {
+  const stored = configManager.get('runtimes')?.maxAgentChats;
+  return typeof stored === 'number' ? stored : 1;
+}
+
+/** What a person reads for login off, where nobody is signed in to name. */
+const LOCAL_OPERATOR = 'Local operator';
+
+/** Who said yes on the card, for the row's own field (DOR-5626). */
+function approverOf(decidedByUserId: string | undefined): AuditApprover | undefined {
+  const accounts = auditTrail()?.accounts;
+  if (!accounts) return undefined;
+  if (decidedByUserId === undefined) {
+    const { accountId } = accounts.unidentified(LOCAL_OPERATOR);
+    return { accountId, name: LOCAL_OPERATOR, signedIn: false };
+  }
+  const { accountId, name } = accounts.forUser(decidedByUserId);
+  return { accountId, name, signedIn: true };
+}
+
+/**
+ * Record one change of how many agent chats run at once: one
+ * `runtimes.max_agent_chats.changed` row, visible to the whole space, which the
+ * Activity feed shows as one line. Who changed it is the current audit scope
+ * (the agent whose call it was, or the request). Says nothing when nothing
+ * changed.
+ *
+ * @param change - The change.
+ */
+function recordMaxAgentChatsChange(change: MaxAgentChatsChange): void {
+  if (change.before === change.after) return;
+  const approver = change.allowedBy === 'ask' ? approverOf(change.decidedByUserId) : undefined;
+  recordAudit({
+    ...(change.sessionId ? { source: { surface: 'mcp', sessionId: change.sessionId } } : {}),
+    action: MAX_AGENT_CHATS_AUDIT_ACTION,
+    operation: 'modify',
+    target: { type: 'config', id: MAX_AGENT_CHATS_PATH, name: 'Agent chats at once' },
+    outcome: 'ok',
+    change: [
+      { field: MAX_AGENT_CHATS_PATH, before: change.before, after: change.after },
+      { field: 'allowedBy', after: change.allowedBy },
+      { field: 'markedTurn', after: change.marked },
+      { field: 'runningChats', after: agentChatsRunningNow() },
+    ],
+    ...(change.reason ? { reason: change.reason } : {}),
+    ...(change.approvalId ? { links: { approvalId: change.approvalId } } : {}),
+    ...(approver ? { approver } : {}),
+    summary: maxAgentChatsSummary(change),
+    visibility: 'space',
+  });
+}
+
+/**
+ * The `runtimes.set_max_agent_chats` action's write, once its handler decided
+ * it by the action's rule (`agent-chats/max-agent-chats.ts`): one fixed leaf through the
+ * guarded step, logged with how it was allowed.
+ *
+ * @param after - The new value.
+ * @param decided - How the action allowed it, for the log.
+ * @param writer - The agent or person making it.
+ */
+export function applyMaxAgentChatsActionWrite(
+  after: number,
+  decided: MaxAgentChatsDecision,
+  writer: DisplayNameWriter
+): GuardedConfigWriteResult {
+  return applyGuardedConfigWrite({
+    patch: { runtimes: { maxAgentChats: after } },
+    authority: OPERATOR_TOOL_AUTHORITY,
+    source: 'the set_max_agent_chats action',
+    writer,
+    maxAgentChatsAction: decided,
+  });
 }
 
 /**
@@ -569,14 +806,31 @@ function recordConfigChange(
   touched: string,
   via?: string
 ): void {
+  const ownerOnly = change.some((entry) => isOwnerOnlyAuditField(entry.field));
   recordAudit({
     action: 'config.changed',
     operation: 'modify',
     target: { type: 'config', id: 'config.json', name: 'Settings' },
     outcome: 'ok',
-    change,
+    change: change.map((entry) =>
+      isOwnerOnlyAuditField(entry.field) ? { field: entry.field, redacted: true } : entry
+    ),
     summary: via ? `Changed settings through ${via}: ${touched}` : `Changed settings: ${touched}`,
+    ...(ownerOnly ? { visibility: 'admins' as const } : {}),
   });
+}
+
+/**
+ * Settings whose values never enter the audit log, and whose rows only admins
+ * read: where usage data goes names hosts and key references (DOR-5000).
+ */
+const OWNER_ONLY_AUDIT_PATHS = ['telemetry.destinations'] as const;
+
+/** Whether a changed field is, holds or sits inside an owner-only setting. */
+function isOwnerOnlyAuditField(field: string): boolean {
+  return OWNER_ONLY_AUDIT_PATHS.some(
+    (path) => field === path || field.startsWith(`${path}.`) || path.startsWith(`${field}.`)
+  );
 }
 
 /**

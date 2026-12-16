@@ -192,14 +192,14 @@ const NODE_PTY_BAN = {
   message:
     'node-pty imports are confined to services/terminal/. Spawn PTYs through the terminal service, not directly.',
 };
-// OpenTelemetry is confined to services/observability/ (DOR-294), mirroring the
+// OpenTelemetry is confined to services/telemetry/ (DOR-294), mirroring the
 // SDK-confinement posture: the rest of the server instruments through the
 // observability helpers (withSpan, startSpan, traceRuntime, traceRelay), so the
 // tracing wiring has exactly one owner and stays trivially off-by-default.
 const OTEL_BAN = {
   group: ['@opentelemetry/*'],
   message:
-    'OpenTelemetry imports are confined to services/observability/. Instrument through the observability helpers instead.',
+    'OpenTelemetry imports are confined to services/telemetry/. Instrument through the observability helpers instead.',
 };
 // Express left the server in DOR-2818 (ADR 261009-192542): every route is Hono
 // (`http/hono-api.ts`). It runs in exactly one place, the extension host, where
@@ -321,7 +321,7 @@ const OWNER_DIRS = [
   'src/services/runtimes/opencode/**',
   'src/services/runtimes/doe/**',
   'src/services/terminal/**',
-  'src/services/observability/**',
+  'src/services/telemetry/**',
 ];
 /** What stays banned in tests: everything but Express (see `EXPRESS_BAN`). */
 const TEST_CONFINED = ALL_CONFINED.filter((ban) => ban !== EXPRESS_BAN);
@@ -628,7 +628,7 @@ export default defineConfig([
     ALL_CONFINED.filter((ban) => ban !== NODE_PTY_BAN)
   ),
   ...confineDirectory(
-    'src/services/observability',
+    'src/services/telemetry',
     ALL_CONFINED.filter((ban) => ban !== OTEL_BAN)
   ),
   ...confineDirectory(

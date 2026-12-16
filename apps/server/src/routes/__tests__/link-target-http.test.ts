@@ -31,7 +31,7 @@ import type { AgentIdentity } from '../../services/core/agent-identity/index.js'
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../services/audit/session-visibility.js';
+} from '../../services/record/audit/session-visibility.js';
 import { RoomError } from '../../services/rooms/room-errors.js';
 import { linkDomain } from '../../services/core/links/link-capabilities.js';
 import { createDorkLinkLookups } from '../../services/core/links/link-lookups.js';

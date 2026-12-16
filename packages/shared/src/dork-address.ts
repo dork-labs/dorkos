@@ -47,6 +47,8 @@ const CHANNEL_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,79}$/;
 /**
  * The longest `handle.space` pair an emailable address may have, so the email
  * local part with a `+name` stays within RFC 5321's 64 characters.
+ *
+ * @internal Exported for testing.
  */
 export const EMAIL_PAIR_MAX_LENGTH = 40;
 
@@ -68,6 +70,8 @@ export const ADDRESS_SPACE_KIND_WORDS = [...DORK_KINDS, 'project'] as const;
  * Matched on a skeleton with `-` and `_` removed ({@link isReservedAddressWord}),
  * so `no-reply`, `no_reply` and `noreply` are one word and the list names each
  * word once.
+ *
+ * @internal Exported for testing.
  */
 export const RESERVED_ADDRESS_WORDS: readonly string[] = [
   'postmaster',
@@ -100,7 +104,7 @@ const RESERVED_SKELETONS: ReadonlySet<string> = new Set(RESERVED_ADDRESS_WORDS.m
  * @param word - A lowercase space slug or handle.
  * @returns True when no address may use it.
  */
-export function isReservedAddressWord(word: string): boolean {
+function isReservedAddressWord(word: string): boolean {
   return RESERVED_SKELETONS.has(skeleton(word));
 }
 
@@ -115,20 +119,20 @@ export interface DorkAddress {
 }
 
 /** A display form: the address with its space optional (dropped inside your own space). */
-export interface DorkDisplay {
+interface DorkDisplay {
   readonly handle: string;
   readonly name?: string;
   readonly space?: string;
 }
 
 /** A `#channel[@space]` mention. */
-export interface DorkChannelMention {
+interface DorkChannelMention {
   readonly channel: string;
   readonly space?: string;
 }
 
 /** Why a string is not an address or a rendering of one. */
-export type DorkAddressRefusal =
+type DorkAddressRefusal =
   | 'not-a-string'
   | 'no-scheme'
   | 'bad-shape'
@@ -140,7 +144,7 @@ export type DorkAddressRefusal =
   | 'reserved';
 
 /** Options for parsing what a person or a mail envelope wrote. */
-export interface FoldOptions {
+interface FoldOptions {
   /** Fold ASCII upper case to lower before checking. Default false: refuse it. */
   readonly foldCase?: boolean;
 }
@@ -211,6 +215,7 @@ export function parseDorkAddress(input: unknown): Result<DorkAddress> {
  * @param address - The address.
  * @returns Its canonical string.
  * @throws {TypeError} When a part does not fit the grammar or is reserved.
+ * @internal Exported for testing.
  */
 export function formatDorkAddress(address: DorkAddress): string {
   const problem = checkAddress(address);
@@ -225,6 +230,7 @@ export function formatDorkAddress(address: DorkAddress): string {
  * @param input - What a person typed or a surface showed.
  * @param options - `foldCase` to accept what a person typed in mixed case.
  * @returns The parts, or the reason it is not a display form.
+ * @internal Exported for testing.
  */
 export function parseDorkDisplay(input: unknown, options?: FoldOptions): Result<DorkDisplay> {
   if (typeof input !== 'string') return refuse('not-a-string');
@@ -247,6 +253,7 @@ export function parseDorkDisplay(input: unknown, options?: FoldOptions): Result<
  * @param ownSpace - The viewer's own org slug, if any.
  * @returns `handle[+name][@space]`.
  * @throws {TypeError} When a part does not fit the grammar.
+ * @internal Exported for testing.
  */
 export function formatDorkDisplay(display: DorkDisplay, ownSpace?: string): string {
   const problem =
@@ -273,6 +280,7 @@ export function formatDorkDisplay(display: DorkDisplay, ownSpace?: string): stri
  * @param input - The mention, sigil included.
  * @param options - `foldCase` to accept what a person typed in mixed case.
  * @returns The handle and optional space.
+ * @internal Exported for testing.
  */
 export function parseDorkMention(
   input: unknown,
@@ -293,6 +301,7 @@ export function parseDorkMention(
  * @param input - The mention, sigil included.
  * @param options - `foldCase` to accept what a person typed in mixed case.
  * @returns The channel slug and optional space.
+ * @internal Exported for testing.
  */
 export function parseDorkChannelMention(
   input: unknown,
@@ -321,6 +330,7 @@ export function parseDorkChannelMention(
  * @param handle - The address handle.
  * @param space - The org slug.
  * @returns True when the pair fits.
+ * @internal Exported for testing.
  */
 export function fitsEmailLocalPart(handle: string, space: string): boolean {
   return handle.length + 1 + space.length <= EMAIL_PAIR_MAX_LENGTH;
@@ -334,6 +344,7 @@ export function fitsEmailLocalPart(handle: string, space: string): boolean {
  * @param input - The local part.
  * @param options - `foldCase` to fold a mixed-case recipient, as mail allows.
  * @returns The address it names.
+ * @internal Exported for testing.
  */
 export function parseEmailLocalPart(input: unknown, options?: FoldOptions): Result<DorkAddress> {
   if (typeof input !== 'string') return refuse('not-a-string');
@@ -353,6 +364,7 @@ export function parseEmailLocalPart(input: unknown, options?: FoldOptions): Resu
  * @param address - The address.
  * @returns The local part, without `@` or domain.
  * @throws {TypeError} When a part does not fit, or the pair is too long to email.
+ * @internal Exported for testing.
  */
 export function formatEmailLocalPart(address: DorkAddress): string {
   const problem = checkAddress(address);

@@ -40,7 +40,7 @@ import {
   deleteOrDeclineTask,
   PROJECT_COPY_DELETE_REFUSAL,
 } from '../services/tasks/lifecycle/delete-task.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import { broadcastTasksChanged } from '../services/tasks/task-sse-events.js';
 import { clearsTheAgentBar, requireOperatorCookieUnderLogin } from '../lib/caller-authority.js';
 import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';

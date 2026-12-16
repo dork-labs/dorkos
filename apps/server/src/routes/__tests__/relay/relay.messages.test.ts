@@ -5,7 +5,7 @@ import { SERVER_MANAGED_PREFIXES } from '@dorkos/relay';
 import { TASK_CANCEL_SUBJECT_PREFIX } from '@dorkos/shared/relay-schemas';
 import { relayRoutesListener } from '../relay-routes-listener.js';
 import { markIngress } from '../../../services/core/remote/ingress-mark.js';
-import type { ActivityService } from '../../../services/activity/activity-service.js';
+import type { ActivityService } from '../../../services/record/activity/activity-service.js';
 import type { AdapterManager } from '../../../services/relay/adapter-manager.js';
 import {
   createMockRelayCore,

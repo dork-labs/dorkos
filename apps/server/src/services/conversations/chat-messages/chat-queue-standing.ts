@@ -45,7 +45,7 @@ export interface YourMessage extends Partial<QueueStanding> {
  * @param chatId - The receiving chat.
  * @param queueMessageId - The queue row the message rides on.
  */
-export function queueStanding(chatId: string, queueMessageId: string): QueueStanding | undefined {
+function queueStanding(chatId: string, queueMessageId: string): QueueStanding | undefined {
   const rows = getMessageQueueStore()?.list(queueKeyOf(chatId)) ?? [];
   const index = rows.findIndex((row) => row.id === queueMessageId);
   if (index < 0) return undefined;
@@ -105,6 +105,8 @@ const NOT_DELIVERED: Record<TurnRefusal | typeof TURN_NO_ANSWER, string> = {
   'account-pin':
     'Not delivered: that chat runs on another account. Its person needs to restart it.',
   'package-command-unavailable': 'Not delivered: the installed command is unavailable.',
+  'runtime-not-ready':
+    'Not delivered: the agent in that chat didn’t finish getting ready. Send it again.',
 };
 
 /**

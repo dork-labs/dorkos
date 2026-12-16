@@ -50,6 +50,7 @@ import {
   type OperatorToolResult,
 } from '../operator-tool-handlers.js';
 import { operatorDomain } from '../operator-capabilities.js';
+import { configGetSnapshot } from '../config-get/config-get-snapshot.js';
 import { logger } from '../../../../lib/logger.js';
 
 /** Parse the JSON payload out of an MCP text-content tool result. */
@@ -189,6 +190,51 @@ describe('config_get', () => {
 
     // No withheld value appears anywhere in the serialized payload.
     expect(result.content[0].text).not.toMatch(/secret/);
+  });
+
+  describe('telemetry switches (DOR-4406)', () => {
+    const stored = {
+      install: true,
+      heartbeat: true,
+      usage: false,
+      errorReporting: true,
+      aiMetadata: false,
+      linkAnalyticsToAccount: false,
+    };
+    const unanswered = { userHasDecided: false, lastPromptedVersion: null, ...stored };
+    type Payload = {
+      telemetry: Record<string, unknown>;
+      telemetrySource: { stored: Record<string, unknown>; offByEnvironment: boolean };
+    };
+
+    it('shows unanswered Tier 1 channels off, with the stored values beside them', async () => {
+      mocks.configStore = { version: 1, telemetry: unanswered };
+      const payload = parsePayload<Payload>(await createConfigGetHandler()());
+      expect(payload.telemetry).toMatchObject({ install: false, heartbeat: false, usage: false });
+      expect(payload.telemetry.userHasDecided).toBe(false);
+      expect(payload.telemetrySource.stored).toEqual(stored);
+    });
+
+    it('shows every switch off when an env kill switch is set', () => {
+      const config = { version: 1, telemetry: { ...unanswered, userHasDecided: true } };
+      const payload = configGetSnapshot(config as never, { DO_NOT_TRACK: '1' }) as Payload;
+      for (const name of Object.keys(stored)) expect(payload.telemetry[name]).toBe(false);
+      expect(payload.telemetrySource).toEqual({ stored, offByEnvironment: true });
+    });
+
+    it('shows the stored switches when the person answered and nothing forces them off', () => {
+      const config = { version: 1, telemetry: { ...unanswered, userHasDecided: true } };
+      const payload = configGetSnapshot(config as never, {}) as Payload;
+      expect(payload.telemetry).toMatchObject(stored);
+      expect(payload.telemetrySource.offByEnvironment).toBe(false);
+    });
+
+    it('shows a new install’s account link in force, and leaves it out of what is stored', () => {
+      const { linkAnalyticsToAccount: _none, ...fresh } = unanswered;
+      const payload = configGetSnapshot({ version: 1, telemetry: fresh } as never, {}) as Payload;
+      expect(payload.telemetry.linkAnalyticsToAccount).toBe(false);
+      expect(payload.telemetrySource.stored).not.toHaveProperty('linkAnalyticsToAccount');
+    });
   });
 });
 

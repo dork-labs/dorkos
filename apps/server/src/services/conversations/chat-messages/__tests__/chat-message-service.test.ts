@@ -13,7 +13,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { chatMessageFenceNonces } from '@dorkos/shared/chat-messages';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 
-vi.mock('../../../audit/audit-trail.js', () => ({ recordAudit: vi.fn() }));
+vi.mock('../../../record/audit/audit-trail.js', () => ({ recordAudit: vi.fn() }));
 // Which chats' turns hold a network mark, as `marksOf` reads them. In production the levels a chat
 // hands on (`passedOnLevelOf`) never carry the hold, so this is the only place it shows.
 const heldChats = vi.hoisted(() => new Set<string>());
@@ -28,7 +28,7 @@ vi.mock('../../../core/turn-power/turn-levels.js', async (importOriginal) => {
   };
 });
 
-import { recordAudit } from '../../../audit/audit-trail.js';
+import { recordAudit } from '../../../record/audit/audit-trail.js';
 import { initAgentPause, resetAgentPause } from '../../../mesh/pause/agent-pause.js';
 import { ceilingOnlyRecords, marksOfCeiling } from '../../../core/turn-power/turn-marks.js';
 import { rowsCarryHold } from '../chat-message-ceiling.js';

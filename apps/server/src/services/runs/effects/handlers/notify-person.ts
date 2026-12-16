@@ -3,11 +3,10 @@
  * that tells the person a turn finished, so the "finished" row survives the
  * process dying between the turn's end and the row being written.
  *
- * **Which turns.** Exactly the turns today's emitter tells: the projector's
- * emitter (`notifications/emitters/session-lifecycle.ts`) still decides, at
- * the turn's own `streaming → idle` transition and with all of its own skips;
- * for a turn with a run it hands the turn to the record (`TurnNotices.claim`)
- * instead of writing the row itself.
+ * **Which turns.** A run whose turn finished, claimed by the record itself at
+ * its `turn_end` (`TurnNotices.claim`), minus the turns no person is told
+ * about: a schedule's, a beat's and another chat's. A turn with no run tells
+ * nobody (step C13).
  *
  * **When it is written** (§4.7). In the transaction that records the run's
  * ending at `turn_end`, when the agent acted, since no pause can put the turn
@@ -38,6 +37,7 @@ import type { NewEffect } from '../effect-store.js';
 import type { EffectAnswer, EffectContext, EffectHandler } from '../worker.js';
 import { WorkNotStartedPayloadSchema } from '../work-not-started.js';
 import { RestartNoticePayloadSchema } from '../restart-notices.js';
+import { WakeNotDeliveredPayloadSchema } from '../wake-not-delivered.js';
 
 /** How long a "finished" notice may still be told (§6.2). */
 export const NOTIFY_PERSON_NOT_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -51,26 +51,21 @@ const TurnFinishedPayloadSchema = z.strictObject({
   ending: z.string().min(1),
   /** When the turn finished: its `turn_end`, or its settle. */
   at: z.string().min(1),
-  /** What to call the chat, as the emitter's folder named it: DorkOS copy, not a path. */
+  /** What to call the chat, DorkOS copy, not a path: on a notice an older build saved. */
   sessionLabel: z.string().min(1).optional(),
   agentId: z.string().min(1).optional(),
 });
 
 /**
- * The "finished" notice for a run's turn.
+ * The "finished" notice for a run's turn: the run's own agent, and the chat's
+ * name read when it is told (`placeOf`).
  *
  * @param run - The run.
  * @param ending - Its ending as recorded now.
  * @param now - The clock, epoch ms: when the turn finished.
- * @param place - The chat's folder and agent as the emitter knew them.
  */
-export function turnFinishedNotice(
-  run: TurnRun,
-  ending: string,
-  now: number,
-  place: ChatPlace = {}
-): NewEffect {
-  const agentId = place.agentId ?? run.agentId ?? undefined;
+export function turnFinishedNotice(run: TurnRun, ending: string, now: number): NewEffect {
+  const agentId = run.agentId ?? undefined;
   return {
     kind: 'notify_person',
     key: `notify:${run.id}:${ending}`,
@@ -82,7 +77,6 @@ export function turnFinishedNotice(
       sessionId: run.sessionId,
       ending,
       at: new Date(now).toISOString(),
-      ...(place.cwd ? { sessionLabel: sessionLabelFor(place.cwd) } : {}),
       ...(agentId ? { agentId } : {}),
     } satisfies z.infer<typeof TurnFinishedPayloadSchema>,
     delivery: 'repeatable',
@@ -91,7 +85,7 @@ export function turnFinishedNotice(
 }
 
 /** Where a chat runs, as far as this boot can tell, for the row's label and agent. */
-export interface ChatPlace {
+interface ChatPlace {
   /** The folder its runtime runs it in. */
   cwd?: string;
   /** The agent whose home that folder is. */
@@ -106,6 +100,8 @@ export interface NotifyPersonDeps {
    * the row says "A chat finished".
    */
   placeOf?: (sessionId: string) => ChatPlace;
+  /** A mini app's manifest name, by its id. Absent, the row names the app by its id. */
+  appNameOf?: (extensionId: string) => string | undefined;
 }
 
 /**
@@ -145,10 +141,22 @@ export function notifyPersonHandler(deps: NotifyPersonDeps = {}): EffectHandler 
         const { notice: _notice, ...payload } = restarted.data;
         return tell(ctx, (onStored) => notify('turn.restarted', payload, { onStored }));
       }
+      const wakeExpired = WakeNotDeliveredPayloadSchema.safeParse(effect.payload);
+      if (wakeExpired.success) {
+        const { fireId, sessionId, extensionId } = wakeExpired.data;
+        const payload = {
+          fireId,
+          sessionId,
+          sessionLabel: sessionLabelFor(deps.placeOf?.(sessionId).cwd),
+          extensionId,
+          name: deps.appNameOf?.(extensionId) ?? extensionId,
+        };
+        return tell(ctx, (onStored) => notify('wake.expired', payload, { onStored }));
+      }
       const parsed = TurnFinishedPayloadSchema.safeParse(effect.payload);
       if (!parsed.success) return { kind: 'drop', reason: 'unreadable_payload' };
       const notice = parsed.data;
-      // What the emitter named, else what this boot can still find.
+      // What an older notice named, else what this boot can still find.
       const place =
         notice.sessionLabel !== undefined && notice.agentId !== undefined
           ? {}

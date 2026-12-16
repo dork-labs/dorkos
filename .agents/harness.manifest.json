@@ -28,11 +28,6 @@
       "reason": "Needs a portability pass before moving into the shared canonical layer."
     },
     {
-      "name": "orchestrating-parallel-work",
-      "path": ".claude/skills/orchestrating-parallel-work",
-      "reason": "Framed around the Claude Code Agent tool, subagent roster, and SendMessage follow-ups."
-    },
-    {
       "name": "reading-session-transcripts",
       "path": ".claude/skills/reading-session-transcripts",
       "reason": "Planned as the first renamed Codex wrapper: reading-claude-code-transcripts."
@@ -60,7 +55,7 @@
     {
       "name": "maintaining-dependencies",
       "path": ".claude/skills/maintaining-dependencies",
-      "reason": "The judgment half of /app:upgrade, a Claude command; cites the git guard, the /app:* commands and Claude-only skills by name."
+      "reason": "The judgment half of /app-upgrade, a Claude-only skill; cites the git guard, the /app-* skills and Claude-only skills by name."
     },
     {
       "name": "upgrading-runtime-dependencies",
@@ -70,7 +65,127 @@
     {
       "name": "working-in-worktrees",
       "path": ".claude/skills/working-in-worktrees",
-      "reason": "Same undeclared drift as above. Genuinely Claude-coupled: it drives the EnterWorktree/ExitWorktree tools and the /worktree:* commands. The portable half is the janitor it points at (scripts/worktree-janitor.sh), which any harness can run."
+      "reason": "Same undeclared drift as above. Genuinely Claude-coupled: it drives the EnterWorktree/ExitWorktree tools and the /worktree-* skills. The portable half is the janitor it points at (scripts/worktree-janitor.sh), which any harness can run."
+    },
+    {
+      "name": "cc-notify-on",
+      "path": ".claude/skills/cc-notify-on",
+      "reason": "Was /cc:notify:on (DOR-2146). Adds a Stop hook to Claude Code's own settings.json; no other harness has that file."
+    },
+    {
+      "name": "cc-notify-off",
+      "path": ".claude/skills/cc-notify-off",
+      "reason": "Was /cc:notify:off (DOR-2146). Removes the Stop hook cc-notify-on adds to Claude Code's settings.json."
+    },
+    {
+      "name": "cc-notify-status",
+      "path": ".claude/skills/cc-notify-status",
+      "reason": "Was /cc:notify:status (DOR-2146). Reads Claude Code's settings.json for the cc-notify-on hook."
+    },
+    {
+      "name": "handoff-prompt",
+      "path": ".claude/skills/handoff-prompt",
+      "reason": "Was the /handoff-prompt command (DOR-2146). Fills its context with Claude Code's !`cmd` injection, which Codex and OpenCode print literally."
+    },
+    {
+      "name": "worktree-create",
+      "path": ".claude/skills/worktree-create",
+      "reason": "Was /worktree:create (DOR-2146). It ends by moving the session into the new worktree with Claude Code's EnterWorktree tool."
+    },
+    {
+      "name": "debug-api",
+      "path": ".claude/skills/debug-api",
+      "reason": "Was /debug:api (DOR-2146). Its steps dispatch Claude Code's Agent tool and drive MCP browser tools by name."
+    },
+    {
+      "name": "debug-browser",
+      "path": ".claude/skills/debug-browser",
+      "reason": "Was /debug:browser (DOR-2146). Its steps drive MCP browser tools and Claude Code's Agent tool by name."
+    },
+    {
+      "name": "debug-performance",
+      "path": ".claude/skills/debug-performance",
+      "reason": "Was /debug:performance (DOR-2146). Its steps dispatch Claude Code's Agent tool and drive MCP browser tools by name."
+    },
+    {
+      "name": "debug-test",
+      "path": ".claude/skills/debug-test",
+      "reason": "Was /debug:test (DOR-2146). It escalates to the Claude Code typescript-expert agent and allows context7 MCP tools; the portable method is debugging-test-failures."
+    },
+    {
+      "name": "debug-types",
+      "path": ".claude/skills/debug-types",
+      "reason": "Was /debug:types (DOR-2146). It escalates to the Claude Code typescript-expert agent and allows context7 MCP tools; the portable method is debugging-typescript-errors."
+    },
+    {
+      "name": "spec-audit",
+      "path": ".claude/skills/spec-audit",
+      "reason": "Was /spec:audit (DOR-2146). It reads the audit report through Claude Code's !`cmd` injection, which Codex and OpenCode print literally."
+    },
+    {
+      "name": "spec-feedback",
+      "path": ".claude/skills/spec-feedback",
+      "reason": "Was /spec:feedback (DOR-2146). It always dispatches Claude Code's Explore subagent to investigate the affected code."
+    },
+    {
+      "name": "chat-rooms-test",
+      "path": ".claude/skills/chat-rooms-test",
+      "reason": "Was /chat:rooms-test (DOR-2146). It drives the Playwright MCP plugin's browser tools by their Claude Code names."
+    },
+    {
+      "name": "chat-self-test",
+      "path": ".claude/skills/chat-self-test",
+      "reason": "Was /chat:self-test (DOR-2146). It drives Claude Code's browser tools by name (claude-in-chrome, or the Playwright MCP plugin)."
+    },
+    {
+      "name": "chat-session-switch-test",
+      "path": ".claude/skills/chat-session-switch-test",
+      "reason": "Was /chat:session-switch-test (DOR-2146). It drives the Playwright MCP plugin's browser tools by their Claude Code names."
+    },
+    {
+      "name": "browsertest",
+      "path": ".claude/skills/browsertest",
+      "reason": "Was /browsertest (DOR-2146). It drives the Playwright MCP plugin's browser tools by their Claude Code names."
+    },
+    {
+      "name": "browsertest-maintain",
+      "path": ".claude/skills/browsertest-maintain",
+      "reason": "Was /browsertest:maintain (DOR-2146). It drives the Playwright MCP plugin's browser tools by their Claude Code names."
+    },
+    {
+      "name": "app-upgrade",
+      "path": ".claude/skills/app-upgrade",
+      "reason": "Was /app:upgrade (DOR-2146). It allows and calls context7 by its Claude Code MCP names and sends PushNotification; the judgment it leans on is maintaining-dependencies."
+    },
+    {
+      "name": "app-runtime-upgrade",
+      "path": ".claude/skills/app-runtime-upgrade",
+      "reason": "Was /app:runtime-upgrade (DOR-2146). Its steps call context7 by its Claude Code MCP names."
+    },
+    {
+      "name": "system-ask",
+      "path": ".claude/skills/system-ask",
+      "reason": "Was /system:ask (DOR-2146). It answers by dispatching Claude Code's claude-code-guide agent and other skills through the Skill tool."
+    },
+    {
+      "name": "system-learn",
+      "path": ".claude/skills/system-learn",
+      "reason": "Was /system:learn (DOR-2146). It experiments and codifies into the Claude Code harness, calling other skills through the Skill tool."
+    },
+    {
+      "name": "system-release",
+      "path": ".claude/skills/system-release",
+      "reason": "Was /system:release (DOR-2146). It reads release state through Claude Code's !`cmd` injection and dispatches subagents for the release analysis."
+    },
+    {
+      "name": "system-review",
+      "path": ".claude/skills/system-review",
+      "reason": "Was /system:review (DOR-2146). It audits the Claude Code harness itself (.claude/), with the claude-code-guide agent and the Agent tool."
+    },
+    {
+      "name": "system-update",
+      "path": ".claude/skills/system-update",
+      "reason": "Was /system:update (DOR-2146). It changes the Claude Code harness itself (.claude/), with the claude-code-guide agent and the Skill tool."
     }
   ],
   "hookPolicies": [

@@ -11,6 +11,7 @@ import { problem, problemBody, sendProblem, validationProblem } from '@dorkos/ht
 import type { Problem } from '@dorkos/shared/problem';
 import { marketplaceProblemOf } from '../../services/marketplace/lib/error-problem.js';
 import { AdapterError } from '../../services/relay/adapter-error.js';
+import { WITHDRAW_PENDING_HINT } from '../../services/marketplace-mcp/confirmation-provider.js';
 
 /**
  * Body schema for `POST /api/marketplace/packages/:name/previews` and
@@ -86,7 +87,14 @@ export type UpdateRefusal =
   /** What a reinstall would run now is not what the caller was shown. */
   | { kind: 'changed'; changed: ApprovableUpdate[] }
   /** A person has been asked; the caller retries with the token once they approve. */
-  | { kind: 'pending'; token: string; updates: ApprovableUpdate[]; reason?: string }
+  | {
+      kind: 'pending';
+      token: string;
+      /** The card that is waiting, which the agent may withdraw (DOR-4965). */
+      approvalId: string;
+      updates: ApprovableUpdate[];
+      reason?: string;
+    }
   /** A person said no, or the card could not be raised honestly. */
   | { kind: 'declined'; reason: string };
 
@@ -111,11 +119,12 @@ export function updateRefusalResponse(c: Context, refusal: UpdateRefusal): Respo
         {
           status: 'requires_confirmation',
           confirmationToken: refusal.token,
+          approvalId: refusal.approvalId,
           updates: refusal.updates,
           message:
             `${refusal.reason ? `${refusal.reason} ` : ''}A person must approve these updates in ` +
             'DorkOS before anything is reinstalled. Send the same request again with this ' +
-            'confirmationToken once they have.',
+            `confirmationToken once they have. ${WITHDRAW_PENDING_HINT}`,
         },
         202
       );

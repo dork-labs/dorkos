@@ -40,7 +40,7 @@ import {
 } from './relay-adapter-http.js';
 import { BINDING_NOT_FOUND, BINDINGS_STARTING, TRACING_OFF } from './relay-problems.js';
 import { registerSettingRoutes } from './relay-adapter-setting-routes.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
 
 /** What the connection routes read. */
 export interface AdapterRouteDeps {

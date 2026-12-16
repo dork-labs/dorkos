@@ -309,12 +309,14 @@ export const UNRECOGNISED = 'unrecognised' as const;
  * as the wrapped enum itself, so a consumer can still narrow on it.
  *
  * @param known - The published enum of known members.
+ * @param options - `maxLength` refuses an unknown value longer than that, for a
+ *   field that must never carry free text.
  */
-export function tolerantEnum<T extends z.ZodEnum>(known: T) {
+export function tolerantEnum<T extends z.ZodEnum>(known: T, options: { maxLength?: number } = {}) {
+  const unknown = options.maxLength === undefined ? z.string() : z.string().max(options.maxLength);
   return z.union([
     known,
-    z
-      .string()
+    unknown
       .transform((): typeof UNRECOGNISED => UNRECOGNISED)
       .describe('A value this release does not know. It reads as unrecognised.'),
   ]);

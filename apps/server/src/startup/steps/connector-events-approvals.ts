@@ -32,7 +32,7 @@ import {
   createComputerAsks,
   setAskApprovals,
 } from '../../services/core/approvals/computer-asks/index.js';
-import { DocChannelMetrics } from '../../services/observability/doc-channel-metrics.js';
+import { DocChannelMetrics } from '../../services/telemetry/doc-channel-metrics.js';
 import { createDocChannelHttpComposition } from '../../services/canvas/doc-channel/http-composition.js';
 import { identifyCaller } from '../../services/core/capabilities/context/caller.js';
 import { roomAuthorFacts, roomWorkSpace } from '../../services/rooms/service/room-author-facts.js';

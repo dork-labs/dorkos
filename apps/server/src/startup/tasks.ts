@@ -9,7 +9,7 @@
 import type { MeshCore } from '@dorkos/mesh';
 import type { HonoApiDeps } from '../http/hono-api.js';
 import { logger, logError } from '../lib/logger.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
 import { keepAwakeService } from '../services/core/keep-awake/index.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { resolveScheduleParkPayload } from '../services/notifications/emitters/schedule-park.js';

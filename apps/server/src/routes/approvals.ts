@@ -125,7 +125,7 @@ import type {
   DecisionAuthorityResult,
   LoginEnabledLookup,
 } from '../services/core/approvals/index.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
 import {
   decisionAuthority,
   decisionRefusalProblem,

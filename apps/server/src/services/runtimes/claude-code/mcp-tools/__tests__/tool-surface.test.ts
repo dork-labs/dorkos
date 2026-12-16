@@ -12,7 +12,7 @@
  *   every message (the server is rebuilt per dispatch), which is a relaunch
  *   storm that throws away every conversation's prompt cache.
  *
- * So every case here builds the REAL `createDorkOsToolServer` over the real
+ * So every case here builds the REAL `composeDorkOsToolServer` over the real
  * docs registry, the way a launch does.
  *
  * @vitest-environment node
@@ -35,7 +35,8 @@ vi.mock('../../../../../lib/logger.js', () => ({
 }));
 vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn().mockResolvedValue(null) }));
 
-import { createDorkOsToolServer, dorkosToolSurfaceOf } from '../index.js';
+import { composeDorkOsToolServer } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
+import { dorkosToolSurfaceOf } from '../index.js';
 import { toolSurfaceDigest } from '../tool-surface.js';
 import { composeCapabilityRegistryForDocs } from '../../../../core/self-description/dorkos-registry.js';
 import { composeDorkOsCapabilityRegistry } from '../../../../core/self-description/dorkos-registry.js';
@@ -84,10 +85,10 @@ function createFullDeps(): AgentToolDeps {
 function surfaceOf(
   registry: CapabilityRegistry,
   hidden: ReadonlySet<string> = new Set(),
-  session?: Parameters<typeof createDorkOsToolServer>[1],
+  session?: Parameters<typeof composeDorkOsToolServer>[1],
   connectorTools?: boolean
 ): string {
-  const server = createDorkOsToolServer(
+  const server = composeDorkOsToolServer(
     createFullDeps(),
     session,
     undefined,
@@ -208,9 +209,9 @@ describe('the dorkos tool-surface digest', () => {
           CONNECTOR_RUNTIME_CAPABILITY_IDS.some((candidate) => candidate === id),
         resolvePrincipal: vi.fn(),
       },
-    } as unknown as Parameters<typeof createDorkOsToolServer>[1];
+    } as unknown as Parameters<typeof composeDorkOsToolServer>[1];
     const stagedSession = { cwd: '/agents/alpha', eventQueue: [] } as unknown as Parameters<
-      typeof createDorkOsToolServer
+      typeof composeDorkOsToolServer
     >[1];
     const atTurn = surfaceOf(registry, new Set(), turnSession, true);
     expect(surfaceOf(registry, new Set(), stagedSession, true)).toBe(atTurn);

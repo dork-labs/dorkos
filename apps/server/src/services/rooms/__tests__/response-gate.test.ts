@@ -26,7 +26,7 @@ import type {
 import type { RoomService } from '../room-service.js';
 import type { RoomStore } from '../room-store.js';
 import type { ResponseGateMode } from '../response-gate/routing-rules.js';
-import { recentRefusals, resetDispatchBuffers } from '../../observability/dispatch-buffers.js';
+import { recentRefusals, resetDispatchBuffers } from '../../telemetry/dispatch-buffers.js';
 import { logger } from '../../../lib/logger.js';
 import {
   agentLookupFor,

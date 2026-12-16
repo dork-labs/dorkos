@@ -16,7 +16,7 @@ import { taskDispatchSubject, TASK_DISPATCH_SUBJECT_PREFIX } from '@dorkos/share
 import type { TaskDispatchPayload } from '@dorkos/shared/relay-schemas';
 import { TaskStore } from '../../task-store.js';
 import { setRelayEnabled } from '../../../relay/relay-state.js';
-import type { ActivityService } from '../../../activity/activity-service.js';
+import type { ActivityService } from '../../../record/activity/activity-service.js';
 import { isRegisteredClaudeAccount } from '../../../runtimes/claude-code/claude-config-dir.js';
 import {
   SESSION_UUID_RE,
@@ -35,6 +35,9 @@ import {
 import type { MockRelay, RuntimeHarness, Dispatchable } from './task-scheduler.fixtures.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
 import { onRuntime, turnsOn, type RuntimeDouble } from '../support/runtime-task-turns.js';
+import { useRealComputerReads } from '../../../runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
 // refuses every path and turn code knows no Claude transcript.

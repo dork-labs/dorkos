@@ -16,7 +16,7 @@
  * @module services/tasks/agent-tools/task-tool-reach
  */
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
-import type { recordAudit } from '../../audit/audit-trail.js';
+import type { recordAudit } from '../../record/audit/audit-trail.js';
 import type { readOperatorTimeZone } from '../../core/config/operator-time-zone.js';
 import type { RuntimeRegistry } from '../../core/runtime-registry.js';
 import type { marksOf } from '../../core/turn-power/turn-levels.js';
@@ -36,7 +36,7 @@ import type { raiseStanding } from '../../notifications/standing-events.js';
 
 /** The helpers the tasks tools call in other domains, each with its own signature. */
 export interface TaskToolReach {
-  /** Writes one audit row (`audit/audit-trail.ts`). */
+  /** Writes one audit row (`record/audit/audit-trail.ts`). */
   recordAudit: typeof recordAudit;
   /** The person's saved time zone, for a schedule made without one. */
   readOperatorTimeZone: typeof readOperatorTimeZone;

@@ -185,7 +185,7 @@ export interface PortRuntimeDeps {
  * runtime, whatever the agent's manifest says (DOR-1774). Such a binding is
  * taken back, as a room takes back the one its launch wrote (DOR-2447).
  */
-export interface ChatBindings {
+interface ChatBindings {
   /** Whether a chat is bound to a runtime yet. */
   isBound: (sessionId: string) => Promise<boolean>;
   /** Take back the binding a launch wrote for a chat whose turn said nothing. */
@@ -316,6 +316,7 @@ async function startInputOf(
  * @param inner - The runtime the relay held, asked only for reads and a card's answer.
  * @param runtime - The runtime's type, which every turn is started on.
  * @param deps - The space face, the adapter's notes, and how senders and folders are named.
+ * @internal Exported for testing.
  */
 export function portBackedRuntime(
   inner: AgentRuntimeLike,

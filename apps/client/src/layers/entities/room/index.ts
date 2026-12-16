@@ -26,7 +26,6 @@ export {
   useDirectChatRoomIds,
   useOpenDirectChat,
   type OpenDirectChatOptions,
-  type DirectChatOpenOutcome,
   type UseDirectChatOptions,
 } from './model/direct/use-direct-chat';
 export { useTeamRoom } from './model/use-team-room';

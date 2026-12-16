@@ -9,6 +9,7 @@ import { OpenCodeGlobalEventHub, TurnEventQueue } from '../events/global-event-h
 import type { StreamEvent } from '@dorkos/shared/types';
 import type { RegisteredCommand } from '../messaging/installed-command-dispatch.js';
 import { OpenCodeCommandRequest } from './command-request.js';
+import { firstOpenCodeResponse } from './first-response.js';
 import { hostTurnEvent, type OpenCodeTurnEvent } from './host-events.js';
 
 /**
@@ -22,6 +23,7 @@ import { hostTurnEvent, type OpenCodeTurnEvent } from './host-events.js';
  * @param onClose - Runs when the turn's queue closes.
  * @param atEvent - Asked for every event the turn admits; `true` drops it, as
  *   the project-plugin check does once the sidecar is restarting (DOR-4412).
+ * @param current - Whether this active turn still owns the original native session and plan.
  * @param command - The installed command this turn runs, when it runs one.
  */
 export function subscribeOpenCodeTurn(
@@ -32,12 +34,14 @@ export function subscribeOpenCodeTurn(
   ocSessionId: string,
   onClose: () => void,
   atEvent: () => boolean,
+  current: () => boolean,
   command?: RegisteredCommand
 ) {
   const ctx = createOpenCodeEventContext(sessionId);
   const queue = new TurnEventQueue<OpenCodeTurnEvent>(onClose);
   const emit = (event: StreamEvent) => queue.push(hostTurnEvent(event));
   const request = command && new OpenCodeCommandRequest(command, emit);
+  const response = firstOpenCodeResponse(ocSessionId, current);
   const subscription = hub.subscribe({
     cwd,
     onEvent(event) {
@@ -45,11 +49,14 @@ export function subscribeOpenCodeTurn(
       if (!parent && !matchesOpenCodeSubagentSession(event, directory, ctx)) return;
       if (atEvent()) return;
       const payload = event.payload as OpenCodeWireEvent;
-      if (parent) request?.observe(payload);
+      if (parent) {
+        request?.observe(payload);
+        response.observe(payload);
+      }
       queue.push(payload);
       if (parent && payload.type === 'session.idle') queue.end();
     },
     onStreamDrop: (error) => queue.fail(error),
   });
-  return { queue, ctx, request, subscription };
+  return { queue, ctx, request, subscription, response };
 }

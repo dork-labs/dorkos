@@ -11,7 +11,7 @@ import { CATEGORY_ORDER, type Fragment } from './fragments.ts';
 import { backtickMentions } from './markdown.ts';
 
 /** How many version sections `CHANGELOG.md` keeps. */
-export const CHANGELOG_CAP = 10;
+const CHANGELOG_CAP = 10;
 
 /** The repository the compare links point at. */
 export const REPO_URL = 'https://github.com/dork-labs/dorkos';
@@ -19,7 +19,11 @@ export const REPO_URL = 'https://github.com/dork-labs/dorkos';
 /** The rolling archive's file name, whose upper bound moves with every roll. */
 export const ARCHIVE_FILE = /^CHANGELOG-v0\.1\.0-to-v(\d+\.\d+\.\d+)\.md$/;
 
-/** The one-line callout a breaking release opens with (decision 2). */
+/**
+ * The one-line callout a breaking release opens with (decision 2).
+ *
+ * @internal Exported for testing.
+ */
 export const BREAKING_CALLOUT =
   '> **This release removes or changes something you may rely on.** Read the notes below before you update.';
 
@@ -32,7 +36,7 @@ export interface CompiledSection {
 }
 
 /** The rolling archive before and after a roll. */
-export interface ArchiveRoll {
+interface ArchiveRoll {
   /** The archive's path before the roll. */
   fromPath: string;
   /** Its new path, named for the newest version it now holds. */
@@ -175,7 +179,11 @@ export function versionHeadings(lines: readonly string[]): { version: string; in
   });
 }
 
-/** The body of one version's section (lines under its heading, trimmed). */
+/**
+ * The body of one version's section (lines under its heading, trimmed).
+ *
+ * @internal Exported for testing.
+ */
 export function sectionBody(text: string, version: string): string[] {
   const lines = text.split('\n');
   const start = lines.findIndex((line) => line.startsWith(`## [${version}]`));

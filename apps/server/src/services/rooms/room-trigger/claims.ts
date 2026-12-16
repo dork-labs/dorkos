@@ -13,7 +13,7 @@ import type { RoomPresenceState } from '@dorkos/shared/room-schemas';
 import type { SessionActivity } from '@dorkos/shared/session-stream';
 import { sameActivity } from '../presence/same-activity.js';
 import { logger } from '../../../lib/logger.js';
-import { recordDispatchEnd } from '../../observability/dispatch-buffers.js';
+import { recordDispatchEnd } from '../../telemetry/dispatch-buffers.js';
 import { ACTIVITY_FANOUT_THROTTLE_MS } from '@dorkos/shared/constants';
 import {
   DISPATCH_OUTCOMES,

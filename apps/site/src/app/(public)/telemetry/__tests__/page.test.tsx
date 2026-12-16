@@ -43,3 +43,19 @@ describe('the /telemetry event table', () => {
     }
   });
 });
+
+describe('the words a person reads on /telemetry', () => {
+  // Fails if prose calls the daily ping a "heartbeat" again (DOR-4999). The
+  // event name `heartbeat_sent` and the `heartbeat` config key are code and stay.
+  it('calls it the daily ping, and keeps "heartbeat" only in code names', () => {
+    const { container } = render(<TelemetryPage />);
+    expect(screen.getByRole('heading', { name: 'What the daily ping sends' })).toBeTruthy();
+    const prose = [...container.querySelectorAll('p, li, h2, h3, td, dd, th')]
+      .filter((node) => !node.closest('pre, code, .font-mono'))
+      .map((node) => node.textContent ?? '')
+      .join('\n')
+      .replaceAll('heartbeat_sent', '');
+    expect(prose).toContain('Daily ping');
+    expect(prose).not.toMatch(/heartbeat/i);
+  });
+});

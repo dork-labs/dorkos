@@ -71,6 +71,14 @@ describe('the baseline only goes down', () => {
     expect(raisedAgainst({ 'a.ts': 1 }, { 'a.ts': 2, 'b.ts': 1 })).toEqual([]);
   });
 
+  it('carries a renamed file’s entry, and still refuses one raised past it', () => {
+    const renames = new Map([['new/a.ts', 'old/a.ts']]);
+    expect(raisedAgainst({ 'new/a.ts': 2 }, { 'old/a.ts': 2 }, renames)).toEqual([]);
+    expect(raisedAgainst({ 'new/a.ts': 3 }, { 'old/a.ts': 2 }, renames)).toEqual([
+      { kind: 'raised', file: 'new/a.ts', count: 3, baseline: 2 },
+    ]);
+  });
+
   it('--update lowers and removes entries, and never raises or adds one', () => {
     expect(
       lowered({ 'a.ts': 1, 'b.ts': 5, 'new.ts': 2 }, { 'a.ts': 3, 'b.ts': 2, 'c.ts': 1 })

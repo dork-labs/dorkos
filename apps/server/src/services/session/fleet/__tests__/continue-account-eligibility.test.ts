@@ -24,8 +24,9 @@ vi.mock('../../launch/launch-session.js', () => ({
   isSessionLaunchRefusal: (r: object) => 'refused' in r,
   isAgentLaunchCapFull: vi.fn(() => false),
 }));
-vi.mock('../../../notifications/emitters/session-lifecycle.js', () => ({
-  notifyAutoMoveFailed: vi.fn(),
+// The "could not move it" notice goes out as a record; these cases count the reports.
+vi.mock('../notices/chat-notice-actor.js', () => ({
+  reportChatNotice: vi.fn(async () => undefined),
 }));
 vi.mock('../../../core/config-manager.js', () => ({
   configManager: {

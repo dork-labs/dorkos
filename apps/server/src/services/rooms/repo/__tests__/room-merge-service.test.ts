@@ -38,10 +38,10 @@ import { MAX_QUEUE_DEPTH } from '../room-repo-mutex.js';
 import { symlinkLeavesRepo } from '../room-merge-service.js';
 import { mergeNoFf, runGit } from '../room-repo-git.js';
 import { auditEvents } from '@dorkos/db';
-import { AuditLog } from '../../../audit/audit-log.js';
-import { AccountIds } from '../../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../../audit/audit-trail.js';
-import { runWithAuditActor } from '../../../audit/audit-context.js';
+import { AuditLog } from '../../../record/audit/audit-log.js';
+import { AccountIds } from '../../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-trail.js';
+import { runWithAuditActor } from '../../../record/audit/audit-context.js';
 import {
   ANA,
   announced,

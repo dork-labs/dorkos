@@ -117,10 +117,10 @@ export async function stopAppServerConformance(): Promise<void> {
 /**
  * A fresh `CodexRuntime` on the app-server transport over a fresh fake host.
  *
- * @param options - Where images go, and a stop-ack bound.
+ * @param options - Attachment storage, stop-ack bound and binary availability.
  */
 export function makeAppServerRuntime(
-  options: { attachments?: SessionAttachmentStore; stopAckMs?: number } = {}
+  options: { attachments?: SessionAttachmentStore; stopAckMs?: number; installed?: boolean } = {}
 ): CodexRuntime {
   const host = new FakeAppServerHost();
   host.home(PERSON_HOME).defaultScript = creditsAwareTurn;
@@ -141,7 +141,7 @@ export function makeAppServerRuntime(
   const db = createTestDb();
   const runtime = new CodexRuntime({
     threadMap: new CodexThreadMap(db),
-    resolveBinary: async () => '/opt/codex',
+    resolveBinary: async () => (options.installed === false ? null : '/opt/codex'),
     transport,
     ...(options.attachments ? { attachments: options.attachments } : {}),
   });

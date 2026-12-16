@@ -1,6 +1,9 @@
-import { realpathSync, statSync } from 'node:fs';
-import { networkInterfaces } from 'node:os';
+import { realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
+import {
+  assertNativeFixtureLoopback,
+  isPrivateFixtureDirectory,
+} from './native-fixture-environment.js';
 
 interface CodexBrowserFixture {
   dorkHome: string;
@@ -11,25 +14,20 @@ interface CodexBrowserFixture {
 let pending: CodexBrowserFixture | undefined;
 let consumed = false;
 
-/** Refuse the native browser fixture on any host with a non-loopback network address. */
+/**
+ * Refuse the native browser fixture on any host with a non-loopback network address.
+ *
+ * @internal Exported for testing.
+ */
 export function assertLoopbackOnly(): void {
-  const addresses = Object.values(networkInterfaces()).flatMap((entries) => entries ?? []);
-  if (!addresses.some(({ internal }) => internal) || addresses.some(({ internal }) => !internal)) {
-    throw new Error('Run the native Codex browser fixture with only a loopback network interface.');
-  }
+  assertNativeFixtureLoopback('native Codex browser fixture');
 }
 
-function privateDirectory(path: string): boolean {
-  const stat = statSync(path);
-  return (
-    realpathSync(path) === path &&
-    stat.isDirectory() &&
-    stat.uid === process.getuid?.() &&
-    (stat.mode & 0o777) === 0o700
-  );
-}
-
-/** Admit the e2e entry's verified bundled executable for one isolated test-mode startup. */
+/**
+ * Admit the e2e entry's verified bundled executable for one isolated test-mode startup.
+ *
+ * @internal Exported for testing.
+ */
 export function installCodexBrowserFixture(fixture: CodexBrowserFixture): void {
   // eslint-disable-next-line no-restricted-syntax -- the e2e entry arms the fixture before loading server startup.
   const { DORKOS_TEST_RUNTIME, HOME, CODEX_HOME, CLAUDE_CONFIG_DIR } = process.env;
@@ -47,7 +45,7 @@ export function installCodexBrowserFixture(fixture: CodexBrowserFixture): void {
     HOME !== home ||
     CODEX_HOME !== join(home, '.codex') ||
     CLAUDE_CONFIG_DIR !== join(home, '.claude') ||
-    ![root, dorkHome, home, project, CODEX_HOME].every(privateDirectory) ||
+    ![root, dorkHome, home, project, CODEX_HOME].every(isPrivateFixtureDirectory) ||
     !isAbsolute(binaryPath)
   )
     throw new Error('Codex browser fixture requires its own private data, home, and project.');

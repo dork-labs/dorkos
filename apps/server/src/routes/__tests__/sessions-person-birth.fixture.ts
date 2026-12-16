@@ -32,7 +32,7 @@ import {
 import { disposeProjector } from '../../services/session/session-state-projector.js';
 import { createSessionLocationsRoutes } from '../session-locations.js';
 import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
-import { createSessionRoutes } from '../sessions.js';
+import { createSessionRoutes, type SessionRouteDeps } from '../sessions.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 /** The temp folder every case's folders live in. */
@@ -65,6 +65,9 @@ beforeAll(async () => {
   await initBoundary(root);
 });
 
+/** Cases exercising handover can install the same turn port as boot. */
+export const personTurns: Pick<SessionRouteDeps, 'turns'> = {};
+
 /** The real owner sign-in, over the session and saved-folder routes. */
 export const harness = frontDoorStepUpHarness(() => {
   const db = harness.db();
@@ -90,6 +93,9 @@ export const harness = frontDoorStepUpHarness(() => {
     {
       path: '/api/sessions',
       routes: createSessionRoutes({
+        get turns() {
+          return personTurns.turns;
+        },
         personBirth: sessionLocationStore(db),
         roomSessionPlace: place,
       }),

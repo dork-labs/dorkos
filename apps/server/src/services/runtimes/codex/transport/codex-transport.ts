@@ -106,6 +106,8 @@ export interface CodexTurnRequest {
   onThreadBound(threadId: string, replaces?: string): void;
   /** Remember a verified account-default replacement for subsequent turns. */
   onModelReplacement?(model: string): void | Promise<void>;
+  /** Recheck the saved credits choice after thread setup, immediately before the prompt. */
+  creditsModelCurrent?(): boolean;
   /** A bound personal choice can advance only on this turn and its live main thread. */
   firstResponse?: {
     owns(threadId?: string): boolean;

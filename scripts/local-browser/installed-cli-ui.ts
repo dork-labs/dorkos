@@ -147,7 +147,7 @@ export function installedCliUi(options: InstalledCliUiOptions) {
           source: 'workspace @playwright/test',
           executable: driver.executablePath(),
           browserVersion: browser.version(),
-          version: '1.65.0-alpha-2026-10-30',
+          version: '1.65.2',
           cache: 'existing host runner cache',
         },
         appBackend: {

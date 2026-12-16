@@ -41,12 +41,12 @@ import {
 } from '../access/access-change-ledger.js';
 import type { TurnGateRefusal } from '../access/turn-gate.js';
 import { createAccessChangeEvents } from '../access/access-change-events.js';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import { notify } from '../../notifications/notification-service.js';
 
 // The live events write through these two; spied, so a test sees exactly what
 // the person, the audit trail and Activity are handed (PR B review M3).
-vi.mock('../../audit/audit-trail.js', () => ({ recordAudit: vi.fn() }));
+vi.mock('../../record/audit/audit-trail.js', () => ({ recordAudit: vi.fn() }));
 vi.mock('../../notifications/notification-service.js', () => ({
   notify: vi.fn(async () => ({ notification: null, deduped: false })),
 }));

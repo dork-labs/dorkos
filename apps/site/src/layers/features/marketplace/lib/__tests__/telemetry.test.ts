@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getDb } from '@/db/client';
 
@@ -37,6 +37,31 @@ function collectDrizzleStrings(node: unknown, seen = new WeakSet<object>()): str
   return out;
 }
 
+/**
+ * The DorkOS marketplace listing the browse pages load, served at the network
+ * edge: `marketplace.json` names `listed`, and the optional sidecar is absent.
+ * `ok: false` makes the listing unavailable.
+ */
+function serveListing(listed: string[], { ok = true } = {}): void {
+  const marketplace = {
+    name: 'dorkos',
+    owner: { name: 'Dork Labs' },
+    plugins: listed.map((name) => ({ name, source: `./plugins/${name}` })),
+  };
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    if (String(url).endsWith('/marketplace.json')) {
+      return ok
+        ? new Response(JSON.stringify(marketplace), { status: 200 })
+        : new Response('unavailable', { status: 503, statusText: 'Service Unavailable' });
+    }
+    return new Response('not found', { status: 404 });
+  });
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 interface MockChain {
   select: ReturnType<typeof vi.fn>;
   from: ReturnType<typeof vi.fn>;
@@ -72,6 +97,16 @@ function buildChain(terminal: 'where' | 'groupBy', rows: unknown[]): MockChain {
 describe('fetchInstallCount', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    serveListing(['code-reviewer', 'test-pkg', 'lazy-pkg']);
+  });
+
+  // DOR-5052: a name the DorkOS marketplace does not list never gets a count.
+  it('returns 0 for a name the marketplace does not list, without reading the database', async () => {
+    const chain = buildChain('where', [{ count: 9 }]);
+    vi.mocked(getDb).mockReturnValue(chain as never);
+
+    expect(await fetchInstallCount('acme-private-tool')).toBe(0);
+    expect(chain.where).not.toHaveBeenCalled();
   });
 
   it('returns 0 when the result rows array is empty', async () => {
@@ -137,6 +172,28 @@ describe('fetchInstallCount', () => {
 describe('fetchInstallCounts', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    serveListing(['foo', 'bar', 'baz']);
+  });
+
+  // DOR-5052: older DorkOS versions sent private package names as written, so
+  // only names the DorkOS marketplace lists may appear in the public counts.
+  it('drops every name the marketplace does not list and keeps the listed ones', async () => {
+    const chain = buildChain('groupBy', [
+      { packageName: 'foo', count: 5 },
+      { packageName: 'acme-private-tool', count: 3 },
+      { packageName: 'h:0123456789abcdef', count: 2 },
+    ]);
+    vi.mocked(getDb).mockReturnValue(chain as never);
+
+    expect(await fetchInstallCounts()).toEqual({ foo: 5 });
+  });
+
+  it('fails closed when the listing cannot be loaded: no counts at all', async () => {
+    serveListing([], { ok: false });
+    const chain = buildChain('groupBy', [{ packageName: 'foo', count: 5 }]);
+    vi.mocked(getDb).mockReturnValue(chain as never);
+
+    await expect(fetchInstallCounts()).rejects.toThrow();
   });
 
   it('returns an empty object when no rows are returned', async () => {

@@ -2,7 +2,7 @@
  * The availability report's shape, built from the agents one destination knows (DOR-2878).
  *
  * Kept apart from any one sender on purpose: a space receives this report today, and the account
- * directory receives the same shape later (specs/everything-is-a-space B6), so both build it here.
+ * directory receives the same shape later (specs/archive/everything-is-a-space B6), so both build it here.
  *
  * @module services/communities/remote/availability/agent-availability-report
  */

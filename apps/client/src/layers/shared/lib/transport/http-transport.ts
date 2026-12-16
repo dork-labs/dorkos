@@ -19,10 +19,13 @@ import { createSessionMethods } from './session-methods';
 import { createSessionStreamMethods } from './session-stream-methods';
 import { createSystemMethods } from './system-methods';
 import { createShellCheckMethods } from './shell-check-methods';
+import { createTelemetryCardMethods } from './telemetry-card-methods';
+import { createTelemetryDestinationMethods } from './telemetry-destination-methods';
 import { createLoadGateMethods } from './load-gate-methods';
 import { createQueuedChatMethods } from './queued-chat-methods';
 import { createConnectorSpendingMethods } from './connector-spending-methods';
 import { createConnectorWritesBackMethods } from './connector-writes-back-methods';
+import { createConnectorAgentAllowanceMethods } from './connector-agent-allowance-methods';
 import { createRemoteAccessMethods } from './remote-access-methods';
 import { createMarketplaceMethods } from './marketplace-methods';
 import { createHarnessMethods } from './harness-methods';
@@ -44,6 +47,7 @@ import { createInstructionsMethods } from './instructions-methods';
 import { createTodoPromiseMethods } from './todo-promise-methods';
 import { createTodoMethods } from './todo-methods';
 import { createGlobalMcpMethods } from './global-mcp-methods';
+import { createPageMethods } from './page-methods';
 import { createProgramMethods } from './program-methods';
 import { createWorkQueueMethods } from './work-queue-methods';
 import { createHeartbeatMethods } from './heartbeat-methods';
@@ -67,6 +71,7 @@ import { createMiniAppAccessMethods } from './mini-app-access-methods';
 import { createExtensionRestartMethods } from './extension-restart-methods';
 import { createBackupsMethods } from './backups-methods';
 import { createWorkGraphMethods } from './work-graph-methods';
+import { createMemoryTidyMethods } from './memory-tidy-methods';
 
 // ---------------------------------------------------------------------------
 // Declaration merging
@@ -89,10 +94,13 @@ export interface HttpTransport
     ReturnType<typeof createSessionStreamMethods>,
     ReturnType<typeof createSystemMethods>,
     ReturnType<typeof createShellCheckMethods>,
+    ReturnType<typeof createTelemetryCardMethods>,
+    ReturnType<typeof createTelemetryDestinationMethods>,
     ReturnType<typeof createLoadGateMethods>,
     ReturnType<typeof createQueuedChatMethods>,
     ReturnType<typeof createConnectorSpendingMethods>,
     ReturnType<typeof createConnectorWritesBackMethods>,
+    ReturnType<typeof createConnectorAgentAllowanceMethods>,
     ReturnType<typeof createRemoteAccessMethods>,
     ReturnType<typeof createMarketplaceMethods>,
     ReturnType<typeof createHarnessMethods>,
@@ -115,6 +123,7 @@ export interface HttpTransport
     ReturnType<typeof createTodoMethods>,
     ReturnType<typeof createGlobalMcpMethods>,
     ReturnType<typeof createProgramMethods>,
+    ReturnType<typeof createPageMethods>,
     ReturnType<typeof createWorkQueueMethods>,
     ReturnType<typeof createHeartbeatMethods>,
     ReturnType<typeof createNotificationMethods>,
@@ -136,7 +145,8 @@ export interface HttpTransport
     ReturnType<typeof createMiniAppAccessMethods>,
     ReturnType<typeof createExtensionRestartMethods>,
     ReturnType<typeof createBackupsMethods>,
-    ReturnType<typeof createWorkGraphMethods> {}
+    ReturnType<typeof createWorkGraphMethods>,
+    ReturnType<typeof createMemoryTidyMethods> {}
 
 // ---------------------------------------------------------------------------
 // Class
@@ -162,10 +172,13 @@ export class HttpTransport implements Transport {
       createSessionStreamMethods(baseUrl, this),
       createSystemMethods(baseUrl),
       createShellCheckMethods(baseUrl),
+      createTelemetryCardMethods(baseUrl),
+      createTelemetryDestinationMethods(baseUrl),
       createLoadGateMethods(baseUrl),
       createQueuedChatMethods(baseUrl, () => this.clientId),
       createConnectorSpendingMethods(baseUrl),
       createConnectorWritesBackMethods(baseUrl),
+      createConnectorAgentAllowanceMethods(baseUrl),
       createRemoteAccessMethods(baseUrl),
       createMarketplaceMethods(baseUrl),
       createHarnessMethods(baseUrl),
@@ -188,6 +201,7 @@ export class HttpTransport implements Transport {
       createTodoMethods(baseUrl),
       createGlobalMcpMethods(baseUrl),
       createProgramMethods(baseUrl),
+      createPageMethods(baseUrl),
       createWorkQueueMethods(baseUrl),
       createHeartbeatMethods(baseUrl),
       createNotificationMethods(baseUrl),
@@ -209,7 +223,8 @@ export class HttpTransport implements Transport {
       createMiniAppAccessMethods(baseUrl),
       createExtensionRestartMethods(baseUrl),
       createBackupsMethods(baseUrl),
-      createWorkGraphMethods(baseUrl)
+      createWorkGraphMethods(baseUrl),
+      createMemoryTidyMethods(baseUrl)
     );
   }
 }

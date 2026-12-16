@@ -54,8 +54,28 @@ export interface ContextEnvFacts {
   osVersion: string;
   /** `process.version`. */
   node: string;
-  /** `os.hostname()`. */
-  hostname: string;
+  /**
+   * On an agent computer only: this computer's name, as it linked to its home (spec
+   * `space-computer-contract` §5.3, W12). Absent on a Mac, whose prompt does not change.
+   */
+  computer?: string;
+}
+
+/** This computer's name when it is an agent computer; set once by startup. */
+let computerName: string | undefined;
+
+/**
+ * Hand the `<env>` block the name an agent computer linked to its home with. Startup calls it
+ * once, only on an agent computer, so the block stays fixed for the life of the process; on any
+ * other server nothing calls it and no line is added.
+ *
+ * @param name - The computer's name, from its pin.
+ */
+export function setEnvComputerName(name: string | undefined): void {
+  // The pin's schema refuses control characters; these three could still close the block
+  // the name is printed in and open another, so they never reach it.
+  const shown = name?.replace(/[<>&]/g, '').trim();
+  computerName = shown ? shown : undefined;
 }
 
 /** Every fact the shared append reads, behind one interface. */
@@ -90,14 +110,17 @@ export const diskContextSource: AgentContextSource = {
   memorySnapshot: (agentId, home) => runtimeFacts().memorySnapshot(agentId, home),
   notesLine: (agentId, home) => runtimeFacts().memoryNotesLine(agentId, home),
   profile: () => configManager.getAll().profile,
-  envFacts: (cwd) => ({
-    cwd,
-    app: currentDistribution().label,
-    version: SERVER_VERSION,
-    port: String(env.DORKOS_PORT),
-    platform: os.platform(),
-    osVersion: os.release(),
-    node: process.version,
-    hostname: os.hostname(),
-  }),
+  envFacts: (cwd) => {
+    const computer = computerName;
+    return {
+      cwd,
+      app: currentDistribution().label,
+      version: SERVER_VERSION,
+      port: String(env.DORKOS_PORT),
+      platform: os.platform(),
+      osVersion: os.release(),
+      node: process.version,
+      ...(computer !== undefined ? { computer } : {}),
+    };
+  },
 };

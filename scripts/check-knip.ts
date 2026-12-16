@@ -1,11 +1,11 @@
 /**
  * Production knip ratchet. Existing findings are debt, never permission for new ones.
- * Build workspace package outputs first. CI runs it as advisory until DOR-4629 decides.
+ * Build workspace package outputs first. It fails the required `typecheck` job (DOR-4191).
  *
  * --help
  * Purpose: production knip ratchet: today's unused files, exports and
  *          dependencies are debt, never permission for new ones.
- * Runs in: `pnpm ratchet`, advisory (the required `typecheck` job); by hand.
+ * Runs in: `pnpm ratchet` (the required `typecheck` job); by hand.
  *          Build the workspace packages first.
  * To fix:  delete what it names as unused. After a cleanup, `--update` lowers the
  *          allowances; it never raises them.
@@ -16,7 +16,8 @@
  * node scripts/check-knip.ts --update [--base <commit>]  lower allowances only
  * node scripts/check-knip.ts --init                      first baseline only
  * --report <path> reuses a production JSON report locally; CI always runs knip.
- * Exit 1: findings or a raised/stale baseline. Exit 2: could not measure or bad input.
+ * Exit 1: a new or grown finding, or a raised baseline. A stale allowance only prints a
+ * note. Exit 2: could not measure or bad input.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -116,11 +117,19 @@ function main(args: string[]): number {
     writeBaseline(root, held);
   }
   const findings = compare(current, held);
-  if (findings.length) {
-    console.error(`knip: ${findings.length} ratchet violation(s):`);
-    for (const f of findings.slice(0, 20)) console.error(`  ${f.kind}: ${f.key}`);
-    if (findings.some((f) => f.kind === 'stale'))
-      console.error('Run node scripts/check-knip.ts --update to lock in reductions.');
+  // A stale allowance (debt that is gone) is a note, as max-lines treats a file
+  // that shrank: failing on it would turn every PR that deletes dead code red
+  // until it also reran the whole knip build. `--update` locks reductions in.
+  const stale = findings.filter((f) => f.kind === 'stale');
+  const violations = findings.filter((f) => f.kind !== 'stale');
+  if (stale.length) {
+    console.log(
+      `knip: ${stale.length} allowance(s) no longer needed, not a failure; run node scripts/check-knip.ts --update to lock them in.`
+    );
+  }
+  if (violations.length) {
+    console.error(`knip: ${violations.length} ratchet violation(s):`);
+    for (const f of violations.slice(0, 20)) console.error(`  ${f.kind}: ${f.key}`);
     return 1;
   }
   console.log(

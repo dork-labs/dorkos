@@ -12,7 +12,11 @@ import {
   type DorkosHostRefusal,
 } from './community-deploy-no-dorkos-hosts.mjs';
 
-/** The guard preload, as the file URL `--import` takes (a URL survives spaces in the path). */
+/**
+ * The guard preload, as the file URL `--import` takes (a URL survives spaces in the path).
+ *
+ * @internal Exported for testing.
+ */
 export const NO_DORKOS_HOSTS_GUARD_URL = new URL(
   './community-deploy-no-dorkos-hosts.mjs',
   import.meta.url

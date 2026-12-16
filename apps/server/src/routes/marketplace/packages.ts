@@ -140,10 +140,12 @@ export function mountPackageRoutes(
     if (!parsedQuery.success) return validationFailed(c, parsedQuery.error);
 
     try {
-      const { preview, manifest, packagePath } = await installer.preview({
-        name,
-        marketplace: parsedQuery.data.marketplace,
-      });
+      // A detail page: a package this DorkOS is too old to run still opens,
+      // and its Install goes through the previews route, which refuses it.
+      const { preview, manifest, packagePath } = await installer.preview(
+        { name, marketplace: parsedQuery.data.marketplace },
+        { describeOnly: true }
+      );
       // The installer already staged the package locally, so read its README
       // straight off disk — no extra network fetch. Omitted when absent so the
       // response shape stays clean (the client shows nothing rather than an

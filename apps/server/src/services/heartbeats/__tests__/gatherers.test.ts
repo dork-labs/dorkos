@@ -27,7 +27,7 @@ import {
   type RunCommand,
 } from '../gatherers/index.js';
 import { triageByRules } from '../triage-rules.js';
-import { AuditLog } from '../../audit/audit-log.js';
+import { AuditLog } from '../../record/audit/audit-log.js';
 import { eq } from 'drizzle-orm';
 import { env } from '../../../env.js';
 
@@ -158,8 +158,8 @@ describe('todos', () => {
       ] as never;
     const changes = await createTodosGatherer({ list })(ctx());
     expect(changes.map((c) => [c.key, c.signal])).toEqual([
-      ['commitment:c1', 'commitment-overdue'],
-      ['commitment:c2', 'commitment-due'],
+      ['todo:c1', 'todo-overdue'],
+      ['todo:c2', 'todo-due'],
     ]);
   });
 
@@ -179,9 +179,9 @@ describe('todos', () => {
           : null;
     const changes = await createTodosGatherer({ list, lastWakeOf })(ctx());
     expect(changes.map((c) => [c.key, c.signal])).toEqual([
-      [`commitment:c1:start:${AT}`, 'commitment-start'],
-      [`commitment:c2:checkin:${AT}`, 'commitment-start'],
-      ['commitment:c3', 'commitment-due'],
+      [`todo:c1:start:${AT}`, 'todo-start'],
+      [`todo:c2:checkin:${AT}`, 'todo-start'],
+      ['todo:c3', 'todo-due'],
     ]);
     expect(triageByRules(changes.slice(0, 1), { failureStorm: false }).verdict).toBe('work');
   });
@@ -349,7 +349,7 @@ describe('triageByRules', () => {
   it('works on an unanswered message, an overdue promise, a failed run, a lost connection, a failing check', () => {
     for (const signal of [
       'unanswered',
-      'commitment-overdue',
+      'todo-overdue',
       'run-failed',
       'connection-lost',
       'check-failed',

@@ -26,6 +26,7 @@ import { forwardingRuntimes } from './forwarding-runtime/index.js';
 export {
   HUB_RELAY_MAX_COMPUTERS,
   LinkedComputerKeyMismatchError,
+  LinkCodeVoidedError,
   LinkedComputerRefusedError,
   LinkedComputerRoleMismatchError,
   LinkedComputersUnreadableError,
@@ -53,11 +54,7 @@ export {
 } from './computer-connection.js';
 export { browserDevice, browserDeviceSetCookie, mintBrowserDeviceId } from './browser-device.js';
 export { closeAllComputerConnections, computerConnection } from './hub-relay-registry.js';
-export {
-  homeComputers,
-  type ComputerHello,
-  type ComputerRecordPort,
-} from './computer-status/home-computers.js';
+export { homeComputers, type ComputerRecordPort } from './computer-status/home-computers.js';
 export {
   acceptLive,
   authorizeComputerDial,
@@ -67,9 +64,14 @@ export {
   liveServingOrigin,
   setHubRelaySigner,
   setRemoteComputersExperiment,
-  type HubLinkSigner,
   type HubRelayEndpointDeps,
 } from './relay-endpoint.js';
+/**
+ * The hub's link signer shape, for the hub-relay tests that sign a link.
+ *
+ * @internal Exported for testing.
+ */
+export type { HubLinkSigner } from './relay-endpoint.js';
 export type { LinkAnswer, LinkAnswerDeps } from './link-answer-types.js';
 export { PipeTakenError } from './link-answer-types.js';
 export {
@@ -92,13 +94,7 @@ export {
   type HubRelayWake,
 } from './computer-waker.js';
 export { HubViewerTracker, type ViewerCountTarget } from './viewer-tracker.js';
-export {
-  ForwardingRuntime,
-  RemoteRuntimeError,
-  forwardingRuntimes,
-  type ForwardingWiring,
-  type LockBook,
-} from './forwarding-runtime/index.js';
+export { forwardingRuntimes } from './forwarding-runtime/index.js';
 
 /**
  * The hub's open chat streams per computer. Each computer's live connection is
@@ -117,13 +113,15 @@ onConnectionPromoted((connection) => hubViewers.connected(connection));
  *
  * @param input - The computer's id, secret hash, public key and name, and its role from the code.
  * @param dorkHome - The data folder; defaults to the live one.
+ * @param codeStillGood - Whether the code it was linked with still counts (`computer-store.ts`).
  * @returns The stored record.
  */
 export async function linkComputer(
   input: LinkComputerInput,
-  dorkHome: string = resolveDorkHome()
+  dorkHome: string = resolveDorkHome(),
+  codeStillGood?: () => boolean
 ): Promise<LinkedComputer> {
-  const { record, replaced } = await storeLinkedComputer(input, dorkHome);
+  const { record, replaced } = await storeLinkedComputer(input, dorkHome, codeStillGood);
   if (replaced) dropComputerConnection(input.computerId);
   return record;
 }

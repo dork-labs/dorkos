@@ -36,9 +36,9 @@ import { signRelayLinkRequest } from '../../services/core/session-relay/link-sig
 import { SpaceComputerStore } from '../../services/space-computers/index.js';
 import { createHubLinkRoutes, linkWithRecord } from '../hub-link.js';
 import type { AuditEvent } from '@dorkos/shared/audit-schemas';
-import { AuditLog } from '../../services/audit/audit-log.js';
-import { AccountIds } from '../../services/audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import { readLinkedComputersChecked } from '../../services/core/hub-relay/index.js';
 
 const ORIGIN = 'https://hub.made-up.example';

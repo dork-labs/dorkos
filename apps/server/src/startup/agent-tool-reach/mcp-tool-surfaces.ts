@@ -11,6 +11,7 @@ import {
   toSdkMcpServers,
 } from '../../services/runtimes/claude-code/mcp-server-config.js';
 import { createDorkOsToolServer } from '../../services/runtimes/claude-code/mcp-tools/index.js';
+import { inSessionLaunchOf, inSessionToolReach } from './in-session-tools.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
 import { aggregateSessionList } from '../../services/session/catalog/aggregate-session-list.js';
 import { createAccountToolReach } from './account-tool-reach.js';
@@ -134,6 +135,14 @@ export function wireMcpToolSurfaces(
   refs.mcpToolDeps = deps;
 
   if (refs.claudeRuntime) {
+    // Everything Claude Code's in-session server lists and calls, composed here so its glue
+    // reaches nothing on the space side (C11). The registry and the marketplace are read
+    // per query: both are populated later in boot.
+    const reach = inSessionToolReach({
+      deps,
+      registry: () => refs.capabilityRegistry,
+      marketplaceDeps: () => refs.marketplaceMcpDeps,
+    });
     refs.claudeRuntime.setMcpServerFactory((session, sessionId, launch) =>
       // Managed servers first and `dorkos` last so it can never be shadowed —
       // the ordering guarantee lives in `mergeSessionMcpServers`
@@ -153,25 +162,18 @@ export function wireMcpToolSurfaces(
             ? toSdkMcpServers(refs.agentMcpServerService.injectableServersForCwd(agentDir))
             : {};
         })(),
-        // `marketplaceMcpDeps` is populated later in boot (the relay-enabled
-        // marketplace-wiring block). This factory closure runs per query, so it
-        // reads the captured binding lazily — by the time any session dispatches
-        // a turn, it is either populated or intentionally undefined (marketplace
-        // disabled), in which case the in-session marketplace tools are omitted.
+        // Whose identity the tools act as, what is hidden and whether the
+        // connection tools are listed, as the launch decided (defaults shared
+        // with every other builder in `inSessionLaunchOf`).
         dorkos: createDorkOsToolServer(
-          deps,
-          session,
-          sessionId,
-          refs.marketplaceMcpDeps,
-          refs.capabilityRegistry,
-          launch?.hiddenToolNames,
-          // Whose identity the tools act as, as the launch resolved it — the
-          // agent a room worktree belongs to, not the worktree (DOR-2091).
-          launch?.identity,
-          // Whether the connector tools are listed, from facts that hold for
-          // the whole session, so a staged warm-up and the turn after it list
-          // the same tools (DOR-2685).
-          launch?.connectorTools
+          reach,
+          inSessionLaunchOf(session, sessionId, {
+            ...(launch?.identity ? { identity: launch.identity } : {}),
+            ...(launch?.hiddenToolNames ? { hiddenToolNames: launch.hiddenToolNames } : {}),
+            ...(launch?.connectorTools !== undefined
+              ? { connectorTools: launch.connectorTools }
+              : {}),
+          })
         ),
       })
     );

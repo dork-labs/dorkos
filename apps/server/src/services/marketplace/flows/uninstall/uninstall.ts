@@ -50,7 +50,7 @@ import {
   UNINSTALLED_AGENT_PATH,
 } from '@dorkos/marketplace';
 import { hasPackageIdentity } from '../../lib/locate-install.js';
-import { forgetProjectInstall } from '../../lib/project-install-index.js';
+import { forgetInstallTrust } from '../../lib/records/record-anchors.js';
 import { assertPackageName } from '../../lib/package-paths.js';
 import { describeUnproven } from '../../lib/integrity/unproven.js';
 import {
@@ -209,10 +209,11 @@ export class UninstallFlow {
         if (await devLinkInSlot(this.deps.dorkHome, located.installRoot)) {
           throw packageIsDevLinked(req.name);
         }
-        return this.removeLocated(req, located);
+        const removed = await this.removeLocated(req, located);
+        if (removed) await this.forgetInstallRecord(located.installRoot);
+        return removed;
       });
       if (result) {
-        await this.forgetInstallRecord(located.installRoot);
         // The removal half of an update records nothing: the update records
         // itself, once, when the new version lands.
         if (!req.replacing) {
@@ -239,7 +240,7 @@ export class UninstallFlow {
    */
   private async forgetInstallRecord(installRoot: string): Promise<void> {
     try {
-      await forgetProjectInstall(this.deps.dorkHome, installRoot);
+      await forgetInstallTrust(this.deps.dorkHome, installRoot);
     } catch (err) {
       this.deps.logger.warn('[marketplace/uninstall] could not forget the project install record', {
         installRoot,

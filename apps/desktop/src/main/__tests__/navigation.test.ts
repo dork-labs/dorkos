@@ -138,12 +138,12 @@ describe('requestNavigate / resolvePendingNavigate (pending-navigation handoff)'
       const { resetElectronMock } = await import('./electron-mock');
       resetElectronMock();
       const { requestNavigate, resolvePendingNavigate } = await import('../navigation');
-      const { SERVER_READY_PARENT_TIMEOUT_MS } = await import('../../shared/boot-timeouts');
+      const { STARTUP_TIMEOUT_MS } = await import('../../shared/boot-timeouts');
 
       // A dorkos:// deep link arrives with no window/renderer to receive it.
       requestNavigate(() => null, vi.fn(), '/agents');
 
-      vi.advanceTimersByTime(SERVER_READY_PARENT_TIMEOUT_MS + 1);
+      vi.advanceTimersByTime(STARTUP_TIMEOUT_MS + 1);
 
       // The renderer finally subscribes the next morning — too late.
       expect(resolvePendingNavigate(1)).toBeNull();

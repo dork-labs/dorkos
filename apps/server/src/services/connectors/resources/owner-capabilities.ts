@@ -62,6 +62,7 @@ import {
 } from './owner-refusals.js';
 import type { ConnectionManagementDeps } from './owner-door-types.js';
 import type { SignInRefresher } from './sign-in-refresh.js';
+import type { AllowanceTeamReadDeps } from '../access/allowance-teams.js';
 
 /** What the owner's connection doors read: the services the hand routes hold. */
 export interface ConnectionOwnerDeps extends ConnectionManagementDeps {
@@ -88,6 +89,8 @@ export interface ConnectionOwnerDeps extends ConnectionManagementDeps {
    * answer it as the hand routes did without reaching into the cloud link.
    */
   readonly cloudRefusalCode: (error: unknown) => string | undefined;
+  /** What the person's team picker reads an agent's teams through; absent, none are listed. */
+  readonly teamReads?: AllowanceTeamReadDeps;
 }
 
 /** The services the composition root holds, under the names it holds them by. */
@@ -109,11 +112,13 @@ export interface ConnectionOwnerServices {
  * @param services - The composition root's services.
  * @param agentRequests - Agents' requests, absent while agent identity is off.
  * @param cloudRefusalCode - Reads a refused managed-cloud call's code.
+ * @param teamReads - What the team picker reads an agent's teams through.
  */
 export function connectionOwnerDepsFor(
   services: ConnectionOwnerServices,
   agentRequests: ConnectionOwnerDeps['agentRequests'],
-  cloudRefusalCode: ConnectionOwnerDeps['cloudRefusalCode']
+  cloudRefusalCode: ConnectionOwnerDeps['cloudRefusalCode'],
+  teamReads?: AllowanceTeamReadDeps
 ): ConnectionOwnerDeps {
   return {
     query: services.connectorOperatorQueries,
@@ -127,6 +132,7 @@ export function connectionOwnerDepsFor(
     usage: services.connectorAccess,
     cloudRefusalCode,
     ...(agentRequests && { agentRequests }),
+    ...(teamReads && { teamReads }),
   };
 }
 
@@ -233,7 +239,7 @@ export const PERSON_ONLY_NOTE =
 export const ConnectionId = z.string().min(1).describe('The connected account’s id.');
 
 /** `connectors.disconnect_impact`: what disconnecting one account would touch. */
-export const disconnectImpactCapability = defineCapability({
+const disconnectImpactCapability = defineCapability({
   id: 'connectors.disconnect_impact',
   title: 'See what disconnecting an account would touch',
   description:
@@ -261,7 +267,7 @@ export const disconnectImpactCapability = defineCapability({
 });
 
 /** `connectors.rename_connection`: give one account a new name. */
-export const renameConnectionCapability = defineCapability({
+const renameConnectionCapability = defineCapability({
   id: 'connectors.rename_connection',
   title: 'Rename a connected account',
   description: 'Give one connected account a new name in DorkOS. Only the owner of this DorkOS.',
@@ -283,7 +289,7 @@ export const renameConnectionCapability = defineCapability({
 });
 
 /** `connectors.remove_connection`: take a disconnected account off the list. */
-export const removeConnectionCapability = defineCapability({
+const removeConnectionCapability = defineCapability({
   id: 'connectors.remove_connection',
   title: 'Remove a disconnected account',
   description:
@@ -312,7 +318,7 @@ export const removeConnectionCapability = defineCapability({
 });
 
 /** `connectors.get_sign_in`: where one sign-in to an app stands. */
-export const signInCapability = defineCapability({
+const signInCapability = defineCapability({
   id: 'connectors.get_sign_in',
   title: 'Check a sign-in to an app',
   description:

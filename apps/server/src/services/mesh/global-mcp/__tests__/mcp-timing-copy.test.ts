@@ -31,9 +31,7 @@ describe('MCP change timing copy (DOR-4113)', () => {
     for (const file of ['McpServersTab.tsx', 'RemoveServerDialog.tsx']) {
       expect(clientSource(file)).toContain(PERSON_LINE);
     }
-    expect(buildDorkosAreasBlock()).toContain(
-      'A change reaches you next turn, in this chat: no restart.'
-    );
+    expect(buildDorkosAreasBlock()).toContain('Changes reach you next turn, no restart.');
   });
 
   it('no longer tells the person that open chats keep a server', () => {

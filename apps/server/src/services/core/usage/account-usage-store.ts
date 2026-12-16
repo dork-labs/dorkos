@@ -25,7 +25,7 @@
  *
  * @module services/core/usage/account-usage-store
  */
-import { outsideAuditScope } from '../../audit/audit-context.js';
+import { outsideAuditScope } from '../../record/audit/audit-context.js';
 import {
   IMPLICIT_ACCOUNT_ID,
   LEDGER_RUNTIMES,

@@ -10,10 +10,10 @@ import { notifyRunCompleted } from '../../../notifications/emitters/run-complete
 import { TaskStore } from '../../task-store.js';
 import * as misplacedMode from '../../execution/misplaced-mode.js';
 import { isTerminalRunStatus } from '../../lifecycle/run-statuses.js';
-import { recentDispatches } from '../../../observability/dispatch-buffers.js';
+import { recentDispatches } from '../../../telemetry/dispatch-buffers.js';
 import type { Db } from '@dorkos/db';
 import type { StreamEvent, TaskRun } from '@dorkos/shared/types';
-import type { ActivityService } from '../../../activity/activity-service.js';
+import type { ActivityService } from '../../../record/activity/activity-service.js';
 import {
   RemapFakeAgent,
   parkedTurn,

@@ -81,6 +81,8 @@ function requireMarketplaceDeps(deps: CapabilityDeps): MarketplaceMcpDeps {
   if (!deps.marketplaceDeps) {
     throw new Error('Marketplace capability invoked without marketplaceDeps in the registry bag.');
   }
+  // Off since it started: refused as when it never started.
+  if (deps.marketplaceDeps.isOff?.()) throw new Error('The marketplace is unavailable.');
   return deps.marketplaceDeps;
 }
 
@@ -120,6 +122,8 @@ function callerContext(
           (runsWhenTrusted && allowedUnderTrusted(context.approval))));
   return {
     ...(requestedBy ? { requestedBy } : {}),
+    // The verified home, so the agent that raised a card can take it back (DOR-4965).
+    ...(context.identity ? { requestedByPath: context.identity.agentPath } : {}),
     ...(outsideWords ? { outsideWords: true } : {}),
     // Package contents need their own digest-bound yes. Other operations
     // retain the existing permission and trusted-caller decisions.

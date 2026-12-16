@@ -25,13 +25,10 @@
  *   (`refuseFrontDoorChange` in `lib/caller-authority.ts`), which refuses
  *   the network as it refuses every caller neither at this computer nor on an
  *   encrypted connection;
- * - **the host itself**: resetting or restarting DorkOS, syncing or adopting
- *   the harness, adding a workspace, folder or agent, turning on and setting
- *   up extensions, installing and removing packages. Pairing a new device
- *   joins here once it is built;
- * - **MCP tokens and app keys**: revealing or rotating the MCP token, and an
- *   app's stored credential;
- * - **signing out everywhere**, here and through Better Auth.
+ * - **the host itself**, including its private prepared-chat controls.
+ * - **MCP tokens and app keys**, plus **signing out everywhere**.
+ * - **Publishing and sharing pages** and the DorkOS Publish key, which put this
+ *   computer's files on the web, let people open them, and hold the account's credential.
  *
  * A few connection writes that only take power away pass the list on to
  * their route, which keeps them to the owner's own sign-in
@@ -102,6 +99,7 @@ export type NetworkRefusedSurface =
   | 'a2a'
   | 'front-door'
   | 'host'
+  | 'publishing'
   | 'sign-out-all'
   | 'spending'
   | 'work-queue';
@@ -143,8 +141,8 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     pattern: /^\/api\/your-browser\/profile-scans$/,
     reason: `Find browser profiles ${ON_THE_COMPUTER}`,
   },
-  // A queue starts chats later with nobody watching, at the agent's own level, so
-  // turning one on or filling it is a standing grant (DOR-3462). The stop goes with
+  // A queue starts to-do turns later with nobody watching, at the agent's own level,
+  // so turning one on or raising its target is a standing grant (DOR-3462). The stop goes with
   // it, so this list stays one rule: every queue write is made at the computer.
   {
     surface: 'work-queue',
@@ -233,8 +231,12 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     pattern: /^\/api\/auth\/(?:change-password|set-password|change-email)(?:\/|$)/,
     reason: `Change the password ${ON_THE_COMPUTER}`,
   },
-  // Pairing a new device is not built yet (DOR-2969 part 4). When it is, its
-  // minting and confirming routes join this list as a `host` entry.
+  {
+    surface: 'host',
+    methods: 'all',
+    pattern: /^\/api\/runtime-control(?:\/|$)/,
+    reason: NETWORK_ACTION_REFUSAL,
+  },
   {
     surface: 'host',
     methods: 'writes',
@@ -348,6 +350,18 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     reason: `Change sign-ins and keys ${ON_THE_COMPUTER}`,
   },
   {
+    // Publishing puts a copy of this computer's files on the web with the account's
+    // DorkOS Publish key (DOR-4841): a preview, a publish and a new version, and the
+    // key set or removed, happen where the owner is. So does sharing a page by password or
+    // making a new one, which lets new people in. A take-down and stopping sharing only
+    // narrow who can open a page, so they follow the usual rule (Security, PS5 item 3).
+    surface: 'publishing',
+    methods: 'writes',
+    pattern:
+      /^\/api\/(?:(?:page-previews|publishing-key)(?:\/|$)|pages(?:\/[^/]+\/(?:versions|password|new-password))?$)/,
+    reason: `Publish and share pages and change the DorkOS Publish key ${ON_THE_COMPUTER}`,
+  },
+  {
     // A promise's due beat runs at the agent's own level (DOR-3037).
     surface: 'host',
     methods: 'writes',
@@ -389,10 +403,19 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     pattern: /^\/api\/community-connections\/[^/]+\/teammate-spend$/,
     reason: `Change spending limits ${ON_THE_COMPUTER}`,
   },
+  {
+    // A command in an agent's own shell reaches the chat's connected apps (DOR-5645). The
+    // `agent-shell` bar already refuses anything not from this computer; this row keeps the
+    // network level saying so too, on every method.
+    surface: 'front-door',
+    methods: 'all',
+    pattern: /^\/api\/shell(?:\/|$)/,
+    reason: `Agents use their connected apps from their shell only ${ON_THE_COMPUTER}`,
+  },
 ];
 
 /** One connection write the owner's own sign-in may make from the network. */
-export interface NetworkOwnerLoweringRoute {
+interface NetworkOwnerLoweringRoute {
   /** The one method it covers. */
   readonly method: 'POST' | 'PUT' | 'DELETE';
   /** Matched against the normalized path, as {@link NetworkRefusedRoute.pattern}. */
@@ -409,7 +432,7 @@ export interface NetworkOwnerLoweringRoute {
  * any raise (`routes/network-owner-lowers.ts`). Disconnecting stays refused: undoing
  * it needs a new sign-in.
  */
-export const NETWORK_OWNER_LOWERING_ROUTES: readonly NetworkOwnerLoweringRoute[] = [
+const NETWORK_OWNER_LOWERING_ROUTES: readonly NetworkOwnerLoweringRoute[] = [
   { method: 'POST', pattern: /^\/api\/connectors\/connections\/[^/]+\/pause$/ },
   { method: 'PUT', pattern: /^\/api\/connectors\/connections\/[^/]+\/exclusions\/[^/]+$/ },
   { method: 'DELETE', pattern: /^\/api\/connectors\/connections\/[^/]+\/every-agent$/ },

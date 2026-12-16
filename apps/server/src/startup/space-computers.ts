@@ -25,7 +25,9 @@
  * A home also syncs its placed agents' facts to their computers here (step
  * W11): each applied status, and each agent change Mesh reports
  * ({@link watchPlacedAgentChanges}), runs the sync, which writes only the
- * placements' sync columns.
+ * placements' sync columns. The launch facts each computer answers with (W11
+ * PR2) are kept in memory and installed for `launchFactsOf`, which no
+ * production code reads yet.
  *
  * @module startup/space-computers
  */
@@ -50,24 +52,35 @@ import {
   installAgentSync,
   type AgentSyncPorts,
 } from '../services/core/hub-relay/agent-sync/agent-sync.js';
+import {
+  LaunchReports,
+  installLaunchFacts,
+} from '../services/core/hub-relay/agent-sync/launch-facts.js';
 import { agentIdentityFacts } from '../services/core/agent-identity/facts/index.js';
 import {
   PlacementSync,
   inRecordQueue,
   installSpaceComputerStore,
   keepNoComputerRecords,
+  linkedByOwner,
   readComputerPresenceFrom,
   recordForChannel,
   repairLinkedComputers,
   spaceComputerStore,
   type SpaceComputerRecord,
+  writesComputerRecord,
   type SpaceComputerStore,
 } from '../services/space-computers/index.js';
-import { hostRefOf } from '@dorkos/shared/space-computers';
-import { auditTrail, recordAudit } from '../services/audit/audit-trail.js';
+import { handComputerRecordRule } from '../services/core/capabilities/wire/wire-table.js';
+import { hostIdOfRef, hostRefOf } from '@dorkos/shared/space-computers';
+import { auditTrail, recordAudit } from '../services/record/audit/audit-trail.js';
 import { notify } from '../services/notifications/notification-service.js';
 
-/** The home's own record's name, until a person renames it. */
+/**
+ * The home's own record's name, until a person renames it.
+ *
+ * @internal Exported for testing.
+ */
 export const OWN_COMPUTER_NAME = 'This computer';
 
 /** The read-only computer lookup used by extension starts on this installation. */
@@ -82,9 +95,37 @@ export function extensionStartComputerReader() {
 }
 
 /**
+ * What the home's DorkOS tools server for agent computers reads of the computer record (W12),
+ * kept here so the record's domain keeps its few importers (`computer-record-census.test.ts`).
+ *
+ * @param db - The machine store the placements are in.
+ */
+export function wireComputerReads(db: Db) {
+  const placements = new PlacementSync(db);
+  return {
+    /**
+     * Whether `owner` linked the computer: `undefined` when the home has no record of it or it
+     * was unlinked. Read per call, so a relink counts at the next call.
+     */
+    ownerLinked(hostRef: string, owner: string | null): boolean | undefined {
+      const id = hostIdOfRef(hostRef);
+      const record = id === null ? undefined : spaceComputerStore()?.get(id);
+      if (!record || record.unlinkedAt !== null) return undefined;
+      return linkedByOwner(record, owner);
+    },
+    /** The computer an agent is placed on, as a host reference, or `undefined`. */
+    placementHostOf(agentId: string): string | undefined {
+      const placed = placements.placement(agentId);
+      return placed ? hostRefOf(placed.hostId) : undefined;
+    },
+  };
+}
+
+/**
  * An install's one-way hash, as provenance lines sign it.
  *
  * @param installId - The install's id.
+ * @internal Exported for testing.
  */
 export function installHostHash(installId: string): string {
   return createHash('sha256')
@@ -112,6 +153,7 @@ async function ownInstallHash(dorkHome: string): Promise<string | null> {
  *
  * @param store - The records.
  * @param dorkHome - The data folder, whose linked computers' file the join reads.
+ * @internal Exported for testing.
  */
 export function channelRecordPort(store: SpaceComputerStore, dorkHome: string): ComputerRecordPort {
   const onRecord = (computerId: string, write: (record: SpaceComputerRecord) => void): void => {
@@ -151,7 +193,7 @@ export function channelRecordPort(store: SpaceComputerStore, dorkHome: string): 
  * @param placements - The placements' sync columns.
  * @param dorkHome - The data folder, whose linked computers' file the join reads.
  */
-export function agentSyncPorts(
+function agentSyncPorts(
   store: SpaceComputerStore,
   placements: PlacementSync,
   dorkHome: string
@@ -233,13 +275,19 @@ export async function startSpaceComputers(input: {
   dorkHome: string;
   role: ServerRole;
 }): Promise<void> {
+  // The record's own rule for what writes it, for the home's table of calls from agent computers.
+  handComputerRecordRule(writesComputerRecord);
   if (input.role === 'agent-computer') {
     keepNoComputerRecords();
     return;
   }
   const store = installSpaceComputerStore(input.db);
   homeComputers.setRecord(channelRecordPort(store, input.dorkHome));
-  const sync = new AgentSync(agentSyncPorts(store, new PlacementSync(input.db), input.dorkHome));
+  const ports = agentSyncPorts(store, new PlacementSync(input.db), input.dorkHome);
+  // What each computer says would run an agent there: a label, read by nothing yet.
+  const launch = new LaunchReports({ ...ports, steady: () => homeComputers.clock.steady() });
+  installLaunchFacts(launch);
+  const sync = new AgentSync({ ...ports, launch });
   installAgentSync(sync);
   homeComputers.onReport((computerId) => sync.reportApplied(computerId));
   readComputerPresenceFrom({

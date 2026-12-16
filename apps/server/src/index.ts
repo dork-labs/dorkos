@@ -5,7 +5,7 @@ import { createFrontDoorServer, frontDoorListener } from './http/front-door.js';
 import { startTlsListener } from './http/tls-listener.js';
 import { resolveDorkHome } from './lib/dork-home.js';
 import { composeFrontDoor } from './http/hono-api.js';
-import { shutdownRuntimes } from './startup/shutdown-runtimes.js';
+import { shutdownRuntimes, type ShutdownReason } from './startup/shutdown-runtimes.js';
 import { previewListeners } from './services/workbench-serve/index.js';
 import { runtimeRegistry } from './services/core/runtime-registry.js';
 import { canExpose, checkBindAllowed } from './services/core/auth/exposure-guard.js';
@@ -16,7 +16,7 @@ import { closeSessionRelay } from './services/core/session-relay/index.js';
 import { lanAccess } from './services/core/lan-access/index.js';
 import { registerRemoteListener } from './middleware/remote-access-switch.js';
 import { exitOnPortConflict } from './services/core/lifecycle/port-conflict.js';
-import { createSignalShutdown } from './lib/shutdown-signal.js';
+import { registerProcessShutdown } from './startup/shutdown/process.js';
 import { stopCloudLinkManager } from './services/core/auth/cloud-link.js';
 import { stopCreditsLifecycle } from './services/core/cloud/credits-inference.js';
 import { configManager } from './services/core/config-manager.js';
@@ -30,7 +30,8 @@ import { managedRemoteCommands } from './services/core/remote/managed-command-se
 import { currentRemoteBootPlan } from './services/core/remote/remote-boot.js';
 import { installSweepLogger } from './services/marketplace/recovery/install-sweep-log.js';
 import { setRemoteCommunitySubscriptionProbe } from './routes/test-control.js';
-import { runMigrations, DatabaseOpenError, SnapshotFailedError, agents } from '@dorkos/db';
+import { DatabaseOpenError, DataUpdateFailedError, SnapshotFailedError, agents } from '@dorkos/db';
+import { updateDataOnBoot } from './startup/boot-watch/migration-phase.js';
 import { ownerNoticeSweep } from './services/notifications/emitters/community-owner-notice-sweep.js';
 import { SERVER_VERSION } from './lib/version.js';
 import {
@@ -50,15 +51,14 @@ import {
   closeAllComputerConnections,
   hubRelayComputerRoute,
 } from './services/core/hub-relay/index.js';
-import { registerHeartbeat } from './services/core/heartbeat-reporter.js';
-import { shutdownUsageReporter } from './services/core/usage-reporter.js';
-import { flushServerError } from './services/core/error-reporter.js';
+import { registerHeartbeat } from './services/telemetry/reporters/heartbeat-reporter.js';
+import { shutdownUsageReporter } from './services/telemetry/reporters/usage-reporter.js';
+import { flushServerError } from './services/telemetry/reporters/error-reporter.js';
 import { createProcessFaultHandlers } from './lib/process/network-fault.js';
-import { shutdownAiMetadataReporter } from './services/core/ai-metadata-reporter.js';
-import { resolveTier1ChannelConsent } from '@dorkos/shared/telemetry-consent';
+import { shutdownAiMetadataReporter } from './services/telemetry/reporters/ai-metadata-reporter.js';
 import { keepAwakeService } from './services/core/keep-awake/index.js';
 import { setAccountUsageStore } from './services/core/usage/current-usage-store.js';
-import { shutdownObservability } from './services/observability/index.js';
+import { shutdownObservability } from './services/telemetry/index.js';
 import { sessionListBroadcaster } from './services/session/catalog/session-list-broadcaster.js';
 import { stopAgentMessageServices } from './startup/stop-agent-messages.js';
 import { stopMacHome } from './startup/mac-home/mac-home.js';
@@ -69,6 +69,7 @@ import { env } from './env.js';
 import { claimDataDirectory } from './startup/steps/data-directory.js';
 import { registerClaudeCodeFacts } from './startup/register-claude-code-facts.js';
 import { openConfigAndDatabase } from './startup/steps/config-and-database.js';
+import { bootProgress } from './startup/boot-watch/boot-progress.js';
 import { raiseExistingChatsOnBoot } from './startup/steps/boot-upgrades/raise-existing-chats.js';
 import { recordKeptFromAutoMovesOnBoot } from './startup/steps/boot-upgrades/record-kept-from-auto-moves.js';
 import {
@@ -115,6 +116,14 @@ import { isAgentComputer } from './services/core/server-role/role-checks.js';
 // actually running in has to come through here.
 export { tunnelManager };
 
+/**
+ * Resolves once the main listener accepts connections, and rejects when startup
+ * failed (the server then says why and exits). The CLI prints its banner after
+ * it, so a data update's progress lines come first and a failed start never
+ * claims the app is up.
+ */
+export const serverListening = bootProgress.listening;
+
 const PORT = env.DORKOS_PORT;
 
 // The server's live references (`startup/server-refs.ts`). The three kept as plain
@@ -160,6 +169,8 @@ const mainRequestAdmission = new MainRequestAdmission();
 const workspaceReconcilerLifecycle = new WorkspaceReconcilerLifecycle();
 
 async function start() {
+  // First: the desktop app reads a quiet boot as a hung one (`boot-progress.ts`).
+  bootProgress.start();
   /**
    * Which optional routers this boot actually mounted, reported as ONE line.
    *
@@ -195,12 +206,16 @@ async function start() {
     ...upToDataDirectory,
     ...(await openConfigAndDatabase(refs, upToDataDirectory)),
   };
-  const { db, dbPath } = upToDatabase;
+  const { db, dbPath, backupsDir } = upToDatabase;
   // Standing permissions are retired and their table is dropped by the next
-  // migration; the live ones are recorded first, so the permission sweep can
-  // write one history line for each once the Activity log exists.
+  // migration; the live ones are recorded first (a read), so the permission sweep
+  // can write one history line for each once the Activity log exists.
   captureLiveStandingGrants(db, dorkHome, logger, standingGrantLicence);
-  runMigrations(db);
+  // Snapshot on this thread, then migrate off it with progress. Not caught: a failed
+  // backup or migration leaves the data as it was, and the boot stops and says so.
+  await updateDataOnBoot({ db, dbPath, backupsDir });
+  // The beat right after the data update, which may have run on this thread.
+  bootProgress.mark('migrations run');
   // Only now may the settings the capture read go: see `retireStandingGrantSettings`.
   try {
     configManager.retireStandingGrantSettings();
@@ -333,8 +348,7 @@ async function start() {
   startSecretFileScanOnBoot(refs);
   // A placed agent's new facts reach its computer (W11).
   watchPlacedAgentChanges(refs.meshCore);
-  const { deps, activityService, telemetryConfig, telemetryEnv, tier1SendGate, telemetryDebug } =
-    upToCoreRoutes;
+  const { deps, activityService, heartbeatConsent, heartbeatOn, telemetryDebug } = upToCoreRoutes;
 
   const host = env.DORKOS_HOST;
 
@@ -367,6 +381,7 @@ async function start() {
     listen: () => createFrontDoorServer(frontDoor).listen(PORT, host),
     onListening: (server) => {
       logger.info(`[DorkOS] server running on http://${host}:${PORT}`);
+      bootProgress.ready();
 
       // One upgrade listener for the whole server (ADR 260805-041016): the three
       // durable event streams plus the embedded terminal's byte channel. A second
@@ -425,11 +440,11 @@ async function start() {
         summary: 'DorkOS started',
       });
 
-      // Register the anonymous daily heartbeat (Tier 1 opt-out; ADR 260713-143958).
-      // `config.telemetry.heartbeat` defaults OFF, and the send folds in the env
-      // kill switch AND the `tier1SendGate` captured at boot (BEFORE the first-run
-      // notice wrote `lastPromptedVersion`), so a first-notice boot sends nothing.
-      // Payload documented at https://dorkos.ai/telemetry (DOR-293).
+      // The anonymous daily heartbeat (Tier 1, opt-in; ADR 260713-143958, DOR-293).
+      // `heartbeatConsent` is read in the telemetry startup step from the
+      // pre-notice snapshot and the captured `tier1SendGate`, so a first-notice
+      // boot sends nothing; `heartbeatOn` is read again before each send, so
+      // turning it off stops it at once (DOR-4406).
       const runtimesConfig = configManager.get('runtimes');
       const runtimesConfigured = [
         'claude-code',
@@ -437,8 +452,8 @@ async function start() {
         ...(runtimesConfig.opencode.enabled ? ['opencode'] : []),
       ];
       registerHeartbeat({
-        consent:
-          resolveTier1ChannelConsent(telemetryConfig, 'heartbeat', telemetryEnv) && tier1SendGate,
+        consent: heartbeatConsent,
+        isConsentLive: heartbeatOn,
         debug: telemetryDebug,
         dorkHome,
         dorkosVersion: SERVER_VERSION,
@@ -469,13 +484,12 @@ async function start() {
   await startAfterListen(refs, upToCoreRoutes);
 }
 
-// Ordered teardown of all running services WITHOUT calling process.exit().
-// Extracted so the admin router can invoke it before a restart.
 let docNotificationCleanup: (() => void) | undefined;
 /** DorkOS's own https listener, when its settings opened one (DOR-3172). */
 let tlsServer: import('node:http').Server | null = null;
 
-async function shutdownServices(reason: 'authority' | 'shutdown' = 'shutdown') {
+// Ordered teardown shared by process shutdown and the admin restart.
+async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeStop?: () => void) {
   mainRequestAdmission.close();
   await workspaceReconcilerLifecycle.dispose();
   await localBrowserHost.close();
@@ -486,6 +500,8 @@ async function shutdownServices(reason: 'authority' | 'shutdown' = 'shutdown') {
   logger.info('[DorkOS] shutting down services');
   // Before every drain: a kept-up agent-computer link must not dial its home mid-teardown.
   closeSessionRelay();
+  await refs.preparedStarts?.close();
+  refs.preparedStarts = undefined;
   // Drain owned turns while their tool, account and room dependencies remain live.
   await refs.doeRuntime?.shutdown();
   refs.doeRuntime = null;
@@ -502,6 +518,8 @@ async function shutdownServices(reason: 'authority' | 'shutdown' = 'shutdown') {
     refs.accountUsageStore = undefined;
   }
   legacyRecordSweep.abort();
+  // No cache sweep starts from here on; one already deleting finishes (DOR-2484).
+  await refs.marketplaceCacheRetention?.stop();
   refs.remoteCommunitySubscriptions?.stop();
   refs.remoteAgentAvailability?.stop();
   refs.remoteAgentAvailability = undefined;
@@ -514,21 +532,14 @@ async function shutdownServices(reason: 'authority' | 'shutdown' = 'shutdown') {
   testComposioFixture = undefined;
   await refs.connectorRuntimeMcpListener?.close();
   refs.connectorRuntimeMcpListener = undefined;
-  if (refs.healthCheckInterval) {
-    clearInterval(refs.healthCheckInterval);
-  }
-  if (refs.dailySnapshotInterval) {
-    clearInterval(refs.dailySnapshotInterval);
-  }
-  if (refs.sessionAttachmentSweepInterval) {
-    clearInterval(refs.sessionAttachmentSweepInterval);
-  }
+  if (refs.healthCheckInterval) clearInterval(refs.healthCheckInterval);
+  if (refs.dailySnapshotInterval) clearInterval(refs.dailySnapshotInterval);
+  if (refs.sessionAttachmentSweepInterval) clearInterval(refs.sessionAttachmentSweepInterval);
   refs.managedAuthorityRecoveryInterval?.stop();
   refs.managedUsageMirrorRecoveryInterval?.stop();
-  if (refs.stopApprovalExpirySweep) {
-    refs.stopApprovalExpirySweep();
-    refs.stopApprovalExpirySweep = undefined;
-  }
+  refs.marketplaceUpdateNotices?.stop();
+  refs.stopApprovalExpirySweep?.();
+  refs.stopApprovalExpirySweep = undefined;
   refs.stopConnectorFreshness?.();
   refs.stopConnectorFreshness = undefined;
   stopAgentMessageServices();
@@ -574,13 +585,13 @@ async function shutdownServices(reason: 'authority' | 'shutdown' = 'shutdown') {
     await refs.skillsWatcher.stop();
     refs.skillsWatcher = undefined;
   }
-  // Source watches close before shutdown leaves their service references behind.
-  await refs.extensionManager?.stopFileWatcher();
+  // A first extension scan still running halts before its next write or start, and
+  // source watches close before shutdown leaves their service references behind.
+  await refs.extensionManager?.stop();
   await refs.devLinkWatcher?.stop();
   refs.devLinkWatcher = undefined;
   refs.searchIndexer?.stop();
   refs.todoWiring?.stop();
-  refs.workQueueWiring?.stop();
   refs.workClaimWiring?.stop();
   refs.programClaimWiring?.stop();
   heartbeats.stopHeartbeats();
@@ -588,7 +599,7 @@ async function shutdownServices(reason: 'authority' | 'shutdown' = 'shutdown') {
     refs.meshCore.stopPeriodicReconciliation();
     refs.meshCore.close();
   }
-  await shutdownRuntimes(refs.creditsRelay, reason);
+  await shutdownRuntimes(refs.creditsRelay, reason, onOpenCodeStop);
   refs.creditsRelay = null;
   // Stream cancelled, managed access drained within its deadline, what is owed kept (DOR-2086).
   await managedRemoteCommands.shutdown();
@@ -609,11 +620,8 @@ async function shutdownServices(reason: 'authority' | 'shutdown' = 'shutdown') {
   refs.releaseInstanceLock = undefined;
 }
 
-// Graceful shutdown on the first signal; a second one exits at once.
-const shutdown = createSignalShutdown(shutdownServices);
-
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+// Graceful shutdown is shared by the process signals and an owned eval.
+registerProcessShutdown((onOpenCodeStopped) => shutdownServices('shutdown', onOpenCodeStopped));
 
 // Safety nets for what nothing caught (DOR-3229). An outbound connection that
 // drops or is reset is survived with one warning; anything else — a TypeError,
@@ -652,6 +660,7 @@ start().catch(async (err) => {
       cleanupError
     );
   }
+  bootProgress.stop(err);
   stopAgentMessageServices();
   // A later startup failure must not leave the owned offline listener running.
   await testComposioFixture?.close();
@@ -661,12 +670,13 @@ start().catch(async (err) => {
   stopDocDelivery = undefined;
   docNotificationCleanup?.();
   docNotificationCleanup = undefined;
-  // Two startup failures are addressed to the operator rather than to whoever
-  // maintains DorkOS: a database that will not open, and a backup that could not
-  // be written. Both carry instructions in their message and both are resolved
-  // by doing something to the filesystem, so they print as that message and
-  // nothing else — a stack trace above it only buries the sentence that matters.
-  if (err instanceof DatabaseOpenError || err instanceof SnapshotFailedError) {
+  // Some startup failures are addressed to the operator rather than to whoever
+  // maintains DorkOS: a database that will not open, a backup that could not be
+  // written, a disk with no room for the data update. Each carries instructions in
+  // its message and is resolved by doing something to the filesystem, so it prints
+  // as that message and nothing else — a stack trace only buries the sentence.
+  const forOperator = err instanceof DataUpdateFailedError && err.forOperator;
+  if (forOperator || err instanceof DatabaseOpenError || err instanceof SnapshotFailedError) {
     logger.error(`[DorkOS] Cannot start.\n\n${err.message}\n`);
     process.exit(1);
   }

@@ -107,7 +107,7 @@ describe('the gate holds a call and never decides it', () => {
   });
 
   /**
-   * A chat below Full whose heavy `git push` waits for its slot on a busy computer, then, once the
+   * A chat below Full whose heavy `docker build .` waits for its slot on a busy computer, then, once the
    * computer calms, goes on to the permission flow, which raises a card with the launch's own
    * `releaseCall` wired in, as `launch-resolver.ts` wires it.
    */
@@ -121,7 +121,7 @@ describe('the gate holds a call and never decides it', () => {
     };
     const hooks = hooksFor(session, m.gate, m.time.now);
     const settled = track(
-      cliSettles([guardFor(session), hooks.wait.hooks[0]!], bash('git push', 'card'), 'card')
+      cliSettles([guardFor(session), hooks.wait.hooks[0]!], bash('docker build .', 'card'), 'card')
     );
     await settle();
     expect(settled.done).toBe(false);
@@ -144,7 +144,7 @@ describe('the gate holds a call and never decides it', () => {
       undefined,
       hooks.releaseCall
     );
-    const answer = track(canUseTool('Bash', { command: 'git push' }, context));
+    const answer = track(canUseTool('Bash', { command: 'docker build .' }, context));
     await vi.waitFor(() => expect(session.pendingInteractions.has('card')).toBe(true));
     expect(session.eventQueue.map((event) => event.type)).toContain('approval_required');
     /** The person answers the card. */
@@ -171,7 +171,10 @@ describe('the gate holds a call and never decides it', () => {
     // most one job runs outside the line this way, the one the person said yes to.
     answerCard(true);
     await settle();
-    expect(answer.value).toEqual({ behavior: 'allow', updatedInput: { command: 'git push' } });
+    expect(answer.value).toEqual({
+      behavior: 'allow',
+      updatedInput: { command: 'docker build .' },
+    });
     expect(m.queue.runningCount()).toBe(1);
     expect(m.queue.list()).toHaveLength(0);
     // Its finishing gives back nothing it does not hold: Bo's slot stays Bo's.

@@ -7,7 +7,7 @@
  * @module shared/config-schema/runtime-settings
  */
 import { z } from 'zod';
-import { ACCOUNT_COLOR_PATTERN } from '../account-identity.js';
+import { ACCOUNT_COLOR_PATTERN, isDoeProfileId } from '../account-identity.js';
 import { EFFORT_LEVELS } from '../constants.js';
 import { CredentialReferenceSchema } from '../credential-reference.js';
 import { RuntimeEnvironmentSchema } from '../runtime-environment-schema.js';
@@ -240,7 +240,6 @@ export const ClaudeCodeSettingsSchema = z.object({
    */
   maxWarmProcesses: z.number().int().min(1).max(128).nullable().default(null),
 });
-
 /** Explicit inference metadata. Secrets live in the credential store. */
 export const DoeInferenceConfigSchema = z
   .object({
@@ -320,11 +319,12 @@ export const DoeInferenceConfigSchema = z
   });
 /** Persisted model and payer choice, without secret values. */
 export type DoeInferenceConfig = z.infer<typeof DoeInferenceConfigSchema>;
-/** DorkOS runtime configuration; a new installation makes no inference choice. */
+/** DorkOS runtime configuration. A new installation makes no inference choice. */
 export const DoeRuntimeSettingsSchema = z
   .object({
     enabled: z.boolean().default(true),
     inference: DoeInferenceConfigSchema.nullable().default(null),
+    profiles: z.record(z.string().refine(isDoeProfileId), DoeInferenceConfigSchema).optional(),
     /** Model new chats prefer on credits, when served; `null` = DorkOS picks. */
     defaultModel: DefaultModelSchema,
     defaultTrustStop: RuntimeTrustStopSchema,
@@ -420,8 +420,8 @@ export const RuntimesConfigSchema = z
      * How many chats nobody typed into (an agent's spin-off, an automatic
      * carry-over) may have a turn running at once, on every runtime (DOR-3413).
      * Ships at 8, the number that kept the 2026-09-25 drain from taking the
-     * machine down (spec `claude-account-fleet` D5). A launch past it is refused,
-     * not queued. Read at each launch, so a change applies to the next one.
+     * machine down (spec `claude-account-fleet` D5). A launch past it waits for a
+     * slot. A person sets it in the Control Center ("Agent chats at once").
      */
     maxAgentChats: z.number().int().min(1).max(64).default(8),
     /**

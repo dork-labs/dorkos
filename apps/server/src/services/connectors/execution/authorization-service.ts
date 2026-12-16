@@ -1,20 +1,14 @@
 /** Live, provider-neutral authorization for one exact connector execution. */
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
-  connectionOperationGrants,
   connections,
   connectorOperationRevisions,
   connectorProviderInstances,
   and,
   eq,
-  isNull,
   type Db,
 } from '@dorkos/db';
-import { stableStringify } from '@dorkos/shared/capabilities';
-import { checkConnectorArguments, withoutOptionalNulls } from '@dorkos/shared/connector-arguments';
 import {
-  ConnectorOperationRevisionSchema,
   type ConnectorExecutionTarget,
   type ConnectorOperationClassification,
   type ConnectorOperationRevision,
@@ -25,7 +19,6 @@ import {
 } from '@dorkos/shared/connector-provider';
 import type { ApprovalServiceAction } from '@dorkos/shared/approval-schemas';
 import type { CapabilityPreflightResult } from '../../core/capabilities/index.js';
-import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
 import type { ConnectorRegistry } from '../registry.js';
 import {
   createCapabilityAuthorityBinding,
@@ -38,16 +31,31 @@ import type {
 } from '../../core/connections-lease/index.js';
 import type { ConnectorRuntimeExecutionCapabilityId } from '../runtime-capability-scope.js';
 import {
-  deriveConnectionReadiness,
   registryWayHealth,
-  type ConnectionReadinessFacts,
   type ConnectionWayHealthPort,
 } from '../readiness/connection-readiness.js';
-import { agentGrantScope, type AgentGrantDenial } from './agent-grant-scope.js';
 import { describeServiceAction } from './approval-card/service-action.js';
 import { grantRefusal } from './grant-refusal.js';
 import { managedAgentAccess } from './managed-agent-access.js';
 import { preflightResultOf } from './reaches-outside.js';
+import {
+  PRINCIPAL_REQUIRED,
+  assertRowExecutable,
+  authorityDigest,
+  liveProviderFor,
+  matchingGrants,
+  operationOf,
+  ownerColumns,
+  readExecutionRow,
+  refuse,
+  refuseNotReady,
+  resolveExecutionActor,
+  validateConnectorArguments,
+  type ConnectorAgentOwnershipPort,
+  type ResolvedExecutionActor,
+} from './live-checks/execution-row.js';
+
+export type { ConnectorAgentOwnershipPort } from './live-checks/execution-row.js';
 
 const CLASSIFICATION_BY_CAPABILITY = {
   'connectors.execute_read': 'read',
@@ -57,12 +65,6 @@ const CLASSIFICATION_BY_CAPABILITY = {
   ConnectorRuntimeExecutionCapabilityId,
   ConnectorOperationClassification
 >;
-
-/** Verified agent ownership used only by program and operator surfaces. */
-export interface ConnectorAgentOwnershipPort {
-  /** Return whether an owner may deliberately act through one stable agent. */
-  ownsAgent(owner: ConnectorOwnerAuthority, agentId: string): boolean | Promise<boolean>;
-}
 
 /** Input to the live authorization decision. */
 export interface PrepareConnectorExecutionInput {
@@ -116,79 +118,42 @@ export interface AuthorizedConnectorExecution {
   readonly managedGrantSubject?: 'agent' | 'every_agent';
   /** Private hosted revision identity derived from the granted local immutable revision. */
   readonly managedHostedRevisionId?: string;
+  /**
+   * The usage row's hash of what ran, when the arguments are not kept as they are: a checked
+   * Linear query records `checked-query:sha256:<documentHash>` (DOR-5645), never its text.
+   */
+  readonly argumentsHash?: string;
+  /**
+   * A checked read-only Linear query on a managed account (DOR-5645): sent as the hosted
+   * checked-query request, proved by the read revision in {@link operation}. Never on an
+   * exact-action execution.
+   */
+  readonly managedCheckedQuery?: ManagedCheckedQueryMaterial;
 }
 
-interface ExecutionRow {
-  connectionId: string;
-  externalAccountRef: string;
-  toolkit: string;
-  connectionLabel: string;
-  identityHint: string | null;
-  connectionStatus: 'active' | 'expired' | 'revoked' | 'pending';
-  lifecycleState: 'connected' | 'disconnected';
-  enabled: boolean;
-  pausedBy: 'owner' | 'sign_in' | null;
-  reconciliationStatus: 'ready' | 'migration_needs_reconcile';
-  providerInstanceId: string;
-  providerType: string;
-  providerMode: 'managed' | 'byo';
-  providerStatus: 'available' | 'unavailable' | 'migration_failed';
-  executionConfigDigest: string | null;
-  executionConfigGeneration: number;
-  ownerKind: 'user' | 'local_install' | null;
-  ownerId: string | null;
-  operationRevisionId: string;
-  operationToolkit: string;
-  operationSlug: string;
-  toolkitVersion: string;
-  schemaHash: string;
-  providerRevisionRef: string;
-  classification: ConnectorOperationClassification;
-  retryPolicy: 'never' | 'provider_idempotency_key';
-  inputSchemaJson: string;
-  discoveredAt: string;
+/** What a managed checked query sends: the printed document, its variables and its hash. */
+export interface ManagedCheckedQueryMaterial {
+  readonly document: string;
+  readonly variables: Readonly<Record<string, unknown>>;
+  readonly documentHash: string;
 }
 
-interface ResolvedExecutionActor {
-  readonly actorKind: AuthorizedConnectorExecution['actorKind'];
-  readonly actorId: string;
-  readonly agentId: string;
-  readonly sessionId?: string;
+/**
+ * What the broker re-checks every attempt through: the exact-action authorization by default, or
+ * the checked Linear query's own (DOR-5645). Each re-check runs the preparer's full live checks.
+ */
+export interface ConnectorExecutionPreparer {
+  /** Recheck every live authority fact and return private dispatch material. */
+  prepare(input: PrepareConnectorExecutionInput): Promise<AuthorizedConnectorExecution>;
+  /** Re-read every synchronous fact for an execution this preparer minted. */
+  recheckPreparedSynchronously(
+    input: PrepareConnectorExecutionInput,
+    prepared: AuthorizedConnectorExecution
+  ): AuthorizedConnectorExecution;
 }
-
-function refuse(code: string, message: string): never {
-  throw new CapabilityToolError({ error: message, code });
-}
-
-function ownerColumns(owner: ConnectorOwnerAuthority): {
-  ownerKind: 'user' | 'local_install';
-  ownerId: string;
-} {
-  return owner.kind === 'user'
-    ? { ownerKind: owner.kind, ownerId: owner.userId }
-    : { ownerKind: owner.kind, ownerId: owner.installationId };
-}
-
-function isPlainJson(value: unknown): boolean {
-  if (value === null || ['string', 'boolean'].includes(typeof value)) return true;
-  if (typeof value === 'number') return Number.isFinite(value);
-  if (Array.isArray(value)) return value.every(isPlainJson);
-  if (typeof value !== 'object') return false;
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) return false;
-  return Object.values(value as Record<string, unknown>).every(isPlainJson);
-}
-
-function authorityDigest(value: unknown): string {
-  return createHash('sha256').update(stableStringify(value)).digest('hex');
-}
-
-/** What an agent reads when an account isn't ready but readiness can't name why. */
-const NOT_READY_FALLBACK =
-  'This account isn’t ready to use right now. Try again in a few minutes, and tell the person if it keeps happening.';
 
 /** SQLite-backed live connector authorization. */
-export class ConnectorExecutionAuthorizationService {
+export class ConnectorExecutionAuthorizationService implements ConnectorExecutionPreparer {
   private readonly preparedExecutions = new WeakSet<object>();
   private readonly wayHealth: ConnectionWayHealthPort;
 
@@ -207,38 +172,6 @@ export class ConnectorExecutionAuthorizationService {
     this.wayHealth = wayHealth ?? registryWayHealth(registry);
   }
 
-  /**
-   * Refuse a call on an account that isn't ready, with the readiness words for
-   * the agent: why, and what the person must do (DOR-2500).
-   */
-  private refuseNotReady(
-    code: string,
-    row: ExecutionRow,
-    extra: Partial<ConnectionReadinessFacts> = {}
-  ): never {
-    const readiness = deriveConnectionReadiness({
-      lifecycle:
-        row.lifecycleState === 'disconnected'
-          ? 'disconnected'
-          : row.enabled
-            ? 'connected'
-            : 'paused',
-      pausedBy: row.pausedBy,
-      authenticationStatus: row.connectionStatus,
-      reconciliationStatus: row.reconciliationStatus,
-      mode: row.providerMode,
-      toolkit: row.toolkit,
-      way: this.wayHealth(row.providerInstanceId, row.toolkit),
-      ...extra,
-    });
-    if (readiness.state === 'ready') return refuse(code, NOT_READY_FALLBACK);
-    throw new CapabilityToolError({
-      error: readiness.copy.agent,
-      code,
-      reason: readiness.reason,
-    });
-  }
-
   /** Produce the authenticated preflight result consumed by the registry tier gate. */
   async preflight(input: PrepareConnectorExecutionInput): Promise<CapabilityPreflightResult> {
     return preflightResultOf(await this.prepare(input), this.db);
@@ -250,12 +183,8 @@ export class ConnectorExecutionAuthorizationService {
     target: ConnectorExecutionTarget
   ): ConnectorRuntimeExecutionCapabilityId {
     this.registry.assertAvailable();
-    if (!isServerPrincipal(principal)) {
-      return refuse(
-        'CONNECTOR_PRINCIPAL_REQUIRED',
-        'DorkOS couldn’t tell who is running this action, so it didn’t run.'
-      );
-    }
+    if (!isServerPrincipal(principal))
+      return refuse('CONNECTOR_PRINCIPAL_REQUIRED', PRINCIPAL_REQUIRED);
     const owner = ownerColumns(principal.claims.owner);
     const row = this.db
       .select({
@@ -302,12 +231,13 @@ export class ConnectorExecutionAuthorizationService {
   async prepare(input: PrepareConnectorExecutionInput): Promise<AuthorizedConnectorExecution> {
     this.registry.assertAvailable();
     if (!isServerPrincipal(input.principal)) {
-      return refuse(
-        'CONNECTOR_PRINCIPAL_REQUIRED',
-        'DorkOS couldn’t tell who is running this action, so it didn’t run.'
-      );
+      return refuse('CONNECTOR_PRINCIPAL_REQUIRED', PRINCIPAL_REQUIRED);
     }
-    const actor = await this.resolveActor(input.principal, input.requestedAgentId);
+    const actor = await resolveExecutionActor(
+      this.agentOwnership,
+      input.principal,
+      input.requestedAgentId
+    );
     return this.prepareResolved(input, actor);
   }
 
@@ -323,10 +253,7 @@ export class ConnectorExecutionAuthorizationService {
   ): AuthorizedConnectorExecution {
     this.registry.assertAvailable();
     if (!isServerPrincipal(input.principal) || !this.preparedExecutions.has(prepared)) {
-      return refuse(
-        'CONNECTOR_PRINCIPAL_REQUIRED',
-        'DorkOS couldn’t tell who is running this action, so it didn’t run.'
-      );
+      return refuse('CONNECTOR_PRINCIPAL_REQUIRED', PRINCIPAL_REQUIRED);
     }
     return this.prepareResolved(input, {
       actorKind: prepared.actorKind,
@@ -340,35 +267,9 @@ export class ConnectorExecutionAuthorizationService {
     input: PrepareConnectorExecutionInput,
     actor: ResolvedExecutionActor
   ): AuthorizedConnectorExecution {
-    const row = this.readExecutionRow(input.target);
+    const row = readExecutionRow(this.db, input.target);
     const owner = ownerColumns(input.principal.claims.owner);
-    if (
-      !row.ownerKind ||
-      !row.ownerId ||
-      row.ownerKind !== owner.ownerKind ||
-      row.ownerId !== owner.ownerId
-    ) {
-      return refuse('CONNECTOR_OWNER_MISMATCH', 'That account isn’t one this agent can use.');
-    }
-    if (
-      row.lifecycleState === 'connected' &&
-      row.enabled &&
-      (row.connectionStatus === 'expired' || row.connectionStatus === 'revoked')
-    ) {
-      // The service said this sign-in ended; readiness names the one fix.
-      return this.refuseNotReady('CONNECTOR_SIGN_IN_ENDED', row);
-    }
-    if (
-      row.lifecycleState !== 'connected' ||
-      !row.enabled ||
-      row.connectionStatus !== 'active' ||
-      row.reconciliationStatus !== 'ready' ||
-      row.providerStatus !== 'available' ||
-      !row.executionConfigDigest ||
-      row.executionConfigGeneration < 1
-    ) {
-      return this.refuseNotReady('CONNECTOR_NOT_EXECUTABLE', row);
-    }
+    assertRowExecutable(row, input.principal.claims.owner, this.wayHealth);
     const expectedClassification = CLASSIFICATION_BY_CAPABILITY[input.capabilityId];
     if (row.classification !== expectedClassification) {
       return refuse(
@@ -382,21 +283,15 @@ export class ConnectorExecutionAuthorizationService {
         'The operation does not belong to this connection.'
       );
     }
-    const granted = this.matchingGrants(actor.agentId, actor.sessionId, input.target);
+    const granted = matchingGrants(this.db, actor.agentId, actor.sessionId, input.target);
     if (granted.denied === 'detached') {
-      return this.refuseNotReady('CONNECTOR_GRANT_REQUIRED', row, { offForThisChat: true });
+      return refuseNotReady(this.wayHealth, 'CONNECTOR_GRANT_REQUIRED', row, {
+        offForThisChat: true,
+      });
     }
     const missing = grantRefusal(this.db, actor.agentId, input.target, granted, row);
     if (missing) return refuse('CONNECTOR_GRANT_REQUIRED', missing);
-    const provider = this.registry.resolveProviderInstance(
-      ConnectorOperationRevisionSchema.shape.providerInstanceId.parse(row.providerInstanceId)
-    );
-    if (!provider || provider.type !== row.providerType) {
-      return this.refuseNotReady('CONNECTOR_PROVIDER_UNAVAILABLE', row);
-    }
-    if (provider.getCapabilities().capabilities.execution.status !== 'available') {
-      return this.refuseNotReady('CONNECTOR_EXECUTION_UNSUPPORTED', row);
-    }
+    const provider = liveProviderFor(this.registry, row, this.wayHealth);
     const managedHostedRevisionId =
       row.providerMode === 'managed'
         ? z.string().uuid().safeParse(row.providerRevisionRef)
@@ -407,7 +302,7 @@ export class ConnectorExecutionAuthorizationService {
         'The person needs to review this action again before you can use it. Ask them to check this account’s access on the Connections page in the DorkOS app.'
       );
     }
-    const argumentsValue = this.validateArguments(row.inputSchemaJson, input.target.arguments);
+    const argumentsValue = validateConnectorArguments(row.inputSchemaJson, input.target.arguments);
     const managedAccess =
       row.providerMode === 'managed'
         ? managedAgentAccess(this.db, row.externalAccountRef, actor.agentId, granted)
@@ -415,22 +310,11 @@ export class ConnectorExecutionAuthorizationService {
     const managedGrantScopeVersion = managedAccess?.applied?.scopeVersion;
     const managedGrantSubject = managedAccess?.applied?.subject;
     if (managedAccess && managedGrantScopeVersion === undefined) {
-      return this.refuseNotReady('CONNECTOR_MANAGED_AUTHORITY_PENDING', row, {
+      return refuseNotReady(this.wayHealth, 'CONNECTOR_MANAGED_AUTHORITY_PENDING', row, {
         authoritySync: managedAccess.sync,
       });
     }
-    const operation = ConnectorOperationRevisionSchema.parse({
-      id: row.operationRevisionId,
-      providerInstanceId: row.providerInstanceId,
-      toolkit: row.operationToolkit,
-      operationSlug: row.operationSlug,
-      toolkitVersion: row.toolkitVersion,
-      schemaHash: row.schemaHash,
-      capabilityClassification: row.classification,
-      retryPolicy: row.retryPolicy,
-      inputSchema: JSON.parse(row.inputSchemaJson),
-      discoveredAt: row.discoveredAt,
-    });
+    const operation = operationOf(row);
     const digest = authorityDigest({
       capabilityId: input.capabilityId,
       owner,
@@ -482,185 +366,5 @@ export class ConnectorExecutionAuthorizationService {
     });
     this.preparedExecutions.add(authorized);
     return authorized;
-  }
-
-  private async resolveActor(
-    principal: ServerPrincipalProof,
-    requestedAgentId?: string
-  ): Promise<ResolvedExecutionActor> {
-    const { claims } = principal;
-    if (claims.kind === 'runtime') {
-      if (requestedAgentId !== undefined) {
-        return refuse(
-          'CONNECTOR_AGENT_OVERRIDE_DENIED',
-          'This action runs as the agent in this chat. It can’t run as another agent.'
-        );
-      }
-      return {
-        actorKind: 'runtime',
-        actorId: claims.bindingId,
-        agentId: claims.agentId,
-        sessionId: claims.canonicalSessionId,
-      };
-    }
-    if (claims.kind === 'agent') {
-      if (requestedAgentId !== undefined && requestedAgentId !== claims.agentId) {
-        return refuse(
-          'CONNECTOR_AGENT_OVERRIDE_DENIED',
-          'An agent can’t use another agent’s access.'
-        );
-      }
-      return { actorKind: 'agent', actorId: claims.agentId, agentId: claims.agentId };
-    }
-    if (claims.kind === 'program' || claims.kind === 'operator') {
-      if (!requestedAgentId) {
-        return refuse('CONNECTOR_AGENT_REQUIRED', 'Say which of your agents this action runs as.');
-      }
-      if (!(await this.agentOwnership.ownsAgent(claims.owner, requestedAgentId))) {
-        return refuse('CONNECTOR_AGENT_NOT_OWNED', 'That agent isn’t one of yours.');
-      }
-      return {
-        actorKind: claims.kind,
-        actorId:
-          claims.kind === 'program' ? claims.credentialId : ownerColumns(claims.owner).ownerId,
-        agentId: requestedAgentId,
-      };
-    }
-    return refuse(
-      'CONNECTOR_CALLER_UNSUPPORTED',
-      'Only an agent, or a program the person allowed, can run app actions.'
-    );
-  }
-
-  private readExecutionRow(target: ConnectorExecutionTarget): ExecutionRow {
-    const row = this.db
-      .select({
-        connectionId: connections.id,
-        externalAccountRef: connections.externalAccountRef,
-        toolkit: connections.toolkit,
-        connectionLabel: connections.label,
-        identityHint: connections.identityHint,
-        connectionStatus: connections.status,
-        lifecycleState: connections.lifecycleState,
-        enabled: connections.enabled,
-        pausedBy: connections.pausedBy,
-        reconciliationStatus: connections.grantReconciliationStatus,
-        providerInstanceId: connectorProviderInstances.id,
-        providerType: connectorProviderInstances.type,
-        providerMode: connectorProviderInstances.mode,
-        providerStatus: connectorProviderInstances.status,
-        executionConfigDigest: connectorProviderInstances.executionConfigDigest,
-        executionConfigGeneration: connectorProviderInstances.executionConfigGeneration,
-        ownerKind: connectorProviderInstances.ownerKind,
-        ownerId: connectorProviderInstances.ownerId,
-        operationRevisionId: connectorOperationRevisions.id,
-        operationToolkit: connectorOperationRevisions.toolkit,
-        operationSlug: connectorOperationRevisions.operationSlug,
-        toolkitVersion: connectorOperationRevisions.toolkitVersion,
-        schemaHash: connectorOperationRevisions.schemaHash,
-        providerRevisionRef: connectorOperationRevisions.providerRevisionRef,
-        classification: connectorOperationRevisions.capabilityClassification,
-        retryPolicy: connectorOperationRevisions.retryPolicy,
-        inputSchemaJson: connectorOperationRevisions.inputSchemaJson,
-        discoveredAt: connectorOperationRevisions.discoveredAt,
-      })
-      .from(connections)
-      .innerJoin(
-        connectorProviderInstances,
-        eq(connectorProviderInstances.id, connections.providerInstanceId)
-      )
-      .innerJoin(
-        connectorOperationRevisions,
-        and(
-          eq(connectorOperationRevisions.id, target.operationRevisionId),
-          eq(connectorOperationRevisions.providerInstanceId, connections.providerInstanceId)
-        )
-      )
-      .where(eq(connections.id, target.connectionId))
-      .get();
-    if (!row) {
-      return refuse(
-        'CONNECTOR_TARGET_NOT_FOUND',
-        'The selected connection or operation was not found.'
-      );
-    }
-    return row;
-  }
-
-  /**
-   * Which live grants allow this agent this exact revision right now. Which
-   * grants count (a session override deciding alone, then the agent's own and
-   * "Every agent") is `agentGrantScope`, the one definition the agent request
-   * service shares. `named` covers the agent's own and its session's grants,
-   * `everyAgent` the owner-wide grant.
-   */
-  private matchingGrants(
-    agentId: string,
-    sessionId: string | undefined,
-    target: ConnectorExecutionTarget
-  ): { named: boolean; everyAgent: boolean; denied?: AgentGrantDenial } {
-    const scope = agentGrantScope(this.db, {
-      agentId,
-      sessionId,
-      connectionId: target.connectionId,
-    });
-    if (scope.kind === 'denied') return { named: false, everyAgent: false, denied: scope.reason };
-    const subjects = this.db
-      .select({ subjectType: connectionOperationGrants.subjectType })
-      .from(connectionOperationGrants)
-      .where(
-        and(
-          eq(connectionOperationGrants.connectionId, target.connectionId),
-          eq(connectionOperationGrants.operationRevisionId, target.operationRevisionId),
-          isNull(connectionOperationGrants.revokedAt),
-          scope.subject
-        )
-      )
-      .all()
-      .map((row) => row.subjectType);
-    return {
-      named: subjects.some((subject) => subject !== 'every_agent'),
-      everyAgent: subjects.includes('every_agent'),
-    };
-  }
-
-  /**
-   * The arguments as the agent sent them, once they satisfy the operation's
-   * frozen input schema. Only a `null` on an optional field is dropped first
-   * (`withoutOptionalNulls`); nothing is filled in or coerced. The digest
-   * binds, the audit records and the provider receives this very object, and
-   * the provider applies its own defaults (`checkConnectorArguments`).
-   */
-  private validateArguments(
-    inputSchemaJson: string,
-    argumentsValue: Record<string, unknown>
-  ): Record<string, unknown> {
-    if (!isPlainJson(argumentsValue)) {
-      return refuse('CONNECTOR_ARGUMENTS_INVALID', 'Connector arguments must be plain JSON data.');
-    }
-    let inputSchema: unknown;
-    try {
-      inputSchema = JSON.parse(inputSchemaJson);
-    } catch {
-      // Unreadable: left undefined, and refused as such below.
-    }
-    const cleaned = withoutOptionalNulls(inputSchema, argumentsValue);
-    const check =
-      inputSchema !== null && typeof inputSchema === 'object' && !Array.isArray(inputSchema)
-        ? checkConnectorArguments(inputSchema as Record<string, unknown>, cleaned)
-        : ({ ok: false, reason: 'schema_unreadable' } as const);
-    if (check.ok) return cleaned;
-    if (check.reason === 'schema_unreadable') {
-      return refuse(
-        'CONNECTOR_ARGUMENTS_INVALID',
-        "This operation's input schema cannot be checked, so it cannot run."
-      );
-    }
-    return refuse(
-      'CONNECTOR_ARGUMENTS_INVALID',
-      check.problem
-        ? `Connector arguments do not match the operation's input schema: ${check.problem}.`
-        : "Connector arguments do not match the operation's input schema."
-    );
   }
 }

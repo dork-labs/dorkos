@@ -49,6 +49,9 @@ import { TaskRegistrar } from '../../services/tasks/task-registrar.js';
 import { TaskStore } from '../../services/tasks/task-store.js';
 import type { TaskSchedulerService } from '../../services/tasks/task-scheduler-service.js';
 import { NETWORK_RAISE_REFUSAL } from '../../services/core/auth/sessions/network-raise-guard.js';
+import { useRealComputerReads } from '../../services/runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 const target = swappableServer();
 const server = target.server;

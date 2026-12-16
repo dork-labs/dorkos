@@ -65,7 +65,7 @@ function nameClashMessage(name: string, clash: ExplorerEntry): string {
 const DROP_FOLDERS_MESSAGE = 'Folders can’t be uploaded. Drop the files inside instead.';
 
 /** What {@link FileExplorer} renders over. */
-export interface FileExplorerProps {
+interface FileExplorerProps {
   /**
    * Where the entries come from. Omitted means the session's selected working
    * directory, which is what the Files right-panel tab has always shown.

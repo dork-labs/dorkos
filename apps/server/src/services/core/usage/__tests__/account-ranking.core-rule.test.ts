@@ -16,7 +16,7 @@ import {
 import {
   recordAccountSignin,
   resetAccountSignins,
-} from '../../../observability/account-signin-state.js';
+} from '../../../telemetry/account-signin-state.js';
 import { __resetAccountAdvisorForTests } from '../account-advisor.js';
 import { setAccountUsageStore } from '../current-usage-store.js';
 import { creditsClaudeRoot } from '../../../runtimes/claude-code/credits-root.js';

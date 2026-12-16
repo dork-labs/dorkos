@@ -149,6 +149,8 @@ export const STEP_UP_ACTION_KINDS = [
   'owner-factor.change',
   /** Allow an MCP server for every agent (DOR-3213). */
   'mcp-server.allow-global',
+  /** Add a place usage data goes, or send to one more widely (DOR-5000). */
+  'telemetry-destination.change',
   /** Turn on the person's own browser for agents (DOR-3214). */
   'own-browser.enable',
   /** Add a site an agent may use in the person's own browser (DOR-3214). */

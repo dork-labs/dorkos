@@ -35,7 +35,7 @@ import type { StreamEvent, TerminalReason } from '@dorkos/shared/types';
 import { alwaysAllowFieldsOf } from './asks/always-allow-fields.js';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
 import type { RawSessionEvent, SessionStateProjector } from './session-state-projector.js';
-import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '../core/capabilities/capability-approval-hold.js';
+import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '@dorkos/shared/constants';
 import { sweepStrandedChildren } from './turn-stream/stranded-children.js';
 import { resolutionForCancelledReason, retireStrandedAsks } from './turn-stream/withdrawn-asks.js';
 import { NOTICE_EVENT_TYPES, toNoticeEvent } from './turn-stream/notice-events.js';
@@ -315,16 +315,15 @@ export function toRawSessionEvent(event: StreamEvent): RawSessionEvent | null {
     }
 
     // A transient operational status (hook progress, a raw SDK `status` token).
-    // Drives the client status strip; forward only the fields present. Operation
-    // lifecycle (compaction) rides `operation_progress`, not this member.
-    case 'system_status': {
-      const status: RawOf<'system_status'> = {
+    // Drives the status strip; forwards only fields present. Compaction rides `operation_progress`.
+    // `satisfies` checks the fields; `as` only drops the literal's freshness for the union return.
+    case 'system_status':
+      return {
         type: 'system_status',
         message: String(data.message ?? ''),
         ...(data.status !== undefined ? { status: String(data.status) } : {}),
-      };
-      return status;
-    }
+        ...(data.reason !== undefined ? { reason: String(data.reason) } : {}),
+      } satisfies RawOf<'system_status'> as RawOf<'system_status'>;
 
     // Runtime-agnostic operation progress (DOR-110 — compaction start/done/failed).
     // Drives the status strip's progress treatment and the failed-compaction error

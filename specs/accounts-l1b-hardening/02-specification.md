@@ -12,11 +12,15 @@ parent: everything-is-a-space
 **Author:** Claude, for Dorian Collier
 **Date:** 2026-11-19 (state checked against `origin/main` on 2026-11-18)
 **Milestone:** M4 "L1b hardening and the rest of launch", due **January 29, 2027**, in the Linear project "Your DorkOS account, devices and private space (Feb launch)"
-**Parent spec:** [`everything-is-a-space`](../everything-is-a-space/02-specification.md) (cited as "the parent"; read its step table first). Its ideation: [`01-ideation.md`](../everything-is-a-space/01-ideation.md).
+**Parent spec:** [`everything-is-a-space`](../archive/everything-is-a-space/02-specification.md) (cited as "the parent"; read its step table first). Its ideation: [`01-ideation.md`](../archive/everything-is-a-space/01-ideation.md).
 **Decisions it carries out:** ADR `261015-042933` (the design) and ADR `261015-125850` (this computer and other devices). Plan: [`plans/2026-10-accounts-and-devices.md`](../../plans/2026-10-accounts-and-devices.md).
 
 > **Changed 2026-11-24 by ADR `261124-150515` (sequence, not dates).** The dates, the launch and the "before launch / after launch" split in this document are retired, milestone due dates included. What it decided to build, and the order where one step needs another, stand. The live order is `meta/ROADMAP.md`.
 > For B9's outbox, and anything else that must survive a restart, see ADR `261124-150517` (follow-up work saved with the turn, recovery with caps).
+
+> **Re-baselined 2026-11-25 by spec [`your-dorkos-on-the-web`](../your-dorkos-on-the-web/02-specification.md) (roadmap item 13).** Every step here has a verdict there (§7): it stands, it changes (with its new text), it is dropped, or it moved to roadmap item 14 or 15. Where this document and that spec differ, that spec wins, and a step with no verdict there is not built. Its §11.2 lists each sentence here that no longer holds, with its replacement. Open questions 3, 4, 5 and 6 are answered there as recommended here: a Mac's own sessions are the Mac's; account notices go to the cloud home's inbox; one inbox view, grouped by where items came from; and C12 rides the existing pin.
+
+> **Specified for roadmap item 14 by spec [`cloud-agent-computers`](../cloud-agent-computers/02-specification.md).** Every step here for agent computers (A7 to A11, the design note's nine parts, L1a's steps 2, 3 and 11, L1b's steps 3 and 4) has a verdict there (§10). Where this document and that spec differ, that spec wins. Its §14.2 lists each sentence here that no longer holds, with its replacement.
 
 ## Overview
 
@@ -190,6 +194,8 @@ Total: 54 points. It fits before January 29 alongside M3 only with 2–3 app lan
 
 ### 5. C10: Seats at invite (DOR-2959)
 
+> **Re-baselined (2026-11-25).** Decision P5 and steps C5 to C12 are re-read by spec [`team-spaces-on-cloud`](../team-spaces-on-cloud/02-specification.md), which wins where they differ. P5's "stranger tier plus 'ask the owner'" changes as C7 did: the agent's own level, the teammate and outsider marks, and a card. C6 and C8 stand, built; C7 is built in that changed form; C11 and C12 moved to item 13; C5, C9 and C10 are split into steps T1 to T10 (with T4b) and, inside the freeze, F1 to F6. The L1b step "Agent copy keeps its nickname" is dropped: no agent is copied.
+
 **Goal.** When you invite someone to a team space, you see the seat count and who pays before you send (parent C10).
 
 **What exists.**
@@ -283,6 +289,8 @@ Total: 54 points. It fits before January 29 alongside M3 only with 2–3 app lan
 **Done when.** A self-hosted hub opens a member's Mac chat with no Cloud in the path.
 
 ### 9. Agent copy keeps its nickname (DOR-2995)
+
+> **Re-baselined (2026-11-25).** Decision P5 and steps C5 to C12 are re-read by spec [`team-spaces-on-cloud`](../team-spaces-on-cloud/02-specification.md), which wins where they differ. P5's "stranger tier plus 'ask the owner'" changes as C7 did: the agent's own level, the teammate and outsider marks, and a card. C6 and C8 stand, built; C7 is built in that changed form; C11 and C12 moved to item 13; C5, C9 and C10 are split into steps T1 to T10 (with T4b) and, inside the freeze, F1 to F6. The L1b step "Agent copy keeps its nickname" is dropped: no agent is copied.
 
 **Goal.** When an agent is copied out of the private space ("Start a team space from this", C5), the copy keeps its nickname.
 

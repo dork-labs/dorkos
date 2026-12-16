@@ -129,9 +129,11 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'services/core/operator/config-patch.ts':
         'the one general-purpose merge, reached only through applyGuardedConfigWrite — the two entries above are what pin that',
       'startup/steps/telemetry-extensions-runtimes.ts':
-        'the first-run telemetry notice, at boot (logConfigWrite: "the first-run telemetry notice"). Moved out of index.ts unchanged',
+        'the first-run telemetry notice, at boot (logConfigWrite: "the first-run telemetry notice"), and the destination store\'s writes of telemetry.destinations alone, only for the person-only, front-door telemetry.* destination capabilities (logConfigWrite: "where usage data goes", DOR-5000)',
       'startup/steps/late-routes.ts':
         'the profile route setter, behind the profile route (logConfigWrite: "the profile route"). Moved out of index.ts unchanged',
+      'routes/telemetry-card.ts':
+        'writes only telemetry.channelNotice, the record that the first-run sharing card rendered (ADR 261122-133041), behind refusedNotAPerson and isOwnOriginJsonWrite, and only what channelNoticeAfterCard decides, and only with the computer owner\'s session or the desktop card key; a record never beats a stored answer or a kill switch, and stands in for an answer only on an `inform` build (logConfigWrite: "the first-run card")',
       'startup/steps/search-relay-mesh.ts':
         "the boot-time permission upgrade sweep's settings write (spec `agent-permissions` D13), merged onto the stored `permissions` section so a field the sweep does not know is kept. Moved out of index.ts unchanged",
       'startup/marketplace.ts':
@@ -143,7 +145,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/remote-access.ts':
         '`POST /api/remote-access/mode` with `off` writes `tunnel.enabled: false`, exactly as `DELETE /api/tunnel` does, and only after the cookie, trusted-caller and local-caller bars; it only ever narrows (logConfigWrite: "turning remote access off")',
       'services/core/lan-access/index.ts':
-        '`writeLanAccessSetting`, the one writer of `server.lanAccess` (DOR-2930), operator-only. Two callers: `POST /api/lan-access`, which runs the cookie bar, the trusted-caller bar, the environment bar and `canExpose` before writing `true` and no bar for `false` (it only narrows, as `DELETE /api/tunnel`); and the controller, which only ever writes `false` when login is off. logConfigWrite: "Wi-Fi access"',
+        '`writeLanAccessSetting`, the one writer of `server.lanAccess` (DOR-2930), operator-only. Two callers: `POST /api/lan-access`, which runs the cookie bar, the trusted-caller bar, the environment bar and `canExpose` before writing `true` and no bar for `false` (it only narrows, as `DELETE /api/tunnel`); and the controller, which only ever writes `false` when login is off. logConfigWrite: "Network access"',
       'routes/runtimes-doe-setup.ts':
         'PUT /api/runtimes/doe/inference writes only the fixed DorkOS inference metadata leaf after the loopback and refuseUnlessAccountOwner bars: identified agents and approval-token requesters are refused in every posture; under login an install-owner cookie is required. logConfigWrite records the before/after runtimes section as the DorkOS model setup. Moved with its routes from services/runtimes/connect/doe-setup-router.ts when they left Express (DOR-2802); the bars run on the request facts the Hono chain resolved, the same ones the Express pair carried',
       'services/core/agent-creator.ts':
@@ -151,7 +153,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'services/core/auth/cloud-link/cloud-link-config.ts':
         'the account link\'s config port, moved out of cloud-link.ts (DOR-4991): stores the token this instance was linked with, behind the link flow; an unlink, and a new key replacing a held one, also narrow `cloud.remote` with `withdrawnRemoteState` (logConfigWrite: "the account link" / "unlinking this instance")',
       'services/core/auth/seed-legacy-mcp-key.ts':
-        'a boot migration that CLEARS a legacy key — narrowing only, and no request reaches it (logConfigWrite: "the MCP key migration")',
+        'CLEARS the legacy `mcp.apiKey`, never sets one, at two call sites only: the boot migration (logConfigWrite: "the MCP key migration") and `clearLegacyMcpKey`, called only from a hub signing everyone out at DorkOS Cloud\'s ask (`startup/hub/hub-sessions-end.ts`; logConfigWrite: "a hub signing everyone out"); no request reaches either',
       'services/core/remote/remote-state.ts':
         'the one writer of `cloud.remote` (DOR-2086), behind `updateRemoteState(`, whose callers are pinned in their own entry below. It spreads the stored `cloud` section and replaces only `remote`, validates the whole record (a raw secret fails the reference pattern; `managed` needs an active enrolment), and never reads or writes `tunnel` (logConfigWrite: the caller-named subsystem)',
       'services/shapes/shape-services.ts':
@@ -170,8 +172,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
         'three scan-time writes into `extensions` (operator-only) that no request reaches: binding an id-only approval the 0.126.1 migration listed to the direct install (DOR-2383), ratcheting a full-access approval down to the set a subprocess copy declares (DOR-2686), and pinning a pre-DOR-3068 path-only approval to the digest of the files it runs, once. None widens what an approval covers. And "Stop trusting" (`untrustSourceApprovals`), reached only from `ExtensionManager.untrustSource`, whose only caller is the person-bar `DELETE /api/extensions/trusted-sources` route: it only narrows, pinning each running copy to its own files. Moved out of extension-manager.ts (Hard Rule 9) (logConfigWrite: "recording which copy an earlier extension approval was for" / "recording what an extension approved for full access now declares" / "pinning earlier extension approvals to the files they run" / "no longer trusting a code source")',
       'services/extensions/pin/slots-backfill.ts':
         'one scan-time write into `extensions` (operator-only) that no request reaches: `backfillSlotlessApprovals`, run from `upkeepApprovals` on the scans before `settleLegacyApprovals` clears the `legacySlotless` list the 0.140.0 migration wrote (DOR-4891). It only ADDS `slots` to an approval whose stored set has no `slots` key at all, and only the places its approved files declare that the client already showed before DOR-4282 (never canvas or inbox), when those files are pinned to a digest stored before the scan and unchanged since, the copy is approved, on, installed and allowed to run, and no agent approved it on its own. No other field changes, so it never widens what an approval reaches. One write, and one `extension.slots_backfilled` audit line per app (logConfigWrite: "recording the places earlier extension approvals cover")',
-      'services/extensions/pin/places-only-update.ts':
-        'one scan-time write into `extensions` (operator-only) that no request reaches: `repinPlacesOnlyUpdates`, run from `placeSnapshots` on every rescan. It moves a copy\'s pin, and a person\'s yes that matched the old pin, to the new digest only when two digest-verified snapshots differ by nothing but added places in the manifest, its version, and (for a dork-apps rebuild) the build banners and `BUILD.json` the build tool restamps (DOR-4282), and never for an approval that recorded no places. When it adds no place, the same write re-keys a person\'s "Not now" for that copy\'s old version to the new one, so a version bump alone never brings back a card they put off. The approved permission set is unchanged and the new places stay waiting, so it never widens what an approval covers. One write, and one `extension.pin_moved_places_only` audit line per moved pin (logConfigWrite: "keeping an app approved through an update that only adds places")',
+      'services/extensions/pin/pin-moves.ts':
+        'the one writer of moved pins, `writePinMoves`, with two callers. First, a scan-time write into `extensions` (operator-only) that no request reaches: `repinPlacesOnlyUpdates` in places-only-update.ts, run from `placeSnapshots` on every rescan. It moves a copy\'s pin, and a person\'s yes that matched the old pin, to the new digest only when two digest-verified snapshots differ by nothing but added places in the manifest, its version, and (for a dork-apps rebuild) the build banners and `BUILD.json` the build tool restamps (DOR-4282), and never for an approval that recorded no places. When it adds no place, the same write re-keys a person\'s "Not now" for that copy\'s old version to the new one, so a version bump alone never brings back a card they put off. The approved permission set is unchanged and the new places stay waiting, so it never widens what an approval covers. One write, and one `extension.pin_moved_places_only` audit line per moved pin (logConfigWrite: "keeping an app approved through an update that only adds places") Second, `createUpdateApprovals` in update-carry.ts (DOR-4987), reached only through the `UpdateApprovalsPort` the composition root gives the plugin install flow, between the extension manager\'s scans, and only for an `ApprovalCarry` instance `installer/update.ts` planned for an update held to the content hash a person approved on the update card; no request body can carry one. It moves an existing digest pin, and a person\'s yes that named the old pin exactly, to the files that update landed, only when the plugin folder hashed to the approved pin before the update, the approval is unchanged since, and every landed file outside npm\'s output is byte-identical to a file of the approved package (hashed in memory and proved against that content hash) or to one the person kept; its revert, run only when that install rolls back, puts back the approval it replaced, and only while the stored one is still exactly what the carry wrote. Neither caller touches the approved permission set or places, so wider reach and new places still wait for a person. One write per call, and one audit line per moved pin (`extension.pin_moved_places_only` / `extension.pin_moved_by_update` / `extension.pin_restored`; logConfigWrite: "keeping an app approved through an update that only adds places" / "keeping an app approved through an update a person approved" / "putting an app approval back after its update rolled back")',
       'services/extensions/pin/stale-approvals.ts':
         'one scan-time write into `extensions` (operator-only): `dropStaleApprovals`, reached only through `ExtensionManager.rescan` (via `dropGoneExtensions`), beside the upkeep above, so on every rescan: start, reload, install, a working-directory or project change, a trust change, a dev link. It only REMOVES what DorkOS remembers about an extension that is plainly gone (no scan found the id, its recorded folder is missing, that folder\'s parent still exists): its run approval, source, permission set, `enabled` entry, rooms and forward agents. A person\'s `disabled` and "Not now" stay, and so do their Blocked and Ask tool settings; a reinstall asks again. Writes one `extension.stale_approval_dropped` audit line per id as DorkOS (DOR-4305) (logConfigWrite: "dropping approvals for extensions that are no longer installed")',
       'services/extensions/forward/person-forward.ts':
@@ -715,7 +717,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/remote-access.ts':
         'a person starting DorkOS remote access setup or choosing a remote access mode on this computer (DOR-2086). Gated: the cookie bar under login, then this one, then `isLocalCaller` (a phone over a tunnel or managed access is not at this computer), then `canExpose` for anything managed. `POST /withdraw` runs the cookie, trusted-caller and local-caller bars but never `canExpose`, so it works with login or Cloud down; `POST /closures` runs no bar on purpose: it only narrows',
       'routes/lan-access.ts':
-        'a person turning on "Let devices on my Wi-Fi in", which opens this computer to its network and writes `server.lanAccess` (DOR-2930). Gated like `routes/tunnel.ts`: the cookie bar under login, then this one, because `server.lanAccess` IS operator-only and this route writes it around the door that enforces that, then the environment bar and `canExpose`. Turning it off runs no bar: it only narrows',
+        'a person turning on "Let devices on my network in", which opens this computer to its network and writes `server.lanAccess` (DOR-2930). Gated like `routes/tunnel.ts`: the cookie bar under login, then this one, because `server.lanAccess` IS operator-only and this route writes it around the door that enforces that, then the environment bar and `canExpose`. Turning it off runs no bar: it only narrows',
       'services/core/capabilities/trusted-caller.ts': 'the definition itself',
     },
   },
@@ -770,7 +772,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'services/tasks/agent-mode/agent-mode-undo.ts':
         "a person's Undo of a mode an agent set (DOR-3703): reached only through `routes/task-mode-undo.ts`, which refuses any caller that does not clear the agent bar, and it only writes back the mode the agent's own recorded change replaced, while the task still runs at the agent's mode. The same path undoes an agent's change the person could not be told about (condition 4), and parks the task when even that fails: it only takes power away",
       'services/tasks/agent-mode/file-cap/file-cap-person.ts':
-        "a person's Approve file on a capped SKILL file (DOR-3703, M4): reached only through `routes/task-file-approve.ts`, which refuses any caller that does not clear the agent bar and refuses Wi-Fi, and it writes only `prompt`, set to the exact file body whose hash the person's diff showed: never a mode or a status",
+        "a person's Approve file on a capped SKILL file (DOR-3703, M4): reached only through `routes/task-file-approve.ts`, which refuses any caller that does not clear the agent bar and refuses the network, and it writes only `prompt`, set to the exact file body whose hash the person's diff showed: never a mode or a status",
       'services/tasks/agent-tools/task-tool-file-cap.ts':
         "the task's own agent lifting its file cap (DOR-3703, M4): runs only after `mayAttestFile` passes every same-agent condition (own agent and proposer, a home-vouched chat, an unmarked turn, not a scheduled run), and it writes only `prompt`, set to the body it just attested from the same read its diff came from (M-D): never a mode or a status",
       'services/tasks/agent-tools/task-tool-mode.ts':
@@ -787,7 +789,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'setPreset(',
     allowed: {
       'routes/permissions.ts':
-        "`PUT /api/permissions/preset`: a raise waits for the owner to confirm it's them, judged by effect and refused (409) if permissions changed meanwhile (DOR-4355); Wi-Fi refuses a raise",
+        "`PUT /api/permissions/preset`: a raise waits for the owner to confirm it's them, judged by effect and refused (409) if permissions changed meanwhile (DOR-4355); a raise from the network is refused",
       'services/core/permissions/permission-service.ts': 'the definition itself',
     },
   },
@@ -796,7 +798,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'setDefaults(',
     allowed: {
       'routes/permissions.ts':
-        "`PATCH /api/permissions/defaults`: a raise waits for the owner to confirm it's them (DOR-4355); Wi-Fi refuses a raise",
+        "`PATCH /api/permissions/defaults`: a raise waits for the owner to confirm it's them (DOR-4355); a raise from the network is refused",
       'services/core/permissions/permission-capabilities.ts':
         "an agent's own permission change, decided by the tool gate as a card a person answers",
       'services/core/permissions/permission-service.ts': 'the definition itself',
@@ -807,7 +809,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'setAgent(',
     allowed: {
       'routes/permissions.ts':
-        "`PATCH /api/agents/:agentId/permissions`: a raise waits for the owner to confirm it's them (DOR-4355); Wi-Fi refuses a raise",
+        "`PATCH /api/agents/:agentId/permissions`: a raise waits for the owner to confirm it's them (DOR-4355); a raise from the network is refused",
       'routes/approvals.ts':
         'Always allow on a card writes the standing rule; that answer is held in DOR-3648 (remote approval step-up), which merges first or in the same release',
       'services/core/permissions/permission-capabilities.ts':

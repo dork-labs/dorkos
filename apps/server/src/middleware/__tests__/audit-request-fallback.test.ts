@@ -17,14 +17,14 @@ vi.mock('../../services/core/tunnel-manager.js', () => ({
   tunnelManager: { status: { enabled: false, connected: false, url: null } },
 }));
 
-import { AuditLog } from '../../services/audit/audit-log.js';
-import { AccountIds } from '../../services/audit/account-ids.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
 import {
   initAuditTrail,
   recordAudit,
   resetAuditTrail,
   runAsAgent,
-} from '../../services/audit/audit-trail.js';
+} from '../../services/record/audit/audit-trail.js';
 import { routePatternOf } from '../audit-request-fallback.js';
 import { createApiApp } from '../../http/api-chain.js';
 import { frontDoorListener } from '../../http/front-door.js';

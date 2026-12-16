@@ -97,7 +97,7 @@ export const approvals = sqliteTable(
      * action names nothing.
      */
     subjectKind: text('subject_kind', {
-      enum: ['agent', 'task', 'room', 'agent_request'],
+      enum: ['agent', 'task', 'room', 'agent_request', 'page'],
     }),
 
     /**
@@ -123,6 +123,13 @@ export const approvals = sqliteTable(
      * person actually read.
      */
     subjectLabel: text('subject_label'),
+
+    /**
+     * Where the subject lives, in short form (`~/agents/scribe`), or null. Shown
+     * under the name in place of the id, for a subject a person checks by its
+     * folder rather than an id they can't read (DOR-5626).
+     */
+    subjectPlace: text('subject_place'),
 
     /**
      * Which surface an UNATTRIBUTED request arrived over, or null.

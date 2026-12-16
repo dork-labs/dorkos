@@ -36,9 +36,9 @@ import { MCP_MAX_REQUEST_BODY_BYTES } from '../../services/core/capabilities/mcp
 import { createMcpEndpoint } from '../mcp.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { auditEvents } from '@dorkos/db';
-import { AuditLog } from '../../services/audit/audit-log.js';
-import { AccountIds } from '../../services/audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 
 /**

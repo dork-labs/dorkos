@@ -17,7 +17,8 @@
  */
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import type { PackageType, SourceKey } from '@dorkos/marketplace';
+import { INSTALL_METADATA_POSIX_PATH, type PackageType, type SourceKey } from '@dorkos/marketplace';
+import { PACKAGE_TEXT_MAX_BYTES, readPackageFileWithin } from '@dorkos/shared/bounded-read';
 import { PERSONAL_MARKETPLACE_NAME } from '../marketplace-mcp/personal-marketplace.js';
 
 /** Path to the install-metadata sidecar relative to an install root. */
@@ -49,6 +50,8 @@ export interface InstallMetadata {
   installedFrom?: string;
   /** ISO 8601 timestamp of the successful install. */
   installedAt: string;
+  /** Snapshot equality marker for this project plugin's current install instance. */
+  installGeneration?: string;
   /**
    * Canonical source repository the package was fetched from, recorded
    * exactly as the resolver already represents it — a bare `owner/repo`
@@ -92,14 +95,16 @@ export interface InstallMetadata {
    */
   sourceKey?: SourceKey;
   /**
-   * Problems installing the package's npm libraries (DOR-1341), kept verbatim
-   * so the installed-package view can keep showing them with their remedy.
+   * What is wrong with the package's npm libraries, kept verbatim so the
+   * installed-package view can keep showing it with its remedy: install
+   * problems (DOR-1341) or known security problems npm's audit found
+   * (DOR-2395); never the line saying the audit couldn't check, which belongs
+   * to that install's result only.
    *
-   * A dependency failure warns rather than failing the install, which means the
-   * package is on disk and usable but incomplete — a state that outlives the
-   * toast a person dismissed, and that nothing else on disk records. Absent or
-   * empty means the libraries installed cleanly (or none were declared). A
-   * reinstall rewrites the sidecar, so a repaired package stops reporting.
+   * Neither fails the install, so the package is on disk and usable, and the
+   * state outlives the toast a person dismissed; nothing else on disk records
+   * it. Absent or empty means nothing to report. A reinstall rewrites the
+   * sidecar, so a repaired package stops reporting.
    */
   dependencyWarnings?: string[];
   /**
@@ -131,6 +136,15 @@ export interface InstallMetadata {
    * person reviews it.
    */
   contentHash?: string;
+  /**
+   * What steered npm to exact library versions in the package as it arrived
+   * (DOR-2393, `lib/npm-resolution.ts`): a fingerprint of its root lockfile,
+   * shrinkwrap, `overrides` and shipped `node_modules`, taken in the same walk
+   * as {@link contentHash}, before npm wrote into the copy. An update compares
+   * its new version's with this one. Absent for sidecars written before this
+   * field existed, which an update treats as changed.
+   */
+  npmResolutionFingerprint?: string;
 }
 
 /**
@@ -145,6 +159,23 @@ export async function readInstallMetadata(installRoot: string): Promise<InstallM
   const metadataPath = path.join(installRoot, INSTALL_METADATA_PATH);
   try {
     return parseInstallMetadata(await readFile(metadataPath, 'utf-8'));
+  } catch {
+    return null;
+  }
+}
+
+/** Read only the fixed, contained install metadata used to verify a Home skill receipt. */
+export async function readHomeSkillInstallMetadata(
+  installRoot: string
+): Promise<InstallMetadata | null> {
+  try {
+    const metadata = await readPackageFileWithin(
+      installRoot,
+      INSTALL_METADATA_POSIX_PATH,
+      PACKAGE_TEXT_MAX_BYTES,
+      'The install metadata'
+    );
+    return parseInstallMetadata(metadata);
   } catch {
     return null;
   }
@@ -201,6 +232,12 @@ function parseInstallMetadata(raw: string): InstallMetadata | null {
     type: obj.type as PackageType,
     installedFrom: typeof obj.installedFrom === 'string' ? obj.installedFrom : undefined,
     installedAt: obj.installedAt,
+    ...(typeof obj.installGeneration === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        obj.installGeneration
+      ) && {
+        installGeneration: obj.installGeneration,
+      }),
     sourceRepo: typeof obj.sourceRepo === 'string' ? obj.sourceRepo : undefined,
     sourceRef: typeof obj.sourceRef === 'string' ? obj.sourceRef : undefined,
     commitSha: typeof obj.commitSha === 'string' ? obj.commitSha : undefined,
@@ -227,6 +264,10 @@ function parseInstallMetadata(raw: string): InstallMetadata | null {
       typeof obj.contentHash === 'string' && /^sha256:[0-9a-f]{64}$/.test(obj.contentHash)
         ? obj.contentHash
         : undefined,
+    ...(typeof obj.npmResolutionFingerprint === 'string' &&
+      /^sha256:[0-9a-f]{64}$/.test(obj.npmResolutionFingerprint) && {
+        npmResolutionFingerprint: obj.npmResolutionFingerprint,
+      }),
   };
 }
 

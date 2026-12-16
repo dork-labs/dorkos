@@ -143,7 +143,7 @@ import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../services/audit/session-visibility.js';
+} from '../../services/record/audit/session-visibility.js';
 
 const SESSION_ID = '00000000-0000-4000-8000-000000000001';
 const OTHER_SESSION_ID = '00000000-0000-4000-8000-000000000002';

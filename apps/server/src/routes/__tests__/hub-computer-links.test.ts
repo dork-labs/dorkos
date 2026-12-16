@@ -17,8 +17,8 @@ vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: () => undefined, onChange: () => () => {} },
 }));
 const audit = vi.hoisted(() => ({ record: vi.fn() }));
-vi.mock('../../services/audit/audit-trail.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../services/audit/audit-trail.js')>()),
+vi.mock('../../services/record/audit/audit-trail.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/record/audit/audit-trail.js')>()),
   recordAudit: audit.record,
 }));
 

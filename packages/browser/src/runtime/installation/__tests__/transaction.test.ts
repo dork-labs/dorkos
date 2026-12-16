@@ -87,8 +87,8 @@ const candidate = (installationId: string): CandidateSnapshot => {
 };
 const statusCommon = {
   schemaVersion: 1 as const,
-  pinnedPackageVersion: '1.65.0-alpha-2026-10-30' as const,
-  chromiumRevision: '1252' as const,
+  pinnedPackageVersion: '1.65.2' as const,
+  chromiumRevision: '1255' as const,
   platform: 'darwin' as const,
   arch: 'arm64' as const,
   observation: 'files-only' as const,
@@ -109,8 +109,8 @@ function oldInstallation(): ExistingInstallation {
     executableIdentity: identity,
     libraryDistributionSHA256: INSTALLATION_TARGET.libraryDistributionSHA256,
     sourceManifestSHA256: hash,
-    observedVersion: '157.0.8103.15',
-    chromiumRevision: '1252',
+    observedVersion: '159.0.8154.6',
+    chromiumRevision: '1255',
     platform: 'darwin',
     arch: 'arm64',
     machOCPU: 16777228,
@@ -131,10 +131,10 @@ function oldInstallation(): ExistingInstallation {
     schemaVersion: 1,
     installationId: oldBinding.installationId,
     packageName: 'playwright-core',
-    packageVersion: '1.65.0-alpha-2026-10-30',
+    packageVersion: '1.65.2',
     libraryDistributionSHA256: INSTALLATION_TARGET.libraryDistributionSHA256,
-    chromiumRevision: '1252',
-    observedVersion: '157.0.8103.15',
+    chromiumRevision: '1255',
+    observedVersion: '159.0.8154.6',
     platform: 'darwin',
     arch: 'arm64',
     executablePath: INSTALLATION_TARGET.executablePath,
@@ -382,8 +382,8 @@ function harness(existing: ExistingInstallation | null = null) {
         executableIdentity: request.request.executableIdentity,
         libraryDistributionSHA256: request.request.libraryDistributionSHA256,
         sourceManifestSHA256: request.request.sourceVintage.sourceManifestSHA256,
-        observedVersion: '157.0.8103.15',
-        chromiumRevision: '1252',
+        observedVersion: '159.0.8154.6',
+        chromiumRevision: '1255',
         platform: 'darwin',
         arch: 'arm64',
         machOCPU: 16777228,
@@ -440,9 +440,9 @@ function harness(existing: ExistingInstallation | null = null) {
 
 describe('installation transaction semantic ordering (physical acceptance UNRUN)', () => {
   it.each([
-    'Chromium 157.0.8103.15\n',
+    'Chromium 159.0.8154.6\n',
     'Google Chrome for Testing 153.0.8010.13 \n',
-    'Google Chrome for Testing 157.0.8103.15 \nextra\n',
+    'Google Chrome for Testing 159.0.8154.6 \nextra\n',
   ])('rejects substituted branding, version or extra output: %s', (output) => {
     expect(() => parsePinnedVersionOutput(Buffer.from(output))).toThrow('VERSION_MISMATCH');
   });

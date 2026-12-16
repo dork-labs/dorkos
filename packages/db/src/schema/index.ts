@@ -62,6 +62,7 @@ export * from './session/session-locations.js';
 export * from './session/session-birth-allocations.js';
 export * from './session/extension-start-receipts.js';
 export * from './session/session-draft-sources.js';
+export * from './session/prepared-chat-starts.js';
 
 export * from './session/session-native-bindings.js';
 export * from './session/session-touches.js';
@@ -76,12 +77,17 @@ export * from './todos/todo-turns.js';
 export * from './work-queue/work-queue.js';
 export * from './heartbeats/heartbeats.js';
 export * from './remote/remote-commands.js';
+export * from './remote/hub-sessions-end.js';
 export * from './runs/turn-runs.js';
 export * from './runs/turn-effects.js';
 export * from './runs/turn-run-bindings.js';
+export * from './runs/turn-usage.js';
 export * from './runs/extension-start-intents.js';
 export * from './runs/run-background-work.js';
+export * from './runs/wake-registrations.js';
 export * from './space-computers/space-computers.js';
+export * from './space-computers/wire-receipts.js';
+export * from './space-computers/computer-outbox.js';
 
 export * from './session/room-seat-launch-requirements.js';
 export * from './session/room-seat-failures.js';

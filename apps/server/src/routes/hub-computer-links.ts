@@ -20,8 +20,8 @@ import { formatRelayLinkCode } from '@dorkos/shared/session-relay-link';
 import type { AuditActor, AuditOutcome } from '@dorkos/shared/audit-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem } from '@dorkos/http-kit';
-import { currentAuditActor } from '../services/audit/audit-context.js';
-import { recordAudit } from '../services/audit/audit-trail.js';
+import { currentAuditActor } from '../services/record/audit/audit-context.js';
+import { recordAudit } from '../services/record/audit/audit-trail.js';
 import {
   forgetLinkedComputer,
   hubLinkCodes,

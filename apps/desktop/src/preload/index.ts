@@ -131,6 +131,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
    */
   getPersonProof: (): string | null => ipcRenderer.sendSync('get-person-proof'),
   /**
+   * The sharing card's per-launch key (ADR 261122-133041), or `null`: sent
+   * with the first-run card's report so the render counts. The main process
+   * answers only the main frame of a page of the app itself.
+   */
+  getSharingCardKey: (): Promise<string | null> => ipcRenderer.invoke('get-sharing-card-key'),
+  /**
    * Report that this page really came up — the renderer half of the shell's
    * renderer supervision (`renderer-health/index.ts`).
    *

@@ -60,7 +60,7 @@
 
 ### Session 1
 
-Orchestration: session 5caf87b1-5dd5-420a-aab2-7dd611e6d2d6 on dc-mbp-m4-2.lan. Worktree: /Users/doriancollier/.dork/workspaces/dorkos/composer-parity (branch composer-parity). Parallel harness worktree: /Users/doriancollier/.dork/workspaces/dorkos/composer-parity-harness (branch composer-parity-harness) building the DOM-parity harness + all three pre-migration baselines against origin/main @ 6141f2747 (valid because phase 1 is zero-DOM-change); its commit gets grafted onto this branch as the first phase-2 commit (P2-0).
+Orchestration: one session on the main Mac. Worktree: `~/.dork/workspaces/dorkos/composer-parity` (branch composer-parity). Parallel harness worktree: `~/.dork/workspaces/dorkos/composer-parity-harness` (branch composer-parity-harness) building the DOM-parity harness + all three pre-migration baselines against origin/main @ 6141f2747 (valid because phase 1 is zero-DOM-change); its commit gets grafted onto this branch as the first phase-2 commit (P2-0).
 
 **E2E, the behavior-preservation gate at browser level (task 3.3).** Every spec ran UNMODIFIED, from `apps/e2e`, on the README's isolated-run recipe (`DORKOS_PORT=4272 VITE_PORT=4271 DORKOS_MOCK_PORT=4273 DORKOS_MOCK_VITE_PORT=4278`, throwaway `DORK_HOME`) because 4242 was busy with a live cockpit and no run adopts a server it did not start:
 

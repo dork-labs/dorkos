@@ -16,7 +16,7 @@ import { isNoLooserThan, levelOfMode } from '@dorkos/shared/permission-semantics
 import { PERMISSION_CHANGED_EVENT } from '@dorkos/shared/permissions';
 
 import { logger } from '../../../lib/logger.js';
-import type { ActivityService } from '../../../services/activity/activity-service.js';
+import type { ActivityService } from '../../../services/record/activity/activity-service.js';
 import { permissionGateSources } from '../../../services/core/capabilities/permission-enforcement.js';
 import {
   EXISTING_CHATS_NOTE,

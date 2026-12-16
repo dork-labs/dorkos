@@ -96,6 +96,25 @@ export function currentRecoveryBirthSource(
   );
 }
 
+/** Keep a person's cap with the mode carried from the verified seat, even after an awaited read. */
+export function recoveryModeMark(
+  tx: DbTransaction,
+  birth: RecoveryBirthContext,
+  carriedMode: string | null | undefined
+): { permissionModeByPerson?: true } {
+  const source = tx
+    .select({
+      mode: sessionMetadata.permissionMode,
+      byPerson: sessionMetadata.permissionModeByPerson,
+    })
+    .from(sessionMetadata)
+    .where(eq(sessionMetadata.sessionId, birth.sourceSessionId))
+    .get();
+  if (!source?.byPerson || source.mode === null) return {};
+  if (source.mode !== carriedMode) throw new Error('Recovery birth source changed.');
+  return { permissionModeByPerson: true };
+}
+
 /** The prepared mint and published immutable requirement must describe the same replacement. */
 export function recoveryBirthMatchesInput(
   birth: RecoveryBirthContext,

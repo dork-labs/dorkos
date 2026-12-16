@@ -114,6 +114,7 @@ runtimeConformance(() => makeComputer().runtime, {
   projectDir: ANCHOR,
   messageContent: CONFORMANCE_PROMPT,
   expectHistory: true,
+  catalogFixture: () => makeComputer().runtime,
   restartContinueUnprovenReason:
     'the agent computer is stopped at shutdown (`startup/computers.ts`), so no turn survives a restart to be continued',
   userLastMessageAtOmittedReason:

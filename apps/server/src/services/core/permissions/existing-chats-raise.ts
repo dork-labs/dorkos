@@ -21,7 +21,7 @@
  *   runtime default) or came from an outside chat, an agent launch
  *   with no starting chat (the external `/mcp` server, unverified) is left
  *   alone, a room chat is raised only in a room of this computer with no
- *   bridge, no space copy and no marked, outside or Wi-Fi-held post, and a chat
+ *   bridge, no space copy and no marked, outside or network-held post, and a chat
  *   a person opened is left alone when a network sign-in was live as it was
  *   made. Everything else that is unknown is raised. Schedules are never
  *   raised (their mode lives on the schedule), nor is a chat on another
@@ -59,7 +59,7 @@
  *
  * Each chat is written through the same session-settings write a person's mode
  * change makes (`ChatModePort.setMode`), and the history event lands in the
- * Activity feed, which the audit log copies (`audit/activity-tee.ts`), like any
+ * Activity feed, which the audit log copies (`record/audit/activity-tee.ts`), like any
  * permission change.
  *
  * ## Undo
@@ -89,7 +89,7 @@ import type {
 } from '@dorkos/shared/permissions';
 import type { Logger } from '@dorkos/shared/logger';
 
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { marksHold, NO_MARKS, parseStoredMarks, type TurnMarks } from '../turn-power/turn-marks.js';
 import { UPGRADE_WRITER, recordPermissionChange } from './permission-history.js';
 import type { PermissionAgentRef } from './permission-service.js';

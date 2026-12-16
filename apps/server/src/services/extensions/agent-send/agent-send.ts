@@ -67,7 +67,7 @@
  *
  * @module services/extensions/agent-send/agent-send
  */
-import { outsideAuditScope } from '../../audit/audit-context.js';
+import { outsideAuditScope } from '../../record/audit/audit-context.js';
 import crypto from 'node:crypto';
 import { ulid } from 'ulidx';
 import type { MeshCore } from '@dorkos/mesh';
@@ -80,6 +80,7 @@ import {
 } from '@dorkos/extension-api/server';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { logError, logger } from '../../../lib/logger.js';
+import { MESSAGEABLE_ORIGINS } from '@dorkos/shared/turn-port';
 import {
   RUN_ENDS,
   TurnStartRefusedError,
@@ -91,7 +92,6 @@ import { mintFenceNonce } from '../../core/untrusted-text/untrusted-fence.js';
 import {
   AgentSendInputSchema,
   FAILURE_MESSAGE,
-  MESSAGEABLE_ORIGINS,
   describeInputProblem,
   receiptOf,
   renderAppMessage,
@@ -211,9 +211,7 @@ export class AgentSendService {
     this.sessionCwd = deps.sessionCwd ?? liveSessionCwd;
     this.reserveChat = deps.reserveChat ?? reserveKeptChat;
     this.port = deps.port ?? turnPort;
-    this.resumeQueue =
-      deps.resumeQueue ??
-      resumeChatQueueFor(deps.meshCore, deps.roomSessionPlace, { orFromApps: true });
+    this.resumeQueue = deps.resumeQueue ?? resumeChatQueueFor(deps.meshCore, { orFromApps: true });
     this.attach();
   }
 

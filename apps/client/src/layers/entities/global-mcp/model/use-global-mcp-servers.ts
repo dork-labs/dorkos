@@ -84,7 +84,7 @@ export function useRemoveGlobalMcpServer() {
 }
 
 /** One server's sheet: what it can do, and who uses it without asking (DOR-4118). */
-export const globalMcpSheetKey = (name: string) => [...GLOBAL_MCP_KEY, 'sheet', name] as const;
+const globalMcpSheetKey = (name: string) => [...GLOBAL_MCP_KEY, 'sheet', name] as const;
 
 /**
  * Check a server's tools while its sheet is open. Each open checks again, since the server may

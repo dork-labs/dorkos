@@ -342,7 +342,7 @@ export class ViewerControls {
   }
 }
 /** Content-free transport codes; no page text or raw exception reaches an outcome. */
-export function controlCode(error: unknown): NonNullable<BrowserViewerOutcome['code']> {
+function controlCode(error: unknown): NonNullable<BrowserViewerOutcome['code']> {
   if (error instanceof BrowserViewerError && error.code !== 'viewer_unavailable') return error.code;
   if (error instanceof LocalBrowserError) {
     if (error.code === 'uncertain') return 'viewer_uncertain';

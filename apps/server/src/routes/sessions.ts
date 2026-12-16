@@ -66,9 +66,9 @@ import {
   type ChatWindowControl,
 } from '../services/core/runtime-doors/chat-window-capabilities.js';
 import { logStreamHealth } from './session-stream-health-handler.js';
-import { readerFor } from '../services/audit/audit-capabilities.js';
-import { auditTrail } from '../services/audit/audit-trail.js';
-import { readableSessionIds } from '../services/audit/session-visibility.js';
+import { readerFor } from '../services/record/audit/audit-capabilities.js';
+import { auditTrail } from '../services/record/audit/audit-trail.js';
+import { readableSessionIds } from '../services/record/audit/session-visibility.js';
 import { sessionUiActionHandler } from './session-ui-action-handler.js';
 import { sessionCommandRetry } from './session-command-retry.js';
 import { registerSessionQueueRoutes } from './session-queue-handler.js';

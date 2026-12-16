@@ -23,7 +23,7 @@ import {
   READ_ONLY_LEVEL,
 } from '@dorkos/shared/permission-semantics';
 import type { TaskStore } from '../../task-store.js';
-import { recordAudit } from '../../../audit/audit-trail.js';
+import { recordAudit } from '../../../record/audit/audit-trail.js';
 import {
   postScheduleArmed,
   resolveScheduleArmedPayload,

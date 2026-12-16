@@ -189,10 +189,12 @@ async function loadManifestAndReadme(
   packageName: string
 ): Promise<{ manifest: MarketplacePackageManifest | null; readme: string | undefined }> {
   try {
-    const previewResult = await deps.installer.preview({
-      name: packageName,
-      marketplace: located.marketplaceName,
-    });
+    // A description, not an install: a package this DorkOS is too old to run
+    // is still described; `marketplace_install` refuses it (DOR-4254).
+    const previewResult = await deps.installer.preview(
+      { name: packageName, marketplace: located.marketplaceName },
+      { describeOnly: true }
+    );
     const readme = await readReadmeIfPresent(previewResult.packagePath);
     return { manifest: previewResult.manifest, readme };
   } catch (err) {

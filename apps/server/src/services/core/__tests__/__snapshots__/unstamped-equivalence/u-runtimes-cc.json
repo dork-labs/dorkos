@@ -100,6 +100,9 @@
     "maxLogFiles": 14,
     "maxLogSizeKb": 500
   },
+  "marketplace": {
+    "updateNotices": "all"
+  },
   "mcp": {
     "apiKey": null,
     "enabled": true,
@@ -167,6 +170,15 @@
     "workingHours": null
   },
   "providers": {},
+  "publishedPages": {
+    "enabled": true
+  },
+  "publishing": {
+    "limits": {
+      "versionBytes": 1000000,
+      "versionFiles": 100
+    }
+  },
   "relay": {
     "dataDir": null,
     "enabled": true,
@@ -259,11 +271,15 @@
   },
   "telemetry": {
     "aiMetadata": false,
+    "channelNotice": null,
+    "destinations": {
+      "alsoSendToDorkos": true,
+      "list": []
+    },
     "errorReporting": false,
     "heartbeat": false,
     "install": false,
     "lastPromptedVersion": null,
-    "linkAnalyticsToAccount": false,
     "usage": false,
     "userHasDecided": false
   },
@@ -276,6 +292,9 @@
     "authtoken": null,
     "domain": null,
     "enabled": false
+  },
+  "turnUsage": {
+    "retentionMonths": 13
   },
   "ui": {
     "communityNavigation": {

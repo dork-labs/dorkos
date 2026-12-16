@@ -20,16 +20,20 @@ import type { ConnectorRoutesDeps } from '../../routes/connectors.js';
 import { credentialStore } from '../../services/core/credential-provider.js';
 import { ConnectorSessionAccessService } from '../../services/connectors/resources/session-access-service.js';
 import { miniAppAccessFor } from '../../services/extensions/connections/extension-connections-ctx.js';
+import {
+  settledExtensionRecords,
+  waitForExtensions,
+} from '../../services/extensions/boot/extension-readiness.js';
 import { mountRelayRoutes } from './relay-routes.js';
 import type { SessionOriginResolvers } from '../../services/session/index.js';
-import { getSessionStartedByStore } from '../../services/session/origin/session-started-by-store.js';
-import { getSessionTouchStore } from '../../services/session/origin/session-touch-store.js';
+import { getSessionStartedByStore } from '../../services/conversations/chat-origin/session-started-by-store.js';
+import { getSessionTouchStore } from '../../services/conversations/chat-origin/session-touch-store.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
 import { localBirthGuard } from '../computers/agent-run-starts.js';
 import { handOverTurn, turnPort } from '../../services/runs/index.js';
 import { sessionListBroadcaster } from '../../services/session/catalog/session-list-broadcaster.js';
-import { wireSessionVisibility } from '../../services/audit/index.js';
-import { recordAudit } from '../../services/audit/audit-trail.js';
+import { wireSessionVisibility } from '../../services/record/audit/index.js';
+import { recordAudit } from '../../services/record/audit/audit-trail.js';
 import { applyTrackerItemsLive } from '../../services/session/fleet/flow-run-link.js';
 import { startProjectRegistry } from '../../services/projects/project-feeds.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
@@ -44,7 +48,8 @@ import { subscribeRuntimeTurns } from '../../services/session/runtime-turns/runt
 import { withIntegrity } from '../../services/marketplace/lib/integrity/verify-install.js';
 import { scanInstallationsAcrossScopes } from '../../services/marketplace/installed-scanner.js';
 import { installedGitProtection } from '../../lib/git-safety.js';
-import type { DebugDeps } from '../../routes/debug.js';
+import { debugReader, type DebugDeps } from '../../routes/debug.js';
+import { setDebugReader } from '../../services/core/runtime-doors/debug-read-capabilities.js';
 import type { ShapeScheduleServiceLike } from '../../services/shapes/apply-shape.js';
 import { ShapeScheduleService } from '../../services/shapes/shape-schedule-service.js';
 import { createEveryAgentArrivalReaction } from '../../services/connectors/every-agent-activity.js';
@@ -183,7 +188,10 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   // The owner's access doors on the mount (DOR-4978) and the writes-back switch's hand route,
   // bound here so neither holds db.
   const switchStore = writesBackStore(db);
-  const miniAppAccess = () => miniAppAccessFor(() => refs.extensionManager?.listRecords() ?? []);
+  // Behind the extensions' ready gate over HTTP; a read that still finds the
+  // first extension scan running fails rather than answer "no mini apps".
+  const miniAppAccess = () =>
+    miniAppAccessFor(() => settledExtensionRecords(refs.extensionManager));
   const connectionAccessDeps = {
     ledger: accessChangeReads(db),
     writesBack: switchStore,
@@ -428,12 +436,13 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     gitProtection: installedGitProtection,
   };
 
-  // The same live reads, for `GET /api/debug/*`. A separate bag from the one
+  // The same live reads, for the diagnostic reads the capability mount serves on
+  // `GET /api/debug/*` (DOR-4978). A separate bag from the one
   // above and deliberately so: deep health ANSWERS questions ("is anything
   // broken?"), and this one hands over raw state for a person to read. They
   // overlap today; conflating them would mean a new debug read could only be
   // added by widening the health checks' dependency surface.
-  deps.debug = {
+  const debugDeps = {
     docChannelMetrics,
     roomSessions: roomStore,
     // The SAME probe object the boot sweep and the deep health check hold, so
@@ -444,6 +453,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       refs.claudeRuntime?.getTranscriptReader().getProjectsRootSet() ?? [],
     ...(refs.relayCore ? { relayTraceStore: refs.traceStore } : {}),
   } satisfies DebugDeps;
+  setDebugReader(debugReader(() => debugDeps));
 
   // Shape schedule service — file-first schedule creator + re-binder the Shape
   // apply flow and the agent-create seam share. Built here (not just inside the
@@ -664,14 +674,21 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   useStepUpRiskLedgerFile(path.join(dorkHome, 'step-up', 'risk-ledger.json'));
   // Pages this server sends carry a stamp signed with this key (DOR-5026).
   usePageStampKeyFile(path.join(dorkHome, 'step-up', 'page-stamp.key'));
-  setStepUpExtensionRiskInputs(() => ({
-    records: refs.extensionManager?.listRecords() ?? [],
-    extensions: configManager.get('extensions') ?? { approvedToRun: [], approvedSources: {} },
-    agents: (refs.meshCore?.listWithPaths() ?? []).map((agent) => ({
-      path: agent.projectPath,
-      name: agent.displayName ?? agent.name,
-    })),
-  }));
+  // Until the first extension scan is done the records are unknown: a step-up
+  // waits for it, and a read that still finds it running fails, never "none".
+  const stepUpRisksReady = async () =>
+    !refs.extensionManager || (await waitForExtensions(refs.extensionManager)) !== 'starting';
+  setStepUpExtensionRiskInputs(
+    () => ({
+      records: settledExtensionRecords(refs.extensionManager),
+      extensions: configManager.get('extensions') ?? { approvedToRun: [], approvedSources: {} },
+      agents: (refs.meshCore?.listWithPaths() ?? []).map((agent) => ({
+        path: agent.projectPath,
+        name: agent.displayName ?? agent.name,
+      })),
+    }),
+    stepUpRisksReady
+  );
 
   // Always mounted — not behind any feature flag.
   // ADR-0043: pass meshCore (when available) so writes sync to Mesh DB cache.

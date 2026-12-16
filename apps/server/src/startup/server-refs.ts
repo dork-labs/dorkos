@@ -7,6 +7,7 @@
  *
  * @module startup/server-refs
  */
+import type { PreparedStartOwner } from '../services/conversations/chat-messages/spin-off/prepared-start-owner.js';
 import type { ClaudeCodeRuntime } from '../services/runtimes/claude-code/claude-code-runtime.js';
 import type { DoeRuntime } from '../services/runtimes/doe/index.js';
 import type { CreditsRelay } from '../services/core/cloud/credits-relay.js';
@@ -15,6 +16,7 @@ import type { AgentRuntimeLike, RelayCore, AdapterRegistry } from '@dorkos/relay
 import type { TaskSchedulerService } from '../services/tasks/task-scheduler-service.js';
 import type { ConfirmationProvider } from '../services/marketplace-mcp/confirmation-provider.js';
 import type { MarketplaceInstaller } from '../services/marketplace/installer/marketplace-installer.js';
+import type { PackageCacheRetention } from '../services/marketplace/cache/package-cache-retention.js';
 import type { AdapterManager } from '../services/relay/adapter-manager.js';
 import type { TraceStore } from '../services/relay/trace-store.js';
 import type { MeshCore } from '@dorkos/mesh';
@@ -132,6 +134,8 @@ export interface ServerRefs {
   skillsWatcher: SkillsWatcherHandle | undefined;
   /** Hot reload for dev links (DOR-2696); absent when the marketplace did not start. */
   devLinkWatcher: DevLinkWatcher | undefined;
+  /** The package cache's retention owner (DOR-2484); absent when the marketplace did not start. */
+  marketplaceCacheRetention: PackageCacheRetention | undefined;
   /** The turn-end half of the same trigger; absent whenever {@link skillsWatcher} is. */
   turnEndReprojection: TurnEndReprojection | undefined;
   /**
@@ -154,6 +158,8 @@ export interface ServerRefs {
   // Jittered beats (`lib/jittered-schedule.ts`), so linked computers do not call Cloud in step.
   managedAuthorityRecoveryInterval: JitteredSchedule | undefined;
   managedUsageMirrorRecoveryInterval: JitteredSchedule | undefined;
+  // The background marketplace update check (DOR-3069): its first wait, then its beat.
+  marketplaceUpdateNotices: { stop(): void } | undefined;
   // Stops the approval expiry sweep (DOR-1932). A function rather than a timer
   // handle because the sweep owns its own interval and hands back a closer.
   stopApprovalExpirySweep: (() => void) | undefined;
@@ -177,6 +183,7 @@ export interface ServerRefs {
   // (they run per request, after boot has assigned it) — assigned once, but after
   // those closures are defined, so it cannot be a `const` initialized in place.
   capabilityRegistry: CapabilityRegistry | undefined;
+  preparedStarts?: PreparedStartOwner;
   /** Set during `start()` and read by more than one startup step. */
   relayChannelDeps: RelayChannelDeps | undefined;
   // The managed checkouts' owners, read by the home resolver (§3.1 source 3).
@@ -245,6 +252,7 @@ export function createServerRefs(): Omit<ServerRefs, BareServerRefs> {
     taskRegistrar: undefined,
     skillsWatcher: undefined,
     devLinkWatcher: undefined,
+    marketplaceCacheRetention: undefined,
     turnEndReprojection: undefined,
     attachAgentTaskRoots: undefined,
     searchIndexer: undefined,
@@ -257,6 +265,7 @@ export function createServerRefs(): Omit<ServerRefs, BareServerRefs> {
     sessionAttachmentSweepInterval: undefined,
     managedAuthorityRecoveryInterval: undefined,
     managedUsageMirrorRecoveryInterval: undefined,
+    marketplaceUpdateNotices: undefined,
     stopApprovalExpirySweep: undefined,
     stopConnectorFreshness: undefined,
     terminalManager: undefined,

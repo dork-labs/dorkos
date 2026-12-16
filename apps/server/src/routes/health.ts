@@ -18,7 +18,7 @@ import { SERVER_VERSION } from '../lib/version.js';
 import {
   runDeepHealthChecks,
   type DeepHealthDeps,
-} from '../services/observability/deep-health/index.js';
+} from '../services/telemetry/deep-health/index.js';
 import type { ApiEnv } from '../http/api-chain.js';
 
 /** What the health routes read from the running server. */

@@ -6,6 +6,7 @@ import {
   currentRecoveryBirthSource,
   latestRecoverySourceFailure,
   recoveryBirthMatchesInput,
+  recoveryModeMark,
   type RecoveryBirthContext,
 } from '../../core/runtime-seam/recovery-birth-source.js';
 import { z } from 'zod';
@@ -241,7 +242,7 @@ export class RequiredRoomLaunchStore {
       !currentGuardsAllow()
     )
       throw new Error('Recovery launch is not allowed.');
-    const settings = replacement ? pickSettings(replacement.settings) : {};
+    const settings = pickSettings(replacement?.settings ?? {});
     this.db.transaction((tx) => {
       // The mover has finished all awaits. A failed publication leaves no detached destination.
       if (birth) this.reserveBirth(tx, input, birth, currentGuardsAllow);
@@ -294,6 +295,7 @@ export class RequiredRoomLaunchStore {
             requiredLaunchId: input.id,
             createdAt,
             ...settings,
+            ...(birth && recoveryModeMark(writer, birth, settings.permissionMode)),
             ...insertBirth,
           })
           .onConflictDoUpdate({

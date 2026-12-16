@@ -1,6 +1,6 @@
 /**
  * What a sealed agent computer refuses and skips, said once (DOR-2940,
- * `specs/everything-is-a-space/design-agent-computers.md`).
+ * `specs/archive/everything-is-a-space/design-agent-computers.md`).
  *
  * An agent computer is a machine in the cloud where a hub's agents work. It
  * holds no account secrets and no person changes it: its DorkOS account link,

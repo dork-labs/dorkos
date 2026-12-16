@@ -34,16 +34,21 @@ import {
   InstallTelemetryEventSchema,
   type InstallTelemetryEvent,
 } from './marketplace-install-telemetry.js';
+import type { AiSpanEvent, AiTraceEvent } from './telemetry-ai-trace.js';
 import {
-  AiGenerationEventSchema,
   ExceptionEventSchema,
   TELEMETRY_ENVELOPE_FIELDS,
-  TelemetryEventSchema,
   type AiGenerationEvent,
   type ExceptionEvent,
   type TelemetryEvent,
   type TelemetryEventName,
 } from './telemetry-events.js';
+import { AI_RUN_DATA_ENTRIES, AI_RUN_DATA_EXEMPTIONS } from './telemetry-registry-ai.js';
+import {
+  PRODUCT_LIFECYCLE_ENTRIES,
+  PRODUCT_WORK_ENTRIES,
+  usageEventSchema,
+} from './telemetry-registry-product.js';
 
 /**
  * How identifying an event may be. `anonymous-ok` events carry only the random
@@ -71,6 +76,33 @@ export const TELEMETRY_CHANNELS = [
 export type TelemetryChannel = (typeof TELEMETRY_CHANNELS)[number];
 
 /**
+ * The channel of the one event no setting turns on: the test an owner sends
+ * to a destination they added, by pressing Test (DOR-5000). It is not a
+ * config key, so no consent reader answers yes to it, and nothing but that
+ * button sends it.
+ */
+export const TELEMETRY_OWNER_TEST_CHANNEL = 'owner-test';
+
+/** The channel a registry entry names: a consent switch, or the owner's own test. */
+export type TelemetryEntryChannel = TelemetryChannel | typeof TELEMETRY_OWNER_TEST_CHANNEL;
+
+/** The name of the event an owner's Test button sends to one destination (DOR-5000). */
+export const TELEMETRY_DESTINATION_TEST_EVENT = 'telemetry_destination_test';
+
+/**
+ * The test event: the envelope and no properties at all, so it says only that
+ * a destination works.
+ */
+export const TelemetryDestinationTestEventSchema = z.strictObject({
+  event: z.literal(TELEMETRY_DESTINATION_TEST_EVENT),
+  properties: z.strictObject({}),
+  ...TELEMETRY_ENVELOPE_FIELDS,
+});
+
+/** A checked test event. */
+export type TelemetryDestinationTestEvent = z.infer<typeof TelemetryDestinationTestEventSchema>;
+
+/**
  * The envelope every event sent to `/api/telemetry/events` carries around its
  * `event` and `properties`: the anonymous per-install id, the time it happened
  * and the DorkOS version. The heartbeat and install payloads predate it and
@@ -79,25 +111,30 @@ export type TelemetryChannel = (typeof TELEMETRY_CHANNELS)[number];
  */
 export const TelemetryEnvelopeSchema = z.strictObject(TELEMETRY_ENVELOPE_FIELDS);
 
+/** The exact wire type of each usage event, by name. */
+type UsageWirePayloads = { [N in TelemetryEventName]: Extract<TelemetryEvent, { event: N }> };
+
 /** The exact wire type of each registered event, by registry name. */
-export interface TelemetryWirePayloads {
+export interface TelemetryWirePayloads extends UsageWirePayloads {
   heartbeat_sent: HeartbeatPayload;
   package_installed: InstallTelemetryEvent;
-  app_started: Extract<TelemetryEvent, { event: 'app_started' }>;
-  session_created: Extract<TelemetryEvent, { event: 'session_created' }>;
-  first_run_completed: Extract<TelemetryEvent, { event: 'first_run_completed' }>;
-  instance_active: Extract<TelemetryEvent, { event: 'instance_active' }>;
   $exception: ExceptionEvent;
   $ai_generation: AiGenerationEvent;
+  $ai_trace: AiTraceEvent;
+  $ai_span: AiSpanEvent;
+  telemetry_destination_test: TelemetryDestinationTestEvent;
 }
 
 /** The name of a registered event. */
 export type TelemetryRegistryName = keyof TelemetryWirePayloads;
 
 /** The registered events sent to `/api/telemetry/events`: those with an `event` field. */
-export type TelemetryIngestEventName = {
-  [N in TelemetryRegistryName]: TelemetryWirePayloads[N] extends { event: string } ? N : never;
-}[TelemetryRegistryName];
+export type TelemetryIngestEventName = Exclude<
+  {
+    [N in TelemetryRegistryName]: TelemetryWirePayloads[N] extends { event: string } ? N : never;
+  }[TelemetryRegistryName],
+  typeof TELEMETRY_DESTINATION_TEST_EVENT
+>;
 
 /**
  * A Zod object schema. It must be strict at every level: the type cannot tell a
@@ -119,19 +156,12 @@ export interface TelemetryRegistryEntry {
   owner: string;
   /** How identifying the event may be. */
   tier: TelemetryTier;
-  /** The consent channel that gates it. */
-  channel: TelemetryChannel;
+  /** The consent channel that gates it, or the owner's own test. */
+  channel: TelemetryEntryChannel;
   /** When it is sent, in plain words (shown on /telemetry). */
   when: string;
   /** Why it is collected, in one plain line (shown on /telemetry). */
   why: string;
-}
-
-/** The wire schema of one usage event, taken from the usage union itself. */
-function usageEventSchema(name: TelemetryEventName): StrictObjectSchema {
-  const member = TelemetryEventSchema.options.find((option) => option.shape.event.value === name);
-  if (!member) throw new Error(`telemetry-registry: no usage event named ${name}`);
-  return member;
 }
 
 /** Every event DorkOS can send, in the order the /telemetry page lists them. */
@@ -190,6 +220,21 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
     when: 'At most once a day while DorkOS runs.',
     why: 'Counts how many installs are in use each day.',
   },
+  // Buckets only (`./telemetry-snapshot`). A linked install also sets the same
+  // values on its person; with several computers on one account, the newest
+  // snapshot wins field by field. `tunnelRunning` and `pushOn` are facts about
+  // a workspace, not about who someone is.
+  {
+    name: 'workspace_snapshot',
+    schema: usageEventSchema('workspace_snapshot'),
+    owner: 'analytics',
+    tier: 'anonymous-ok',
+    channel: 'usage',
+    when: 'At most once a day while DorkOS runs.',
+    why: 'Shows, in rough ranges, how people set DorkOS up: agents, rooms, connections and mini apps.',
+  },
+  ...PRODUCT_LIFECYCLE_ENTRIES,
+  ...PRODUCT_WORK_ENTRIES,
   {
     name: '$exception',
     schema: ExceptionEventSchema,
@@ -199,14 +244,15 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
     when: 'When something in DorkOS crashes.',
     why: 'Lets us find and fix crashes without asking you for log files.',
   },
+  ...AI_RUN_DATA_ENTRIES,
   {
-    name: '$ai_generation',
-    schema: AiGenerationEventSchema,
-    owner: 'runtimes',
+    name: TELEMETRY_DESTINATION_TEST_EVENT,
+    schema: TelemetryDestinationTestEventSchema,
+    owner: 'analytics',
     tier: 'anonymous-ok',
-    channel: 'aiMetadata',
-    when: 'When an agent finishes a turn.',
-    why: 'Shows the model, tokens, time and cost of agent work, with nothing anyone said.',
+    channel: TELEMETRY_OWNER_TEST_CHANNEL,
+    when: 'Only when you press Test on a place you added, and only to that place.',
+    why: 'Shows the place you added receives data. It never comes to us.',
   },
 ];
 
@@ -217,14 +263,20 @@ export function findTelemetryEntry(name: string): TelemetryRegistryEntry | undef
 
 /**
  * Whether a value names a registered event sent to `/api/telemetry/events`,
- * which the ingest validates with that entry's schema.
+ * which the ingest validates with that entry's schema. The owner's test event
+ * is not one: only its Test button sends it, to that one destination, so the
+ * ingest and the dispatcher both drop it.
  *
  * @param name - Usually a payload's `event` field, not yet trusted.
  */
 export function isTelemetryIngestEventName(name: unknown): name is TelemetryIngestEventName {
   if (typeof name !== 'string') return false;
   const entry = findTelemetryEntry(name);
-  return entry !== undefined && 'event' in entry.schema.shape;
+  return (
+    entry !== undefined &&
+    'event' in entry.schema.shape &&
+    entry.channel !== TELEMETRY_OWNER_TEST_CHANNEL
+  );
 }
 
 /**
@@ -330,6 +382,7 @@ export const TELEMETRY_CONTENT_KEYS: ReadonlySet<string> = new Set([
   '$ai_input_state',
   '$ai_output_state',
   '$ai_tools',
+  '$ai_error',
   'gen_ai.input.messages',
   'gen_ai.output.messages',
 ]);
@@ -393,10 +446,13 @@ export const TELEMETRY_FIELD_EXEMPTIONS: Readonly<
         'A function name in DorkOS or a library, capped at 1,024 characters. Never source code.',
     },
   },
-  $ai_generation: {
-    'properties.$ai_input_tokens': { key: 'A token count, a number. Never the input itself.' },
-    'properties.$ai_output_tokens': { key: 'A token count, a number. Never the output itself.' },
+  agent_turn_completed: {
+    'properties.toolCalls': { key: 'A count bucket, such as 2-5. Never a tool name or its input.' },
+    'properties.toolKinds': {
+      key: 'Kinds from a fixed list, such as read or shell. Never a tool name or its input.',
+    },
   },
+  ...AI_RUN_DATA_EXEMPTIONS,
 };
 
 // --- The send-side check -----------------------------------------------------

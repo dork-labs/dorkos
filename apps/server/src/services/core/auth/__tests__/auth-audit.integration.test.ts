@@ -20,9 +20,9 @@ import { MainRequestAdmission } from '../../lifecycle/main-request-admission.js'
 import { resetHeldStepUpsForTests } from '../step-up/step-up-holds.js';
 import { configManager, initConfigManager } from '../../config-manager.js';
 import { env } from '../../../../env.js';
-import { AuditLog } from '../../../audit/audit-log.js';
-import { AccountIds } from '../../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../../audit/audit-trail.js';
+import { AuditLog } from '../../../record/audit/audit-log.js';
+import { AccountIds } from '../../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-trail.js';
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;

@@ -63,6 +63,7 @@ export function forwardingFixture(
   let channel = new MemoryChannel(server, features);
   const state: ComputerState = { present: true, bootId: BOOT, folders: [COMPUTER_FOLDER] };
   const slots = new ReadSlots();
+  const offered: unknown[] = [];
   const forwarding = new ForwardingRuntime({
     hostId: HOST,
     runtimeType: 'test',
@@ -74,9 +75,11 @@ export function forwardingFixture(
     slots,
     locks: new SessionLockManager(),
     boundTo,
+    offerAsk: (raw) => offered.push(raw),
   });
   return {
     forwarding,
+    offered,
     server,
     state,
     slots,

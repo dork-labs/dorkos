@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentsSyncFactsPut } from '@dorkos/shared/wire/agents';
-import { AgentSyncServer, SYNCED_COPIES_DIR } from '../agent-sync-server.js';
+import { AgentSyncServer, SYNCED_COPIES_DIR, launchRuntimeOf } from '../agent-sync-server.js';
 
 const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
 
@@ -157,6 +157,59 @@ describe('AgentSyncServer', () => {
       },
     });
     expect(server.facts().facts).toEqual([]);
+  });
+});
+
+describe('the launch facts (agents.sync.launch, W11 PR2)', () => {
+  const runtimesOf = (types: readonly string[], fallback = 'claude-code') => ({
+    registered: () => types,
+    defaultType: () => fallback,
+  });
+
+  it('chooses the agent’s runtime when registered, else the default, else none', () => {
+    expect(launchRuntimeOf('codex', runtimesOf(['claude-code', 'codex']))).toBe('codex');
+    expect(launchRuntimeOf('codex', runtimesOf(['claude-code']))).toBe('claude-code');
+    expect(launchRuntimeOf(undefined, runtimesOf(['opencode'], 'opencode'))).toBe('opencode');
+    // A default that is not registered here runs nothing.
+    expect(launchRuntimeOf('codex', runtimesOf(['opencode']))).toBeNull();
+    expect(launchRuntimeOf('codex', runtimesOf([]))).toBeNull();
+    // A registered runtime a launch answer may not name never counts.
+    expect(launchRuntimeOf('test', runtimesOf(['test'], 'test'))).toBeNull();
+  });
+
+  it('names the feature only once it knows this computer’s runtimes', () => {
+    expect(server.features()).not.toContain('agents.sync.launch');
+    server.useRuntimes(runtimesOf(['claude-code']));
+    expect(server.features()).toEqual(['agents.sync', 'agents.sync.facts', 'agents.sync.launch']);
+  });
+
+  it('answers with launch only when asked, and a resend at its version reads the runtimes now without writing', async () => {
+    const runtimes = { types: ['claude-code'] as string[] };
+    server.useRuntimes({ registered: () => runtimes.types, defaultType: () => 'claude-code' });
+    const codex = { ...put(1), manifest: { ...put(1).manifest, runtime: 'codex' } };
+    const plain = await server.apply(codex);
+    expect(plain.ok && plain.body).not.toHaveProperty('launch');
+    expect(await server.apply(codex, true)).toMatchObject({
+      body: { launch: { runtime: 'claude-code' } },
+    });
+    // Marked, so any write at all would show.
+    fs.utimesSync(copyPath(), 1, 1);
+    runtimes.types = ['claude-code', 'codex'];
+    expect(await server.apply(codex, true)).toMatchObject({
+      body: { launch: { runtime: 'codex' } },
+    });
+    expect(fs.statSync(copyPath()).mtimeMs).toBe(1000);
+  });
+
+  it('reads back the runtime each copy names, so an answer after a restart still knows it', async () => {
+    const both = { registered: () => ['claude-code', 'codex'], defaultType: () => 'claude-code' };
+    await server.apply({ ...put(2), manifest: { ...put(2).manifest, runtime: 'codex' } });
+    const restarted = new AgentSyncServer(() => home);
+    restarted.useRuntimes(both);
+    await restarted.load();
+    expect(await restarted.apply(put(2), true)).toMatchObject({
+      body: { launch: { runtime: 'codex' } },
+    });
   });
 });
 

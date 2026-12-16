@@ -4,11 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Logger } from '@dorkos/shared/logger';
 
-import {
-  ensurePersonalMarketplace,
-  personalMarketplaceRoot,
-  PERSONAL_MARKETPLACE_NAME,
-} from '../personal-marketplace.js';
+import { ensurePersonalMarketplace, PERSONAL_MARKETPLACE_NAME } from '../personal-marketplace.js';
+import { personalMarketplaceRoot } from '../../../lib/dork-home.js';
 import { TokenConfirmationProvider } from '../confirmation-provider.js';
 import type { ConfirmationProvider, ConfirmationResult } from '../confirmation-provider.js';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -455,7 +452,11 @@ describe('createCreatePackageHandler', () => {
     expect(isError).toBe(true);
     expect(payload.code).toBe('CREATE_FAILED');
     expect(typeof payload.error).toBe('string');
-    expect(payload.error).toContain('Directory already exists');
+    // In words, never the folder: it is in the data folder (DOR-2137).
+    expect(payload.error).toBe(
+      'Your personal marketplace already has a package named collision. Pick another name.'
+    );
+    expect(payload.error).not.toContain(dorkHome);
   });
 
   it('asks the confirmation gate even when the answer comes back approved', async () => {

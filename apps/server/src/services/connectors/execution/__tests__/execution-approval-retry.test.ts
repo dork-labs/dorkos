@@ -13,8 +13,9 @@ import {
   resetCapabilityTierGate,
   resetPermissionGate,
 } from '../../../core/capabilities/index.js';
-import { registerClaudeConnectorCapabilityTools } from '../../../runtimes/claude-code/mcp-tools/capability-mcp-tools.js';
-import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '../../../core/capabilities/capability-approval-hold.js';
+import { inSessionCapabilityTools } from '../../../../startup/agent-tool-reach/in-session-tools.js';
+import { registerInSessionTools } from '../../../runtimes/claude-code/mcp-tools/index.js';
+import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '@dorkos/shared/constants';
 import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
 import { resetLiveOutsiderTurns } from '../../../core/turn-power/live-outsider-turns.js';
 import { createCapabilityAuthorityBinding } from '../../principal/capability-authority-binding.js';
@@ -178,11 +179,13 @@ describe('connected-app approval retries over MCP', () => {
     await Promise.all([client.close(), server.close()]);
     const session = { eventQueue: [], eventQueueNotify: vi.fn() };
     server = new McpServer({ name: 'claude-approval-test', version: '1.0.0' });
-    registerClaudeConnectorCapabilityTools(
+    registerInSessionTools(
       server,
-      registry,
-      async () => ({ serverPrincipal: PRINCIPAL, sessionId: 'session-a' }),
-      { approvals, session }
+      inSessionCapabilityTools(registry, {
+        facts: async () => ({ serverPrincipal: PRINCIPAL, sessionId: 'session-a' }),
+        hold: { approvals, session },
+        connectorTools: true,
+      })
     );
     client = new Client({ name: 'claude-approval-test', version: '1.0.0' });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();

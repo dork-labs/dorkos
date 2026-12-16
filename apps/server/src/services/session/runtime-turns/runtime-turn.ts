@@ -79,7 +79,10 @@ import { tapEachEvent, warnOnRuntimeError } from '../turn-stream/tap-each-event.
 import { reportRun } from '../message-dispatcher/run-feed.js';
 import { watchPersonWaits } from '../message-dispatcher/person-wait.js';
 import { folderAgentField, holdRun, releaseRun } from '../turn-port/facts.js';
+import { holdLiveRun } from '../turn-port/live-runs.js';
+import { reportBackgroundWork } from '../turn-port/background-work.js';
 import { runEventTeller } from '../turn-port/run-events.js';
+import { meterRunUsage, type RunUsageMeter } from '../turn-port/usage/run-usage.js';
 import { failureLine } from '../turn-port/failure-line.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
 
@@ -165,7 +168,7 @@ async function projectRuntimeTurn(
   // The turn's first error, kept as it streams past: it decides the run's
   // ending and its failure line (spec `turns-survive-restarts` §3.4.1). A
   // follower of later turns reads the words from the run's events.
-  const said = { error: undefined as string | undefined };
+  const said = { error: undefined as string | undefined, threw: false };
   const events = recordWhatWasSaid(turnEvents, said);
   // **Everything that can throw belongs INSIDE the try below.** The subscriber
   // already claimed this session's in-flight slot, synchronously, before this
@@ -192,6 +195,10 @@ async function projectRuntimeTurn(
   let opened = false;
   // Tells the run while this turn waits on a person (DOR-5602); stopped before the run ends.
   let stopWaits: (() => void) | undefined;
+  // What the turn used, told once its run has ended (DOR-5015).
+  let meter: RunUsageMeter | undefined;
+  // The chat's in-process tool calls name this run while it runs (C11-2b).
+  let notLive: (() => void) | undefined;
 
   let released = false;
   const releaseOnce = (): void => {
@@ -240,10 +247,20 @@ async function projectRuntimeTurn(
     // The run's watchers hear its events, as a dispatched run's do (`turn-deps.ts`):
     // a follower of later turns reads the words from them (§3.4.1, T17b part 2c).
     const tellRun = runEventTeller(runId);
+    const usage = meterRunUsage({
+      runId,
+      runtime: runtime.type,
+      costIsRunningTotal: () => runtime.getCapabilities().costUsdIsRunningTotal === true,
+    });
+    meter = usage;
     const tapped = tapEachEvent(events, (event) => {
       if (event) {
         warnOnRuntimeError(event, sessionId, runtime.type);
         tellRun(event);
+        usage.see(event);
+        // Its background work registers with its run, as a dispatched run's does (C11-3); only
+        // once the run is open, since the record registers work only for a live run.
+        if (opened) reportBackgroundWork(runId, runtime.type, event);
       }
       // Proof of life for the write-lock: a turn visibly producing events must
       // never be declared abandoned and stolen mid-flight (DOR-782).
@@ -259,7 +276,10 @@ async function projectRuntimeTurn(
         timeoutMs: SESSIONS.TURN_STALL_TIMEOUT_MS,
         firstEventTimeoutMs: SESSIONS.TURN_FIRST_EVENT_TIMEOUT_MS,
         isPaused: quietIsExpected,
-        onStall: () => runtime.interruptQuery(sessionId),
+        onStall: () => {
+          usage.noteStop();
+          return runtime.interruptQuery(sessionId);
+        },
       }),
       (err) => {
         logger.warn('[runtime-turn] a turn the agent started failed', {
@@ -293,6 +313,7 @@ async function projectRuntimeTurn(
           ...folderAgentField(projector.cwd),
         });
         stopWaits = watchPersonWaits(runId, projector.sessionId);
+        notLive = holdLiveRun(sessionId, runId);
       },
     });
   } catch (err) {
@@ -305,6 +326,7 @@ async function projectRuntimeTurn(
     // Its run ends before it lets go of the lock, so a launch the release
     // wakes never meets it live.
     stopWaits?.();
+    notLive?.();
     if (opened) {
       const failure = failureLine(said.error);
       reportRun({
@@ -313,6 +335,9 @@ async function projectRuntimeTurn(
         ending: said.error ? 'failed' : 'completed',
         ...(failure !== undefined ? { failure } : {}),
       });
+      // After the run's own ending, never inside it (DOR-5015). Only a stream
+      // that threw is `threw`; an error event is read by the fold's own rule.
+      meter?.end(said.threw ? 'threw' : 'finished');
     }
     releaseRun(runId);
     releaseOnce();
@@ -327,7 +352,7 @@ async function projectRuntimeTurn(
  */
 async function* recordWhatWasSaid(
   source: AsyncIterable<StreamEvent>,
-  said: { error: string | undefined }
+  said: { error: string | undefined; threw?: boolean }
 ): AsyncIterable<StreamEvent> {
   try {
     for await (const event of source) {
@@ -342,6 +367,7 @@ async function* recordWhatWasSaid(
     }
   } catch (err) {
     said.error ??= err instanceof Error ? err.message : String(err);
+    said.threw = true;
     throw err;
   }
 }

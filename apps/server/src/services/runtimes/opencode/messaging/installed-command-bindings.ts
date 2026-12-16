@@ -29,7 +29,7 @@ function bindingPath(root: string, kind: string, ...scope: string[]): string {
 }
 
 /** OpenCode's ascending IDs have six time bytes followed by seven random bytes. */
-function nativeId(prefix: 'msg_' | 'prt_'): string {
+export function nativeId(prefix: 'msg_' | 'prt_'): string {
   const time = BigInt.asUintN(48, BigInt(Date.now()) << 12n)
     .toString(16)
     .padStart(12, '0');

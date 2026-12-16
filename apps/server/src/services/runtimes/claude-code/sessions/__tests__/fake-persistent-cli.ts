@@ -22,7 +22,7 @@
  *
  * @module services/runtimes/claude-code/sessions/__tests__/fake-persistent-cli
  */
-import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { ModelInfo, Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 
 /**
  * A control answer that arrives on a LATER macrotask, as a real one does.
@@ -72,6 +72,8 @@ export class FakeCliProcess {
   permissionModeNeverSettles = false;
   /** The four settable-live pins, in the order they were applied. */
   readonly liveSets: string[] = [];
+  /** Exact model rows this SDK process emits through its normal startup probe. */
+  models: ModelInfo[] = [];
   /** Every message id this process has READ off its input stream, in order. */
   readonly received: string[] = [];
   /**
@@ -141,7 +143,7 @@ export class FakeCliProcess {
       return;
     }
     this.emit(initMessage(this.sdkSessionId));
-    void this.readPrompt(prompt);
+    void this.readPrompt(prompt).catch((error: unknown) => this.crash(error));
   }
 
   /** Emit the held `system/init` and start reading, ending a deferred boot. */
@@ -150,7 +152,7 @@ export class FakeCliProcess {
     const prompt = this.deferredPrompt;
     this.deferredPrompt = undefined;
     this.emit(initMessage(this.sdkSessionId));
-    void this.readPrompt(prompt);
+    void this.readPrompt(prompt).catch((error: unknown) => this.crash(error));
   }
 
   /** Stop answering dispatched messages, so a turn can be left hanging. */
@@ -353,8 +355,8 @@ export class FakeCliProcess {
     return Promise.resolve();
   }
 
-  supportedModels(): Promise<unknown[]> {
-    return Promise.resolve([]);
+  supportedModels(): Promise<ModelInfo[]> {
+    return Promise.resolve(this.models);
   }
 
   mcpServerStatus(): Promise<unknown[]> {
@@ -389,6 +391,8 @@ export class FakeCli {
    * be the canonical id after the newer rename).
    */
   nextSdkSessionId: string = SESSION_ID;
+  /** Model rows to install in the next fake query's local cache. */
+  nextModels: FakeCliProcess['models'] = [];
 
   /**
    * The `query()` implementation to hand `vi.mocked(query).mockImplementation`.
@@ -399,6 +403,7 @@ export class FakeCli {
     const deferInit = this.deferNextInit;
     this.deferNextInit = false;
     const process = new FakeCliProcess(args.options, args.prompt, deferInit, this.nextSdkSessionId);
+    process.models = this.nextModels;
     this.processes.push(process);
     return process;
   };

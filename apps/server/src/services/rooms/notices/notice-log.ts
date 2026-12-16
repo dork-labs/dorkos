@@ -36,7 +36,7 @@ import {
   logRefusal,
   type RefusalReason,
   type RefusalVisibility,
-} from '../../observability/refusals.js';
+} from '../../telemetry/refusals.js';
 import type { AuthorRegistry } from '../author-registry.js';
 import { addresseesOf } from '../mentions.js';
 import {

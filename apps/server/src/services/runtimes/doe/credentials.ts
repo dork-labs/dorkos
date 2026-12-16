@@ -150,3 +150,8 @@ export async function resolveDoeInference(
     return current.token;
   });
 }
+
+/** Read only metadata from the local installation. */
+export function readProfiles() {
+  return configManager.get('runtimes').doe.profiles;
+}

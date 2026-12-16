@@ -64,6 +64,7 @@ export function localCommunityIdentity(authors: AuthorRegistry): () => string {
  * owner account cannot be read it answers the one named refusal and keeps nothing.
  *
  * @param authors - The author registry to resolve through.
+ * @internal Exported for testing.
  */
 export function localCommunityViewer(authors: AuthorRegistry): () => RoomViewer {
   return () => ownerRoomViewerOrRefuse(authors);

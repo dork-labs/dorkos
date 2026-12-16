@@ -44,7 +44,7 @@ import {
 } from '../services/extensions/inbox/extension-project-settings.js';
 import { projectRegistry } from '../services/projects/project-registry.js';
 import { logger } from '../lib/logger.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';

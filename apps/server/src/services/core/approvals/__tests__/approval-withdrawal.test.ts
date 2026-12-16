@@ -11,9 +11,9 @@ import { ApprovalService } from '../approval-service.js';
 import { hashApprovalInput } from '../approval-input-hash.js';
 import { WITHDRAW_REFUSALS, withdrawOwnApproval } from '../approval-withdrawal.js';
 import { eventFanOut } from '../../event-fan-out.js';
-import { initAuditTrail, resetAuditTrail } from '../../../audit/audit-trail.js';
-import { AuditLog } from '../../../audit/audit-log.js';
-import { AccountIds } from '../../../audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-trail.js';
+import { AuditLog } from '../../../record/audit/audit-log.js';
+import { AccountIds } from '../../../record/audit/account-ids.js';
 
 const ANA = '/agents/ana';
 const BEN = '/agents/ben';

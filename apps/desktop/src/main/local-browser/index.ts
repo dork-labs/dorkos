@@ -21,7 +21,7 @@ import {
 
 export const LOCAL_BROWSER_BOUNDS_CHANNEL = 'local-browser:set-bounds';
 /** The shell tells the window showing a guest that the person pressed a browser key in it (DOR-4432). */
-export const LOCAL_BROWSER_SHORTCUT_CHANNEL = 'local-browser:shortcut';
+const LOCAL_BROWSER_SHORTCUT_CHANNEL = 'local-browser:shortcut';
 /** The app asks about or acts on one guest page (DOR-4430, DOR-4431). */
 const LOCAL_BROWSER_PAGE_CHANNEL = 'local-browser:page';
 /** The shell tells the window showing a guest that its page started, stopped or failed a load. */

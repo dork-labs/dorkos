@@ -330,7 +330,7 @@ describe('createUninstallHandler — package not installed', () => {
     expect(result.isError).toBe(true);
     const payload = parseToolPayload<{ error: string; code: string }>(result);
     expect(payload.code).toBe('NOT_INSTALLED');
-    expect(payload.error).toContain('ghost');
+    expect(payload.error).toBe("That package isn't installed here.");
   });
 });
 

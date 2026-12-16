@@ -21,7 +21,7 @@ Related: [`design-system.md`](design-system.md) (tokens, the mobile scale, the r
 
 ## 0. Capture before you judge
 
-Never review from source alone. Review the rendered page, measured. `/ui-audit:measure` (the script `.agents/skills/auditing-ui/assets/measure/measure.mjs`) does all of this in one run.
+Never review from source alone. Review the rendered page, measured. `/ui-audit-measure` (the script `.agents/skills/auditing-ui/assets/measure/measure.mjs`) does all of this in one run.
 
 | Viewport    | Size           | Why                                                   |
 | ----------- | -------------- | ----------------------------------------------------- |

@@ -32,7 +32,7 @@ The contract is the one set of operations between them: start a turn, stream it,
 | A Mac running its own turns through the contract                                           | Not built: the Mac calls its runtimes in-process (`core/session-relay/live-deps.ts`)                                                                |
 | The local sealed computer (`computer-local`)                                               | Built behind a flag, on its own protocol: an OpenCode client plus a tool bridge (`services/computers/`, `startup/computer-mcp-bridge.ts`)           |
 
-The operation set and the tool bridge come from `specs/everything-is-a-space/design-agent-computers.md` §2 and §3, which stand. Its §5, the whole server in a sealed role, is replaced by the computer side alone.
+The operation set and the tool bridge come from `specs/archive/everything-is-a-space/design-agent-computers.md` §2 and §3, which stand. Its §5, the whole server in a sealed role, is replaced by the computer side alone.
 
 ## What the first part settles
 

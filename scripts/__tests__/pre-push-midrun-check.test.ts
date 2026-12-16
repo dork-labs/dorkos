@@ -46,6 +46,16 @@ function git(...args: string[]): string {
 /** Minutes ago, as the ISO timestamp `gh run list --json createdAt` gives. */
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
+/** A commit SHA no fixture commit has, standing in for the last pushed head. */
+const PUSHED = 'a'.repeat(40);
+
+/** A `pull_request` run on the last pushed head, the only kind a push cancels. */
+const pr = (run: Record<string, unknown>) => ({
+  event: 'pull_request',
+  headSha: PUSHED,
+  ...run,
+});
+
 /** The committed fake `gh` (see its header for why it is not written here). */
 const FAKE_GH = path.join(repoRoot, 'scripts', 'fixtures', 'midrun-gh', 'gh');
 
@@ -92,17 +102,20 @@ afterEach(() => {
 
 describe('a run still going from the last push', () => {
   it('refuses the push when test.yml started under ten minutes ago', () => {
-    fakeGh({ 'test.yml': [{ status: 'in_progress', createdAt: ago(3), databaseId: 101 }] });
+    fakeGh({ 'test.yml': [pr({ status: 'in_progress', createdAt: ago(3), databaseId: 101 })] });
     const r = runCheck();
     expect(r.status).not.toBe(0);
     expect(r.stdout + r.stderr).toMatch(/test/);
     expect(r.stdout + r.stderr).toMatch(/3 min/);
     expect(r.stdout + r.stderr).toMatch(/cancel/i);
     expect(r.stdout + r.stderr).toContain('CI_PUSH_ANYWAY=1');
+    // It names when the refusal lifts, and never says to wait for the run.
+    expect(r.stdout + r.stderr).toMatch(/Push again at \d\d:\d\d UTC \(in 7 min\)/);
+    expect(r.stdout + r.stderr).toMatch(/Do not wait for the runs to finish/);
   });
 
   it('refuses for a queued browser-test run too, and asks about this branch', () => {
-    fakeGh({ 'browser-test.yml': [{ status: 'queued', createdAt: ago(1), databaseId: 7 }] });
+    fakeGh({ 'browser-test.yml': [pr({ status: 'queued', createdAt: ago(1), databaseId: 7 })] });
     const r = runCheck();
     expect(r.status).not.toBe(0);
     expect(r.stdout + r.stderr).toMatch(/browser-test/);
@@ -121,7 +134,7 @@ describe('a run still going from the last push', () => {
       pad: 'x'.repeat(100),
     }));
     fakeGh({
-      'test.yml': [...filler, { status: 'in_progress', createdAt: ago(2), databaseId: 9 }],
+      'test.yml': [...filler, pr({ status: 'in_progress', createdAt: ago(2), databaseId: 9 })],
     });
     const r = runCheck();
     expect(r.stdout + r.stderr).not.toMatch(/not JSON/);
@@ -129,17 +142,17 @@ describe('a run still going from the last push', () => {
   });
 
   it('lets the push through when the run is over ten minutes old', () => {
-    fakeGh({ 'test.yml': [{ status: 'in_progress', createdAt: ago(12), databaseId: 1 }] });
+    fakeGh({ 'test.yml': [pr({ status: 'in_progress', createdAt: ago(12), databaseId: 1 })] });
     expect(runCheck().status).toBe(0);
   });
 
   it('lets the push through when the last run has finished', () => {
-    fakeGh({ 'test.yml': [{ status: 'completed', createdAt: ago(2), databaseId: 1 }] });
+    fakeGh({ 'test.yml': [pr({ status: 'completed', createdAt: ago(2), databaseId: 1 })] });
     expect(runCheck().status).toBe(0);
   });
 
   it('lets the push through with CI_PUSH_ANYWAY=1, and logs the override outside git', () => {
-    fakeGh({ 'test.yml': [{ status: 'in_progress', createdAt: ago(2), databaseId: 55 }] });
+    fakeGh({ 'test.yml': [pr({ status: 'in_progress', createdAt: ago(2), databaseId: 55 })] });
     const before = Date.now();
     const r = runCheck({ CI_PUSH_ANYWAY: '1', USER: 'pat' });
     expect(r.status).toBe(0);
@@ -166,7 +179,7 @@ describe('a run still going from the last push', () => {
   });
 
   it('logs nothing when CI_PUSH_ANYWAY=1 overrides no refusal', () => {
-    fakeGh({ 'test.yml': [{ status: 'completed', createdAt: ago(2), databaseId: 1 }] });
+    fakeGh({ 'test.yml': [pr({ status: 'completed', createdAt: ago(2), databaseId: 1 })] });
     expect(runCheck({ CI_PUSH_ANYWAY: '1' }).status).toBe(0);
     expect(existsSync(path.join(repo, '.git', 'ci-midrun'))).toBe(false);
   });
@@ -175,6 +188,43 @@ describe('a run still going from the last push', () => {
     fakeGh({}, { body: 'exit 4' });
     expect(runCheck({ CI_PUSH_ANYWAY: '1' }).status).toBe(0);
     expect(existsSync(path.join(repo, '.git', 'ci-midrun'))).toBe(false);
+  });
+});
+
+describe('a run this push cannot cancel never blocks it', () => {
+  it('a run on an older commit than the last push is stale', () => {
+    const first = git('rev-parse', 'HEAD');
+    git('update-ref', 'refs/remotes/origin/feature/x', first);
+    git('commit', '-q', '--allow-empty', '-m', 'two');
+    fakeGh({ 'test.yml': [pr({ status: 'in_progress', createdAt: ago(2), databaseId: 3 })] });
+    expect(runCheck().status).toBe(0);
+  });
+
+  it('a run on the last pushed commit still refuses', () => {
+    const first = git('rev-parse', 'HEAD');
+    git('update-ref', 'refs/remotes/origin/feature/x', first);
+    git('commit', '-q', '--allow-empty', '-m', 'two');
+    fakeGh({
+      'test.yml': [pr({ status: 'in_progress', createdAt: ago(2), databaseId: 3, headSha: first })],
+    });
+    expect(runCheck().status).not.toBe(0);
+  });
+
+  it('with no tracking ref, only runs on the newest listed commit count', () => {
+    fakeGh({
+      'test.yml': [
+        pr({ status: 'completed', createdAt: ago(1), databaseId: 2, headSha: 'b'.repeat(40) }),
+        pr({ status: 'in_progress', createdAt: ago(4), databaseId: 1 }),
+      ],
+    });
+    expect(runCheck().status).toBe(0);
+  });
+
+  it('a run from another event (merge_group, push) is never cancelled by a push', () => {
+    fakeGh({
+      'test.yml': [pr({ status: 'in_progress', createdAt: ago(2), databaseId: 1, event: 'push' })],
+    });
+    expect(runCheck().status).toBe(0);
   });
 });
 
@@ -209,7 +259,7 @@ describe('anything that goes wrong lets the push through with one warning', () =
   });
 
   it('a detached HEAD has no branch to ask about', () => {
-    fakeGh({ 'test.yml': [{ status: 'in_progress', createdAt: ago(2), databaseId: 1 }] });
+    fakeGh({ 'test.yml': [pr({ status: 'in_progress', createdAt: ago(2), databaseId: 1 })] });
     git('checkout', '-q', '--detach');
     expect(runCheck().status).toBe(0);
   });
@@ -217,14 +267,14 @@ describe('anything that goes wrong lets the push through with one warning', () =
 
 describe('pushes that cannot cancel anything are not asked about', () => {
   it('main is skipped', () => {
-    fakeGh({ 'test.yml': [{ status: 'in_progress', createdAt: ago(2), databaseId: 1 }] });
+    fakeGh({ 'test.yml': [pr({ status: 'in_progress', createdAt: ago(2), databaseId: 1 })] });
     git('checkout', '-q', '-b', 'main');
     expect(runCheck().status).toBe(0);
     expect(existsSync(path.join(work, 'gh-calls'))).toBe(false);
   });
 
   it('a branch already at its pushed tip (a delete-only push) is skipped', () => {
-    fakeGh({ 'test.yml': [{ status: 'in_progress', createdAt: ago(2), databaseId: 1 }] });
+    fakeGh({ 'test.yml': [pr({ status: 'in_progress', createdAt: ago(2), databaseId: 1 })] });
     git('update-ref', 'refs/remotes/origin/feature/x', 'HEAD');
     expect(runCheck().status).toBe(0);
     expect(existsSync(path.join(work, 'gh-calls'))).toBe(false);

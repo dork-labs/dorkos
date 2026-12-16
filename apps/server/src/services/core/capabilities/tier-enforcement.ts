@@ -142,6 +142,7 @@ import {
   type BlockedRequestLimit,
   describeRemainingArguments,
   type ApprovalSubjectDeclaration,
+  type SubjectBinding,
 } from '../approvals/index.js';
 import { noteConfigPatchCard } from '../approvals/model/front-door-cards.js';
 import { logger } from '../../../lib/logger.js';
@@ -405,6 +406,12 @@ export type GrantedApproval =
       authorityBindingDigest?: string;
       /** The signed-in account that said yes; absent when nobody was signed in. */
       decidedByUserId?: string;
+      /**
+       * What the approval was bound to about its subject: the agent's id and
+       * real folder, as they are, never the card's short form. The token's hash
+       * covers it, so the write can check it acts on that agent (DOR-5626).
+       */
+      subjectBinding?: SubjectBinding;
     }
   /**
    * The action's permission resolved to Allowed, so it ran without a card. The
@@ -412,11 +419,12 @@ export type GrantedApproval =
    */
   | { via: 'permission'; source: PermissionSource }
   /**
-   * A connected-app action waited out its cancel window and nobody cancelled
-   * it (spec `trusted-by-default-flip` §5.6). Bound to the authority it was held
-   * with, so the broker refuses it for any other action or account.
+   * A connected-app action waited out its cancel window and nobody cancelled it (spec
+   * `trusted-by-default-flip` §5.6), bound to its authority: the broker refuses it elsewhere.
    */
-  | { via: 'hold'; holdId: string; authorityBindingDigest: string };
+  | { via: 'hold'; holdId: string; authorityBindingDigest: string }
+  /** A Linear archive a person's yes covers (DOR-5645), bound to its authority the same way. */
+  | { via: 'allowance'; authorityBindingDigest: string };
 
 /**
  * What the gate decided, discriminated by `outcome`.
@@ -546,6 +554,12 @@ export interface TierEnforcementRequest {
    * every consequence of that is the card reading exactly as it did before.
    */
   subject?: ApprovalSubject;
+  /**
+   * What the approval is bound to about its subject, for an action that names
+   * its own (`describeApprovalSubject`, DOR-5626): the agent's id and real
+   * folder, so a yes for one agent does not fit a call that reaches another.
+   */
+  subjectBinding?: SubjectBinding;
   /**
    * What a connected-app action would do — its app, account, action and
    * arguments in words (DOR-2504). Built by the connector preflight from the
@@ -722,6 +736,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     change,
     blockedRequest,
     subject,
+    subjectBinding,
     serviceAction,
     origin,
     requestingSession,
@@ -834,7 +849,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
       capabilityId: action.id,
       // A described change is part of what is approved: the same input against
       // different state is a different change, and must not spend this token.
-      inputHash: hashApprovalInput(approvalBindingInput(action, input, change)),
+      inputHash: hashApprovalInput(approvalBindingInput(action, input, change, subjectBinding)),
       ...(connectorAuthority ? { authorityBindingDigest: connectorAuthority.digest } : {}),
     };
   } catch (err) {
@@ -985,6 +1000,8 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
             ? { authorityBindingDigest: result.authorityBindingDigest }
             : {}),
           ...(result.decidedByUserId ? { decidedByUserId: result.decidedByUserId } : {}),
+          // This call's own binding, which the token's hash just matched.
+          ...(subjectBinding !== undefined ? { subjectBinding } : {}),
         },
       };
 

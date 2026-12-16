@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Maps runtime dependencies to their codebase context for /app:runtime-upgrade. One entry per runtime SDK: where the integration lives, what confines it, where changelogs come from, which SDK exports we touch, and package-specific upgrade judgment (upgrade_notes).",
+  "$comment": "Maps runtime dependencies to their codebase context for /app-runtime-upgrade. One entry per runtime SDK: where the integration lives, what confines it, where changelogs come from, which SDK exports we touch, and package-specific upgrade judgment (upgrade_notes).",
   "packages": {
     "@anthropic-ai/claude-agent-sdk": {
       "short_name": "claude-agent-sdk",
@@ -59,7 +59,7 @@
         "getSessionInfo()": "sessions/transcript-reader.ts",
         "renameSession()": "claude-code-runtime.ts",
         "forkSession()": "sessions/session-store.ts",
-        "tool()": "mcp-tools/*.ts (11 files: adapter-tools, agent-tools, binding-tools, capability-mcp-tools, core-tools, extension-tools, index, mesh-tools, relay-tools, task-tools, trace-tools — the largest SDK surface in the codebase)",
+        "tool()": "mcp-tools/index.ts (loading and search metadata for every in-session tool; the tools themselves are capabilities)",
         "HookCallback, HookJSONOutput": "messaging/classifier-context.ts",
         "createSdkMcpServer()": "mcp-tools/index.ts",
         "$comment": "27 distinct symbols across 45 non-test files, re-derived by parsing every `import … from '@anthropic-ai/claude-agent-sdk'` on the 0.3.280 bump (2026-09-22; the 0.3.268 figure of 55 files was not reproducible). Paths are relative to codebase_root."

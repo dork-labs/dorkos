@@ -50,8 +50,9 @@ let refreshing: Promise<void> | null = null;
  * to do something they cannot. `DORKOS_UPDATE_CHECK_DISABLED` is how a test
  * server (the contract harness) stays off the network, and `DO_NOT_TRACK` or
  * `DORKOS_TELEMETRY_DISABLED` turn it off too, since they mean nothing is sent.
+ * The background marketplace update check follows the same switch (DOR-3069).
  */
-function checksRegistry(): boolean {
+export function checksRegistry(): boolean {
   if (IS_DEV_BUILD) return false;
   // A hub never updates itself: DorkOS Cloud upgrades hubs in waves. Nor does
   // an agent computer, whose image its hub chooses (DOR-2940). Only a person's

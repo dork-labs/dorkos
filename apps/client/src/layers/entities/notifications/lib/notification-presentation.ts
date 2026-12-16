@@ -114,6 +114,8 @@ export const NOTIFICATION_ICONS: Record<NotificationKind, LucideIcon> = {
   'extension.stopped': Puzzle,
   // A chat a mini app started that never ran (DOR-5232).
   'extension.work_not_started': Puzzle,
+  // A watcher's wake that never reached its chat (spec `one-wake-and-watchers` §5.4).
+  'wake.expired': Puzzle,
   // Someone asked to take over a community this person owns (DOR-2543).
   'community.owner-replacement': TriangleAlert,
   'community.teammate-limit': CircleAlert,
@@ -157,6 +159,8 @@ export const NOTIFICATION_ICONS: Record<NotificationKind, LucideIcon> = {
   'account.signin_review': UserRoundCheck,
   // The install's id file is missing, so some agents and connections pause (DOR-5604).
   'install.id_missing': KeyRound,
+  'marketplace.security_update': ShieldAlert,
+  'marketplace.updates_available': Download,
 };
 
 /** How loudly a notification draws. */
@@ -390,6 +394,10 @@ export function notificationLink(notification: NotificationDTO): NotificationLin
       ...appRoutes.connections(),
       search: { section: kind === 'spending.limit-reached' ? 'spending-limit' : 'spending' },
     };
+  }
+  if (kind === 'marketplace.security_update' || kind === 'marketplace.updates_available') {
+    // Marketplace, where installed packages are updated (DOR-3069, DOR-3829).
+    return { ...appRoutes.marketplace(), search: {} };
   }
   if (kind === 'heartbeat.credits-offer') {
     // The offer's card is on every agent's Heartbeat page; the team is where

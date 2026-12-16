@@ -17,7 +17,7 @@ import {
 import { PermissionModeSchema } from '@dorkos/shared/schemas';
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import { jsonContent } from '../../core/agent-tool-kit/agent-tool-kit.js';
-import type { AuditReader } from '../../audit/visibility.js';
+import type { AuditReader } from '../../record/audit/visibility.js';
 import type { AgentIdentity } from '../../core/agent-identity/index.js';
 import { broadcastBindingsChanged } from '../relay-sse-events.js';
 import { BINDING_NOT_FOUND, BINDINGS_STARTING } from '../setup-reads/relay-setup-words.js';

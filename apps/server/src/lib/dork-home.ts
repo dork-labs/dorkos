@@ -63,3 +63,13 @@ export function sitsInsideDorkHome(folder: string, dorkHome: string): boolean {
 export function homeSitsInsideDorkHome(dorkHome: string): boolean {
   return sitsInsideDorkHome(os.homedir(), dorkHome);
 }
+
+/**
+ * Resolve the on-disk path of the personal marketplace root.
+ *
+ * @param dorkHome - Absolute path to the DorkOS data directory
+ * @returns Absolute path to `${dorkHome}/personal-marketplace`
+ */
+export function personalMarketplaceRoot(dorkHome: string): string {
+  return path.join(dorkHome, 'personal-marketplace');
+}

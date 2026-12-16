@@ -61,8 +61,8 @@ import { logger } from '../lib/logger.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { currentServerRole } from '../lib/server-role.js';
 import { describeUserAgent } from '../lib/http/user-agent.js';
-import { currentAuditActor } from '../services/audit/audit-context.js';
-import { recordAudit } from '../services/audit/audit-trail.js';
+import { currentAuditActor } from '../services/record/audit/audit-context.js';
+import { recordAudit } from '../services/record/audit/audit-trail.js';
 import { AUTH_COOKIES_SECURE } from '../services/core/auth/cookie-security.js';
 import {
   browserDevice,

@@ -57,7 +57,9 @@ it('continues shutdown when the OpenCode owner cannot confirm retirement', async
   stopOpenCode.mockImplementationOnce(() => {
     throw new Error('Synthetic retirement failure');
   });
-  await expect(shutdownRuntimes(null)).resolves.toBeUndefined();
+  const confirmed = vi.fn();
+  await expect(shutdownRuntimes(null, 'shutdown', confirmed)).resolves.toBeUndefined();
+  expect(confirmed).not.toHaveBeenCalled();
   expect(order).toEqual(['computer', 'opencode', 'codex', 'pumps']);
   expect(warn).toHaveBeenCalledWith('[OpenCode] sidecar shutdown could not be confirmed');
 });

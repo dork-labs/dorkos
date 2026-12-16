@@ -13,6 +13,8 @@
  * - `unreadable`: it is too long, or opens into too much, to tell.
  * - `unclear`: a word it writes to can't be read exactly (`word-exactness.ts`).
  * - `none`: it writes nothing protected.
+ *
+ * @internal Exported for testing.
  */
 export const SHELL_WRITE_VERDICTS = ['writes', 'unreadable', 'unclear', 'none'] as const;
 
@@ -22,6 +24,8 @@ export type ShellWriteVerdict = (typeof SHELL_WRITE_VERDICTS)[number];
 /**
  * Why a shell command was refused: a write verdict other than `none`, `failed` when the check broke
  * on it, `no-check` when the check never started.
+ *
+ * @public Only its type is used. Awaiting Security on dropping the value (ask goes Dec 14; tracked in the DOR-4629 follow-ups issue). Remove this tag when they answer.
  */
 export const SHELL_REFUSAL_VERDICTS = [
   'writes',

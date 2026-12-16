@@ -67,6 +67,37 @@ describe('useMoments', () => {
     expect(result.current).toEqual([]);
   });
 
+  it('keeps the informing card up for the launch after its render is recorded', () => {
+    const informing = (cardShown: boolean) =>
+      vi.mocked(useConfig).mockReturnValue({
+        data: {
+          telemetry: {
+            userHasDecided: false,
+            channelDefault: 'inform',
+            channelNotice: cardShown ? { version: '0.147.0', informed: true, cardShown } : null,
+          },
+        },
+      } as unknown as ReturnType<typeof useConfig>);
+    vi.stubGlobal('navigator', { ...navigator, language: 'en-US' });
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      timeZone: 'America/Chicago',
+    } as Intl.ResolvedDateTimeFormatOptions);
+    informing(false);
+    const { result, rerender } = renderHook(() => useTelemetryMomentDescriptor());
+    expect(result.current?.id).toBe('telemetry-consent');
+
+    // The render was recorded: still up this launch, so the host does not pull it.
+    informing(true);
+    rerender();
+    expect(result.current?.id).toBe('telemetry-consent');
+
+    // A later launch reads the record and does not show it again.
+    const { result: nextLaunch } = renderHook(() => useTelemetryMomentDescriptor());
+    expect(nextLaunch.current).toBeNull();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it('takes a second moment as one descriptor hook plus one line', () => {
     // The telemetry moment is ineligible here, so this also pins the property
     // the whole descriptor-hook convention exists for: a moment that returns

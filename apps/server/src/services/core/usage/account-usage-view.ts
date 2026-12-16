@@ -5,7 +5,7 @@
  *
  * @module services/core/usage/account-usage-view
  */
-import { accountSigninState } from '../../observability/account-signin-state.js';
+import { accountSigninState } from '../../telemetry/account-signin-state.js';
 import {
   resolveAccountColor,
   toAccountUsage,

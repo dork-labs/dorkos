@@ -70,9 +70,9 @@ const capabilities: LocalBrowserCapabilities = {
   newWindow: true,
   defaultMode: 'new-window',
   platform: 'darwin',
-  managedChromiumVersion: '157.0.8103.15',
+  managedChromiumVersion: '159.0.8154.6',
   unavailableReasons: {},
-  playwrightVersion: '1.65.0-alpha-2026-10-30',
+  playwrightVersion: '1.65.2',
 };
 function holdOpening() {
   let resolve!: (state: LocalBrowserState) => void;

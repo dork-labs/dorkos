@@ -40,12 +40,12 @@ function nativeStdio(mode, descriptor) {
  * The startup and stop arguments are remaining durations in milliseconds.
  * Stop asks the existing helper for an immediate owned-Job join.
  */
-export function launchPrivateWindowsGuardian({ helper, request, binding, startupMs }) {
+export function launchPrivateWindowsGuardian({ helper, request, binding, startupMs, bridge }) {
   if (process.platform !== 'win32' || !isAbsoluteWindowsPath(helper)) {
     throw new Error('Windows guardian requires a resolved native helper on Windows');
   }
   const startup = windowsDuration(startupMs, WINDOWS_STARTUP_LIMIT_MS);
-  const bootstrap = encodeGuardianRequest(request, binding, startup.remainingMs());
+  const bootstrap = encodeGuardianRequest(request, binding, startup.remainingMs(), bridge);
   let native;
   try {
     if (startup.remainingMs() === 0) throw new Error('Windows guardian startup deadline expired');
@@ -62,6 +62,7 @@ export function launchPrivateWindowsGuardian({ helper, request, binding, startup
         nativeStdio(request.stdio.stdin, 0),
         nativeStdio(request.stdio.stdout, 1),
         nativeStdio(request.stdio.stderr, 2),
+        ...(bridge === undefined ? [] : ['overlapped']),
       ],
     });
   } catch (error) {
@@ -142,6 +143,7 @@ export function launchPrivateWindowsGuardian({ helper, request, binding, startup
     ready: ready.result,
     spawned: identity.result,
     terminal,
+    ...(bridge === undefined ? {} : { relay: native.stdio[6] }),
     stdin: native.stdio[3],
     stdout: native.stdio[4],
     stderr: native.stdio[5],

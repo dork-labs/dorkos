@@ -16,7 +16,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { mapPermissionAsked } from '../../../opencode/events/session-event-mapper.js';
 import { resolveApprovalDecision as openCodeDecision } from '../../../opencode/messaging/approvals.js';
 import { resolveApprovalDecision } from '../../../shared/policy/approvals.js';
-import { shellStartFolder } from '../../../opencode/messaging/approvals.js';
+import { shellStartFolder } from '../../../opencode/messaging/ask-guards.js';
 import { checkShellProtectedWrites } from '../../../shared/policy/shell-protected-writes.js';
 import type { ShellChecker } from '../guard-host.js';
 import { refusalDetail } from '../refusal-words.js';

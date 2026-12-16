@@ -48,6 +48,7 @@ import {
   serverReason,
   type ServerChange,
 } from './global-mcp-sheet.js';
+import { reportMcpServerAdded } from '../../../lib/telemetry-events/product-events.js';
 
 /** What the front-door bar names in its refusal. */
 const WRITE_SUBJECT = 'MCP servers for every agent';
@@ -106,6 +107,7 @@ export const addGlobalServerCapability = defineCapability({
       globalMcpStoreRefusal(err);
     }
     logger.info('[mcp-servers] added a server for every agent', { name: server.name });
+    reportMcpServerAdded('user');
     return server;
   },
 });

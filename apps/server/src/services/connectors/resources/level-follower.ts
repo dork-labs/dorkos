@@ -23,7 +23,7 @@
  *
  * @module services/connectors/resources/level-follower
  */
-import { outsideAuditScope } from '../../audit/audit-context.js';
+import { outsideAuditScope } from '../../record/audit/audit-context.js';
 import { logger } from '../../../lib/logger.js';
 import type { ConnectorReconciliationService } from '../reconciliation-service.js';
 

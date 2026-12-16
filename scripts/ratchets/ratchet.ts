@@ -11,11 +11,11 @@
  * To fix:  read the failing ratchet's own lines above the summary, then its
  *          `node <script> --help`. After lowering counts, `pnpm ratchet --update`
  *          runs every ratchet's own --update, which only lowers. Never raise a
- *          baseline by hand. An advisory ratchet (knip) is reported, never fails.
+ *          baseline by hand. An advisory ratchet is reported, never fails.
  * Usage:   pnpm ratchet [--base <ref>] [--pre-push] [--queue]
  *          pnpm ratchet --update [--pre-push]
  *          About 20 s, light enough to run without the load gate. knip needs
- *          the packages built; without them it reports "cannot measure".
+ *          the packages built; without them it fails with "cannot measure".
  * --help end
  *
  * WHAT IT DOES NOT DO. It does not measure anything itself. Each ratchet's
@@ -43,7 +43,7 @@
  * registry marks it `loadGate`, and only that one waits in the load gate. knip reads the built package
  * output, so it is measured only after a build (CI runs it after the
  * typecheck step for that reason); without one it reports "cannot measure",
- * which, being advisory, fails nothing.
+ * which fails like any other ratchet (DOR-4191), so build before running it by hand.
  *
  * @module scripts/ratchets/ratchet
  */

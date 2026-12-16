@@ -50,7 +50,7 @@ function roughly(ms: number): string {
  * @param status - How the wait is going, as the gate reports it.
  * @param capMs - When the job runs anyway, or `undefined` when the settings cannot be read.
  */
-export function loadWaitMessage(status: WaitStatus, capMs: number | undefined): string {
+function loadWaitMessage(status: WaitStatus, capMs: number | undefined): string {
   const place = status.position <= 1 ? 'Next in line' : `${ordinal(status.position)} in line`;
   if (!status.pastMaxWait) return `Waiting for the computer to calm down. ${place}.`;
   const runsAnyway =

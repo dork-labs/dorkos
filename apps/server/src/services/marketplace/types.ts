@@ -12,8 +12,10 @@ import type {
   ShapePackageManifest,
   SourceKey,
 } from '@dorkos/marketplace';
+import type { ApprovalCarry } from './flows/approval-carry.js';
 import type { NpmDependency } from './lib/npm-dependencies.js';
 import type { DisclosedEffects } from './preview/disclosed-effects.js';
+import type { NeedsNewerDorkos } from './installer/errors.js';
 import type { PackageFileNotice } from '@dorkos/shared/marketplace-schemas';
 import type { InstalledFiles, RecordSource } from './lib/records/installed-files.js';
 
@@ -84,6 +86,12 @@ export interface PreviewSkillTools {
   skill: string;
   /** Each allowed-tools entry, verbatim. */
   tools: string[];
+  /**
+   * Its own `metadata.allowed-tools-reason`, on one line and cut short
+   * (DOR-3059). The package's words, shown as such. Bound into an approval
+   * with the tools, so the approval card shows what the person agreed to.
+   */
+  reason?: string;
 }
 
 /**
@@ -237,6 +245,15 @@ export interface InstallRequest {
    */
   approvedPackageType?: PackageType;
   /**
+   * Plugin updates only (DOR-4987): which mini app approvals the update may
+   * move to the files it lands, planned by `installer/update.ts` before the
+   * uninstall half for an update held to {@link approvedContentHash}. The
+   * plugin flow uses it only when it is a real {@link ApprovalCarry} for the
+   * folder it installs into, so no request body can stand in for one.
+   * Server-internal.
+   */
+  approvalCarry?: ApprovalCarry;
+  /**
    * Agent packages only (DOR-2325): the identity a person chose for the agent
    * in the app's creation flow, applied as the agent is created in the
    * package's install folder. Server-internal, set by the agents route.
@@ -261,6 +278,8 @@ export interface InstallOwnershipContext {
    * the record holds every file as installed (DOR-2318: `skillRef` schedules).
    */
   prepareStaged?: (stagingDir: string) => Promise<void>;
+  /** Told the record the install wrote into its staged tree (DOR-4015). */
+  onRecorded?: (record: InstalledFiles) => void;
 }
 
 /**
@@ -304,6 +323,19 @@ export interface PreviewExtension {
   hasServer?: boolean;
   /** Secrets declared by this app, without their values. Absent on older previews. */
   secrets?: { key: string; required: boolean; description?: string }[];
+}
+
+/**
+ * A project install that leaves the package's apps out (DOR-3539), and how its
+ * version compares with the install for all agents, which carries them.
+ */
+export interface AppsLeftOut {
+  /** The version this install puts in the project. */
+  version: string;
+  /** The version installed for all agents, or null when there is none. */
+  sharedVersion: string | null;
+  /** One plain sentence for the person; empty when the two versions match. */
+  description: string;
 }
 
 export interface PermissionPreview {
@@ -351,6 +383,12 @@ export interface PermissionPreview {
   requires: { type: string; name: string; version?: string; satisfied: boolean }[];
   /** Conflicts with already-installed packages */
   conflicts: ConflictReport[];
+  /**
+   * Set when this install leaves the package's apps out (DOR-3539): a plugin
+   * that keeps its apps for all agents, installed into one project. Says where
+   * the apps come from instead. Absent otherwise, and on older previews.
+   */
+  appsLeftOut?: AppsLeftOut;
 }
 
 /**
@@ -450,12 +488,13 @@ export interface InstallResult {
    */
   installDigest?: string;
   /**
-   * The subset of {@link InstallResult.warnings} describing npm dependency
-   * problems (DOR-1341). Carried separately because these are the warnings
-   * that outlive the install: the installer persists them to the package's
-   * `install-metadata.json` sidecar, and the installed-package view keeps
-   * showing them until a reinstall clears them. A toast the person dismissed
-   * is not a record of a package that is still missing its libraries.
+   * The subset of {@link InstallResult.warnings} about the package's npm
+   * libraries: install problems (DOR-1341), audit findings (DOR-2395), and
+   * the audit's couldn't-check line. Carried separately because the first two
+   * outlive the install: the installer persists them to the package's
+   * `install-metadata.json` sidecar (never the couldn't-check line,
+   * `recordableDependencyWarnings`), and the installed-package view keeps
+   * showing them until a reinstall clears them.
    */
   dependencyWarnings?: string[];
   /**
@@ -495,6 +534,11 @@ export type LatestResolution =
       commitSha?: string;
       /** Where it was fetched from; absent for `file://` sources. */
       sourceKey?: SourceKey;
+      /**
+       * Set when this version's `minDorkosVersion` is above the running DorkOS
+       * (DOR-4254): it can't be installed here, so it is never offered.
+       */
+      needsNewerDorkos?: NeedsNewerDorkos;
     }
   | { kind: 'unresolved'; reason: string };
 

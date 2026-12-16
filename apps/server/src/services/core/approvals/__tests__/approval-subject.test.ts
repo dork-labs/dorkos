@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   initApprovalSubjectResolvers,
+  namedSubject,
   resetApprovalSubjectResolvers,
   resolveApprovalSubject,
 } from '../approval-subject.js';
+import { newApprovalRow } from '../approval-new-row.js';
 
 const AGENT = { field: 'agentId', kind: 'agent' } as const;
 
@@ -139,5 +141,34 @@ describe('resolveApprovalSubject', () => {
 
       expect(subject?.id).not.toContain('a'.repeat(40));
     });
+  });
+});
+
+describe('namedSubject', () => {
+  it('shows a control or direction character in the folder as a visible mark', () => {
+    const subject = namedSubject('agent', {
+      label: 'Deputy',
+      id: '01KX',
+      place: '/srv/agents/scribe‮olleh\u0007',
+    });
+
+    expect(subject?.place).toBe('/srv/agents/scribe<U+202E>olleh<U+0007>');
+  });
+});
+
+describe('a stored subject folder', () => {
+  it('is marked at storage too, for a caller that passes the folder raw', () => {
+    // `ApprovalRequestInput` is public: a subject need not come from `namedSubject`.
+    const { row } = newApprovalRow(
+      {
+        capabilityId: 'demo.move',
+        inputHash: 'hash',
+        summary: 'Move Deputy',
+        subject: { kind: 'agent', label: 'Deputy', id: '01KX', place: '/srv/dep‮uty' },
+      },
+      60_000
+    );
+
+    expect(row.subjectPlace).toBe('/srv/dep<U+202E>uty');
   });
 });

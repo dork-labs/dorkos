@@ -35,7 +35,7 @@ import { createApiApp } from '../api-chain.js';
 import { MCP_MAX_REQUEST_BODY_BYTES } from '../../services/core/capabilities/mcp-input/limits.js';
 import { readJsonBody, type BodyRule, problemBody } from '@dorkos/http-kit';
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 
 const LOOPBACK = 'localhost:4242';
 /** Two megabytes of JSON: over the app-wide limit, under the rule's. */

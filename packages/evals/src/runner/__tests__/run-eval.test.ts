@@ -201,6 +201,23 @@ describe('runEval', () => {
     expect(dockerLauncher.launch).not.toHaveBeenCalled();
   });
 
+  it('passes the eval scope to the Docker launcher before it starts', async () => {
+    const launch = vi.fn<IsolationLauncher['launch']>(async () => {
+      throw new Error('fixture launcher stopped before boot');
+    });
+    const { runDir: dir, tracker } = await fixture();
+    const result = await runEval(selfTestCase, {
+      tier: 'claude-code-cheap',
+      runId: 'r',
+      runDir: dir,
+      tracker,
+      launcher: { id: 'docker', launch },
+      credential: { source: 'anthropic-api-key', portable: true, env: {} },
+    });
+    expect(result.error).toBe('fixture launcher stopped before boot');
+    expect(launch.mock.calls[0]?.[0].signal).toBeInstanceOf(AbortSignal);
+  });
+
   it("seats a case's seeded agent on the runtime the RUN asked for (DOR-2207)", async () => {
     // The run-level half of the property: `--runtime` reaches a case's `seed`
     // through the sandbox, and the real `seedRoomAgents` writes it into the

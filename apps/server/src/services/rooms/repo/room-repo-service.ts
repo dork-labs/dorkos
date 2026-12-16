@@ -29,7 +29,7 @@ import path from 'node:path';
 import type { Room } from '@dorkos/shared/room-schemas';
 import { type RoomRepoCaps, type RoomRepoSidecar } from '@dorkos/shared/room-repo';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import type { AuthorRecord } from '../author-registry.js';
 import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import { RoomError } from '../room-errors.js';

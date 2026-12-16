@@ -67,7 +67,7 @@ import {
   discoverOriginalDocumentFileSaves,
   type InstallationFileWrites,
 } from '../writes/installation-file-writes.js';
-import type { DocChannelMetrics } from '../../../observability/doc-channel-metrics.js';
+import type { DocChannelMetrics } from '../../../telemetry/doc-channel-metrics.js';
 import {
   eventRefusal,
   fileSaveRefusal,
@@ -79,7 +79,7 @@ import {
 import { docToolError } from './doc-read-refusals.js';
 
 /** The document channel as the reads use it, read per call. */
-export interface DocReadChannel {
+interface DocReadChannel {
   readonly service: Pick<DocChannelService, 'replay' | 'receipt'>;
   readonly metrics?: Pick<DocChannelMetrics, 'recordHttpResult'>;
   readonly routeControls?: Pick<DocRouteControls, 'list'>;
@@ -94,7 +94,7 @@ export interface DocReadChannel {
 }
 
 /** What the document reads need: the channel, which boot hands over once it is composed. */
-export interface CanvasDocReadDeps {
+interface CanvasDocReadDeps {
   /** The document channel, or `undefined` until it is up (the reads answer `503`). */
   readonly channel: () => DocReadChannel | undefined;
 }
@@ -232,7 +232,7 @@ const ChannelAnswerDoc = z
   .strict();
 
 /** `canvas.read_doc_channel`: a document's channel since a sequence. */
-export const readDocChannelCapability = defineCapability({
+const readDocChannelCapability = defineCapability({
   id: 'canvas.read_doc_channel',
   title: 'Read a document’s channel',
   description:
@@ -284,7 +284,7 @@ export const readDocChannelCapability = defineCapability({
 });
 
 /** `canvas.get_doc_event`: one event's receipt. */
-export const getDocEventCapability = defineCapability({
+const getDocEventCapability = defineCapability({
   id: 'canvas.get_doc_event',
   title: 'Read a document event’s receipt',
   description:
@@ -326,7 +326,7 @@ export const getDocEventCapability = defineCapability({
 const IdSchema = z.string().min(1).max(200);
 
 /** `canvas.list_doc_routes`: every route a document declares, with its state. */
-export const listDocRoutesCapability = defineCapability({
+const listDocRoutesCapability = defineCapability({
   id: 'canvas.list_doc_routes',
   title: 'List a document’s routes',
   description:
@@ -368,7 +368,7 @@ const WorkPageQuerySchema = z
 class BadCursorError extends Error {}
 
 /** `canvas.list_doc_work`: a page of a document's work waiting on a person. */
-export const listDocWorkCapability = defineCapability({
+const listDocWorkCapability = defineCapability({
   id: 'canvas.list_doc_work',
   title: 'List a document’s waiting work',
   description:
@@ -442,7 +442,7 @@ function isOperator(channel: DocReadChannel, context: CapabilityHandlerContext):
 }
 
 /** `canvas.list_doc_file_saves`: the original-file save evidence of a chat's local document. */
-export const listDocFileSavesCapability = defineCapability({
+const listDocFileSavesCapability = defineCapability({
   id: 'canvas.list_doc_file_saves',
   title: 'List a document’s file saves',
   description:

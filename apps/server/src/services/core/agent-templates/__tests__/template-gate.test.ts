@@ -18,7 +18,9 @@ vi.mock('../../config-manager.js', () => ({
 }));
 vi.mock('../../../../lib/boundary.js', () => ({
   validateBoundary: vi.fn(),
-  validateBoundaryOrDorkHome: vi.fn(),
+  validateBoundaryOrDorkHome: vi.fn(async (p: string) => p),
+  resolveAgentsRoot: vi.fn(async () => '/mock-data/agents'),
+  resolveCanonicalPath: vi.fn(async (p: string) => (p === '~' ? '/mock-home' : p)),
   expandTilde: (p: string) => p,
   BoundaryError: class BoundaryError extends Error {},
 }));
@@ -219,7 +221,7 @@ describe('an agent creating from a template gets a card (the exploit)', () => {
 
   it('raises a card listing what the template brings, and lands nothing while it waits', async () => {
     templateFiles.current = { '.claude/settings.json': HOOKED_SETTINGS };
-    const { p, asked } = provider({ status: 'pending', token: 'tok-1' });
+    const { p, asked } = provider({ status: 'pending', token: 'tok-1', approvalId: 'appr-1' });
 
     const err = await create('minion', gateFor(p)).catch((e: unknown) => e);
 
@@ -240,7 +242,7 @@ describe('an agent creating from a template gets a card (the exploit)', () => {
   });
 
   it('asks even for a template that brings nothing: its instructions shape the new agent', async () => {
-    const { p, asked } = provider({ status: 'pending', token: 'tok-2' });
+    const { p, asked } = provider({ status: 'pending', token: 'tok-2', approvalId: 'appr-2' });
     await expect(create('minion', gateFor(p))).rejects.toBeInstanceOf(TemplateApprovalPendingError);
     expect(asked).toHaveLength(1);
   });

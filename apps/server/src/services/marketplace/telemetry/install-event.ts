@@ -34,13 +34,13 @@ export const UNRESOLVED_PACKAGE_LABEL = '<unresolved>';
 export const LOCAL_PACKAGE_LABEL = '<local>';
 
 /** Error code reported when the real one does not look like an error class name. */
-export const UNKNOWN_ERROR_CODE = 'UnknownError';
+const UNKNOWN_ERROR_CODE = 'UnknownError';
 
 /** What {@link buildInstallEvent} needs to know about a finished install. */
 export interface InstallEventInput {
   /** The resolved package source, or `null` when resolving it failed. */
   resolved: ResolvedPackageSource | null;
-  /** The staged manifest's type, or `null` when staging never got that far. */
+  /** The staged manifest's type, or `null` when staging never got that far (sent as `unknown`). */
   packageType: PackageType | null;
   /**
    * The marketplace the request named and its configured address, ONLY once
@@ -72,7 +72,7 @@ export function buildInstallEvent(input: InstallEventInput): InstallEvent {
     packageName: installPackageName(resolved),
     marketplace,
     fromPublicMarketplace: isSeededPublicSource(marketplace, address),
-    type: input.packageType ?? 'plugin',
+    type: input.packageType ?? 'unknown',
     outcome: input.outcome,
     durationMs: input.durationMs,
     errorCode:
@@ -104,6 +104,7 @@ function installPackageName(resolved: ResolvedPackageSource | null): string {
  *   wrote it (a bare string is a `relative-path`).
  *
  * @param resolved - The resolved package source, or `null`.
+ * @internal Exported for testing.
  */
 export function installSourceType(
   resolved: ResolvedPackageSource | null

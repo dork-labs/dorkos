@@ -15,10 +15,10 @@ import { agents, authors, eq, type Db } from '@dorkos/db';
 import { AgentRegistry, toManifest } from '@dorkos/mesh';
 import { TeamRosterResponseSchema } from '@dorkos/shared/team-schemas';
 import { AuthorRegistry } from '../../rooms/author-registry.js';
-import { runWithAuditActor } from '../../audit/audit-context.js';
-import { AuditLog } from '../../audit/audit-log.js';
-import { AccountIds } from '../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../audit/audit-trail.js';
+import { runWithAuditActor } from '../../record/audit/audit-context.js';
+import { AuditLog } from '../../record/audit/audit-log.js';
+import { AccountIds } from '../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../record/audit/audit-trail.js';
 import {
   aggregateTeamRoster,
   type TeamAgentSource,

@@ -143,7 +143,11 @@ export async function readInstanceId(dorkHome: string): Promise<string | undefin
   }
 }
 
-/** Let {@link getOrCreateInstanceId} make the file again, and forget this run's id. For tests only. */
+/**
+ * Let {@link getOrCreateInstanceId} make the file again, and forget this run's id. For tests only.
+ *
+ * @internal Exported for testing.
+ */
 export function resetInstanceIdCreationForTests(): void {
   creationAllowed = true;
   unusable = false;

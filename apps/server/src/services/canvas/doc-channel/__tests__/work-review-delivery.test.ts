@@ -15,7 +15,7 @@ import {
 import { batchFixture, NOW, type BatchFixture } from './batch-fixtures.js';
 import { DocBatchDeliveryPump, type DocBatchPumpOptions } from '../delivery/pump.js';
 import { clearDocBatch, replayDocBatch, type DocReplayInput } from '../delivery/replay.js';
-import { DocChannelMetrics } from '../../../observability/doc-channel-metrics.js';
+import { DocChannelMetrics } from '../../../telemetry/doc-channel-metrics.js';
 
 const databases: Db[] = [];
 afterEach(() => {

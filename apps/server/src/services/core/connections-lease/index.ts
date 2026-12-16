@@ -22,7 +22,6 @@ export type {
   ConnectorThreadKeyPort,
   ConnectorThreadKeyScope,
   ConnectorTurnOwnership,
-  ConnectorTurnRefusalReason,
   ConnectorTurnRenewalPermit,
   MintedConnectorThreadKey,
   OpenConnectorTurnInput,

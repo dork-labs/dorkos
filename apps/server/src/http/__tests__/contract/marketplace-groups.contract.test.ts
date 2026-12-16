@@ -203,6 +203,8 @@ const REQUIRES_CONFIRMATION = z
   .object({
     status: z.literal('requires_confirmation'),
     confirmationToken: z.string(),
+    /** The waiting card, which the asking agent may withdraw (DOR-4965). */
+    approvalId: z.string().min(1),
     preview: z.unknown(),
     message: z.string(),
   })
@@ -940,9 +942,8 @@ describe('contract: the marketplace groups, driven by hand (login off)', () => {
         AGENT
       );
       expect(early.status).toBe(202);
-      expect(REQUIRES_CONFIRMATION.parse(early.json).confirmationToken).toBe(
-        pending.confirmationToken
-      );
+      // The same token and the same card are still the ones waiting.
+      expect(REQUIRES_CONFIRMATION.parse(early.json)).toEqual(pending);
 
       await grantCard(server);
 

@@ -97,5 +97,7 @@ export function updateProblem(c: Context, err: AgentUpdateError): Response {
       return problem(c, 'invalid_request', { detail: err.message });
     case 'REPORTS_TO_CYCLE':
       return problem(c, 'reports_to_cycle', { detail: err.message });
+    case 'AGENT_CHANGED':
+      return problem(c, 'conflict', { detail: err.message });
   }
 }

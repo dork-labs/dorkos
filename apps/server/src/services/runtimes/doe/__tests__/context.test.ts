@@ -123,7 +123,6 @@ const neutralEntries: AdditionalContextEntry[] = [
       platform: 'darwin',
       osVersion: 'test',
       nodeVersion: '22',
-      hostname: 'test',
     },
   },
   {

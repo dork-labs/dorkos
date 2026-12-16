@@ -23,7 +23,7 @@ import { errorCodeOf, ROOM_HAS_NO_REPO_CODE } from '../lib/error-code';
  * repo-less room (which is most rooms) drops no breadcrumb into somebody's next
  * bug report, and neither does a room on a machine without git.
  */
-export type RoomRepoStatusRead =
+type RoomRepoStatusRead =
   /** The room answered. */
   | { kind: 'ok'; status: RoomRepoStatus }
   /** The room has no files of its own — the ordinary answer for most rooms. */

@@ -22,7 +22,7 @@ Accepted (operator decision, #dorkos, 2026-10-18: "I want to make a big adjustme
 
 - [261006-235238](261006-235238-one-dorkos-server-in-every-size.md): retires its after-launch order for the program merge. Step 7 ("one program") now lands before launch. Steps 8 (the active-runner lease) and 9 (a Mac can host spaces) stay after launch, in the same order.
 - [261015-042933](261015-042933-everything-is-a-space-hubs-space-servers-and-agent-computers.md) and spec decision P1: "one program comes after launch (server-merge step 7)" is retired. The three roles (hub, space server, agent computer) and every rule in that ADR stand.
-- Spec [`server-merge`](../specs/server-merge/02-specification.md) decision D1 ("the program, model and window merges come after launch") is retired for the program merge only. D2 (two stores, split by what the data is about), D5 (outside names stay "community" for good) and D6 (the frozen promises) stand, and step 7 is built against them.
+- Spec [`server-merge`](../specs/archive/server-merge/02-specification.md) decision D1 ("the program, model and window merges come after launch") is retired for the program merge only. D2 (two stores, split by what the data is about), D5 (outside names stay "community" for good) and D6 (the frozen promises) stand, and step 7 is built against them.
 
 ## Context
 

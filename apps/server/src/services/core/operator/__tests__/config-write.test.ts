@@ -44,7 +44,10 @@ describe('applyGuardedConfigWrite', () => {
     logConfigWrite = writeModule.logConfigWrite;
     LOCAL_OPERATOR_AUTHORITY = writeModule.LOCAL_OPERATOR_AUTHORITY;
     OPERATOR_TOOL_AUTHORITY = writeModule.OPERATOR_TOOL_AUTHORITY;
-  });
+    // 30s, not the 10s default, as in feedback-draft.test.ts: the first test's
+    // hook cold-imports the config modules and runs every config migration, and
+    // on a loaded CI shard that has been measured past 10s (#5384, twice).
+  }, 30_000);
 
   afterEach(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true });

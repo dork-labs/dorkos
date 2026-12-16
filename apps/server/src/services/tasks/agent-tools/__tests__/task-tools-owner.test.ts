@@ -12,8 +12,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { MeshCore } from '@dorkos/mesh';
 import { createTestDb } from '@dorkos/test-utils/db';
 
-vi.mock('../../../audit/audit-trail.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../audit/audit-trail.js')>()),
+vi.mock('../../../record/audit/audit-trail.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../record/audit/audit-trail.js')>()),
   recordAudit: vi.fn(),
 }));
 
@@ -23,7 +23,7 @@ import { externalCallerAgent as revokedCaller } from '../task-agent-capabilities
 import { gatedTaskTools } from './gated-task-tools.js';
 import type { AgentIdentity } from '../../../core/agent-identity/agent-identity-service.js';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { recordAudit } from '../../../audit/audit-trail.js';
+import { recordAudit } from '../../../record/audit/audit-trail.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy

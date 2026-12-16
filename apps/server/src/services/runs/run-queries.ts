@@ -1,7 +1,9 @@
 /**
  * The run store's plain reads of the `turn_runs` table, kept out of
  * `run-store.ts`, which stays under the size rule. Each takes the database and
- * whatever the store would have read from its own options; none writes.
+ * whatever the store would have read from its own options; none writes. The
+ * turn usage ledger's grouped read joins its rows to the runs here, the one
+ * place besides `turn-usage/turn-usage-store.ts` that reads `turn_usage`.
  *
  * @module services/runs/run-queries
  */
@@ -10,6 +12,7 @@ import {
   desc,
   eq,
   extensionStartIntents,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -18,16 +21,27 @@ import {
   sessionStartedBy,
   sql,
   turnRuns,
+  turnUsage,
   LIVE_TURN_RUN_STATUSES,
   type Db,
   type SQL,
 } from '@dorkos/db';
+import type { TurnUsageGroup, TurnUsageGrouping, TurnUsageQuery } from '@dorkos/shared/turn-port';
 import { toRun } from './run-rows.js';
 import type { RunStoreOptions, TurnRun } from './run-types.js';
 
 /** Only one chat's rows, when a chat is given. */
 const inChat = (chatKey: string | undefined) =>
   chatKey !== undefined ? [eq(turnRuns.sessionId, chatKey)] : [];
+
+/** Whether any attempt occupies the exact chat key in the supplied transaction. */
+export function hasRunForKey(tx: Pick<Db, 'select'>, chatKey: string): boolean {
+  return !!tx
+    .select({ id: turnRuns.id })
+    .from(turnRuns)
+    .where(eq(turnRuns.sessionId, chatKey))
+    .get();
+}
 
 /** A chat's stored rows in sequence order, using exactly the given key. */
 export function selectRunsForChat(db: Db, chatKey: string): TurnRun[] {
@@ -215,4 +229,181 @@ export function selectOwnTurnsRunning(db: Db, epoch: string): TurnRun[] {
     )
     .all()
     .map(toRun);
+}
+
+/** The turn usage columns a group totals. */
+type UsageTotal =
+  | 'inputTokens'
+  | 'outputTokens'
+  | 'cacheReadTokens'
+  | 'cacheCreationTokens'
+  | 'costUsd'
+  | 'durationMs'
+  | 'toolCalls';
+
+/** The SQL that names a turn usage row's group, by grouping. */
+function usageGroupKey(groupBy: TurnUsageGrouping): SQL<string | null> {
+  switch (groupBy) {
+    case 'agent':
+      return sql<string | null>`coalesce(${turnRuns.agentId}, ${turnRuns.folderAgentId})`;
+    case 'chat':
+      return sql<string | null>`${turnRuns.sessionId}`;
+    case 'model':
+      return sql<string | null>`${turnUsage.model}`;
+    case 'runtime':
+      return sql<string | null>`${turnUsage.runtime}`;
+    case 'day':
+      return sql<string | null>`substr(${turnUsage.createdAt}, 1, 10)`;
+  }
+}
+
+/** The turn usage rows a read counts: in its window, and in its chats when it names some. */
+function usageWindow(query: Pick<TurnUsageQuery, 'from' | 'to' | 'onlyChats'>): SQL | undefined {
+  return and(
+    gte(turnUsage.createdAt, query.from),
+    lt(turnUsage.createdAt, query.to),
+    ...(query.onlyChats ? [inArray(turnRuns.sessionId, [...query.onlyChats])] : [])
+  );
+}
+
+/**
+ * The turn usage ledger's turns in a window, grouped and totalled, biggest
+ * cost first (DOR-5015). The one place `turn_usage` meets `turn_runs`: the
+ * agent and the chat are read from the run row, never copied into the ledger.
+ *
+ * @param db - The database.
+ * @param query - The grouping, the window and, for an agent caller, its chats.
+ */
+export function selectTurnUsageGroups(
+  db: Db,
+  query: TurnUsageQuery
+): Omit<TurnUsageGroup, 'name' | 'removed'>[] {
+  if (query.onlyChats?.size === 0) return [];
+  const key = usageGroupKey(query.groupBy);
+  const sum = (column: (typeof turnUsage)[UsageTotal]) =>
+    sql<number>`coalesce(sum(${column}), 0)`.mapWith(Number);
+  return db
+    .select({
+      key,
+      turns: sql<number>`count(*)`.mapWith(Number),
+      inputTokens: sum(turnUsage.inputTokens),
+      outputTokens: sum(turnUsage.outputTokens),
+      cacheReadTokens: sum(turnUsage.cacheReadTokens),
+      cacheCreationTokens: sum(turnUsage.cacheCreationTokens),
+      costUsd: sum(turnUsage.costUsd),
+      durationMs: sum(turnUsage.durationMs),
+      toolCalls: sum(turnUsage.toolCalls),
+    })
+    .from(turnUsage)
+    .leftJoin(turnRuns, eq(turnRuns.id, turnUsage.runId))
+    .where(usageWindow(query))
+    .groupBy(key)
+    .orderBy(desc(sql`coalesce(sum(${turnUsage.costUsd}), 0)`), key)
+    .all();
+}
+
+/**
+ * The chats with turns in the ledger in a window, for a caller's visibility check.
+ *
+ * @param db - The database.
+ * @param from - ISO 8601, inclusive.
+ * @param to - ISO 8601, exclusive.
+ */
+export function selectTurnUsageChats(db: Db, from: string, to: string): string[] {
+  return db
+    .selectDistinct({ chat: turnRuns.sessionId })
+    .from(turnUsage)
+    .innerJoin(turnRuns, eq(turnRuns.id, turnUsage.runId))
+    .where(usageWindow({ from, to }))
+    .all()
+    .map((row) => row.chat);
+}
+
+/** A run's frozen level and marks, its starting mark, and its helpers' metering (C11-3). */
+interface FrozenRunColumns {
+  /** The starting mark its origin gave it (`marks`), JSON, or NULL. */
+  readonly startMarks: string | null;
+  /** The level its turn ended at, JSON, or NULL before it ended or when none was recorded. */
+  readonly frozenLevel: string | null;
+  /** The union of its marks at its end, JSON, or NULL as `frozenLevel`. */
+  readonly frozenMarks: string | null;
+  /** When those two were written. */
+  readonly frozenAt: string | null;
+  /** How many DorkOS tool calls its helpers made after it ended. */
+  readonly backgroundCalls: number;
+  /** How long after it ended its latest helper call came, in ms. */
+  readonly backgroundElapsedMs: number;
+}
+
+/** The reads and the only writes of a run's frozen columns, for the run store (C11-3). */
+export interface FrozenRunQueries {
+  /** A run's frozen columns, or `undefined` when there is no such run. */
+  of(runId: string): FrozenRunColumns | undefined;
+  /** Write the frozen level and marks once; a run already frozen keeps its first. */
+  freeze(runId: string, values: { level: string; marks: string; at: string }): boolean;
+  /** Count one helper call after the run ended, and its elapsed time when known. */
+  countBackgroundCall(runId: string, elapsedMs: number | undefined): boolean;
+  /**
+   * Add the outsider mark to the run's starting marks (`marks`), keeping every other key; a mark
+   * is never taken away (W12). Kept on the store's query facet because `run-store.ts` is at its
+   * line cap.
+   */
+  addOutsiderMark(runId: string): boolean;
+}
+
+/**
+ * The frozen-column queries over the machine store.
+ *
+ * @param db - The machine store.
+ */
+export function frozenRunQueries(db: Db): FrozenRunQueries {
+  const byId = (runId: string) => eq(turnRuns.id, runId);
+  return {
+    of: (runId) =>
+      db
+        .select({
+          startMarks: turnRuns.marks,
+          frozenLevel: turnRuns.frozenLevel,
+          frozenMarks: turnRuns.frozenMarks,
+          frozenAt: turnRuns.frozenAt,
+          backgroundCalls: turnRuns.backgroundCalls,
+          backgroundElapsedMs: turnRuns.backgroundElapsedMs,
+        })
+        .from(turnRuns)
+        .where(byId(runId))
+        .get(),
+    freeze: (runId, { level, marks, at }) =>
+      db
+        .update(turnRuns)
+        .set({ frozenLevel: level, frozenMarks: marks, frozenAt: at })
+        // Only an ended run, once: an early call can never pre-empt the freeze at its end.
+        .where(
+          and(
+            byId(runId),
+            eq(turnRuns.status, 'ended'),
+            isNull(turnRuns.frozenLevel),
+            isNull(turnRuns.frozenMarks)
+          )
+        )
+        .run().changes > 0,
+    countBackgroundCall: (runId, elapsedMs) =>
+      db
+        .update(turnRuns)
+        .set({
+          backgroundCalls: sql`${turnRuns.backgroundCalls} + 1`,
+          ...(elapsedMs !== undefined
+            ? { backgroundElapsedMs: sql`max(${turnRuns.backgroundElapsedMs}, ${elapsedMs})` }
+            : {}),
+        })
+        .where(byId(runId))
+        .run().changes > 0,
+    addOutsiderMark: (runId) =>
+      db
+        .update(turnRuns)
+        .set({
+          marks: sql`json_set(coalesce(${turnRuns.marks}, '{}'), '$.outsider', json('true'))`,
+        })
+        .where(byId(runId))
+        .run().changes > 0,
+  };
 }

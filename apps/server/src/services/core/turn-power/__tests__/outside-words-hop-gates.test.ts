@@ -91,8 +91,11 @@ describe("writing another agent's schedule (cross-agent gate)", () => {
 });
 
 describe('creating an extension (self-approval at Full)', () => {
-  /** Whether `create_extension` asked the manager to approve the new copy itself. */
-  async function approvesItself(sessionId: string): Promise<boolean> {
+  /**
+   * Whether `create_extension` asked the manager to approve the new copy itself, or
+   * `'not created'` when it made nothing.
+   */
+  async function approvesItself(sessionId: string): Promise<boolean | 'not created'> {
     const createExtension = vi.fn(async () => ({ autoApproved: false }));
     const deps = {
       extensionManager: { createExtension },
@@ -104,12 +107,14 @@ describe('creating an extension (self-approval at Full)', () => {
       chosenFull: true,
     }));
     await handler({ name: 'made-up-card' });
+    if (createExtension.mock.calls.length === 0) return 'not created';
     const [opts] = createExtension.mock.calls[0] as unknown as [{ approveIfTrusted: boolean }];
     return opts.approveIfTrusted;
   }
 
-  it('waits for a person on a hop turn', async () => {
-    expect(await approvesItself(await hopTurn())).toBe(false);
+  it('makes nothing in its own folder on a hop turn, so nothing approves (DOR-5023)', async () => {
+    // A hop turn is held out of its own mini apps folder like any turn that read outside words.
+    expect(await approvesItself(await hopTurn())).toBe('not created');
   });
 
   it('approves itself on a clean Full turn', async () => {

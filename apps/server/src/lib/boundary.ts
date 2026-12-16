@@ -146,6 +146,16 @@ export function expandTilde(userPath: string): string {
 }
 
 /**
+ * This computer's home folder, only for showing a folder in short form
+ * (`~/agents/scribe`) on an approval card and checking it at the write
+ * (DOR-5626). It is the person's home, read through {@link expandTilde}'s
+ * carve-out; never use it to build a DorkOS path.
+ */
+export function homeForShortFolders(): string {
+  return expandTilde('~');
+}
+
+/**
  * How many dangling-symlink hops {@link resolveThroughExistingAncestor} will
  * follow before refusing the path outright.
  *

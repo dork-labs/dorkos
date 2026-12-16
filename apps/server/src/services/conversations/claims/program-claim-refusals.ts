@@ -14,7 +14,7 @@ import type { ProblemCode } from '@dorkos/shared/problem';
 import { CapabilityToolError } from '../../core/capabilities/capability-definition.js';
 
 /** The sentences, each a fixed string. */
-export const PROGRAM_CLAIM_SENTENCES = {
+const PROGRAM_CLAIM_SENTENCES = {
   held: 'Held by someone else.',
   notClaimed: 'Nothing you hold has that ref.',
   notYours: 'That belongs to someone else.',

@@ -222,7 +222,7 @@ export function emptyState(overrides: Partial<SidebarState> = {}): SidebarState 
     prefs: prefs(),
     mentions: {},
     apps: appsState(),
-    todos: null,
+    todos: { badge: 0 },
     activeTarget: null,
     ...overrides,
   };

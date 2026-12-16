@@ -30,11 +30,121 @@
  */
 import { expect } from '@playwright/test';
 import { test } from '../../fixtures/base';
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Page, WebSocketRoute } from '@playwright/test';
+import type { SessionEvent, SessionSnapshot } from '@dorkos/shared/session-stream';
+import type { HistoryMessage, HistoryRead } from '@dorkos/shared/types';
 import { ChatPage } from '../../pages/ChatPage.js';
 
 /** See the note in `interactive-prompts.ts` — a ceiling, not a delay. */
 const SERVER_ROUND_TRIP_MS = 30_000;
+
+/** Continue the reloaded chat with a helper that finishes after its parent (DOR-2519). */
+async function checkLateHelper(
+  page: Page,
+  sessionId: string,
+  socket: WebSocketRoute,
+  snapshot: SessionSnapshot
+) {
+  const anchorIndex = snapshot.messages.map((message) => message.role).lastIndexOf('user');
+  const anchor = snapshot.messages[anchorIndex];
+  if (!anchor) throw new Error('The reloaded transcript has no history anchor');
+  // Hold each history response at the browser's JSON read. Releasing it here
+  // lets the reconcile microtasks run before we check the next rendered frame.
+  const reads = await page.evaluateHandle(
+    ({ sessionId, since }) => {
+      const pending: ((json: string) => void)[] = [];
+      const original = window.fetch;
+      window.fetch = async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+        const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+        if (
+          method !== 'GET' ||
+          url.pathname !== `/api/sessions/${sessionId}/messages` ||
+          url.searchParams.get('since') !== since
+        ) {
+          return original(input, init);
+        }
+        const response = new Response();
+        response.json = () =>
+          new Promise((resolve) => {
+            pending.push((json) => resolve(JSON.parse(json)));
+            if (pending.length === 2) window.fetch = original;
+          });
+        return response;
+      };
+      return pending;
+    },
+    { sessionId, since: anchor.id }
+  );
+  const emit = (data: SessionEvent) => socket.send(JSON.stringify({ event: data.type, data }));
+  let seq = snapshot.cursor;
+  const helper = {
+    taskId: 'chart-scout',
+    taskType: 'agent',
+    startedAt: Date.now(),
+    description: 'Count the maps',
+  } as const;
+  const reply = 'The map count is underway.';
+  const wake = 'The scout found three maps.';
+  const feed = page.getByTestId('transcript-feed');
+  const card = feed
+    .getByTestId('subagent-block')
+    .and(page.locator(`[data-task-id="${helper.taskId}"]`));
+
+  emit({ type: 'turn_start', seq: ++seq, userMessage: helper.description });
+  emit({ type: 'subagent_update', seq: ++seq, ...helper, status: 'running' });
+  emit({ type: 'text_delta', seq: ++seq, text: reply });
+  await expect(card).toHaveAttribute('data-status', 'running');
+  emit({ type: 'turn_end', seq: ++seq });
+  await expect.poll(() => reads.evaluate((pending) => pending.length)).toBe(1);
+
+  emit({ type: 'turn_start', seq: ++seq, origin: 'runtime' });
+  emit({ type: 'subagent_update', seq: ++seq, taskId: helper.taskId, status: 'complete' });
+  await expect(card).toHaveAttribute('data-status', 'complete');
+  emit({ type: 'turn_end', seq: seq + 1 });
+  await expect.poll(() => reads.evaluate((pending) => pending.length)).toBe(2);
+
+  const history = (status: 'running' | 'complete'): HistoryMessage[] => [
+    ...snapshot.messages.slice(anchorIndex),
+    { id: 'maps', role: 'user', content: helper.description },
+    {
+      id: 'count',
+      role: 'assistant',
+      content: reply,
+      parts: [
+        { type: 'background_task', ...helper, status },
+        { type: 'text', text: reply },
+      ],
+    },
+  ];
+  const finished = history('complete');
+  finished.push({
+    id: 'scout-result',
+    role: 'assistant',
+    content: wake,
+    parts: [{ type: 'text', text: wake }],
+  });
+  // Only the newer history response contains the follow-up. Seeing it proves
+  // that history reached the screen before the older response is released.
+  await reads.evaluate(
+    (pending, body) => pending[1]!(body),
+    JSON.stringify({ messages: finished, tail: true } satisfies HistoryRead)
+  );
+  await expect(feed.getByText(wake, { exact: true })).toBeVisible();
+  await reads.evaluate(
+    async (pending, body) => {
+      pending[0]!(body);
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      );
+    },
+    JSON.stringify({ messages: history('running'), tail: true } satisfies HistoryRead)
+  );
+  await expect(card).toHaveCount(1);
+  await expect(card).toHaveAttribute('data-status', 'complete');
+  await expect(feed.getByText(reply, { exact: true })).toBeVisible();
+  await expect(feed.getByText(wake, { exact: true })).toBeVisible();
+}
 
 /** Inputs the registering spec file supplies. */
 export interface LiveTurnVisibilityDeps {
@@ -238,6 +348,14 @@ export function registerLiveTurnVisibilityTests(deps: LiveTurnVisibilityDeps): v
       await expect(taskBar).toBeHidden({ timeout: SERVER_ROUND_TRIP_MS });
 
       // A reload displays the saved transcript without the previous live stream.
+      let resumed: { socket: WebSocketRoute; snapshot: SessionSnapshot } | undefined;
+      await page.routeWebSocket(`**/api/sessions/${sessionId}/events*`, (socket) => {
+        socket.connectToServer().onMessage((message) => {
+          const frame = JSON.parse(String(message));
+          if (frame.event === 'snapshot') resumed = { socket, snapshot: frame.data };
+          socket.send(message);
+        });
+      });
       await page.reload();
       await expect(transcript(page)).toContainText('FANOUT-SETTLED', {
         timeout: SERVER_ROUND_TRIP_MS,
@@ -245,6 +363,13 @@ export function registerLiveTurnVisibilityTests(deps: LiveTurnVisibilityDeps): v
       await expect(blocks).toHaveCount(2);
       await expect(completed).toHaveCount(2);
       await expect(completed.first()).toContainText('Audit the server for unused exports');
+
+      await test.step('A slow parent history read keeps the completed helper and its reply', async () => {
+        await expect
+          .poll(() => resumed?.snapshot.messages.some((m) => m.role === 'user'))
+          .toBe(true);
+        await checkLateHelper(page, sessionId, resumed!.socket, resumed!.snapshot);
+      });
     });
   });
 

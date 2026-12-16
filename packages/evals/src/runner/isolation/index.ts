@@ -7,6 +7,9 @@
  * @module evals/runner/isolation
  */
 export * from './types.js';
-export * from './child-process-launcher.js';
+export {
+  ChildProcessLauncher,
+  type ChildProcessLauncherOptions,
+} from './child-process-launcher.js';
 export * from './docker-launcher.js';
 export * from './netns-proxy.js';

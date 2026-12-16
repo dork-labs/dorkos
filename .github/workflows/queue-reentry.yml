@@ -15,6 +15,15 @@ name: queue-reentry
 # nothing else says why (#4296, 2026-11-24). That path only comments, and is
 # read from the same one list query.
 #
+# Third, it queues a PR GitHub left out of the queue: auto-merge on for 30+
+# minutes, every required check green for 10+, mergeable, not queued, not held,
+# and nobody but the merge-tail app turned auto-merge off or dequeued it since
+# it was armed (DOR-5633). GitHub sometimes never enqueues such a PR and nothing
+# re-triggers it: #4968 waited 9 hours on 2026-12-02, and seven PRs waited two
+# days from 2026-12-05 until a person toggled auto-merge. One try per head, at
+# most 5 a sweep; a refusal is a fixed-shape `::warning title=queue-reentry::`
+# line (the script's header has it).
+#
 # The decision and every GitHub call are scripts/queue-reentry.sh (fixtures:
 # scripts/test-queue-reentry.sh). It never undoes a person's dequeue or a hold,
 # puts one head back at most twice, and leaves a head alone when
@@ -37,8 +46,8 @@ name: queue-reentry
 # and anything that cannot be read means "do nothing".
 #
 # WHOSE KEY: the `dorkos-merge-tail` GitHub App, as in queue-repeat-guard.yml.
-# Turning auto-merge on is the app's pull-requests and contents write; it has
-# no Administration permission. Its own auto-merge events are how the script
+# Turning auto-merge on and enqueueing a PR are the app's pull-requests and
+# contents write; it has no Administration permission. Its own auto-merge events are how the script
 # counts re-entries, so it is told the app's login (`app-slug`).
 
 on:
@@ -50,7 +59,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Print the verdict for every ejected or conflicting PR without changing anything'
+        description: 'Print the verdict for every ejected, conflicting or stuck-green PR without changing anything'
         type: boolean
         default: false
 
@@ -78,7 +87,7 @@ jobs:
     # The merge-tail App key lives only in `automation`, which deploys main
     # only (DOR-4030). A schedule or workflow_run run is main's copy on main, so it enters.
     environment: automation
-    # One list read, then a few reads per ejected or conflicting PR.
+    # One list read, then a few reads per ejected, conflicting or stuck PR.
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -94,6 +103,9 @@ jobs:
             .github/scripts/required-workflow-runs.jq
           sparse-checkout-cone-mode: false
 
+      # This job consumes the merge-tail App key. If that key moves to another
+      # environment pinned to main, this job must declare that environment, or
+      # it gets no token and every path here quietly stops.
       - name: Mint the merge-tail app token
         id: app-token
         continue-on-error: true
@@ -103,12 +115,13 @@ jobs:
           private-key: ${{ secrets.MERGE_TAIL_APP_PRIVATE_KEY }}
           # The same scoped-down set queue-repeat-guard.yml mints, all grants
           # the app already holds: checks to read the head's check runs, pull
-          # requests to comment and turn auto-merge on, contents for the merge.
+          # requests to comment, turn auto-merge on and enqueue, contents for
+          # the merge.
           permission-checks: read
           permission-contents: write
           permission-pull-requests: write
 
-      - name: Put queue-ejected pull requests back; tell conflicting ones
+      - name: Put queue-ejected pull requests back; tell conflicting ones; queue stuck green ones
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO: ${{ github.repository }}

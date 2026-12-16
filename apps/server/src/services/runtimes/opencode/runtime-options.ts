@@ -8,6 +8,7 @@ import type { OpenCodeToolTurnContext } from './tool-turn/context.js';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { OpenCodeSubagentState } from './events/subagent-mapper.js';
 import type { SessionAttachmentStore } from '../../session/attachments/index.js';
+import type { SetupObserver } from '../shared/policy/own-folder.js';
 
 /** One in-flight turn, identity-matched on teardown. */
 export interface ActiveTurn {
@@ -29,11 +30,7 @@ export interface OpenCodeRuntimeOptions {
    */
   provider: OpenCodeClientProvider;
   /** Observe the registered home's setup through one turn. An expired owner has no mode. */
-  watchSetup?: (
-    sessionId: string,
-    home: string,
-    mode: () => string | undefined
-  ) => Promise<(() => Promise<void>) | undefined>;
+  watchSetup?: SetupObserver;
   /** Observe a live helper's results under the turn that launched it. */
   helperTools?: (
     sessionId: string,

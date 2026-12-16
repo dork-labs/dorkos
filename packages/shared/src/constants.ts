@@ -2,6 +2,20 @@
 export const DEFAULT_PORT = 4242;
 
 /**
+ * The problem codes every `/api/marketplace` call answers with, as a 503 whose
+ * `detail` is one sentence to show, while the marketplace is not running on this computer
+ * (DOR-4777): Relay was turned off, or something it needs failed to start.
+ * The server's stand-in (`routes/marketplace-off.ts`) sends them and the CLI
+ * reads them, so neither keeps its own copy.
+ */
+export const MARKETPLACE_OFF_CODES = {
+  /** Relay (agent messaging) is turned off. */
+  NEEDS_RELAY: 'marketplace_needs_relay',
+  /** Relay was on, but extensions or Relay failed to start. */
+  NOT_STARTED: 'marketplace_not_started',
+} as const;
+
+/**
  * SDK-internal tool names used by the Claude Agent SDK.
  * These are used for identifying special tool behaviours during transcript parsing.
  */
@@ -76,3 +90,25 @@ export const ACTIVITY_FANOUT_THROTTLE_MS = 2_000;
  * that ran.
  */
 export const TURN_NOT_STARTED_CODE = 'turn_not_started';
+
+/**
+ * How long an in-session capability approval may HOLD before it degrades to
+ * the `approval_required` poll payload.
+ *
+ * Ten minutes: a UX and turn-budget choice, not an SDK ceiling. The server's
+ * `capability-approval-hold.ts` module TSDoc records what was once believed to
+ * bound this (60s) and why that was wrong. It lives here, with no dependencies,
+ * because the computer side sizes each runtime's DorkOS tool timeout from it
+ * (spec `computer-side-starts-alone` §5.1, C11) and the space side holds to it.
+ */
+export const CAPABILITY_APPROVAL_HOLD_CAP_MS = 10 * 60_000;
+
+/**
+ * How long one `connectors.request_connection` call holds open waiting for the
+ * person's answer before it returns the still-open request. Every runtime's
+ * ceiling for one DorkOS tool call is derived from this and
+ * {@link CAPABILITY_APPROVAL_HOLD_CAP_MS}, so a held call never times out on the
+ * agent's side before the person could answer. Past the hold nothing is lost:
+ * the answer reaches the agent's chat as a follow-up when the person gives it.
+ */
+export const CONNECTOR_REQUEST_LIVE_HOLD_MS = 10 * 60_000;

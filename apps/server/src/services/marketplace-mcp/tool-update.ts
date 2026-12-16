@@ -32,7 +32,6 @@
 import { z } from 'zod';
 
 import { BoundaryError, validateBoundary } from '../../lib/boundary.js';
-import { PackageNotInstalledForUpdateError } from '../marketplace/flows/update-selection.js';
 import {
   applyApprovedUpdates,
   checkInstalledUpdates,
@@ -44,7 +43,9 @@ import type {
   ConfirmationRequest,
   MarketplaceConfirmationContext,
 } from './confirmation-provider.js';
+import { WITHDRAW_PENDING_HINT } from './confirmation-provider.js';
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
+import { toolErrorText, toolProblem } from './tool-errors.js';
 
 /**
  * Zod input schema for `marketplace_update`. Exported as a property bag (not a
@@ -111,10 +112,7 @@ function jsonContent(data: unknown, isError = false) {
  * fields.
  */
 function errorContent(err: unknown, code: string, extras: Record<string, unknown> = {}) {
-  return jsonContent(
-    { error: err instanceof Error ? err.message : String(err), code, ...extras },
-    true
-  );
+  return jsonContent({ error: toolErrorText(err), code, ...extras }, true);
 }
 
 /** The MCP response a refused batch answers with. */
@@ -160,7 +158,7 @@ export function createUpdateHandler(deps: MarketplaceMcpDeps) {
       } catch (err) {
         if (err instanceof BoundaryError) {
           return errorContent(
-            new Error('Access denied: projectPath outside directory boundary'),
+            'That project is outside the folders DorkOS may use.',
             'OUTSIDE_BOUNDARY'
           );
         }
@@ -212,13 +210,13 @@ export function createUpdateHandler(deps: MarketplaceMcpDeps) {
             }
       );
     } catch (err) {
-      if (err instanceof PackageNotInstalledForUpdateError) {
-        return errorContent(err, 'NOT_INSTALLED', {
-          packageNames: err.packageNames,
-          installPaths: err.installPaths,
-        });
+      // Some selected packages aren't installed: the problem names them.
+      const problem = toolProblem(err);
+      const { packageNames, installPaths }: Record<string, unknown> = problem;
+      if (Array.isArray(packageNames)) {
+        return errorContent(problem, 'NOT_INSTALLED', { packageNames, installPaths });
       }
-      return errorContent(err, 'UPDATE_FAILED');
+      return errorContent(problem, 'UPDATE_FAILED');
     }
   };
 }
@@ -245,6 +243,7 @@ async function confirmBatch(
     operation: 'update',
     updates,
     ...(context?.requestedBy ? { requestedBy: context.requestedBy } : {}),
+    ...(context?.requestedByPath ? { requestedByPath: context.requestedByPath } : {}),
     ...(context?.outsideWords ? { outsideWords: true } : {}),
   };
   const confirmation = args.confirmationToken
@@ -255,10 +254,11 @@ async function confirmBatch(
     return jsonContent({
       status: 'requires_confirmation',
       confirmationToken: confirmation.token,
+      approvalId: confirmation.approvalId,
       updates,
       // A `reason` means this card replaced an approval that no longer covered
       // the batch; see the same branch in `tool-install.ts`.
-      message: `${confirmation.reason ? `${confirmation.reason} ` : ''}User must confirm these updates before anything is reinstalled. Re-call this tool with the same arguments and the confirmationToken once the user has approved.`,
+      message: `${confirmation.reason ? `${confirmation.reason} ` : ''}User must confirm these updates before anything is reinstalled. Re-call this tool with the same arguments and the confirmationToken once the user has approved. ${WITHDRAW_PENDING_HINT}`,
     });
   }
   if (confirmation.status === 'declined') {

@@ -4,8 +4,9 @@
  * personal marketplace, and the tools the external `/mcp` server gets for it
  * (DOR-2821, moved out of `index.ts` unchanged).
  *
- * Needs both the extension manager and the adapter manager; without either it
- * says so once and mounts nothing.
+ * Needs both the extension manager and the adapter manager. Without either, a
+ * personal computer says why once in the log and answers every
+ * `/api/marketplace` call with the same reason (`routes/marketplace-off.ts`).
  *
  * @module startup/marketplace
  */
@@ -24,6 +25,7 @@ import { createAgentWorkspace } from '../services/core/agent-creator.js';
 import { gitTreeSource } from '../services/marketplace/lib/git/git-tree.js';
 import { installedPackageCommands } from '../services/marketplace/lib/installed-package-commands.js';
 import { ensureSnapshot } from '../services/extensions/pin/extension-snapshots.js';
+import { createUpdateApprovals } from '../services/extensions/pin/update-carry.js';
 import { wirePackageCommandUploads } from './steps/capability-wiring/package-command-uploads.js';
 import { setPackageCommandSource } from '../services/runtimes/shared/package-commands/package-command-source.js';
 import { MarketplaceSourceManager } from '../services/marketplace/sources/marketplace-source-manager.js';
@@ -69,6 +71,7 @@ import {
 import { createMeshAgentRegistry } from '../services/marketplace/flows/mesh-agent-registry.js';
 import { UpdateFlow } from '../services/marketplace/flows/update.js';
 import { MarketplaceInstaller } from '../services/marketplace/installer/marketplace-installer.js';
+import { runningDorkosVersion } from '../services/marketplace/lib/dorkos-compat.js';
 import { runAutoProjection } from '../services/harness/auto-project.js';
 import { createComputerAsks } from '../services/core/approvals/computer-asks/index.js';
 import { globalConsentRecorder } from '../services/marketplace/consent/global-plugin-consent.js';
@@ -85,6 +88,9 @@ import { eventFanOut } from '../services/core/event-fan-out.js';
 import { operatorAudience } from '../services/notifications/notification-entitlement.js';
 import { currentServerRole } from '../lib/server-role.js';
 import { isPersonalComputer } from '../services/core/server-role/role-checks.js';
+import { marketplaceOffReason } from '../routes/marketplace-off.js';
+import { updateNoticeMode } from './marketplace-notices/start-update-notices.js';
+import { startFailed, waitForExtensions } from '../services/extensions/boot/extension-readiness.js';
 
 /** What starting the marketplace needs from the startup that came before it. */
 export interface MarketplaceStartupDeps {
@@ -94,6 +100,10 @@ export interface MarketplaceStartupDeps {
   extensionManager: ExtensionManager | undefined;
   /** The adapter manager, when relay started. */
   adapterManager: AdapterManager | undefined;
+  /** Whether Relay was set to start, which tells "turned off" from "failed to start". */
+  relayEnabled: boolean;
+  /** `DORKOS_RELAY_ENABLED` as parsed, `undefined` when unset: which switch turned Relay off. */
+  relayOverride: boolean | undefined;
   /** The Claude Code runtime, or `null` on a test server. */
   claudeRuntime: ClaudeCodeRuntime | null;
   /** Pending approvals. */
@@ -123,6 +133,8 @@ export interface MarketplaceStartupDeps {
 export interface StartedMarketplace {
   /** Watches dev-linked packages. */
   devLinkWatcher: DevLinkWatcher | undefined;
+  /** The package cache's retention owner, stopped at shutdown (DOR-2484). */
+  cacheRetention: PackageCacheRetention | undefined;
   /** Confirms template installs. */
   templateConfirmationProvider: ConfirmationProvider | undefined;
   /** Installs an agent package, for agent creation from a template. */
@@ -143,6 +155,8 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
     dorkHome,
     extensionManager,
     adapterManager,
+    relayEnabled,
+    relayOverride,
     claudeRuntime,
     approvalService,
     shapeScheduleService,
@@ -154,10 +168,17 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
     mountedRouters,
   } = deps;
   let devLinkWatcher: DevLinkWatcher | undefined;
+  let cacheRetention: PackageCacheRetention | undefined;
   let templateConfirmationProvider: ConfirmationProvider | undefined;
   let agentPackageInstaller: StartedMarketplace['agentPackageInstaller'];
   let marketplaceMcpDeps: MarketplaceMcpDeps | undefined;
   if (extensionManager && adapterManager) {
+    // The extension system's first scan runs behind the open port. Should it
+    // fail, the marketplace goes off from then on and says why, as when a
+    // failed start left nothing to build it on (`routes/marketplace-off.ts`).
+    const isOff = () => startFailed(extensionManager);
+    deps.honoDeps.marketplaceOffNow = () =>
+      isOff() ? marketplaceOffReason(relayEnabled, relayOverride) : undefined;
     // The verified package commands every runtime reads (DOR-4440): text from
     // the snapshot store, checked against each install's digest. Unwired, a
     // runtime offers none.
@@ -214,6 +235,10 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       extensionCompiler: extensionManager.getCompiler(),
       extensionManager,
       logger,
+      // An approved update's yes also covers its mini apps' new files (DOR-4987).
+      updateApprovals: createUpdateApprovals(extensionManager, () =>
+        configManager.get('extensions')
+      ),
     });
     // One agent-registry surface for the flows that take an agent off the team
     // (DOR-2245): an uninstalled agent package, and an agent a different
@@ -287,6 +312,8 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
         reapplyShape: (name) => applyShape(name, shapeApplyDeps),
       },
       logger,
+      // What `minDorkosVersion` is checked against; a dev build checks nothing.
+      dorkosVersion: runningDorkosVersion(),
     });
 
     // UpdateFlow takes an `InstallerLike` — passing the concrete installer
@@ -324,6 +351,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       logger,
     });
     marketplaceCacheRetention.start();
+    cacheRetention = marketplaceCacheRetention;
 
     // Ask a person about every global package held back from sessions because
     // nobody approved what it runs (DOR-2306). Fire-and-forget: a card stays
@@ -417,6 +445,8 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       extensions: devLinkExtensionsOf(devLinkExtensions, {
         config: () => configManager.get('extensions'),
         announce: (ids) => broadcastExtensionReloaded(ids),
+        // Which mini apps a linked folder carries is known after the first scan.
+        ready: () => waitForExtensions(devLinkExtensions),
       }),
       // Global dev links only: a project package is not an SDK plugin, so a
       // project dev link's edits reach sessions through the projection alone.
@@ -538,6 +568,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
 
     marketplaceMcpDeps = {
       dorkHome,
+      isOff,
       installer: marketplaceInstaller,
       sourceManager: marketplaceSourceManager,
       fetcher: marketplaceFetcher,
@@ -548,6 +579,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       consent: globalConsentRecorder,
       onPluginsChanged,
       listAgentScopes,
+      updateNoticeMode,
       devLinks: devLinkService,
       cacheRetention: marketplaceCacheRetention,
       heldBackCards,
@@ -563,12 +595,17 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       `[Marketplace] ${currentServerRole()}: package installs are not served from this server`
     );
   } else {
-    logger.warn(
-      '[Marketplace] Routes skipped — requires extensionManager and adapterManager (relay must be enabled and extensions must have initialized successfully)'
-    );
+    // Relay turned off, or something the marketplace needs failed to start.
+    // Say why in plain words, here and on every `/api/marketplace` call, which
+    // would otherwise be the bare API 404 the CLI reads as a DorkOS older than
+    // itself (DOR-4777).
+    const off = marketplaceOffReason(relayEnabled, relayOverride);
+    logger.warn(`[Marketplace] ${off.message}`);
+    deps.honoDeps.marketplaceOff = off;
   }
   return {
     devLinkWatcher,
+    cacheRetention,
     templateConfirmationProvider,
     agentPackageInstaller,
     marketplaceMcpDeps,

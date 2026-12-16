@@ -6,6 +6,8 @@
  * `index.test.ts`) rather than importing the mock modules directly. Each suite
  * still declares its own `vi.mock` calls; these only read them back.
  */
+import { vi } from 'vitest';
+
 type ElectronMock = typeof import('./electron-mock');
 type AutoUpdaterMock = typeof import('./electron-updater-mock');
 type LogMock = typeof import('./electron-log-mock');
@@ -32,4 +34,14 @@ export async function getMainLog(): Promise<LogMock['default']> {
 export async function getUpdaterLog(): Promise<LogMock['updaterLogDouble']> {
   const electronLog = await import('electron-log');
   return (electronLog as unknown as LogMock).updaterLogDouble;
+}
+
+/**
+ * Turn off every switch that stops the background update checks, so a suite
+ * that expects the launch check gets it whatever the developer's own shell
+ * exports. Undo with `vi.unstubAllEnvs()`.
+ */
+export function clearUpdateCheckSwitches(): void {
+  for (const name of ['DORKOS_UPDATE_CHECK_DISABLED', 'DO_NOT_TRACK', 'DORKOS_TELEMETRY_DISABLED'])
+    vi.stubEnv(name, '');
 }

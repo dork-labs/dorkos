@@ -38,13 +38,15 @@ import { scaffoldInstructions } from '@dorkos/harness';
 import { seedOperatingSkills } from '@dorkos/operating-skills';
 import { projectAgentWorkspace } from '../harness/project-agent-workspace.js';
 import { SCAFFOLD_TARGETS, scaffoldAgentHome } from './agent-home/agent-home-scaffold.js';
-import { validateBoundaryOrDorkHome, BoundaryError } from '../../lib/boundary.js';
+import { BoundaryError, expandTilde } from '../../lib/boundary.js';
+import { UnfitAgentFolderError, validateAgentFolder } from '../../lib/fs/agent-folder.js';
 import { resolveAgentsDirectory } from '../../lib/agents-home.js';
 import { configManager } from './config-manager.js';
 import { logConfigWrite } from './operator/config-write.js';
 import { notifyAgentCreated } from './agent-created-hook.js';
 import { ScaffoldLedger } from '../../lib/scaffold-ledger.js';
 import { logger } from '../../lib/logger.js';
+import { reportAgentCreated } from '../../lib/telemetry-events/product-events.js';
 import { stagePackageContents } from '../marketplace/lib/stage-package.js';
 import { creatorField } from '../heartbeats/reports-to.js';
 import { chooseHeartbeatTemplate, seedHeartbeatFile } from '../heartbeats/heartbeat-file.js';
@@ -98,7 +100,7 @@ export class AgentCreationError extends Error {
 }
 
 /** Metadata returned alongside the manifest after creation. */
-export interface AgentCreationMeta {
+interface AgentCreationMeta {
   hasPostInstall: boolean;
   templateMethod: string;
 }
@@ -371,18 +373,16 @@ export async function createAgentWorkspace(
   let createdWorkspaceDir = false;
   const agentsConfig = configManager.get('agents');
   const resolvedPath = opts.directory
-    ? path.resolve(opts.directory)
+    ? path.resolve(expandTilde(opts.directory))
     : path.resolve(resolveAgentsDirectory(agentsConfig.defaultDirectory), opts.name);
 
-  // Boundary validation — agent-registry seam: marketplace-installed and system
-  // agents live under `{dorkHome}/agents/*` by design, so dork-home is in-bounds.
+  // In bounds (`{dorkHome}/agents/*` too), never a folder all agents share (DOR-4102).
   try {
-    await validateBoundaryOrDorkHome(resolvedPath);
-  } catch (err) {
-    if (err instanceof BoundaryError) {
-      throw new AgentCreationError(err.message, 'BOUNDARY', 403);
-    }
-    throw err;
+    await validateAgentFolder(resolvedPath);
+  } catch (e) {
+    if (e instanceof UnfitAgentFolderError) throw new AgentCreationError(e.message, 'VALIDATION');
+    if (e instanceof BoundaryError) throw new AgentCreationError(e.message, 'BOUNDARY', 403);
+    throw e;
   }
 
   if (!opts.skipTemplateDownload) {
@@ -688,6 +688,13 @@ export async function createAgentWorkspace(
         // first from a manifest derived from the pointers scaffolded above
         // (DOR-1901); this is the only place it is ever set.
         workspaceProjectedByPipeline: true,
+      });
+    // Anonymous usage (DOR-5002): after the agent exists, once per new agent.
+    if (!alreadyRegistered)
+      reportAgentCreated({
+        templateSource: opts.template,
+        runtime: manifest.runtime,
+        fromMarketplace: internal.marketplace === true,
       });
 
     result = {

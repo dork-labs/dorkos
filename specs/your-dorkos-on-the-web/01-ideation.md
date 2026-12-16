@@ -26,11 +26,11 @@ So the web is not a third home. It is a window onto your homes. It shows what li
 
 ## The older plans
 
-| Plan                                                                                                     | What it is                                                                    | State                                                |
-| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------- |
-| [`everything-is-a-space/02-specification.md`](../everything-is-a-space/02-specification.md) (the parent) | Steps A1 to A11, B1 to B10, C1 to C13, F0, F1, F3, F4, F5, S1, D, L1a and L1b | Banners already flag B7, B10 and the cloud "Private" |
-| [`accounts-l1a-end-to-end/02-specification.md`](../accounts-l1a-end-to-end/02-specification.md)          | Twelve steps that carry the parent to an end-to-end run                       | No banner for the two newer ADRs                     |
-| [`accounts-l1b-hardening/02-specification.md`](../accounts-l1b-hardening/02-specification.md)            | Eleven steps of hardening and the rest of the accounts work                   | No banner for the two newer ADRs                     |
+| Plan                                                                                                             | What it is                                                                    | State                                                |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------- |
+| [`everything-is-a-space/02-specification.md`](../archive/everything-is-a-space/02-specification.md) (the parent) | Steps A1 to A11, B1 to B10, C1 to C13, F0, F1, F3, F4, F5, S1, D, L1a and L1b | Banners already flag B7, B10 and the cloud "Private" |
+| [`accounts-l1a-end-to-end/02-specification.md`](../accounts-l1a-end-to-end/02-specification.md)                  | Twelve steps that carry the parent to an end-to-end run                       | No banner for the two newer ADRs                     |
+| [`accounts-l1b-hardening/02-specification.md`](../accounts-l1b-hardening/02-specification.md)                    | Eleven steps of hardening and the rest of the accounts work                   | No banner for the two newer ADRs                     |
 
 Much of the parent is built: the hub role, its image, its sign-in and its address checks; the request classifier, the gate sweep, the desktop app signing itself in, route-bound sessions and setup codes; both ends of the relay for chats, and the Mac's consent, levels and pin. Some of it is built in the old shape: every hub calls its one space "Private", and the public contract's directory still describes two peers that do not sync. No screen on the web calls the relay's chat routes yet.
 

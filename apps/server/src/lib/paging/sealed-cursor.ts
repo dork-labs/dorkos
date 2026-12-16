@@ -30,7 +30,7 @@ export const PAGE_CURSOR_BYTES = 512;
 
 /**
  * The key a reader's cursors are bound to: the owner, or an agent's account
- * id (an `AuditReader`, `services/audit/visibility.ts`).
+ * id (an `AuditReader`, `services/record/audit/visibility.ts`).
  *
  * @param reader - Who is reading.
  */
@@ -96,6 +96,7 @@ export function openCursor(
  * IV and tag (28 bytes), which is refused before anything is decrypted.
  *
  * @param raw - The cursor's bytes.
+ * @internal Exported for testing.
  */
 export function cursorLayout(raw: Buffer): { iv: Buffer; tag: Buffer; body: Buffer } | null {
   if (raw.length < IV_BYTES + TAG_BYTES) return null;

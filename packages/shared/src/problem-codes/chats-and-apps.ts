@@ -37,6 +37,10 @@ export const CHAT_AND_APP_PROBLEM_CODES = [
     title: 'This conversation runs in the room’s files now.',
   },
   { code: 'desk_not_own', status: 409, title: 'That place isn’t yours to run a chat in.' },
+  /** Agent messaging (Relay) is off, and the marketplace needs it: turn it on, then restart. */
+  { code: 'marketplace_needs_relay', status: 503, title: 'The marketplace needs agent messaging.' },
+  /** Relay was on, but extensions or Relay failed to start, so the marketplace did not. */
+  { code: 'marketplace_not_started', status: 503, title: 'The marketplace didn’t start.' },
   {
     code: 'package_command_unavailable',
     status: 409,
@@ -201,6 +205,22 @@ export const CHAT_AND_APP_PROBLEM_CODES = [
     status: 403,
     title: 'Only a DorkOS chat’s own turn can read its messages.',
   },
+  /**
+   * A command in an agent's shell called after its chat's turn ended (the `agent-shell` bar,
+   * DOR-5645): its token is the chat's own, but nothing may act for a turn that is over.
+   */
+  { code: 'call_ended', status: 409, title: 'The chat turn this command ran in has ended.' },
+  /**
+   * A Linear query from an agent's shell broke a read-only rule (DOR-5645): nothing was sent to
+   * Linear. The refusal names the rule in `rule`.
+   */
+  {
+    code: 'linear_query_refused',
+    status: 400,
+    title: 'That Linear query isn’t one read-only query within the limits.',
+  },
+  /** Linear's answer to a query was over the size cap; none of it was kept. */
+  { code: 'linear_query_too_large', status: 502, title: 'Linear’s answer was too large.' },
   /** Every id that is not a message sent to the calling chat: one answer, whatever the reason. */
   {
     code: 'chat_message_not_found',

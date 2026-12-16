@@ -28,7 +28,7 @@ export const WAKE_COALESCE_MS = 60_000;
 /** What woke an agent. */
 export type WakeEventType =
   | 'room-mention'
-  | 'commitment-due'
+  | 'todo-due'
   | 'run-failed'
   | 'turn-failed'
   | 'connection-lost'

@@ -221,7 +221,7 @@ describe('turn-context privacy', () => {
   it('is not named anywhere a feedback report is built', () => {
     for (const file of [
       'routes/feedback.ts',
-      'services/core/feedback-reporter.ts',
+      'services/telemetry/reporters/feedback-reporter.ts',
       'lib/log-excerpt.ts',
       'lib/transcript-excerpt.ts',
     ]) {

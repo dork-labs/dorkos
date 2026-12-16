@@ -49,9 +49,24 @@ export const AuditVisibilitySchema = z
 /** An audit event's visibility class. */
 export type AuditVisibility = z.infer<typeof AuditVisibilitySchema>;
 
-/** Where an action came in. */
+/**
+ * Where an action came in. `flow-cli` is a connector call a command in an
+ * agent's own shell made through the agent-shell connector door (DOR-5645), so a
+ * reader can tell it from the same agent's MCP tool call.
+ */
 export const AuditSurfaceSchema = z
-  .enum(['app', 'http', 'mcp', 'cli', 'relay', 'task', 'bridge', 'runtime-tool', 'system'])
+  .enum([
+    'app',
+    'http',
+    'mcp',
+    'cli',
+    'relay',
+    'task',
+    'bridge',
+    'runtime-tool',
+    'system',
+    'flow-cli',
+  ])
   .openapi('AuditSurface');
 
 /** An audit event's surface. */
@@ -96,6 +111,14 @@ export const AuditSourceSchema = z
     ip: z.string().optional(),
     /** The browser or client, on `admins` rows only (sign-ins). */
     userAgent: z.string().optional(),
+    /**
+     * Set, with `hostId`, on a row another computer reported (spec
+     * `space-computer-contract` §5.7): its report, kept apart from this home's
+     * own decisions. Its name is read from the computer record when shown.
+     */
+    via: z.literal('computer').optional(),
+    /** The computer record that reported the row (`dork:host:` and a ULID), with `via`. */
+    hostId: z.string().max(64).optional(),
   })
   .openapi('AuditSource');
 
@@ -136,11 +159,35 @@ export const AuditLinksSchema = z
     traceId: z.string().optional(),
     causedBy: z.string().optional(),
     connectorAttemptId: z.string().optional(),
+    /**
+     * The `dork:` references of what the event is about and where it came from: a
+     * published page's `dork:page:<id>` and the chat its turn ran in (spec
+     * `publish-and-share` §8.6). Never a link, a key or a password.
+     */
+    refs: z.array(z.string()).optional(),
   })
   .openapi('AuditLinks');
 
 /** An audit event's links. */
 export type AuditLinks = z.infer<typeof AuditLinksSchema>;
+
+/**
+ * Who said yes on the card an action waited for (DOR-5626): their account,
+ * their name at the time, and whether they were signed in. `signedIn` false
+ * names no person: login was off, so nobody was signed in to say who answered.
+ * Its `accountId` is then the unidentified id (`unidentified`), never the
+ * owner's, and its name is "Local operator".
+ */
+export const AuditApproverSchema = z
+  .object({
+    accountId: z.string(),
+    name: z.string(),
+    signedIn: z.boolean(),
+  })
+  .openapi('AuditApprover');
+
+/** An audit event's approver. */
+export type AuditApprover = z.infer<typeof AuditApproverSchema>;
 
 /** One audit event, as a reader sees it. */
 export const AuditEventSchema = z
@@ -176,6 +223,8 @@ export const AuditEventSchema = z
      * (spec `member-checks` §7.2); absent for a member and on every older row.
      */
     member: z.literal('outside').optional(),
+    /** Who said yes on the card this action waited for; absent when none was answered. */
+    approver: AuditApproverSchema.optional(),
     prevHash: z.string(),
     hash: z.string(),
   })

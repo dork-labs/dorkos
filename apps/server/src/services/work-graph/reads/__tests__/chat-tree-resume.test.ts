@@ -6,7 +6,7 @@
  * handed in.
  */
 import { describe, expect, it } from 'vitest';
-import { OWNER_READER } from '../../../audit/visibility.js';
+import { OWNER_READER } from '../../../record/audit/visibility.js';
 import type { ChatLineage, LineageDescendant } from '../../chat-lineage.js';
 import type { LineageParent } from '../../lineage-reads.js';
 import { filterChatTree, type ChatTreeOrder } from '../chat-tree.js';

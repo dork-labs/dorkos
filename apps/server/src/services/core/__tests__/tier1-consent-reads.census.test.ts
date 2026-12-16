@@ -62,7 +62,7 @@ describe('Tier 1 consent reads (DOR-4400)', () => {
   }, 30_000);
 
   it.each([
-    ['apps/server/src/index.ts', 'heartbeat'],
+    ['apps/server/src/startup/steps/telemetry-extensions-runtimes.ts', 'heartbeat'],
     ['apps/server/src/startup/steps/telemetry-extensions-runtimes.ts', 'install'],
     ['apps/server/src/startup/steps/telemetry-extensions-runtimes.ts', 'usage'],
   ])('%s gates %s through resolveTier1ChannelConsent', (file, channel) => {

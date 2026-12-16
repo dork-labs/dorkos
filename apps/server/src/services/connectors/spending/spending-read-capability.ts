@@ -25,7 +25,7 @@ import { connectorSpending } from './spending-port.js';
 import { spendingSummary } from './spending-summary.js';
 
 /** `connectors.get_spending`: what the Spending block reads. */
-export const getSpendingCapability = defineCapability({
+const getSpendingCapability = defineCapability({
   id: 'connectors.get_spending',
   title: 'Read the monthly spend limit',
   description:

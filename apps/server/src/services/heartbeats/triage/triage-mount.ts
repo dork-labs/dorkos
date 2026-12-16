@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import type { Db } from '@dorkos/db';
 import type { HeartbeatChecks } from '@dorkos/shared/heartbeat-schemas';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import { configManager } from '../../core/config-manager.js';
 import { creditsCanBeHad } from '../../core/cloud/credits-availability.js';
 import { startHeartbeatTriage, stopHeartbeatTriage } from '../../decisions/triage-wiring.js';

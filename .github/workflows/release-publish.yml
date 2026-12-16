@@ -189,6 +189,11 @@ jobs:
           [[ "$(jq -r .commit "${receipts[0]}")" == "$RELEASE_EXPECTED_SHA" ]]
           [[ "$(jq -r .version "${receipts[0]}")" == "$RELEASE_VERSION" ]]
           cp "${cli[0]}" "$RUNNER_TEMP/packed/dorkos.tgz"
+          # The official npm stamp (ADR 261122-133041) must be in the package:
+          # a release without it would ship a build that never sends by default.
+          tar -xzOf "$RUNNER_TEMP/packed/dorkos.tgz" package/dist/build-stamps/npm.json |
+            jq -e --arg v "$RELEASE_VERSION" '.v == 1 and .channel == "npm" and .version == $v' > /dev/null ||
+            { echo "::error::dorkos.tgz has no npm build stamp for $RELEASE_VERSION."; exit 1; }
           cp "${receipts[0]}" "$RUNNER_TEMP/packed/release-receipt.json"
           gate=trusted/packages/cli/scripts/release-branch/publish-gate.ts
           packed=("$RUNNER_TEMP"/packed/*.tgz)
@@ -211,7 +216,10 @@ jobs:
     # Right before npm (DOR-5123; ADR 261118-135124 clause 6), after prepare so the
     # answer is fresh: main's scripts/release-gate.sh must print exactly SHIP for P
     # (first-parent on main, not reverted, no open auto-revert PR, its full run on
-    # main and its merge-queue checks green). REFUSE fails this job, so no publish.
+    # main and its merge-queue checks green, Security read every merge since the
+    # last release). It is given the tip prove checked, so each cherry-pick on the
+    # branch after P gets the same Security checks as its source merge on main.
+    # REFUSE fails this job, so no publish.
     needs: [prove, prepare]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -222,6 +230,9 @@ jobs:
       actions: read
       checks: read
       pull-requests: read
+      # Rule 4: Security's statuses on each merge, and the release-ok issues.
+      statuses: read
+      issues: read
     env:
       P: ${{ needs.prove.outputs.p }}
       # Their newest completed push/schedule run on P must have passed (#4257).
@@ -239,13 +250,18 @@ jobs:
             exit 1
           fi
           [[ "$P" =~ ^[0-9a-f]{40}$ && "$P" == "$RELEASE_BASE" ]]
+          # The tip prove proved (proof.ts refuses unless the branch tip is this SHA).
+          [[ "$RELEASE_EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
       - name: Check out main's gate script only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Main's commit this run's own file came from. Never the release branch.
+          # The gate sources ci/security/signoff.sh (Security's sign-off rules).
           ref: ${{ github.sha }}
           persist-credentials: false
-          sparse-checkout: scripts/release-gate.sh
+          sparse-checkout: |
+            scripts/release-gate.sh
+            ci/security/signoff.sh
           sparse-checkout-cone-mode: false
       - name: Ship only on the exact answer SHIP
         env:
@@ -254,7 +270,7 @@ jobs:
         run: |
           set -euo pipefail
           facts="$RUNNER_TEMP/release-gate-facts.json"
-          bash scripts/release-gate.sh facts "$RELEASE_VERSION" "$P" >"$facts"
+          bash scripts/release-gate.sh facts "$RELEASE_VERSION" "$P" "$RELEASE_EXPECTED_SHA" >"$facts"
           echo "::group::facts"
           cat "$facts"
           echo "::endgroup::"

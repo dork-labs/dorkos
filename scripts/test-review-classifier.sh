@@ -958,6 +958,7 @@ expected_fallback_step=$(
     "          claude_code_oauth_token: \${{ steps.review-fallback.outputs.use == 'oauth' && secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK || '' }}" \
     "          anthropic_api_key: \${{ steps.review-fallback.outputs.use == 'api_key' && secrets.CLAUDE_REVIEW_API_KEY || '' }}" \
     '          allowed_bots: *review-bots' \
+    '          restrict_untrusted_prs: *review-restrict' \
     '          prompt: *review-prompt' \
     '          claude_args: *review-claude-args'
 )
@@ -970,7 +971,7 @@ check "workflow: both attempts run the same pinned action" 2 \
 # Each alias has exactly one anchor, on the first attempt. An anchor moved to
 # another value, or a second anchor of the same name, would silently change
 # what the second attempt runs with.
-for name in review-env review-bots review-prompt review-claude-args; do
+for name in review-env review-bots review-restrict review-prompt review-claude-args; do
   check "workflow: anchor &$name is defined once" 1 "$(grep -c "&$name\( \|$\)" "$workflow")"
   check "workflow: alias *$name is used once" 1 "$(grep -c "\*$name$" "$workflow")"
 done

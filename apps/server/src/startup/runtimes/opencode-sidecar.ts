@@ -35,15 +35,20 @@ export function windowsOwnerResolver(
   return () => resolveWindowsSidecarOwner({ moduleUrl, architecture, manifestSha256 });
 }
 
+/** Resolve lazily from this server module's own build pins and supported checkout layout. */
+export function windowsHostOwnerResolver(dorkHome: string) {
+  return windowsOwnerResolver(
+    import.meta.url,
+    process.arch,
+    typeof __OPENCODE_OWNER_RECEIPTS__ === 'undefined' ? undefined : __OPENCODE_OWNER_RECEIPTS__,
+    dorkHome
+  );
+}
+
 /** Select the host's sidecar owner when registering the runtime. */
 export function composeOpenCodeSidecarOwnership(dorkHome: string) {
   if (process.platform === 'win32') {
-    const resolve = windowsOwnerResolver(
-      import.meta.url,
-      process.arch,
-      typeof __OPENCODE_OWNER_RECEIPTS__ === 'undefined' ? undefined : __OPENCODE_OWNER_RECEIPTS__,
-      dorkHome
-    );
+    const resolve = windowsHostOwnerResolver(dorkHome);
     return resolve && createWindowsSidecarPort(resolve);
   }
   if (process.platform !== 'darwin' && process.platform !== 'linux') return;

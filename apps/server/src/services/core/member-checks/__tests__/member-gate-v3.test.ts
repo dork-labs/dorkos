@@ -18,9 +18,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { auditEvents, type Db } from '@dorkos/db';
 import type { Member } from '@dorkos/shared/permissions';
-import { ActivityService } from '../../../activity/activity-service.js';
-import { wireAuditTrail } from '../../../audit/wire-audit-trail.js';
-import { resetAuditTrail } from '../../../audit/audit-trail.js';
+import { ActivityService } from '../../../record/activity/activity-service.js';
+import { wireAuditTrail } from '../../../record/audit/wire-audit-trail.js';
+import { resetAuditTrail } from '../../../record/audit/audit-trail.js';
 import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
 import type { CapabilityInvocationContext } from '../../capabilities/index.js';
 import { setMemberDirectory } from '../member-directory.js';
@@ -61,7 +61,7 @@ const KINDS: readonly Kind[] = [
     expect: OWNER,
   },
   {
-    name: 'the owner on Wi-Fi',
+    name: 'the owner on the network',
     context: { userId: OWNER_ID },
     owner: OWNER_ID,
     login: true,

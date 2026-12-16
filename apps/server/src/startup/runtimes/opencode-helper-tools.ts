@@ -1,4 +1,4 @@
-import { recordRuntimeToolCall, toolActorOf } from '../../services/audit/record-tool-use.js';
+import { recordRuntimeToolCall, toolActorOf } from '../../services/record/audit/record-tool-use.js';
 import type { OpenCodeRuntimeOptions } from '../../services/runtimes/opencode/runtime-options.js';
 
 /** Record native helper results through the parent chat's usual audit trail. */

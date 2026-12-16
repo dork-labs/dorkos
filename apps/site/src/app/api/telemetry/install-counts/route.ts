@@ -15,11 +15,14 @@
  *     returned. The response body is `{ counts: Record<packageName, number> }`
  *     and nothing else.
  *   - `fetchInstallCounts` filters to `marketplace = 'dorkos-community'` AND
- *     `outcome = 'success'`, so failed/cancelled installs never appear.
+ *     `outcome = 'success'`, so failed/cancelled installs never appear, and
+ *     keeps only names the DorkOS marketplace lists (DOR-5052), so a private
+ *     name an older DorkOS sent as written never appears. When the listing
+ *     cannot be loaded it throws, and this route answers with an empty map.
  *
  * Caching: successful responses set a CDN-friendly `Cache-Control` so the
  * aggregate query runs at most once per hour per region, mirroring the hourly
- * ISR the marketplace pages already rely on. On a database error the handler
+ * ISR the marketplace pages already rely on. On a database or listing error the handler
  * degrades to an empty map with `no-store` (so a transient blip is never cached
  * for an hour) and still responds `200` — a consumer that cannot read counts
  * simply omits the Popular sort.
@@ -38,7 +41,7 @@ const CACHE_CONTROL_OK = 'public, s-maxage=3600, stale-while-revalidate=86400';
 const CACHE_CONTROL_ERROR = 'no-store';
 
 /**
- * Handle the counts read. Always returns `200`; a database failure degrades to
+ * Handle the counts read. Always returns `200`; a database or listing failure degrades to
  * an empty map rather than surfacing backend health to callers.
  */
 export async function GET(): Promise<Response> {

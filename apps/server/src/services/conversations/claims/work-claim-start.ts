@@ -30,8 +30,7 @@ import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
 import { chatRefMarkdownLink } from '@dorkos/shared/session-link';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { chatTitleOf, maySeeChat } from '../chat-messages/chat-message-wiring.js';
-import { chatlessStartBirth } from '../../session/origin/session-started-by-store.js';
-import type { ChatStartBirth } from '../../session/origin/chat-start-birth.js';
+import { chatlessStartBirth, type ChatStartBirth } from '../../session/origin/chat-start-birth.js';
 import { normaliseClaimKey } from './work-claim-service.js';
 import { getWorkClaims } from './work-claim-current.js';
 import { inferWorkKey } from './work-claim-infer.js';
@@ -107,6 +106,7 @@ export async function claimSpinOff(
  * @param input - The call's arguments, the verified caller and the new chat's id.
  * @returns `null` to go ahead; otherwise the holding chat when the caller may
  *   read it, or the refusal sentence when it may not.
+ * @internal Exported for testing.
  */
 export async function claimForStart(input: ClaimForStartInput): Promise<ClaimForStartHold | null> {
   const claims = getWorkClaims();

@@ -10,6 +10,7 @@
  */
 import { expect } from 'vitest';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
+import { runtimeReads } from './runtime-conformance-reads.js';
 
 /**
  * Runtimes confined to one root folder, which refuse to start a session
@@ -24,12 +25,13 @@ const ROOT_CONFINED_RUNTIMES: readonly string[] = ['computer-local'];
  * @param runtime - A fresh runtime.
  * @param projectDir - The project folder.
  * @param seed - Starts a session in a folder and returns its id.
+ * @returns The session seeded at the project root for subsequent reads.
  */
 export async function assertSubfolderListing(
   runtime: AgentRuntime,
   projectDir: string,
   seed: (runtime: AgentRuntime, cwd: string) => Promise<string>
-): Promise<void> {
+): Promise<string> {
   const subfolder = `${projectDir}/packages/api`;
   const inside = await seed(runtime, subfolder);
   // `<project>-2` shares a character prefix with the project and no path
@@ -43,7 +45,7 @@ export async function assertSubfolderListing(
   // The project's own folder, so a wiring that seeds nothing listable fails here.
   const own = await seed(runtime, projectDir);
 
-  const listed = await runtime.listSessions(projectDir);
+  const listed = await runtimeReads.listSessions({ runtime, projectDir });
   const ids = listed.map((s) => s.id);
   expect(ids, 'the project’s own session must list at all').toContain(own);
   expect(ids, 'a session started in a subfolder belongs to the project').toContain(inside);
@@ -52,10 +54,13 @@ export async function assertSubfolderListing(
   } else {
     // With no sibling to leave out, the subfolder's own list is the control:
     // the project's session started above it, so it is not the subfolder's.
-    const nested = (await runtime.listSessions(subfolder)).map((s) => s.id);
+    const nested = (await runtimeReads.listSessions({ runtime, projectDir: subfolder })).map(
+      (s) => s.id
+    );
     expect(nested, 'a session in a parent folder is not the subfolder’s').not.toContain(own);
   }
   // Each row still says where it is really running: a listing that rewrote
   // `cwd` to the project would hide which folder an agent is in.
   expect(listed.find((s) => s.id === inside)?.cwd).toBe(subfolder);
+  return own;
 }

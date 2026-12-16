@@ -8,12 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { todos as todoTable, eq, todoTurns, type Db, type TodoRow } from '@dorkos/db';
 import type { WakeRequest } from '@dorkos/shared/turn-port';
-import { AuditLog } from '../../audit/audit-log.js';
-import { AccountIds } from '../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../audit/audit-trail.js';
+import { AuditLog } from '../../record/audit/audit-log.js';
+import { AccountIds } from '../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../record/audit/audit-trail.js';
 import { TodoService } from '../todo-service.js';
 import { TodoStore } from '../todo-store.js';
 import { TodoTurns } from '../todo-turns.js';
+import { runnerSeams } from './todo-turn-fixture.js';
 import type { TodoActor } from '../todo-authority.js';
 
 vi.mock('../../../lib/logger.js', () => ({
@@ -29,6 +30,7 @@ let todos: TodoService;
 function turnsWith(wake: (request: WakeRequest) => boolean): TodoTurns {
   return new TodoTurns({
     db,
+    ...runnerSeams(db),
     prepare: async (request) => ({ sessionId: 'chat-1', content: request.content, tier: 'owner' }),
     wake,
     isPaused: () => false,
@@ -76,11 +78,13 @@ describe('a to-do turn’s wake', () => {
     ]);
   });
 
-  it('takes its row with it when it cannot be saved: nothing is counted that will not run', async () => {
+  it('keeps the to-do waiting when its wake cannot be saved: nothing is counted that will not run', async () => {
     const turns = turnsWith(() => {
       throw new Error('the outbox is gone');
     });
-    await expect(turns.request(personTodo('Ship it'), null)).rejects.toThrow(/outbox/);
-    expect(db.select().from(todoTurns).all()).toEqual([]);
+    await turns.request(personTodo('Ship it'), null);
+    expect(db.select().from(todoTurns).all()).toEqual([
+      expect.objectContaining({ status: 'retry', sessionId: null }),
+    ]);
   });
 });

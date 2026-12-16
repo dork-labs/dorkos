@@ -1,11 +1,12 @@
 /**
  * Small pieces every marketplace package command shares: how `--project` is
- * sent, how a path is echoed back in a hint, and how a server older than the
- * CLI is explained.
+ * sent, how a path is echoed back in a hint, how a server older than the CLI
+ * is explained, and how a server with the marketplace off is recognised.
  *
  * @module lib/package-commands
  */
 import path from 'node:path';
+import { MARKETPLACE_OFF_CODES } from '@dorkos/shared/constants';
 import { ApiError } from './api-client.js';
 
 /**
@@ -15,6 +16,24 @@ import { ApiError } from './api-client.js';
 export const OLDER_SERVER_MESSAGE =
   'Error: the running DorkOS is older than this CLI and cannot do this yet. ' +
   'Restart DorkOS, then try again.';
+
+/** Every code the server's marketplace stand-in answers with. */
+const MARKETPLACE_OFF: ReadonlySet<string> = new Set(Object.values(MARKETPLACE_OFF_CODES));
+
+/**
+ * Whether an error means the marketplace is not running on that server
+ * (DOR-4777): Relay is off, or something it needs failed to start. Its
+ * message is then one sentence saying which, and the whole marketplace is
+ * off, so a caller that would print it per package prints it once instead.
+ * Most callers need nothing: the sentence is the error's message, and a 503
+ * is never {@link isOlderServer}.
+ *
+ * @param err - The thrown value.
+ * @returns True for the stand-in's answer.
+ */
+export function isMarketplaceOff(err: unknown): boolean {
+  return err instanceof ApiError && err.code !== undefined && MARKETPLACE_OFF.has(err.code);
+}
 
 /**
  * Resolve a `--project` value against the caller's working directory.

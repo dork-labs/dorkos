@@ -7,7 +7,7 @@
  */
 import type { Db } from '@dorkos/db';
 import type { WakersOffReader } from './wakers-off-capability.js';
-import { auditTrail } from '../../audit/audit-trail.js';
+import { auditTrail } from '../../record/audit/audit-trail.js';
 import { configManager } from '../../core/config-manager.js';
 import { agentPause } from '../../mesh/pause/index.js';
 import type { BeatAgent } from '../beat-runner.js';

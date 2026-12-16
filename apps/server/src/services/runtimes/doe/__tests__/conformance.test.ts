@@ -156,6 +156,7 @@ runtimeConformance(() => makeRuntime(), {
   },
   projectDir,
   expectHistory: false,
+  catalogFixture: () => makeRuntime(),
   makeFailingRuntime: () => failed('The model request failed.'),
   makeCompactingRuntime: () => {
     const runtime = makeRuntime({ resolveModel: async () => ({ ...model, contextWindow: 8192 }) });

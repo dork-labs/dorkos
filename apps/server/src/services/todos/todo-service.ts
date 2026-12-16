@@ -13,7 +13,7 @@
  *   title or notes lowers the stored authority to the lower of the row's and the actor's, and adds
  *   the actor's marks.
  * - **Agents change only their own** (Must 6, a build gate): an agent changes the state only of
- *   to-dos assigned to it, and reassigns only to-dos it made (`todo-policy.ts`).
+ *   to-dos assigned to it or closes one it gave, and reassigns only ones it made (`todo-policy.ts`).
  * - **No loops** (Must 5, in part): an agent-made to-do is one deeper than the to-do whose turn
  *   made it, and can never go to an agent already in its chain (A → B → A).
  * - **States:** done is `kept`, declined is `dropped` with a required note, and `missed` is only
@@ -26,7 +26,7 @@ import { ulid } from 'ulidx';
 import type { TodoRow } from '@dorkos/db';
 import type { AuditChange } from '@dorkos/shared/audit-schemas';
 import type { TodoState } from '@dorkos/shared/todo-promise-schemas';
-import { recordAudit } from '../audit/audit-trail.js';
+import { recordAudit } from '../record/audit/audit-trail.js';
 import { mergeMarks, NO_MARKS, type TurnMarks } from '../core/turn-power/turn-marks.js';
 import {
   agentWordsMarks,
@@ -49,12 +49,14 @@ import {
   PERSON_ASSIGNER,
 } from './todo-promise-service.js';
 import { isOverdue } from './todo-promise-view.js';
-import { listTodoRows } from './todo-list.js';
+import { listTodoRows, type TodoListFilter } from './todo-list.js';
+import { readChain } from './turns/todo-turn-chain.js';
 import {
   mayChangeState,
   mayEdit,
   mayRank,
   mayReassign,
+  newTodoFields,
   requireMayGiveAgentWork,
 } from './todo-policy.js';
 import type { TodoPatch, TodoStore } from './todo-store.js';
@@ -93,6 +95,10 @@ export interface NewTodo {
   readonly notes?: string;
   /** The assignee's sort key. */
   readonly rank?: string;
+  /** The folder its turn works in, a full path; only some makers may name one (`mayNameFolder`). */
+  readonly folder?: string;
+  /** A longer prompt for its turn: the person's own is an instruction, anyone else's is fenced. */
+  readonly brief?: string;
   /** The message it was made from. */
   readonly source?: TodoSource;
 }
@@ -151,6 +157,8 @@ export interface Todo {
   sourceAuthor: string | null;
   titleFromSource: boolean;
   notes: string | null;
+  /** The folder its turn works in, or null for the agent's own. */
+  folder: string | null;
   note: string | null;
   rank: string | null;
   chainDepth: number;
@@ -164,23 +172,7 @@ export interface Todo {
   closedAt: string | null;
 }
 
-/** Which to-dos a list shows, and how. Every field is optional. */
-export interface TodoListFilter {
-  /** `mine` (assigned to the person, the default), `by-me`, `agents`, or `everyone`. */
-  view?: 'mine' | 'by-me' | 'agents' | 'everyone';
-  /** Only to-dos assigned to this agent. */
-  agentId?: string;
-  /** Only to-dos from this room. */
-  roomId?: string;
-  /** Only those overdue, due today, due within a week, or with no date. */
-  due?: 'overdue' | 'today' | 'week' | 'none';
-  /** Include done and declined ones. */
-  showDone?: boolean;
-  /** `due` (soonest first, the default) or `rank` (the assignee's own order). */
-  sort?: 'due' | 'rank';
-  /** How many to return at most. */
-  limit?: number;
-}
+export type { TodoListFilter } from './todo-list.js';
 
 /** A list read. */
 export interface TodoList {
@@ -217,18 +209,6 @@ export interface TodoServiceDeps {
 }
 
 /**
- * Read the stored chain. An unreadable chain is refused rather than read as empty: an empty chain
- * would let the to-do go back to an agent already in it.
- */
-function readChain(stored: string): string[] {
-  const value: unknown = JSON.parse(stored);
-  if (!Array.isArray(value) || !value.every((v) => typeof v === 'string')) {
-    throw new Error('todos.chain_agents is not a list of agent ids');
-  }
-  return value;
-}
-
-/**
  * Turn a stored row into what readers see.
  *
  * @param row - The stored row.
@@ -254,6 +234,7 @@ export function toTodo(row: TodoRow, now: number): Todo {
     sourceAuthor: row.sourceAuthor,
     titleFromSource: row.titleFromSource,
     notes: row.notes,
+    folder: row.folder,
     note: row.note,
     rank: row.rank,
     chainDepth: row.chainDepth,
@@ -307,9 +288,10 @@ export class TodoService {
    * @param actor - Who is making it, as the server established it.
    * @param input - What it is and who it is for.
    * @param parent - The to-do whose turn the actor is in, when the turns layer recorded one.
-   * @throws {TodoPromiseError} `UNKNOWN_AGENT`, `NOT_YOURS` (another space, or an agent already in
-   *   the chain), `NOTHING_TO_CHANGE` (an empty title), `PAST_DUE`, or `HELD_DEVICE` (an agent's
-   *   to-do from a held network device).
+   * @throws {TodoPromiseError} `UNKNOWN_AGENT`, `NOT_YOURS` (another space, an agent already in
+   *   the chain, or a folder this maker may not name), `NOTHING_TO_CHANGE` (an empty title, a
+   *   folder that is not a full path), `PAST_DUE`, or `HELD_DEVICE` (an agent's to-do from a held
+   *   network device).
    */
   create(actor: TodoActor, input: NewTodo, parent?: TodoParent): Todo {
     if (input.assignee.kind === 'agent') requireMayGiveAgentWork(actor);
@@ -373,6 +355,8 @@ export class TodoService {
       sourceAuthor: input.source?.author ?? null,
       roomId: input.roomId ?? null,
       notes: input.notes ?? null,
+      // Where its turn works and its longer prompt, as checked (DOR-5704).
+      ...newTodoFields(actor, input),
       rank: input.rank ?? null,
     };
     this.deps.store.insert(row);
@@ -381,6 +365,7 @@ export class TodoService {
       { field: 'assignee', after: assigneeLabel(row) },
       { field: 'authority', after: row.authority },
       ...(row.sourceRoomEntryId ? [{ field: 'sourceEntryId', after: row.sourceRoomEntryId }] : []),
+      ...(row.folder ? [{ field: 'folder', after: row.folder }] : []),
     ]);
     if (actor.kind === 'agent' && row.ownerAccount) {
       this.deps.store.recordPersonAsk(actor.agentId, row.id, row.createdAt);
@@ -423,8 +408,8 @@ export class TodoService {
 
     if (change.state !== undefined && change.state !== row.state) {
       this.require(
-        mayChangeState(row, actor),
-        'Only the person, or the agent it is assigned to, can change whether it is done.'
+        mayChangeState(row, actor, change.state),
+        'Only the person or its assignee can change whether it is done; its giver can close it.'
       );
       if (change.state === 'dropped' && !change.note?.trim()) {
         throw new TodoPromiseError(
@@ -447,8 +432,8 @@ export class TodoService {
     }
     if (change.note !== undefined) {
       this.require(
-        mayChangeState(row, actor),
-        'Only the person, or the agent it is assigned to, can write how it ended.'
+        mayChangeState(row, actor, change.state),
+        'Only the person or its assignee can write how it ended; its giver can when closing it.'
       );
       patch.note = change.note.trim() || null;
       touchesWords = true;
@@ -507,6 +492,11 @@ export class TodoService {
       const chain = this.reassignChain(row, actor, change.assignee, parent);
       patch.agentId = change.assignee.kind === 'agent' ? change.assignee.agentId : null;
       patch.ownerAccount = change.assignee.kind === 'person' ? change.assignee.account : null;
+      // A folder was checked for its first agent and its maker; it never moves with the to-do.
+      if (row.folder !== null) {
+        patch.folder = null;
+        audit.push({ field: 'folder', before: row.folder, after: null });
+      }
       patch.chainDepth = chain.depth;
       patch.chainAgents = JSON.stringify(chain.agents);
       patch.dueNotifiedAt = null;
@@ -643,7 +633,7 @@ export class TodoService {
   }
 
   /** Write the audit row for one change: the actor, the chain depth and the authority applied. */
-  private audit(
+  audit(
     row: TodoRow,
     actor: TodoActor,
     action: string,

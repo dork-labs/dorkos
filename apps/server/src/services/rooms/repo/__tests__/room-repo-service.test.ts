@@ -25,7 +25,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { rooms, type Db } from '@dorkos/db';
 import type { Room } from '@dorkos/shared/room-schemas';
 import { ROOM_REPO_CAP_DEFAULTS } from '@dorkos/shared/room-repo';
-import { recordAudit } from '../../../audit/audit-trail.js';
+import { recordAudit } from '../../../record/audit/audit-trail.js';
 import type { AuthorRecord } from '../../author-registry.js';
 import { RoomError } from '../../room-errors.js';
 import { RoomRepoStore } from '../room-repo-store.js';
@@ -36,7 +36,7 @@ import { commitAll, commitsAheadOfMain, hasUncommittedChanges, runGit } from '..
 import { removeFixtureTree, silenceGitAutoMaintenance } from './fixture-git.js';
 import { viewerOfId } from '../../__tests__/room-viewers.js';
 
-vi.mock('../../../audit/audit-trail.js', () => ({ recordAudit: vi.fn() }));
+vi.mock('../../../record/audit/audit-trail.js', () => ({ recordAudit: vi.fn() }));
 
 const ROOM_ID = '01ROOMAAAAAAAAAAAAAAAAAAAA';
 const OPERATOR = viewerOfId('author-operator');

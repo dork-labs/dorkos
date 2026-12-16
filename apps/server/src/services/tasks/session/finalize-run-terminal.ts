@@ -8,7 +8,7 @@ import {
 import { withSleepBlame } from '@dorkos/shared/schedule-notice-copy';
 import type { TaskStore } from '../task-store.js';
 import type { RunAccounting } from '../run-accounting.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { emitRunActivity } from '../run-activity.js';
 import { TaskRunSkippedError } from '../execution/task-run-endings.js';
 import type { RunDeadline } from '../timing/wake-settle.js';

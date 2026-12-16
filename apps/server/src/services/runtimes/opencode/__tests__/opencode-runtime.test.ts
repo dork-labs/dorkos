@@ -13,7 +13,7 @@ import {
   SCOUT,
   setUpScopedAuditTrail,
   toolRows,
-} from '../../../audit/__tests__/tool-use-harness.js';
+} from '../../../record/audit/__tests__/tool-use-harness.js';
 import { openCodeHelperTools } from '../../../../startup/runtimes/opencode-helper-tools.js';
 import { SESSIONS } from '../../../../config/constants.js';
 import {

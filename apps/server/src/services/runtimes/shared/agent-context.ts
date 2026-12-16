@@ -37,6 +37,7 @@ import {
 import { renderTraits, DEFAULT_TRAITS } from '@dorkos/shared/trait-renderer';
 import type { UserProfile } from '@dorkos/shared/config-schema';
 import type { MemorySnapshot } from '@dorkos/shared/memory-provider';
+import { memoryFullnessLine } from '@dorkos/shared/memory-tidy';
 import {
   MEMORY_FENCE_LABEL,
   MEMORY_FENCE_PREAMBLE,
@@ -292,9 +293,8 @@ You are one session of this agent. Other sessions of you exist in other rooms, D
  * that is present renders. A file confirmed absent renders NOTHING — not a
  * placeholder, not "you have no notes yet", because a sentence like that after
  * a failed read is an invitation to write over memory the agent could not see.
- * A read that FAILED also renders nothing, and logs, because the difference
- * between "there is nothing" and "I could not tell" is exactly the difference
- * somebody needs to see in a log.
+ * A read that FAILED also renders nothing, and logs: "there is nothing" and "I
+ * could not tell" differ in exactly what somebody needs to see in a log.
  *
  * A file over the cap — only reachable by editing it on disk, since both the
  * tool and the wire refuse to cross it — renders exactly `MEMORY_MAX_CHARS`
@@ -339,9 +339,8 @@ async function buildMemoryBlock(
   } catch (err) {
     // The port promises `getSnapshot` never throws for an absent or unreadable
     // memory, and the builtin provider keeps that promise. This catch is for the
-    // provider that does not — a future backend, a misconfigured one — because
-    // the cost of being wrong here is a thrown error on the way INTO a turn,
-    // which would take the conversation down over a notes file.
+    // provider that does not, because a throw here on the way INTO a turn would
+    // take the conversation down over a notes file.
     logger.warn('[Memory] Memory provider threw reading %s: %s', agentPath, String(err));
     return notesOnlyBlock(notesLine);
   }
@@ -368,10 +367,11 @@ async function buildMemoryBlock(
   // there IS content to show. The far more common first-bench shape — `builtin`
   // starting from its own empty scaffold — is `'absent'` above, which still
   // renders nothing; see the registry's own docblock for why that half stays
-  // unfixed here.
+  // unfixed here. How full the file is rides here too, so notes stay tight (DOR-4311).
   const notes = [
     ...(snapshot.warning ? [snapshot.warning] : []),
     ...(runtimeFacts().promptFacts().memoryBenched ? [MEMORY_PROVIDER_BENCHED_NOTICE] : []),
+    memoryFullnessLine(snapshot.content.length),
   ];
 
   const fence = fenceUntrustedBlock(snapshot.content, {
@@ -513,7 +513,10 @@ async function buildEnvBlock(
     `Platform: ${facts.platform}`,
     `OS Version: ${facts.osVersion}`,
     `Node.js: ${facts.node}`,
-    `Hostname: ${facts.hostname}`,
+    // Which computer the agent runs on, said only on an agent computer (W12): a Mac's is unchanged.
+    ...(facts.computer !== undefined
+      ? [`Computer: ${facts.computer}, an agent computer; its home runs your DorkOS tools`]
+      : []),
   ];
 
   return `<env>\n${lines.join('\n')}\n</env>`;

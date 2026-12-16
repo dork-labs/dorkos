@@ -14,7 +14,7 @@ import { readAsarDirectory } from './asar-directory';
 import { samePathTree } from './same-path-tree';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { LOGIN_SHELL_PATH_MARKER } from '../src/shared/login-shell-path';
+import { LOGIN_SHELL_PROBE_SCRIPT } from '../src/shared/login-shell-path';
 import { TRAY_IMAGE_FILES } from '../src/shared/tray-images';
 import { assertTunnelBinaryUnpacked, TUNNEL_BINARY } from './smoke-tunnel-binary';
 import {
@@ -22,6 +22,7 @@ import {
   seedCompanyCertificate,
 } from './smoke-company-certificates';
 import { relaxAdhocLibraryValidation } from './smoke-codesign';
+import { bootLogChecks } from './smoke-boot-log';
 
 /**
  * Packaged-runtime smoke test for the macOS desktop app.
@@ -69,11 +70,12 @@ const RELEASE_DIR = path.join(DESKTOP_PKG, 'release');
 /**
  * How long to wait for the packaged app's server to answer `/api/health`.
  *
- * The app's own ceiling is 70s (`src/shared/boot-timeouts.ts` — the parent's
- * wait for the server child's `ready` message), and a cold runner pays app
- * launch plus first-run DB migrations on top of it. Deliberately generous:
- * polling returns the moment the server answers, so a healthy boot never pays
- * the ceiling — only a broken one does, once.
+ * Far below the app's own limits (`src/shared/boot-timeouts.ts`: ten minutes
+ * of silence, 30 from spawn), which are sized for a large data folder. This
+ * fresh home has almost nothing in it, so a cold runner's app launch plus
+ * first-run migrations fit easily, and a boot slower than this is worth failing
+ * on. Polling returns the moment the server answers, so a healthy boot never
+ * pays the ceiling — only a broken one does, once.
  */
 const SERVER_READY_BUDGET_MS = 120_000;
 
@@ -130,24 +132,6 @@ const FAKE_OPENCODE_VERSION = '0.0.0-dorkos-smoke';
  * drawn entirely from config and the payload never mentioned it.
  */
 const EXPECTED_RUNTIMES = ['claude-code', 'codex', 'opencode'];
-
-/**
- * Log lines that are a failed boot on their own, whatever else went right.
- *
- * Both were on every launch of 0.61.0, and neither made the app fail to start —
- * which is exactly why they need asserting here rather than being left to
- * whoever reads the log.
- */
-const FORBIDDEN_LOG_LINES: ReadonlyArray<{ pattern: string; why: string }> = [
-  {
-    pattern: 'Compilation failed for marketplace',
-    why: "the bundled marketplace extension could not be compiled — esbuild's per-platform binary is missing or unspawnable",
-  },
-  {
-    pattern: 'runtime listing degraded',
-    why: 'the session list was refused — almost always a default working directory outside the boundary (DORKOS_DEFAULT_CWD)',
-  },
-];
 
 /** The `/api/health` payload this smoke asserts against (apps/server/src/routes/health.ts). */
 interface HealthResponse {
@@ -211,7 +195,7 @@ const PACKAGED_APP_BUNDLE = 'DorkOS.app';
  * @returns Absolute path to the `.app` bundle.
  * @throws If no packaged app is present.
  */
-function findPackagedApp(): string {
+export function findPackagedApp(): string {
   // electron-builder names the dir per arch (`mac-arm64`, `mac-x64`, plain
   // `mac` for a universal build), so match the family rather than one name.
   const archDirs = existsSync(RELEASE_DIR)
@@ -339,7 +323,7 @@ function childPids(pid: number): number[] {
 }
 
 /** Every pid in `rootPid`'s process tree, including `rootPid` itself. */
-function processTree(rootPid: number): number[] {
+export function processTree(rootPid: number): number[] {
   const pids = [rootPid];
   for (let i = 0; i < pids.length; i++) {
     for (const child of childPids(pids[i])) {
@@ -350,7 +334,7 @@ function processTree(rootPid: number): number[] {
 }
 
 /** A listening socket found in the app's process tree. */
-interface Endpoint {
+export interface Endpoint {
   /** Host as reported by lsof, already in URL form (`127.0.0.1`, `[::1]`). */
   host: string;
   /** TCP port. */
@@ -372,7 +356,7 @@ interface Endpoint {
  *
  * @param pids - The process tree to inspect.
  */
-function listeningEndpoints(pids: number[]): Endpoint[] {
+export function listeningEndpoints(pids: number[]): Endpoint[] {
   let output: string;
   try {
     // -F n → machine-readable output, one `n<host>:<port>` line per socket.
@@ -404,7 +388,7 @@ function listeningEndpoints(pids: number[]): Endpoint[] {
  * @param endpoint - The candidate socket.
  * @returns The parsed health payload, or `null` if this is not our server.
  */
-async function probeHealth(endpoint: Endpoint): Promise<HealthResponse | null> {
+export async function probeHealth(endpoint: Endpoint): Promise<HealthResponse | null> {
   try {
     const response = await fetch(`http://${endpoint.host}:${endpoint.port}/api/health`, {
       signal: AbortSignal.timeout(HEALTH_PROBE_TIMEOUT_MS),
@@ -418,7 +402,7 @@ async function probeHealth(endpoint: Endpoint): Promise<HealthResponse | null> {
 }
 
 /** A launched packaged app, with everything the smoke needs to observe it. */
-interface LaunchedApp {
+export interface LaunchedApp {
   /** pid of the app's main process. */
   pid: number;
   /** Exit code, once the process has exited; `null` if a signal killed it. */
@@ -434,7 +418,7 @@ interface LaunchedApp {
 }
 
 /** A stand-in for the user's login shell, and the tool only it can reveal. */
-interface FakeLoginShell {
+export interface FakeLoginShell {
   /** Path to hand the app as `$SHELL`. */
   shell: string;
   /** The directory the shell's PATH adds, holding the fake `opencode`. */
@@ -458,12 +442,12 @@ interface FakeLoginShell {
  * reads what it prints, not that a real zsh parses the flags. What it does NOT
  * fake is the answer's shape — it exports a PATH and then runs the real `env`,
  * so the app parses a genuine environment dump exactly as it would from a real
- * shell (see `PROBE_SCRIPT` in `src/main/shell-path.ts` for why the probe asks
- * that way).
+ * shell (see `LOGIN_SHELL_PROBE_SCRIPT` in `src/shared/login-shell-path.ts` for
+ * why the probe asks that way).
  *
  * @param dir - A throwaway directory to build the fixture in.
  */
-function createFakeLoginShell(dir: string): FakeLoginShell {
+export function createFakeLoginShell(dir: string): FakeLoginShell {
   const binDir = path.join(dir, 'bin');
   mkdirSync(binDir, { recursive: true });
 
@@ -477,7 +461,7 @@ function createFakeLoginShell(dir: string): FakeLoginShell {
     `#!/bin/sh\n` +
       `PATH="${binDir}:${LAUNCHD_PATH}"\n` +
       `export PATH\n` +
-      `printf %s '${LOGIN_SHELL_PATH_MARKER}'; env; printf %s '${LOGIN_SHELL_PATH_MARKER}'\n`,
+      `${LOGIN_SHELL_PROBE_SCRIPT}\n`,
     'utf-8'
   );
   chmodSync(shell, 0o755);
@@ -527,7 +511,7 @@ function createFakeLoginShell(dir: string): FakeLoginShell {
  * @param home - Absolute path to the throwaway home directory.
  * @param loginShell - The fake login shell to hand the app as `$SHELL`.
  */
-function launchApp(appPath: string, home: string, loginShell: FakeLoginShell): LaunchedApp {
+export function launchApp(appPath: string, home: string, loginShell: FakeLoginShell): LaunchedApp {
   const executable = path.join(appPath, 'Contents', 'MacOS', path.basename(appPath, '.app'));
   const child = spawn(executable, [], {
     env: {
@@ -616,7 +600,7 @@ async function waitForHealthyServer(
  * @param app - The launched app.
  * @throws If the app is still running after {@link QUIT_BUDGET_MS}.
  */
-async function quitApp(app: LaunchedApp): Promise<void> {
+export async function quitApp(app: LaunchedApp): Promise<void> {
   app.terminate('SIGTERM');
   const deadline = Date.now() + QUIT_BUDGET_MS;
   while (Date.now() < deadline) {
@@ -938,9 +922,8 @@ async function assertAppSeesItsMachine(
       (sessions.warnings ?? []).length === 0,
       () => JSON.stringify(sessions.warnings)
     ),
-    ...FORBIDDEN_LOG_LINES.map(({ pattern, why }) =>
-      claim(`no "${pattern}" in the app's output`, !logs.includes(pattern), () => why)
-    ),
+    // Lines the output must not and must carry (`smoke-boot-log.ts`).
+    ...bootLogChecks(logs),
   ];
 
   for (const { label, failure } of assertions) {

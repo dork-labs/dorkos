@@ -68,6 +68,12 @@ export const APPROVAL_DETAIL_STORED_MAX_LENGTH = 16_000;
 export const APPROVAL_SUBJECT_LABEL_MAX_LENGTH = 60;
 
 /**
+ * Longest a subject's folder may be on the card. A folder is checked by its
+ * end, so the server keeps the end of a longer one and marks the cut.
+ */
+export const APPROVAL_SUBJECT_PLACE_MAX_LENGTH = 160;
+
+/**
  * The kinds of thing an approval can act ON.
  *
  * Deliberately a closed set, and deliberately only as long as the set of
@@ -81,9 +87,11 @@ export const APPROVAL_SUBJECT_LABEL_MAX_LENGTH = 60;
  * an app, which one agent can approve for another (spec `agent-grant-autonomy`):
  * its label names the agent that asked and the app. A connected app's action is
  * not a subject kind: it needs the app, the account, the action and its
- * arguments, which {@link ApprovalServiceActionSchema} carries instead.
+ * arguments, which {@link ApprovalServiceActionSchema} carries instead. A published
+ * page has no resolver: the page capabilities name it themselves
+ * (`describeApprovalSubject`), by its title on DorkOS Publish.
  */
-export const APPROVAL_SUBJECT_KINDS = ['agent', 'task', 'room', 'agent_request'] as const;
+export const APPROVAL_SUBJECT_KINDS = ['agent', 'task', 'room', 'agent_request', 'page'] as const;
 
 /** What kind of thing an approval acts on. */
 export type ApprovalSubjectKind = (typeof APPROVAL_SUBJECT_KINDS)[number];
@@ -112,11 +120,36 @@ export const ApprovalSubjectSchema = z
     label: z.string().max(APPROVAL_SUBJECT_LABEL_MAX_LENGTH),
     /** The raw id the caller passed, shown so the name can be checked against it. */
     id: z.string().max(APPROVAL_SUBJECT_LABEL_MAX_LENGTH),
+    /**
+     * Where it lives, in short form (`~/agents/scribe`), when the card checks it
+     * by its folder: shown under the name in place of the id (DOR-5626).
+     */
+    place: z.string().max(APPROVAL_SUBJECT_PLACE_MAX_LENGTH).optional(),
   })
   .openapi('ApprovalSubject');
 
 /** The thing an approval would act on, named. */
 export type ApprovalSubject = z.infer<typeof ApprovalSubjectSchema>;
+
+/**
+ * A subject's folder as a card shows it (DOR-5626): a folder in this
+ * computer's home in short form (`~/agents/scribe`), anyone else's folder as it
+ * is, and a long one cut from the front, since a folder is checked by its end.
+ * For display only: the write compares the real folder, never this.
+ *
+ * @param folder - The absolute folder.
+ * @param home - This computer's home folder, when known.
+ */
+export function approvalSubjectPlace(folder: string, home: string | undefined): string {
+  const inHome =
+    home !== undefined &&
+    home.length > 1 &&
+    (folder === home || folder.startsWith(`${home}/`) || folder.startsWith(`${home}\\`));
+  const shown = inHome ? `~${folder.slice(home.length)}` : folder;
+  return shown.length <= APPROVAL_SUBJECT_PLACE_MAX_LENGTH
+    ? shown
+    : `…${shown.slice(shown.length - APPROVAL_SUBJECT_PLACE_MAX_LENGTH + 1)}`;
+}
 
 /** Most argument lines an approval card shows for one connected-app action. */
 export const APPROVAL_SERVICE_ACTION_MAX_DETAILS = 6;
@@ -173,7 +206,23 @@ export const ApprovalServiceRecipientSchema = z
 export type ApprovalServiceRecipient = z.infer<typeof ApprovalServiceRecipientSchema>;
 
 /** Control (C0, C1) and format characters, plus the line and paragraph separators. */
-const HIDDEN_RECIPIENT_CHARACTERS = /[\p{Cc}\p{Cf}\u{2028}\u{2029}]/gu;
+const HIDDEN_APPROVAL_CHARACTERS = /[\p{Cc}\p{Cf}\u{2028}\u{2029}]/gu;
+
+/**
+ * Text for a card with every control, direction or other invisible format
+ * character shown as a visible `<U+…>` marker, so it reads as it is. Not cut:
+ * a recipient ({@link inertRecipientText}) and a subject's folder (DOR-5626)
+ * each cut to their own cap afterwards.
+ *
+ * @param text - Text from outside DorkOS, as it is.
+ * @returns The same text with each such character replaced by its marker.
+ */
+export function revealHiddenApprovalText(text: string): string {
+  return text.replace(
+    HIDDEN_APPROVAL_CHARACTERS,
+    (ch) => `<U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}>`
+  );
+}
 
 /**
  * A recipient made inert for the card (DOR-4592): every hidden character shown
@@ -186,10 +235,7 @@ const HIDDEN_RECIPIENT_CHARACTERS = /[\p{Cc}\p{Cf}\u{2028}\u{2029}]/gu;
  * @returns The text to show, and whether the cap had to shorten it.
  */
 export function inertRecipientText(text: string): { text: string; shortened: boolean } {
-  const shown = text.replace(
-    HIDDEN_RECIPIENT_CHARACTERS,
-    (ch) => `<U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}>`
-  );
+  const shown = revealHiddenApprovalText(text);
   if (shown.length <= APPROVAL_SERVICE_RECIPIENT_MAX_LENGTH) {
     return { text: shown, shortened: false };
   }
@@ -488,6 +534,12 @@ export const MarketplacePackageSummarySchema = z
     risks: z.array(MarketplaceRiskSchema),
     /** Update only: things it already runs that stay exactly the same. */
     unchangedCount: z.number().int().min(0),
+    /**
+     * Update only: npm libraries it already downloads, declared the same way
+     * (DOR-2393). Counted apart from {@link unchangedCount}: a library is not
+     * something the package runs on its own. Absent from older servers.
+     */
+    unchangedLibraryCount: z.number().int().min(0).optional(),
     /** Update only: one line said for the whole package, shown under its verdict. */
     note: z.string().max(4_000).optional(),
   })
@@ -567,8 +619,8 @@ export const PendingApprovalSchema = z
      * not just a display label.
      *
      * Not the same question as `requestedBy`, and the difference is a trap worth
-     * naming: `requestedBy` is a display LABEL, and the marketplace confirmation
-     * flow sets it on approvals that carry no agent path at all.
+     * naming: `requestedBy` is a display LABEL, and some raise paths (a
+     * template or workspace card) set it with no agent path behind it.
      *
      * Required rather than optional on purpose. An absent boolean reads as `false`
      * by accident, which would be right today and silently wrong the first time a

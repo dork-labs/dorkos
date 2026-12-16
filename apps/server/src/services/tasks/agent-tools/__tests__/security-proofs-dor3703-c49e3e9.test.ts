@@ -95,9 +95,9 @@ import {
   initPermissionGate,
   resetPermissionGate,
 } from '../../../core/capabilities/permission-enforcement.js';
-import { AuditLog } from '../../../audit/audit-log.js';
-import { AccountIds } from '../../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../../audit/audit-trail.js';
+import { AuditLog } from '../../../record/audit/audit-log.js';
+import { AccountIds } from '../../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-trail.js';
 import {
   clearTestHomes,
   registerEveryFolderAsHome,
@@ -361,7 +361,7 @@ describe('tasks_* and an agent’s mode or approval', () => {
     it('[PR, fixed MUST-B] restart mid-run: a scheduled run’s spin-off keeps its run lineage and cannot raise a sibling task to Bypass', async () => {
       const { createTestDb: mk } = await import('@dorkos/test-utils/db');
       const { SessionStartedByStore, setSessionStartedByStore } =
-        await import('../../../session/origin/session-started-by-store.js');
+        await import('../../../conversations/chat-origin/session-started-by-store.js');
       const { noteRunSession, resetActiveRunSessions } =
         await import('../../session/active-run-sessions.js');
       const startedBy = new SessionStartedByStore(mk());

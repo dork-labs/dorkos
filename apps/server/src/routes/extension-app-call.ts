@@ -22,14 +22,14 @@ import {
   type ExtensionManifest,
 } from '@dorkos/extension-api';
 import { problem } from '@dorkos/http-kit';
-import { recordAudit } from '../services/audit/audit-trail.js';
+import { recordAudit } from '../services/record/audit/audit-trail.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { CALLER_TOKEN_HEADER, isNotAWindow, resolveCallerToken } from './extension-caller-token.js';
 import { EXTENSION_ID_HEADER } from './extension-write-binding.js';
 
 /** The header naming the app a call came from. Only the host sets it. */
-export const CALLER_APP_HEADER = 'x-dorkos-caller-app';
+const CALLER_APP_HEADER = 'x-dorkos-caller-app';
 
 /** What this check reads about each app, from the extension manager. */
 export interface AppCallRecords {

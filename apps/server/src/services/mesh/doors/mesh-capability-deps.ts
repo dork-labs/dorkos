@@ -9,7 +9,7 @@ import type { TopologyView } from '@dorkos/shared/mesh-schemas';
 import type { PageCaller } from '../../../lib/paging/caller-reader-key.js';
 
 import type { CapabilityDeps } from '../../core/capabilities/index.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { seedHeartbeatFile } from '../../heartbeats/heartbeat-file.js';
 
 declare module '../../core/capabilities/capability-definition.js' {
@@ -20,7 +20,7 @@ declare module '../../core/capabilities/capability-definition.js' {
 }
 
 /** The registry and the subsystems the topology view's counts are read from. */
-export interface MeshTopologySources {
+interface MeshTopologySources {
   /** The agent registry. */
   meshCore: MeshCore;
   /** Task store for per-agent schedule counts; only enabled, `active` tasks count. */
@@ -32,15 +32,15 @@ export interface MeshTopologySources {
 }
 
 /** The registry's view, each agent enriched with its health, Relay adapters and schedules. */
-export type EnrichTopology = (topology: TopologyView, sources: MeshTopologySources) => TopologyView;
+type EnrichTopology = (topology: TopologyView, sources: MeshTopologySources) => TopologyView;
 
 /** An agent with the computer it runs on, when the canonical path has one bound. */
-export type ProjectComputerPlacement = <T extends { projectPath?: string }>(
+type ProjectComputerPlacement = <T extends { projectPath?: string }>(
   agent: T
 ) => T & { effectiveRuntimeId?: string };
 
 /** The same, for an agent read without its path, found by id among `paths`. */
-export type ProjectComputerPlacementById = <T extends { id: string }>(
+type ProjectComputerPlacementById = <T extends { id: string }>(
   agent: T,
   paths: readonly { id: string; projectPath: string }[]
 ) => T & { effectiveRuntimeId?: string };
@@ -49,6 +49,8 @@ export type ProjectComputerPlacementById = <T extends { id: string }>(
  * How the reads shape what they answer. The composition root passes the mesh
  * routes' own (`routes/mesh-topology.ts`, `routes/computer-placement.ts`), so
  * a door and a route answer alike.
+ *
+ * @internal Exported for testing.
  */
 export interface MeshReadViews {
   enrichTopology: EnrichTopology;

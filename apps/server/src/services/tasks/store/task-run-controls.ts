@@ -10,7 +10,7 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import { pulseSchedules, type Db } from '@dorkos/db';
 import type { Task, TaskRun } from '@dorkos/shared/types';
-import { outsideAuditScope } from '../../audit/audit-context.js';
+import { outsideAuditScope } from '../../record/audit/audit-context.js';
 import { parsePins, serializePins, type AllowListPins } from '../allow-list/allow-list-pins.js';
 
 /** What {@link TaskRunControls.set} may change; an omitted control is left alone. */
@@ -112,6 +112,7 @@ export class TaskRunControls {
  *
  * @param task - The task as the scheduler reads it.
  * @param controls - The store's run controls, for the claim.
+ * @internal Exported for testing.
  */
 export function oneShotDue(
   task: Pick<Task, 'id' | 'runOnce' | 'ranOnceAt'>,
@@ -121,7 +122,7 @@ export function oneShotDue(
 }
 
 /** What {@link fireOneShot} reads of the store. */
-export interface OneShotStore {
+interface OneShotStore {
   /** The claim's release. */
   runControls: Pick<TaskRunControls, 'releaseOneShot'>;
 }
@@ -141,6 +142,7 @@ export interface OneShotStore {
  * @param store - The store's run controls.
  * @param taskId - The task.
  * @param dispatch - The scheduler's dispatch of this fire: the run it opened, or `null`.
+ * @internal Exported for testing.
  */
 export async function fireOneShot(
   store: OneShotStore,

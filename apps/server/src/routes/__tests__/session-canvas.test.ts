@@ -52,7 +52,7 @@ import {
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../services/audit/session-visibility.js';
+} from '../../services/record/audit/session-visibility.js';
 
 const admission = new MainRequestAdmission();
 const testServer = listeningServer(composedListener(admission));

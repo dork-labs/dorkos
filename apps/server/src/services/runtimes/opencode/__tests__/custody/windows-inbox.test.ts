@@ -18,7 +18,7 @@ function held() {
 }
 
 /** Script the unavailable OS addon while retaining real directory enumeration. */
-function fixtureAddon() {
+function fixtureAddon(beforeRecordingReply?: () => Promise<void>) {
   const paths = new WeakMap<object, string>();
   const owners = new WeakSet<object>();
   const events: string[] = [];
@@ -68,6 +68,7 @@ function fixtureAddon() {
       if (kind === 'request') await beforeRequest();
       if (kind === 'cancel') events.push('cancel started');
       await writeFile(join(heldPath(lease), inboxFilename(kind, id)), bytes, { flag: 'wx' });
+      if (kind === 'reply' && beforeRecordingReply) await beforeRecordingReply();
       events.push(kind + ' written');
     },
     async claimRecord(lease, kind, id) {
@@ -102,7 +103,8 @@ async function fixture(run: (parent: string) => Promise<void>) {
 
 it('exchanges opaque broker metadata through independent Windows leases', async () => {
   await fixture(async (parent) => {
-    const { addon, events } = fixtureAddon();
+    const replyRecorded = held();
+    const { addon, events } = fixtureAddon(() => replyRecorded.promise);
     const inboxes = createWindowsCustodyInboxes(addon);
     const scopeConnected = held();
     const scopeEnded = held();
@@ -148,7 +150,9 @@ it('exchanges opaque broker metadata through independent Windows leases', async 
       expect(events).toEqual(['main opened']);
       const worker = await acquireWorkerCustody({ ...options, admitted: true });
       expect(loadInboxes).toHaveBeenCalledOnce();
+      // The worker can read the reply before the writer records completion.
       await worker.close();
+      replyRecorded.release();
       await vi.waitFor(() => expect(closeMain).toHaveBeenCalledOnce());
       expect(open).toHaveBeenCalledOnce();
       expect(connect).toHaveBeenCalledExactlyOnceWith(
@@ -156,16 +160,17 @@ it('exchanges opaque broker metadata through independent Windows leases', async 
         expect.any(AbortSignal)
       );
     } finally {
+      replyRecorded.release();
       expect(await generation.stop()).toBe('closed');
     }
     expect(events).toEqual([
       'main opened',
       'worker opened',
       'request written',
-      'reply written',
       'cancel started',
       'cancel written',
       'worker closed',
+      'reply written',
       'main closed',
     ]);
   });

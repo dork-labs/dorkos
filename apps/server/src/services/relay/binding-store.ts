@@ -627,17 +627,6 @@ export class BindingStore {
         pollInterval: POLL_INTERVAL_MS,
       },
     });
-    this.watcher.on('change', async () => {
-      const fileStat = await stat(this.filePath);
-      if (this.lastWriteMtime !== null && fileStat.mtimeMs === this.lastWriteMtime) {
-        // This change event matches our own write's mtime — skip reload.
-        this.lastWriteMtime = null;
-        return;
-      }
-      logger.info('bindings.json changed on disk, reloading');
-      await this.load();
-    });
-
     // Without this handler a watcher failure (e.g. EMFILE) has nowhere to go
     // but the process-wide unhandled-error path. Bindings already in memory
     // keep routing inbound messages; only hot-reload of external edits stops
@@ -646,7 +635,7 @@ export class BindingStore {
     // EMFILE storm that follows it. The Set lives in this per-instance closure,
     // so one store's latch cannot silence another's.
     const seenCodes = new Set<string>();
-    this.watcher.on('error', (err) => {
+    const reportWatcherError = (err: unknown) => {
       const code = (err as NodeJS.ErrnoException)?.code ?? 'unknown';
       if (seenCodes.has(code)) return;
       seenCodes.add(code);
@@ -663,6 +652,22 @@ export class BindingStore {
           suppressingFurtherErrors: true,
         }
       );
+    };
+    this.watcher.on('error', reportWatcherError);
+    this.watcher.on('change', async () => {
+      // A queued change can outlive the file it describes.
+      const fileStat = await stat(this.filePath).catch((err: unknown) => {
+        if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') reportWatcherError(err);
+        return undefined;
+      });
+      if (!fileStat) return;
+      if (this.lastWriteMtime !== null && fileStat.mtimeMs === this.lastWriteMtime) {
+        // This change event matches our own write's mtime — skip reload.
+        this.lastWriteMtime = null;
+        return;
+      }
+      logger.info('bindings.json changed on disk, reloading');
+      await this.load();
     });
   }
 

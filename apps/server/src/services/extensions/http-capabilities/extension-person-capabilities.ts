@@ -38,11 +38,12 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { personBarActivityActor } from '@dorkos/shared/activity-schemas';
-import type { ActivityActor } from '../../activity/activity-actor.js';
+import type { ActivityActor } from '../../record/activity/activity-actor.js';
 import type { ExtensionManager } from '../extension-manager.js';
 import { forgetStaleApproval, removeExtension } from '../removal/extension-removal.js';
+import { waitForExtensions } from '../boot/extension-readiness.js';
 import { logger } from '../../../lib/logger.js';
 import {
   APPROVAL_BAR,
@@ -89,6 +90,21 @@ declare module '../../core/capabilities/capability-definition.js' {
 export function extensionPersonDepsOf(deps: CapabilityDeps): ExtensionPersonDeps {
   if (!deps.extensionPersonDeps) throw new Error('Extension doors are unavailable.');
   return deps.extensionPersonDeps;
+}
+
+/**
+ * The deps once the extension system's first start is done (`boot/extension-readiness.ts`),
+ * so no door answers from records no scan has filled yet. Past the wait, or
+ * after a failed start, the door refuses and says so.
+ *
+ * @param deps - The registry's deps.
+ */
+export async function readyExtensionPersonDeps(deps: CapabilityDeps): Promise<ExtensionPersonDeps> {
+  const ready = extensionPersonDepsOf(deps);
+  const state = await waitForExtensions(ready.manager);
+  if (state === 'starting') refuse('EXTENSIONS_STARTING');
+  if (state === 'failed') refuse('EXTENSIONS_NOT_STARTED');
+  return ready;
 }
 
 /** A refusal from the fixed table (`EXTENSION_DOOR_TOOL_REFUSALS`). */
@@ -139,7 +155,7 @@ function extensionId(message = 'Use an extension id in lowercase, like my-extens
 }
 
 /** `extensions.dismiss_approval`: "Not now" for this copy at this version. */
-export const dismissApprovalCapability = defineCapability({
+const dismissApprovalCapability = defineCapability({
   id: 'extensions.dismiss_approval',
   title: 'Not now: stop asking about an extension',
   description:
@@ -156,7 +172,7 @@ export const dismissApprovalCapability = defineCapability({
     http: personDoor('/api/extensions/{id}/dismiss-approval', APPROVAL_BAR, 204),
   },
   invoke: async (deps, { id, ...expected }) => {
-    const { manager } = extensionPersonDepsOf(deps);
+    const { manager } = await readyExtensionPersonDeps(deps);
     try {
       const result = manager.dismissApproval(id, expected);
       if (result.ok) return;
@@ -172,7 +188,7 @@ export const dismissApprovalCapability = defineCapability({
 });
 
 /** `extensions.remove`: delete an installed extension and everything it was allowed. */
-export const removeExtensionCapability = defineCapability({
+const removeExtensionCapability = defineCapability({
   id: 'extensions.remove',
   title: 'Remove an extension',
   description:
@@ -189,7 +205,7 @@ export const removeExtensionCapability = defineCapability({
     http: personDoor('/api/extensions/{id}/installation', REMOVAL_BAR, undefined, 'delete'),
   },
   invoke: async (deps, { id }, context) => {
-    const { manager, activity, broadcastReloaded } = extensionPersonDepsOf(deps);
+    const { manager, activity, broadcastReloaded } = await readyExtensionPersonDeps(deps);
     try {
       const result = await removeExtension(manager, id);
       if (!result.ok) {
@@ -214,7 +230,7 @@ export const removeExtensionCapability = defineCapability({
 });
 
 /** `extensions.forget_approval`: forget the yes for an extension that is gone. */
-export const forgetApprovalCapability = defineCapability({
+const forgetApprovalCapability = defineCapability({
   id: 'extensions.forget_approval',
   title: 'Forget a removed extension’s approval',
   description:
@@ -229,7 +245,7 @@ export const forgetApprovalCapability = defineCapability({
   output: z.unknown(),
   surfaces: { http: personDoor('/api/extensions/{id}/forget', REMOVAL_BAR, 204) },
   invoke: async (deps, { id }, context) => {
-    const { manager, activity, broadcastReloaded } = extensionPersonDepsOf(deps);
+    const { manager, activity, broadcastReloaded } = await readyExtensionPersonDeps(deps);
     try {
       const result = await forgetStaleApproval(manager, id);
       if (!result.ok) {
@@ -259,7 +275,7 @@ function approvedToRun(manager: ExtensionManager, id: string): boolean {
 }
 
 /** `extensions.restart`: rebuild and start an extension that stopped too often. */
-export const restartExtensionCapability = defineCapability({
+const restartExtensionCapability = defineCapability({
   id: 'extensions.restart',
   title: 'Restart an extension',
   description:
@@ -279,7 +295,7 @@ export const restartExtensionCapability = defineCapability({
     .describe('The reload’s result.'),
   surfaces: { http: personDoor('/api/extensions/{id}/restart', RESTART_BAR) },
   invoke: async (deps, { id }) => {
-    const { manager, broadcastReloaded } = extensionPersonDepsOf(deps);
+    const { manager, broadcastReloaded } = await readyExtensionPersonDeps(deps);
     const record = manager.get(id);
     if (!record) refuse('EXTENSION_APP_NOT_INSTALLED');
     // Never runs bytes a person has not approved (Security, DOR-4785): asked

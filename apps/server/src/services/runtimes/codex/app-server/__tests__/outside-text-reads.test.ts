@@ -15,7 +15,7 @@ import {
   clearTestHomes,
   registerTestHomes,
 } from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
-import { outsideTextMarker } from '../../../../audit/outside-text-stream.js';
+import { outsideTextMarker } from '../../../../record/audit/outside-text-stream.js';
 import { markFinishedCommand } from '../../tool-turn/outside-text-reads.js';
 import { createCodexEventContext } from '../../event-mapper.js';
 import { CodexBackgroundWork, WAKE_COALESCE_MS, type BackgroundTask } from '../background-work.js';

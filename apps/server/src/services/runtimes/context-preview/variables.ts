@@ -44,7 +44,6 @@ export const INSTRUCTIONS_VARIABLES = [
   { id: 'env.platform', label: 'The platform', fillable: true },
   { id: 'env.os_version', label: 'The OS version', fillable: true },
   { id: 'env.node', label: 'The Node.js version', fillable: true },
-  { id: 'env.hostname', label: 'This computer’s name', fillable: true },
   { id: 'room.title', label: 'The room’s title', fillable: false },
   { id: 'room.commit', label: 'The room files’ commit', fillable: false },
   { id: 'room.conventions', label: 'The room’s ROOM.md', fillable: false },
@@ -146,7 +145,6 @@ export const templateContextSource: AgentContextSource = {
     platform: token('env.platform'),
     osVersion: token('env.os_version'),
     node: token('env.node'),
-    hostname: token('env.hostname'),
   }),
   fenceNonce: PREVIEW_NONCE,
 };
@@ -199,7 +197,6 @@ export async function variableValuesFor(
     'env.platform': facts.platform,
     'env.os_version': facts.osVersion,
     'env.node': facts.node,
-    'env.hostname': facts.hostname,
   };
   if (manifest) {
     values['agent.name'] = manifest.name;

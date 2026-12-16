@@ -23,7 +23,7 @@ import type { Room, RoomEntry } from '@dorkos/shared/room-schemas';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import { logError, logger } from '../../../lib/logger.js';
-import { logRefusal } from '../../observability/refusals.js';
+import { logRefusal } from '../../telemetry/refusals.js';
 import type { BuiltTurn, RoomHold, RoomTrigger, TurnRun, WordSource } from '../../runs/index.js';
 
 /** The computer face's answer to a built turn, as the space face passes it on. */
@@ -364,7 +364,7 @@ export function markStarted(self: RoomTriggerDispatcher, run: TurnRun): void {
 }
 
 /** How many heard endings {@link RoomTriggerDispatcher.heard} keeps. */
-export const HEARD_KEPT = 1_000;
+const HEARD_KEPT = 1_000;
 
 /**
  * A run's ending is heard, or its frame has spoken for it: no later move of the
@@ -688,6 +688,6 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
 }
 
 /** The room key of a hold, as the dispatcher's maps are keyed. */
-export function holdKey(hold: Pick<RoomHold, 'roomId' | 'authorId'>): string {
+function holdKey(hold: Pick<RoomHold, 'roomId' | 'authorId'>): string {
   return agentKey(hold.roomId, hold.authorId);
 }

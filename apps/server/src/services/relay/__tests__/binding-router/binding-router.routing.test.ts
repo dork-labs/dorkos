@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFile, writeFile } from 'node:fs/promises';
 import { isDispatchId, newDispatchId } from '../../../../lib/identity/dispatch-id.js';
 import { currentDispatchId } from '../../../../lib/dispatch-context.js';
-import { recentDispatches, resetDispatchBuffers } from '../../../observability/dispatch-buffers.js';
+import { recentDispatches, resetDispatchBuffers } from '../../../telemetry/dispatch-buffers.js';
 import {
   AGENT_CWD,
   AGENT_PATH,

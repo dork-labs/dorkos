@@ -9,7 +9,7 @@
 import path from 'node:path';
 
 import { logger } from '../../lib/logger.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import {
   machineDefaultCodexHome,
   resolveCodexHome,

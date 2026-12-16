@@ -1,6 +1,6 @@
 /**
  * What the owner of an install decides about teammates in one space they connected (DOR-2956,
- * `specs/everything-is-a-space` C7): who may wake their agents there, and how much a month the
+ * `specs/archive/everything-is-a-space` C7): who may wake their agents there, and how much a month the
  * turns teammates start may cost them. Read and written by the owner only, through the local
  * server; the space never sees either.
  *

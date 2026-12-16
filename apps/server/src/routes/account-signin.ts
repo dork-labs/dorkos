@@ -30,7 +30,7 @@ import {
   readAccountLoginMetadata,
 } from '../services/runtimes/claude-code/accounts/account-login-metadata.js';
 import { signinAccounts } from '../services/runtimes/connect/signin-accounts.js';
-import { noteSigninRepaired } from '../services/observability/index.js';
+import { noteSigninRepaired } from '../services/telemetry/index.js';
 import { logger } from '../lib/logger.js';
 
 const EmptySchema = z.object({}).strict();

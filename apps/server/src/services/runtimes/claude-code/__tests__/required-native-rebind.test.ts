@@ -1,5 +1,5 @@
 /** Real registry/SQLite/SessionStore and SDK mapper; no model or provider effects. */
-import { beforeEach, afterEach, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -43,17 +43,17 @@ import type { ToolState } from '../agent-types.js';
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../../session/origin/session-started-by-store.js';
+} from '../../../conversations/chat-origin/session-started-by-store.js';
 import {
   SessionTouchStore,
   setSessionTouchStore,
-} from '../../../session/origin/session-touch-store.js';
+} from '../../../conversations/chat-origin/session-touch-store.js';
 import type { SessionLockManager } from '../../../session/session-lock.js';
 import { RoomStore } from '../../../rooms/room-store.js';
 import { SessionEventStore } from '../../../session/session-event-store.js';
 import { claudeTranscriptPath } from '../sessions/project-slug.js';
 import { seedScheduledChats } from './required-native-rebind.scheduled.js';
-import { wireScheduledChatMoves } from '../../../../startup/space-views.js';
+import { wireChatRekeyForTest } from '../../../conversations/chat-origin/__tests__/chat-rekey.fixture.js';
 
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
   query: vi.fn(() => {
@@ -90,7 +90,6 @@ beforeEach(async () => {
   ]);
   config.setDot('runtimes.claudeCode.defaultAccount', 'actual-account');
   await initBoundary(scratch);
-  wireScheduledChatMoves(); // as startup does: a scheduled chat's rows move with its rekey
 });
 afterEach(async () => {
   await registeredRuntime?.endSessionsWhere(() => true);
@@ -109,6 +108,7 @@ function fixture(occupied = true) {
   const db = createTestDb();
   const registry = new RuntimeRegistry();
   registry.setDb(db);
+  onTestFinished(wireChatRekeyForTest(db)); // as startup: a rekey's record moves space rows
   db.insert(roomSeatLaunchRequirements)
     .values({
       id: 'required',

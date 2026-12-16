@@ -20,6 +20,7 @@ import {
 import { REPORT_KEY_PREFIX } from './raises/raise-store.js';
 import { reserveBeatChat, type CheckFreshBeatChat } from './beat-birth.js';
 import type { BeatChat } from './beat-chat.js';
+import { storedSpellings, storedSpellingsOf } from './renamed-keys.js';
 
 /** A patch to one agent's state row. */
 export type HeartbeatStatePatch = Partial<Omit<HeartbeatStateRow, 'agentId'>>;
@@ -308,7 +309,7 @@ export class HeartbeatStore {
         and(
           eq(heartbeatOutbox.agentId, match.agentId),
           eq(heartbeatOutbox.toAccount, match.toAccount),
-          eq(heartbeatOutbox.key, match.key),
+          inArray(heartbeatOutbox.key, storedSpellings(match.key)),
           eq(heartbeatOutbox.rung, match.rung),
           match.roomId === null
             ? isNull(heartbeatOutbox.roomId)
@@ -405,7 +406,7 @@ export class HeartbeatStore {
    */
   resolveRaises(agentId: string, keys: readonly string[], at: string): void {
     // A report's own row is never a raise an agent can close (its lines would be stranded).
-    const raiseKeys = keys.filter((key) => !key.startsWith(REPORT_KEY_PREFIX));
+    const raiseKeys = storedSpellingsOf(keys.filter((key) => !key.startsWith(REPORT_KEY_PREFIX)));
     if (raiseKeys.length === 0) return;
     const mine = and(eq(heartbeatOutbox.agentId, agentId), inArray(heartbeatOutbox.key, raiseKeys));
     this.db

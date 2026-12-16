@@ -34,7 +34,7 @@ describe('resolveCodexLaunchTools — the references a signature carries (DOR-51
       const tools = await resolveCodexLaunchTools(
         home,
         home,
-        false,
+        { sessionId: 'refs-chat', full: false },
         undefined,
         mesh,
         null,

@@ -7,7 +7,7 @@
  * binding still points at something: the boot-time convergence sweep
  * (`room-session-convergence.ts`), which repairs or reports what it finds, and
  * the deep health check behind `dorkos doctor --deep`
- * (`services/observability/deep-health/`), which tells a person about it. They
+ * (`services/telemetry/deep-health/`), which tells a person about it. They
  * used to ask in two different ways and could therefore disagree, which is the
  * one thing two answers to the same question must never do:
  *

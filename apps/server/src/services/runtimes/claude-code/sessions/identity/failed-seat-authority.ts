@@ -40,7 +40,11 @@ export function observedSessionBilling(session: AgentSession | undefined) {
     billing: observed.perToken ? ('per-token' as const) : ('subscription' as const),
   };
 }
-/** Strict previous terminal producer facts plus affirmative existing crash/current guards. */
+/**
+ * Strict previous terminal producer facts plus affirmative existing crash/current guards.
+ *
+ * @internal Exported for testing.
+ */
 export function failedSessionAuthority(session: AgentSession | undefined, blocked: boolean) {
   const failure = session?.priorServerFailure;
   if (!failure || !session.hasStarted || session.pendingInteractions.size > 0 || blocked)

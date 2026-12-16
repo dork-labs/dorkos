@@ -98,9 +98,13 @@ export function todoTurnPower(row: Pick<TodoRow, 'authority' | 'authorityMarks'>
  * @param row - The stored row.
  */
 export function todoRunsInDirectChat(
-  row: Pick<TodoRow, 'authority' | 'authorityMarks' | 'sourceRoomEntryId'>
+  row: Pick<TodoRow, 'authority' | 'authorityMarks' | 'sourceRoomEntryId' | 'folder' | 'brief'>
 ): boolean {
   if (row.sourceRoomEntryId !== null) return false;
+  // A to-do with a folder or a brief keeps a chat of its own, so its work never lands in the
+  // person's conversation (Security's Option A): it works in its folder, and a brief can be long
+  // or, for a moved work-queue item, someone else's words (DOR-5704).
+  if (row.folder !== null || row.brief !== null) return false;
   if (readAuthority(row.authority).kind !== 'person') return false;
   return !hasMarks(readAuthorityMarks(row.authorityMarks));
 }

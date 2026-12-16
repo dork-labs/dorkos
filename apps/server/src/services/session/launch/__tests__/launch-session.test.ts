@@ -37,7 +37,7 @@ vi.mock('../../../core/runtime-registry.js', () => ({
 vi.mock('../../../core/config-manager.js', () => ({
   configManager: { get: vi.fn(() => undefined) },
 }));
-vi.mock('../../../core/usage-reporter.js', () => ({ reportUsageEvent: vi.fn() }));
+vi.mock('../../../telemetry/reporters/usage-reporter.js', () => ({ reportUsageEvent: vi.fn() }));
 vi.mock('../../../workspace/room-session-place.js', () => ({
   resolveSessionCwdWithRoom: vi.fn(async () => ({ rung: 'default', cwd: '/default' })),
 }));
@@ -46,7 +46,7 @@ vi.mock('../../session-state-projector.js', () => ({
   getOrCreateProjector: vi.fn(() => ({ cwd: undefined })),
 }));
 vi.mock('../../projector-persistence.js', () => ({ persistenceModeFor: vi.fn(() => 'none') }));
-vi.mock('../../../observability/dispatch-buffers.js', () => ({
+vi.mock('../../../telemetry/dispatch-buffers.js', () => ({
   recordDispatchStart: vi.fn(),
   recordDispatchEnd: vi.fn(),
 }));
@@ -65,13 +65,12 @@ import { configManager } from '../../../core/config-manager.js';
 import { dispatchMessage } from '../../message-dispatcher.js';
 import { resolveSessionCwdWithRoom } from '../../../workspace/room-session-place.js';
 import {
-  AGENT_LAUNCH_MAX_LIVE,
-  agentLaunchCapMessage,
   dispatchSessionMessage,
   isAgentLaunchCapFull,
   isSessionLaunchRefusal,
   resolveRuntimeTypeForNewSession,
 } from '../launch-session.js';
+import { AGENT_LAUNCH_MAX_LIVE, agentLaunchCapMessage } from '../launch-cap.js';
 import {
   clearTestHomes,
   registerTestHomes,

@@ -5,10 +5,18 @@
  * @module startup/steps/session-services
  */
 import { createComputerTurnPort } from '../../services/session/turn-port/computer-turn-port.js';
-import { setComputerTurnPort } from '../../services/session/turn-port/index.js';
+import {
+  getComputerTurnPort,
+  setComputerTurnPort,
+} from '../../services/session/turn-port/index.js';
+import { setComputerReads } from '../../services/core/computer-reads/computer-reads.js';
 import { setTurnPreparer } from '../../services/session/turn-port/preparers.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
-import { readTurnAccountFacts } from '../turn-account-facts.js';
+import {
+  accountRoomSignals,
+  agentChatMoveTarget,
+  readTurnAccountFacts,
+} from '../turn-account-facts.js';
 import { predictLaunchBillsPerToken } from '../../services/runtimes/claude-code/messaging/per-token-billing.js';
 import { resolveTurnRuntimeType } from '../../services/runtimes/shared/resolve-agent-runtime-type.js';
 import { runRoomFilesStep } from '../../services/rooms/turn-door/room-files.js';
@@ -17,11 +25,18 @@ import { IS_DEV_BUILD, SERVER_VERSION } from '../../lib/version.js';
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../services/session/origin/session-started-by-store.js';
+  setChatBirths,
+  startedByStarterRows,
+} from '../../services/conversations/chat-origin/session-started-by-store.js';
 import {
   setSessionTouchStore,
   SessionTouchStore,
-} from '../../services/session/origin/session-touch-store.js';
+} from '../../services/conversations/chat-origin/session-touch-store.js';
+import {
+  cancelChatStart,
+  insertChatStart,
+  setChatStarterRows,
+} from '../../services/session/origin/chat-start-birth.js';
 import { setStartWorkService, StartWorkService } from '../../services/extensions/start-work.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
 import {
@@ -35,26 +50,35 @@ import {
   wireChatMessaging,
 } from '../../services/conversations/chat-messages/chat-message-wiring.js';
 import { backgroundEndingWriter } from '../../services/conversations/chat-messages/stops/background-stop-record.js';
-import { backgroundEndingReport } from '../../services/session/turn-cutoff/background-ended.js';
-import { connectBackgroundEndingReporter } from '../../services/runtimes/shared/background/background-endings.js';
+import {
+  backgroundEndingReport,
+  turnWorkStoppedReport,
+} from '../../services/session/turn-cutoff/background-ended.js';
+import {
+  backgroundEndedWake,
+  heldWorkGoneWake,
+  type BackgroundWakeDeps,
+} from '../../services/runs/effects/background-wake.js';
+import { ceilingForCarryOn } from '../../services/core/turn-power/carry-on-ceiling.js';
+import { DEFAULT_CWD } from '../../lib/resolve-root.js';
+import { peekProjector } from '../../services/session/session-state-projector.js';
+import {
+  connectBackgroundEndingReporter,
+  connectTurnWorkStoppedReporter,
+} from '../../services/runtimes/shared/background/background-endings.js';
 import { setSpinOffTurnPort } from '../../services/conversations/chat-messages/startup/spin-off-startup.js';
 import { getRunRecord, handOverTurn, turnPort, wakeChat } from '../../services/runs/index.js';
 import { localTodoStarts } from '../computers/todo-starts.js';
 import { continuedRoomRunIsCurrent } from '../../services/runs/effects/move-waiting-run.js';
 import { ChatMessageStore } from '../../services/conversations/chat-messages/chat-message-store.js';
-import { wireChatRowsPort } from '../space-views.js';
-import { wireTodos } from '../../services/todos/todo-wiring.js';
+import { wireChatRowsPort, wireRunLifecycle } from '../space-views.js';
+import { wireTodoTurns } from './todos/todo-turn-boot.js';
 import { wakeAccountWaits } from '../../services/runs/account-wake.js';
-import {
-  chatlessCallerStop,
-  createSessionStartHandler,
-} from '../agent-tool-reach/session-start.js';
-import { wireWorkQueue } from '../../services/work-queue/work-queue-wiring.js';
 import { wireWorkClaims } from '../../services/conversations/claims/work-claim-wiring.js';
 import { wireProgramClaims } from '../../services/conversations/claims/program-claim-wiring.js';
 import { liveProgramIds } from '../../services/core/auth/programs/program-store.js';
 import { onProgramKeyVerified } from '../../services/core/auth/session-gate.js';
-import { recordAudit } from '../../services/audit/audit-trail.js';
+import { recordAudit } from '../../services/record/audit/audit-trail.js';
 import {
   setOnEveryAgentEnded,
   createEveryAgentEndedRecorder,
@@ -89,19 +113,18 @@ import {
   EscalationService,
 } from '../../services/notifications/escalation-service.js';
 import { NOTIFICATION_PREFS_DEFAULTS } from '@dorkos/shared/config-schema';
-import { watchSessionLifecycle } from '../../services/notifications/emitters/session-lifecycle.js';
-import { withSessionLimitStore } from '../../services/session/fleet/session-limit-store.js';
 import {
   startLimitPlanning,
   installContinueService,
   installResumeService,
+  installAgentLimitMoves,
 } from '../../services/session/index.js';
 import {
   probeForReset,
   recheckSigninByProbe,
 } from '../../services/runtimes/claude-code/accounts/account-probe.js';
 import { startSigninCredentialWatch } from '../../services/runtimes/claude-code/accounts/signin-credential-watch.js';
-import { setSigninRecheck } from '../../services/observability/index.js';
+import { setSigninRecheck } from '../../services/telemetry/index.js';
 import { watchAskResolution } from '../../services/notifications/emitters/ask-resolution.js';
 import { watchRuntimeSigninFailures } from '../../services/notifications/emitters/runtime-signin.js';
 import { watchAccountSigninReviews } from '../../services/notifications/emitters/account-signin-review.js';
@@ -153,6 +176,10 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   // starts work finds it; the name lookup reads the manager at call time.
   const sessionStartedByStore = new SessionStartedByStore(db);
   setSessionStartedByStore(sessionStartedByStore);
+  // A new chat's birth writes its starter row through this, inside its own transaction.
+  // Only this Mac's composition registers it; it is never a wire operation (C13 S1).
+  setChatStarterRows(startedByStarterRows);
+  setChatBirths({ insert: insertChatStart, cancel: cancelChatStart });
   // When you opened or wrote in each chat (spec `your-activity-first` D1),
   // written by the session routes for a person at the app and read by the
   // fourth origin overlay below.
@@ -173,6 +200,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       roomSessionPlace: () => refs.roomSessionPlacePort,
       agentRunBirth: (request, home) => pendingAgentRunBirth(db, request, home),
       todoLaunch,
+      // What the space side asks this computer about a start (T17c).
+      registry: runtimeRegistry,
       // A room's turn launches on its own path (T10): the registry and the runtime ladder.
       roomLaunch: {
         runtimes: runtimeRegistry,
@@ -204,6 +233,9 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       runtimeOf: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
     })
   );
+  // The space side asks this face for how a turn would start (T17c): launchFacts,
+  // folderMayHoldTurns and chatBusy, through the port the domains share.
+  setComputerReads(getComputerTurnPort);
   // A room turn's worktree refresh, run when the turn launches, by name (`room-files`).
   setTurnPreparer('room-files', (preparation, sessionId) =>
     runRoomFilesStep(preparation, sessionId)
@@ -226,6 +258,18 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   // launches under. Wired before any runtime turn can run, so a row adopted
   // after a restart already finds its ceiling.
   const chatMessageStore = new ChatMessageStore(db);
+  // A chat whose background work ended with no turn after it is woken once, through the run
+  // record; never twice in a row for work a wake's own turn set going.
+  const backgroundWakes: BackgroundWakeDeps = {
+    wake: wakeChat,
+    canonicalId: canonicalChatId,
+    latestRun: (sessionId) => getRunRecord()?.store.listForChat(sessionId).at(-1),
+    // Never stronger than the chat's latest turn: its hold and any teammate's limit.
+    ceilingOf: ceilingForCarryOn,
+    // Where the chat runs, else the default folder, as the sign-in resume does: the wake then
+    // starts only a chat still stored there.
+    cwdOf: (sessionId) => peekProjector(sessionId)?.cwd ?? DEFAULT_CWD,
+  };
   const chatMessaging = wireChatMessaging({
     db,
     store: chatMessageStore,
@@ -233,10 +277,12 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     roomSessionPlace: () => refs.roomSessionPlacePort,
     // A chat message starts its turn through the turn port (T6b).
     turns: { handOver: handOverTurn, port: turnPort },
+    wakeHeld: heldWorkGoneWake(backgroundWakes),
   });
   // The computer side's view of those rows: a rekey carries them, a history reads stops.
   wireChatRowsPort(chatMessageStore);
-  // When DorkOS itself ends a chat's background work, the chat keeps a line saying why (DOR-3844).
+  // When DorkOS itself ends a chat's background work, the chat keeps a line saying why (DOR-3844),
+  // and the ceiling wakes it once so its agent hears.
   // A line saved before its close whose outcome a stop cut off says some may still run.
   chatMessageStore.settlePendingBackgroundStops();
   connectBackgroundEndingReporter(
@@ -245,23 +291,21 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
         store: chatMessageStore,
         canonicalId: canonicalChatId,
         announce: emitChatActivity,
-      })
+      }),
+      backgroundEndedWake(backgroundWakes)
     )
   );
+  // A Stop that ended its own turn's background jobs tells the chat's next turn (DOR-3285).
+  connectTurnWorkStoppedReporter(turnWorkStoppedReport());
   // A spin-off's first turn starts through the turn port (T6).
   setSpinOffTurnPort({ handOver: handOverTurn, port: turnPort });
   // What agents promised (spec `heartbeats` §12). The due timers are rebuilt
   // from the table here, so a restart loses no wake and no missed mark.
+  // An agent's to-dos start on their own when it has a free slot, in list order (ADR 261214-165920).
   const meshCore = () => refs.meshCore;
-  const todoPromises = (refs.todoWiring = wireTodos({ db, meshCore, wake: wakeChat, reserveChat }));
-  // An agent's next queued item starts on its own when a slot frees (DOR-3462).
-  const workQueue = (refs.workQueueWiring = wireWorkQueue({
-    sessionStart: { chatlessCallerStop, createSessionStartHandler },
-    db,
-    dorkHome,
-    activityService,
-    meshCore: () => refs.meshCore,
-  }));
+  const { todos: todoPromises, workQueue } = wireTodoTurns({ db, meshCore, reserveChat });
+  refs.todoWiring = todoPromises;
+  refs.workQueueWiring = workQueue;
   // One agent's chats claiming work so two never take the same job (DOR-4019).
   const workClaims = (refs.workClaimWiring = wireWorkClaims({
     db,
@@ -418,11 +462,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     })
   );
 
-  // A finished turn, and the history row an error leaves when it clears.
-  watchSessionLifecycle({
-    limitAccountPath: (sessionId) =>
-      withSessionLimitStore('get', (store) => store.get(sessionId))?.accountPath ?? null,
-  });
+  // What a run's ending tells the person, and a computer's notices, rendered here.
+  wireRunLifecycle(db, todoPromises.runEndAsksPerson);
   // What happens next when a session's account runs out: its plan and state,
   // the advisor's claims, and the recorder behind `accounts.markContinued`
   // (spec claude-account-fleet D9 and §X). After the usage store, which it
@@ -451,7 +492,15 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       // own. An account it cannot probe is still confirmed from store readings.
       probe: probeForReset,
     });
+    // An agent's chat whose account ran out moves to another by itself, now
+    // and whenever an account may have room again. After the continue
+    // service, whose automatic handoff fires the move.
+    const stopAgentMoves = installAgentLimitMoves({
+      pickTarget: agentChatMoveTarget,
+      triggers: accountRoomSignals(),
+    });
     refs.stopSessionContinuation = () => {
+      stopAgentMoves();
       uninstallResume();
       stopPlanning();
       uninstallContinue();

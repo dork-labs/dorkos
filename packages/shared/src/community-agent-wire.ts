@@ -100,7 +100,7 @@ export function communityAgentAvailability(
  * is on. It carries availability and nothing else: which agents, and what kind of computer runs
  * them. Each `agentId` is the destination's own id for the agent (a space's agent member id), so
  * the same shape goes to every space an agent belongs to, and to the account directory later
- * (specs/everything-is-a-space C3, B6). Strict, so a report carrying anything more is refused.
+ * (specs/archive/everything-is-a-space C3, B6). Strict, so a report carrying anything more is refused.
  */
 export const CommunityWireAgentAvailabilityReportSchema = z.strictObject({
   agents: z

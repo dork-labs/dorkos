@@ -32,7 +32,8 @@ export async function checkChildBundle(
 }
 
 /**
- * Bundle OpenCode's sidecar owner and the shell guard's reader as separate CommonJS children.
+ * Bundle OpenCode's sidecar owner, the shell guard's reader and the doc renderer's worker thread
+ * as separate CommonJS children.
  * Each ships beside the server and is unpacked from app.asar, matching the CLI filenames.
  *
  * @param root - The repo's root.
@@ -59,6 +60,19 @@ export async function buildRuntimeChildren(
     plugins: [plugin],
   });
   await checkChildBundle(out, outfile, result.warnings, assertNoWarnings);
+
+  // A published doc is parsed on this thread, never the server's (DOR-5686).
+  const docOutfile = path.join(out, 'server/doc-render-worker.cjs');
+  const docResult = await build({
+    entryPoints: [path.join(root, 'apps/server/src/services/publishing/doc-render-worker.ts')],
+    bundle: true,
+    platform: 'node',
+    target: 'node22.22',
+    format: 'cjs',
+    outfile: docOutfile,
+    plugins: [plugin],
+  });
+  await checkChildBundle(out, docOutfile, docResult.warnings, assertNoWarnings);
 
   const ownerOutfile = path.join(out, 'server/opencode-sidecar-owner.cjs');
   const ownerResult = await build({

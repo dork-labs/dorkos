@@ -34,7 +34,7 @@ vi.mock('../../../../lib/logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import type { RecordAuditInput } from '../../../audit/audit-trail.js';
+import type { RecordAuditInput } from '../../../record/audit/audit-trail.js';
 import type { PendingApprovalCard } from '../approval-challenges.js';
 import {
   approvalKeysPath,

@@ -10,9 +10,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { apikey, eq, workLinks, workProgramClaims, type Db } from '@dorkos/db';
-import { initAuditTrail, recordAudit, resetAuditTrail } from '../../audit/audit-trail.js';
-import { AuditLog } from '../../audit/audit-log.js';
-import { AccountIds } from '../../audit/account-ids.js';
+import { initAuditTrail, recordAudit, resetAuditTrail } from '../../record/audit/audit-trail.js';
+import { AuditLog } from '../../record/audit/audit-log.js';
+import { AccountIds } from '../../record/audit/account-ids.js';
 import { liveProgramIds } from '../../core/auth/programs/program-store.js';
 import { wireClaimLinks } from '../../../startup/steps/work-graph.js';
 import { installWorkLinkStore, uninstallWorkLinkStore } from '../index.js';

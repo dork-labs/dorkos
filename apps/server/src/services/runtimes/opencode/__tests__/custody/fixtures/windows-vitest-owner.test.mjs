@@ -63,6 +63,11 @@ test('scope reuse needs both close receipts and a different endpoint on the same
   assert.throws(() => check(pair(next[0].endpointId, 103)));
   assert.throws(() => check([next[0], next[1], next[3], next[2]]));
   assert.throws(() => check([next[0], next[1], { ...next[2], mainAlive: false }, next[3]]));
+  // A watch rerun can replace the worker, but it must keep the same main.
+  const replacement = pair(next[0].endpointId, 103);
+  checkOwnerEvents('watch', [...first, ...replacement], mainPid);
+  replacement[1].parentPid++;
+  assert.throws(() => checkOwnerEvents('watch', [...first, ...replacement], mainPid));
   checkOwnerEvents('main', [first[0], first[1], first[3], first[2]], mainPid);
   assert.throws(() => checkOwnerEvents('main', first, mainPid));
 });

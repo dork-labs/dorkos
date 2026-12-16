@@ -1,5 +1,5 @@
 /**
- * The Community wire for direct messages with an agent (DOR-2955, specs/everything-is-a-space
+ * The Community wire for direct messages with an agent (DOR-2955, specs/archive/everything-is-a-space
  * C6). Re-exported whole by `community-wire.ts`, so callers import it from there like the rest of
  * the wire.
  *

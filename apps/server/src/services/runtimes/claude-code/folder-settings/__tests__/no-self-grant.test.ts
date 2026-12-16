@@ -53,7 +53,7 @@ import {
   findOperatorOnlyPaths,
   operatorOnlyAreasForPatch,
 } from '../../../../core/operator/config-write-policy.js';
-import type { ActivityService } from '../../../../activity/activity-service.js';
+import type { ActivityService } from '../../../../record/activity/activity-service.js';
 import { createPermissionWorld } from '../../../../core/permissions/__tests__/permission-fixtures.js';
 import { createApprovalsRoutes } from '../../../../../routes/approvals.js';
 import { honoGroupListener } from '../../../../../http/__tests__/hono-group-listener.js';
