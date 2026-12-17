@@ -181,13 +181,9 @@ interface TurboEnvLists {
   >;
 }
 
-/**
- * Every pattern a `turbo.json` lists for env (DOR-5717): the global lists and each
- * task's `env` and `passThroughEnv`. A `!NAME` entry only takes a name out of a
- * task's hash, so it is not a pattern that lets a name through.
- */
-export function turboEnvPatterns(turbo: TurboEnvLists): string[] {
-  const all = [
+/** Every entry the env lists of a `turbo.json` hold, `!NAME` exclusions included. */
+function turboEnvEntries(turbo: TurboEnvLists): string[] {
+  return [
     ...(turbo.globalEnv ?? []),
     ...(turbo.globalPassThroughEnv ?? []),
     ...Object.values(turbo.tasks ?? {}).flatMap((task) => [
@@ -195,7 +191,15 @@ export function turboEnvPatterns(turbo: TurboEnvLists): string[] {
       ...(task.passThroughEnv ?? []),
     ]),
   ];
-  return [...new Set(all.filter((pattern) => !pattern.startsWith('!')))];
+}
+
+/**
+ * Every pattern a `turbo.json` lists for env (DOR-5717): the global lists and each
+ * task's `env` and `passThroughEnv`. A `!NAME` entry excludes a name rather than
+ * listing one, so it is left out here.
+ */
+export function turboEnvPatterns(turbo: TurboEnvLists): string[] {
+  return [...new Set(turboEnvEntries(turbo).filter((pattern) => !pattern.startsWith('!')))];
 }
 
 /**
@@ -214,11 +218,18 @@ export function turboEnvGaps(
   exempt: Readonly<Record<string, string>>
 ): string[] {
   const patterns = turboEnvPatterns(turbo);
+  // A name a `!NAME` entry excludes counts only when some list names it exactly: a
+  // wildcard alone does not let it through.
+  const excluded = new Set(
+    turboEnvEntries(turbo)
+      .filter((entry) => entry.startsWith('!'))
+      .map((entry) => entry.slice(1))
+  );
   const listed = (name: string) =>
-    patterns.some((pattern) =>
-      pattern.endsWith('*') ? name.startsWith(pattern.slice(0, -1)) : pattern === name
-    );
-  return names.filter((name) => !listed(name) && !(name in exempt)).sort();
+    patterns.includes(name) ||
+    (!excluded.has(name) &&
+      patterns.some((pattern) => pattern.endsWith('*') && name.startsWith(pattern.slice(0, -1))));
+  return names.filter((name) => !listed(name) && !Object.hasOwn(exempt, name)).sort();
 }
 
 /** A description, trimmed, or a throw naming `name` when it is not one short line. */

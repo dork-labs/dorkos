@@ -17,6 +17,8 @@ import { turboEnvGaps, turboEnvPatterns } from '@dorkos/shared/env-declaration';
 import { serverEnvSchema } from '../env.js';
 import { communityEnvSchema } from '../services/spaces/config.js';
 import { decisionsEnvSchema } from '../services/spaces/decisions/settings.js';
+import { decisionsPaidFlagShape } from '../services/spaces/decisions/env-docs.js';
+import { serverPlatformEnvShape } from '../env-docs.js';
 
 const turbo = JSON.parse(
   readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'turbo.json'), 'utf8')
@@ -29,6 +31,14 @@ const NOT_THROUGH_TURBO: Record<string, string> = {
   LANG: 'the operating system sets it',
   LC_ALL: 'the operating system sets it',
   LC_MESSAGES: 'the operating system sets it',
+  CLAUDE_CODE_SHELL: "Claude Code's own setting, set outside DorkOS",
+  CLAUDE_CODE_TMPDIR: "Claude Code's own setting, set outside DorkOS",
+  DISPLAY: 'the operating system sets it',
+  WAYLAND_DISPLAY: 'the operating system sets it',
+  PROGRAMFILES: 'the operating system sets it',
+  'PROGRAMFILES(X86)': 'the operating system sets it',
+  RIPGREP_CONFIG_PATH: "ripgrep's own setting, set outside DorkOS",
+  XDG_DOWNLOAD_DIR: 'the operating system sets it',
   // Set by the program that starts the server, which never runs under turbo.
   DORKOS_CLAUDE_CLI_PATH: 'set by the desktop app for the server it starts',
   DORKOS_CLI_ENTRYPOINT: 'set by the dorkos command for the server it starts',
@@ -40,12 +50,16 @@ const NOT_THROUGH_TURBO: Record<string, string> = {
   DORKOS_LOCAL_BROWSER_BRIDGE_TOKEN: 'set by the desktop app for the server it starts',
   DORKOS_SERVER_ROLE: 'set by DorkOS Cloud when it starts a hub; `pnpm dev` ignores it on purpose',
   DORKOS_HUB_INSTANCE_KEY: 'set by DorkOS Cloud when it starts a hub',
-  // Credentials for a deployment. Kept out of turbo so a developer's own value never
-  // reaches a test run.
+  // Deployment settings that local development and tests don't use. Each group goes
+  // through together or not at all: half a group (an address without its key) only
+  // turns a feature from off into refused.
   BETTER_AUTH_SECRET: 'a credential; DorkOS makes and keeps one when it is unset',
-  GITHUB_TOKEN: 'a credential; read from the environment gh already set up',
-  DORKOS_POSTHOG_KEY: 'a credential for your own PostHog, set in a deployment',
-  NANGO_ENCRYPTION_KEY: 'a credential for a self-hosted Nango, set in a deployment',
+  GITHUB_TOKEN: 'a credential a deployment sets for template downloads; dev runs need none',
+  DORKOS_TELEMETRY_SINK: 'your own PostHog, set in a deployment with its host and key',
+  DORKOS_POSTHOG_HOST: 'your own PostHog, set in a deployment with its sink and key',
+  DORKOS_POSTHOG_KEY: 'your own PostHog, set in a deployment with its sink and host',
+  NANGO_BASE_URL: 'a self-hosted Nango, set in a deployment with its encryption key',
+  NANGO_ENCRYPTION_KEY: 'a self-hosted Nango, set in a deployment with its address',
   // Set by the test and demo harnesses that start the server directly, not via turbo.
   DORKOS_APPROVAL_TTL_MS: 'set by the eval harness for the server it starts',
   DORKOS_REPLAY_RECORDING: 'set by the demo harness for the server it starts',
@@ -74,6 +88,7 @@ describe('turbo.json and the space server env schema', () => {
     const names = [
       ...Object.keys(communityEnvSchema.shape),
       ...Object.keys(decisionsEnvSchema.shape),
+      ...Object.keys(decisionsPaidFlagShape),
     ];
     expect(names.filter((name) => !name.startsWith('COMMUNITY_'))).toEqual([]);
     expect(turboEnvPatterns(turbo).filter((pattern) => pattern.startsWith('COMMUNITY_'))).toEqual(
@@ -83,7 +98,10 @@ describe('turbo.json and the space server env schema', () => {
 });
 
 describe('turbo.json and the server env schema', () => {
-  const names = Object.keys(serverEnvSchema.shape);
+  // The schema, plus the names the server reads outside it that the system or a tool
+  // sets (env-docs.ts). The DORKOS_COMMUNITY_SECRET_ family is one override per joined
+  // space, set in a deployment; no turbo task needs one.
+  const names = [...Object.keys(serverEnvSchema.shape), ...Object.keys(serverPlatformEnvShape)];
 
   it('lets every declared name through, or excuses it', () => {
     expect(turboEnvGaps(names, turbo, NOT_THROUGH_TURBO)).toEqual([]);

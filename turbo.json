@@ -73,10 +73,7 @@
     "DORKOS_NO_ROOM_INTRODUCTIONS",
     "DORKOS_OTEL_DEBUG",
     "DORKOS_UPDATE_CHECK_DISABLED",
-    "DORKOS_TELEMETRY_SINK",
-    "DORKOS_TELEMETRY_DEFAULT",
-    "DORKOS_POSTHOG_HOST",
-    "NANGO_BASE_URL"
+    "DORKOS_TELEMETRY_DEFAULT"
   ],
   "tasks": {
     "@dorkos/heavy-slot#slot": {
@@ -271,6 +268,7 @@
       "cache": true,
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/turbo.json",
         "$TURBO_ROOT$/apps/e2e/community-two-desktop/**",
         "$TURBO_ROOT$/scripts/sharding/**"
       ],
@@ -297,6 +295,7 @@
       "cache": true,
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/turbo.json",
         "$TURBO_ROOT$/scripts/lib/code-only.mjs",
         "$TURBO_ROOT$/apps/design-system/src/**",
         "$TURBO_ROOT$/apps/site/package.json",
@@ -305,6 +304,12 @@
         "$TURBO_ROOT$/packages/eslint-config/*.{js,mjs,cjs,json}",
         "$TURBO_ROOT$/scripts/sharding/**"
       ],
+      "env": ["VITEST_SHARD_MODE"]
+    },
+    "@dorkos/desktop#test": {
+      "dependsOn": ["^build", "@dorkos/heavy-slot#slot"],
+      "cache": true,
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/turbo.json", "$TURBO_ROOT$/scripts/sharding/**"],
       "env": ["VITEST_SHARD_MODE"]
     },
     "@dorkos/site#test": {
@@ -318,6 +323,7 @@
       "cache": true,
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/turbo.json",
         "$TURBO_ROOT$/docs/**",
         "$TURBO_ROOT$/blog/**",
         "$TURBO_ROOT$/scripts/lib/code-only.mjs",

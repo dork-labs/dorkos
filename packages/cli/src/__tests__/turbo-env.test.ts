@@ -35,15 +35,18 @@ const NOT_THROUGH_TURBO: Record<string, string> = {
   TERM: PLATFORM,
   USERPROFILE: PLATFORM,
   XDG_CONFIG_HOME: PLATFORM,
-  BETTER_AUTH_SECRET: 'a credential; kept out of turbo so a developer value never reaches tests',
-  DORKOS_API_KEY: 'a credential; kept out of turbo so a developer value never reaches tests',
-  DORKOS_AGENT_TOKEN: 'a credential; kept out of turbo so a developer value never reaches tests',
+  BETTER_AUTH_SECRET:
+    'a credential for a real install; the dorkos command never runs as a turbo task',
+  DORKOS_API_KEY: 'a credential for a real install; the dorkos command never runs as a turbo task',
+  DORKOS_AGENT_TOKEN:
+    'a credential for a real install; the dorkos command never runs as a turbo task',
   DORKOS_API_URL: CLI_ONLY,
   DORKOS_DISTRIBUTION: 'set by whatever launches DorkOS (desktop, Docker image)',
   DORKOS_NO_NEWSLETTER_TIP: CLI_ONLY,
   DORKOS_OPEN: CLI_ONLY,
   DORKOS_STARTUP_RETRY_OF: 'set by the dorkos command for its own retry',
   LOG_LEVEL: CLI_ONLY,
+  DORKOS_TELEMETRY_SINK: 'your own PostHog, set in a deployment with its host and key',
 };
 
 describe('turbo.json and the CLI env schema', () => {
