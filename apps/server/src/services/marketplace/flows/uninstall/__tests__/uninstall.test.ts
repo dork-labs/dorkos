@@ -557,9 +557,7 @@ describe('UninstallFlow', () => {
 
       const secrets = new Map<string, string>();
       const manager = new AdapterManager(new AdapterRegistry(), configPath, {
-        agentRuntimes: new Map([
-          ['claude-code', { ensureSession: vi.fn(), sendMessage: vi.fn() } as never],
-        ]),
+        agentRuntimes: new Map([['claude-code', { sendMessage: vi.fn() } as never]]),
         traceStore: { insertSpan: vi.fn(), updateSpan: vi.fn() } as never,
         credentialStore: {
           put: vi.fn(async (name: string, secret: string) => {
