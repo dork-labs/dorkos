@@ -95,6 +95,7 @@ export async function reapplyErasures(
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  // eslint-disable-next-line no-restricted-syntax -- an operator command: it needs only the database address, not the server's whole settings
   const databaseUrl = process.env.COMMUNITY_DATABASE_URL;
   if (!databaseUrl || process.argv.length !== 2 || process.stdin.isTTY) {
     process.stderr.write(

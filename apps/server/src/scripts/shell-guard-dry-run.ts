@@ -182,12 +182,14 @@ async function main(): Promise<void> {
     home,
     accounts,
     // Read only, never handed to a child.
+    // eslint-disable-next-line no-restricted-syntax -- a dev script replaying what the guard sees, environment included
     env: process.env,
     agentHomes: () => agentHomes,
   };
 
   // The shell Claude Code runs commands in: its override when that names bash or zsh, else the
   // login shell. Anything else is unknown, and the forms that depend on it stay unclear (Z1).
+  // eslint-disable-next-line no-restricted-syntax -- the shell's own variables, set by the system
   const named = path.basename(process.env.CLAUDE_CODE_SHELL || process.env.SHELL || '');
   const shell = named === 'zsh' || named === 'bash' ? named : 'unknown';
   const tally = {};

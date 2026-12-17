@@ -25,7 +25,6 @@ describe('the project .env, read after the server modules loaded', () => {
         loadProjectEnv(dir, () => undefined);
         expect(env.DO_NOT_TRACK).toBe('1');
         expect(childEnvironment('codex', 'warmup').DO_NOT_TRACK).toBe('1');
-        // eslint-disable-next-line no-restricted-syntax -- the point: the value never enters process.env
         expect(process.env.DO_NOT_TRACK).toBeUndefined();
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });

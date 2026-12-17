@@ -110,6 +110,7 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json(result, {
       headers: {
         'cache-control': 'private, no-store',
+        // eslint-disable-next-line no-restricted-syntax -- Next inlines NODE_ENV at build time; this cookie's Secure flag follows the build
         'set-cookie': `${MANAGED_AUTHENTICATION_FIELDS_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`,
       },
     });

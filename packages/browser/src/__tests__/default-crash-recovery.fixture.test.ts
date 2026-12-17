@@ -24,9 +24,7 @@ import { once } from 'node:events';
 import { expect, it } from 'vitest';
 import { createDarwinProcessObserver, darwinBirth } from '../runtime/darwin-process-observer.js';
 // Explicit private native fixture arm; absent in ordinary package tests.
-// eslint-disable-next-line no-restricted-syntax
 const helper = process.env.DORKOS_DARWIN_OBSERVER_FIXTURE;
-// eslint-disable-next-line no-restricted-syntax
 const workerPath = process.env.DORKOS_DARWIN_JOURNAL_WORKER_FIXTURE;
 
 it

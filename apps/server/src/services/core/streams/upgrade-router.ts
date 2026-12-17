@@ -217,7 +217,7 @@ function originIsTrusted(req: IncomingMessage, credential: UpgradeRoute['credent
         tunnelHosts: getTunnelHosts(),
         lanHosts: getLanAccessHosts(),
       }),
-      // eslint-disable-next-line no-restricted-syntax -- DORKOS_CORS_ORIGIN is not in env.ts; read the same way the chain reads it
+      // eslint-disable-next-line no-restricted-syntax -- DORKOS_CORS_ORIGIN is declared in env.ts but read where used, the same way the chain reads it
       configuredOrigins: process.env.DORKOS_CORS_ORIGIN,
       // Buys exactly one thing here: an IP-literal `Host` satisfies the pairing,
       // which is what makes the shipped container reachable at its LAN address.

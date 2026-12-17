@@ -174,6 +174,7 @@ async function listSharing(dorkHome: string): Promise<number> {
     return 1;
   }
 
+  // eslint-disable-next-line no-restricted-syntax -- read at call time: the boundary is checked as it is now, not as it was at start
   const inputs = resolveGlobalScopeInputs(dorkHome, process.env, boundaryConfigFromDisk(dorkHome));
 
   console.log('Packages you installed for all your projects:');
@@ -294,6 +295,7 @@ async function enableTool(dorkHome: string, tool: HarnessId): Promise<number> {
   };
 
   const boundaryConfig = boundaryConfigFromDisk(dorkHome);
+  // eslint-disable-next-line no-restricted-syntax -- read at call time: the boundary is checked as it is now, not as it was at start
   if (boundaryWasConfigured(process.env, boundaryConfig)) {
     // The choice is still recorded — somebody confined the deployment, they did
     // not un-choose the tool — but nothing is linked, so the line may not say
@@ -305,10 +307,12 @@ async function enableTool(dorkHome: string, tool: HarnessId): Promise<number> {
         : `Recorded: sharing with ${HARNESS_LABELS[tool]}, once DorkOS may reach your home folder.`
     );
     console.log('');
+    // eslint-disable-next-line no-restricted-syntax -- read at call time: the boundary is checked as it is now, not as it was at start
     console.log(globalBoundarySkipLine(configuredBoundaryRoot(process.env, boundaryConfig)));
     return 0;
   }
 
+  // eslint-disable-next-line no-restricted-syntax -- read at call time: the boundary is checked as it is now, not as it was at start
   const roots = globalRootsFor(dorkHome, next, process.env, boundaryConfig);
   const plan = projectGlobal({ roots, harnesses: next });
   // Which user folders were missing BEFORE this run, so the restart caveat is
@@ -436,6 +440,7 @@ async function disableTool(dorkHome: string, tool: HarnessId): Promise<number> {
   // forgetting the tool first would take its directory out of the answer, and
   // every link DorkOS put there would be stranded.
   const boundaryConfig = boundaryConfigFromDisk(dorkHome);
+  // eslint-disable-next-line no-restricted-syntax -- read at call time: the boundary is checked as it is now, not as it was at start
   const rootsNow = globalRootsFor(dorkHome, before.harnesses, process.env, boundaryConfig);
   const planNow = projectGlobal({ roots: rootsNow, harnesses: before.harnesses });
   if (planNow.unreadableRoot !== undefined) {
@@ -470,9 +475,11 @@ async function disableTool(dorkHome: string, tool: HarnessId): Promise<number> {
     // tell somebody. A confined deployment is the one worth saying out loud:
     // links this machine wrote before it was confined are still in the home
     // folder, and DorkOS is no longer allowed to reach them.
+    // eslint-disable-next-line no-restricted-syntax -- read at call time: the boundary is checked as it is now, not as it was at start
     if (boundaryWasConfigured(process.env, boundaryConfig)) {
       console.log('  Nothing was removed from your home folder, because DorkOS may not reach it.');
       console.log(
+        // eslint-disable-next-line no-restricted-syntax -- read at call time: the boundary is checked as it is now, not as it was at start
         `  ${globalBoundarySkipLine(configuredBoundaryRoot(process.env, boundaryConfig))}`
       );
       console.log('  Any links it put there before are still there, and you can delete them.');

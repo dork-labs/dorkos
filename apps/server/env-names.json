@@ -513,10 +513,28 @@
       "description": "Lets the owner watch an agent's browser page live on this computer."
     },
     {
+      "name": "DORKOS_AGENT_TOKEN",
+      "secret": true,
+      "required": false,
+      "description": "Set by DorkOS for an agent: says which agent a CLI command comes from."
+    },
+    {
       "name": "DORKOS_ALLOW_INSECURE_BIND",
       "secret": false,
       "required": false,
       "description": "Lets the server listen on a network address without a login. Only for containers that guard their own network."
+    },
+    {
+      "name": "DORKOS_API_KEY",
+      "secret": true,
+      "required": false,
+      "description": "A program's key, sent with each CLI call to the server. Wins over the saved key file."
+    },
+    {
+      "name": "DORKOS_API_URL",
+      "secret": false,
+      "required": false,
+      "description": "Set by DorkOS for an agent: the local server that started its turn, which CLI commands call."
     },
     {
       "name": "DORKOS_APPROVAL_TTL_MS",
@@ -657,6 +675,12 @@
       "description": "Marks turns started by someone other than the owner, so risky actions need a yes. Set to false to stop."
     },
     {
+      "name": "DORKOS_NO_NEWSLETTER_TIP",
+      "secret": false,
+      "required": false,
+      "description": "Hides the one-time newsletter tip printed when DorkOS starts."
+    },
+    {
       "name": "DORKOS_NO_ROOM_INTRODUCTIONS",
       "secret": false,
       "required": false,
@@ -673,6 +697,12 @@
       "secret": false,
       "required": false,
       "description": "Address of this computer's Ollama. It must point at this computer."
+    },
+    {
+      "name": "DORKOS_OPEN",
+      "secret": false,
+      "required": false,
+      "description": "Set to false or 0 so starting DorkOS does not open a browser. A command flag wins over it."
     },
     {
       "name": "DORKOS_OTEL_DEBUG",
@@ -763,6 +793,12 @@
       "secret": false,
       "required": false,
       "description": "Lets a second server use the same data folder by skipping the lock that stops it."
+    },
+    {
+      "name": "DORKOS_STARTUP_RETRY_OF",
+      "secret": false,
+      "required": false,
+      "description": "Set by DorkOS when it restarts a start that hung. Removed once read."
     },
     {
       "name": "DORKOS_SYSTEM_LOCALE",
@@ -903,10 +939,40 @@
       "description": "The common do-not-track switch. When on, DorkOS sends no telemetry at all."
     },
     {
+      "name": "EDITOR",
+      "secret": false,
+      "required": false,
+      "description": "The text editor that opens the config file."
+    },
+    {
+      "name": "FLY_ACCESS_TOKEN",
+      "secret": true,
+      "required": false,
+      "description": "A Fly token. When set, setup signs in to Fly with it instead of your saved Fly sign-in."
+    },
+    {
+      "name": "FLY_API_TOKEN",
+      "secret": true,
+      "required": false,
+      "description": "A Fly token, used when FLY_ACCESS_TOKEN is unset, instead of your saved Fly sign-in."
+    },
+    {
+      "name": "FLY_CONFIG_DIR",
+      "secret": false,
+      "required": false,
+      "description": "Where Fly's command line tool keeps its settings, passed on to it during setup."
+    },
+    {
       "name": "FORCE_COLOR",
       "secret": false,
       "required": false,
       "description": "Set by the system. Passed on to the agent runtimes DorkOS starts."
+    },
+    {
+      "name": "GH_CONFIG_DIR",
+      "secret": false,
+      "required": false,
+      "description": "Where GitHub's command line tool keeps its settings, passed on to it during setup."
     },
     {
       "name": "GITHUB_TOKEN",
@@ -1041,6 +1107,12 @@
       "description": "Set by the system. Passed on to the agent runtimes DorkOS starts."
     },
     {
+      "name": "LOG_LEVEL",
+      "secret": false,
+      "required": false,
+      "description": "How much DorkOS logs, by level name. A command flag wins over it."
+    },
+    {
       "name": "MCP_API_KEY",
       "secret": true,
       "required": false,
@@ -1063,6 +1135,12 @@
       "secret": true,
       "required": false,
       "description": "The key your self-hosted Nango uses to encrypt saved logins. Nango is used only when this is set."
+    },
+    {
+      "name": "NEON_API_KEY",
+      "secret": true,
+      "required": false,
+      "description": "A Neon key. When set, setup signs in to Neon with it instead of your saved Neon sign-in."
     },
     {
       "name": "NGROK_AUTHTOKEN",
@@ -1357,6 +1435,12 @@
       "secret": false,
       "required": false,
       "description": "The downloads folder, set by the system."
+    },
+    {
+      "name": "XDG_RUNTIME_DIR",
+      "secret": false,
+      "required": false,
+      "description": "The Linux run-time folder, set by the system. Setup checks it to find the Wayland clipboard."
     },
     {
       "name": "XDG_STATE_HOME",

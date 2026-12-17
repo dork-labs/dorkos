@@ -34,7 +34,6 @@ function runNode(script: string, environment: Record<string, string>) {
     execFile(
       process.execPath,
       [script],
-      // eslint-disable-next-line no-restricted-syntax -- The child needs the test's PATH to find node's tools.
       { env: { PATH: process.env.PATH ?? '', ...environment } },
       (error, stdout, stderr) =>
         resolvePromise({

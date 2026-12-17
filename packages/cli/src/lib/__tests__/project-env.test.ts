@@ -3,7 +3,6 @@
  * allowed settings are read, held in memory and handed to the server, and no
  * project value enters `process.env`.
  */
-/* eslint-disable no-restricted-syntax -- this test reads process.env itself, to show the loader never writes it */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';

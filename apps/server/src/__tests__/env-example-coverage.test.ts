@@ -89,6 +89,12 @@ const UNDOCUMENTED_ON_PURPOSE: Record<string, string> = {
     'test homes only: DorkOS`s own https listener opens only under DORKOS_TEST_RUNTIME on a sentinel test home (DOR-3172, http/tls-listener.ts) until its certificate story ships (DOR-3173)',
   DORKOS_HUB_INSTANCE_KEY:
     'a hub`s DorkOS Cloud key, set only by Cloud when it starts a hub (DOR-2935); a person running DorkOS never sets it',
+  DORKOS_CLAUDE_CLI_PATH: 'set by the desktop app to the Claude Code it ships',
+  DORKOS_CLI_ENTRYPOINT: 'set by the dorkos command for the server it starts',
+  DORKOS_CLI_VERSION: 'set by the dorkos command for the server it starts',
+  DORKOS_LOCAL_BROWSER_BRIDGE: 'set by the desktop app for its own server, and removed once read',
+  DORKOS_LOCAL_BROWSER_BRIDGE_TOKEN:
+    'set by the desktop app for its own server, and removed once read',
 };
 
 /**
@@ -100,11 +106,8 @@ const UNDOCUMENTED_ON_PURPOSE: Record<string, string> = {
  * door on purpose.
  */
 const DOCUMENTED_ELSEWHERE: Record<string, string> = {
-  VITE_PORT: 'the client dev server, not the API server',
   NEXT_PUBLIC_POSTHOG_KEY: 'the marketing site (apps/site)',
   NEXT_PUBLIC_POSTHOG_HOST: 'the marketing site (apps/site)',
-  BETTER_AUTH_SECRET:
-    'read straight from process.env by services/core/auth/secret.ts, which is also bundled into the CLI — see the note in env.ts',
 };
 
 /**

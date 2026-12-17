@@ -156,7 +156,7 @@ export async function runCloudDispatcher(
   }
 
   try {
-    // eslint-disable-next-line no-restricted-syntax -- call-time env resolution (CLI convention; the CLI has no env.ts)
+    // eslint-disable-next-line no-restricted-syntax -- writes DORKOS_DISTRIBUTION for the server modules loaded below, which read process.env
     const env = process.env;
     // Which kind of DorkOS this is, as `dorkos start` would stamp it, set before
     // the server modules read their env, so the per-build default is this build's.

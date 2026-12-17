@@ -69,8 +69,8 @@ const SECRET_BYTES = 32;
  * `dorkos auth enable` path resolves the same secret), and `env.ts` is a
  * server-boot concern — it snapshots the environment once at import and exits
  * the process on a failed parse, neither of which this resolver should drag
- * into the CLI. The var is therefore intentionally undeclared in `env.ts`
- * (noted there); this is the same carve-out `routes/tunnel.ts` uses for
+ * into the CLI. The var is declared in `env.ts`, so it is documented and listed,
+ * but read here; this is the same carve-out `routes/tunnel.ts` uses for
  * `NGROK_AUTHTOKEN`. Whitespace-only values are treated as unset.
  */
 function readEnvSecret(): string | undefined {

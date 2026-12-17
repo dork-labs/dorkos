@@ -73,7 +73,7 @@ export function resolveBrowserOriginFacts(
       tunnelHosts: getTunnelHosts(),
       lanHosts: getLanAccessHosts(),
     }),
-    // eslint-disable-next-line no-restricted-syntax -- DORKOS_CORS_ORIGIN is not in env.ts; read the same way the chain reads it
+    // eslint-disable-next-line no-restricted-syntax -- DORKOS_CORS_ORIGIN is declared in env.ts but read where used, the same way the chain reads it
     configuredOrigins: process.env.DORKOS_CORS_ORIGIN,
     ownsNetworkBoundary: env.DORKOS_ALLOW_INSECURE_BIND === true,
     forwardedProto: Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto,

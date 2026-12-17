@@ -338,7 +338,6 @@ async function main(): Promise<void> {
       ['community', 'deploy', '--help'],
       withNoDorkosHostsGuard(
         Object.fromEntries(
-          // eslint-disable-next-line no-restricted-syntax -- The gate runs --help with the operator's environment, as before.
           Object.entries(process.env).flatMap(([name, value]) =>
             value === undefined ? [] : [[name, value]]
           )

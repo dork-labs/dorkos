@@ -27,7 +27,6 @@ describe('the paid switch for post checks', () => {
   it('is off in every test run', () => {
     // Turbo strips it from every task, and AGENTS.md promises no task passes it on. A test run
     // that saw it would be one step from spending.
-    // eslint-disable-next-line no-restricted-syntax -- asserting what the test process can see
     expect(process.env[DECISIONS_PAID_FLAG]).toBeUndefined();
     expect(PAID_DECISIONS_ARMED).toBe(false);
   });

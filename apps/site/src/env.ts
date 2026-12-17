@@ -185,6 +185,9 @@ const webEnvSchema = z.object({
   // has nothing to verify against and refuses every delivery (401) rather than
   // trusting an unverifiable payload — fail closed, not open.
   LINEAR_WEBHOOK_SECRET: z.string().optional(),
+  // The Postgres database for accounts and managed sign-ins. Read where it is
+  // first used (src/db/), so a build with no database still loads those modules.
+  DATABASE_URL: z.string().optional(),
 });
 
 // Client bundles do not get the whole process.env object — Next.js (webpack

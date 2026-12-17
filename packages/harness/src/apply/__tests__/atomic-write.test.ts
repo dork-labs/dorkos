@@ -228,7 +228,6 @@ describe('writeFileAtomic — what a concurrent reader can see', () => {
 
     const child = spawn(process.execPath, ['-e', READER_SOURCE], {
       env: {
-        // eslint-disable-next-line no-restricted-syntax -- handing a child process the parent's environment, not reading a DorkOS setting
         ...process.env,
         TARGET_PATH: target,
         READY_PATH: readyPath,

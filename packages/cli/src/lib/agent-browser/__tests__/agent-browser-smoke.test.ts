@@ -48,7 +48,6 @@ import { collectStorageState, writeStorageState } from '../storage-state.js';
  * Read once at module scope, so no other file's env stubbing can blank it. A
  * test-only arming flag, so it is deliberately not in the CLI's env schema.
  */
-// eslint-disable-next-line no-restricted-syntax -- test-only arming flag, see above
 const ARMED = process.env.DORKOS_BROWSER_SMOKE === '1' && process.env.CI === 'true';
 
 /**

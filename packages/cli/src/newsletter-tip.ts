@@ -3,6 +3,7 @@
 import { siteUrl } from '@dorkos/shared/links';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { env } from './env.js';
 import { resolveDorkHome } from './lib/dork-home.js';
 
 /** URL the tip points at — the newsletter landing page (ADR 260707-025214). */
@@ -48,7 +49,7 @@ async function markShown(): Promise<void> {
  */
 export async function maybeShowNewsletterTip(): Promise<void> {
   try {
-    if (process.env[SUPPRESS_ENV]) return;
+    if (env[SUPPRESS_ENV]) return;
     if (await alreadyShown()) return;
 
     console.log('');

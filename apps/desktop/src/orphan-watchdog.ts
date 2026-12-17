@@ -119,7 +119,10 @@ export function createParentLivenessCheck(
  * @param env - Defaults to `process.env`; overridable so a test can drive
  *   this without mutating global state.
  */
-export function exitWhenOrphaned(env: OrphanWatchdogEnv = process.env): void {
+export function exitWhenOrphaned(
+  // eslint-disable-next-line no-restricted-syntax -- runs in the server child, where env is how the main process names the pid to watch
+  env: OrphanWatchdogEnv = process.env
+): void {
   const parentPid = Number(env.DORKOS_PARENT_PID);
   if (!Number.isInteger(parentPid) || parentPid <= 0) return;
 
