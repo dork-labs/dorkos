@@ -508,6 +508,7 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
               requestedBy={approval.requestedBy}
               hasAgentPath={approval.hasAgentPath}
               origin={approval.origin}
+              via={approval.requestedVia}
             />
             <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
               {approvalTimeLeft(approval.expiresAt, now)}

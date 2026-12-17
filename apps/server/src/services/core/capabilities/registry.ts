@@ -57,7 +57,7 @@ import type { MemberCaller, MemberDirectory } from '../member-checks/member-dire
 import { viewOfCatalog, type MemberListFilter } from './context/member-list-filter.js';
 import { preGateRefusal } from './pre-gate-refusals.js';
 import { assertSubjectDeclared, subjectOfCall } from '../approvals/approval-subject.js';
-import { escalateCall, wireRefusal } from './declarations/escalation.js';
+import { cardSourceOf, escalateCall, wireRefusal } from './declarations/escalation.js';
 import { gateViewOf } from './declarations/gate-action.js';
 import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
 import { isCapabilityAuthorityBinding } from '../../connectors/principal/capability-authority-binding.js';
@@ -712,11 +712,9 @@ export function composeRegistry(
           ...(supplied.identity ? { identity: supplied.identity } : {}),
           ...(supplied.approvalToken ? { approvalToken: supplied.approvalToken } : {}),
           retryChannel: supplied.retryChannel ?? 'http-header',
-          // Which MCP server built the call: a fact of this server, never of the input. The gate
-          // records it only for an unnamed caller, so that card says the surface it came over.
-          ...(supplied.mcpServer
-            ? { origin: supplied.mcpServer === 'external' ? 'external-mcp' : 'session' }
-            : {}),
+          // Which MCP server built the call and which agent computer it came on (DOR-5711):
+          // facts of this server, never of the input, so the card says where it came from.
+          ...cardSourceOf(supplied),
           // Where a verdict decided after the in-session hold gave up should be
           // delivered (spec `approval-verdict-delivery`). The surface facts the
           // adapter already forwards, handed on as a delivery ADDRESS — the gate
