@@ -288,7 +288,7 @@
       "name": "BETTER_AUTH_SECRET",
       "secret": true,
       "required": false,
-      "description": "Secret that signs login sessions. Unset, DorkOS makes one and keeps it in its data folder."
+      "description": "Secret that signs logins. Unset, DorkOS makes one and keeps it in its data folder."
     },
     {
       "name": "CI",
@@ -1056,7 +1056,7 @@
       "name": "NANGO_BASE_URL",
       "secret": true,
       "required": false,
-      "description": "Address of your self-hosted Nango, which turns on the Nango connection."
+      "description": "Address of your self-hosted Nango, which turns on Nango for this server."
     },
     {
       "name": "NANGO_ENCRYPTION_KEY",
@@ -1393,7 +1393,7 @@
     {
       "prefix": "DORKOS_COMMUNITY_SECRET_",
       "secret": true,
-      "description": "Overrides one joined community's saved credential; the rest of the name is the community."
+      "description": "Overrides one joined space's saved credential; the rest of the name is that space."
     }
   ]
 }

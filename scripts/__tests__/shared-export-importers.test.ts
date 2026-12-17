@@ -41,6 +41,8 @@ const TYPE_ONLY_KEYS: Record<string, string> = {
 
 /** Server-only keys that stay in `@dorkos/shared`, each with the reason. */
 const SERVER_ONLY_KEYS: Record<string, string> = {
+  'env-declaration':
+    "The space server's env docs import it, and they build outside apps/server/src (tsconfig.spaces.json), so it cannot move there. DOR-5715 adds the site, CLI and client as importers.",
   'community-administer':
     'Community wire, frozen until the Community Space opens (AGENTS.md, "Where the system is going", rule 4).',
   'community-private-wire':

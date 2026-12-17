@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(server): images ship the list of env names they read (DOR-5718)'
+  - 'fix(server): env descriptions use current words; knip and shared-export notes (DOR-5718)'
 ---
 
 ### Added

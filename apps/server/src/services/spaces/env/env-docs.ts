@@ -18,7 +18,7 @@ export const communityEnvDocs = {
   },
   COMMUNITY_LISTEN_DATABASE_URL: {
     description:
-      'A direct Postgres connection for live notices, when the main one goes through a pooler. Unset uses the main database.',
+      'A direct Postgres address for live notices, when the main one goes through a pooler. Unset uses the main database.',
     secret: true,
   },
   COMMUNITY_DATABASE_POOL_SIZE: {
@@ -31,7 +31,7 @@ export const communityEnvDocs = {
     secret: false,
   },
   COMMUNITY_STREAMS_PER_COMMUNITY: {
-    description: 'Most live streams one community may hold at once on this server.',
+    description: 'Most live streams one space may hold at once on this server.',
     secret: false,
   },
   COMMUNITY_STREAMS_PER_MEMBER: {
@@ -44,7 +44,7 @@ export const communityEnvDocs = {
     secret: false,
   },
   COMMUNITY_AUTH_SECRET: {
-    description: 'Signs sign-in sessions and cookies. Changing it signs everyone out.',
+    description: 'Signs sign-ins and cookies. Changing it signs everyone out.',
     secret: true,
   },
   COMMUNITY_INVITE_SECRET: {
@@ -147,11 +147,11 @@ export const communityEnvDocs = {
   },
   COMMUNITY_TAKEDOWN_REVERSAL_HOURS: {
     description:
-      'Hours a whole-community takedown can be undone before the community is deleted. At least a day.',
+      'Hours a whole-space takedown can be undone before the space is deleted. At least a day.',
     secret: false,
   },
   COMMUNITY_TAKEDOWN_COMMUNITIES_PER_DAY: {
-    description: 'Whole-community takedowns one host operator or key may make in any 24 hours.',
+    description: 'Whole-space takedowns one host operator or key may make in any 24 hours.',
     secret: false,
   },
   COMMUNITY_ACCOUNT_CLOSURES_PER_DAY: {
@@ -176,7 +176,7 @@ export const communityEnvDocs = {
     secret: false,
   },
   COMMUNITY_AGENTS_PER_OWNER: {
-    description: 'Most agents one person may bring into a community.',
+    description: 'Most agents one person may bring into a space.',
     secret: false,
   },
   COMMUNITY_TEXT_BYTES: {
@@ -245,7 +245,7 @@ export const communityEnvDocs = {
   },
   COMMUNITY_HOST_DELETION_NOTICE_DAYS: {
     description:
-      'Fewest days’ notice a host must give before deleting a community, so its owner can export first.',
+      'Fewest days’ notice a host must give before deleting a space, so its owner can export first.',
     secret: false,
   },
   COMMUNITY_SHORT_NAME_COOLOFF_DAYS: {
@@ -259,12 +259,11 @@ export const communityEnvDocs = {
   },
   COMMUNITY_TRUSTED_PROXY_HEADER: {
     description:
-      'The header a trusted proxy in front of the server puts the caller’s address in. Unset uses the direct connection.',
+      'The header a trusted proxy in front of the server puts the caller’s address in. Unset uses the address the request came from.',
     secret: false,
   },
   COMMUNITY_RESERVED_SHORT_NAMES: {
-    description:
-      'Comma-separated short names no community may take here, beside the built-in list.',
+    description: 'Comma-separated short names no space may take here, beside the built-in list.',
     secret: false,
   },
   COMMUNITY_EXPORT_SEGMENT_BYTES: {
@@ -328,15 +327,15 @@ export const communityEnvDocs = {
   },
   COMMUNITY_OIDC_ISSUER_URL: {
     description:
-      'The address of your own single sign-on provider. Set together with its client ID and secret.',
+      'The address of your own single sign-on service. Set together with its client ID and secret.',
     secret: false,
   },
   COMMUNITY_OIDC_CLIENT_ID: {
-    description: 'The client ID for your single sign-on provider.',
+    description: 'The client ID for your single sign-on service.',
     secret: false,
   },
   COMMUNITY_OIDC_CLIENT_SECRET: {
-    description: 'The client secret for your single sign-on provider.',
+    description: 'The client secret for your single sign-on service.',
     secret: true,
   },
   COMMUNITY_OIDC_LABEL: {
@@ -345,7 +344,7 @@ export const communityEnvDocs = {
   },
   COMMUNITY_OIDC_SCOPES: {
     description:
-      'Space-separated permissions the server asks your single sign-on provider for. Must include openid.',
+      'Space-separated permissions the server asks your single sign-on service for. Must include openid.',
     secret: false,
   },
   COMMUNITY_OIDC_MARK: {
@@ -354,7 +353,7 @@ export const communityEnvDocs = {
   },
   COMMUNITY_OIDC_LINK_VERIFIED_EMAIL: {
     description:
-      'Set to 1 to let a single sign-on with a verified email join the account with that email. Only for a provider that checks email.',
+      'Set to 1 to let a single sign-on with a verified email join the account with that email. Only for a service that checks email.',
     secret: false,
   },
   COMMUNITY_SMTP_URL: {

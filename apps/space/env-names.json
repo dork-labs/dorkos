@@ -12,7 +12,7 @@
       "name": "COMMUNITY_AGENTS_PER_OWNER",
       "secret": false,
       "required": false,
-      "description": "Most agents one person may bring into a community."
+      "description": "Most agents one person may bring into a space."
     },
     {
       "name": "COMMUNITY_ALLOWED_COUNTRIES",
@@ -36,7 +36,7 @@
       "name": "COMMUNITY_AUTH_SECRET",
       "secret": true,
       "required": true,
-      "description": "Signs sign-in sessions and cookies. Changing it signs everyone out."
+      "description": "Signs sign-ins and cookies. Changing it signs everyone out."
     },
     {
       "name": "COMMUNITY_BOOTSTRAP_ATTEMPTS_PER_MINUTE",
@@ -258,7 +258,7 @@
       "name": "COMMUNITY_HOST_DELETION_NOTICE_DAYS",
       "secret": false,
       "required": false,
-      "description": "Fewest days’ notice a host must give before deleting a community, so its owner can export first."
+      "description": "Fewest days’ notice a host must give before deleting a space, so its owner can export first."
     },
     {
       "name": "COMMUNITY_HOST_KEY_ATTEMPTS_PER_MINUTE",
@@ -324,7 +324,7 @@
       "name": "COMMUNITY_LISTEN_DATABASE_URL",
       "secret": true,
       "required": false,
-      "description": "A direct Postgres connection for live notices, when the main one goes through a pooler. Unset uses the main database."
+      "description": "A direct Postgres address for live notices, when the main one goes through a pooler. Unset uses the main database."
     },
     {
       "name": "COMMUNITY_MAIL_FROM",
@@ -348,19 +348,19 @@
       "name": "COMMUNITY_OIDC_CLIENT_ID",
       "secret": false,
       "required": false,
-      "description": "The client ID for your single sign-on provider."
+      "description": "The client ID for your single sign-on service."
     },
     {
       "name": "COMMUNITY_OIDC_CLIENT_SECRET",
       "secret": true,
       "required": false,
-      "description": "The client secret for your single sign-on provider."
+      "description": "The client secret for your single sign-on service."
     },
     {
       "name": "COMMUNITY_OIDC_ISSUER_URL",
       "secret": false,
       "required": false,
-      "description": "The address of your own single sign-on provider. Set together with its client ID and secret."
+      "description": "The address of your own single sign-on service. Set together with its client ID and secret."
     },
     {
       "name": "COMMUNITY_OIDC_LABEL",
@@ -372,7 +372,7 @@
       "name": "COMMUNITY_OIDC_LINK_VERIFIED_EMAIL",
       "secret": false,
       "required": false,
-      "description": "Set to 1 to let a single sign-on with a verified email join the account with that email. Only for a provider that checks email."
+      "description": "Set to 1 to let a single sign-on with a verified email join the account with that email. Only for a service that checks email."
     },
     {
       "name": "COMMUNITY_OIDC_MARK",
@@ -384,7 +384,7 @@
       "name": "COMMUNITY_OIDC_SCOPES",
       "secret": false,
       "required": false,
-      "description": "Space-separated permissions the server asks your single sign-on provider for. Must include openid."
+      "description": "Space-separated permissions the server asks your single sign-on service for. Must include openid."
     },
     {
       "name": "COMMUNITY_OPEN_ADMISSION",
@@ -468,7 +468,7 @@
       "name": "COMMUNITY_RESERVED_SHORT_NAMES",
       "secret": false,
       "required": false,
-      "description": "Comma-separated short names no community may take here, beside the built-in list."
+      "description": "Comma-separated short names no space may take here, beside the built-in list."
     },
     {
       "name": "COMMUNITY_S3_ACCESS_KEY_ID",
@@ -540,7 +540,7 @@
       "name": "COMMUNITY_STREAMS_PER_COMMUNITY",
       "secret": false,
       "required": false,
-      "description": "Most live streams one community may hold at once on this server."
+      "description": "Most live streams one space may hold at once on this server."
     },
     {
       "name": "COMMUNITY_STREAMS_PER_MEMBER",
@@ -558,7 +558,7 @@
       "name": "COMMUNITY_TAKEDOWN_COMMUNITIES_PER_DAY",
       "secret": false,
       "required": false,
-      "description": "Whole-community takedowns one host operator or key may make in any 24 hours."
+      "description": "Whole-space takedowns one host operator or key may make in any 24 hours."
     },
     {
       "name": "COMMUNITY_TAKEDOWN_EVIDENCE_ALERT_HOURS",
@@ -570,7 +570,7 @@
       "name": "COMMUNITY_TAKEDOWN_REVERSAL_HOURS",
       "secret": false,
       "required": false,
-      "description": "Hours a whole-community takedown can be undone before the community is deleted. At least a day."
+      "description": "Hours a whole-space takedown can be undone before the space is deleted. At least a day."
     },
     {
       "name": "COMMUNITY_TERMS_URL",
@@ -600,7 +600,7 @@
       "name": "COMMUNITY_TRUSTED_PROXY_HEADER",
       "secret": false,
       "required": false,
-      "description": "The header a trusted proxy in front of the server puts the caller’s address in. Unset uses the direct connection."
+      "description": "The header a trusted proxy in front of the server puts the caller’s address in. Unset uses the address the request came from."
     },
     {
       "name": "COMMUNITY_UPLOAD_BYTES_PER_DAY",

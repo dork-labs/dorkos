@@ -361,7 +361,7 @@ export const serverEnvDocs = {
     secret: false,
   },
   NANGO_BASE_URL: {
-    description: 'Address of your self-hosted Nango, which turns on the Nango connection.',
+    description: 'Address of your self-hosted Nango, which turns on Nango for this server.',
     // A plain URL, so it can carry a user name and password.
     secret: true,
   },
@@ -391,7 +391,7 @@ export const serverRawEnvShape = {
 export const serverRawEnvDocs = {
   BETTER_AUTH_SECRET: {
     description:
-      'Secret that signs login sessions. Unset, DorkOS makes one and keeps it in its data folder.',
+      'Secret that signs logins. Unset, DorkOS makes one and keeps it in its data folder.',
     secret: true,
   },
   DORKOS_CORS_ORIGIN: {
@@ -506,6 +506,6 @@ export const serverEnvPrefixes: readonly EnvNamePrefix[] = [
     prefix: 'DORKOS_COMMUNITY_SECRET_',
     secret: true,
     description:
-      "Overrides one joined community's saved credential; the rest of the name is the community.",
+      "Overrides one joined space's saved credential; the rest of the name is that space.",
   },
 ];
