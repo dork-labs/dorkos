@@ -17,7 +17,7 @@ const description =
   'What DorkOS Cloud keeps about you, why, for how long, who else handles it, and what you can do about it.';
 
 /** The date shown at the top; each version carries its own. Set to the publish day at merge. */
-const LAST_UPDATED = 'December 16, 2026';
+const LAST_UPDATED = 'December 17, 2026';
 
 export const metadata: Metadata = {
   title: 'Privacy notice for DorkOS Cloud',
@@ -245,7 +245,9 @@ export default function CloudPrivacyPage() {
               someone on a list has a link to stop them, for that page or for every page, and we
               keep that link with a one-way code of their address. We keep a list of who opened each
               page and when, so that you, the page’s owner, can see who read it. Nobody else can see
-              that list. Someone who opens a page with its password is not named in it.
+              that list. When someone opens a page with its password, or with its link when anyone
+              with the link may open it, the list of who opened the page doesn&apos;t name them. We
+              record only that the page was opened, and when.
             </P>
             <P>
               To stop the email form being misused, we count requests by IP address and by a one-way
