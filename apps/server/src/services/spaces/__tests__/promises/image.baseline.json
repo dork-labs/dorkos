@@ -12,7 +12,12 @@
     "COMMUNITY_STORAGE_PATH": "/data/blobs",
     "NODE_ENV": "production"
   },
-  "copied": ["apps/space/dist", "apps/space/dist-server", "apps/space/migrations"],
+  "copied": [
+    "apps/space/dist",
+    "apps/space/dist-server",
+    "apps/space/env-names.json",
+    "apps/space/migrations"
+  ],
   "commands": [
     "dist-server/backout.js",
     "dist-server/erasure/reapply.js",
