@@ -246,7 +246,7 @@ export default function CloudPrivacyPage() {
               keep that link with a one-way code of their address. We keep a list of who opened each
               page and when, so that you, the page’s owner, can see who read it. Nobody else can see
               that list. When someone opens a page with its password, or with its link when anyone
-              with the link may open it, the list of who opened the page doesn&apos;t name them. We
+              with the link may open it, the list of who opened the page doesn’t name them. We
               record only that the page was opened, and when.
             </P>
             <P>
