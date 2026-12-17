@@ -37,6 +37,7 @@ import { outsideAuditScope, runOutsideAuditScope } from '../../record/audit/audi
 import { logger } from '../../../lib/logger.js';
 import type { ConnectorProviderBootstrapper } from '../bootstrap.js';
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
+import { MANAGED_CLOUD_PROVIDER_TYPE } from '../providers/managed/managed-cloud.js';
 import type { ConnectorRegistry } from '../registry.js';
 import type { ConnectorAuthenticationFlowService } from './authentication-flow-service.js';
 
@@ -212,12 +213,13 @@ export interface PendingSignInCheckOptions {
  * Connections without it, so a sign-in finished there expired unrecorded.
  *
  * This asks about every sign-in still waiting through the DorkOS account
- * (managed custody), through that same poll: a sign-in past its time still
+ * (the `dorkos-managed` way), through that same poll: a sign-in past its time still
  * ends as expired and is never recorded, and one checked twice at once is
- * recorded once. Only managed sign-ins: the managed service's client throws
- * when it can't be reached, so an outage leaves the sign-in waiting. Some
- * other ways report an outage as a failed sign-in, and a check nobody is
- * watching must not end a sign-in the person is still finishing.
+ * recorded once. Only that way: its client throws when the service can't be
+ * reached, so an outage leaves the sign-in waiting, and it answers "pending"
+ * until the person finishes. Other ways may report an outage as a failed
+ * sign-in, and the test way says "connected" the first time it is asked, so
+ * checking them would end a sign-in the person is still finishing.
  *
  * While one is waiting, each Connections read waits up to
  * {@link SIGN_IN_REFRESH_WAIT_MS} on this check, and the service is asked
@@ -268,7 +270,7 @@ export class PendingSignInCheck {
         )
         .where(
           and(
-            eq(connectorProviderInstances.custody, 'managed'),
+            eq(connectorProviderInstances.type, MANAGED_CLOUD_PROVIDER_TYPE),
             eq(connectorAuthenticationFlows.state, 'pending'),
             isNotNull(connectorAuthenticationFlows.providerFlowId),
             gt(connectorAuthenticationFlows.expiresAt, this._now().toISOString())
