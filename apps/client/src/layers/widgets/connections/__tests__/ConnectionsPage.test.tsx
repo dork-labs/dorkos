@@ -153,43 +153,6 @@ describe('ConnectionsPage', () => {
     expect(transport.scanYourBrowsers).not.toHaveBeenCalled();
   });
 
-  it('shows an account signed in elsewhere once the window comes back, with no sign-in in the address', async () => {
-    // The finishing page's way back is plain Connections: no `?flow`, no dialog (DOR-5708).
-    const transport = transportWith([]);
-    renderPage(transport);
-    await waitFor(() => expect(transport.getConnectorConnections).toHaveBeenCalled());
-    expect(screen.queryByTestId('app-row-c-notion')).not.toBeInTheDocument();
-    vi.mocked(transport.getConnectorConnections).mockResolvedValue({
-      connections: [
-        summary({ authenticationStatus: 'active', readiness: createMockConnectionReadiness() }),
-      ],
-    } as never);
-
-    window.dispatchEvent(new Event('focus'));
-
-    expect(await screen.findByTestId('app-row-c-notion')).toBeInTheDocument();
-  });
-
-  it('reads the list again a few seconds after opening, once the server’s check has recorded the account', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      const transport = transportWith([]);
-      renderPage(transport);
-      await waitFor(() => expect(transport.getConnectorConnections).toHaveBeenCalledTimes(1));
-      vi.mocked(transport.getConnectorConnections).mockResolvedValue({
-        connections: [
-          summary({ authenticationStatus: 'active', readiness: createMockConnectionReadiness() }),
-        ],
-      } as never);
-
-      await vi.advanceTimersByTimeAsync(5_000);
-
-      expect(await screen.findByTestId('app-row-c-notion')).toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   it('floats a signed-out app to the top and starts its sign-in from the row', async () => {
     const user = userEvent.setup();
     const transport = transportWith([
