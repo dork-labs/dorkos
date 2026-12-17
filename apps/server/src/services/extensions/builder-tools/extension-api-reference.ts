@@ -188,6 +188,8 @@ interface DataProviderContext {
   readonly tools: { handle(name: string, handler: (input: unknown,
     call: { signal: AbortSignal; agentId: string | null; callId: string })
     => unknown | Promise<unknown>): void };
+  // Wake the chat that called your watch tool; undefined unless granted (see ctx.wakes below)
+  readonly wakes?: WakesApi;
 }
 \`\`\`
 
@@ -234,4 +236,28 @@ error prefixed with the extension's name; results are plain JSON up to 256 KB; \
 on timeout or stop. \`list_extensions\` shows each tool's and skill's status and why one was left out.
 \`skills\`: folders under \`skills/\`, each a SKILL.md whose \`name\` matches; while the extension
 runs they reach agents as \`<id>__<skill>\`, as a plugin's skills do (a plugin's same name wins).
+
+### ctx.wakes (a watcher wakes the chat that asked)
+
+For "tell me when this PR merges": a tool call registers a watch for the chat that made it; later
+the app fires it and DorkOS starts one turn in that chat with the app's words. Needs
+\`serverCapabilities.runtime: "subprocess"\`, \`allow: { "wakes": true }\` there, and a tool marked
+\`"registersWatches": true\` (act or destructive). The person approves both on the app's card;
+otherwise ctx.wakes is undefined.
+
+\`\`\`typescript
+// in the watch tool's handler (input, call):
+const w = await ctx.wakes!.register({ callId: call.callId, label: 'PR #123 in acme/site' });
+// later, once per change (same eventId twice = one wake, even after a restart):
+await ctx.wakes!.fire({ registrationId: w.id, eventId: 'merged', text: 'PR #123 merged.', final: true });
+\`\`\`
+
+- \`register\` works only inside that call, once. \`notAfter\` defaults to 7 days (max 30); \`once\`
+  ends it after one fire. Also \`cancel({ registrationId })\` and \`list()\`.
+- Only a person's own chats and chats started from them can be woken, never a room's, a bridged
+  one or a scheduled run's (\`chat_not_wakeable\`). You never hold a chat id.
+- The woken turn is fenced as untrusted app data and marked: a connected-app send in it asks a
+  person first or is refused. Write \`text\` as plain news, not commands.
+- Refusals throw \`WakeError\`: match \`err.code\`. 20 active watches a chat, 500 an app, 30 fires
+  a watch an hour. Removing the app ends its watches and tells each chat once.
 `;
