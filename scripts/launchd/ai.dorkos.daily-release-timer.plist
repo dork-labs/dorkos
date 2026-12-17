@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The Mac timer for daily-release.yml (scripts/launchd/README.md). It asks
+  GitHub to run the daily step on main with respect_slot=true; the workflow's
+  `due` job decides whether today's 12:07 UTC slot is due, so an early or
+  extra run does nothing. One shot, no retry, no token of its own: it uses the
+  Mac's existing `gh` sign-in. Replace __HOME__ with your home folder on install.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>ai.dorkos.daily-release-timer</string>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/opt/homebrew/bin/gh</string>
+		<string>workflow</string>
+		<string>run</string>
+		<string>daily-release.yml</string>
+		<string>-R</string>
+		<string>dork-labs/dorkos</string>
+		<string>--ref</string>
+		<string>main</string>
+		<string>-f</string>
+		<string>action=cut</string>
+		<string>-f</string>
+		<string>respect_slot=true</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>GH_PROMPT_DISABLED</key>
+		<string>1</string>
+		<key>GH_NO_UPDATE_NOTIFIER</key>
+		<string>1</string>
+		<key>NO_COLOR</key>
+		<string>1</string>
+	</dict>
+	<key>StandardOutPath</key>
+	<string>__HOME__/.dork/logs/daily-release-timer.log</string>
+	<key>StandardErrorPath</key>
+	<string>__HOME__/.dork/logs/daily-release-timer.log</string>
+	<!-- Local time. 12:07 UTC is 06:07 CST and 07:07 CDT: 06:07 is early in
+	     summer (`due` says NOT_DUE), 07:07 is the one that lands then. -->
+	<key>StartCalendarInterval</key>
+	<array>
+		<dict>
+			<key>Hour</key>
+			<integer>6</integer>
+			<key>Minute</key>
+			<integer>7</integer>
+		</dict>
+		<dict>
+			<key>Hour</key>
+			<integer>7</integer>
+			<key>Minute</key>
+			<integer>7</integer>
+		</dict>
+	</array>
+</dict>
+</plist>

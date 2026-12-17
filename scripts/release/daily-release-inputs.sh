@@ -6,7 +6,7 @@
 # scripts/daily-release.sh's settings and helpers (GH, NPM, REPO, PACKAGE,
 # SEMVER, SHA_RE, pin) and daily-release-previous.sh's npm_and_tags.
 #
-#   ACTION= REHEARSE= BAD_VERSION= IN_VERSION= IN_P= IN_CONFIRM= \
+#   ACTION= REHEARSE= BAD_VERSION= IN_VERSION= IN_P= IN_CONFIRM= RESPECT_SLOT= \
 #     scripts/daily-release.sh inputs
 #   IN_VERSION= IN_P= IN_CONFIRM= scripts/daily-release.sh inputs-cut <decision>
 #   scripts/daily-release.sh inputs-pin <decision> <previous X.Y.Z> <p>
@@ -17,7 +17,9 @@
 #   confirm=true go with action=cut only. A rehearsal may carry them: it plans
 #   the same cut, read only, and writes nothing. version is X.Y.Z with no
 #   leading zero, p is 40 lowercase hex, confirm is true or false. An empty
-#   string is no input: GitHub passes an input left out as ''.
+#   string is no input: GitHub passes an input left out as ''. respect_slot
+#   (the Mac timer, true or false) goes with action=cut alone: no version, p,
+#   confirm=true, rehearse or bad_version.
 # `inputs-cut` (same step, after `decide`) takes version or p only when the
 #   decision is exactly CUT: nothing in flight. A RESUME keeps the P and the
 #   version its branch was cut with, and a rollback ships only P_prev, so
@@ -64,6 +66,15 @@ check_inputs() {
     true | false | '') ;;
     *) input_refuse 'confirm must be true or false. Nothing was read.' ;;
   esac
+  case "${RESPECT_SLOT:-}" in
+    true | false | '') ;;
+    *) input_refuse 'respect_slot must be true or false. Nothing was read.' ;;
+  esac
+  # The Mac timer's dispatch: the daily step at the slot, nothing else.
+  if [ "${RESPECT_SLOT:-}" = true ] &&
+    { [ "$action" != cut ] || [ "${REHEARSE:-}" = true ] || [ -n "${BAD_VERSION:-}" ] || given; }; then
+    input_refuse 'respect_slot goes with action=cut alone: no version, p, confirm, rehearse or bad_version. Nothing was read.'
+  fi
 }
 
 # major <X.Y.Z>: X.
@@ -126,11 +137,13 @@ cut_record() {
   [[ "${IN_VERSION:-}" =~ $SEMVER ]] || IN_VERSION=''
   [[ "${IN_P:-}" =~ $SHA_RE ]] || IN_P=''
   [ "${IN_CONFIRM:-}" = true ] || IN_CONFIRM=false
+  local slot=false
+  [ "$event" = workflow_dispatch ] && [ "${RESPECT_SLOT:-}" = true ] && slot=true
   jq -n --arg event "$event" --arg actor "$actor" --arg by "$by" --arg version "$v" --arg p "$p" \
     --arg inVersion "$IN_VERSION" --arg inP "$IN_P" --argjson confirm "$IN_CONFIRM" \
-    --arg run "${GITHUB_RUN_ID:-}" \
+    --argjson slot "$slot" --arg run "${GITHUB_RUN_ID:-}" \
     '{event: $event, actor: $actor, triggering_actor: $by, version: $version, p: $p, run: $run,
-      inputs: {version: $inVersion, p: $inP, confirm: $confirm}}' >"$file.tmp" && mv "$file.tmp" "$file"
+      inputs: {version: $inVersion, p: $inP, confirm: $confirm, respect_slot: $slot}}' >"$file.tmp" && mv "$file.tmp" "$file"
 }
 
 inputs_command() {

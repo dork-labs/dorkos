@@ -23,7 +23,8 @@
 # the same version) makes the dispatcher and the inputs unknown, with a
 # warning, and its actor is not printed. A re-run by someone other than
 # github.actor is shown as "re-run by". A schedule or backstop cut has no
-# dispatcher and no inputs. With
+# dispatcher and no inputs. The Mac timer's dispatch (inputs.respect_slot) is
+# shown as "scheduled (Mac)": display text, nothing decides on it. With
 # no cut record (a release cut by hand) the body says so; a lookup that fails
 # says so too, with a warning, and the record is still opened. It is a record,
 # not an approval.
@@ -96,12 +97,17 @@ who() {
         and (.event != "workflow_dispatch" or (.actor | login))
         and ((.triggering_actor // "") | . == "" or login)
         and (.inputs.version | ok("^$|^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))
-        and (.inputs.p | ok("^$|^[0-9a-f]{40}$")) and (.inputs.confirm | type == "boolean"))
+        and (.inputs.p | ok("^$|^[0-9a-f]{40}$")) and (.inputs.confirm | type == "boolean")
+        and ((.inputs.respect_slot // false) | type == "boolean"))
       | (.triggering_actor // "") as $by
       | ("cut run [\($id)](\($url))" + if $by != "" and $by != .actor then ", re-run by `\($by)`" else "" end) as $cut
       | if .p != $point then
           "unknown (the newest cut record, cut run [\($id)](\($url)), is for another release point)",
           "unknown (the newest cut record is for another release point)"
+        elif .event == "workflow_dispatch" and .inputs.respect_slot == true then
+          # The Mac timer (daily-release.yml respect_slot): display text only.
+          "`\(.actor)` (scheduled (Mac), workflow_dispatch, \($cut))",
+          "none (scheduled (Mac))"
         elif .event == "workflow_dispatch" then
           "`\(.actor)` (workflow_dispatch, \($cut))",
           "version=\(.inputs.version | shown), p=\(.inputs.p | shown), confirm=`\(.inputs.confirm)`"

@@ -82,6 +82,15 @@ name: daily-release
 # issue) work the same on every trigger. A dispatched cut that cuts takes the
 # day's slot too (Q2).
 #
+# THE MAC TIMER (ledger 261217-221557, Security's plan read Dec 17). GitHub starts
+# the cron hours late, so a LaunchAgent on Dorian's Mac (scripts/launchd/)
+# dispatches `-f action=cut -f respect_slot=true` on main at the slot. A
+# respect_slot dispatch is the one dispatch that goes through `due`, like the
+# cron: before the slot, or once any run did today's slot, it stops there, so it
+# never cuts twice. It takes no other input (daily-release-inputs.sh). Its cut
+# record says "scheduled (Mac)", display text only. The cron and the backstop
+# stay as fallbacks.
+#
 # THE MANUAL RELEASE (Security Q7): `-f action=cut` with `version`, `p` and
 # `confirm`, for a CUT only (scripts/release/daily-release-inputs.sh). The cut
 # records the dispatcher and the inputs for release-publish.yml's record.
@@ -119,6 +128,10 @@ on:
         description: 'cut only: true to allow a version that is a new major'
         default: false
         type: boolean
+      respect_slot:
+        description: 'the Mac timer: cut only, no other input; wait for the slot and do nothing once it is done'
+        default: false
+        type: boolean
 
 permissions: {}
 
@@ -135,9 +148,9 @@ env:
 
 jobs:
   due:
-    # The cron and the backstop only. Read-only: it lists this workflow's runs
-    # and artifacts.
-    if: github.event_name != 'workflow_dispatch'
+    # The cron, the backstop and a respect_slot dispatch (the Mac timer).
+    # Read-only: it lists this workflow's runs and artifacts.
+    if: github.event_name != 'workflow_dispatch' || inputs.respect_slot
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -174,10 +187,11 @@ jobs:
   plan:
     needs: due
     # Main's copy only: a dispatch on another ref would run that ref's file.
-    # The cron and the backstop go on only when `due` says so.
+    # The cron, the backstop and a respect_slot dispatch go on only when `due`
+    # says so; any other dispatch goes on at once.
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' || needs.due.outputs.due == 'true')
+      ((github.event_name == 'workflow_dispatch' && !inputs.respect_slot) || needs.due.outputs.due == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -232,6 +246,7 @@ jobs:
           IN_VERSION: ${{ inputs.version }}
           IN_P: ${{ inputs.p }}
           IN_CONFIRM: ${{ inputs.confirm }}
+          RESPECT_SLOT: ${{ inputs.respect_slot }}
         run: |
           set -euo pipefail
           # Every input is checked before anything reads, and never echoed back.
@@ -334,8 +349,8 @@ jobs:
     needs: plan
     # `!cancelled() && needs.plan.result == 'success'`, as in `cut`: with no
     # status function GitHub adds `success()`, which is false when any ancestor
-    # was skipped, and `due` is skipped on every dispatch, so a dispatched
-    # rollback would never set its hold.
+    # was skipped, and `due` is skipped on every dispatch but a respect_slot
+    # one, so a dispatched rollback would never set its hold.
     if: >-
       !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
       !inputs.rehearse && needs.plan.outputs.step == 'rollback'
@@ -395,6 +410,7 @@ jobs:
       IN_VERSION: ${{ inputs.version }}
       IN_P: ${{ inputs.p }}
       IN_CONFIRM: ${{ inputs.confirm }}
+      RESPECT_SLOT: ${{ inputs.respect_slot }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

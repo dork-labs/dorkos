@@ -155,6 +155,8 @@ artifact 108
 run 108 .github/workflows/daily-release.yml workflow_dispatch
 due 2026-11-24T16:00:00Z
 check 'a dispatch on main that uploaded it (a dispatched cut, Q2): done' "NOT_DUE run 108 already did today's 15:07 UTC slot" "$out"
+due 2026-11-24T17:00:00Z
+check 'so a second Mac-timer dispatch the same day stops at due: it never cuts twice' "NOT_DUE run 108 already did today's 15:07 UTC slot" "$out"
 reset
 artifact 112
 run 112 .github/workflows/daily-release.yml workflow_dispatch my-branch

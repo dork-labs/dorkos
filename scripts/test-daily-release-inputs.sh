@@ -58,7 +58,7 @@ esac
 STUB
 chmod +x "$tmp/npm" "$tmp/gh"
 export NPM=$tmp/npm GH=$tmp/gh GATE=$tmp/gate LOG=$tmp/log REPO=made-up/repo
-unset ACTION REHEARSE BAD_VERSION IN_VERSION IN_P IN_CONFIRM NPM_ANSWER TAGS TAGS_FAIL SHIP
+unset ACTION REHEARSE RESPECT_SLOT BAD_VERSION IN_VERSION IN_P IN_CONFIRM NPM_ANSWER TAGS TAGS_FAIL SHIP
 out=''
 rc=0
 # go <subcommand> [args]: runs it; sets out (stdout and stderr) and rc.
@@ -109,6 +109,20 @@ shape 'a rehearsal with a bad_version: refused' 1 REHEARSE=true ACTION=cut BAD_V
 shape 'a rehearsal may carry version, p and confirm (it plans the same cut)' 0 REHEARSE=true ACTION=cut \
   IN_VERSION=1.0.0 "IN_P=$P" IN_CONFIRM=true
 check 'inputs reads nothing' 0 "$(: >"$LOG"; IN_VERSION=1.2.3 ACTION=cut "$SCRIPT" inputs >/dev/null 2>&1; grep -c . "$LOG")"
+# respect_slot: the Mac timer's dispatch, action=cut alone (Security's plan read, Dec 17).
+shape 'respect_slot=true alone: accepted' 0 ACTION=cut RESPECT_SLOT=true
+shape 'respect_slot=false: accepted' 0 ACTION=cut RESPECT_SLOT=false
+shape 'respect_slot with confirm=false (the default GitHub sends): accepted' 0 ACTION=cut RESPECT_SLOT=true IN_CONFIRM=false
+shape 'respect_slot=yes: refused' 1 ACTION=cut RESPECT_SLOT=yes
+shape 'respect_slot with version: refused' 1 ACTION=cut RESPECT_SLOT=true IN_VERSION=1.2.3
+contains 'respect_slot: says why, without the version' 'respect_slot goes with action=cut alone: no version, p, confirm, rehearse or bad_version. Nothing was read.' "$out"
+check 'respect_slot: the refusal does not repeat the version' no "$(grep -qF 1.2.3 <<<"$out" && echo yes || echo no)"
+shape 'respect_slot with p: refused' 1 ACTION=cut RESPECT_SLOT=true "IN_P=$P"
+shape 'respect_slot with confirm=true: refused' 1 ACTION=cut RESPECT_SLOT=true IN_CONFIRM=true
+shape 'respect_slot with rehearse: refused' 1 ACTION=cut RESPECT_SLOT=true REHEARSE=true
+shape 'respect_slot with action=advance: refused' 1 ACTION=advance RESPECT_SLOT=true
+shape 'respect_slot with a rollback: refused' 1 ACTION=rollback RESPECT_SLOT=true BAD_VERSION=0.142.0
+check 'respect_slot: inputs reads nothing' 0 "$(: >"$LOG"; RESPECT_SLOT=true ACTION=cut "$SCRIPT" inputs >/dev/null 2>&1; grep -c . "$LOG")"
 
 # --- `inputs-cut`: only on CUT; the version above npm and the highest tag ---
 export NPM_ANSWER=0.141.0 TAGS='0.99.0 0.140.1 0.141.0'
@@ -230,6 +244,8 @@ check 'decide: version while a RESUME is pending: refused after decide, no outpu
 check 'decide: p while a rollback is decided: refused' '1 facts decide' "$(decide "ROLLBACK 0.142.0 0.141.0 $Q" IN_P=$P)"
 check 'decide: a version equal to npm latest: refused' '1 facts decide' "$(decide CUT IN_VERSION=0.141.0)"
 check 'decide: a RESUME with no inputs goes on' '0 facts decide' "$(decide "RESUME 0.142.0 $Q")"
+check 'decide: the Mac timer'"'"'s dispatch goes on' '0 facts decide' "$(decide CUT RESPECT_SLOT=true)"
+check 'decide: respect_slot with a version is refused before facts' '1 ' "$(decide CUT RESPECT_SLOT=true IN_VERSION=0.142.0)"
 pick() { # <decision> <IN_P>: rc and the pick written
   rm -f "$tmp/called"
   : >"$tmp/o"
@@ -253,6 +269,47 @@ for i in version p confirm; do
   check "inputs.$i reaches a run only through env" 0 \
     "$(grep -F "inputs.$i" "$wf" | grep -cvE "^ +IN_[A-Z]+: \\\$\\{\\{ inputs\\.$i \\}\\}$")"
 done
+contains 'respect_slot is a boolean, false by default' $'      respect_slot:\n        description: \'the Mac timer: cut only, no other input; wait for the slot and do nothing once it is done\'\n        default: false\n        type: boolean' "$inputs_block"
+check 'inputs.respect_slot reaches a run only through env (and the due and plan conditions)' 0 \
+  "$(grep -F 'inputs.respect_slot' "$wf" | grep -cvE '^ +(RESPECT_SLOT: \$\{\{ inputs\.respect_slot \}\}|if: .*inputs\.respect_slot|\(\(github\.event_name .*!inputs\.respect_slot\).*)$')"
+contains 'the decide step reads respect_slot' '          RESPECT_SLOT: ${{ inputs.respect_slot }}' "$(job plan)"
+contains 'the cut reads respect_slot for its record' '      RESPECT_SLOT: ${{ inputs.respect_slot }}' "$(job cut)"
+
+# --- due and plan: which runs wait for the slot, evaluated with node ---
+# cond_of <job>: the job's `if:`, one line (a folded >- block or a single line).
+cond_of() {
+  local j
+  j=$(job "$1")
+  if grep -q '^    if: >-$' <<<"$j"; then
+    awk '/^    if: >-$/ {on = 1; next} on && /^    [a-z-]+:/ {exit} on' <<<"$j" | tr '\n' ' '
+  else
+    sed -n 's/^    if: //p' <<<"$j"
+  fi
+}
+gate() { # <expr> <event> <respect_slot> <due>: runs or skips
+  node -e '
+    const [expr, event, slot, due] = process.argv.slice(1);
+    const js = expr.replace(/!cancelled\(\)/g, "true").replace(/==/g, "===").replace(/!===/g, "!==")
+      .replace(/github\.ref/g, "\"refs/heads/main\"").replace(/github\.event_name/g, "ctx.event")
+      .replace(/inputs\.respect_slot/g, "ctx.slot").replace(/needs\.due\.outputs\.due/g, "ctx.due")
+      .replace(/\x27/g, "\"");
+    const ctx = { event, slot: slot === "true", due };
+    console.log(Function("ctx", "return (" + js + ")")(ctx) ? "runs" : "skips");
+  ' "$@"
+}
+due_if=$(cond_of due)
+plan_if=$(cond_of plan)
+check 'due: the condition was read' yes "$(grep -qF 'inputs.respect_slot' <<<"$due_if" && echo yes || echo no)"
+check 'due: the cron asks it' runs "$(gate "$due_if" schedule false '')"
+check 'due: the backstop asks it' runs "$(gate "$due_if" workflow_run false '')"
+check 'due: the Mac timer'"'"'s dispatch asks it' runs "$(gate "$due_if" workflow_dispatch true '')"
+check 'due: a hand dispatch skips it' skips "$(gate "$due_if" workflow_dispatch false '')"
+check 'plan: a hand dispatch runs at once' runs "$(gate "$plan_if" workflow_dispatch false '')"
+check 'plan: the Mac timer at the slot (due) runs' runs "$(gate "$plan_if" workflow_dispatch true true)"
+check 'plan: the Mac timer once the slot is done, or before it (not due): stops at due' skips "$(gate "$plan_if" workflow_dispatch true false)"
+check 'plan: the Mac timer when due did not answer: stops' skips "$(gate "$plan_if" workflow_dispatch true '')"
+check 'plan: the cron, due: runs' runs "$(gate "$plan_if" schedule false true)"
+check 'plan: the cron, not due: skips' skips "$(gate "$plan_if" schedule false false)"
 check 'github.actor reaches the cut through env, once' '      ACTOR: ${{ github.actor }}' "$(grep -F 'github.actor' "$wf")"
 check 'github.triggering_actor reaches the cut through env, once' '      TRIGGERING_ACTOR: ${{ github.triggering_actor }}' \
   "$(grep -F 'triggering_actor' "$wf")"
@@ -292,6 +349,9 @@ check 'Q2: a dispatched rehearsal writes nothing' skips "$(slot workflow_dispatc
 check 'the cron, due: writes as before' writes "$(slot schedule true success none skipped skipped)"
 check 'the cron, not due: nothing' skips "$(slot schedule false '' '' skipped skipped)"
 check 'the backstop, due, the cut failed: nothing' skips "$(slot workflow_run true success cut failure skipped)"
+check 'the Mac timer, due, it cut: writes' writes "$(slot workflow_dispatch true success cut success skipped)"
+check 'the Mac timer, due, it advanced a release: writes, as the cron would' writes "$(slot workflow_dispatch true success tag skipped success)"
+check 'the Mac timer, not due (plan skipped): nothing' skips "$(slot workflow_dispatch false skipped '' skipped skipped)"
 step_run 'Write the slot record' >"$tmp/slot.sh"
 marker() { # <MARKER> <DAY>: rc and the marker written
   : >"$tmp/o"
