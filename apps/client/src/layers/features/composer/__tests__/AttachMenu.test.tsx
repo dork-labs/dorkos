@@ -47,11 +47,18 @@ function setUserActivation(isActive: boolean) {
   });
 }
 
-function setGetUserMedia(impl: (constraints: MediaStreamConstraints) => Promise<MediaStream>) {
+/** The camera API; `devices`, when given, is what `enumerateDevices` lists by kind. */
+function setGetUserMedia(
+  impl: (constraints: MediaStreamConstraints) => Promise<MediaStream>,
+  devices?: MediaDeviceKind[]
+) {
   const getUserMedia = vi.fn(impl);
+  const enumerateDevices = devices
+    ? async () => devices.map((kind) => ({ kind }) as MediaDeviceInfo)
+    : undefined;
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
-    value: { getUserMedia },
+    value: { getUserMedia, enumerateDevices },
   });
   return getUserMedia;
 }
@@ -155,7 +162,9 @@ describe('the camera in the desktop app', () => {
     render(<AttachMenu onAttach={vi.fn()} />);
     await openMenu();
     await userEvent.click(screen.getByRole('menuitem', { name: 'Camera' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Camera access is off.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Camera is off for DorkOS. Turn it on in System Settings.'
+    );
     expect(getUserMedia).not.toHaveBeenCalled();
   });
 });
@@ -224,7 +233,12 @@ describe('the camera on a desktop browser', () => {
     render(<AttachMenu onAttach={vi.fn()} />);
     await openMenu();
     await userEvent.click(screen.getByRole('menuitem', { name: 'Camera' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Take photo' })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Take photo' })).toHaveAttribute(
+        'aria-disabled',
+        'false'
+      )
+    );
 
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(track.stop).toHaveBeenCalled();
@@ -252,7 +266,38 @@ describe('the camera on a desktop browser', () => {
     render(<AttachMenu onAttach={vi.fn()} />);
     await openMenu();
     await userEvent.click(screen.getByRole('menuitem', { name: 'Camera' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Camera access is off.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Camera is blocked for this page. Allow it in your browser’s site settings.'
+    );
     expect(screen.queryByRole('button', { name: 'Take photo' })).not.toBeInTheDocument();
+  });
+
+  it('leaves Camera out when the computer has no camera', async () => {
+    const getUserMedia = setGetUserMedia(async () => fakeCamera().stream, ['audioinput']);
+    render(<AttachMenu onAttach={vi.fn()} />);
+    await openMenu();
+    await waitFor(() =>
+      expect(screen.queryByRole('menuitem', { name: 'Camera' })).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole('menuitem', { name: 'Photos' })).toBeInTheDocument();
+    expect(getUserMedia).not.toHaveBeenCalled();
+  });
+
+  it('offers Camera when the computer lists one', async () => {
+    setGetUserMedia(async () => fakeCamera().stream, ['videoinput']);
+    render(<AttachMenu onAttach={vi.fn()} />);
+    await openMenu();
+    expect(await screen.findByRole('menuitem', { name: 'Camera' })).toBeInTheDocument();
+  });
+
+  it('says it is starting, with focus already on the shutter', async () => {
+    setGetUserMedia(() => new Promise<MediaStream>(() => {}));
+    render(<AttachMenu onAttach={vi.fn()} />);
+    await openMenu();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Camera' }));
+    expect(await screen.findByText('Starting camera…')).toBeInTheDocument();
+    const shutter = screen.getByRole('button', { name: 'Take photo' });
+    await waitFor(() => expect(shutter).toHaveFocus());
+    expect(shutter).toHaveAttribute('aria-disabled', 'true');
   });
 });

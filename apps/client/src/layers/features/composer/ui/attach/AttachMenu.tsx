@@ -7,8 +7,13 @@ import {
   ResponsiveDropdownMenuContent,
   ResponsiveDropdownMenuItem,
   ResponsiveDropdownMenuTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
 } from '@/layers/shared/ui';
 import { canOpenLiveCamera, openCamera, stopCamera } from './camera-capture';
+import { useCameraPresent } from './use-camera-present';
 import { CameraCaptureDialog, type CameraState } from './CameraCaptureDialog';
 
 interface AttachMenuProps {
@@ -55,6 +60,8 @@ export function AttachMenu({ onAttach }: AttachMenuProps) {
   const keepFocusAway = useRef(false);
   const cameraAttempt = useRef(0);
   const mode = cameraMode(useIsTouchOnly());
+  // A computer with no camera gets no Camera row (designer, DOR-4220).
+  const cameraPresent = useCameraPresent(mode === 'live');
 
   // A composer that goes away mid-start must not leave the camera on.
   useEffect(() => {
@@ -128,15 +135,23 @@ export function AttachMenu({ onAttach }: AttachMenuProps) {
         onChange={handlePicked}
       />
       <ResponsiveDropdownMenu>
-        <ResponsiveDropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className="focus-ring text-muted-foreground hover:text-foreground flex shrink-0 items-center justify-center rounded-md px-1.5 py-1 transition-colors disabled:opacity-50"
-            aria-label="Attach file"
-          >
-            <Paperclip className="size-(--size-icon-sm)" />
-          </button>
-        </ResponsiveDropdownMenuTrigger>
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <ResponsiveDropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="focus-ring text-muted-foreground hover:text-foreground flex shrink-0 items-center justify-center rounded-md px-1.5 py-1 transition-colors disabled:opacity-50"
+                  aria-label="Attach file"
+                  aria-haspopup="menu"
+                >
+                  <Paperclip className="size-(--size-icon-sm)" />
+                </button>
+              </ResponsiveDropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>Attach</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
         <ResponsiveDropdownMenuContent
           align="start"
           side="top"
@@ -153,7 +168,7 @@ export function AttachMenu({ onAttach }: AttachMenuProps) {
           <ResponsiveDropdownMenuItem icon={Image} onSelect={() => photosRef.current?.click()}>
             Photos
           </ResponsiveDropdownMenuItem>
-          {mode !== 'none' && (
+          {(mode === 'capture' || (mode === 'live' && cameraPresent)) && (
             <ResponsiveDropdownMenuItem
               icon={Camera}
               onSelect={() =>
