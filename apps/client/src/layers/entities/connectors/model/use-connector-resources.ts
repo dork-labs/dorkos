@@ -88,49 +88,6 @@ export function useConnectorConnections() {
 }
 
 /**
- * How long after the Connections page opens, or its window comes back to the
- * front, the account list is read once more. The first read starts the
- * server's check of sign-ins still waiting but answers after at most 1.5 s;
- * this read shows what that check recorded.
- */
-const CONNECTIONS_FOLLOW_UP_READ_MS = 5_000;
-
-/**
- * Keep the Connections page's account list current for a person coming back
- * from a sign-in they finished in the browser (DOR-5708). The way back is
- * plain Connections, with no sign-in id and no event when the account lands,
- * and reading the list is what makes the server check waiting sign-ins. So
- * read it when the window comes forward, and once more a few seconds after
- * that and after the page opens. The window's `focus` event, since the
- * desktop app comes forward from behind the browser without being hidden.
- */
-export function useConnectionsReturnRefresh() {
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    const read = () =>
-      void queryClient.refetchQueries(
-        { queryKey: connectorKeys.connections(), exact: true },
-        { cancelRefetch: false }
-      );
-    let followUp: ReturnType<typeof setTimeout> | undefined;
-    const readAgainSoon = () => {
-      clearTimeout(followUp);
-      followUp = setTimeout(read, CONNECTIONS_FOLLOW_UP_READ_MS);
-    };
-    const onFocus = () => {
-      read();
-      readAgainSoon();
-    };
-    readAgainSoon();
-    window.addEventListener('focus', onFocus);
-    return () => {
-      clearTimeout(followUp);
-      window.removeEventListener('focus', onFocus);
-    };
-  }, [queryClient]);
-}
-
-/**
  * How often a disconnected account whose sign-out is still finishing re-reads
  * its detail. The server keeps retrying on its own; this only keeps the panel
  * honest about it, and stops the moment the sign-out settles or is refused.

@@ -3,7 +3,6 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { CatalogEntry } from '@dorkos/shared/relay-schemas';
 import type { ConnectorCatalogService } from '@dorkos/shared/connector-resource-schemas';
 import {
-  useConnectionsReturnRefresh,
   useConnectorAuthentication,
   useReconnectConnectorConnection,
   useResumeConnectorConnection,
@@ -114,8 +113,6 @@ export function ConnectionsPage() {
   );
 
   const data = useAppList(deferredQuery, pendingSignIn);
-  // "Back to DorkOS" lands here with no sign-in id (DOR-5708).
-  useConnectionsReturnRefresh();
   const { relay } = data;
   useDeepLinkScroll(search.section ? SPENDING_SECTION : null);
 
