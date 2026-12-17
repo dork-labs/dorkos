@@ -42,8 +42,8 @@ export interface RunConfig {
   postgresContainer: string | null;
   /**
    * Use the Postgres already running on this machine, as a superuser URL, instead
-   * of Docker: a CI runner with no Docker (GitHub's macOS runners) runs a
-   * Homebrew Postgres. `null` keeps Docker, the default.
+   * of Docker, for a machine with no Docker (a Homebrew Postgres, say). `null`
+   * keeps Docker, the default.
    */
   postgresUrl: string | null;
   /** Where each run's evidence folder is written. */
