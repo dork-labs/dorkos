@@ -60,6 +60,7 @@ const spaceListPath = join(srcRoot, '..', '..', 'space', 'env-names.json');
 // test writes it) is merged into the server's.
 const cliRoot = join(srcRoot, '..', '..', '..', 'packages', 'cli', 'src');
 const cliListPath = join(cliRoot, '..', 'env-names.json');
+const cliManifest = JSON.parse(readFileSync(cliListPath, 'utf8')) as EnvNamesManifest;
 
 const serverManifest = mergeEnvNames(
   buildEnvNamesManifest(
@@ -71,7 +72,7 @@ const serverManifest = mergeEnvNames(
     ],
     serverEnvPrefixes
   ),
-  JSON.parse(readFileSync(cliListPath, 'utf8')) as EnvNamesManifest
+  cliManifest
 );
 
 const spaceManifest = buildEnvNamesManifest(
@@ -134,8 +135,10 @@ function envReads(files: string[]) {
     }
     for (const object of objects) {
       const at = object === 'process\\.env' ? '' : '\\b';
+      // A plain assignment (`process.env.X = …`) hands a value on to code that runs later; it
+      // is not a read, so it is skipped. The reader declares the name.
       for (const match of text.matchAll(
-        new RegExp(`${at}${object}\\.([A-Z_][A-Z0-9_]*)\\b`, 'g')
+        new RegExp(`${at}${object}\\.([A-Z_][A-Z0-9_]*)\\b(?!\\s*=[^=])`, 'g')
       )) {
         names.add(match[1]!);
       }
@@ -221,7 +224,7 @@ describe('every env read is declared', () => {
   });
 
   it('the dorkos command reads no undeclared name', () => {
-    const undeclared = [...cliReads.names].filter((name) => !declares(serverManifest)(name));
+    const undeclared = [...cliReads.names].filter((name) => !declares(cliManifest)(name));
     expect(undeclared, 'declare it in packages/cli/src/env.ts').toEqual([]);
   });
 

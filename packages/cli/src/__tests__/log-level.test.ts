@@ -133,8 +133,7 @@ describe('--log-level CLI flag', () => {
     it('undefined DORKOS_LOG_LEVEL results in undefined parsed value', () => {
       delete process.env.DORKOS_LOG_LEVEL;
       const logLevel = process.env.DORKOS_LOG_LEVEL
-        ? // eslint-disable-next-line no-restricted-syntax -- testing env var parsing behavior
-          parseInt(process.env.DORKOS_LOG_LEVEL, 10)
+        ? parseInt(process.env.DORKOS_LOG_LEVEL, 10)
         : undefined;
       expect(logLevel).toBeUndefined();
     });

@@ -424,14 +424,21 @@ export const serverEnvSchema = z.object({
   // Declared here, but read straight from `process.env` where they are used, each
   // with its reason at the read: modules the CLI bundles too (auth secret, CLI path),
   // values read late or per request (CORS origins, the dev web port), and values
-  // removed once read (the desktop bridge). Nothing reads them from `env`.
-  BETTER_AUTH_SECRET: z.string().optional(),
+  // removed once read (the desktop bridge). Nothing reads them from `env`, and the
+  // two secrets are dropped from it, so the parsed snapshot never holds their values.
+  BETTER_AUTH_SECRET: z
+    .string()
+    .optional()
+    .transform(() => undefined),
   DORKOS_CORS_ORIGIN: z.string().optional(),
   DORKOS_CLAUDE_CLI_PATH: z.string().optional(),
   DORKOS_CLI_ENTRYPOINT: z.string().optional(),
   DORKOS_CLI_VERSION: z.string().optional(),
   DORKOS_LOCAL_BROWSER_BRIDGE: z.string().optional(),
-  DORKOS_LOCAL_BROWSER_BRIDGE_TOKEN: z.string().optional(),
+  DORKOS_LOCAL_BROWSER_BRIDGE_TOKEN: z
+    .string()
+    .optional()
+    .transform(() => undefined),
   VITE_PORT: z.string().optional(),
 });
 
