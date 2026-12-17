@@ -211,11 +211,11 @@ for by in alice ''; do
 done
 # The Mac timer's dispatch (respect_slot): labelled "scheduled (Mac)", display only.
 scenario
-cut 516 workflow_dispatch alice 1.2.3 '' false
+cut 516 workflow_dispatch alice '' '' false
 jq '.inputs.respect_slot = true' "$S/record-516.json" >"$S/r" && mv "$S/r" "$S/record-516.json"
 run 1.2.3 "$P" 9876543210
-check 'the Mac timer: scheduled (Mac), no inputs' "0 - Dispatcher: \`alice\` (scheduled (Mac), workflow_dispatch, cut run [516]($U/516))
-- Inputs: none (scheduled (Mac))" "$rc $(tail2)"
+check 'the Mac timer: scheduled (Mac), the inputs as recorded' "0 - Dispatcher: \`alice\` (scheduled (Mac), workflow_dispatch, cut run [516]($U/516))
+- Inputs: version=none, p=none, confirm=\`false\`, respect_slot=\`true\`" "$rc $(tail2)"
 scenario
 cut 517 workflow_dispatch alice 1.2.3 '' false
 jq '.inputs.respect_slot = false' "$S/record-517.json" >"$S/r" && mv "$S/r" "$S/record-517.json"

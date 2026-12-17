@@ -11,8 +11,8 @@ gates:
 prs: []
 hypothesis:
   metric: tracked.timed-slot-misses
-  baseline: 7
-  baseline_source: 'gh run list -R dork-labs/dorkos --workflow daily-release.yml --event schedule, read 2026-12-17 22:20 UTC. The 15:07 UTC slots of 2026-12-10 to 12-16 (7 days) had their schedule run created 7.4 to 20.8 h late (12-16 22:33, 12-16 07:20, 12-15 11:55, 12-14 05:31, 12-13 05:53, 12-12 07:33, 12-11 07:32), so 7 of 7 missed the 30 minute window on the cron. Daily-release slot only; backstop starts not counted.'
+  baseline: 3
+  baseline_source: 'Actions runs API (gh run list, daily-release.yml), read 2026-12-17, the 15:07 UTC slots of 2026-12-10 to 12-16 (7 days), daily-release slot only, by the metric definition (a plan job from any trigger starting within 30 minutes). The cron alone missed all 7 (its runs were created 7.4 to 20.8 h late). The CLI Smoke Test backstop started plan in time on 12-10 (run 48581563280), 12-11 (48809849068) and 12-15 (49577014113); a hand dispatch took the 12-16 slot at 00:56 UTC. Missed: 12-12, 12-13, 12-14 = 3. The slot moves to 12:07 UTC with this change (ledger 261217-220709), a quieter hour for pushes, so the backstop alone would likely catch fewer.'
   target: 1
   after_days: 14
 ratchet-release: []
@@ -33,8 +33,9 @@ A LaunchAgent on Dorian's Mac (`scripts/launchd/`) now runs
 - The cut record carries `inputs.respect_slot`; the release record shows "scheduled (Mac)".
   Display only.
 - No token, secret or keychain item: the timer uses the Mac's existing `gh` sign-in and never
-  prompts. One shot, no retry, so `MAX_FAILED` (which counts only cron and backstop runs) is
-  unchanged. Security read the plan on Dec 17.
+  prompts. Each firing is one try with no retry loop, so `MAX_FAILED` (which counts only cron and
+  backstop runs) is unchanged. In winter the 07:07 firing is a second try if the 06:07 run did
+  not finish the slot; `due` guards it like any other run. Security read the plan on Dec 17.
 - The cron and the backstop stay as fallbacks.
 
 Target: at most 1 missed daily-release slot (plan not started within 30 minutes) in 14 days, on

@@ -11,17 +11,17 @@ At 06:07 and 07:07 local time it runs one command:
 ```
 
 - `respect_slot=true` sends the run through the workflow's `due` job, like the cron. Before 12:07 UTC, or once any run has done today's slot, the run stops there. So it can never cut twice.
-- 12:07 UTC is 06:07 in Chicago in winter and 07:07 in summer. Two times cover both; the other one does nothing.
+- The Mac's time zone must be US Central. 12:07 UTC is 06:07 in Chicago in winter and 07:07 in summer, so two times cover both. In summer the 06:07 run is early and stops at `due`. In winter the 07:07 run stops at `due` too, unless the 06:07 run did not finish the slot; then it is a second try, guarded the same way.
 - If the Mac was asleep at the time, launchd runs it once when the Mac wakes.
-- One try, no retry. If it fails, the cron and the backstop after `CLI Smoke Test` are still there.
-- It uses the Mac's existing `gh` sign-in. It holds no token, reads no keychain item of its own and asks nothing (`GH_PROMPT_DISABLED=1`). **If it ever shows a prompt, unload it first, then find out why.**
+- Each firing is one try, with no retry loop. If it fails, the cron and the backstop after `CLI Smoke Test` are still there.
+- It uses the Mac's existing `gh` sign-in. It holds no token, adds no keychain item and turns off `gh`'s own questions (`GH_PROMPT_DISABLED=1`). `gh` keeps its sign-in in the login keychain, so the prompt to watch for is macOS asking to unlock that keychain. **If any prompt ever shows, unload the timer first, then find out why.**
 - It always starts from `main`. The workflow also runs the cut only on `main`.
 
 The run's cut record says "scheduled (Mac)". That is display text; nothing decides anything on it.
 
 ## Install
 
-Replace `/Users/you` with your home folder in each command. No `sudo`.
+Replace `/Users/you` with your home folder in each command. No `sudo`. To reinstall, uninstall first: `bootstrap` refuses a label that is already loaded.
 
 ```bash
 mkdir -p /Users/you/.dork/logs

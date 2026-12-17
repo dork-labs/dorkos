@@ -107,7 +107,7 @@ who() {
         elif .event == "workflow_dispatch" and .inputs.respect_slot == true then
           # The Mac timer (daily-release.yml respect_slot): display text only.
           "`\(.actor)` (scheduled (Mac), workflow_dispatch, \($cut))",
-          "none (scheduled (Mac))"
+          "version=\(.inputs.version | shown), p=\(.inputs.p | shown), confirm=`\(.inputs.confirm)`, respect_slot=`true`"
         elif .event == "workflow_dispatch" then
           "`\(.actor)` (workflow_dispatch, \($cut))",
           "version=\(.inputs.version | shown), p=\(.inputs.p | shown), confirm=`\(.inputs.confirm)`"

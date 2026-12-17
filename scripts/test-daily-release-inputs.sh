@@ -269,7 +269,7 @@ for i in version p confirm; do
   check "inputs.$i reaches a run only through env" 0 \
     "$(grep -F "inputs.$i" "$wf" | grep -cvE "^ +IN_[A-Z]+: \\\$\\{\\{ inputs\\.$i \\}\\}$")"
 done
-contains 'respect_slot is a boolean, false by default' $'      respect_slot:\n        description: \'the Mac timer: cut only, no other input; wait for the slot and do nothing once it is done\'\n        default: false\n        type: boolean' "$inputs_block"
+contains 'respect_slot is a boolean, false by default' $'      respect_slot:\n        description: \'the Mac timer: cut only, no other input; does nothing before the slot or once it is done\'\n        default: false\n        type: boolean' "$inputs_block"
 check 'inputs.respect_slot reaches a run only through env (and the due and plan conditions)' 0 \
   "$(grep -F 'inputs.respect_slot' "$wf" | grep -cvE '^ +(RESPECT_SLOT: \$\{\{ inputs\.respect_slot \}\}|if: .*inputs\.respect_slot|\(\(github\.event_name .*!inputs\.respect_slot\).*)$')"
 contains 'the decide step reads respect_slot' '          RESPECT_SLOT: ${{ inputs.respect_slot }}' "$(job plan)"
