@@ -109,4 +109,4 @@ Every environment variable the DorkOS Community server reads. A name that is not
 
 ## Name families
 
-- `AWS_*`: The AWS SDK's own sign-in and region settings, used for S3 storage when the COMMUNITY_S3 keys are unset. _Secret._
+- `AWS_*`: The AWS SDK's own sign-in and region settings, used for S3 storage when its own S3 keys are unset. _Secret._
