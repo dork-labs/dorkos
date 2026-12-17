@@ -619,7 +619,7 @@
     {
       "prefix": "AWS_",
       "secret": true,
-      "description": "The AWS SDK's own sign-in and region settings, used for S3 storage when the COMMUNITY_S3 keys are unset."
+      "description": "The AWS SDK's own sign-in and region settings, used for S3 storage when its own S3 keys are unset."
     }
   ]
 }
