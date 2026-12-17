@@ -190,15 +190,17 @@ In workflow conditions, "a release PR" is a `pull_request` whose `github.base_re
 
 ## Late and dropped schedules
 
-**Never trust a `schedule:` trigger to run on time, or at all.** GitHub queues scheduled runs behind everyone else's and drops some when it is busy. What we measured (`gh run list`, Dec 17):
+**Never trust a `schedule:` trigger to run on time, or at all.** GitHub queues scheduled runs behind everyone else's and drops some when it is busy. What we measured (`gh run list`, 2026-12-17):
 
-- `daily-release.yml`'s cron started 2 to 22 hours late, about 10 hours in the middle case.
-- On Dec 2 it never ran. On Dec 7 it ran 13 hours late.
-- A 10-minute cron fired 14 times out of 1,008 in 7 days (GitHub community Discussion #201738).
+- `daily-release.yml`'s cron started 2 to 22 hours after its slot, about 10 hours in the middle case.
+- The 2026-12-02 slot got no run at all (the run created that day was the 12-01 slot, 22 hours late). The 2026-12-07 slot ran 13 hours late.
+- `review-redispatch.yml`'s 10-minute cron fired 14 times out of 1,008 in 7 days.
+
+Others see the same: [GitHub community discussion #201738](https://github.com/orgs/community/discussions/201738) reports a daily cron starting 8 to 14 hours late, with a day dropped.
 
 So a once-a-day workflow here does four things (ledger `261124-161126`, `261217-220709`):
 
-1. **Its cron sits off minute 0**, the busiest minute: `daily-release.yml` at 12:07 UTC (06:07 Chicago in winter, 07:07 in summer), `daily-sweep.yml` at 17:13 UTC. The release slot is early so a late start still leaves the working day to tag and publish.
+1. **Its cron sits off minute 0**, the busiest minute: `daily-release.yml` at 12:07 UTC (06:07 Chicago in winter, 07:07 in summer), `daily-sweep.yml` at 17:13 UTC. The release slot is early so a late start usually still leaves the working day to tag and publish.
 2. **A backstop** runs the same file after every `CLI Smoke Test` on `main`, so a push starts the day's slot when the cron did not.
 3. **A `due` job** (`scripts/timed-slot.sh`) lets a run go on only once today's slot has passed and no run has done it yet. So the cron and the backstop never do the slot twice.
 4. **A hand dispatch** still works at any time. A dispatched cut takes the day's slot. The day is the UTC day, so a cut by hand after 00:00 UTC (18:00 Chicago in winter) uses up the next day's slot.
