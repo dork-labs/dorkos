@@ -490,18 +490,18 @@ export interface OperatingSkill {
  *   runs on another signed-in account, that `accountPinned` keeps it on its own,
  *   and that changing only `account` keeps an approved task approved (DOR-5097).
  *   An agent seeded at 71 would re-ask the person to approve every account move.
- * - 73: errors are problem documents (DOR-4979). `using-the-marketplace` named the
- *   refusal of `dorkos marketplace add|remove` by its old code; it is now
- *   `operator_only`. An agent seeded at 72 would look for a code that never comes.
- * - 74: `using-the-marketplace` says both list tools page (DOR-4982). An agent
- *   seeded at 73 would read the first page of installs as all of them.
+ * - 73: errors are problem documents (DOR-4979). `using-the-marketplace` names the refusal
+ *   of `dorkos marketplace add|remove` `operator_only`; 72 named a code that never comes.
+ * - 74: `using-the-marketplace` says both list tools page (DOR-4982); 73 read one page as all.
  * - 75: `mesh_list` pages (DOR-5480). `managing-agents`, `answering-dorkos-questions`
  *   and `operating-dorkos` say to follow `nextCursor`; an agent seeded at 74 would
  *   read the first fifty agents as the whole roster.
  * - 76: every built-in tool is in the capability catalog (DOR-5483). `operating-dorkos`
  *   said some sat outside it; an agent seeded at 75 would not look them up by id.
+ * - 77: `scheduling-tasks` teaches approved connected-app reads at Never ask (DOR-4832);
+ *   an agent seeded at 76 could not tell a person how to let a schedule read Linear.
  */
-export const OPERATING_SKILLS_VERSION = 76;
+export const OPERATING_SKILLS_VERSION = 77;
 
 /**
  * The canonical pack, umbrella skill first. Every entry is validated against the
