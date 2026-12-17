@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   connectorAuthenticationFlows,
   connectorProviderInstances,
@@ -7,6 +7,7 @@ import {
 } from '@dorkos/db';
 import { CONNECTOR_AUTHENTICATION_FLOW_TTL_MS } from '@dorkos/shared/connector-schemas';
 import { ConnectorAuthenticationFlowService } from '../../resources/authentication-flow-service.js';
+import { MANAGED_CLOUD_PROVIDER_TYPE } from '../../providers/managed/managed-cloud.js';
 import { PendingSignInCheck, SignInRefresher } from '../../resources/sign-in-refresh.js';
 import {
   GMAIL_START,
@@ -24,6 +25,17 @@ import {
  */
 describe('a sign-in finished away from the app', () => {
   const h = useAuthenticationFlowHarness();
+
+  /** Record the harness's way as the one through the DorkOS account, or another. */
+  function setWayType(type: string) {
+    h.db
+      .update(connectorProviderInstances)
+      .set({ type })
+      .where(eq(connectorProviderInstances.id, PROVIDER_ID))
+      .run();
+  }
+
+  beforeEach(() => setWayType(MANAGED_CLOUD_PROVIDER_TYPE));
 
   /** The refresher the Connections list read waits on, over the harness's flows. */
   function connectionsPageRead(now: () => Date = () => NOW) {
@@ -78,13 +90,10 @@ describe('a sign-in finished away from the app', () => {
   });
 
   it('leaves sign-ins through a way other than the DorkOS account to the page that holds them', async () => {
-    // Some ways report an outage as a failed sign-in; a check nobody is
-    // watching must not end one the person is still finishing.
-    h.db
-      .update(connectorProviderInstances)
-      .set({ custody: 'external' })
-      .where(eq(connectorProviderInstances.id, PROVIDER_ID))
-      .run();
+    // Some ways report an outage as a failed sign-in, and the test way says
+    // "connected" the first time it is asked; a check nobody is watching must
+    // not end a sign-in the person is still finishing.
+    setWayType('test-connector');
     const poll = vi.spyOn(h.provider, 'pollConnect');
     const started = await h.service.start(OWNER, { ...GMAIL_START, idempotencyKey: 'byo' });
 
