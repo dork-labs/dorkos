@@ -128,7 +128,7 @@ export function SeatManagement() {
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <Badge variant="secondary">{seat.status}</Badge>
+                  <Badge>{seat.status}</Badge>
                   {seat.status === 'assigned' ? (
                     <Button
                       variant="outline"

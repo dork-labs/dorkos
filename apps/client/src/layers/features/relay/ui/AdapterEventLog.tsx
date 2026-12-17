@@ -129,11 +129,7 @@ export function AdapterEventLog({ adapterId }: AdapterEventLogProps) {
               <span className="text-muted-foreground shrink-0 font-mono text-xs tabular-nums">
                 {time}
               </span>
-              <Badge
-                size="xs"
-                variant="secondary"
-                className={cn('shrink-0', EVENT_TYPE_COLORS[event.subject] ?? '')}
-              >
+              <Badge size="xs" className={cn('shrink-0', EVENT_TYPE_COLORS[event.subject] ?? '')}>
                 {EVENT_TYPE_LABELS[event.subject] ?? event.subject}
               </Badge>
               <span className="text-xs break-words">{meta?.message ?? event.subject}</span>

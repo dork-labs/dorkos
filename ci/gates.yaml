@@ -26,9 +26,6 @@ gates:
   - id: wf.security-review-initialize.merge-group
     source: .github/workflows/security-review-initialize.yml
     purpose: Writes the security-review verdict on each merge group's own SHA from main's copy of the gate.
-  - id: wf.community-two-desktop.journey
-    source: .github/workflows/community-two-desktop.yml
-    purpose: On demand, runs the two-desktop Community member journey at a release tag on a macOS runner and keeps its receipt.
   - id: wf.security-gate.security-gate
     source: .github/workflows/security-gate.yml
     purpose: Requires Security approval on each exact PR head before security-sensitive changes can merge.
@@ -58,23 +55,10 @@ gates:
     source: .github/workflows/codex-binary-macos.yml
     purpose: Reports on every PR and queue build that the macOS Codex suites passed, were out of scope, or already passed on the PR head, and fails closed on anything else (DOR-4402).
 
-  # --- mac-browser-reading.yml ---
-  - id: wf.mac-browser-reading.read
-    source: .github/workflows/mac-browser-reading.yml
-    purpose: On request, reads on macOS whether http pages stay http and what flags both Agent browser windows run with, for one commit's CLI tarball.
-
   # --- app-frame-browser.yml ---
   - id: wf.app-frame-browser.gesture-spec
     source: .github/workflows/app-frame-browser.yml
     purpose: On PRs that change the app frame, runs its cross-app page spec in real Chromium, ahead of the merge queue.
-
-  # --- coverage-unique.yml ---
-  - id: wf.coverage-unique.cover
-    source: .github/workflows/coverage-unique.yml
-    purpose: On request, runs one sixteenth of a package's test files one at a time with coverage and records the lines each reaches.
-  - id: wf.coverage-unique.combine
-    source: .github/workflows/coverage-unique.yml
-    purpose: On request, lists the package's test files that reach no source line another test file does not.
 
   # --- browser-test.yml ---
   - id: wf.browser-test.text-only-scope

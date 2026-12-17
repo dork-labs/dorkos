@@ -78,7 +78,6 @@ function HostedCommunityRow({ community, names, actions, onFinishSetup, onOpenMo
           )}
         </div>
         <Badge
-          variant={attention ? 'outline' : 'secondary'}
           className={
             attention ? 'border-status-warning-border text-status-warning-fg shrink-0' : 'shrink-0'
           }

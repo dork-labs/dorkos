@@ -37,16 +37,10 @@ export function AdapterBindingRow({
 
       {/* Session strategy badge — hidden when default (per-chat) */}
       {sessionStrategy !== 'per-chat' && (
-        <Badge variant="secondary" className="shrink-0">
-          {sessionStrategyLabel(sessionStrategy)}
-        </Badge>
+        <Badge className="shrink-0">{sessionStrategyLabel(sessionStrategy)}</Badge>
       )}
 
-      {chatId && (
-        <Badge variant="outline" className="shrink-0 truncate">
-          {channelType ? `#${chatId}` : chatId}
-        </Badge>
-      )}
+      {chatId && <Badge className="shrink-0 truncate">{channelType ? `#${chatId}` : chatId}</Badge>}
 
       {/* Permission indicators — icon + tooltip for all non-default values */}
       <TooltipProvider>

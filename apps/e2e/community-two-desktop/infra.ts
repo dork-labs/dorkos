@@ -18,7 +18,7 @@ import { REPO_ROOT } from './config.js';
  * borrows an existing container instead: it starts it if it was stopped (and
  * stops it again afterwards), and creates and drops only its own databases.
  * With `DORKOS_TWO_DESKTOP_PG_URL` it uses a Postgres already running on this
- * machine, with no Docker at all (a GitHub macOS runner has none): it talks to it
+ * machine, with no Docker at all (for a machine that has none): it talks to it
  * with the host's `psql`, and creates and drops only its own databases there.
  *
  * @module community-two-desktop/infra

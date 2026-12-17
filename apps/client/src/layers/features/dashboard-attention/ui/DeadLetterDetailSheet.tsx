@@ -76,7 +76,7 @@ export function DeadLetterDetailSheet({ open, itemId, onClose }: DeadLetterDetai
                 <p className="text-foreground text-sm">
                   {group.count} message{group.count === 1 ? '' : 's'} couldn’t be delivered
                 </p>
-                <Badge variant="secondary">{deadLetterReasonLabel(group.reason)}</Badge>
+                <Badge>{deadLetterReasonLabel(group.reason)}</Badge>
               </div>
 
               {/* Timestamps */}

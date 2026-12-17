@@ -349,25 +349,13 @@ export function TeamMemberCard({
             )}
           </h3>
           {/* A flag on a row, never a branch: the card is the same card. */}
-          {member.isSelf && (
-            <Badge size="xs" variant="secondary">
-              you
-            </Badge>
-          )}
-          {member.agent?.isDefault && (
-            <Badge size="xs" variant="outline">
-              default
-            </Badge>
-          )}
+          {member.isSelf && <Badge size="xs">you</Badge>}
+          {member.agent?.isDefault && <Badge size="xs">default</Badge>}
           {/* Not the `you` chip above, and deliberately worded apart from it:
               `isSelf` marks the one row this install signs in as, and this marks
               another account the same person also uses. Two rows saying `you`
               would read as a roster that cannot count. */}
-          {linkedToYou && (
-            <Badge size="xs" variant="secondary">
-              also you
-            </Badge>
-          )}
+          {linkedToYou && <Badge size="xs">also you</Badge>}
         </div>
         {/* Absent rather than `@` — a handle nobody has is not a handle that
             reaches nobody, and an empty `@` is the second of those. */}

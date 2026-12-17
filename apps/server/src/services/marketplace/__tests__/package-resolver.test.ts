@@ -144,7 +144,10 @@ describe('PackageResolver', () => {
       const result = await resolver.resolve('github:dorkos/code-review-suite');
 
       expect(result.kind).toBe('git');
-      expect(result.gitUrl).toBe('https://github.com/dorkos/code-review-suite');
+      expect(result.pluginSource).toEqual({
+        source: 'url',
+        url: 'https://github.com/dorkos/code-review-suite',
+      });
       expect(result.packageName).toBe('code-review-suite');
     });
   });
@@ -157,7 +160,7 @@ describe('PackageResolver', () => {
 
       expect(result.kind).toBe('git');
       expect(result.packageName).toBe('pkg');
-      expect(result.gitUrl).toBe('https://github.com/x/y');
+      expect(result.pluginSource).toEqual({ source: 'url', url: 'https://github.com/x/y' });
     });
 
     // The resolved name becomes the cache key `${name}@${sha}` under
@@ -197,7 +200,7 @@ describe('PackageResolver', () => {
       expect(result.kind).toBe('marketplace');
       expect(result.packageName).toBe('pkg');
       expect(result.marketplaceName).toBe('my-marketplace');
-      expect(result.gitUrl).toBe('https://github.com/example/pkg');
+      expect(result.pluginSource).toEqual({ source: 'url', url: 'https://github.com/example/pkg' });
     });
 
     it('throws MarketplaceNotFoundError when the named marketplace is not configured', async () => {

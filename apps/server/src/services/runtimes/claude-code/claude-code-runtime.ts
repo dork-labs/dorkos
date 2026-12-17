@@ -2022,15 +2022,6 @@ export class ClaudeCodeRuntime implements AgentRuntime {
     return this.sessionStore.getInternalSessionId(sessionId);
   }
 
-  /**
-   * Backward-compatible alias for `getInternalSessionId`.
-   *
-   * @deprecated since 0.135, remove in 0.155. Use `getInternalSessionId()` instead.
-   */
-  getSdkSessionId(sessionId: string): string | undefined {
-    return this.sessionStore.getSdkSessionId(sessionId);
-  }
-
   // ---------------------------------------------------------------------------
   // MCP status (delegated to RuntimeCache)
   // ---------------------------------------------------------------------------

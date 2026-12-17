@@ -162,8 +162,6 @@ export const TelegramAdapterConfigSchema = z
   .openapi('TelegramAdapterConfig');
 
 export type TelegramAdapterConfig = z.infer<typeof TelegramAdapterConfigSchema>;
-/** @deprecated since 0.135, remove in 0.155. Use {@link TelegramAdapterConfig} */
-export type TelegramAdapterConfigZ = TelegramAdapterConfig;
 
 /**
  * A non-text Telegram message's minimal, byte-free description.
@@ -289,8 +287,6 @@ export const WebhookAdapterConfigSchema = z
   .openapi('WebhookAdapterConfig');
 
 export type WebhookAdapterConfig = z.infer<typeof WebhookAdapterConfigSchema>;
-/** @deprecated since 0.135, remove in 0.155. Use {@link WebhookAdapterConfig} */
-export type WebhookAdapterConfigZ = WebhookAdapterConfig;
 
 export const SlackAdapterConfigSchema = z
   .object({
@@ -381,8 +377,6 @@ export const AdapterConfigSchema = z
   .openapi('AdapterConfig');
 
 export type AdapterConfig = z.infer<typeof AdapterConfigSchema>;
-/** @deprecated since 0.135, remove in 0.155. Use {@link AdapterConfig} */
-export type AdapterConfigZ = AdapterConfig;
 
 export const AdapterStatusSchema = z
   .object({
@@ -402,8 +396,6 @@ export const AdapterStatusSchema = z
   .openapi('AdapterStatus');
 
 export type AdapterStatus = z.infer<typeof AdapterStatusSchema>;
-/** @deprecated since 0.135, remove in 0.155. Use {@link AdapterStatus} */
-export type AdapterStatusZ = AdapterStatus;
 
 export const AdaptersConfigFileSchema = z
   .object({
