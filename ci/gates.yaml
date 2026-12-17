@@ -387,7 +387,7 @@ gates:
   # --- daily-release.yml ---
   - id: wf.daily-release.due
     source: .github/workflows/daily-release.yml
-    purpose: Never gates a merge. Lets the 15:07 UTC cron or the after-push backstop go on only once today's slot has passed and no run has done it yet (timed-slot.sh), so the slot runs once a day even when GitHub drops the cron.
+    purpose: Never gates a merge. Lets the 12:07 UTC cron or the after-push backstop go on only once today's slot has passed and no run has done it yet (timed-slot.sh), so the slot runs once a day even when GitHub drops the cron.
   - id: wf.daily-release.plan
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. Once a day (and by hand), reads the release state with daily-release.sh, takes PREVIOUS from npm's latest dorkos only when its vX.Y.Z tag is that release's commit (else refuses the cut), picks P (newest main commit of 48 h with a green full run that release-gate.sh ships; for a rollback, P_prev, and for a cut that stopped after its branch, that branch's P, which the gate must still ship), plans the version with release-commit.ts, refuses the cut when main's chromium-age.ts says P's fallback Chromium is over its age limit or could not be measured (DOR-3876), and writes what it would do to the step summary (DOR-5123).
