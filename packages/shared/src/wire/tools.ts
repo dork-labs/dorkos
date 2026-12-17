@@ -178,6 +178,32 @@ export type ToolImage = z.infer<typeof ToolImageSchema>;
 export const WIRE_TOOL_MAX_IMAGES = 8;
 
 /**
+ * At most this many of one computer's calls wait on a person at once. A call past it that
+ * needs a yes gets the check-back answer at once and holds no place past its answer.
+ */
+export const AGENT_COMPUTER_MAX_HELD_CALLS = 8;
+
+/**
+ * How a `tools.call` ends when the home cannot run or finish it, by its answer's `code`. Each
+ * is an `ok: false` answer; a repeat of the same call gets the same one.
+ *
+ * - `call_interrupted`: the home restarted while the call ran, so whether its tool ran is not
+ *   known. The home runs nothing again for that id.
+ * - `call_abandoned`: a later boot of the computer, or its unlinking, ended the call.
+ * - `call_out_of_window`: the call's id was made longer ago than the home keeps a call's
+ *   receipt, or too far ahead of the home's clock, so the home cannot take it once.
+ * - `call_answer_not_kept`: a repeat of a call that ran, whose answer was too large to keep, so
+ *   what it answered is not known. The home runs nothing again for that id.
+ */
+export const WIRE_TOOL_CALL_ENDINGS = {
+  call_interrupted: 'DorkOS restarted while this call ran. Check before trying again.',
+  call_abandoned: 'This call ended because its computer restarted or was unlinked.',
+  call_out_of_window: 'This call is too old, or dated ahead of this home, so it does not run.',
+  call_answer_not_kept:
+    'This call ran, but its answer was too large to keep. Check before trying again.',
+} as const;
+
+/**
  * The optional fields each tools feature adds, beyond the wire's base shapes,
  * by where they ride. A sender drops a feature's fields for a peer that did not
  * name it; a receiver refuses a frame that carries one.
