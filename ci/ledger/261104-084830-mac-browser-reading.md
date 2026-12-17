@@ -2,7 +2,7 @@
 id: 261104-084830
 title: An on-demand macOS reading of the Agent browser's flags and http behaviour, for one commit's CLI tarball
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates:
   - wf.mac-browser-reading.read
@@ -23,3 +23,5 @@ The Playwright alpha in #3511 (DOR-3884) stopped disabling Chromium's `HttpsUpgr
 - **`timeout-minutes: 25` is generous.** Two self-test runs on 2026-11-04 took under 4 minutes each. Lower it once there are more runs.
 
 Revert if it's dispatched and never read, or if it blocks a release by holding a macOS runner.
+
+Closed on 2026-12-17 by 261217-220500: `mac-browser-reading.yml` is removed. It ran once (2026-11-04), and nothing dispatches it.
