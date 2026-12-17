@@ -14,7 +14,14 @@ At 06:07 and 07:07 local time it runs one command:
 - The Mac's time zone must be US Central. 12:07 UTC is 06:07 in Chicago in winter and 07:07 in summer, so two times cover both. In summer the 06:07 run is early and stops at `due`. In winter the 07:07 run stops at `due` too, unless the 06:07 run did not finish the slot; then it is a second try, guarded the same way.
 - If the Mac was asleep at the time, launchd runs it once when the Mac wakes.
 - Each firing is one try, with no retry loop. If it fails, the cron and the backstop after `CLI Smoke Test` are still there.
-- It uses the Mac's existing `gh` sign-in. It holds no token, adds no keychain item and turns off `gh`'s own questions (`GH_PROMPT_DISABLED=1`). `gh` keeps its sign-in in the login keychain, so the prompt to watch for is macOS asking to unlock that keychain. **If any prompt ever shows, unload the timer first, then find out why.**
+- It uses the same `/opt/homebrew/bin/gh` and the same sign-in the agents on this Mac already use. It holds no token, adds no keychain item, turns off `gh`'s own questions (`GH_PROMPT_DISABLED=1`) and reads nothing from the keyboard (stdin is `/dev/null`). Never run `gh auth login` or any `security` command for it. `gh` keeps its sign-in in the login keychain, so the prompt to watch for is macOS asking to unlock that keychain.
+
+**If any prompt ever shows, switch the timer off first, then ask questions:**
+
+```bash
+launchctl bootout gui/<uid>/ai.dorkos.daily-release-timer
+```
+
 - It always starts from `main`. The workflow also runs the cut only on `main`.
 
 The run's cut record says "scheduled (Mac)". That is display text; nothing decides anything on it.

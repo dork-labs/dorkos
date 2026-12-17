@@ -19,7 +19,7 @@
 #   leading zero, p is 40 lowercase hex, confirm is true or false. An empty
 #   string is no input: GitHub passes an input left out as ''. respect_slot
 #   (the Mac timer, true or false) goes with action=cut alone: no version, p,
-#   confirm=true, rehearse or bad_version.
+#   confirm=true, rehearse or bad_version, and only on main (GITHUB_REF).
 # `inputs-cut` (same step, after `decide`) takes version or p only when the
 #   decision is exactly CUT: nothing in flight. A RESUME keeps the P and the
 #   version its branch was cut with, and a rollback ships only P_prev, so
@@ -74,6 +74,10 @@ check_inputs() {
   if [ "${RESPECT_SLOT:-}" = true ] &&
     { [ "$action" != cut ] || [ "${REHEARSE:-}" = true ] || [ -n "${BAD_VERSION:-}" ] || given; }; then
     input_refuse 'respect_slot goes with action=cut alone: no version, p, confirm, rehearse or bad_version. Nothing was read.'
+  fi
+  # main's copy only (Security): an off-main dispatch never takes the slot path.
+  if [ "${RESPECT_SLOT:-}" = true ] && [ "${GITHUB_REF:-}" != refs/heads/main ]; then
+    input_refuse 'respect_slot runs only on main. Nothing was read.'
   fi
 }
 

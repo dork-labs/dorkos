@@ -37,6 +37,9 @@
 		<key>NO_COLOR</key>
 		<string>1</string>
 	</dict>
+	<!-- Nothing to answer: no prompt can wait on input. -->
+	<key>StandardInPath</key>
+	<string>/dev/null</string>
 	<key>StandardOutPath</key>
 	<string>__HOME__/.dork/logs/daily-release-timer.log</string>
 	<key>StandardErrorPath</key>

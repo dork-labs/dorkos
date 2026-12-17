@@ -58,7 +58,7 @@ esac
 STUB
 chmod +x "$tmp/npm" "$tmp/gh"
 export NPM=$tmp/npm GH=$tmp/gh GATE=$tmp/gate LOG=$tmp/log REPO=made-up/repo
-unset ACTION REHEARSE RESPECT_SLOT BAD_VERSION IN_VERSION IN_P IN_CONFIRM NPM_ANSWER TAGS TAGS_FAIL SHIP
+unset ACTION REHEARSE RESPECT_SLOT GITHUB_REF BAD_VERSION IN_VERSION IN_P IN_CONFIRM NPM_ANSWER TAGS TAGS_FAIL SHIP
 out=''
 rc=0
 # go <subcommand> [args]: runs it; sets out (stdout and stderr) and rc.
@@ -110,19 +110,23 @@ shape 'a rehearsal may carry version, p and confirm (it plans the same cut)' 0 R
   IN_VERSION=1.0.0 "IN_P=$P" IN_CONFIRM=true
 check 'inputs reads nothing' 0 "$(: >"$LOG"; IN_VERSION=1.2.3 ACTION=cut "$SCRIPT" inputs >/dev/null 2>&1; grep -c . "$LOG")"
 # respect_slot: the Mac timer's dispatch, action=cut alone (Security's plan read, Dec 17).
-shape 'respect_slot=true alone: accepted' 0 ACTION=cut RESPECT_SLOT=true
+shape 'respect_slot=true alone: accepted' 0 ACTION=cut RESPECT_SLOT=true GITHUB_REF=refs/heads/main
 shape 'respect_slot=false: accepted' 0 ACTION=cut RESPECT_SLOT=false
-shape 'respect_slot with confirm=false (the default GitHub sends): accepted' 0 ACTION=cut RESPECT_SLOT=true IN_CONFIRM=false
+shape 'respect_slot with confirm=false (the default GitHub sends): accepted' 0 ACTION=cut RESPECT_SLOT=true GITHUB_REF=refs/heads/main IN_CONFIRM=false
 shape 'respect_slot=yes: refused' 1 ACTION=cut RESPECT_SLOT=yes
-shape 'respect_slot with version: refused' 1 ACTION=cut RESPECT_SLOT=true IN_VERSION=1.2.3
+shape 'respect_slot with version: refused' 1 ACTION=cut RESPECT_SLOT=true GITHUB_REF=refs/heads/main IN_VERSION=1.2.3
 contains 'respect_slot: says why, without the version' 'respect_slot goes with action=cut alone: no version, p, confirm, rehearse or bad_version. Nothing was read.' "$out"
 check 'respect_slot: the refusal does not repeat the version' no "$(grep -qF 1.2.3 <<<"$out" && echo yes || echo no)"
-shape 'respect_slot with p: refused' 1 ACTION=cut RESPECT_SLOT=true "IN_P=$P"
-shape 'respect_slot with confirm=true: refused' 1 ACTION=cut RESPECT_SLOT=true IN_CONFIRM=true
-shape 'respect_slot with rehearse: refused' 1 ACTION=cut RESPECT_SLOT=true REHEARSE=true
-shape 'respect_slot with action=advance: refused' 1 ACTION=advance RESPECT_SLOT=true
-shape 'respect_slot with a rollback: refused' 1 ACTION=rollback RESPECT_SLOT=true BAD_VERSION=0.142.0
-check 'respect_slot: inputs reads nothing' 0 "$(: >"$LOG"; RESPECT_SLOT=true ACTION=cut "$SCRIPT" inputs >/dev/null 2>&1; grep -c . "$LOG")"
+shape 'respect_slot with p: refused' 1 ACTION=cut RESPECT_SLOT=true GITHUB_REF=refs/heads/main "IN_P=$P"
+shape 'respect_slot with confirm=true: refused' 1 ACTION=cut RESPECT_SLOT=true GITHUB_REF=refs/heads/main IN_CONFIRM=true
+shape 'respect_slot with rehearse: refused' 1 ACTION=cut RESPECT_SLOT=true GITHUB_REF=refs/heads/main REHEARSE=true
+shape 'respect_slot with action=advance: refused' 1 ACTION=advance RESPECT_SLOT=true GITHUB_REF=refs/heads/main
+shape 'respect_slot with a rollback: refused' 1 ACTION=rollback RESPECT_SLOT=true GITHUB_REF=refs/heads/main BAD_VERSION=0.142.0
+shape 'respect_slot on another ref: refused' 1 ACTION=cut RESPECT_SLOT=true GITHUB_REF=refs/heads/my-branch
+contains 'respect_slot off main: says why' 'respect_slot runs only on main. Nothing was read.' "$out"
+shape 'respect_slot with no ref: refused' 1 ACTION=cut RESPECT_SLOT=true
+shape 'a hand dispatch on another ref is not this check'"'"'s business' 0 ACTION=cut GITHUB_REF=refs/heads/my-branch
+check 'respect_slot: inputs reads nothing' 0 "$(: >"$LOG"; RESPECT_SLOT=true GITHUB_REF=refs/heads/main ACTION=cut "$SCRIPT" inputs >/dev/null 2>&1; grep -c . "$LOG")"
 
 # --- `inputs-cut`: only on CUT; the version above npm and the highest tag ---
 export NPM_ANSWER=0.141.0 TAGS='0.99.0 0.140.1 0.141.0'
@@ -244,8 +248,8 @@ check 'decide: version while a RESUME is pending: refused after decide, no outpu
 check 'decide: p while a rollback is decided: refused' '1 facts decide' "$(decide "ROLLBACK 0.142.0 0.141.0 $Q" IN_P=$P)"
 check 'decide: a version equal to npm latest: refused' '1 facts decide' "$(decide CUT IN_VERSION=0.141.0)"
 check 'decide: a RESUME with no inputs goes on' '0 facts decide' "$(decide "RESUME 0.142.0 $Q")"
-check 'decide: the Mac timer'"'"'s dispatch goes on' '0 facts decide' "$(decide CUT RESPECT_SLOT=true)"
-check 'decide: respect_slot with a version is refused before facts' '1 ' "$(decide CUT RESPECT_SLOT=true IN_VERSION=0.142.0)"
+check 'decide: the Mac timer'"'"'s dispatch goes on' '0 facts decide' "$(decide CUT RESPECT_SLOT=true GITHUB_REF=refs/heads/main)"
+check 'decide: respect_slot with a version is refused before facts' '1 ' "$(decide CUT RESPECT_SLOT=true GITHUB_REF=refs/heads/main IN_VERSION=0.142.0)"
 pick() { # <decision> <IN_P>: rc and the pick written
   rm -f "$tmp/called"
   : >"$tmp/o"
