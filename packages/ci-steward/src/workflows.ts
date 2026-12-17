@@ -63,6 +63,8 @@ interface TriggerModel {
   pathsIgnore?: unknown;
   branches?: string[];
   branchesIgnore?: unknown;
+  /** `workflow_run:`'s `workflows:`, the `name:` values it listens to. */
+  workflows?: string[];
 }
 
 /** One workflow file. */
@@ -73,6 +75,8 @@ export interface WorkflowModel {
   stem: string;
   /** Repo-relative path. */
   path: string;
+  /** The workflow-level `name:` as written, if any; what `workflow_run` lists match. */
+  name?: string;
   triggers: Map<string, TriggerModel>;
   /** The workflow-level `permissions:` as written, which a job without its own inherits. */
   permissions?: unknown;
@@ -109,6 +113,7 @@ function parseTriggers(on: unknown): Map<string, TriggerModel> {
         pathsIgnore: c['paths-ignore'],
         branches: asStrings(c.branches),
         branchesIgnore: c['branches-ignore'],
+        workflows: asStrings(c.workflows),
       });
     }
   }
@@ -169,6 +174,7 @@ function parseWorkflow(file: string, relPath: string, text: string): WorkflowMod
     file,
     stem: file.replace(/\.ya?ml$/, ''),
     path: relPath,
+    name: typeof doc.name === 'string' ? doc.name : undefined,
     triggers: parseTriggers(doc.on),
     permissions: doc.permissions,
     env: doc.env,

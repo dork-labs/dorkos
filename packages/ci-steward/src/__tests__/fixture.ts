@@ -34,6 +34,8 @@ export interface FixtureSpec {
   stewardOwned: { description: string; paths: string[] };
   allowlist: { entries: Json[] };
   workflows: Record<string, Json>;
+  /** `ci/workflow-names.yaml`. */
+  workflowNames: { pinned: Record<string, string>; pending: string[] };
   lefthook: Json;
   claudeSettings: Json;
   docs: Record<string, string>;
@@ -257,6 +259,7 @@ export function baseSpec(): FixtureSpec {
     allowlist: { entries: [] },
     workflows: {
       'lint.yml': {
+        name: 'lint',
         on: { pull_request: null, merge_group: null },
         jobs: {
           lint: {
@@ -271,6 +274,7 @@ export function baseSpec(): FixtureSpec {
         },
       },
       'test.yml': {
+        name: 'test',
         on: {
           pull_request: null,
           merge_group: null,
@@ -300,11 +304,22 @@ export function baseSpec(): FixtureSpec {
         },
       },
       'nightly.yml': {
+        name: 'nightly',
         on: { schedule: [{ cron: '0 5 * * *' }], workflow_dispatch: null },
         jobs: {
           report: { 'runs-on': 'ubuntu-latest', 'timeout-minutes': 10, steps: [{ run: 'true' }] },
         },
       },
+    },
+    // All three pinned, so a test that drops a required context plants only its own drift.
+    workflowNames: {
+      pinned: Object.fromEntries(
+        ['lint.yml', 'test.yml', 'nightly.yml'].map((f) => [
+          f,
+          'A fixture file the census tests name.',
+        ])
+      ),
+      pending: [],
     },
     lefthook: {
       'pre-push': { commands: { tests: { run: 'bash scripts/pre-push.sh' } } },
@@ -354,6 +369,7 @@ export function writeRepo(spec: FixtureSpec, root?: string): string {
   put(dir, 'ci/ratchets.yaml', stringify(spec.ratchets));
   put(dir, 'ci/steward-owned-paths.json', JSON.stringify(spec.stewardOwned, null, 2));
   put(dir, 'ci/census-allowlist.yaml', stringify(spec.allowlist));
+  put(dir, 'ci/workflow-names.yaml', stringify(spec.workflowNames));
   for (const [f, wf] of Object.entries(spec.workflows)) {
     put(dir, `.github/workflows/${f}`, stringify(wf));
   }
