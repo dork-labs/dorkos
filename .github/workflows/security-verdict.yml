@@ -84,8 +84,9 @@ jobs:
   security-verdict:
     # A skipped or cancelled review (a no-op label, a superseded run) judged
     # nothing, so it says nothing either way (the `poster` job's condition).
-    # Only same-repo PR runs carry the PR in the payload; a manual dispatch is
-    # read by hand.
+    # Only same-repo PR runs are judged (.github/scripts/security-verdict-pr.sh
+    # finds the PR, also for one into a branch other than main); a manual
+    # dispatch is read by hand.
     needs: poster
     runs-on: ubuntu-latest
     # The verdict App's key lives only in `security-verdict`, which deploys
@@ -112,6 +113,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             scripts/security-verdict-check.sh
+            .github/scripts/security-verdict-pr.sh
             .github/scripts/required-workflow-runs.jq
           sparse-checkout-cone-mode: false
 
@@ -128,7 +130,13 @@ jobs:
           RUN_URL: ${{ github.event.workflow_run.html_url }}
         run: |
           [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::unexpected head '$HEAD_SHA'"; exit 1; }
-          pr=$(jq -r --arg h "$HEAD_SHA" '[.[] | select(.head.sha == $h) | .number] | first // empty' <<<"$PRS")
+          # The run's own PR list, or, for a PR into another branch (which
+          # GitHub leaves out of that list), the one open same-repo PR whose
+          # head is this commit. None or several: nothing to post.
+          pr=$(bash .github/scripts/security-verdict-pr.sh "$HEAD_SHA") || {
+            echo "::error::could not tell which pull request ${HEAD_SHA:0:7} belongs to; nothing was posted"
+            exit 1
+          }
           if ! [[ "$pr" =~ ^[1-9][0-9]*$ ]]; then
             echo "::notice::No same-repo pull request for $HEAD_SHA in this review run; nothing to post."
             exit 0
