@@ -241,9 +241,9 @@ runs they reach agents as \`<id>__<skill>\`, as a plugin's skills do (a plugin's
 
 For "tell me when this PR merges": a tool call registers a watch for the chat that made it; later
 the app fires it and DorkOS starts one turn in that chat with the app's words. Needs
-\`serverCapabilities.runtime: "subprocess"\`, \`allow: { "wakes": true }\` there, and a tool marked
-\`"registersWatches": true\` (act or destructive). The person approves both on the app's card;
-otherwise ctx.wakes is undefined.
+\`serverCapabilities.runtime: "subprocess"\` and \`allow: { "wakes": true }\` there (without both,
+ctx.wakes is undefined), and a tool marked \`"registersWatches": true\` (act or destructive). The
+person approves both on the app's card.
 
 \`\`\`typescript
 // in the watch tool's handler (input, call):
