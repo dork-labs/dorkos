@@ -105,6 +105,21 @@ describe('the wake port over the wake store', () => {
     expect(endedNotices()).toHaveLength(3);
   });
 
+  // Purpose: a watch that ended between the list and its end does not leave the app's others active.
+  it('ends the rest when one watch ended after the list was read', () => {
+    const [first, second] = [register(APP, 'chat-a'), register(APP, 'chat-b')];
+    const list = wakes.list.bind(wakes);
+    wakes.list = (filter, limit) => {
+      const listed = list(filter, limit);
+      // The first one expires (here: is cancelled) after it was listed, before removal ends it.
+      if (wakes.get(first.id)?.state === 'active') wakes.end(first.id, 'cancelled', 'app', APP);
+      return listed;
+    };
+
+    expect(port().endForRemovedApp(APP)).toBe(1);
+    expect(wakes.get(second.id)).toMatchObject({ state: 'ended', endedBy: 'app_removed' });
+  });
+
   // Purpose: a mini app stops only a watch it holds; another's reads as not there.
   it('cancels only a watch the app holds', () => {
     const theirs = register(OTHER);
