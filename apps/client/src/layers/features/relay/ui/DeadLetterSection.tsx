@@ -68,7 +68,7 @@ function AggregatedCard({ group }: AggregatedCardProps) {
             <Badge className={cn('shrink-0 border-0 font-normal', reasonClassName)}>
               {reasonLabel}
             </Badge>
-            <Badge variant="destructive" className="shrink-0 tabular-nums">
+            <Badge tone="error" className="shrink-0 tabular-nums">
               {group.count.toLocaleString()}
             </Badge>
           </div>

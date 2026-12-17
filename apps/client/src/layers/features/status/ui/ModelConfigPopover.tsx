@@ -241,15 +241,13 @@ export function ModelConfigPopover({
       {effortLabel && (
         <>
           <span className="text-muted-foreground text-2xs">·</span>
-          <Badge size="xs" variant="secondary">
-            {effortLabel}
-          </Badge>
+          <Badge size="xs">{effortLabel}</Badge>
         </>
       )}
       {showFastBadge && (
         <>
           <span className="text-muted-foreground text-2xs">·</span>
-          <Badge size="xs" variant="secondary">
+          <Badge size="xs">
             <Zap className="mr-0.5 inline size-2.5" />
             Fast
           </Badge>

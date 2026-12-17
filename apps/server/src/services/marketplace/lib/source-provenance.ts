@@ -98,7 +98,7 @@ export function sourceKeyOfFetchable(source: PluginSource): SourceKey | undefine
  *
  * `sourceRepo` is recorded exactly as the resolver already represents the
  * source: a bare `owner/repo` for `github`-form entries, a full URL for
- * `url`/`git-subdir` entries and legacy `gitUrl` resolutions, or the
+ * `url`/`git-subdir` entries, or the
  * marketplace's own source URL for same-repo relative-path packages.
  * `sourceRef` is only populated when the source explicitly requested one —
  * the resolvers' implicit `main` default is never recorded here, so its
@@ -114,8 +114,7 @@ export function deriveSourceProvenance(resolved: ResolvedPackageSource): {
 
   const source = resolved.pluginSource;
   if (source === undefined) {
-    // Legacy bare-gitUrl resolution (pre-superset install inputs).
-    return { sourceRepo: resolved.gitUrl };
+    return {};
   }
   if (typeof source === 'string') {
     // Relative-path source: the plugin lives inside the marketplace's own

@@ -420,8 +420,8 @@ export function portBackedRuntime(
     },
     approveTool: (sessionId, toolCallId, approved) =>
       inner.approveTool(sessionId, toolCallId, approved),
-    ...(inner.getSdkSessionId
-      ? { getSdkSessionId: (sessionId: string) => inner.getSdkSessionId!(sessionId) }
+    ...(inner.getInternalSessionId
+      ? { getInternalSessionId: (sessionId: string) => inner.getInternalSessionId!(sessionId) }
       : {}),
     // Whether more may come is the computer's answer, through the space face
     // (spec `turns-survive-restarts` §3.4.1): no face reads as no.

@@ -45,7 +45,7 @@ async function sent(payload: Record<string, unknown>, from = 'relay.human.telegr
   const agentManager: AgentRuntimeLike = {
     ensureSession: vi.fn(),
     sendMessage,
-    getSdkSessionId: vi.fn().mockReturnValue(undefined),
+    getInternalSessionId: vi.fn().mockReturnValue(undefined),
     approveTool: vi.fn().mockReturnValue(true),
     interruptQuery: vi.fn().mockResolvedValue(true),
   };

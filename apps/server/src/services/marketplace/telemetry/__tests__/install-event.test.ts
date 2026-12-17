@@ -189,7 +189,6 @@ describe('a direct-link install', () => {
         kind: 'git',
         packageName: 'secret-repo',
         pluginSource: { source: 'url', url },
-        gitUrl: url,
       },
       packageType: 'plugin',
       outcome: 'success',

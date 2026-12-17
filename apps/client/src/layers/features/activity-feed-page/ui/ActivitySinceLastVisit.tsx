@@ -122,11 +122,7 @@ export function ActivitySinceLastVisit({
           if (!count) return null;
           const config = CATEGORY_CONFIG[cat];
           return (
-            <Badge
-              key={cat}
-              shape="pill"
-              className={cn('border-transparent', config.bg, config.text)}
-            >
+            <Badge key={cat} className={cn('border-transparent', config.bg, config.text)}>
               {count} {config.label}
             </Badge>
           );

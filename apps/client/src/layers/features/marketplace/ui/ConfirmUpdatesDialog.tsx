@@ -139,10 +139,7 @@ export function summarizeUpdateDisclosures(
 function ChangeBadge({ change }: { change: DisclosureRow['change'] }) {
   if (change !== 'new' && change !== 'changed') return null;
   return (
-    <Badge
-      variant="outline"
-      className="text-3xs shrink-0 border-amber-500/60 text-amber-700 dark:text-amber-300"
-    >
+    <Badge className="text-3xs shrink-0 border-amber-500/60 text-amber-700 dark:text-amber-300">
       {change === 'new' ? 'New' : 'Changed'}
     </Badge>
   );

@@ -64,11 +64,7 @@ export function AppPanel({ row, open, onOpenChange, onCloseAutoFocus, children }
       <div className="min-w-0 flex-1 text-left">
         <PanelTitle mobile={mobile} className="flex items-center gap-2 text-base font-semibold">
           <span className="truncate">{row.name}</span>
-          {row.kind === 'chat' && (
-            <Badge size="xs" variant="secondary">
-              Chat
-            </Badge>
-          )}
+          {row.kind === 'chat' && <Badge size="xs">Chat</Badge>}
         </PanelTitle>
         <PanelDescription
           mobile={mobile}

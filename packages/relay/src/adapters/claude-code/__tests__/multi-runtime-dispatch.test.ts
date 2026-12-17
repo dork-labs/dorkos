@@ -42,7 +42,7 @@ function mockRuntime(type: string): AgentRuntimeLike {
         yield { type: 'done', data: {} } as StreamEvent;
       })()
     ),
-    getSdkSessionId: vi.fn().mockReturnValue(undefined),
+    getInternalSessionId: vi.fn().mockReturnValue(undefined),
     approveTool: vi.fn().mockReturnValue(false),
     interruptQuery: vi.fn().mockResolvedValue(true),
   };
@@ -349,7 +349,7 @@ describe('the relay adapter picks the runtime a message names', () => {
             bindSessionRuntime,
             agentRuntimes: new Map([
               ['claude-code', claude],
-              ['codex', { ...codexRuntime, getSdkSessionId: () => SDK_ID }],
+              ['codex', { ...codexRuntime, getInternalSessionId: () => SDK_ID }],
             ]),
             agentSessionStore: {
               get: (agentId: string) => store.get(agentId),

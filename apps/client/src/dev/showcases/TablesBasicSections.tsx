@@ -59,14 +59,11 @@ export function BasicTableSection() {
                 <TableCell className="text-muted-foreground">{cap.description}</TableCell>
                 <TableCell className="text-center">
                   {cap.supported ? (
-                    <Badge
-                      variant="secondary"
-                      className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                    >
+                    <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                       Supported
                     </Badge>
                   ) : (
-                    <Badge tone="neutral" variant="secondary" className="bg-muted">
+                    <Badge tone="neutral" className="bg-muted">
                       Planned
                     </Badge>
                   )}

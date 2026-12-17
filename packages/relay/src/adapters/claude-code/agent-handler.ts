@@ -790,15 +790,15 @@ export async function handleAgentMessage(
   }
 
   // Persist SDK session UUID for future messages. A runtime that does not
-  // rename its own sessions (codex, opencode) declares no `getSdkSessionId`,
-  // and there is nothing to persist: the key this turn ran under is already the
+  // rename its own sessions (codex, opencode) answers `undefined` from
+  // `getInternalSessionId`, and there is nothing to persist: the key this turn ran under is already the
   // durable id, so the next message resolves the same session without a mapping.
   //
   // Whatever comes out of this is the id the NEXT message on this scope will
   // resume under, which is the only id worth binding below.
   let durableSessionKey = ccaSessionKey;
   if (deps.agentSessionStore && !persistedSdkSessionId) {
-    const actualSdkId = deps.agentManager.getSdkSessionId?.(ccaSessionKey);
+    const actualSdkId = deps.agentManager.getInternalSessionId?.(ccaSessionKey);
     if (actualSdkId && actualSdkId !== sessionScope) {
       deps.agentSessionStore.set(sessionScope, actualSdkId);
       durableSessionKey = actualSdkId;
