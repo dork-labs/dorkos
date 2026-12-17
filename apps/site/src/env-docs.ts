@@ -34,8 +34,8 @@ export const webEnvDocs = {
   NEXT_PUBLIC_POSTHOG_KEY: {
     description:
       "The site's PostHog project key for page analytics. Unset, the site loads no analytics and sends PostHog nothing.",
-    // Shipped to browsers on purpose, but still a key.
-    secret: true,
+    // Shipped in every browser bundle on purpose, so it cannot be kept secret.
+    secret: false,
   },
   NEXT_PUBLIC_POSTHOG_HOST: {
     description:

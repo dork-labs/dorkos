@@ -2,7 +2,7 @@
 
 # Environment variables: the DorkOS desktop app
 
-Every environment variable the DorkOS desktop app reads. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.
+The environment variables the DorkOS desktop app declares. Required means it will not start without it; Secret means its value must never be shown or logged.
 
 - `DORKOS_BOUNDARY`: Folder that limits which files DorkOS and its agents may reach, ahead of the one saved in Settings.
 - `DORKOS_DEFAULT_CWD`: Folder that agents start in, ahead of the one saved in Settings. Read by a packaged app before it starts the server.

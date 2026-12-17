@@ -127,7 +127,7 @@ Two enforcement points consume it:
 **It has two skip conditions, and both matter when you reason about what is actually protected:**
 
 1. **`config.auth.enabled === true`** — the load-bearing choice, not an oversight. Better Auth cookies are scoped to the real origin, so a rebound origin carries no cookie and `sessionGate` already turns it away, while unconditional enforcement would 403 every reverse-proxy self-host on upgrade. Read per request, so turning login on takes effect with no restart.
-2. **`DORKOS_ALLOW_INSECURE_BIND`** — skipped unconditionally. **Both `Dockerfile` targets set this**, so the official container image does _not_ run behind this guard; it is one of that flag's four relaxations (see `contributing/environment-variables.md`, which must stay exhaustive). A container owns its own network boundary, and anyone who can reach a published DorkOS port can already run agent turns.
+2. **`DORKOS_ALLOW_INSECURE_BIND`** — skipped unconditionally. **Both `Dockerfile` targets set this**, so the official container image does _not_ run behind this guard; it is one of that flag's five relaxations (listed beside the field in `apps/server/src/env.ts`, which must stay exhaustive). A container owns its own network boundary, and anyone who can reach a published DorkOS port can already run agent turns.
 
 So "the API is behind a `Host` guard" is true only of a login-off, non-container install. Full reasoning, including what this makes load-bearing about cookie scoping: **ADR `260726-232221`**.
 

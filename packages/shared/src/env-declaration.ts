@@ -177,6 +177,11 @@ export interface EnvReferenceOptions {
   readonly source: string;
   /** The command that regenerates the file. */
   readonly regenerate: string;
+  /**
+   * True only where a test proves the list covers every name the app reads, so the
+   * page may say that a name not on it does nothing.
+   */
+  readonly complete?: boolean;
 }
 
 /**
@@ -197,7 +202,9 @@ export function renderEnvReference(
     '',
     `# Environment variables: ${options.title}`,
     '',
-    `Every environment variable ${options.title} reads. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.`,
+    options.complete
+      ? `Every environment variable ${options.title} reads. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.`
+      : `The environment variables ${options.title} declares. Required means it will not start without it; Secret means its value must never be shown or logged.`,
     '',
     ...manifest.names.map((entry) =>
       line(entry.name, entry.description, flags(entry.required, entry.secret))

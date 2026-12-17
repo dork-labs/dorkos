@@ -1,4 +1,4 @@
-<!-- Generated from apps/server/src/services/spaces/config.ts and env/env-docs.ts. Do not edit by hand: pnpm vitest run apps/server/src/__tests__/env-names.test.ts -u -->
+<!-- Generated from apps/server/src/services/spaces/config.ts, services/spaces/env/env-docs.ts and services/spaces/decisions/env-docs.ts. Do not edit by hand: pnpm vitest run apps/server/src/__tests__/env-names.test.ts -u -->
 
 # Environment variables: the DorkOS Community server
 

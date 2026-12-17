@@ -2,7 +2,7 @@
 
 # Environment variables: the DorkOS website
 
-Every environment variable the DorkOS website reads. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.
+The environment variables the DorkOS website declares. Required means it will not start without it; Secret means its value must never be shown or logged.
 
 - `ADMIN_USER_IDS`: DorkOS account ids, comma-separated, that get full admin rights whatever their role, so the first admin can exist.
 - `BETTER_AUTH_SECRET`: Secret that signs DorkOS account logins. Production refuses to sign anyone in without it. _Secret._
@@ -30,7 +30,7 @@ Every environment variable the DorkOS website reads. A name that is not here doe
 - `LINEAR_TEAM_ID`: Id of the Linear team that feedback issues are filed under. Without it, no issue is filed.
 - `LINEAR_WEBHOOK_SECRET`: Secret that checks incoming Linear updates are genuine. Unset, every update is refused. _Secret._
 - `NEXT_PUBLIC_POSTHOG_HOST`: Address of the PostHog region the site sends analytics to, through its own forwarding path.
-- `NEXT_PUBLIC_POSTHOG_KEY`: The site's PostHog project key for page analytics. Unset, the site loads no analytics and sends PostHog nothing. _Secret._
+- `NEXT_PUBLIC_POSTHOG_KEY`: The site's PostHog project key for page analytics. Unset, the site loads no analytics and sends PostHog nothing.
 - `NODE_ENV`: Whether the site runs in development, production or test mode.
 - `POSTHOG_PERSONAL_API_KEY`: PostHog personal key, used only to erase a person's analytics when they delete their account. _Secret._
 - `POSTHOG_PROJECT_ID`: PostHog project number that analytics erasure works in. Unset, erasure is skipped and the deletion still goes ahead.

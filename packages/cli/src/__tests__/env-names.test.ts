@@ -41,6 +41,7 @@ describe('the CLI env-names.json', () => {
     await expect(
       renderEnvReference(manifest, {
         title: 'the dorkos command',
+        complete: true,
         source: 'packages/cli/src/env.ts and packages/cli/src/env-docs.ts',
         regenerate: 'pnpm vitest run packages/cli/src/__tests__/env-names.test.ts -u',
       })

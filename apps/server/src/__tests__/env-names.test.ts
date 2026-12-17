@@ -188,7 +188,8 @@ describe('env-names.json', () => {
     expect(existsSync(path), 'run this test with -u to write it').toBe(true);
     await expect(
       renderEnvReference(serverManifest, {
-        title: 'the DorkOS server and the dorkos command',
+        title: 'the DorkOS image (the server and the dorkos command)',
+        complete: true,
         source:
           'apps/server/src/env.ts, apps/server/src/env-docs.ts and packages/cli/env-names.json',
         regenerate,
@@ -202,7 +203,9 @@ describe('env-names.json', () => {
     await expect(
       renderEnvReference(spaceManifest, {
         title: 'the DorkOS Community server',
-        source: 'apps/server/src/services/spaces/config.ts and env/env-docs.ts',
+        complete: true,
+        source:
+          'apps/server/src/services/spaces/config.ts, services/spaces/env/env-docs.ts and services/spaces/decisions/env-docs.ts',
         regenerate,
       })
     ).toMatchFileSnapshot(path);

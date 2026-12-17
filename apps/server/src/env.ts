@@ -314,7 +314,7 @@ export const serverEnvSchema = z.object({
   // every browser-suite run copied their real transcripts into that temp dir.
   // The e2e harnesses on a throwaway home set it (`apps/e2e/playwright.config.ts`,
   // `apps/e2e/capture/boot.ts` and others); leave it unset on a real install.
-  // Read once at boot by index.ts. See services/search/registry.ts `selectSearchSources`.
+  // Read once at boot by startup/steps/search-relay-mesh.ts. See services/search/registry.ts `selectSearchSources`.
   DORKOS_SEARCH_NO_EXTERNAL_HISTORY: boolFlag,
   // Turn off agent introductions in rooms (DOR-2106). An introduction starts a
   // real agent turn, so a harness that must start none sets this:

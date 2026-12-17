@@ -1,8 +1,8 @@
 <!-- Generated from apps/server/src/env.ts, apps/server/src/env-docs.ts and packages/cli/env-names.json. Do not edit by hand: pnpm vitest run apps/server/src/__tests__/env-names.test.ts -u -->
 
-# Environment variables: the DorkOS server and the dorkos command
+# Environment variables: the DorkOS image (the server and the dorkos command)
 
-Every environment variable the DorkOS server and the dorkos command reads. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.
+Every environment variable the DorkOS image (the server and the dorkos command) reads. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.
 
 - `ALL_PROXY`: Set by the system. Passed on to the agent runtimes DorkOS starts. _Secret._
 - `ANTHROPIC_API_KEY`: Passed on to the agent runtime (Claude common) when DorkOS starts it. _Secret._
