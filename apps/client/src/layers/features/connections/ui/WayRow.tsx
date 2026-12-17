@@ -48,7 +48,7 @@ export function WayRow({
           <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
             {name}
             {usedForNewApps && (
-              <Badge size="xs" variant="secondary" data-testid="used-for-new-apps">
+              <Badge size="xs" data-testid="used-for-new-apps">
                 Used for new apps
               </Badge>
             )}

@@ -24,7 +24,7 @@ function createMockAgentManager(events?: StreamEvent[]): AgentRuntimeLike {
         }
       })()
     ),
-    getSdkSessionId: vi.fn().mockReturnValue(undefined),
+    getInternalSessionId: vi.fn().mockReturnValue(undefined),
     approveTool: vi.fn(),
     interruptQuery: vi.fn().mockResolvedValue(true),
   };

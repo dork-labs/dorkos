@@ -30,7 +30,7 @@ function mockAgentManager(): AgentRuntimeLike {
         // no events → immediate completion
       })()
     ),
-    getSdkSessionId: vi.fn(),
+    getInternalSessionId: vi.fn(),
     approveTool: vi.fn().mockReturnValue(true),
     interruptQuery: vi.fn().mockResolvedValue(true),
   } as unknown as AgentRuntimeLike;

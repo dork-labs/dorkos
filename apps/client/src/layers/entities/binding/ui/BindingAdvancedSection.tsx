@@ -164,7 +164,7 @@ export function BindingAdvancedSection({
         open={open}
         onOpenChange={onOpenChange}
         trigger="Advanced"
-        badge={hasChanges ? <Badge variant="secondary">Modified</Badge> : undefined}
+        badge={hasChanges ? <Badge>Modified</Badge> : undefined}
       >
         {/* Session strategy selector — replaced by a note once bridged (§7.2) */}
         {bridged ? (

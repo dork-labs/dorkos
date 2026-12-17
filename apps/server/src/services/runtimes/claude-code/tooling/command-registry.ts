@@ -2,7 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { PACKAGE_TEXT_MAX_BYTES, readTextFileWithin } from '@dorkos/shared/bounded-read';
 import type { CommandEntry, CommandRegistry } from '@dorkos/shared/types';
-import { CommandFrontmatterSchema } from '@dorkos/skills/command-schema';
+import { SkillFrontmatterSchema } from '@dorkos/skills/schema';
 import { UnsupportedFrontmatterError, parseFrontmatter } from '@dorkos/skills/frontmatter';
 import { isUserInvocable, readYamlBoolean } from '@dorkos/skills';
 import { logger } from '../../../../lib/logger.js';
@@ -31,7 +31,7 @@ function parseFrontmatterFallback(content: string): Record<string, string> {
  * Scans `.claude/commands/` for slash command definitions.
  *
  * Parses YAML frontmatter via `parseFrontmatter` with a fallback for malformed YAML,
- * then validates against the shared CommandFrontmatterSchema. Results are cached
+ * then validates against the shared SkillFrontmatterSchema. Results are cached
  * until `invalidateCache()`.
  *
  * A command marked `user-invocable: false` is left out of the registry
@@ -117,7 +117,7 @@ class CommandRegistryService {
   }
 
   /**
-   * Parse a command `.md` file using `parseFrontmatter` + CommandFrontmatterSchema validation.
+   * Parse a command `.md` file using `parseFrontmatter` + SkillFrontmatterSchema validation.
    *
    * Falls back to a simple key:value parser when the YAML parser fails
    * on unquoted special characters.
@@ -149,7 +149,7 @@ class CommandRegistryService {
       }
 
       // Validate with shared schema (partial — commands may not have all required fields)
-      const validated = CommandFrontmatterSchema.partial().safeParse(frontmatter);
+      const validated = SkillFrontmatterSchema.partial().safeParse(frontmatter);
       const meta = validated.success ? validated.data : frontmatter;
 
       const allowedToolsRaw = meta['allowed-tools'];

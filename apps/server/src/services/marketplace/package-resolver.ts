@@ -73,15 +73,6 @@ export interface ResolvedPackageSource {
    * Undefined for git and local inputs, which have no entry.
    */
   entryVersion?: string;
-  /**
-   * Legacy git URL field — kept for backward compatibility with consumers
-   * that have not yet migrated to the discriminated-union `pluginSource`.
-   *
-   * @deprecated since 0.135, remove in 0.155. Use `pluginSource` instead. This will be removed once all
-   *   call sites in `marketplace-installer.ts` and `package-fetcher.ts`
-   *   have been migrated to the new dispatch-based fetcher API.
-   */
-  gitUrl?: string;
 }
 
 /** The named marketplace was not found in the configured source list. */
@@ -201,7 +192,6 @@ export class PackageResolver {
           kind: 'git',
           packageName: assertPathSegment(left),
           pluginSource: { source: 'url', url: right },
-          gitUrl: right,
         };
       }
       return this.resolveExplicitMarketplace(left, right);
@@ -246,7 +236,6 @@ export class PackageResolver {
       pluginRoot: cached.json.metadata?.pluginRoot,
       marketplaceSourceUrl: source.source,
       entryVersion: entry.version,
-      gitUrl: legacyGitUrlFromSource(entry.source),
     };
   }
 
@@ -304,7 +293,6 @@ export class PackageResolver {
       pluginRoot: hit.pluginRoot,
       marketplaceSourceUrl: hit.sourceUrl,
       entryVersion: hit.entry.version,
-      gitUrl: legacyGitUrlFromSource(hit.entry.source),
     };
   }
 }
@@ -369,7 +357,6 @@ function resolveGithubShorthand(match: RegExpExecArray): ResolvedPackageSource {
     // regex already rules out a `/`, so this is what is left: `.` and `..`.
     packageName: assertPathSegment(repo),
     pluginSource: { source: 'url', url: cloneUrl },
-    gitUrl: cloneUrl,
   };
 }
 
@@ -380,32 +367,5 @@ function isParseableUrl(value: string): boolean {
     return true;
   } catch {
     return false;
-  }
-}
-
-/**
- * Derive a legacy git URL string from a discriminated-union plugin source.
- *
- * Used for backward compatibility with consumers that still read
- * `ResolvedPackageSource.gitUrl`. Returns `undefined` for source forms that
- * have no git URL representation (relative-path, npm). Once all consumers
- * migrate to `pluginSource`, this helper and the `gitUrl` field can both
- * be deleted.
- *
- * @internal
- */
-function legacyGitUrlFromSource(source: PluginSource): string | undefined {
-  if (typeof source === 'string') {
-    return undefined;
-  }
-  switch (source.source) {
-    case 'github':
-      return `https://github.com/${source.repo}.git`;
-    case 'url':
-      return source.url;
-    case 'git-subdir':
-      return source.url;
-    case 'npm':
-      return undefined;
   }
 }

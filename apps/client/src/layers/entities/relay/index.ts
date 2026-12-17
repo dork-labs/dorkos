@@ -7,9 +7,6 @@ export { useRelayEnabled, useRelayEnabledState } from './model/use-relay-config'
 export { useRelayMessages, useSendRelayMessage } from './model/use-relay-messages';
 export { useRelayEndpoints } from './model/use-relay-endpoints';
 export { useRelayMetrics } from './model/use-relay-metrics';
-
-/** @deprecated since 0.135, remove in 0.155. Use `ConnectionState` from `@dorkos/shared/types` instead. */
-export type { ConnectionState as RelayConnectionState } from '@dorkos/shared/types';
 export {
   useRelayAdapters,
   useToggleAdapter,

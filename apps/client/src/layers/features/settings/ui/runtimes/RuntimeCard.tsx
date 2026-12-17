@@ -395,10 +395,7 @@ export function RuntimeCard({
     (dep) => dep.status !== 'satisfied'
   );
   const setupBadge = requirementsEntry ? (
-    <Badge
-      variant="secondary"
-      className={cn('text-xs', unsatisfiedDeps?.length ? 'text-status-warning-fg' : '')}
-    >
+    <Badge className={cn('text-xs', unsatisfiedDeps?.length ? 'text-status-warning-fg' : '')}>
       {unsatisfiedDeps?.length
         ? `${unsatisfiedDeps.length} missing`
         : `${requirementsEntry.dependencies.length} ${requirementsEntry.dependencies.length === 1 ? 'check' : 'checks'}`}

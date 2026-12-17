@@ -179,11 +179,7 @@ function PowerSourceButton({
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium">{source.title}</span>
-          {source.recommended && (
-            <Badge size="xs" variant="secondary">
-              Recommended
-            </Badge>
-          )}
+          {source.recommended && <Badge size="xs">Recommended</Badge>}
         </div>
         <p className="text-muted-foreground text-xs leading-relaxed">{source.description}</p>
       </div>

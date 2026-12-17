@@ -48,11 +48,7 @@ export function AgentPreviewPanel({ agent }: AgentPreviewPanelProps) {
 
         {/* Health + session count inline */}
         <div className="flex items-center gap-3 text-xs">
-          {health && (
-            <Badge size="xs" variant={health.status === 'active' ? 'default' : 'secondary'}>
-              {health.status}
-            </Badge>
-          )}
+          {health && <Badge size="xs">{health.status}</Badge>}
           <span className="text-muted-foreground">
             {sessionCount} {sessionCount === 1 ? 'chat' : 'chats'}
           </span>

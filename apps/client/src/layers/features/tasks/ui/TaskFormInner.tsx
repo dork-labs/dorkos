@@ -389,11 +389,7 @@ export function ScheduleForm({
             open={scheduleOpen}
             onOpenChange={setScheduleOpen}
             trigger="Schedule"
-            badge={
-              <Badge variant="secondary" className="text-xs">
-                {cronValue ? 'On a schedule' : 'Optional'}
-              </Badge>
-            }
+            badge={<Badge className="text-xs">{cronValue ? 'On a schedule' : 'Optional'}</Badge>}
           >
             <div className="space-y-4">
               <form.AppField name="cron">
@@ -440,9 +436,7 @@ export function ScheduleForm({
             trigger="Advanced settings"
             badge={
               advancedChanges > 0 ? (
-                <Badge variant="secondary" className="text-xs">
-                  {advancedChanges} changed
-                </Badge>
+                <Badge className="text-xs">{advancedChanges} changed</Badge>
               ) : undefined
             }
           >

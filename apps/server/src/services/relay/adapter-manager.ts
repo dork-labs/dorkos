@@ -88,38 +88,6 @@ import { closeDmPolicyOnEnable } from './safe-defaults.js';
 // Re-export for consumers that import AdapterError from this module
 export { AdapterError } from './adapter-error.js';
 
-/**
- * The runtime-type → runtime map an {@link AdapterManager} actually holds,
- * from whichever of the two shapes its caller passed.
- *
- * 1. An explicit `agentRuntimes` map is taken as given — the shape every
- *    composition root passes since DOR-1614, carrying every registered runtime.
- * 2. Otherwise a legacy single `agentManager` is wrapped under its OWN `type`,
- *    never a hardcoded `'claude-code'`. That hardcode was a silent killer: a
- *    TestModeRuntime landed under `'claude-code'` while every lookup asked for
- *    `'test-mode'`, so binding routing failed to initialize and the relay went
- *    quiet with one warn line (DOR-768). A bare test double declaring no `type`
- *    keeps the old key, which is what such a double means.
- * 3. Otherwise the map is empty, and the adapter factory refuses to build the
- *    built-in adapter rather than guessing which runtime it drives.
- *
- * A free function rather than a private constructor step so the rule can be
- * asserted directly, without a diagnostic accessor on the class whose only
- * reader would be its own tests.
- *
- * @param deps - The dependencies as the caller passed them.
- */
-export function normalizeAgentRuntimes(
-  deps: Pick<AdapterManagerDeps, 'agentRuntimes' | 'agentManager'>
-): Map<string, AgentRuntimeLike> {
-  if (deps.agentRuntimes) return new Map(deps.agentRuntimes);
-  const runtimes = new Map<string, AgentRuntimeLike>();
-  if (deps.agentManager) {
-    runtimes.set(deps.agentManager.type ?? 'claude-code', deps.agentManager);
-  }
-  return runtimes;
-}
-
 /** Minimal MeshCore interface needed by AdapterManager for CWD resolution. */
 export interface AdapterMeshCoreLike {
   getProjectPath(agentId: string): string | undefined;
@@ -181,20 +149,11 @@ export interface AdapterManagerDeps extends Pick<BindingSubsystemDeps, 'db'> {
    * Passed straight through to the built-in adapter, which picks one PER
    * MESSAGE from what the message names and refuses a runtime it does not hold
    * rather than falling back to another (DOR-1614). Pass every runtime this
-   * server registered.
-   *
-   * For backward compatibility, callers may pass a single `agentManager`
-   * instead — {@link normalizeAgentRuntimes} turns it into a single-entry map
-   * keyed by that runtime's own `type`.
+   * server registered. Absent, the map is empty, and the adapter factory
+   * refuses to build the built-in adapter rather than guessing which runtime
+   * it drives.
    */
   agentRuntimes?: Map<string, AgentRuntimeLike>;
-  /**
-   * @deprecated since 0.135, remove in 0.155. Provide `agentRuntimes` (a map) instead. When supplied, this
-   * single runtime is registered under its own `type` (falling back to
-   * `'claude-code'` for doubles that declare none) so existing callers
-   * continue to work while they migrate.
-   */
-  agentManager?: AgentRuntimeLike;
   traceStore: TraceStoreLike;
   taskStore?: TasksStoreLike;
   /**
@@ -323,7 +282,7 @@ export class AdapterManager {
     this.configPath = configPath;
     this.deps = deps;
 
-    this.agentRuntimes = normalizeAgentRuntimes(deps);
+    this.agentRuntimes = new Map(deps.agentRuntimes);
   }
 
   /**

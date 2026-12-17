@@ -59,7 +59,7 @@ function fakeRuntime(type: string) {
       ensuredOpts.push(opts);
     }),
     sendMessage: vi.fn(),
-    getSdkSessionId: vi.fn(() => undefined),
+    getInternalSessionId: vi.fn(() => undefined),
     approveTool: vi.fn(() => false),
   };
   return runtime as unknown as AgentRuntimeLike & {
