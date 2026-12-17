@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "id": "261209-141953",
- "verdict": "pending",
- "reason": "The after-window runs to 2026-12-16T16:31:54Z; the verdict is computed on 2026-12-17.",
- "computed_at": "2026-12-16T15:54:05.820Z",
+ "verdict": "inconclusive",
+ "reason": "Confounded: 261209-134003, 261209-141952, 261211-075000 changed the same gate inside the after-window (2026-12-09T16:31:54Z to 2026-12-16T16:31:54Z), so the movement cannot be attributed to this change alone.",
+ "computed_at": "2026-12-17T11:32:59.112Z",
  "hypothesis_hash": "c4e559ccf4ac68c8",
  "metric": "tracked.gate-memory-admissions",
  "anchor": "2026-12-09T16:31:54Z",
