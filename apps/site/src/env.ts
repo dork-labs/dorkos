@@ -4,7 +4,7 @@ import { z } from 'zod';
 // Non-public vars are server-only. Every account/auth var below is optional or
 // has a safe default so this schema still parses on the client (where
 // server-only secrets are absent) and during `next build` (no secrets present).
-const webEnvSchema = z.object({
+export const webEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
 
   // Vercel system env (auto-injected on Vercel deploys; absent locally). Used to

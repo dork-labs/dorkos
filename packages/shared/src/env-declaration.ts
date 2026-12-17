@@ -169,6 +169,58 @@ export function mergeEnvNames(base: EnvNamesManifest, extra: EnvNamesManifest): 
   };
 }
 
+/** The parts of a `turbo.json` that name environment variables. */
+interface TurboEnvLists {
+  readonly globalEnv?: readonly string[];
+  readonly globalPassThroughEnv?: readonly string[];
+  readonly tasks?: Readonly<
+    Record<
+      string,
+      { readonly env?: readonly string[]; readonly passThroughEnv?: readonly string[] }
+    >
+  >;
+}
+
+/**
+ * Every pattern a `turbo.json` lists for env (DOR-5717): the global lists and each
+ * task's `env` and `passThroughEnv`. A `!NAME` entry only takes a name out of a
+ * task's hash, so it is not a pattern that lets a name through.
+ */
+export function turboEnvPatterns(turbo: TurboEnvLists): string[] {
+  const all = [
+    ...(turbo.globalEnv ?? []),
+    ...(turbo.globalPassThroughEnv ?? []),
+    ...Object.values(turbo.tasks ?? {}).flatMap((task) => [
+      ...(task.env ?? []),
+      ...(task.passThroughEnv ?? []),
+    ]),
+  ];
+  return [...new Set(all.filter((pattern) => !pattern.startsWith('!')))];
+}
+
+/**
+ * The names `turbo.json` lets through to no task, in strict env mode: neither
+ * listed nor matched by a `PREFIX_*` pattern, and not excused. A task run under
+ * turbo never sees such a name, so a setting in a shell or `.env` silently does
+ * nothing in `pnpm dev`, tests or builds.
+ *
+ * @param names - Every name an app's env schema declares.
+ * @param turbo - The parsed `turbo.json`.
+ * @param exempt - Names that need not pass through turbo, each with its reason.
+ */
+export function turboEnvGaps(
+  names: readonly string[],
+  turbo: TurboEnvLists,
+  exempt: Readonly<Record<string, string>>
+): string[] {
+  const patterns = turboEnvPatterns(turbo);
+  const listed = (name: string) =>
+    patterns.some((pattern) =>
+      pattern.endsWith('*') ? name.startsWith(pattern.slice(0, -1)) : pattern === name
+    );
+  return names.filter((name) => !listed(name) && !(name in exempt)).sort();
+}
+
 /** A description, trimmed, or a throw naming `name` when it is not one short line. */
 function checkedDescription(name: string, description: string): string {
   const trimmed = description.trim();
