@@ -44,13 +44,12 @@ import {
 } from '../env-docs.js';
 import { communityEnvSchema } from '../services/spaces/config.js';
 import { decisionsEnvSchema } from '../services/spaces/decisions/settings.js';
+import { communityEnvDocs, communityEnvPrefixes } from '../services/spaces/env/env-docs.js';
 import {
-  communityEnvDocs,
-  communityEnvPrefixes,
   decisionsEnvDocs,
   decisionsPaidFlagDocs,
   decisionsPaidFlagShape,
-} from '../services/spaces/env/env-docs.js';
+} from '../services/spaces/decisions/env-docs.js';
 
 const srcRoot = join(import.meta.dirname, '..');
 const spacesRoot = join(srcRoot, 'services', 'spaces');

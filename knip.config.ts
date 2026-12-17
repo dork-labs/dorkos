@@ -236,6 +236,7 @@ const config: KnipConfig = {
         '!vitest.*.config.ts!',
         '!src/env-docs.ts!',
         '!src/services/spaces/env/env-docs.ts!',
+        '!src/services/spaces/decisions/env-docs.ts!',
       ],
       ignore: [
         // Marketplace install fixtures are intentionally standalone sample packages.
