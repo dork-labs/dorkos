@@ -57,10 +57,10 @@ export function MarketplaceFileChanges({ files }: { files: FileChanges }) {
   }
   return (
     <details data-slot="marketplace-file-changes" className="group mt-1 text-xs">
-      <summary className="text-muted-foreground focus-visible:ring-ring inline-flex min-h-6 cursor-pointer list-none items-center gap-0.5 rounded-sm underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none max-md:min-h-11 [&::-webkit-details-marker]:hidden">
+      <summary className="text-muted-foreground focus-ring inline-flex min-h-6 cursor-pointer list-none items-center gap-0.5 rounded-sm underline-offset-2 hover:underline focus-visible:underline max-md:min-h-11 [&::-webkit-details-marker]:hidden">
         {countsOf(files)}
         <ChevronRight
-          className="size-3.5 transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none"
+          className="size-(--size-icon-xs) transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none"
           aria-hidden
         />
       </summary>
