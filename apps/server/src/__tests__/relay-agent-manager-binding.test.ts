@@ -258,10 +258,6 @@ describe('the relay adapter binds every registered runtime, not the default one'
     ).not.toMatch(/runtimeRegistry\.get\([^)]*\)\.setRelayBindingContext\(/);
   });
 
-  it('does not use the deprecated single-agentManager field', () => {
-    expect(adapterManagerConstruction()).not.toMatch(/\bagentManager:/);
-  });
-
   it('never resolves the adapter runtime through the registry default', () => {
     expect(
       adapterManagerConstruction(),

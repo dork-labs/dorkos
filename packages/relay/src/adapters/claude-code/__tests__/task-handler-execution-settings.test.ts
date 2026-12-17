@@ -28,7 +28,7 @@ function mockAgentManager(): AgentRuntimeLike {
         // no events → immediate completion
       })()
     ),
-    getSdkSessionId: vi.fn().mockReturnValue('sdk-real-after-turn'),
+    getInternalSessionId: vi.fn().mockReturnValue('sdk-real-after-turn'),
     approveTool: vi.fn().mockReturnValue(true),
     interruptQuery: vi.fn().mockResolvedValue(true),
   } as unknown as AgentRuntimeLike;

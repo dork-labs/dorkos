@@ -554,11 +554,6 @@ export class TestModeRuntime implements AgentRuntime {
     return declared?.revealed === true ? declared.canonicalId : undefined;
   }
 
-  /** Required by AgentRuntimeLike (relay package) for SDK session ID lookup. */
-  getSdkSessionId(_id: string): string | undefined {
-    return undefined;
-  }
-
   async getCommands(_forceRefresh?: boolean, _cwd?: string): Promise<CommandRegistry> {
     return { commands: [], lastScanned: '' };
   }

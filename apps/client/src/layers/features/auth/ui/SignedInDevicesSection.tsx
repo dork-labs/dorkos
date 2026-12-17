@@ -251,10 +251,9 @@ function DeviceSummary({
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-sm font-medium break-words sm:truncate">{device.name}</p>
-          {device.current && <Badge variant="secondary">This device</Badge>}
+          {device.current && <Badge>This device</Badge>}
           {device.route === 'lan' && (
             <Badge
-              variant="outline"
               className="hidden sm:inline-flex"
               title="Not encrypted between this device and the computer DorkOS runs on."
             >

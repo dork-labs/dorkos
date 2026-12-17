@@ -88,7 +88,7 @@ import {
   RelayEnvelopeSchema,
   RelayDeliveryReceiptSchema,
   RelayMessageIdSchema,
-  SendMessageRequestSchema as RelaySendMessageRequestSchema,
+  RelaySendMessageRequestSchema,
   MessageListQuerySchema,
   InboxQuerySchema,
   DeadLetterQuerySchema,

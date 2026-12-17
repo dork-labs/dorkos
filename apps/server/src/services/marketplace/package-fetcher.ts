@@ -5,8 +5,7 @@
  *
  * Two surfaces:
  *
- * 1. {@link PackageFetcher.fetchPackage} (and the legacy
- *    {@link PackageFetcher.fetchFromGit}) — every git source form goes through
+ * 1. {@link PackageFetcher.fetchPackage} — every git source form goes through
  *    one path: look the ref up, serve a cached tree for that commit, or fetch
  *    exactly that commit and cache it under the commit the checkout verifiably
  *    holds (DOR-2248). A ref that does not exist or a remote that cannot be
@@ -70,24 +69,16 @@ import {
 } from './lib/git/git-tree.js';
 
 /**
- * Options for {@link PackageFetcher.fetchPackage} (and the legacy
- * `fetchFromGit` wrapper).
+ * Options for {@link PackageFetcher.fetchPackage}.
  *
- * The new dispatch-based fetcher accepts a discriminated-union `source`
- * field that the underlying source resolvers branch on. The legacy
- * `gitUrl` field is kept for backward compatibility with the
- * pre-superset install pipeline; it will be removed once
- * `marketplace-installer.ts` migrates entirely to the new shape.
+ * The dispatch-based fetcher takes a discriminated-union `source` field that
+ * the underlying source resolvers branch on.
  */
 export interface FetchPackageOptions {
   /** Package name (used for cache key). */
   packageName: string;
-  /**
-   * Discriminated-union plugin source. Required by the new dispatch
-   * fetcher; optional only because the legacy `fetchFromGit` shim still
-   * accepts callers that pass a bare `gitUrl`.
-   */
-  source?: PluginSource;
+  /** Discriminated-union plugin source the source resolvers branch on. */
+  source: PluginSource;
   /**
    * Marketplace clone root on disk for relative-path source resolution.
    * Required when `source` is a relative-path string; ignored otherwise.
@@ -95,15 +86,6 @@ export interface FetchPackageOptions {
   marketplaceRoot?: string;
   /** Optional `metadata.pluginRoot` from the source marketplace.json. */
   pluginRoot?: string;
-  /**
-   * Legacy git URL — only consulted by the deprecated `fetchFromGit`
-   * code path. Prefer `source: { source: 'url', url }` instead.
-   *
-   * @deprecated since 0.135, remove in 0.155. Use `source` instead.
-   */
-  gitUrl?: string;
-  /** Legacy `fetchFromGit` only: the ref to fetch (default `HEAD`, the remote's default branch). */
-  ref?: string;
   /** Skip the cache lookup; a tree already cached for the commit is still reused. */
   force?: boolean;
 }
@@ -182,39 +164,6 @@ export class PackageFetcher {
     private readonly git: GitTreeSource,
     private readonly logger: Logger
   ) {}
-
-  /**
-   * Fetch a package from a bare git URL (the legacy, pre-`source` install
-   * input) at `opts.ref`, default `HEAD`.
-   *
-   * A `file://` address is served in place once the directory boundary allows
-   * it (DOR-1825), with the commit `local`. Anything else goes through
-   * {@link fetchGitTree}, the path every git source form shares.
-   *
-   * @param opts - Package identity and fetch options.
-   * @throws {UnsupportedSourceUrlError} When `opts.gitUrl` is a remote address
-   *   {@link assertSafeGitRemote} refuses. Nothing is fetched, and no git
-   *   subprocess starts.
-   * @throws {BoundaryError} When `opts.gitUrl` is a `file://` address outside
-   *   the configured directory boundary (DOR-1825).
-   * @throws {GitRefNotFoundError | GitRemoteUnreachableError | GitFetchError}
-   *   When the ref cannot be resolved or its tree cannot be fetched.
-   */
-  async fetchFromGit(opts: FetchPackageOptions): Promise<FetchedPackage> {
-    const gitUrl = opts.gitUrl;
-    if (gitUrl === undefined) {
-      throw new Error(
-        `[package-fetcher] fetchFromGit called without gitUrl for package '${opts.packageName}' — use fetchPackage with a discriminated source instead`
-      );
-    }
-    return this.fetchGitSource({
-      packageName: opts.packageName,
-      cloneUrl: gitUrl,
-      ref: opts.ref ?? 'HEAD',
-      subpath: '',
-      force: opts.force,
-    });
-  }
 
   /**
    * Fetch a package's tree at one exact commit, whatever ref its source
@@ -351,24 +300,11 @@ export class PackageFetcher {
   /**
    * Dispatch-based package fetcher. Routes to the appropriate
    * source-resolver based on the discriminated `PluginSource` in
-   * {@link FetchPackageOptions.source}. This is the preferred entry point
-   * for marketplace-05-era install flows; `fetchFromGit` remains as a
-   * thin shim for callers that still pass a bare `gitUrl`.
+   * {@link FetchPackageOptions.source}. Every package fetch goes through it.
    *
    * @param opts - Package identity, discriminated source, and context.
-   * @throws Error when `opts.source` is missing.
    */
   async fetchPackage(opts: FetchPackageOptions): Promise<FetchedPackage> {
-    if (opts.source === undefined) {
-      // Back-compat: delegate to the legacy path when a bare gitUrl is passed.
-      if (opts.gitUrl !== undefined) {
-        return this.fetchFromGit(opts);
-      }
-      throw new Error(
-        `[package-fetcher] fetchPackage called without source or gitUrl for package '${opts.packageName}'`
-      );
-    }
-
     const resolved: ResolvedSourceDescriptor = resolvePluginSource(opts.source, {
       marketplaceRoot: opts.marketplaceRoot,
       pluginRoot: opts.pluginRoot,
@@ -714,7 +650,7 @@ export class PackageFetcher {
    * one was bounded. `PackageResolver`'s `resolveLocal` runs `validateBoundary`
    * on the relative form; the `file://` form skipped it because it takes the
    * git-shaped branch through the resolver — `new URL()` parses it, so it
-   * arrives here as a `gitUrl` — and then never reaches `git` at all
+   * arrives here as a `url` source — and then never reaches `git` at all
    * (DOR-1825). Same route, same directory, two different answers.
    *
    * The boundary is what the rest of the server enforces on every raw-path
