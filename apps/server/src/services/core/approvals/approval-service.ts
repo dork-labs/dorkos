@@ -52,7 +52,6 @@ import { requestCodeForHash } from '../auth/step-up/request-code.js';
 import { purgeExpiredApprovals } from './approval-retention.js';
 import { and, asc, count, desc, eq, gte, isNotNull, isNull, approvals, type Db } from '@dorkos/db';
 import type { ApprovalVerdictData } from '@dorkos/shared/additional-context';
-import type { ProjectRef } from '@dorkos/shared/project-schemas';
 import {
   type ApprovalOutcome,
   type ApprovalServiceAction,
@@ -74,7 +73,7 @@ import {
   toPendingApproval,
   type ApprovalRow,
   type ApprovalAnswerScope,
-  type CapabilityDescriptorLookup,
+  type ApprovalCardLookups,
 } from './approval-card.js';
 
 export { isAlwaysOffered };
@@ -193,16 +192,14 @@ export interface ApprovalVerdictDelivery {
   verdict: ApprovalVerdictData;
 }
 
-/** Construction options for {@link ApprovalService}. */
-export interface ApprovalServiceOptions {
+/**
+ * Construction options for {@link ApprovalService}. The lookups a card reads
+ * live (`describeCapability`, `projectForFolder`, `computerNameOf`) are
+ * {@link ApprovalCardLookups}.
+ */
+export interface ApprovalServiceOptions extends ApprovalCardLookups {
   /** How long an operator has to decide. Defaults to {@link APPROVAL_TTL_MS}. */
   ttlMs?: number;
-  /**
-   * Resolves a capability's title and tier for the card. Omitted in tests and in
-   * boots without a registry, where an unknown id falls back to its own id and
-   * the most cautious tier.
-   */
-  describeCapability?: CapabilityDescriptorLookup;
   /**
    * The room a session answers for, when it is a room turn's session (spec
    * `agent-permissions` D7), so a room can show a request its own turn raised.
@@ -221,15 +218,6 @@ export interface ApprovalServiceOptions {
     agentPath: string;
     capabilityId: string;
   }) => { allowedThisWeek: number } | null;
-  /**
-   * The project of the folder the asking session ran in, when it is already
-   * known (spec `flow-multiproject` §6.2): `null` for no project, `undefined`
-   * when not resolved yet (the card then leaves the field out). Synchronous,
-   * because a card is built while an agent waits; `GET /api/approvals/pending`
-   * resolves {@link ApprovalService.pendingFolders} first so its read is
-   * complete. Omitted in tests and in boots without the project registry.
-   */
-  projectForFolder?: (cwd: string) => ProjectRef | null | undefined;
 }
 
 export type {
@@ -338,9 +326,10 @@ export class ApprovalService {
    * Record a request for approval and announce it to the cockpit.
    *
    * The title and tier on the card come from the capability registry, never from
-   * the requester (see {@link CapabilityDescriptorLookup}). An id the registry
-   * does not know falls back to the id itself and the most cautious tier, so an
-   * unrecognized capability over-warns rather than under-warns.
+   * the requester (see `CapabilityDescriptorLookup` in `approval-card.ts`). An
+   * id the registry does not know falls back to the id itself and the most
+   * cautious tier, so an unrecognized capability over-warns rather than
+   * under-warns.
    *
    * @param input - What is being asked, and who is asking.
    * @returns The approval id and the one-time token for the retry.
@@ -778,8 +767,8 @@ export class ApprovalService {
    * retirement supplies an ending only after checking the committed row.
    * Nothing caller-supplied becomes security notice text. The capability title is the
    * one the CARD showed, denormalized from the registry at request time (see
-   * {@link CapabilityDescriptorLookup}) — which is what stops an agent choosing
-   * the words a person is told they approved.
+   * `CapabilityDescriptorLookup` in `approval-card.ts`) — which is what stops an
+   * agent choosing the words a person is told they approved.
    *
    * `undefined` for three different absences, all of which mean "nothing to
    * deliver": no such approval, an approval nobody can be told about (no
@@ -906,9 +895,7 @@ export class ApprovalService {
     return toPendingApproval(row, {
       roomId: this.roomFor(row.requestingSessionId),
       suggestAlways: (r) => this.suggestsAlways(r),
-      projectForFolder: this.options.projectForFolder,
-      sourceOf: (capabilityId) => this.options.describeCapability?.(capabilityId)?.source,
-      consequenceOf: (capabilityId) => this.options.describeCapability?.(capabilityId)?.consequence,
+      lookups: this.options,
     });
   }
 

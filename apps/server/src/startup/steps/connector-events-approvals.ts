@@ -7,6 +7,7 @@
  * @module startup/steps/connector-events-approvals
  */
 import { describeApprovalCapability } from '../describe-approval-capability.js';
+import { computerNameOfRef } from '../space-computers.js';
 import { ConnectorSubscriptionStore } from '../../services/connectors/events/subscription-store.js';
 import { ConnectorEventInboxStore } from '../../services/connectors/event-inbox-store.js';
 import { ConnectorEventSettingsService } from '../../services/connectors/events/settings-service.js';
@@ -171,6 +172,8 @@ export async function wireConnectorEventsAndApprovals(
     // Found by its own id or the old tool name it is gated by (C9a), so a card says its title.
     describeCapability: (capabilityId) =>
       describeApprovalCapability(refs.capabilityRegistry, capabilityId),
+    // A card from an agent computer names it by the name this home recorded, read when shown.
+    computerNameOf: computerNameOfRef,
   });
   const docChannelMetrics = new DocChannelMetrics(db);
   const docChannelHttp = createDocChannelHttpComposition({
