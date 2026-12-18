@@ -139,7 +139,8 @@ export function createCapabilityGateAuditObserver(
         // The permission the call resolved to, when the action has an area, so
         // "why was this refused / why did it ask" names the layer that decided.
         ...(permission ? { permission } : {}),
-        ...(pending ? { approvalId: pending.approvalId } : {}),
+        // The approval a person answered, so a refusal can be traced back to its card (DOR-5727).
+        ...(decision.payload.approvalId ? { approvalId: decision.payload.approvalId } : {}),
       },
     });
   };
