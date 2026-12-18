@@ -256,12 +256,12 @@ name: test
 # registry, date- and time-dependent tests), flake data and shard durations.
 # One round a day covers all three.
 #
-# THE EVIDENCE FOR HOW LATE A CRON IS: `evals.yml`, not merge-tail. merge-tail
+# THE EVIDENCE FOR HOW LATE A CRON IS: `check-evals.yml`, not merge-tail. merge-tail
 # asks for a run every ten minutes and gets about seven a day; the "162-minute
 # median" often quoted from it is the GAP BETWEEN DELIVERED RUNS, which is a
 # statement about how many requests GitHub drops, not about how late any one of
 # them is. A canary cron is low-frequency, and the right comparable is
-# `evals.yml`'s `0 8 * * *`: 57 runs, 100% DELIVERED, lateness p50 2.60 h, p90
+# `check-evals.yml`'s `0 8 * * *`: 57 runs, 100% DELIVERED, lateness p50 2.60 h, p90
 # 5.61 h, max 11.88 h.
 #
 # So a cron here is a request, not an appointment, and NO cron schedule on this

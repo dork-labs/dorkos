@@ -11,8 +11,8 @@ gates:
   - wf.desktop-renderer.renderer-defines
   - wf.desktop-smoke.packaged-runtime
   - wf.docs-openapi-check.openapi-fresh
-  - wf.evals.structural
-  - wf.evals.credentialed
+  - wf.check-evals.structural
+  - wf.check-evals.credentialed
   - wf.lint.lint
   - wf.scripts-test.harness
   - wf.check-site-build.site-build
