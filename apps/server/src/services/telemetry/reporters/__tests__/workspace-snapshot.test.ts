@@ -72,6 +72,7 @@ const config = {
 
 interface SentEvent {
   event: string;
+  distinctId: string;
   properties: Record<string, unknown>;
 }
 
@@ -141,9 +142,10 @@ describe('workspace_snapshot', () => {
     linked = true;
     start();
     const [snapshot] = await snapshotsAfter(20);
-    const { $set, ...properties } = snapshot.properties;
+    const { $set, $groups, ...properties } = snapshot.properties;
     expect(properties).toEqual(SNAPSHOT);
     expect($set).toEqual(SNAPSHOT);
+    expect($groups).toEqual({ install: snapshot.distinctId });
   });
 
   it('sends at most once per UTC day, and again the next day', async () => {

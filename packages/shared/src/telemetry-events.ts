@@ -49,6 +49,7 @@ import {
   TELEMETRY_RUNTIMES,
   TelemetryChoiceMadeProperties,
 } from './telemetry-product-events.js';
+import { refuseLooseInstallGroup, SEND_TIME_USAGE_FIELDS } from './telemetry-install-group.js';
 import {
   WorkspaceSnapshotProperties,
   WorkspaceSnapshotWireProperties,
@@ -161,30 +162,27 @@ export const TELEMETRY_ENVELOPE_FIELDS = {
 };
 
 /**
- * The one property the usage reporter adds to every event at send time
- * (DOR-4989): `$process_person_profile: false` tells PostHog not to build a
- * person profile for the event, so anonymous usage stays anonymous, like the
- * crash and AI-run events. The reporter leaves it out only when this computer is
- * linked to an account AND `telemetry.linkAnalyticsToAccount` is on. Producers
- * never set it: {@link TelemetryEventInputSchema} does not accept it.
+ * One usage event's wire member from its finished wire properties, with the
+ * envelope, strict at both levels. `$groups` may only name the event's own
+ * install, and never beside `$process_person_profile` (DOR-5009).
  */
-const sendTimeUsageFields = {
-  $process_person_profile: z.literal(false).optional(),
-};
+function wireMember<E extends string, W extends z.ZodType>(event: E, properties: W) {
+  return z
+    .strictObject({ event: z.literal(event), properties, ...TELEMETRY_ENVELOPE_FIELDS })
+    .superRefine(refuseLooseInstallGroup);
+}
 
 /**
  * One usage event's wire member: its name, its properties plus the send-time
- * field, and the envelope, strict at both levels.
+ * fields (`SEND_TIME_USAGE_FIELDS`: `$process_person_profile` unlinked, or
+ * `$groups` linked), and the envelope. Producers never set the send-time
+ * fields: {@link TelemetryEventInputSchema} does not accept them.
  */
 function usageWire<E extends string, P extends z.ZodRawShape>(
   event: E,
   properties: z.ZodObject<P>
 ) {
-  return z.strictObject({
-    event: z.literal(event),
-    properties: properties.extend(sendTimeUsageFields).strict(),
-    ...TELEMETRY_ENVELOPE_FIELDS,
-  });
+  return wireMember(event, properties.extend(SEND_TIME_USAGE_FIELDS).strict());
 }
 
 /** One usage event's caller-supplied member: its name and its properties. */
@@ -201,42 +199,13 @@ function usageInput<E extends string, P extends z.ZodRawShape>(
  * levels: unknown envelope keys and unknown property keys are both rejected.
  */
 export const TelemetryEventSchema = z.discriminatedUnion('event', [
-  z
-    .object({
-      event: z.literal('app_started'),
-      properties: AppStartedProperties.extend(sendTimeUsageFields).strict(),
-      ...TELEMETRY_ENVELOPE_FIELDS,
-    })
-    .strict(),
-  z
-    .object({
-      event: z.literal('session_created'),
-      properties: SessionCreatedProperties.extend(sendTimeUsageFields).strict(),
-      ...TELEMETRY_ENVELOPE_FIELDS,
-    })
-    .strict(),
-  z
-    .object({
-      event: z.literal('first_run_completed'),
-      properties: FirstRunCompletedProperties.extend(sendTimeUsageFields).strict(),
-      ...TELEMETRY_ENVELOPE_FIELDS,
-    })
-    .strict(),
-  z
-    .object({
-      event: z.literal('instance_active'),
-      properties: InstanceActiveProperties.extend(sendTimeUsageFields).strict(),
-      ...TELEMETRY_ENVELOPE_FIELDS,
-    })
-    .strict(),
-  // Its own send-time fields: `$process_person_profile` or, linked, a `$set` (DOR-5072).
-  z
-    .object({
-      event: z.literal('workspace_snapshot'),
-      properties: WorkspaceSnapshotWireProperties,
-      ...TELEMETRY_ENVELOPE_FIELDS,
-    })
-    .strict(),
+  usageWire('app_started', AppStartedProperties),
+  usageWire('session_created', SessionCreatedProperties),
+  usageWire('first_run_completed', FirstRunCompletedProperties),
+  usageWire('instance_active', InstanceActiveProperties),
+  // Its own send-time fields: `$process_person_profile` or, linked, `$groups`
+  // and a `$set` (DOR-5072).
+  wireMember('workspace_snapshot', WorkspaceSnapshotWireProperties),
   // The core product events (DOR-5002), `./telemetry-product-events`.
   usageWire('app_updated', AppUpdatedProperties),
   usageWire('onboarding_step_completed', OnboardingStepCompletedProperties),

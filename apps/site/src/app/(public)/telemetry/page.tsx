@@ -262,7 +262,8 @@ export default function TelemetryPage() {
             Each event also carries{' '}
             <span className="font-mono">$process_person_profile: false</span>, which tells our
             analytics tool (PostHog) not to build a profile of you, unless you linked this install
-            to a DorkOS account and your usage data is tied to it (below).
+            to a DorkOS account and your usage data is tied to it (below). Then it names this
+            install as a group instead.
           </p>
           <p className="text-warm-gray leading-relaxed">
             The install tag comes from a command copied on dorkos.ai by a visitor who allowed
@@ -359,6 +360,16 @@ export default function TelemetryPage() {
             record. That record is no longer anonymous to us. The link uses a random account id,
             never your name or email. Unlinking stops new links, but it does not undo an earlier
             one.
+          </p>
+          <p className="text-warm-gray leading-relaxed">
+            While linked, each feature-usage event also names this install as a group,{' '}
+            <span className="font-mono">$groups: {'{ install: <instanceId> }'}</span>, so we can
+            count installs per account. It is the same random id, never a space, team or account id.
+            DorkOS also sends <span className="font-mono">$groupidentify</span>, which saves a few
+            facts on that install: the operating system, the processor kind, the DorkOS version, how
+            DorkOS was installed, and which runtimes are on. Each is one of a fixed list or a plain
+            version number. It goes when you first link and again only when one of those changes, at
+            most once a day. An install that is not linked never sends either.
           </p>
         </section>
 

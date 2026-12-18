@@ -83,7 +83,7 @@ Five events ship today:
 
 Each event is wrapped in the same anonymous envelope as everything else: your random `instanceId`, a timestamp, and your DorkOS version. Like the daily ping, it never includes your prompts, your code, file paths, your hostname or username, or anything from your chats.
 
-Each usage event also asks our analytics tool (PostHog) not to build a profile from it. The one exception: this install is linked to a DorkOS account and its usage data is tied to that account (below). Then `workspace_snapshot` also saves its same ranges on your account's profile, and nothing else. If you use DorkOS on more than one computer, the newest snapshot wins.
+Each usage event also asks our analytics tool (PostHog) not to build a profile from it. The one exception: this install is linked to a DorkOS account and its usage data is tied to that account (below). Then each event names this install as a group, `$groupidentify` describes that install, and `workspace_snapshot` also saves its same ranges on your account's profile, and nothing else. If you use DorkOS on more than one computer, the newest snapshot wins.
 
 This channel follows the same default as the daily ping and install counts ([what each build does](#what-each-build-does)). Two things hold either way: nothing sends until after DorkOS has shown you the first-run notice, and you can turn it back off three ways, the same as every other channel:
 
@@ -138,8 +138,10 @@ When you link this install to a DorkOS account, this install's usage data can be
 - It only takes effect at link time. If you link first and it turns on later, the connection happens the next time you link, not retroactively.
 - The environment kill switches turn it off too: with `DO_NOT_TRACK=1` or `DORKOS_TELEMETRY_DISABLED=1` set, nothing is connected.
 - It sends one more thing: this install's random `instanceId`, with the link request. Our analytics then treats your install, your account, and your visits to dorkos.ai while signed in (if you allow analytics cookies there) as one record. The counts themselves are the same ones described above, but they are no longer anonymous to us. The link uses a random account id, never your name or email.
+- While linked, each usage event also names this install as a group, `$groups: { install: <instanceId> }`, so we can count installs per account. It is the same random id, never a space, team or account id.
+- While linked, DorkOS also sends `$groupidentify`, which saves a few facts on that install group: `os` (`darwin`, `linux`, `win32` or `other`), `arch` (`arm64`, `x64` or `other`), `appVersion` (a plain version like `0.155.0`, left out on a development build), `channel` (how DorkOS was installed: `desktop`, `npm`, `homebrew`, `docker` or `other`) and `runtimeKinds` (which runtimes are on). It goes when you first link, and again only when one of those facts changes, at most once a day. It is never sent for an install that is not linked.
 
-To stop it, turn off feature-usage events, or unlink this computer from your account. You can't keep sharing usage data and stop only the link. Either way takes effect from the next event DorkOS sends: usage events ask for no profile again. Unlinking stops new links, but it does not undo a link already made. To remove the joined record, delete your DorkOS account, which asks PostHog to erase it, or email us.
+To stop it, turn off feature-usage events, or unlink this computer from your account. You can't keep sharing usage data and stop only the link. Either way takes effect from the next event DorkOS sends: usage events ask for no profile again, and carry no group, and `$groupidentify` stops. Unlinking stops new links, but it does not undo a link already made. To remove the joined record, delete your DorkOS account, which asks PostHog to erase it, or email us.
 
 ## AI run metadata (a separate opt-in)
 
