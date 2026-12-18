@@ -2,7 +2,7 @@
 id: 261113-002643
 title: An on-demand Stryker mutation run of packages/shared, on CI only
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates:
   - wf.mutation-pilot.shared
@@ -37,3 +37,5 @@ never on a team Mac. Nothing in the repo runs mutation tests today.
 
 Revert if it is dispatched and its report is never read, or if a run holds a
 runner the queue needed.
+
+Closed on 2026-12-17 by 261217-221500: `mutation-pilot.yml` is removed. It never ran.

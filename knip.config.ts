@@ -216,7 +216,16 @@ const config: KnipConfig = {
       // Production source, as in the packages: test helpers and fixtures under `__tests__/`, the
       // lint rules eslint.config.js loads (and the ratchet scripts read), and the vitest config
       // runner-parent-exit.test.ts starts for its child run, are not production code.
-      project: [...PRODUCTION_PROJECT, '!eslint-rules/**!', '!vitest.*.config.ts!'],
+      // The env docs maps are build inputs, not runtime code: only env-names.test.ts reads them,
+      // to write the env-names.json each image ships (DOR-5718).
+      project: [
+        ...PRODUCTION_PROJECT,
+        '!eslint-rules/**!',
+        '!vitest.*.config.ts!',
+        '!src/env-docs.ts!',
+        '!src/services/spaces/env/env-docs.ts!',
+        '!src/services/spaces/decisions/env-docs.ts!',
+      ],
       ignore: [
         // Marketplace install fixtures are intentionally standalone sample packages.
         'src/services/marketplace/fixtures/**',

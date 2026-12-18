@@ -60,11 +60,6 @@ gates:
     source: .github/workflows/app-frame-browser.yml
     purpose: On PRs that change the app frame, runs its cross-app page spec in real Chromium, ahead of the merge queue.
 
-  # --- mutation-pilot.yml ---
-  - id: wf.mutation-pilot.shared
-    source: .github/workflows/mutation-pilot.yml
-    purpose: On request, mutation-tests packages/shared with Stryker on CI and keeps the report, to calibrate which tests catch real changes.
-
   # --- browser-test.yml ---
   - id: wf.browser-test.text-only-scope
     source: .github/workflows/browser-test.yml

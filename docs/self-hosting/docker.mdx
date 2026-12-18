@@ -252,6 +252,17 @@ docker run -d --name dorkos \
   ghcr.io/dork-labs/dorkos:latest
 ```
 
+### Check your settings
+
+DorkOS ignores a variable it doesn't know, so a typo fails quietly. The image lists every variable it reads in `env-names.json`. Each entry has the name, what it does, and whether it's required or a secret. It never holds a value.
+
+```bash
+docker run --rm --entrypoint cat ghcr.io/dork-labs/dorkos:latest \
+  /usr/local/lib/node_modules/dorkos/dist/env-names.json
+```
+
+Compare the names in your env file with that list. A name that isn't on it does nothing. Read the list from the same image tag you run.
+
 ## Persistent Data
 
 DorkOS stores configuration, chat transcripts, agent registrations, and the SQLite database in `/home/node/.dork` inside the container. Without a volume mount, all of this is lost when the container is removed. Mount a named volume or host directory to persist data across container restarts and upgrades.
