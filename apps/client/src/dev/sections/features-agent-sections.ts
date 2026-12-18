@@ -478,7 +478,14 @@ export const FEATURE_AGENT_SECTIONS: PlaygroundSection[] = [
     title: 'ActivityViewToggle',
     page: 'features',
     category: 'Activity',
-    keywords: ['activity', 'toggle', 'all actions', 'audit', 'view', 'segmented'],
+    keywords: ['activity', 'toggle', 'all actions', 'audit', 'view', 'segmented', 'usage'],
+  },
+  {
+    id: 'usage-view',
+    title: 'Usage view',
+    page: 'features',
+    category: 'Activity',
+    keywords: ['usage', 'cost', 'tokens', 'turns', 'chart', 'breakdown', 'spend'],
   },
   // LoadGateQueueShowcases (DOR-4209)
   {

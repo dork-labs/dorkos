@@ -106,7 +106,10 @@ describe('each grouping', () => {
         key: SCOUT,
         name: 'Scout',
         removed: false,
+        agentName: null,
+        startedAt: null,
         turns: 2,
+        unpricedTurns: 0,
         inputTokens: 300,
         outputTokens: 30,
         cacheReadTokens: 0,
@@ -115,7 +118,14 @@ describe('each grouping', () => {
         durationMs: 2_000,
         toolCalls: 2,
       },
-      expect.objectContaining({ key: GONE, name: null, removed: true, turns: 1, outputTokens: 5 }),
+      expect.objectContaining({
+        key: GONE,
+        name: null,
+        removed: true,
+        turns: 1,
+        unpricedTurns: 1,
+        outputTokens: 5,
+      }),
     ]);
   });
 
@@ -139,6 +149,21 @@ describe('each grouping', () => {
     ]);
   });
 
+  it('names a chat group’s agent and when the chat started', () => {
+    const chats = turnUsageReport(
+      { groupBy: 'chat', from: '2026-01-01T00:00:00.000Z', to: '2026-12-31T00:00:00.000Z' },
+      HERE,
+      ALL
+    ).groups;
+    const byChat = new Map(chats.map((row) => [row.key, row]));
+    expect(byChat.get('chat-demo-1')).toMatchObject({
+      agentName: 'Scout',
+      startedAt: '2026-11-20T10:00:00.000Z',
+    });
+    // A removed agent has no name to show.
+    expect(byChat.get('chat-demo-2')?.agentName).toBeNull();
+  });
+
   it('counts only the turns in its window', () => {
     const all = turnUsageReport(
       { groupBy: 'runtime', from: '2026-01-01T00:00:00.000Z', to: '2026-12-31T00:00:00.000Z' },
@@ -156,6 +181,31 @@ describe('each grouping', () => {
       from: '2026-10-26T00:00:00.000Z',
       to: '2026-11-25T00:00:00.000Z',
     });
+  });
+
+  it('counts one agent or one model when asked, and says when the ledger starts', () => {
+    const scout = turnUsageReport({ groupBy: 'chat', ...window, agentId: SCOUT }, HERE, ALL);
+    expect(scout.groups.map((group) => [group.key, group.turns])).toEqual([['chat-demo-1', 2]]);
+    const opus = turnUsageReport(
+      { groupBy: 'agent', ...window, model: 'claude-opus-5-5' },
+      HERE,
+      ALL
+    );
+    expect(opus.groups.map((group) => [group.key, group.costUsd])).toEqual([[SCOUT, 0.75]]);
+    expect(scout.since).toBe('2026-10-01T10:00:00.000Z');
+  });
+
+  it('cuts days on the reader’s clock', () => {
+    // 2026-11-21T10:00Z and 11:00Z are still the 20th at UTC-12.
+    const days = turnUsageReport(
+      { groupBy: 'day', ...window, utcOffsetMinutes: -720 },
+      HERE,
+      ALL
+    ).groups.map((group) => [group.key, group.turns]);
+    expect(days.sort()).toEqual([
+      ['2026-11-19', 1],
+      ['2026-11-20', 2],
+    ]);
   });
 
   it('pages its groups in the same order', () => {
@@ -226,6 +276,8 @@ describe('what it refuses', () => {
       () => new Set(['chat-demo-2'])
     );
     expect(mine.groups.map((group) => group.key)).toEqual(['chat-demo-2']);
+    // When the whole ledger starts is not the agent's to know.
+    expect(mine.since).toBeNull();
     setTurnUsageOutsideWordsCheck(undefined);
   });
 

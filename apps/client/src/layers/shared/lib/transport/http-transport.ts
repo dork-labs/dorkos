@@ -61,6 +61,7 @@ import { createOnboardingMethods } from './onboarding-methods';
 import { createSearchMethods } from './search-methods';
 import { createAccountMethods } from './account-methods';
 import { createAuditMethods } from './audit-methods';
+import { createUsageMethods } from './usage-methods';
 import { createHubMethods } from './hub-methods';
 import { createDeviceMethods } from './device-methods';
 import { createSignInLandingMethods } from './sign-in-landing-methods';
@@ -136,6 +137,7 @@ export interface HttpTransport
     ReturnType<typeof createSearchMethods>,
     ReturnType<typeof createAccountMethods>,
     ReturnType<typeof createAuditMethods>,
+    ReturnType<typeof createUsageMethods>,
     ReturnType<typeof createHubMethods>,
     ReturnType<typeof createDeviceMethods>,
     ReturnType<typeof createSignInLandingMethods>,
@@ -214,6 +216,7 @@ export class HttpTransport implements Transport {
       createSearchMethods(baseUrl),
       createAccountMethods(baseUrl),
       createAuditMethods(baseUrl),
+      createUsageMethods(baseUrl),
       createHubMethods(baseUrl),
       createDeviceMethods(baseUrl),
       createSignInLandingMethods(baseUrl),
