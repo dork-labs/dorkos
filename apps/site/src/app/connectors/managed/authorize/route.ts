@@ -41,6 +41,7 @@ export async function GET(request: Request): Promise<Response> {
       headers: {
         location: oauth ? bound.redirectUrl : MANAGED_AUTHENTICATION_FIELDS_PATH,
         'cache-control': 'private, no-store',
+        // eslint-disable-next-line no-restricted-syntax -- Next inlines NODE_ENV at build time; this cookie's Secure flag follows the build
         'set-cookie': `${oauth ? MANAGED_CONNECTOR_FLOW_COOKIE : MANAGED_AUTHENTICATION_FIELDS_COOKIE}=${bound.cookieValue}; Path=${oauth ? '/api/connectors/managed/callback' : '/'}; HttpOnly; SameSite=${oauth ? 'Lax' : 'Strict'}; Max-Age=${bound.cookieMaxAgeSeconds}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`,
       },
     });

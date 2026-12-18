@@ -13,7 +13,11 @@ function quote(value: string): string {
  */
 export function currentCliInvocation(): string | undefined {
   if (process.platform === 'win32') return undefined;
+  // Both are set by the dorkos command in this same process before it starts the server, so they
+  // are read where used rather than from the parse-once snapshot (declared in env.ts).
+  // eslint-disable-next-line no-restricted-syntax -- set by the dorkos command; see above
   const entry = process.env.DORKOS_CLI_ENTRYPOINT;
+  // eslint-disable-next-line no-restricted-syntax -- set by the dorkos command; see above
   if (!entry || !path.isAbsolute(entry) || process.env.DORKOS_CLI_VERSION !== SERVER_VERSION) {
     return undefined;
   }

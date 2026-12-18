@@ -9,6 +9,7 @@ import {
   clearGpuAndCodeCaches,
   clearLocalStorage,
 } from '../cache-hygiene';
+import { readDesktopEnv } from '../../env';
 import { saveDiagnosticReportInteractive } from '../diagnostics';
 import { loadRenderer, type CreateWindowOptions } from '../window-manager';
 import { confirmInterruptingAgents } from '../quit-guard';
@@ -697,7 +698,7 @@ async function recoverFrom(reason: string): Promise<void> {
  */
 function onHeartbeat(contents: WebContents, report?: unknown): void {
   if (!isSupervisedSender(contents)) return;
-  if (process.env[SUPPRESS_HEARTBEAT_ENV] === '1') {
+  if (readDesktopEnv()[SUPPRESS_HEARTBEAT_ENV] === '1') {
     log.warn(`[renderer] Ignoring a heartbeat: ${SUPPRESS_HEARTBEAT_ENV} is set.`);
     return;
   }

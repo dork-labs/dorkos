@@ -95,6 +95,7 @@ export async function releaseUnverifiedAccount(pool: Pool, email: string): Promi
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const email = process.argv[2];
+  // eslint-disable-next-line no-restricted-syntax -- an operator command: it needs only the database address, not the server's whole settings
   const databaseUrl = process.env.COMMUNITY_DATABASE_URL;
   if (!email || process.argv.length !== 3 || !databaseUrl) {
     process.stderr.write(

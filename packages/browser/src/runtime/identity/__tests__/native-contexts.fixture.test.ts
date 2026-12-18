@@ -23,7 +23,6 @@ import {
 } from '../native-observation.js';
 
 // Explicit existing owned runtime, never a production identity or availability switch.
-// eslint-disable-next-line no-restricted-syntax -- Private fixture only.
 const runtimeInput = process.env.DORKOS_BROWSER_IDENTITY_RUNTIME;
 const identitySource = `async function readIdentity(){
  const data=navigator.userAgentData;

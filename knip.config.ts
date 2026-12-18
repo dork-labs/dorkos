@@ -272,7 +272,8 @@ const config: KnipConfig = {
         'scripts/local-browser-ci/{overlay-page,chrome-tooltip-page}.tsx!',
       ],
       // Production source, as in the packages: test helpers and fixtures under `__tests__/`.
-      project: PRODUCTION_PROJECT,
+      // The env docs map is a build input, checked by the typecheck only (DOR-5716).
+      project: [...PRODUCTION_PROJECT, '!src/env-docs.ts!'],
       ignore: [
         // The reload-wall witness: smoke-reload-wall.ts starts reload-wall.mts, which reads
         // reload-wall-profile.ts. No workflow or package script runs it; the desktop owner
@@ -438,6 +439,8 @@ const config: KnipConfig = {
         ],
       },
       cli: {
+        // The env docs map is a build input: only tests read it (DOR-5716).
+        project: [...PRODUCTION_PROJECT, '!src/env-docs.ts!'],
         entry: [
           ...DEFAULT_ENTRY,
           // Package scripts: build (and prepublishOnly), test:community-package,

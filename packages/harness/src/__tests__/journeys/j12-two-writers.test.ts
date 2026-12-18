@@ -261,7 +261,6 @@ function spawnWriter(control: string, label: string, env: Record<string, string>
     ['--import', TSX_LOADER_URL, '--input-type=module', '-e', WRITER_SOURCE],
     {
       env: {
-        // eslint-disable-next-line no-restricted-syntax -- handing a child process the parent's environment, not reading a DorkOS setting
         ...process.env,
         ENGINE_URL,
         APPLY_URL,

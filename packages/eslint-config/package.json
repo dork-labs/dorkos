@@ -8,7 +8,8 @@
     "./base": "./base.js",
     "./react": "./react.js",
     "./node": "./node.js",
-    "./test": "./test.js"
+    "./test": "./test.js",
+    "./env-errors": "./env-errors.js"
   },
   "dependencies": {
     "@eslint/js": "^10.0.1",

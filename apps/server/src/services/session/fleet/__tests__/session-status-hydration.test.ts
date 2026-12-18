@@ -205,7 +205,6 @@ describe('account usage on open (spec claude-account-fleet §6 U)', () => {
       predictLaunchBillsPerToken({
         keyReferenceConfigured: false,
         creditsOn: false,
-        // eslint-disable-next-line no-restricted-syntax -- the parent environment is the input under test
         inheritedKey: envBillsPerToken(process.env),
       })
     );

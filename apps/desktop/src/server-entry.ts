@@ -48,6 +48,7 @@ export {};
  * fallback is the project-local `<cwd>/.temp/.dork` the main process uses too.
  */
 function serverDataDirectory(): string {
+  // eslint-disable-next-line no-restricted-syntax -- in the server child, env is how the main process names the data folder
   return process.env.DORK_HOME ?? path.join(process.cwd(), '.temp', '.dork');
 }
 
@@ -95,6 +96,7 @@ async function main() {
   (globalThis as Record<symbol, unknown>)[COMPANY_CERTIFICATES_STATUS] = companyCertificates;
   shareCompanyCertificatesWithAgents(companyCertificates);
   exitWhenOrphaned();
+  // eslint-disable-next-line no-restricted-syntax -- in the server child, env is how the main process hands over the port
   const port = Number(process.env.DORKOS_PORT);
 
   // Before the import: the server starts booting, and may migrate, before it resolves.

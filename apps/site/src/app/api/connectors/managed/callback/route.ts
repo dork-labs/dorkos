@@ -65,6 +65,7 @@ export async function GET(request: Request): Promise<Response> {
           `/account/instances?connection=${encodeURIComponent(result.connectionId)}`,
           config.callbackOrigin
         ).toString(),
+        // eslint-disable-next-line no-restricted-syntax -- Next inlines NODE_ENV at build time; this cookie's Secure flag follows the build
         'set-cookie': `${MANAGED_CONNECTOR_FLOW_COOKIE}=; Path=/api/connectors/managed/callback; HttpOnly; SameSite=Lax; Max-Age=0${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`,
       },
     });

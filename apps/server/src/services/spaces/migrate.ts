@@ -148,6 +148,7 @@ export async function migrate(
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  // eslint-disable-next-line no-restricted-syntax -- an operator command: it needs only the database address, not the server's whole settings
   const databaseUrl = process.env.COMMUNITY_DATABASE_URL;
   if (!databaseUrl) throw new Error('COMMUNITY_DATABASE_URL is required');
   await migrate(databaseUrl);

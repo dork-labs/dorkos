@@ -10,7 +10,6 @@ import { createDarwinEngineProcesses } from '../runtime/darwin-engine-processes.
 import { validateJournalSnapshot } from '../lifecycle/process-journal.js';
 import { constructOwnedBrowserEngine, type PrivateBrowserRetirementReceiver } from '../engine.js';
 // Explicit local Chromium fixture input; never enabled by the default suite.
-// eslint-disable-next-line no-restricted-syntax
 const fixtureJSON = process.env.DORKOS_DARWIN_SUPERVISOR_FIXTURE;
 async function originalEngineCampaign(continuous: boolean) {
   const originals: {

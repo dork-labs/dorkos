@@ -147,6 +147,28 @@ export function buildEnvNamesManifest(
   };
 }
 
+/**
+ * Add another program's names to a list, for an image that runs both (the DorkOS
+ * image runs the CLI and the server it starts). A name `base` already holds keeps
+ * its entry, except that `secret` holds if either list marks it.
+ */
+export function mergeEnvNames(base: EnvNamesManifest, extra: EnvNamesManifest): EnvNamesManifest {
+  const names = new Map(base.names.map((entry) => [entry.name, entry]));
+  for (const entry of extra.names) {
+    const held = names.get(entry.name);
+    names.set(entry.name, held ? { ...held, secret: held.secret || entry.secret } : entry);
+  }
+  const prefixes = new Map(base.prefixes.map((family) => [family.prefix, family]));
+  for (const family of extra.prefixes)
+    if (!prefixes.has(family.prefix)) prefixes.set(family.prefix, family);
+  const byKey = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return {
+    ...base,
+    names: [...names.values()].sort((a, b) => byKey(a.name, b.name)),
+    prefixes: [...prefixes.values()].sort((a, b) => byKey(a.prefix, b.prefix)),
+  };
+}
+
 /** A description, trimmed, or a throw naming `name` when it is not one short line. */
 function checkedDescription(name: string, description: string): string {
   const trimmed = description.trim();

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { app } from 'electron';
 import { sendExceptionEvent } from '@dorkos/shared/error-report';
 
+import { readDesktopEnv } from '../../env';
 import { resolveDataDirectory } from '../dork-home';
 import { readUserConfig } from '../user-config';
 import { createDesktopErrorReporter, type DesktopErrorReporter } from './reporter';
@@ -76,7 +77,7 @@ export function reportMainProcessError(error: unknown): void {
  */
 export function startDesktopErrorReporting(shellTelemetryEnv: Record<string, string>): void {
   try {
-    void getReporter().start({ ...process.env, ...shellTelemetryEnv });
+    void getReporter().start({ ...readDesktopEnv(), ...shellTelemetryEnv });
   } catch {
     // Reporting must never stop the server from starting.
   }

@@ -18,7 +18,6 @@ import {
 
 // These tests intentionally set and read process.env kill switches / debug to
 // exercise the gate, so the "read env via env.ts" rule does not apply here.
-/* eslint-disable no-restricted-syntax */
 
 function makeDorkHome(config?: unknown): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-err-'));

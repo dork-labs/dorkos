@@ -3,10 +3,7 @@
  * {@link serverEnvSchema}, so a new variable without a line here fails the typecheck.
  * The server image's `env-names.json` is built from this map.
  *
- * A few names are read straight from `process.env` on purpose, by modules the CLI
- * bundles too, or late, after boot. {@link serverRawEnvShape} declares them, so the
- * image's list is complete; `__tests__/env-names.test.ts` fails on a raw read of a
- * name declared nowhere.
+ * `__tests__/env-names.test.ts` fails on a read of a name declared nowhere.
  *
  * @module env-docs
  */
@@ -370,25 +367,6 @@ export const serverEnvDocs = {
       'The key your self-hosted Nango uses to encrypt saved logins. Nango is used only when this is set.',
     secret: true,
   },
-} as const satisfies EnvDocs<typeof serverEnvSchema.shape>;
-
-/**
- * Names the server reads straight from `process.env`, outside {@link serverEnvSchema}.
- * A declaration only: nothing parses with it, so how each is read stays as it was.
- */
-export const serverRawEnvShape = {
-  BETTER_AUTH_SECRET: z.string().optional(),
-  DORKOS_CORS_ORIGIN: z.string().optional(),
-  DORKOS_CLAUDE_CLI_PATH: z.string().optional(),
-  DORKOS_CLI_ENTRYPOINT: z.string().optional(),
-  DORKOS_CLI_VERSION: z.string().optional(),
-  DORKOS_LOCAL_BROWSER_BRIDGE: z.string().optional(),
-  DORKOS_LOCAL_BROWSER_BRIDGE_TOKEN: z.string().optional(),
-  VITE_PORT: z.string().optional(),
-};
-
-/** One line per name in {@link serverRawEnvShape}. */
-export const serverRawEnvDocs = {
   BETTER_AUTH_SECRET: {
     description:
       'Secret that signs logins. Unset, DorkOS makes one and keeps it in its data folder.',
@@ -426,7 +404,7 @@ export const serverRawEnvDocs = {
     description: 'Development only: port of the web dev server, trusted as a browser origin.',
     secret: false,
   },
-} as const satisfies EnvDocs<typeof serverRawEnvShape>;
+} as const satisfies EnvDocs<typeof serverEnvSchema.shape>;
 
 /**
  * Names the operating system or a tool sets, read by the server and in no

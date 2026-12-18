@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import log from 'electron-log';
 import { processStartTime } from '@dorkos/shared/process-liveness';
+import { readDesktopEnv } from '../env';
 import { resolveDataDirectory } from './dork-home';
 import { SERVER_BIND_HOST } from '../shared/server-address';
 import { resolveServerCwd, type ServerWorkingDirectory } from './server-cwd';
@@ -314,13 +315,14 @@ function buildServerEnv(
   port: number,
   workingDirectory: ServerWorkingDirectory | null
 ): Record<string, string> {
+  const launchEnv = readDesktopEnv();
   // In dev, electron-vite serves the renderer over HTTP (ELECTRON_RENDERER_URL,
   // e.g. http://localhost:5173). That cross-origin request is rejected by the
   // server's CORS allowlist, so whitelist the renderer origin explicitly. In a
   // packaged build the renderer loads from the server's own localhost origin
   // (see window-manager.ts's `createWindow`), which is same-origin — no CORS
   // override needed there.
-  const rendererUrl = process.env.ELECTRON_RENDERER_URL;
+  const rendererUrl = launchEnv.ELECTRON_RENDERER_URL;
   // In production, point the server's SPA-serving fallback (app.ts's
   // `finalizeApp`) at the packaged renderer assets. Those must be real files
   // on disk, not virtual asar entries (electron-builder.yml unpacks
@@ -365,10 +367,10 @@ function buildServerEnv(
   // The PATH a Finder-launched app inherits is launchd's four system
   // directories, which is why the packaged app could not find tools the same
   // machine's terminal finds instantly. See shell-path.ts; a no-op in dev.
-  const childPath = resolveChildPath(process.env.PATH);
+  const childPath = resolveChildPath(launchEnv.PATH);
   // A `DO_NOT_TRACK` set in the shell's rc files reaches the server too, the
   // same way (DOR-4990). Only names this process does not already carry.
-  const telemetryEnv = resolveChildTelemetryEnv(process.env);
+  const telemetryEnv = resolveChildTelemetryEnv(launchEnv);
   // The main process's own crash reports read consent with this same env, so
   // a crash before this point is held, not sent (DOR-5012).
   startDesktopErrorReporting(telemetryEnv);
@@ -449,6 +451,7 @@ function buildServerEnv(
 export function spawnServer(port: number): ServerChild {
   const entryPath = resolveServerEntry();
   const workingDirectory = app.isPackaged ? resolveServerCwd() : null;
+  // eslint-disable-next-line no-restricted-syntax -- the child inherits this process's whole environment, not just the names env.ts declares
   const env: NodeJS.ProcessEnv = { ...process.env, ...buildServerEnv(port, workingDirectory) };
   if (app.isPackaged) {
     // A packaged app inherits whatever the launching environment exported, and

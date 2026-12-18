@@ -500,7 +500,7 @@ function isCanonicalOrigin(entry: string): boolean {
  */
 export function resolveAuthTrustedOrigins(): string[] {
   const trusted = resolveTrustedOrigins();
-  // eslint-disable-next-line no-restricted-syntax -- DORKOS_CORS_ORIGIN is not in env.ts; read the same way the chain reads it
+  // eslint-disable-next-line no-restricted-syntax -- DORKOS_CORS_ORIGIN is declared in env.ts but read where used, the same way the chain reads it
   const configured = parseConfiguredOrigins(process.env.DORKOS_CORS_ORIGIN).filter(
     (origin) =>
       isCanonicalOrigin(origin) &&

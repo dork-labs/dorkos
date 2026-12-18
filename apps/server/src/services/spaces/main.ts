@@ -8,7 +8,11 @@ import { LiveUpdatesUnavailableError, createSpaceServer } from './startup/space-
 // reads the settings, picks the folders beside the build, arms the paid post checks from their
 // own flag, and stops on a signal.
 const space = createSpaceServer({
+  // The space server's env.ts is config.ts: parseConfig is its one parse of the environment,
+  // and the decisions settings parse the same environment by their own schema.
+  // eslint-disable-next-line no-restricted-syntax -- the entry hands the environment to its parsers
   config: parseConfig(process.env),
+  // eslint-disable-next-line no-restricted-syntax -- the entry hands the environment to its parsers
   env: process.env,
   migrationsDir: MIGRATIONS_DIR,
   webDir: WEB_DIR,

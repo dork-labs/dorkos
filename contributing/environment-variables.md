@@ -15,9 +15,10 @@ Each app and package now exports a typed, validated `env` object from a local `e
 | `apps/server`  | `apps/server/src/env.ts`  | The most-used ones (the file is the full list): DORKOS_PORT, DORKOS_HOST, NODE_ENV, DORKOS_DEFAULT_CWD, DORKOS_BOUNDARY, DORKOS_LOG_LEVEL, DORK_HOME, DORKOS_VERSION_OVERRIDE, CLIENT_DIST_PATH, MCP_API_KEY, DORKOS_TASKS_ENABLED, DORKOS_RELAY_ENABLED, DORKOS_A2A_ENABLED, DORKOS_MARK_STRANGER_TURNS, DORKOS_CLOUD_URL, DORKOS_CLOUD_API_URL, DORKOS_DOCS_BASE_URL, DORKOS_ALLOW_INSECURE_BIND, DORKOS_SERVER_ROLE, DORKOS_HUB_INSTANCE_KEY, DORKOS_TRUSTED_HOSTS, DORKOS_MANAGED_BY, DORKOS_SKIP_INSTANCE_LOCK, DORKOS_TRUST_PROXY, DORKOS_SEARCH_NO_EXTERNAL_HISTORY, DORKOS_NO_ROOM_INTRODUCTIONS, TUNNEL_ENABLED, TUNNEL_PORT, TUNNEL_AUTH, TUNNEL_DOMAIN, NGROK_AUTHTOKEN, DORKOS_CORS_ORIGIN¹                                                                                                                                                                                              |
 | `apps/client`  | `apps/client/src/env.ts`  | MODE, DEV (Vite built-ins)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `apps/site`    | `apps/site/src/env.ts`    | NODE_ENV, NEXT_PUBLIC_POSTHOG_KEY, NEXT_PUBLIC_POSTHOG_HOST, BETTER_AUTH_SECRET, BETTER_AUTH_URL, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, RESEND_API_KEY, RESEND_FROM, POSTHOG_PROJECT_KEY, POSTHOG_PERSONAL_API_KEY, POSTHOG_PROJECT_ID, RESEND_SEGMENT_ID, ADMIN_USER_IDS, CRON_SECRET, DORKOS_CLOUD_ACCOUNTS_ORIGIN, DORKOS_CLOUD_ACCOUNTS_PROXY_SECRET, DORKOS_CLOUD_MANAGED_CONNECTIONS_FORWARD, LINEAR_API_KEY, LINEAR_TEAM_ID, LINEAR_FEEDBACK_PROJECT_ID, LINEAR_WEBHOOK_SECRET, DORKOS_MANAGED_CONNECTORS_ENABLED, DORKOS_MANAGED_CONNECTORS_LIVE_READY, DORKOS_MANAGED_CONNECTOR_EVENTS_LIVE_READY, DORKOS_MANAGED_COMPOSIO_PROJECT_KEY, DORKOS_MANAGED_COMPOSIO_API_ORIGIN, DORKOS_MANAGED_CONNECTOR_CALLBACK_ORIGIN, DORKOS_MANAGED_CONNECTOR_AUTH_CONFIGS, DORKOS_MANAGED_CONNECTOR_WEBHOOK_SECRET, DORKOS_MANAGED_CONNECTOR_EVENT_PAYLOAD_KEYS |
-| `packages/cli` | `packages/cli/src/env.ts` | NODE_ENV, DORK_HOME, LOG_LEVEL                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `packages/cli` | `packages/cli/src/env.ts` | Every name the dorkos command reads (the file is the full list)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `apps/desktop` | `apps/desktop/src/env.ts` | Every name the desktop app reads; `readDesktopEnv()` parses the live environment on each call                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
-¹ `DORKOS_CORS_ORIGIN` is read via direct `process.env` access in `http/cors-policy.ts` rather than through `env.ts` and is not yet migrated to the Zod schema.
+¹ `DORKOS_CORS_ORIGIN` is declared in `env.ts` but read where it is used, per request (`http/cors-policy.ts`).
 
 ## How to Add a New Env Var
 
@@ -60,26 +61,28 @@ const boolFlag = z
 
 ## ESLint Rule
 
-A `no-restricted-syntax` rule targeting `MemberExpression[object.name='process'][property.name='env']` is applied to all `.ts` and `.tsx` files. It warns when code accesses `process.env` directly instead of importing from `env.ts`.
+A `no-restricted-syntax` rule targeting `MemberExpression[object.name='process'][property.name='env']` is applied to all `.ts` and `.tsx` files. It flags code that accesses `process.env` directly instead of importing from `env.ts`. In the server, the CLI, the desktop app, the client and the site it is an **error** (DOR-5716): each spreads `@dorkos/eslint-config/env-errors` right after its base preset. Every other package keeps it as a warning.
 
-The following files are carved out and do not receive the warning:
+The following files are carved out:
 
 - `**/*.config.ts` — vite/vitest/playwright/drizzle/next configs run in the tool's own process before any application module loads. This one is **repo-wide**, in `packages/eslint-config/base.js` itself (DOR-1785), so no package needs to restate it and no config file needs an inline disable.
 
   It is spelled `'no-restricted-syntax': 'off'`, which is a blanket exemption, and that is deliberate: the tempting alternative — restating the rule minus the process.env restriction — does **nothing at all**. ESLint keeps a rule's previous options when it is reconfigured with a severity alone, so an empty option list (`['warn']`) inherits the very restriction it was meant to drop. What keeps `'off'` from over-granting is an invariant, recorded in a comment on the rule itself: `no-restricted-syntax` carries exactly one restriction here. **If you add a second one, this carve-out must be rewritten to restate the restrictions it keeps** — leaving it `'off'` would silently exempt every config file from your new rule too.
 
-- `**/env.ts` — env.ts files read process.env by design
-- `**/__tests__/**` and `**/*.test.ts` — tests stub process.env for mocking
-- `packages/cli/src/cli.ts` and `src/config-commands.ts` — CLI bootstrap writes env vars for the server subprocess
+- Tests (`**/__tests__/**`, `*.test.ts(x)`, `*.spec.ts(x)`) — they stub process.env to drive the code under test. Also repo-wide, in the same block.
+- `**/env.ts` — env.ts files read process.env by design.
+- `scripts/**` in the CLI, the desktop app and the site — build and release scripts compose the environment of the tools they run.
 
-Everything after the first bullet is granted per package, in that package's own `eslint.config.js`; `apps/server` and `apps/desktop` name additional files there with a comment each explaining why.
+The last two are granted per package, in that package's own `eslint.config.js`; `apps/server` names a few more files there with a comment each explaining why. Everywhere else, a read that must stay raw (a value set later in the same process, a value deleted once read, an environment handed on to a child) carries its own one-line reason.
 
 For any legitimate `process.env` access outside these carve-outs, add an inline disable comment explaining why:
 
 ```ts
-// eslint-disable-next-line no-restricted-syntax -- CLI bootstrap: sets env for server subprocess
+// eslint-disable-next-line no-restricted-syntax -- hands the port to the server this process starts
 process.env.DORKOS_PORT = String(port);
 ```
+
+The name is still declared: in the app's `env.ts` when the app reads it, or in its docs map's extra lists when it reads it only through a library or hands it on. `apps/server/src/__tests__/env-names.test.ts` fails on a read of a name declared nowhere, for the server, the space server and the CLI.
 
 ## Test Strategy
 

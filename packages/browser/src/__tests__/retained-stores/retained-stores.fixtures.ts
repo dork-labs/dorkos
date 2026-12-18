@@ -26,7 +26,6 @@ import {
 } from '../retained-stores-fixture.js';
 
 // Explicit fixture-only arm; no ordinary test/browser admission or implicit installation.
-// eslint-disable-next-line no-restricted-syntax
 export const supplied = process.env.DORKOS_BROWSER_RETAINED_STORES_FIXTURE;
 
 export const requestId = () => randomBytes(16).toString('base64url');

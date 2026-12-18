@@ -274,8 +274,8 @@ function lineReadsOutsideText(command: string, place: CallPlace, scripts: boolea
     tests: outsideFileTests(place, madeByLine(read)),
   };
   const budget = { files: MAX_SCRIPT_FILES };
-  // eslint-disable-next-line no-restricted-syntax -- ripgrep's own config variable, which the shell's rg reads
   const ripgrepConfig =
+    // eslint-disable-next-line no-restricted-syntax -- ripgrep's own config variable, which the shell's rg reads
     !!process.env.RIPGREP_CONFIG_PATH || command.includes('RIPGREP_CONFIG_PATH');
   const functions = new Set([...command.matchAll(DEFINES)].map((found) => found[1] ?? found[2]!));
   let written: Map<string, string | null> | undefined;

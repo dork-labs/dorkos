@@ -4,6 +4,7 @@ import type { UserConfig } from '@dorkos/shared/config-schema';
 import { execFileSync } from 'child_process';
 import { USE_PERMISSIONS_API_CODE, writeOrExplain } from './config-write.js';
 import type { CliConfigWriter } from './config-write.js';
+import { env } from './env.js';
 
 /**
  * Minimal interface for config operations needed by CLI commands.
@@ -309,7 +310,7 @@ export function handleConfigReset(store: ConfigStore, key?: string): void {
  * Falls back to platform defaults (notepad on Windows, nano elsewhere).
  */
 export function handleConfigEdit(store: ConfigStore): void {
-  const editor = process.env.EDITOR || (process.platform === 'win32' ? 'notepad' : 'nano');
+  const editor = env.EDITOR || (process.platform === 'win32' ? 'notepad' : 'nano');
   try {
     execFileSync(editor, [store.path], { stdio: 'inherit', env: childEnvironment('project-work') });
   } catch {

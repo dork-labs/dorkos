@@ -22,7 +22,6 @@ import { validateJournalSnapshot, type JournalSnapshot } from '../../lifecycle/p
 import { parseBrowserResult } from '../../contracts.js';
 import { ownFixtureCustody } from '../fixture-custody.js';
 // Private native arm; ordinary tests never launch Chromium or signal any process.
-// eslint-disable-next-line no-restricted-syntax
 export const fixtureJSON = process.env.DORKOS_DARWIN_SUPERVISOR_FIXTURE;
 
 export const requestId = () => randomBytes(16).toString('base64url');
