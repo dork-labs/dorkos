@@ -376,7 +376,7 @@ check 'issues not opened by the alarm, or with another title, are not its issue'
 
 reset_act
 runs_fx lint.yml '2 failure 2026-11-26T11:30:00Z'
-issue_fx 70 'main is red: Codex binary (macOS)' "<!-- main-red-alarm since=2026-11-26T11:40:00Z sha=$(s 9) notified=none -->"
+issue_fx 70 'main is red: codex-binary-macos' "<!-- main-red-alarm since=2026-11-26T11:40:00Z sha=$(s 9) notified=none -->"
 issue_fx 71 'main is red: lint' "<!-- main-red-alarm since=2026-11-26T11:30:00Z sha=$(s 2) notified=none -->"
 run_act
 check 'the second page of open issues is read too (lint already open: nothing)' '' "$(writes)"

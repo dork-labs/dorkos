@@ -20,7 +20,7 @@ on:
     workflows:
       - scripts-test
       - CLI Smoke Test
-      - Desktop Smoke
+      - desktop-smoke
       - db-check
       - site-build
       - harness-windows
@@ -29,7 +29,7 @@ on:
       - credential-free-build
       - docs-openapi-check
       - test
-      - Codex binary (macOS)
+      - codex-binary-macos
     types: [completed]
 
 permissions:

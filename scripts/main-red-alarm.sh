@@ -111,7 +111,7 @@ credential-free-build|credential-free-build.yml
 db-check|db-check.yml
 docs-openapi-check|docs-openapi-check.yml
 scripts-test|scripts-test.yml
-Codex binary (macOS)|codex-binary-macos.yml
+codex-binary-macos|codex-binary-macos.yml
 Evals|evals.yml|schedule'
 
 usage() {

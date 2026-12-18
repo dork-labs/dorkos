@@ -1,4 +1,4 @@
-name: Desktop Renderer
+name: desktop-renderer
 
 # Builds the desktop renderer and refuses one that still carries an
 # unsubstituted build define — on pull requests, on ubuntu, for the PRs nothing

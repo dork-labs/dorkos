@@ -1,4 +1,4 @@
-name: Desktop Smoke
+name: desktop-smoke
 
 # Packages the macOS desktop app, launches it, and proves the packaged runtime
 # actually works — the app's server answers /api/health on the port it opened,
