@@ -27,10 +27,10 @@ import { describeZodError } from './schemas.ts';
 import type { WorkflowModel } from './workflows.ts';
 
 /** Where the naming exceptions live, relative to the repo root. */
-export const WORKFLOW_NAMES_PATH = 'ci/workflow-names.yaml';
+const WORKFLOW_NAMES_PATH = 'ci/workflow-names.yaml';
 
 /** The group prefixes a workflow's file stem may start with. */
-export const WORKFLOW_PREFIXES = [
+const WORKFLOW_PREFIXES = [
   'ci',
   'check',
   'queue',
@@ -45,7 +45,7 @@ const PREFIXED = new RegExp(`^(?:${WORKFLOW_PREFIXES.join('|')})-[a-z0-9]+(?:-[a
 const WorkflowFile = z.string().regex(/^[\w.-]+\.ya?ml$/, 'a workflow file name');
 
 /** `ci/workflow-names.yaml`: the exceptions to the naming rules. */
-export const WorkflowNamesSchema = z
+const WorkflowNamesSchema = z
   .object({
     /** Files that keep their path for a reason outside the naming rules, each with the reason. Exempt from rule 2. */
     pinned: z
@@ -64,7 +64,7 @@ export const WorkflowNamesSchema = z
  * Every file that broke rule 1 or 2 when the rules landed (2026-12-17). A
  * `pending` entry outside this set is refused, so the list can only shrink.
  */
-export const PENDING_CEILING: ReadonlySet<string> = new Set([
+const PENDING_CEILING: ReadonlySet<string> = new Set([
   'after-merge-alert.yml',
   'app-frame-browser.yml',
   'auto-revert.yml',

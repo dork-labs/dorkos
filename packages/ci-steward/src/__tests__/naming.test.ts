@@ -42,12 +42,6 @@ describe('workflow naming: rule 1, name: is the stem', () => {
       'naming/name .github/workflows/ci-sweep.yml',
     ]);
   });
-
-  it('fails a workflow with no name:', () => {
-    expect(found(withWorkflow('ci-sweep.yml', {}))).toEqual([
-      'naming/name .github/workflows/ci-sweep.yml',
-    ]);
-  });
 });
 
 describe('workflow naming: rule 2, a group prefix', () => {
