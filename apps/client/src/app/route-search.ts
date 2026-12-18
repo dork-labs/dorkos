@@ -161,8 +161,15 @@ export const activitySearchSchema = mergeDialogSearch(
     actorId: z.string().optional(),
     since: z.string().optional(),
     // `all` shows every recorded action (the audit log) instead of the Activity
-    // feed. Anything else lands on the default feed rather than a Zod error.
-    view: z.literal('all').optional().catch(undefined),
+    // feed; `usage` shows what agent turns used (DOR-5016). Anything else lands
+    // on the default feed rather than a Zod error.
+    view: z.enum(['all', 'usage']).optional().catch(undefined),
+    // The Usage view's range, breakdown and filters. A value it does not know
+    // falls back to its default rather than a Zod error.
+    range: z.enum(['today', '30d', 'all']).optional().catch(undefined),
+    group: z.enum(['chat', 'model']).optional().catch(undefined),
+    agent: z.string().optional(),
+    model: z.string().optional(),
   })
 );
 

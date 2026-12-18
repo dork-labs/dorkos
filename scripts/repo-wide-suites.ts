@@ -144,6 +144,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/text-only-scope.test.ts',
   '__tests__/tsconfig-extends-resolve.test.ts',
   '__tests__/vitest-projects.test.ts',
+  // Runs git ls-files and reads AGENTS.md, the rubric, the heartbeat and every skill (DOR-5064).
+  '__tests__/work-order-callers.test.ts',
   // Imports packages/shared/src/config-schema.ts and reads the migrations table:
   // a config schema change without `pnpm check:config-migration -- --update`
   // turns it red (DOR-5123).

@@ -228,7 +228,10 @@ const SAMPLES: Record<string, readonly unknown[]> = {
       key: null,
       name: null,
       removed: false,
+      agentName: null,
+      startedAt: null,
       turns: 1,
+      unpricedTurns: 1,
       inputTokens: 0,
       outputTokens: 5,
       cacheReadTokens: 0,
@@ -245,6 +248,7 @@ const SAMPLES: Record<string, readonly unknown[]> = {
       to: '2026-12-01T00:00:00.000Z',
       groups: [],
       nextCursor: null,
+      since: '2026-10-01T00:00:00.000Z',
     },
   ],
 };

@@ -9,7 +9,9 @@
  * @module features/profile/ui/pages/ActivityPage
  */
 import { useMemo } from 'react';
-import { Activity } from 'lucide-react';
+import { useNavigate } from '@tanstack/react-router';
+import { Activity, Gauge } from 'lucide-react';
+import { appRoutes } from '@/layers/shared/lib';
 import { Button, EmptyState, Skeleton, Spinner, Table, TableBody } from '@/layers/shared/ui';
 import { groupByTime, useAccountTimeline, type TimeGroupLabel } from '@/layers/entities/activity';
 import {
@@ -74,12 +76,16 @@ export function ActivityPage({ member }: ProfilePageContentProps) {
           headline="Nothing on record yet"
           description={`What ${member.displayName} does shows up here.`}
         />
+        <div className="flex justify-center">
+          <UsageLink agentId={agentId} />
+        </div>
       </div>
     );
   }
 
   return (
     <div className="min-h-0 flex-1 px-2 py-2" data-slot="profile-activity">
+      <UsageLink agentId={agentId} />
       {groups.map((group) => (
         <section key={group.label}>
           <ActivityGroupHeader label={group.label as TimeGroupLabel} />
@@ -107,5 +113,22 @@ export function ActivityPage({ member }: ProfilePageContentProps) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Opens the Activity page's Usage view filtered to this agent (DOR-5016). */
+function UsageLink({ agentId }: { agentId: string }) {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        void navigate({ ...appRoutes.activity(), search: { view: 'usage', agent: agentId } })
+      }
+      className="text-muted-foreground hover:text-foreground focus-ring mx-2 my-1 inline-flex min-h-11 items-center gap-2 rounded-sm text-xs underline-offset-4 hover:underline md:min-h-6"
+    >
+      <Gauge className="size-(--size-icon-md) shrink-0" aria-hidden />
+      Usage
+    </button>
   );
 }

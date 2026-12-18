@@ -12,7 +12,8 @@
  * stays absent; a malformed fact is refused; a run the ledger does not know,
  * or one another computer owns, is refused; the first write wins and a
  * second is refused, never written over; prune removes rows older than the
- * limit and keeps newer ones; clear removes them all.
+ * limit and keeps newer ones; clear removes them all; a read counts turns
+ * with no cost, reads one model when asked, and names its oldest row's time.
  *
  * What it does not: who may clear or change the retention (the route and the
  * config door check that), and that nothing kept reaches telemetry (tested at
@@ -198,6 +199,27 @@ export function turnUsageConformance(
       expect(
         ledger.store.summarize({ groupBy: 'chat', ...window, onlyChats: new Set(['chat-demo-b']) })
       ).toEqual([expect.objectContaining({ key: 'chat-demo-b', turns: 1 })]);
+    });
+
+    it('counts turns with no cost, reads one model, and says when its oldest row was kept', async () => {
+      const ledger = await makeLedger();
+      expect(ledger.store.firstAt()).toBeNull();
+      ledger.setNow('2026-11-20T10:00:00.000Z');
+      const priced = await ledger.addRun(MAC);
+      ledger.store.record(factFor(priced), MAC);
+      ledger.setNow('2026-11-21T10:00:00.000Z');
+      const free = await ledger.addRun(MAC);
+      const { costUsd: _cost, ...unpriced } = factFor(free);
+      ledger.store.record({ ...unpriced, model: 'gpt-5.1-codex' }, MAC);
+
+      const window = { from: '2026-11-01T00:00:00.000Z', to: '2026-12-01T00:00:00.000Z' };
+      expect(ledger.store.summarize({ groupBy: 'runtime', ...window })).toEqual([
+        expect.objectContaining({ key: 'claude-code', turns: 2, unpricedTurns: 1 }),
+      ]);
+      expect(
+        ledger.store.summarize({ groupBy: 'model', ...window, model: 'gpt-5.1-codex' })
+      ).toEqual([expect.objectContaining({ key: 'gpt-5.1-codex', turns: 1, costUsd: 0 })]);
+      expect(ledger.store.firstAt()).toBe('2026-11-20T10:00:00.000Z');
     });
 
     it('clears every row', async () => {
