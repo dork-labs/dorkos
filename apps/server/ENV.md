@@ -1,0 +1,255 @@
+<!-- Generated from apps/server/src/env.ts, apps/server/src/env-docs.ts and packages/cli/env-names.json. Do not edit by hand: pnpm vitest run apps/server/src/__tests__/env-names.test.ts -u -->
+
+# Environment variables: the DorkOS server and the dorkos command
+
+Every environment variable read by the DorkOS server and the dorkos command. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.
+
+- `ALL_PROXY`: Set by the system. Passed on to the agent runtimes DorkOS starts. _Secret._
+- `ANTHROPIC_API_KEY`: Passed on to the agent runtime (Claude Code) when DorkOS starts it. _Secret._
+- `ANTHROPIC_AUTH_TOKEN`: Passed on to the agent runtime (Claude Code) when DorkOS starts it. _Secret._
+- `ANTHROPIC_BASE_URL`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `ANTHROPIC_BEDROCK_BASE_URL`: Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it.
+- `ANTHROPIC_BEDROCK_REGION_PREFIX`: Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it.
+- `ANTHROPIC_CUSTOM_HEADERS`: Passed on to the agent runtime (Claude Code) when DorkOS starts it. _Secret._
+- `ANTHROPIC_DEFAULT_FABLE_MODEL`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `ANTHROPIC_DEFAULT_HAIKU_MODEL`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `ANTHROPIC_DEFAULT_OPUS_MODEL`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `ANTHROPIC_DEFAULT_SONNET_MODEL`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `ANTHROPIC_FOUNDRY_API_KEY`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it. _Secret._
+- `ANTHROPIC_FOUNDRY_AUTH_TOKEN`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it. _Secret._
+- `ANTHROPIC_FOUNDRY_BASE_URL`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `ANTHROPIC_FOUNDRY_RESOURCE`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `ANTHROPIC_MODEL`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `ANTHROPIC_SMALL_FAST_MODEL`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION`: Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it.
+- `ANTHROPIC_VERTEX_BASE_URL`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it.
+- `ANTHROPIC_VERTEX_PROJECT_ID`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it.
+- `APPDATA`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `AWS_ACCESS_KEY_ID`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AWS_BEARER_TOKEN_BEDROCK`: Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it. _Secret._
+- `AWS_CONFIG_FILE`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it.
+- `AWS_CONTAINER_AUTHORIZATION_TOKEN`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AWS_CONTAINER_CREDENTIALS_FULL_URI`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AWS_DEFAULT_REGION`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it.
+- `AWS_EC2_METADATA_DISABLED`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it.
+- `AWS_PROFILE`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it.
+- `AWS_REGION`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it.
+- `AWS_ROLE_ARN`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it.
+- `AWS_ROLE_SESSION_NAME`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it.
+- `AWS_SECRET_ACCESS_KEY`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AWS_SESSION_TOKEN`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AWS_SHARED_CREDENTIALS_FILE`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AWS_WEB_IDENTITY_TOKEN_FILE`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AZURE_AUTHORITY_HOST`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `AZURE_CLIENT_CERTIFICATE_PASSWORD`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it. _Secret._
+- `AZURE_CLIENT_CERTIFICATE_PATH`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `AZURE_CLIENT_ID`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `AZURE_CLIENT_SECRET`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it. _Secret._
+- `AZURE_CLIENT_SEND_CERTIFICATE_CHAIN`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `AZURE_CONFIG_DIR`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `AZURE_FEDERATED_TOKEN_FILE`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it. _Secret._
+- `AZURE_TENANT_ID`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `BETTER_AUTH_SECRET`: Secret that signs logins. Unset, DorkOS makes one and keeps it in its data folder. _Secret._
+- `CI`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `CLAUDE_CODE_CLIENT_CERT`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `CLAUDE_CODE_CLIENT_KEY`: Passed on to the agent runtime (Claude Code) when DorkOS starts it. _Secret._
+- `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE`: Passed on to the agent runtime (Claude Code) when DorkOS starts it. _Secret._
+- `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `CLAUDE_CODE_OAUTH_TOKEN`: Passed on to the agent runtime (Claude Code) when DorkOS starts it. _Secret._
+- `CLAUDE_CODE_SHELL`: The shell Claude Code runs commands in.
+- `CLAUDE_CODE_SKIP_BEDROCK_AUTH`: Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it.
+- `CLAUDE_CODE_SKIP_FOUNDRY_AUTH`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `CLAUDE_CODE_SKIP_VERTEX_AUTH`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it.
+- `CLAUDE_CODE_SUBAGENT_MODEL`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `CLAUDE_CODE_TMPDIR`: Claude Code's own temp folder.
+- `CLAUDE_CODE_USE_ANTHROPIC_AWS`: Picks a custom backend for Claude Code, passed on when allowed.
+- `CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD`: Picks a custom backend for Claude Code, passed on when allowed.
+- `CLAUDE_CODE_USE_BEDROCK`: Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it.
+- `CLAUDE_CODE_USE_FOUNDRY`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `CLAUDE_CODE_USE_GATEWAY`: Picks a custom backend for Claude Code, passed on when allowed.
+- `CLAUDE_CODE_USE_MANTLE`: Picks a custom backend for Claude Code, passed on when allowed.
+- `CLAUDE_CODE_USE_VERTEX`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it.
+- `CLAUDE_CONFIG_DIR`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `CLIENT_DIST_PATH`: Folder holding the built web app the server hands to browsers.
+- `CLOUDSDK_CONFIG`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it.
+- `CLOUD_ML_REGION`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it.
+- `CODEX_API_KEY`: Passed on to the agent runtime (Codex) when DorkOS starts it. _Secret._
+- `CODEX_HOME`: Passed on to the agent runtime (Codex) when DorkOS starts it.
+- `COLORTERM`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `COMSPEC`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `CURL_CA_BUNDLE`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `DISABLE_ERROR_REPORTING`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `DISABLE_TELEMETRY`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `DISPLAY`: The Linux screen, set by the system. Decides whether a visible browser window can open.
+- `DORKOS_A2A_CARD_RATE_LIMIT`: Most agent card lookups one address may make per minute.
+- `DORKOS_A2A_ENABLED`: Turns on the A2A gateway, so agents on other systems can reach your agents.
+- `DORKOS_A2A_RPC_RATE_LIMIT`: Most A2A requests one address may make per minute.
+- `DORKOS_ACTIVITY_RETENTION_DAYS`: How many days the activity feed keeps entries, overruling the setting.
+- `DORKOS_AGENT_BROWSER_INPUT`: Lets the owner click and type in an agent's browser page while watching it.
+- `DORKOS_AGENT_BROWSER_STREAM`: Lets the owner watch an agent's browser page live on this computer.
+- `DORKOS_AGENT_TOKEN`: Set by DorkOS for an agent: says which agent a CLI command comes from. _Secret._
+- `DORKOS_ALLOW_INSECURE_BIND`: Lets the server listen on a network address without a login. Only for containers that guard their own network.
+- `DORKOS_API_KEY`: A program's key, sent with each CLI call to the server. Wins over the saved key file. _Secret._
+- `DORKOS_API_URL`: Set by DorkOS for an agent: the local server that started its turn, which CLI commands call.
+- `DORKOS_APPROVAL_TTL_MS`: How long a request for approval stays open, in ms. It can only shorten the usual time, never lengthen it.
+- `DORKOS_AUTH_SIGNIN_RATE_LIMIT`: Most sign-in and sign-up tries one address may make in each time window.
+- `DORKOS_BOUNDARY`: Folder that limits which files DorkOS and its agents may reach.
+- `DORKOS_CLASSIFIER_CONTEXT`: Set to off to stop telling Claude Code's safety check which DorkOS checks a tool call already passed.
+- `DORKOS_CLAUDE_CLI_PATH`: Path to the Claude Code program to run, set by the desktop app for the copy it ships.
+- `DORKOS_CLI_ENTRYPOINT`: Set by the dorkos command for the server it starts, so agents can run that same command.
+- `DORKOS_CLI_VERSION`: Set by the dorkos command for the server it starts: its own version, checked against the server.
+- `DORKOS_CLOUD_API_URL`: Address of DorkOS Cloud's service for credits, balance, usage and plans.
+- `DORKOS_CLOUD_CREDITS`: Set to off to stop every turn that would run on DorkOS credits. It can never turn credits on.
+- `DORKOS_CLOUD_URL`: Address of DorkOS Cloud, used to link this computer to an account.
+- `DORKOS_CORS_ORIGIN`: Extra browser origins, comma-separated, allowed to call the server.
+- `DORKOS_DEFAULT_CWD`: Folder that agents start in when nothing else names one.
+- `DORKOS_DESKTOP_VERSION`: The desktop app's version, so a server that drifted from its app can say so.
+- `DORKOS_DISTRIBUTION`: Which kind of DorkOS this is, such as the desktop app, npm, Homebrew, Docker or a repo checkout.
+- `DORKOS_DOCS_BASE_URL`: Address of the DorkOS docs that agents are told to read.
+- `DORKOS_HOST`: Network address the server listens on. When set, the network access switch in Settings stands down.
+- `DORKOS_HUB_INSTANCE_KEY`: Key a DorkOS in the cloud uses to fetch who it belongs to. Required for that role, and removed once read. _Secret._
+- `DORKOS_LOCAL_BROWSER_BRIDGE`: Set by the desktop app: where the server reaches the app's browser bridge. Removed once read.
+- `DORKOS_LOCAL_BROWSER_BRIDGE_TOKEN`: Set by the desktop app: the key for the app's browser bridge. Removed once read. _Secret._
+- `DORKOS_LOG_LEVEL`: How much the server logs, as a number from 0 (least) to 5 (most).
+- `DORKOS_MANAGED_BY`: Names the program that runs this server, so restart and reset refuse when only it can bring the server back.
+- `DORKOS_MANAGED_REMOTE`: Turns on DorkOS's managed remote access. Your own ngrok tunnel is not affected.
+- `DORKOS_MARK_STRANGER_TURNS`: Marks turns started by someone other than the owner, so risky actions need a yes. Set to false to stop.
+- `DORKOS_NO_NEWSLETTER_TIP`: Hides the one-time newsletter tip printed when DorkOS starts.
+- `DORKOS_NO_ROOM_INTRODUCTIONS`: Stops agents from introducing themselves when they join a room.
+- `DORKOS_OFFICIAL_SPACE_URL`: Link to the official DorkOS space, overruling the setting. Empty turns the official space off.
+- `DORKOS_OLLAMA_URL`: Address of this computer's Ollama. It must point at this computer.
+- `DORKOS_OPEN`: Set to false or 0 so starting DorkOS does not open a browser. A command flag wins over it.
+- `DORKOS_OTEL_DEBUG`: Records debug traces to a local file in the data folder. Nothing is sent anywhere.
+- `DORKOS_PORT`: Port the server listens on.
+- `DORKOS_POSTHOG_HOST`: Address of your own PostHog, when telemetry is sent there.
+- `DORKOS_POSTHOG_KEY`: Project key for your own PostHog, when telemetry is sent there. _Secret._
+- `DORKOS_PREVIEW_PORT_RANGE`: Range of ports, written from-to, that dev-server previews may use, so they can be forwarded from Docker or SSH.
+- `DORKOS_PUBLIC_URL`: Public address of this server shown on agent cards, for when it sits behind a proxy or tunnel.
+- `DORKOS_PUBLISH_URL`: Address of DorkOS Publish, where published pages are kept. Unset, this install cannot publish.
+- `DORKOS_Q3_CANARY_MAP`: Load test only: JSON naming the shared files that test turns read and write.
+- `DORKOS_Q3_DURATION_MS`: Load test only: how long each test turn streams, in ms.
+- `DORKOS_Q3_TICK_MS`: Load test only: the gap between streamed pieces of a test turn, in ms.
+- `DORKOS_RELAY_ENABLED`: Turns Relay on or off, overruling the setting. Unset lets the setting decide.
+- `DORKOS_REPLAY_RECORDING`: Test mode only: recorded demo file to play back, relative to the data folder.
+- `DORKOS_SEARCH_NO_EXTERNAL_HISTORY`: Makes message search cover only this server's data folder, not other programs' chat history.
+- `DORKOS_SERVER_ROLE`: What this server is: a person's own computer, a DorkOS in the cloud, or an agent computer.
+- `DORKOS_SKIP_INSTANCE_LOCK`: Lets a second server use the same data folder by skipping the lock that stops it.
+- `DORKOS_STARTUP_RETRY_OF`: Set by DorkOS when it restarts a start that hung. Removed once read.
+- `DORKOS_SYSTEM_LOCALE`: The computer's locale, passed in by the desktop app, read after the usual locale variables.
+- `DORKOS_TASKS_ENABLED`: Turns on the Tasks feature.
+- `DORKOS_TELEMETRY_DEBUG`: Prints each telemetry report to the log instead of sending it.
+- `DORKOS_TELEMETRY_DEFAULT`: Set to off so telemetry waits for a person's own yes, instead of this build's usual choice.
+- `DORKOS_TELEMETRY_DISABLED`: Turns off every kind of telemetry, whatever the settings say.
+- `DORKOS_TELEMETRY_SINK`: Where telemetry goes: to DorkOS, to your own PostHog, or nowhere.
+- `DORKOS_TEST_CLOUD_AUTO_APPROVE`: Test mode only: the fake DorkOS Cloud approves a sign-in code by itself.
+- `DORKOS_TEST_MIGRATION_STOP_AFTER_STEP`: Test mode only: stops the whole process during this step of the data update, to prove nothing is lost.
+- `DORKOS_TEST_RUNTIME`: Test mode: uses a fake agent runtime instead of Claude Code.
+- `DORKOS_TEST_RUNTIME_CLAUDE_ALIAS`: Test mode only: adds a fake runtime that stands in for Claude Code.
+- `DORKOS_TEST_RUNTIME_DOE`: Test mode only: also adds the DorkOS runtime, run against a fake DorkOS Cloud.
+- `DORKOS_TEST_RUNTIME_SECONDARY`: Test mode only: adds a second fake runtime, to test screens that show more than one.
+- `DORKOS_TLS_CERT`: Path to the certificate file for DorkOS's own https listener.
+- `DORKOS_TLS_HOST`: Network address DorkOS's own https listener listens on.
+- `DORKOS_TLS_KEY`: Path to the private key file for DorkOS's own https listener.
+- `DORKOS_TLS_PORT`: Port for DorkOS's own https listener, which starts only when the port, certificate and key are all set.
+- `DORKOS_TRUSTED_HOSTS`: Extra host names, comma-separated, that the server accepts when login is off, for use behind a proxy.
+- `DORKOS_TRUST_PROXY`: Trusts the forwarded-for header to tell callers apart for rate limits. Only behind a proxy you control.
+- `DORKOS_UPDATE_CHECK_DISABLED`: Stops the server from checking for a newer version of DorkOS.
+- `DORKOS_VERSION_OVERRIDE`: Makes the server report this version instead of its own.
+- `DORKOS_YOUR_BROWSER_ENABLED`: Turns on finding and using your own browser.
+- `DORK_HOME`: Folder where DorkOS keeps its data.
+- `DO_NOT_TRACK`: The common do-not-track switch. When on, DorkOS sends no telemetry at all.
+- `EDITOR`: The text editor that opens the config file.
+- `FLY_ACCESS_TOKEN`: A Fly token. When set, setup signs in to Fly with it instead of your saved Fly sign-in. _Secret._
+- `FLY_API_TOKEN`: A Fly token, used when FLY_ACCESS_TOKEN is unset, instead of your saved Fly sign-in. _Secret._
+- `FLY_CONFIG_DIR`: Where Fly's command line tool keeps its settings, passed on to it during setup.
+- `FORCE_COLOR`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `GH_CONFIG_DIR`: Where GitHub's command line tool keeps its settings, passed on to it during setup.
+- `GITHUB_TOKEN`: GitHub token used to download agent templates from GitHub. _Secret._
+- `GIT_ASKPASS`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `GIT_CONFIG_GLOBAL`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `GIT_CONFIG_SYSTEM`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `GIT_SSH`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `GIT_SSH_COMMAND`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `GIT_TERMINAL_PROMPT`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `GOOGLE_APPLICATION_CREDENTIALS`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it. _Secret._
+- `GOOGLE_CLOUD_PROJECT`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it.
+- `GOOGLE_CLOUD_QUOTA_PROJECT`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it.
+- `HOME`: The user's home folder, used to find the files other programs keep there.
+- `HOMEDRIVE`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `HOMEPATH`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `HTTPS_PROXY`: Set by the system. Passed on to the agent runtimes DorkOS starts. _Secret._
+- `HTTP_PROXY`: Set by the system. Passed on to the agent runtimes DorkOS starts. _Secret._
+- `LANG`: The system's language, one hint at which region this server is in.
+- `LANGUAGE`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `LC_ALL`: The system's locale, one hint at which region this server is in.
+- `LC_CTYPE`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `LC_MESSAGES`: The system's message language, one hint at which region this server is in.
+- `LOCALAPPDATA`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `LOGNAME`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `LOG_LEVEL`: How much DorkOS logs, by level name. A command flag wins over it.
+- `MCP_API_KEY`: Key that outside tools must present to use DorkOS's MCP server. _Secret._
+- `MCP_TOOL_TIMEOUT`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `NANGO_BASE_URL`: Address of your self-hosted Nango, which turns on Nango for this server. _Secret._
+- `NANGO_ENCRYPTION_KEY`: The key your self-hosted Nango uses to encrypt saved logins. Nango is used only when this is set. _Secret._
+- `NEON_API_KEY`: A Neon key. When set, setup signs in to Neon with it instead of your saved Neon sign-in. _Secret._
+- `NGROK_AUTHTOKEN`: Your ngrok token, used to open the tunnel. _Secret._
+- `NODE_ENV`: Whether the server runs in development, production or test mode.
+- `NODE_EXTRA_CA_CERTS`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `NO_COLOR`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `NO_PROXY`: Set by the system. Passed on to the agent runtimes DorkOS starts. _Secret._
+- `OPENAI_API_KEY`: Passed on to the agent runtime (Codex) when DorkOS starts it. _Secret._
+- `OPENAI_BASE_URL`: Passed on to the agent runtime (OpenCode) when DorkOS starts it.
+- `OPENCODE_CONFIG`: Passed on to the agent runtime (OpenCode) when DorkOS starts it.
+- `OPENCODE_CONFIG_DIR`: Passed on to the agent runtime (OpenCode) when DorkOS starts it.
+- `OPENCODE_DB`: Passed on to the agent runtime (OpenCode) when DorkOS starts it.
+- `OPENCODE_DISABLE_AUTOUPDATE`: Passed on to the agent runtime (OpenCode) when DorkOS starts it.
+- `OPENCODE_DISABLE_MODELS_FETCH`: Passed on to the agent runtime (OpenCode) when DorkOS starts it.
+- `OPENCODE_GIT_BASH_PATH`: Passed on to the agent runtime (OpenCode) when DorkOS starts it.
+- `OPENROUTER_API_KEY`: Passed on to the agent runtime (OpenCode) when DorkOS starts it. _Secret._
+- `OTEL_EXPORTER_OTLP_ENDPOINT`: Address of your own tracing service. When set, the server sends its traces there. _Secret._
+- `OTEL_SDK_DISABLED`: Turns off all tracing, overruling every other tracing setting.
+- `OTEL_SERVICE_NAME`: Name the server uses for itself in traces.
+- `PATH`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `PATHEXT`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `PROGRAMFILES`: The Windows programs folder, set by the system, where Chrome is looked for.
+- `PROGRAMFILES(X86)`: The Windows 32-bit programs folder, set by the system, where Chrome is looked for.
+- `REQUESTS_CA_BUNDLE`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `RIPGREP_CONFIG_PATH`: ripgrep's own config file, kept out of file searches so results stay the same.
+- `SHELL`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `SSH_AGENT_PID`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `SSH_ASKPASS`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `SSH_AUTH_SOCK`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `SSL_CERT_DIR`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `SSL_CERT_FILE`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `SystemRoot`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `TEMP`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `TERM`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `TMP`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `TMPDIR`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `TUNNEL_AUTH`: User name and password that visitors must give to use your ngrok tunnel. _Secret._
+- `TUNNEL_DOMAIN`: Your own domain name for the ngrok tunnel.
+- `TUNNEL_ENABLED`: Turns your ngrok tunnel on or off at start, overruling the saved choice. Unset lets the saved choice decide.
+- `TUNNEL_PORT`: Local port your ngrok tunnel forwards to.
+- `TZ`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `USER`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `USERNAME`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `USERPROFILE`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `VITE_PORT`: Development only: port of the web dev server, trusted as a browser origin.
+- `WAYLAND_DISPLAY`: The Linux Wayland screen, set by the system. Decides whether a visible browser window can open.
+- `WINDIR`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `XDG_CACHE_HOME`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `XDG_CONFIG_HOME`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `XDG_DATA_HOME`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `XDG_DOWNLOAD_DIR`: The downloads folder, set by the system.
+- `XDG_RUNTIME_DIR`: The Linux run-time folder, set by the system. Setup checks it to find the Wayland clipboard.
+- `XDG_STATE_HOME`: Set by the system. Passed on to the agent runtimes DorkOS starts.
+- `all_proxy`: Set by the system. Passed on to the agent runtimes DorkOS starts. _Secret._
+- `http_proxy`: Set by the system. Passed on to the agent runtimes DorkOS starts. _Secret._
+- `https_proxy`: Set by the system. Passed on to the agent runtimes DorkOS starts. _Secret._
+- `no_proxy`: Set by the system. Passed on to the agent runtimes DorkOS starts. _Secret._
+
+## Name families
+
+- `DORKOS_COMMUNITY_SECRET_*`: Overrides one joined space's saved credential; the rest of the name is that space. _Secret._

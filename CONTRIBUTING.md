@@ -127,7 +127,7 @@ Tasks and Relay read their stored setting from `~/.dork/config.json` (both defau
 
 Tasks carries a second gate that catches people out: **being enabled is not the same as firing.** With `DORKOS_TASKS_ENABLED` unset, `resolveTasksFiring` only lets schedules fire when `NODE_ENV` is `production`, so in a dev checkout tasks are listed and editable but never run on their own. Set `DORKOS_TASKS_ENABLED=true` to override that and watch one fire.
 
-Older docs call the scheduler **Pulse** and name `DORKOS_PULSE_ENABLED` and `DORKOS_MESH_ENABLED`. Those names are gone: the scheduler is Tasks, and Mesh lost its flag in ADR-0062. Before writing any environment variable down, check it: `apps/server/src/env.ts` holds the schema the server parses at boot and is where a new variable belongs, and [contributing/environment-variables.md](contributing/environment-variables.md) is the reference guide — including the handful of variables that are read straight off `process.env` instead (`DORKOS_CORS_ORIGIN`, `BETTER_AUTH_SECRET`), which is why `env.ts` alone is not a complete list.
+Older docs call the scheduler **Pulse** and name `DORKOS_PULSE_ENABLED` and `DORKOS_MESH_ENABLED`. Those names are gone: the scheduler is Tasks, and Mesh lost its flag in ADR-0062. Before writing any environment variable down, check it: `apps/server/src/env.ts` holds the schema the server parses at boot and is where a new variable belongs, and [contributing/environment-variables.md](contributing/environment-variables.md) is the guide. The complete list of what the server and the dorkos command read is generated: [apps/server/ENV.md](apps/server/ENV.md).
 
 ## Client Architecture
 

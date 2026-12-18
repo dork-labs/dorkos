@@ -32,6 +32,7 @@ import {
   buildEnvNamesManifest,
   envSource,
   mergeEnvNames,
+  renderEnvReference,
   type EnvNamesManifest,
 } from '@dorkos/shared/env-declaration';
 import { serverEnvSchema } from '../env.js';
@@ -178,6 +179,36 @@ describe('env-names.json', () => {
   it('the space image list matches the schemas', async () => {
     expect(existsSync(spaceListPath), 'run this test with -u to write it').toBe(true);
     await expect(`${JSON.stringify(spaceManifest, null, 2)}\n`).toMatchFileSnapshot(spaceListPath);
+  });
+
+  // The reference docs (DOR-5715): the same lists, written for a person.
+  const regenerate = 'pnpm vitest run apps/server/src/__tests__/env-names.test.ts -u';
+  it('the DorkOS reference doc matches the list', async () => {
+    const path = join(srcRoot, '..', 'ENV.md');
+    expect(existsSync(path), 'run this test with -u to write it').toBe(true);
+    await expect(
+      renderEnvReference(serverManifest, {
+        title: 'the DorkOS server and the dorkos command',
+        complete: true,
+        source:
+          'apps/server/src/env.ts, apps/server/src/env-docs.ts and packages/cli/env-names.json',
+        regenerate,
+      })
+    ).toMatchFileSnapshot(path);
+  });
+
+  it('the space server reference doc matches the list', async () => {
+    const path = join(srcRoot, '..', '..', 'space', 'ENV.md');
+    expect(existsSync(path), 'run this test with -u to write it').toBe(true);
+    await expect(
+      renderEnvReference(spaceManifest, {
+        title: 'the DorkOS Community server',
+        complete: true,
+        source:
+          'apps/server/src/services/spaces/config.ts, services/spaces/env/env-docs.ts and services/spaces/decisions/env-docs.ts',
+        regenerate,
+      })
+    ).toMatchFileSnapshot(path);
   });
 
   it('holds names, flags and descriptions, and never a default or a value', () => {

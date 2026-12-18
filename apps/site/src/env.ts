@@ -4,7 +4,12 @@ import { z } from 'zod';
 // Non-public vars are server-only. Every account/auth var below is optional or
 // has a safe default so this schema still parses on the client (where
 // server-only secrets are absent) and during `next build` (no secrets present).
-const webEnvSchema = z.object({
+/**
+ * Every variable the website reads.
+ *
+ * @internal Exported for testing: the env reference test builds `ENV.md` from it.
+ */
+export const webEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
 
   // Vercel system env (auto-injected on Vercel deploys; absent locally). Used to
@@ -56,16 +61,19 @@ const webEnvSchema = z.object({
 
   // Better Auth — the DorkOS account cloud identity core (accounts-and-auth P2).
   // BETTER_AUTH_SECRET signs sessions; set a 32+ char secret in production. When
-  // unset, Better Auth falls back to a development secret.
+  // unset, Better Auth falls back to a development secret. In production,
+  // assertProductionAuthEnv (lib/auth.ts) fails closed when it is unset or short.
   BETTER_AUTH_SECRET: z.string().optional(),
   // Public origin Better Auth serves from (OAuth callbacks + verification links).
   // Set only in Production (the canonical origin); preview self-derives from
   // VERCEL_BRANCH_URL (see resolveBaseURL). The default matches the site dev port
-  // so unset local/Development resolves correctly.
+  // so unset local/Development resolves correctly. In production the resolved
+  // origin must not be localhost (assertProductionAuthEnv fails closed).
   BETTER_AUTH_URL: z.string().url().default('http://localhost:6244'),
 
   // Social sign-in. Empty by default so builds/tests don't require OAuth apps;
-  // populate in the deployment to actually enable GitHub/Google sign-in.
+  // populate in the deployment to actually enable GitHub/Google sign-in. An
+  // empty id leaves the provider registered but unable to sign anyone in.
   GITHUB_CLIENT_ID: z.string().default(''),
   GITHUB_CLIENT_SECRET: z.string().default(''),
   GOOGLE_CLIENT_ID: z.string().default(''),
@@ -75,19 +83,36 @@ const webEnvSchema = z.object({
   // request boundary parses them as one fail-closed configuration and returns
   // a safe unavailable response instead of exposing Zod details or secret
   // values. LIVE_READY stays separate from ENABLED until the P7 smoke passes.
+  // Parsed in lib/connectors/managed/config.ts. Each capability is checked on its
+  // own: a missing callback origin or toolkit entry turns off account sign-in
+  // only; missing event keys, webhook secret or events readiness turn off
+  // notifications only. A readiness value of `1` records the operator's rollout
+  // decision, not proof the service works (contributing/managed-connections-operations.md).
+  // The three switches: `0` or `1`. ENABLED loads the service; LIVE_READY
+  // allows real catalog, account and execution calls; EVENTS_LIVE_READY allows
+  // real notification setup and delivery.
   DORKOS_MANAGED_CONNECTORS_ENABLED: z.string().optional(),
   DORKOS_MANAGED_CONNECTORS_LIVE_READY: z.string().optional(),
   DORKOS_MANAGED_CONNECTOR_EVENTS_LIVE_READY: z.string().optional(),
+  // A server-only Composio project key, never a user's account key.
   DORKOS_MANAGED_COMPOSIO_PROJECT_KEY: z.string().optional(),
+  // For local deterministic tests against a stand-in only; omit in production.
   DORKOS_MANAGED_COMPOSIO_API_ORIGIN: z.string().optional(),
+  // The canonical https site origin (no path, no credentials); localhost and
+  // 127.0.0.1 may use http in development.
   DORKOS_MANAGED_CONNECTOR_CALLBACK_ORIGIN: z.string().optional(),
+  // JSON object: toolkit slug -> the server-owned auth configuration id.
   DORKOS_MANAGED_CONNECTOR_AUTH_CONFIGS: z.string().optional(),
+  // A random value of at least 16 characters; verifies signed notification intake.
   DORKOS_MANAGED_CONNECTOR_WEBHOOK_SECRET: z.string().optional(),
+  // JSON key ring for encrypted notification copies: an active key id and
+  // independent 32-byte keys.
   DORKOS_MANAGED_CONNECTOR_EVENT_PAYLOAD_KEYS: z.string().optional(),
 
   // Resend — transactional email for verification/reset (cloud-only). Sending
   // throws a clear error when RESEND_API_KEY is unset.
   RESEND_API_KEY: z.string().optional(),
+  // The sender on account email; Resend must have it verified.
   RESEND_FROM: z.string().default('DorkOS <onboarding@resend.dev>'),
   // Resend Segment the confirmed newsletter subscribers are mirrored into
   // (ADR 260707-025214). Segments replaced Audiences in Resend's 2025 migration

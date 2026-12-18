@@ -465,6 +465,17 @@ function passedOn(names: readonly string[], description: string) {
   return { shape, docs };
 }
 
+/** Each runtime profile as a reader knows it, for the generated reference. */
+const PROFILE_READER_NAMES: Record<keyof typeof RUNTIME_ENV_PROFILES, string> = {
+  'Claude common': 'Claude Code',
+  'Claude Bedrock': 'Claude Code on Bedrock',
+  'AWS chain': 'AWS sign-in',
+  'Claude Vertex': 'Claude Code on Vertex',
+  'Claude Foundry': 'Claude Code on Foundry',
+  Codex: 'Codex',
+  OpenCode: 'OpenCode',
+};
+
 /**
  * Every name the server passes on to the agent runtimes it starts
  * (`runtime-environment-catalog.ts`), one declaration per runtime profile. A name
@@ -472,8 +483,11 @@ function passedOn(names: readonly string[], description: string) {
  */
 export const serverPassedOnEnv = [
   passedOn(BASELINE_ENV_NAMES, 'Set by the system. Passed on to the agent runtimes DorkOS starts.'),
-  ...Object.entries(RUNTIME_ENV_PROFILES).map(([profile, names]) =>
-    passedOn(names, `Passed on to the agent runtime (${profile}) when DorkOS starts it.`)
+  ...(Object.keys(RUNTIME_ENV_PROFILES) as (keyof typeof RUNTIME_ENV_PROFILES)[]).map((profile) =>
+    passedOn(
+      RUNTIME_ENV_PROFILES[profile],
+      `Passed on to the agent runtime (${PROFILE_READER_NAMES[profile]}) when DorkOS starts it.`
+    )
   ),
   passedOn(CUSTOM_CLAUDE_MODES, 'Picks a custom backend for Claude Code, passed on when allowed.'),
 ];
