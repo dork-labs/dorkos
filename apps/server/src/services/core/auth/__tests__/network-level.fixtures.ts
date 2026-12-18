@@ -83,6 +83,8 @@ export const REFUSED: readonly [NetworkRefusedSurface, string, string][] = [
   ['host', 'POST', '/api/marketplace/packages/p1/install'],
   ['host', 'POST', '/api/marketplace/packages/p1/uninstall'],
   ['host', 'POST', '/api/marketplace/updates'],
+  // Undoing an update puts other code back (DOR-4852).
+  ['host', 'POST', '/api/marketplace/packages/p1/reversal'],
   ['host', 'POST', '/api/marketplace/dev-links'],
   ['host', 'POST', '/api/marketplace/held-back/p1/decision'],
   ['host', 'POST', '/api/mcp-servers'],

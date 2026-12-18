@@ -260,6 +260,8 @@ export const marketplaceDomain: CapabilityDomain = {
         "update.latestVersion and a note. That checks each package's marketplace, so it is slower; " +
         'without it nothing is fetched. Pass verify:true to also get, per entry, integrity.status ' +
         '(clean | modified | unknown) with the files that changed since install; that reads every shipped file. ' +
+        'An entry with undo ({ version, contentHash }) names the earlier version DorkOS kept, which a person approved before the last update: ' +
+        'marketplace_update with revert:true asks to put it back. ' +
         'A page at a time: pass nextCursor back as cursor for the next page; nextCursor null means the last. ' +
         'One installed or removed while paging can repeat or be missed.',
       tier: 'observe',
@@ -375,7 +377,8 @@ export const marketplaceDomain: CapabilityDomain = {
         'in between, it asks again. Too many updates for one approval are refused: apply fewer, by installPaths. ' +
         'A linked (symlinked) install is never reinstalled. ' +
         'Pass revert:true with exactly one installPaths entry to undo the last update a person approved there: ' +
-        'one card, then the version it replaced comes back. There is no undo of an undo.',
+        'one card, then the version it replaced comes back. There is no undo of an undo. ' +
+        'marketplace_list_installed shows `undo` on each installation that has one; the owner can also click Undo update on the Installed list in the app.',
       tier: 'act',
       // Same area as install: an applied update is an install of a new version.
       area: 'packages',

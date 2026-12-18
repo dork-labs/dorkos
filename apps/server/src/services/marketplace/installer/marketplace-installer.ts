@@ -407,7 +407,7 @@ export class MarketplaceInstaller implements InstallerLike {
     });
     if (installRoot === null) throw new RevertRefusedError(req.name, 'it is not installed');
     const kept = await readKeptVersion(this.deps.dorkHome, installRoot, 'previous');
-    if (!kept || !(await keptVersionIsWhole(kept))) {
+    if (!kept || kept.facts.name !== req.name || !(await keptVersionIsWhole(kept))) {
       throw new RevertRefusedError(req.name, 'there is no earlier version to go back to');
     }
     const staged = await this.stager.stageKept(kept);

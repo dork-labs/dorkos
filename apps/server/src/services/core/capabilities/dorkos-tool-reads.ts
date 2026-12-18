@@ -304,6 +304,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.install': orAuditFinding(),
   // A person's skip answers with nothing (DOR-3069).
   'marketplace.skip_security_update': 'local',
+  // A person's undo answers with the version now installed (DOR-4852); no agent reaches it.
+  'marketplace.revert_update': 'local',
   // ...and its checks carry a security fix's summary, the marketplace's words (DOR-3069).
   'marketplace.update': orAuditFinding(anySecuritySummary('checks')),
   'marketplace.uninstall': 'local',
