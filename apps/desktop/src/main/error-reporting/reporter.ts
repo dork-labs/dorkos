@@ -21,7 +21,7 @@ export interface DesktopErrorReporterDeps {
   os: string;
   /** Read `config.json` now; called before every report. */
   readConfig: () => DesktopTelemetryConfig | null;
-  /** The install's anonymous id, if the server has made one. Never creates it. */
+  /** The usage-data id (`./telemetry-id`), if there is one. Never creates it. */
   readInstanceId: () => string | undefined;
   /** Send one event to the dorkos.ai ingest (`sendExceptionEvent`). */
   send: (event: ExceptionEvent, options?: SendExceptionEventOptions) => Promise<void>;

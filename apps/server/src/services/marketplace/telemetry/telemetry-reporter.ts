@@ -22,7 +22,7 @@ import {
   type InstallTelemetryPackageType,
 } from '@dorkos/shared/marketplace-install-telemetry';
 import { checkTelemetryPayload, formatTelemetryDrop } from '@dorkos/shared/telemetry-registry';
-import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
+import { getOrCreateTelemetryId, trackTelemetrySend } from '../../../lib/identity/telemetry-id.js';
 import type { DeliverTelemetry } from '../../telemetry/sink/telemetry-kinds.js';
 import {
   DIRECT_SOURCE_LABEL,
@@ -129,7 +129,7 @@ export interface DorkosCommunityTelemetryOptions {
    * no. Required, so no caller can leave it out.
    */
   isConsentLive: () => boolean;
-  /** The resolved dorkHome path for storing the install ID. */
+  /** The resolved dorkHome path, where the usage-data id (`lib/identity/telemetry-id`) lives. */
   dorkHome: string;
   /** The current DorkOS version string. */
   dorkosVersion: string;
@@ -146,7 +146,7 @@ export interface DorkosCommunityTelemetryOptions {
  * Register the install telemetry reporter for the lifetime of the server.
  *
  * No-op when `consent` is false; each event re-checks `isConsentLive` right
- * before it is sent. Reads or generates a stable install ID stored in dorkHome
+ * before it is sent. Reads or makes the usage-data id stored in dorkHome
  * — this is per-machine, not per-user, and never sent with PII.
  *
  * In debug mode (`DORKOS_TELEMETRY_DEBUG`), the dispatcher prints each install
@@ -161,7 +161,7 @@ export function registerDorkosCommunityTelemetry(options: DorkosCommunityTelemet
   if (!consent) return;
 
   const reporter: TelemetryReporter = async (event) => {
-    const installId = await getOrCreateInstanceId(dorkHome);
+    const installId = await getOrCreateTelemetryId(dorkHome);
     const payload = buildPayload(event, installId, dorkosVersion);
     // The registry check (DOR-5001): a payload the site would refuse is
     // dropped and counted here instead, never sent.
@@ -178,7 +178,8 @@ export function registerDorkosCommunityTelemetry(options: DorkosCommunityTelemet
     if (!checked) return;
     // Read right before the send: a person may have said no since boot.
     if (!readLiveConsent(isConsentLive)) return;
-    await deliver('install', [checked]);
+    // Tracked, so a forget waits for it before asking dorkos.ai to delete.
+    await trackTelemetrySend(deliver('install', [checked]));
   };
 
   registerTelemetryReporter(reporter);

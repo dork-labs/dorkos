@@ -4,19 +4,21 @@
  * Covers the consent gate (`enabled: false` → zero network AND no bridge
  * installed; the call site folds the `telemetry.aiMetadata` flag + env kill
  * switch into that one boolean), the build-and-flush behavior, and a
- * no-content assertion on the exact batch. `getOrCreateInstanceId` is mocked so
+ * no-content assertion on the exact batch. `getOrCreateTelemetryId` is mocked so
  * no disk is touched; a dispatcher double captures what is handed on. The observability bridge is stubbed so we can observe
  * install/teardown without pulling the real OTel module.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { mockGetOrCreateInstanceId, mockSetBridge } = vi.hoisted(() => ({
-  mockGetOrCreateInstanceId: vi.fn(),
+const { mockGetOrCreateTelemetryId, mockSetBridge } = vi.hoisted(() => ({
+  mockGetOrCreateTelemetryId: vi.fn(),
   mockSetBridge: vi.fn(),
 }));
 
-vi.mock('../../../../lib/instance-id.js', () => ({
-  getOrCreateInstanceId: mockGetOrCreateInstanceId,
+vi.mock('../../../../lib/identity/telemetry-id.js', () => ({
+  getOrCreateTelemetryId: mockGetOrCreateTelemetryId,
+  onTelemetryIdChange: () => () => {},
+  trackTelemetrySend: <T>(send: Promise<T>) => send,
 }));
 
 vi.mock('../../index.js', () => ({
@@ -78,7 +80,7 @@ function sentEvents(): Array<Record<string, unknown>> {
 
 beforeEach(() => {
   deliver = vi.fn<DeliverTelemetry>().mockResolvedValue(undefined);
-  mockGetOrCreateInstanceId.mockResolvedValue(INSTANCE_ID);
+  mockGetOrCreateTelemetryId.mockResolvedValue(INSTANCE_ID);
 });
 
 afterEach(async () => {

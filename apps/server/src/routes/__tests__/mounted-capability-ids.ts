@@ -57,6 +57,8 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'telemetry.remove_destination',
   'telemetry.test_destination',
   'telemetry.set_built_in_destination',
+  'telemetry.forget_status',
+  'telemetry.forget_install',
   'page.preview',
   'page.publish',
   'page.update',

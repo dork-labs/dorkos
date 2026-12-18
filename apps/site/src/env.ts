@@ -53,6 +53,16 @@ const webEnvSchema = z.object({
   // for account-deletion person erasure; when either is unset, erasure is
   // skipped (logged), never fatal.
   POSTHOG_PROJECT_ID: z.string().optional(),
+  // Server-only PostHog **personal** API key (`phx_...`) for "Forget this
+  // install" (`POST /api/telemetry/forget`, DOR-5010). Scope it to this one
+  // project with `person:read` and `person:write` only, nothing else. Owner:
+  // Dorian. Rotate it yearly, or at once on any leak: issue a new key in
+  // PostHog, update the Vercel secret, then revoke the old key. Read only by
+  // `lib/telemetry/forget.ts`; never logged and never sent to a client.
+  // Optional: when unset (or POSTHOG_PROJECT_ID is unset), the route answers
+  // `503 unavailable` for every id and does no work, so nothing is ever
+  // reported as forgotten that was not.
+  POSTHOG_FORGET_API_KEY: z.string().optional(),
 
   // Better Auth — the DorkOS account cloud identity core (accounts-and-auth P2).
   // BETTER_AUTH_SECRET signs sessions; set a 32+ char secret in production. When

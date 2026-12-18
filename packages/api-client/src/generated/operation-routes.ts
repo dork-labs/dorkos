@@ -745,6 +745,8 @@ export const OPERATION_ROUTES = {
   "team.member_rooms": { method: "GET", path: "/team/{memberId}/rooms" },
   "telemetry.add_destination": { method: "POST", path: "/telemetry-destinations" },
   "telemetry.cardShown": { method: "POST", path: "/sharing-card/shown" },
+  "telemetry.forget_install": { method: "POST", path: "/telemetry-forget" },
+  "telemetry.forget_status": { method: "GET", path: "/telemetry-forget" },
   "telemetry.list_destinations": { method: "GET", path: "/telemetry-destinations" },
   "telemetry.remove_destination": { method: "DELETE", path: "/telemetry-destinations/{id}" },
   "telemetry.set_built_in_destination": { method: "PUT", path: "/telemetry-destinations/built-in" },

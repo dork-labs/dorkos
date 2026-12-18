@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isAnalyticsLinkedToAccount, resolveLinkTelemetryInstanceId } from '../link-telemetry.js';
-import { INSTANCE_ID_FILENAME } from '../../../../lib/instance-id.js';
+import { TELEMETRY_ID_FILENAME } from '../../../../lib/identity/telemetry-id.js';
 
 /** A throwaway dorkHome so the per-install id file is written in isolation. */
 function makeDorkHome(): string {
@@ -27,8 +27,8 @@ describe('resolveLinkTelemetryInstanceId', () => {
       env: {},
     });
     expect(id).toBeTruthy();
-    // The resolved id is the same one persisted to the install-id file.
-    const onDisk = fs.readFileSync(path.join(dorkHome, INSTANCE_ID_FILENAME), 'utf8').trim();
+    // The resolved id is the usage-data id on disk (DOR-5010), not the install id.
+    const onDisk = fs.readFileSync(path.join(dorkHome, TELEMETRY_ID_FILENAME), 'utf8').trim();
     expect(id).toBe(onDisk);
   });
 
@@ -41,8 +41,8 @@ describe('resolveLinkTelemetryInstanceId', () => {
       env: {},
     });
     expect(id).toBeUndefined();
-    // No opt-in means the install-id file is never even created here.
-    expect(fs.existsSync(path.join(dorkHome, INSTANCE_ID_FILENAME))).toBe(false);
+    // No opt-in means the usage-data id file is never even created here.
+    expect(fs.existsSync(path.join(dorkHome, TELEMETRY_ID_FILENAME))).toBe(false);
   });
 
   it('DO_NOT_TRACK suppresses the id even when opted in', async () => {

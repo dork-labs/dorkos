@@ -7,7 +7,8 @@
  * a name, a path, a space id or an org id. That event goes when the computer
  * is first linked and whenever a fact changes, and never more than once a UTC
  * day. The funnel record (`./funnel-state`) remembers the day and the facts it
- * last sent. Unlinked, neither is sent.
+ * last sent. Unlinked, neither is sent. A new usage-data id (`lib/identity/telemetry-id`)
+ * clears that memory, so the new group is identified fresh.
  *
  * @module services/telemetry/reporters/install-group
  */
@@ -120,4 +121,14 @@ export function markGroupIdentified(statePath: string, facts: InstallGroupSet, n
     groupIdentifyDay: now.toISOString().slice(0, 10),
     groupIdentifyFacts: JSON.stringify(installGroupSet(facts)),
   }));
+}
+
+/**
+ * Forget the last `$groupidentify`, so the next linked flush identifies the
+ * group under a new usage-data id (DOR-5010), never the old one.
+ *
+ * @param statePath - The funnel record's path.
+ */
+export function forgetGroupIdentified(statePath: string): void {
+  updateFunnelState(statePath, () => ({ groupIdentifyDay: null, groupIdentifyFacts: null }));
 }

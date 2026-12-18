@@ -41,7 +41,11 @@ import { checkTelemetryPayload } from '@dorkos/shared/telemetry-registry';
 
 import type { AiTurnMetadata } from '../index.js';
 import { setAiMetadataBridge } from '../index.js';
-import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
+import {
+  getOrCreateTelemetryId,
+  onTelemetryIdChange,
+  trackTelemetrySend,
+} from '../../../lib/identity/telemetry-id.js';
 import { logger } from '../../../lib/logger.js';
 import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
 import type { DeliverTelemetry } from '../sink/telemetry-kinds.js';
@@ -119,8 +123,12 @@ interface ReporterState {
   traceCap: { day: string; count: number; dropped: number } | null;
   queue: QueuedAiTurn[];
   timer: NodeJS.Timeout | null;
-  /** Cached anonymous instance id, resolved lazily on the first flush. */
+  /** Cached usage-data id, resolved lazily on a flush; cleared when it changes. */
   instanceId: string | null;
+  /** Bumped on every usage-data id change, so a flush in flight drops its batch. */
+  idGeneration: number;
+  /** Stops listening for usage-data id changes. */
+  stopIdListener: () => void;
   /** Guards against overlapping async flushes. */
   flushing: boolean;
 }
@@ -143,13 +151,14 @@ let state: ReporterState | null = null;
 export function registerAiMetadataReporter(options: AiMetadataReporterOptions): void {
   // A re-register (or a disable) tears down any prior timer + bridge first.
   if (state?.timer) clearTimeout(state.timer);
+  state?.stopIdListener();
   if (!options.enabled) {
     state = null;
     setAiMetadataBridge(null);
     return;
   }
 
-  state = {
+  const s: ReporterState = {
     dorkHome: options.dorkHome,
     dorkosVersion: options.dorkosVersion,
     deliver: options.deliver ?? deliverTelemetry,
@@ -161,8 +170,17 @@ export function registerAiMetadataReporter(options: AiMetadataReporterOptions): 
     queue: [],
     timer: null,
     instanceId: null,
+    idGeneration: 0,
+    // A new usage-data id (DOR-5010): nothing queued under the old one may
+    // leave under either id.
+    stopIdListener: onTelemetryIdChange(() => {
+      s.queue.length = 0;
+      s.instanceId = null;
+      s.idGeneration += 1;
+    }),
     flushing: false,
   };
+  state = s;
 
   const intervalMs = options.flushIntervalMs ?? AI_METADATA_FLUSH_INTERVAL_MS;
   const tick = (): void => {
@@ -259,21 +277,27 @@ export async function flushAiMetadata(): Promise<void> {
     return;
   }
   s.flushing = true;
+  const generation = s.idGeneration;
   try {
     const drained = s.queue.splice(0, AI_METADATA_BATCH_MAX);
 
     if (s.instanceId == null) {
       try {
-        s.instanceId = await getOrCreateInstanceId(s.dorkHome);
+        const id = await getOrCreateTelemetryId(s.dorkHome);
+        // Cache it only if it didn't change while reading, so a stale id never sticks.
+        if (s.idGeneration === generation) s.instanceId = id;
       } catch {
         // Can't identify the install — drop this batch; a later flush retries.
         return;
       }
     }
+    // The id changed mid-flush: this batch was queued under the old one.
+    const distinctId = s.instanceId;
+    if (s.idGeneration !== generation || distinctId == null) return;
 
     const events: unknown[] = [];
     for (const turn of drained) {
-      for (const { name, payload } of buildAiTurnEvents(turn, s.instanceId, s.dorkosVersion)) {
+      for (const { name, payload } of buildAiTurnEvents(turn, distinctId, s.dorkosVersion)) {
         // The registry check (DOR-5001) is the send-side no-content contract: a
         // malformed event, or one from a runtime it does not list, is dropped and
         // counted, never sent.
@@ -282,7 +306,9 @@ export async function flushAiMetadata(): Promise<void> {
       }
     }
     for (let i = 0; i < events.length; i += AI_METADATA_BATCH_MAX) {
-      await s.deliver('events', events.slice(i, i + AI_METADATA_BATCH_MAX));
+      if (s.idGeneration !== generation) return;
+      // Tracked, so a forget waits for it before asking dorkos.ai to delete.
+      await trackTelemetrySend(s.deliver('events', events.slice(i, i + AI_METADATA_BATCH_MAX)));
     }
   } catch {
     // Telemetry must never fail user operations.
@@ -304,5 +330,6 @@ export async function shutdownAiMetadataReporter(): Promise<void> {
   }
   setAiMetadataBridge(null);
   await flushAiMetadata();
+  state?.stopIdListener();
   state = null;
 }

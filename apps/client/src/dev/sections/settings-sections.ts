@@ -321,6 +321,13 @@ export const SETTINGS_SECTIONS: PlaygroundSection[] = [
       'project key',
     ],
   },
+  {
+    id: 'privacy-and-data-forget-this-install',
+    title: 'Privacy & Data: Forget this install',
+    page: 'settings',
+    category: 'Privacy',
+    keywords: ['privacy', 'telemetry', 'forget', 'anonymous id', 'delete', 'linked', 'account'],
+  },
   // Keep awake — the top-bar cup and the Sleep card, on one status.
   {
     id: 'keep-awake',
