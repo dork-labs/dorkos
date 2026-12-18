@@ -40,7 +40,7 @@ on:
       - db-check
       - docs-openapi-check
       - scripts-test
-      - Codex binary (macOS)
+      - codex-binary-macos
       - Evals
     # Evals runs on main only by schedule; the script reads its schedule runs.
     types: [completed]

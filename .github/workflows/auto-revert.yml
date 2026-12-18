@@ -35,7 +35,7 @@ on:
       [
         scripts-test,
         CLI Smoke Test,
-        Desktop Smoke,
+        desktop-smoke,
         db-check,
         browser-test,
         lint,

@@ -1,4 +1,4 @@
-name: Codex binary (macOS)
+name: codex-binary-macos
 
 # The real Codex binary suites from test.yml's `codex-sandbox` job, on a hosted
 # macOS runner. Codex sandboxes commands with Seatbelt on macOS and bubblewrap
