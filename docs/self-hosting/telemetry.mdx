@@ -57,6 +57,8 @@ DorkOS sends one small message to dorkos.ai about once a day. This is how we can
 
 The list above is the complete payload. It is enforced in code and in tests, so nothing sneaks in. It never includes your prompts, your code, file paths, your hostname or username, IP address, or anything from your chats. This is what makes it anonymous rather than personal. If we ever want to add a field, we update this page first.
 
+Before 0.155.0, PostHog added an approximate location (country and city) from the connection. Newer versions don't. Records from before then still have it.
+
 ## We tell you before any usage data sends
 
 Before any usage data sends, DorkOS tells you. With npm, it prints a notice in your terminal. With the official Docker image, the notice goes to the container log. The Mac and Windows apps show a card. On a build we publish, the notice says DorkOS shares anonymous usage data, links the payload, and says how to turn it off. With npm, and with Docker where the container names its region, sending starts the next time DorkOS starts. Where you get a choice, nothing is sent until you make it. On a build from source, the notice says what DorkOS could share and how to turn it on, and nothing is sent until you do. On top of that, the code holds the three anonymous channels shut until the notice has actually been shown, so even switching one on cannot send before you have seen what it covers. Crash reports and AI run summaries are separate choices: each sends only after you turn it on.
