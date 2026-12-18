@@ -109,6 +109,9 @@
 
 set -euo pipefail
 
+# A test run never sends analytics, wherever it is started (DOR-5726).
+export DO_NOT_TRACK=1
+
 space_env=${SPACE_SERVER_ENV:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/ci/space-server.env}
 # shellcheck source=../ci/space-server.env
 source "$space_env"

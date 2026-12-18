@@ -43,6 +43,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/check-api-lint-undocumented-route.test.ts',
   '__tests__/check-api-lint-verb-path-exceptions.test.ts',
   '__tests__/check-boundary.test.ts',
+  // Reads every file in .github/workflows (DOR-5726).
+  '__tests__/check-ci-do-not-track.test.ts',
   // Reads package.json, lefthook.yml and ci/required-checks.json (DOR-4947).
   '__tests__/check-cli.test.ts',
   // Reads apps/server/src/services, the side map and the computer wall's baseline (DOR-5158).
