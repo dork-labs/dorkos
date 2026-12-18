@@ -6,6 +6,7 @@ import {
   PACKAGE_REVIEW_DETAIL,
   PACKAGE_REVIEW_SUMMARY,
   INSTALL_SUMMARY,
+  MINI_APP_UPDATE_SUMMARY,
 } from './marketplace-summary-samples';
 
 /** The two package review cards, using the same fixture clock as their parent. */
@@ -48,7 +49,10 @@ export function PackageReviewCards({
   );
 }
 
-/** The summary path of the same package review, with full details behind it. */
+/**
+ * The summary path of the same package review, with full details behind it,
+ * and an agent's own mini app update on the same path (DOR-4852).
+ */
 export function LargePackageReviewCard({
   sample,
 }: {
@@ -68,6 +72,26 @@ export function LargePackageReviewCard({
                 'This request followed words from outside your team.\nInstall "sample-flow" from "sample-market"',
               detail: 'The rows as text.',
               marketplaceSummary: INSTALL_SUMMARY,
+            }),
+          ]}
+        />
+      </ShowcaseDemo>
+
+      <ShowcaseLabel>
+        An agent’s own mini app, updated: new reach, then files (DOR-4852)
+      </ShowcaseLabel>
+      <ShowcaseDemo responsive>
+        <ApprovalList
+          approvals={[
+            sample({
+              approvalId: '01JZ0000000000000000000073',
+              capabilityId: 'marketplace.update',
+              capabilityTitle: 'Update installed packages',
+              requestedBy: 'Scout',
+              summary:
+                'This request followed words from outside your team.\nUpdate "sample-notes-app" to 1.3.0.',
+              detail: 'The rows as text.',
+              marketplaceSummary: MINI_APP_UPDATE_SUMMARY,
             }),
           ]}
         />

@@ -54,6 +54,46 @@ export const UPDATE_SUMMARY: MarketplaceApprovalSummary = {
   ],
 };
 
+/**
+ * An agent's own mini app, updated (DOR-4852): one app reaches more, one
+ * reaches the same, then the files the new version changes.
+ */
+export const MINI_APP_UPDATE_SUMMARY: MarketplaceApprovalSummary = {
+  operation: 'update',
+  fullDetailLength: 1830,
+  packages: [
+    {
+      name: 'sample-notes-app',
+      where: 'plugin, for all agents',
+      fromVersion: '1.2.0',
+      toVersion: '1.3.0',
+      power: 'adds',
+      unchangedCount: 1,
+      risks: [
+        {
+          kind: 'extension',
+          change: 'broader',
+          text: 'The mini app "sample-notes" can do more',
+          items: [
+            'Can now connect to: "api.sample-mail.example"',
+            'Asks for new secrets: "SAMPLE_MAIL_TOKEN"',
+          ],
+        },
+      ],
+      files: {
+        added: ['.dork/extensions/sample-notes/mail.ts'],
+        changed: [
+          '.claude-plugin/plugin.json',
+          '.dork/extensions/sample-notes/extension.json',
+          '.dork/extensions/sample-notes/server.ts',
+        ],
+        removed: [],
+        more: 0,
+      },
+    },
+  ],
+};
+
 /** A fresh install of a large workflow plugin, every row New. */
 export const INSTALL_SUMMARY: MarketplaceApprovalSummary = {
   operation: 'install',

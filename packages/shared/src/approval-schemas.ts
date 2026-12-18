@@ -15,6 +15,8 @@ import { CAPABILITY_TIERS } from './capabilities.js';
 import { PERMISSION_AREA_IDS } from './permissions/permission-ids.js';
 import { ProjectRefSchema } from './project-schemas.js';
 import { nextCursorOutput } from './paging.js';
+import { MarketplaceFileChangesSchema } from './approval-file-changes.js';
+export * from './approval-file-changes.js';
 
 extendZodWithOpenApiOnce();
 
@@ -542,6 +544,12 @@ export const MarketplacePackageSummarySchema = z
     unchangedLibraryCount: z.number().int().min(0).optional(),
     /** Update only: one line said for the whole package, shown under its verdict. */
     note: z.string().max(4_000).optional(),
+    /**
+     * Update only: which files the new version adds, changes and removes,
+     * shown after the rows (DOR-4852). Absent when the installed copy could
+     * not be vouched for, and from older servers.
+     */
+    files: MarketplaceFileChangesSchema.optional(),
   })
   .openapi('MarketplacePackageSummary');
 

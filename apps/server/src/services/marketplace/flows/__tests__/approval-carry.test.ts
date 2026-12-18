@@ -120,6 +120,70 @@ describe('planApprovalCarry', () => {
       await planApprovalCarry(root, ['flow'], editsWhilePlanning, await approved(v2))
     ).toBeUndefined();
   });
+
+  it('never carries an approval of screens alone to a version that adds server code (DOR-4852)', async () => {
+    const valid = async (dir: string, withServer: boolean) => {
+      const ext = path.join(dir, '.dork', 'extensions', 'flow');
+      await writeFile(
+        path.join(ext, 'extension.json'),
+        JSON.stringify({ id: 'flow', name: 'Flow', version: '1.0.0' })
+      );
+      if (withServer) await writeFile(path.join(ext, 'server.ts'), 'export {};\n');
+      return dir;
+    };
+    await land(await valid(await writePackage('1.0.0'), false), '1.0.0');
+    const asked: string[][] = [];
+    const port: UpdateApprovalsPort = {
+      plan: (_root, _digest, ids) => (asked.push([...ids]), new Map()),
+      land: async () => ({ moved: 0, revert: async () => undefined }),
+    };
+
+    const v2 = await valid(await writePackage('2.0.0'), true);
+    await planApprovalCarry(root, ['flow'], port, await approved(v2));
+    const v3 = await valid(await writePackage('3.0.0'), false);
+    await planApprovalCarry(root, ['flow'], port, await approved(v3));
+
+    expect(asked).toEqual([[], ['flow']]);
+  });
+
+  it('never carries an approval when the data proxy sends a secret somewhere new (DOR-4852)', async () => {
+    const proxied = async (dir: string, baseUrl: string) => {
+      const manifest = { id: 'flow', name: 'Flow', version: '1.0.0' };
+      const dataProxy = { baseUrl, authSecret: 'SAMPLE_KEY' };
+      await writeFile(
+        path.join(dir, '.dork', 'extensions', 'flow', 'extension.json'),
+        JSON.stringify({ ...manifest, dataProxy })
+      );
+      return dir;
+    };
+    await land(await proxied(await writePackage('1.0.0'), 'https://api.example.com'), '1.0.0');
+    const asked: string[][] = [];
+    const port: UpdateApprovalsPort = {
+      plan: (_root, _digest, ids) => (asked.push([...ids]), new Map()),
+      land: async () => ({ moved: 0, revert: async () => undefined }),
+    };
+
+    const moved = await proxied(await writePackage('2.0.0'), 'https://other.example');
+    await planApprovalCarry(root, ['flow'], port, await approved(moved));
+    const same = await proxied(await writePackage('3.0.0'), 'https://api.example.com');
+    await planApprovalCarry(root, ['flow'], port, await approved(same));
+
+    expect(asked).toEqual([[], ['flow']]);
+  });
+
+  it('never carries an approval to a version whose manifest it cannot read (DOR-4852)', async () => {
+    // `writePackage` writes a manifest with no name, which does not parse.
+    await land(await writePackage('1.0.0'), '1.0.0');
+    const asked: string[][] = [];
+    const port: UpdateApprovalsPort = {
+      plan: (_root, _digest, ids) => (asked.push([...ids]), new Map()),
+      land: async () => ({ moved: 0, revert: async () => undefined }),
+    };
+
+    await planApprovalCarry(root, ['flow'], port, await approved(await writePackage('2.0.0')));
+
+    expect(asked).toEqual([[]]);
+  });
 });
 
 describe('landedOnlyWhatWasSeen', () => {
