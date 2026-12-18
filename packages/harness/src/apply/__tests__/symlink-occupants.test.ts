@@ -13,7 +13,7 @@
  * - **AP-06 on Windows** — a Windows directory link is a JUNCTION, whose stored
  *   target is always absolute. The link-text comparison the engine has always
  *   made answers "drifted" for every junction, forever. The Windows branch is
- *   exercised for real by `.github/workflows/harness-windows.yml`; here it is
+ *   exercised for real by `.github/workflows/check-harness-windows.yml`; here it is
  *   pinned by passing the comparison explicitly, so the behaviour is tested on
  *   every platform rather than only where it happens to run.
  */

@@ -12,6 +12,7 @@ import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
 import { defuseFileText, defuseUntrustedText } from '../../core/untrusted-text/untrusted-fence.js';
 import type { RoomService } from '../room-service.js';
+import { sharedFromForAgent } from '../handoff/source/shared-from.js';
 
 /**
  * The standing line every result carrying message bodies has.
@@ -71,12 +72,25 @@ export function defuseFile<T extends { content: string | null; reason?: string }
  * and the session id are machinery this side of the seam owns; handing them to a
  * model is context spent on fields it cannot act on.
  *
+ * A handed-off post carries `sharedFrom` (DOR-4065): the kind of chat that wrote it and when, and,
+ * only for the agent that posted it, that chat's id, link, runtime and how to pass a reply on.
+ *
  * @param rooms - The rooms service, for resolving an author to a name.
  * @param entry - The stored entry.
+ * @param readerAgentPath - The reading agent's home, when the call verified one.
  * @returns The compact, label-sanitized projection.
  */
-export function projectEntry(rooms: RoomService, entry: RoomEntry): Record<string, unknown> {
+export function projectEntry(
+  rooms: RoomService,
+  entry: RoomEntry,
+  readerAgentPath?: string
+): Record<string, unknown> {
   const author = rooms.authorRegistry.getById(entry.authorId);
+  const from = entry.body.sharedFrom;
+  const ownPost =
+    readerAgentPath !== undefined &&
+    author?.kind === 'agent' &&
+    author.naturalKey === readerAgentPath;
   return {
     entryId: entry.id,
     seq: entry.seq,
@@ -90,5 +104,6 @@ export function projectEntry(rooms: RoomService, entry: RoomEntry): Record<strin
     // way a fence would, so the model reads them as a person sees them.
     text: defuseUntrustedText(entry.body.text),
     ...(entry.threadRootEntryId ? { threadRootEntryId: entry.threadRootEntryId } : {}),
+    ...(from ? { sharedFrom: sharedFromForAgent(from, ownPost) } : {}),
   };
 }

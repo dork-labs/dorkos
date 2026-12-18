@@ -6,7 +6,13 @@
  *
  * @module shared/transport-task-mode
  */
-import type { ListTaskRunsQuery, Task, TaskRunPage } from './types.js';
+import type {
+  ConnectorReadMatch,
+  ListTaskRunsQuery,
+  Task,
+  TaskConnectorReadsResponse,
+  TaskRunPage,
+} from './types.js';
 
 /** Read Task runs a page at a time. */
 export interface TaskRunPageTransport {
@@ -46,4 +52,23 @@ export interface TaskModeUndoTransport {
    *   or `Task.fileReview.hash` with no cap).
    */
   approveTaskFile(taskId: string, capAt: string | null, hash: string): Promise<Task>;
+  /**
+   * What each of a schedule's `connector-reads` requests matches for the owner now: account,
+   * operation and exact revision, or why it can't be approved (`GET
+   * /api/tasks/:id/connector-reads`, DOR-4832). A person's read only.
+   *
+   * @param taskId - The schedule.
+   */
+  getTaskConnectorReads(taskId: string): Promise<TaskConnectorReadsResponse>;
+  /**
+   * Approve the matches the person saw (`POST /api/tasks/:id/connector-reads`). Refused with
+   * `conflict` when one changed since. A person's action only.
+   *
+   * @param taskId - The schedule.
+   * @param reads - Each read's request, account and exact revision, as shown.
+   */
+  approveTaskConnectorReads(
+    taskId: string,
+    reads: ConnectorReadMatch[]
+  ): Promise<TaskConnectorReadsResponse>;
 }

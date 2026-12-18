@@ -23,11 +23,7 @@ export function PackageMiniApps({
           Mini apps
         </span>
       }
-      badge={
-        <Badge variant="secondary" className="text-xs">
-          {extensions.length}
-        </Badge>
-      }
+      badge={<Badge className="text-xs">{extensions.length}</Badge>}
     >
       <ul className="space-y-3" data-testid="preview-extension-reach">
         {extensions.map((ext) => (

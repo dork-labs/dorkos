@@ -3,7 +3,7 @@
 #
 #   scripts/open-pr.sh --title "<type>(<scope>): <summary>" --body-file <file>
 #                      [--draft] [--hold "<reason>"] [--extra-label <label>]...
-#                      [--p0 "<reason>"] [--dry-run]
+#                      [--p0 "<reason>"] [--security-read <file>] [--dry-run]
 #
 # WHY THIS IS CODE AND NOT PROSE
 #
@@ -22,10 +22,10 @@
 #   2. Labels, computed from the branch's diff against origin/main
 #      (merge-base..HEAD, renames counted by both names):
 #      - `review:deep` when a security path is touched, else `review:light`.
-#        The security list is the one security-gate.yml carries
-#        (SECURITY_PATH_PATTERN and SECURITY_DEEP_PATH_PATTERN, matched with
-#        the gate's own case and Unicode folding, through
-#        .github/scripts/security-gate.mjs), plus the three extras the
+#        The security list is the gate's own (the path list and the deep-review
+#        list under .github/scripts/fixtures/, matched with the gate's own case
+#        and Unicode folding, through .github/scripts/security-gate.mjs), plus
+#        the three extras the
 #        coordinator's interim checker adds (EXTRA_SECURITY_RE below).
 #      - `skip-changelog` when the diff adds no changelog fragment and every
 #        file is builder-only: docs, CI and harness, tests, or the CI ledger
@@ -36,6 +36,17 @@
 #        label.
 #      - `needs-design` when a user-visible UI path is touched outside tests
 #        (UI_RE and UI_SKIP_RE, the design gate's own lists).
+#      Security's pre-open read (Dec 16): when the diff changes a path the cloud
+#      review refuses (ci/security/lens-refused-paths, matched by
+#      scripts/ci/security-read.sh scope), the PR gets no cloud verdict, so
+#      Security reads the change BEFORE it opens. Such a branch is REFUSED
+#      without `--security-read <file>`, the marker Security signed
+#      (scripts/ci/security-read.sh sign); the marker must match this
+#      branch's merge-base..HEAD change and verify against $OPEN_PR_BASE's
+#      ci/security/allowed_signers, and it goes into the body (before the
+#      provenance line), where pr-gates checks it. Until $OPEN_PR_BASE's
+#      allowed_signers has a key for dorkos-security-read, this only warns.
+#      Any other branch is unchanged; a marker passed for one is not added.
 #   3. The provenance line (AGENTS.md "Signing outward writes"): a version 2
 #      line from scripts/provenance/provenance-line.ts, appended unless the
 #      body's last non-blank line is already one. A field it cannot read is left out and named; a CLI
@@ -43,7 +54,7 @@
 #   4. `gh pr create` with every label at creation, so the `opened` event and
 #      the review see them. With `--hold`, `hold` is one of them and the reason
 #      is posted straight after as a one-line comment, `hold: <reason>`, which
-#      the hold-reason workflow looks for. Without `--hold` the PR never gets
+#      the queue-hold-reason workflow looks for. Without `--hold` the PR never gets
 #      `hold`, from here or from `--extra-label`.
 #   5. Auto-merge (DOR-5107, under DOR-5098): `gh pr merge --auto`, so the PR
 #      merges as soon as every required check is green, with nobody arming it.
@@ -140,10 +151,11 @@ hold_reason=""
 p0_given=0
 p0=""
 dry_run=0
+read_file=""
 extra=()
 while [ $# -gt 0 ]; do
   case "$1" in
-    --title | --body-file | --hold | --extra-label | --p0)
+    --title | --body-file | --hold | --extra-label | --p0 | --security-read)
       [ $# -ge 2 ] || die 2 "$1 needs a value"
       case "$1" in
         --title) title=$2 ;;
@@ -151,6 +163,7 @@ while [ $# -gt 0 ]; do
         --hold) hold_given=1 hold_reason=$2 ;;
         --extra-label) extra+=("$2") ;;
         --p0) p0_given=1 p0=$2 ;;
+        --security-read) read_file=$2 ;;
       esac
       shift 2
       ;;
@@ -164,6 +177,13 @@ done
 [ -n "${title//[[:space:]]/}" ] || die 2 "--title is required"
 [ -n "$body_file" ] || die 2 "--body-file is required"
 [ -f "$body_file" ] && [ -r "$body_file" ] || die 2 "cannot read --body-file $body_file"
+if [ -n "$read_file" ] && ! { [ -f "$read_file" ] && [ -r "$read_file" ]; }; then
+  die 2 "cannot read --security-read $read_file"
+fi
+# A body carries at most one pre-open read marker, the one --security-read adds.
+if tr -d '\r' <"$body_file" | grep '^dorkos-security-read v1 ' >/dev/null; then
+  die 2 "--body-file already carries a pre-open read marker; pass it with --security-read <file> instead"
+fi
 if [ "$hold_given" = 1 ]; then
   case "$hold_reason" in *$'\n'* | *$'\r'*) die 2 "--hold takes a one-line reason" ;; esac
   hold_reason=$(printf '%s' "$hold_reason" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
@@ -250,6 +270,35 @@ for label in ${extra[@]+"${extra[@]}"}; do
   fi
 done
 
+# Security's pre-open read, for a change the cloud review refuses (header, step 2).
+SECURITY_READ=$DIR/ci/security-read.sh
+read_block=""
+read_note="not needed: the cloud review reviews this change"
+refused=$(printf '%s\n' "$files" | "$SECURITY_READ" scope) ||
+  die 1 "could not match the diff against ci/security/lens-refused-paths; nothing was opened"
+if [ -n "$refused" ]; then
+  if ! "$SECURITY_READ" namespace-allowed <(git show "$BASE:ci/security/allowed_signers" 2>/dev/null); then
+    read_note="warning: this change needs Security's pre-open read, but $BASE's allowed_signers has no key for dorkos-security-read yet, so it is not enforced and no marker is added"
+    echo "open-pr: $read_note" >&2
+  elif [ -n "$read_file" ]; then
+    # verify reads $BASE's own allowed_signers and prints its reason itself.
+    read_block=$("$SECURITY_READ" verify "$read_file" --base "$BASE") ||
+      die 1 "--security-read $read_file does not cover this branch (above). Send Security the current diff for a new read; nothing was opened"
+    read_note="the marker covers this change; added to the body"
+  else
+    {
+      echo "open-pr: this branch changes $(head -1 <<<"$refused"), which the cloud review refuses to review,"
+      echo "so Security reads it before the PR opens. Send Security the branch and its diff"
+      echo "(scripts/ci/security-read.sh payload prints what it signs, then git diff $merge_base HEAD),"
+      echo "and re-run with --security-read <the marker file Security returns>. Nothing was opened."
+    } >&2
+    exit 1
+  fi
+elif [ -n "$read_file" ]; then
+  read_note="--security-read ignored: the cloud review reviews this change, so no marker is needed"
+  echo "open-pr: $read_note" >&2
+fi
+
 # Match no-fragment-under-skip-label. A release consumes existing fragments,
 # and a repair can edit one in place. Only additions and renames arrive at a new path.
 fragments=$(git diff --name-only --diff-filter=AR "$merge_base" "$head_sha" -- ':/changelog/unreleased/') ||
@@ -331,6 +380,17 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 body="$tmp/body.md"
 cat "$body_file" >"$body"
+# Security's pre-open read marker (step 2) goes in just before a closing
+# provenance line, which must stay the last non-blank line.
+if [ -n "$read_block" ]; then
+  read_at=$(awk 'NF { n = NR; l = $0 } END { print n " " l }' "$body")
+  if tr -d '\r' <<<"${read_at#* }" | grep -E "$SIGNATURE_RE" >/dev/null; then
+    { head -n "$((${read_at%% *} - 1))" "$body"; printf '\n%s\n\n' "$read_block"; tail -n "+${read_at%% *}" "$body"; } >"$tmp/body.read"
+  else
+    { cat "$body"; [ -z "$(tail -c1 "$body")" ] || echo; printf '\n%s\n' "$read_block"; } >"$tmp/body.read"
+  fi
+  mv "$tmp/body.read" "$body"
+fi
 last_line=$(tr -d '\r' <"$body" | awk 'NF { l = $0 } END { print l }')
 if grep -qE "$SIGNATURE_RE" <<<"$last_line"; then
   provenance_note="already in the body"
@@ -399,6 +459,7 @@ if [ "$dry_run" = 1 ]; then
   [ "$want_skip" = 1 ] && echo "  skip-changelog: no fragment, and every file is docs, CI, tests or the ledger"
   [ -n "$ui" ] && echo "  needs-design: $(head -1 <<<"$ui")"
   echo "provenance: $provenance_note"
+  echo "security-read: $read_note"
   echo "head: $head_sha ($branch)"
   echo "would run: $(printf '%q ' "${create[@]}")"
   [ "$hold_given" = 1 ] && echo "would run: $(printf '%q ' "$GH" pr comment "<new PR>" --body "hold: $hold_reason")"
@@ -429,6 +490,7 @@ echo "url: $url"
 echo "head: $gh_head"
 echo "labels: $gh_labels"
 echo "provenance: $provenance_note"
+echo "security-read: $read_note"
 missing=""
 for label in "${labels[@]}"; do
   case ",$gh_labels," in *",$label,"*) ;; *) missing="$missing $label" ;; esac

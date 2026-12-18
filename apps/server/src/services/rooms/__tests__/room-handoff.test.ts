@@ -362,12 +362,13 @@ describe('one seat per agent per room, and the hand-off', () => {
     await settle();
 
     expect(handed[0]).toMatchObject({ posted: false, handedOff: true });
-    expect(bosPosts(dorkos)).toEqual([
-      "Release 0.127 is cut.\n\n_Shared from #team-product at Dorian's request._",
-    ]);
+    // People read only the words (DOR-4065); the source rides on the post for agents.
+    expect(bosPosts(dorkos)).toEqual(['Release 0.127 is cut.']);
+    expect(entries(dorkos).find((e) => e.authorId === bo)?.body.sharedFrom?.kind).toBe('room');
     // The seat's turn ran in #dorkos, on the session #dorkos keeps for Bo.
     const seatTurn = handoffTurns().at(0);
     expect(seatTurn?.prompt).toContain('Read #dorkos first with read_room_history');
+    expect(seatTurn?.prompt).toContain('It was shared from your room chat');
     expect(store.getRoomSession(dorkos.id, bo)).toBeTruthy();
     const notice = entries(product).find((entry) => entry.body.notice === 'handoff_shared');
     expect(notice?.body.text).toBe('Bo shared it in #dorkos.');
@@ -417,7 +418,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     // The seat ran it, on its own session, and posted it from there.
     const seatTurn = handoffTurns().at(0);
     expect(seatTurn?.sessionId).toBe('bo-seat');
-    expect(bosPosts(dorkos)).toEqual(['stale plan, again\n\n_Shared from another chat._']);
+    expect(bosPosts(dorkos)).toEqual(['stale plan, again']);
   });
 
   it('the seat itself posts as written, with no label', async () => {
@@ -570,7 +571,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     await settle();
     expect(handoffTurns()).toHaveLength(1);
     expect(lastTurnLevelOf('bo-chat')).toEqual(careful);
-    expect(bosPosts(dorkos)).toEqual(['Careful draft\n\n_Shared from another chat._']);
+    expect(bosPosts(dorkos)).toEqual(['Careful draft']);
   });
 
   it('post_to_room keeps outsider marks on the real seat and never quotes its private reply', async () => {
@@ -664,13 +665,12 @@ describe('one seat per agent per room, and the hand-off', () => {
     await settle();
 
     expect(handed).toEqual([expect.objectContaining({ handedOff: true })]);
-    expect(bosPosts(dorkos)).toEqual([
-      "Dorian says hi\n\n_Shared from a direct message at Dorian's request._",
-    ]);
+    expect(bosPosts(dorkos)).toEqual(['Dorian says hi']);
+    expect(entries(dorkos).find((e) => e.authorId === bo)?.body.sharedFrom?.kind).toBe('direct');
     expect(entries(dm).some((entry) => entry.body.notice === 'handoff_shared')).toBe(true);
   });
 
-  it('H: the agent’s own idea is labelled with where it came from, and no request', async () => {
+  it('H: the agent’s own idea posts as its words, with no request named', async () => {
     store.bindRoomSession(product.id, bo, 'bo-product', new Date().toISOString());
     seatPostsDraft();
 
@@ -678,7 +678,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     await postAsBo('bo-product', { roomId: dorkos.id, text: 'Heads up: docs moved.' });
     await settle();
 
-    expect(bosPosts(dorkos)).toEqual(['Heads up: docs moved.\n\n_Shared from #team-product._']);
+    expect(bosPosts(dorkos)).toEqual(['Heads up: docs moved.']);
   });
 
   it('a verbatim hand-off may be refused but not edited', async () => {
@@ -697,7 +697,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     await postAsBo('bo-chat', { roomId: dorkos.id, text: 'exact words', verbatim: true });
     await settle();
 
-    expect(bosPosts(dorkos)).toEqual(['exact words\n\n_Shared from another chat._']);
+    expect(bosPosts(dorkos)).toEqual(['exact words']);
   });
 
   // M1: a terminal outcome remains readable even when its drafting chat cannot receive notices.
@@ -783,7 +783,7 @@ describe('one seat per agent per room, and the hand-off', () => {
 
       expect(receipt).toMatchObject({ posted: false, handedOff: true });
       expect(attempts).toEqual([expect.objectContaining({ posted: true })]);
-      expect(bosPosts(product)).toEqual(['Ledger opened.\n\n_Shared from another chat._']);
+      expect(bosPosts(product)).toEqual(['Ledger opened.']);
       await expect(statusOf(receipt.handoffId)).resolves.toMatchObject({ status: 'posted' });
     });
 
@@ -913,7 +913,7 @@ describe('one seat per agent per room, and the hand-off', () => {
       await settle();
 
       expect(receipt).toMatchObject({ posted: false, handedOff: true });
-      expect(bosPosts(dorkos)).toEqual(['from test mode\n\n_Shared from another chat._']);
+      expect(bosPosts(dorkos)).toEqual(['from test mode']);
       expect(service.handoffs.status(receipt.handoffId!, bo)).toMatchObject({ status: 'posted' });
     });
 
@@ -959,7 +959,7 @@ describe('one seat per agent per room, and the hand-off', () => {
 
       const handoffId = /^HANDED-OFF: (\S+)$/.exec(said)?.[1];
       expect(handoffId).toBeDefined();
-      expect(bosPosts(dorkos)).toEqual(['hello from a direct chat\n\n_Shared from another chat._']);
+      expect(bosPosts(dorkos)).toEqual(['hello from a direct chat']);
       expect(service.handoffs.status(handoffId!, bo)).toMatchObject({ status: 'posted' });
     });
 

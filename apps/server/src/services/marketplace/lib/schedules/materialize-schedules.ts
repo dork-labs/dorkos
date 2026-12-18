@@ -261,6 +261,8 @@ function buildScheduleBlock(
     permissions: mode,
     origin: 'plugin',
     shape: packageName,
+    // Requests only, which a person approves on the card (DOR-4832).
+    ...(schedule.connectorReads?.length && { 'connector-reads': schedule.connectorReads }),
   };
   return { block, clamped };
 }

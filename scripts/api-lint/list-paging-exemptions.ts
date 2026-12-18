@@ -255,6 +255,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   e('/api/sessions/running', 'small-fixed', 'Turns running now, capped by the run limit.'),
   e('/api/subagents', 'small-fixed', 'The subagents one runtime offers: a handful at most.'),
   e(
+    '/api/tasks/{id}/connector-reads',
+    'small-fixed',
+    "One schedule's own connected-app read requests: 20 at most."
+  ),
+  e(
     '/api/tasks/templates',
     'small-fixed',
     'The schedule templates in the data folder: a short set.'

@@ -136,6 +136,8 @@ export function serverEnvOnThrowawayHome(dorkHome: string): Record<string, strin
     ...isolatedHomeEnv(throwawayHomeOf(dorkHome)),
     PLAYWRIGHT_BROWSERS_PATH: playwrightBrowsersPath(),
     DORKOS_BOUNDARY: BOUNDARY_ROOT,
+    // A test run never sends analytics (DOR-5726, contributing/ci.md).
+    DO_NOT_TRACK: '1',
   };
 }
 

@@ -64,9 +64,7 @@ export function MessageRow({ message }: MessageRowProps) {
           <span className="text-muted-foreground shrink-0 text-xs">
             {message.createdAt ? formatRelativeTime(message.createdAt as string) : ''}
           </span>
-          <Badge variant="outline" className="shrink-0">
-            {config.label}
-          </Badge>
+          <Badge className="shrink-0">{config.label}</Badge>
         </div>
         {preview && !expanded && (
           <p className="text-muted-foreground mt-1 truncate text-left text-sm">{preview}</p>

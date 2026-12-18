@@ -241,6 +241,10 @@
       "types": "./src/install-ref.ts",
       "default": "./dist/install-ref.js"
     },
+    "./env-declaration": {
+      "types": "./src/env-declaration.ts",
+      "default": "./dist/env-declaration.js"
+    },
     "./extension-id": {
       "types": "./src/extension-id.ts",
       "default": "./dist/extension-id.js"
@@ -946,6 +950,10 @@
       "types": "./src/space-page/index.ts",
       "default": "./dist/space-page/index.js"
     },
+    "./connector-read-requests": {
+      "types": "./src/connector-read-requests.ts",
+      "default": "./dist/connector-read-requests.js"
+    },
     "./schedule-file-problems": {
       "types": "./src/schedule-file-problems.ts",
       "default": "./dist/schedule-file-problems.js"
@@ -973,8 +981,6 @@
   "devDependencies": {
     "@dorkos/eslint-config": "workspace:*",
     "@dorkos/typescript-config": "workspace:*",
-    "@stryker-mutator/core": "10.1.1",
-    "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/node": "^24",
     "@types/semver": "^7.8.0",
     "@vitest/coverage-v8": "^4.1.11",

@@ -5,9 +5,9 @@ kind: experiment
 status: active
 actor: agent
 gates:
-  - wf.build-cache.test-builds
-  - wf.build-cache.browser-builds
-  - wf.build-cache.prune
+  - wf.ci-build-cache.test-builds
+  - wf.ci-build-cache.browser-builds
+  - wf.ci-build-cache.prune
   - wf.test.test-shard
   - wf.browser-test.browser-shard
   - wf.scripts-test.fixtures

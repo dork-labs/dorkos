@@ -35,6 +35,7 @@ export const PUBLISHING_SENTENCES = {
   noAccount: 'Publishing needs a DorkOS Publish account. You can open this on the canvas.',
   keyRefused: 'Your DorkOS Publish key doesn’t work. Check it in Settings.',
   keyLacksAbility: 'Your DorkOS Publish key can’t do this. Check it in Settings.',
+  keyCannotShare: 'Your DorkOS Publish key can’t share pages, or update one that’s shared.',
   planRequired: 'Publishing needs an active plan. Get or renew one in DorkOS Cloud. Pages stay up.',
   notFound: 'That page or source doesn’t exist here, or isn’t yours to read.',
   sourceChanged: 'Those files changed since you looked. Check the new list, then publish.',
@@ -56,6 +57,9 @@ export const PUBLISHING_SENTENCES = {
   sharingOffInPublish:
     'Sharing is switched off in DorkOS Publish. Unsharing and take-down still work.',
   linkOn: 'Anyone with the link can already open this page.',
+  linkNotAvailable: 'Sharing by link isn’t available yet. A password still works.',
+  sharedUpdateHeld:
+    'This page is shared, so only a person or a chat with no outside words can update it.',
 } as const;
 
 /** How long a caller waits after DorkOS Publish did not answer. */
@@ -88,6 +92,7 @@ export const PUBLISHING_TOOL_REFUSALS: Readonly<Record<string, PublishingToolRef
     alsoSays: [
       PUBLISHING_SENTENCES.keyRefused,
       PUBLISHING_SENTENCES.keyLacksAbility,
+      PUBLISHING_SENTENCES.keyCannotShare,
       PUBLISHING_SENTENCES.planRequired,
     ],
     extensions: membersBy(PublishingUnavailableProblemSchema),
@@ -140,6 +145,11 @@ export const PUBLISHING_TOOL_REFUSALS: Readonly<Record<string, PublishingToolRef
     code: 'sharing_off',
     detail: PUBLISHING_SENTENCES.sharingOffInPublish,
   },
+  PAGE_LINK_NOT_AVAILABLE: {
+    code: 'link_not_available',
+    detail: PUBLISHING_SENTENCES.linkNotAvailable,
+  },
+  PAGE_SHARED_UPDATE_HELD: { code: 'forbidden', detail: PUBLISHING_SENTENCES.sharedUpdateHeld },
   PAGE_PASSWORD_STATE: {
     code: 'conflict',
     detail: PUBLISHING_SENTENCES.passwordOn,
@@ -169,6 +179,32 @@ export function publishingUnavailable(reason: PublishingUnavailableReason): Capa
     reason,
     ...(reason === 'no_account' ? { offer: 'canvas' } : {}),
   });
+}
+
+/** The key lacks `pages:share`: the same `key_lacks_ability`, saying what it couldn't do. */
+export function keyCannotShare(): CapabilityToolError {
+  return refuse('PUBLISHING_UNAVAILABLE', PUBLISHING_SENTENCES.keyCannotShare, {
+    reason: 'key_lacks_ability',
+  });
+}
+
+/** DorkOS Publish doesn't yet let a page open by its link alone. Nothing changed. */
+function linkNotAvailable(): CapabilityToolError {
+  return refuse('PAGE_LINK_NOT_AVAILABLE', PUBLISHING_SENTENCES.linkNotAvailable);
+}
+
+/**
+ * An update that would show a shared page's people something new, from a turn
+ * that read outside words or from the remote `/mcp`: the share tools' own rules
+ * (Security, Dec 12), held for a person until a card can carry it.
+ */
+export function sharedUpdateHeld(): CapabilityToolError {
+  return refuse('PAGE_SHARED_UPDATE_HELD', PUBLISHING_SENTENCES.sharedUpdateHeld);
+}
+
+/** The link is already on, so there is nothing to turn on. */
+export function linkAlreadyOn(): CapabilityToolError {
+  return refuse('PAGE_PASSWORD_STATE', PUBLISHING_SENTENCES.linkOn);
 }
 
 /** `not_found`: one body for a missing page or source and one this caller may not read. */
@@ -288,7 +324,9 @@ export function serviceRefusal(error: unknown): unknown {
     case 'invalid_token':
       return publishingUnavailable('key_refused');
     case 'scope_required':
-      return publishingUnavailable('key_lacks_ability');
+      return error.fields.missingAbility === 'pages:share'
+        ? keyCannotShare()
+        : publishingUnavailable('key_lacks_ability');
     case 'plan_required':
       return publishingUnavailable('plan_required');
     // Sharing is switched off in DorkOS Publish, server-side: the same title as
@@ -308,6 +346,15 @@ export function serviceRefusal(error: unknown): unknown {
         limit: limit ?? 'unknown',
         max: max ?? 0,
       });
+    case 'malformed_request':
+      // The reasons a person can act on; the rest are this app's own mistakes.
+      if (reason === 'link_not_available') return linkNotAvailable();
+      if (reason === 'link_on') return linkAlreadyOn();
+      if (reason === 'password_on' || reason === 'password_off') {
+        const sentence = reason === 'password_on' ? 'passwordOn' : 'passwordOff';
+        return refuse('PAGE_PASSWORD_STATE', PUBLISHING_SENTENCES[sentence]);
+      }
+      return refuse('PUBLISHING_SERVICE_ERROR', PUBLISHING_SENTENCES.serviceError);
     case 'rate_limited':
       return refuse('PUBLISHING_RATE_LIMITED', PUBLISHING_SENTENCES.rateLimited, {
         retryAfterMs: error.retryAfterMs ?? UNREACHABLE_RETRY_MS,

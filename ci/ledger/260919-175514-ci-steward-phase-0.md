@@ -10,7 +10,7 @@ gates:
   - wf.changelog-fragment-check.no-fragment-under-skip-label
   - wf.operating-skills-version-check.version-outranks-base
   - wf.docs-openapi-check.openapi-fresh
-  - wf.dependabot-lockfile-repair.repair-lockfile
+  - wf.ci-dependabot-lockfile-repair.repair-lockfile
   - wf.scripts-test.fixtures
   - wf.scripts-test.harness
   - wf.claude.claude

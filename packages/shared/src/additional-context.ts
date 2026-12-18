@@ -356,6 +356,12 @@ export interface RoomContextEntry {
    * record; the item's title is left out because the app wrote it.
    */
   via?: { appName: string; itemId: string };
+  /**
+   * Where a handed-off post came from, as one sentence the server wrote (DOR-4065): the chat of
+   * this agent's that drafted it, named only when the reader is the agent that posted it. People
+   * never see it.
+   */
+  sharedFrom?: string;
 }
 
 /**

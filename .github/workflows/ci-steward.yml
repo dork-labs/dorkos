@@ -67,6 +67,10 @@ permissions:
   checks: read # commits/{sha}/check-runs
   pull-requests: read # PR timelines (queue entries, removals, merges)
 
+env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
+
 jobs:
   collect:
     runs-on: ubuntu-latest

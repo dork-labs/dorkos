@@ -149,8 +149,8 @@ function parseOidc(value: {
 
 /** The directory the server serves its web app from (`main.ts`). */
 const SERVED_WEB_APP_DIRECTORY = WEB_DIR;
-
-const schema = z.object({
+/** Every variable the space server reads; exported for its `env-names.json` (`env/env-docs.ts`). */
+export const communityEnvSchema = z.object({
   COMMUNITY_DATABASE_URL: z.url().startsWith('postgres'),
   // The one connection that waits for live notices. It must reach Postgres directly: a
   // transaction-mode pooler accepts LISTEN and then delivers nothing. Defaults to the main URL.
@@ -366,7 +366,7 @@ export type CommunityConfig = ReturnType<typeof parseConfig>;
 
 /** Parse all community settings before opening the listener or database. */
 export function parseConfig(env: Record<string, unknown>) {
-  const result = schema.safeParse(env);
+  const result = communityEnvSchema.safeParse(env);
   if (!result.success) {
     const fields = result.error.issues.map((issue) => issue.path.join('.')).join(', ');
     throw new Error(`Invalid community configuration: ${fields}`);

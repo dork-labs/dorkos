@@ -7,6 +7,7 @@
  * @module startup/steps/capability-wiring/extension-wakes
  */
 import type { WakeStore } from '../../../services/runs/wakes/wake-store.js';
+import { WakeStoreError } from '../../../services/runs/wakes/wake-types.js';
 import type { RunStore } from '../../../services/runs/run-store.js';
 import { chatKeyOf } from '../../../services/session/turn-port/index.js';
 import { recordAudit, type RecordAuditInput } from '../../../services/record/audit/audit-trail.js';
@@ -58,11 +59,21 @@ function wakesPortOver(
     get: (registrationId, extensionId) => wakes.get(registrationId, extensionId),
     list: (filter, limit) => wakes.list(filter, limit),
     endForRemovedApp: (extensionId) => {
-      const active = wakes.list({ extensionId, states: ['active'] });
-      for (const registration of active) {
-        wakes.end(registration.id, 'ended', 'app_removed', extensionId);
+      let ended = 0;
+      for (const registration of wakes.list({ extensionId, states: ['active'] })) {
+        try {
+          wakes.end(registration.id, 'ended', 'app_removed', extensionId);
+          ended++;
+        } catch (err) {
+          // One that expired or was cancelled since the list must not leave the rest active.
+          if (!(
+            err instanceof WakeStoreError &&
+            (err.code === 'ended' || err.code === 'not_found')
+          ))
+            throw err;
+        }
       }
-      return active.length;
+      return ended;
     },
     liveRunOf: (sessionId) => runs.liveRunOf(sessionId)?.id,
   };

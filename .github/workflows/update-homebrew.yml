@@ -1,4 +1,6 @@
 name: Update Homebrew Formula
+# The release watch finds its run for a tag by this title (scripts/release-watch-runs.sh).
+run-name: Update Homebrew Formula ${{ inputs.tag }}
 
 # DISPATCHED ON MAIN ONLY (DOR-4030, Security M1, Nov 19). The release person
 # starts this by hand on main with `tag: vX.Y.Z`, once npm has the version
@@ -25,6 +27,8 @@ on:
 # GitHub's Sept 2026 hard cutoff for Node 20 runtime. See
 # https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
 env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
   # Untrusted text: scripts read it from here, never `${{ }}` inside `run:`,
   # and refuse anything but vX.Y.Z before using it.

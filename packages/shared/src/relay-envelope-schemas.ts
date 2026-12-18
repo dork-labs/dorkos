@@ -289,11 +289,6 @@ export const RelaySendMessageRequestSchema = z
 
 export type RelaySendMessageRequest = z.infer<typeof RelaySendMessageRequestSchema>;
 
-/** @deprecated since 0.135, remove in 0.155. Use `RelaySendMessageRequestSchema` — renamed to avoid collision with schemas.ts */
-export const SendMessageRequestSchema = RelaySendMessageRequestSchema;
-/** @deprecated since 0.135, remove in 0.155. Use `RelaySendMessageRequest` — renamed to avoid collision with schemas.ts */
-export type SendMessageRequest = RelaySendMessageRequest;
-
 export const MessageListQuerySchema = z
   .object({
     subject: z.string().optional(),
@@ -452,9 +447,10 @@ export const TaskDispatchPayloadSchema = z
      *
      * On the wire beside `permissionMode`, which already travels here at the
      * same trust: the receiver cannot read the task row. Optional so an older
-     * envelope still parses; a run without it gets no task rules.
+     * envelope still parses; a run without it gets no task rules. Up to 20 allow
+     * rules and 20 approved connector reads (DOR-4832).
      */
-    approvedAllow: z.array(z.string().min(1).max(300)).max(20).optional(),
+    approvedAllow: z.array(z.string().min(1).max(300)).max(40).optional(),
     /**
      * The session this run must execute on (DOR-1571).
      *

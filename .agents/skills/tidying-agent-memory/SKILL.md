@@ -15,7 +15,7 @@ Every note ends with a **stamp**, like `(noted in #dorkos, 2026-10-04)`. DorkOS 
 ## DorkOS tidies for you (DOR-4308)
 
 - **The built-in tidy.** When an agent's tidy setting is on, DorkOS tidies its memory overnight, when the file reaches 85%, and when a person clicks "Tidy now" on the agent's Memory page. It runs as its own model call with no tools, sees only the notes (never the stamps), and writes nothing itself: DorkOS checks its plan and writes every byte, carrying each stamp forward. It takes a snapshot first, and the person can Undo the last tidy. Code: `apps/server/src/services/memory/tidy/`, rules in `packages/memory/src/tidy/plan.ts`.
-- **Nearly full.** A save that leaves the file 85% full (90% for a notes file) still saves, and the result says a tidy is queued.
+- **Nearly full.** A save that leaves the file 85% full (90% for a notes file) still saves. For the memory file, a tidy is queued, and the result says so, only when the agent's tidy setting is on and a tidy can run now. Otherwise, and always for a notes file, the result says to keep new notes short or move detail to a notes file.
 - **Full.** An `add` that does not fit goes to the `inbox` notes file, stamped as usual, instead of being refused. The next tidy folds it in. `memory_read` the note `inbox` to see it.
 - **Fullness.** The memory block in every prompt says how full the file is. Write tighter as it fills.
 

@@ -142,7 +142,6 @@
       "apps/client/src/layers/features/community-hosting/ui/HostedCommunitiesDialog.tsx": 1,
       "apps/client/src/layers/features/community-hosting/ui/hosting-step.tsx": 1,
       "apps/client/src/layers/features/composer/ui/ComposerAttachments.tsx": 1,
-      "apps/client/src/layers/features/composer/ui/ComposerInput.tsx": 1,
       "apps/client/src/layers/features/connections/ui/access/AccessOutcome.tsx": 6,
       "apps/client/src/layers/features/connections/ui/access/ConnectionAccessCard.tsx": 1,
       "apps/client/src/layers/features/connections/ui/access/ConnectionAccessDialog.tsx": 1,

@@ -250,13 +250,17 @@ export const REQUESTED_PERMISSION_MODE_DESCRIPTION =
  */
 export const TASK_PERMISSION_RULES_MAX = 20;
 
-/** The proposed task-run allow rules shown on both task tools. */
+/**
+ * The proposed task-run allow rules shown on both task tools, with the one rule shape a Never ask
+ * run's connected-app read takes (DOR-4832, `tool-gate/approved-connector-reads.ts`).
+ */
 export const REQUESTED_ALLOW_DESCRIPTION =
   'Exact Claude Code permission rules you ask the person to approve for this task only: up to ' +
   `${TASK_PERMISSION_RULES_MAX}, each naming one specific action. A rule that reaches a whole ` +
   'tool, the home folder, any web domain, or any command an interpreter runs is refused. The ' +
   'person sees them when they approve the task. They apply only to its runs, never change ' +
-  'folder settings, and do nothing until a person approves them.';
+  'folder settings, and do nothing until a person approves them. For a dontAsk task, one exact ' +
+  'connected-app read is mcp__dorkos__connectors_execute_read(<connectionId>:<operationRevisionId>).';
 
 /** Operator-only task-run rules stay advertised so an attempted write is refused whole. */
 export const REFUSED_APPROVED_ALLOW_DESCRIPTION =

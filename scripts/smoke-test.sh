@@ -4,6 +4,9 @@
 # Usage: smoke-test [--port PORT] [--timeout SECONDS]
 set -euo pipefail
 
+# A test run never sends analytics, wherever it is started (DOR-5726).
+export DO_NOT_TRACK=1
+
 PORT="${DORKOS_PORT:-4242}"
 TIMEOUT="${SMOKE_TIMEOUT:-30}"
 

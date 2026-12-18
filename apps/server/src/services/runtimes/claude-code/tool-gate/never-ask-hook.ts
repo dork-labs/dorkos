@@ -15,7 +15,9 @@
  * {@link dorkosAutoAllows} lets run for this session RIGHT NOW: the running
  * turn's ceilings, `control_ui` per effect, and the identity the room verbs
  * need. Nothing else: never a built-in tool, so Bash, Edit, Write and WebFetch
- * stay refused. Beside them, the named status reads
+ * stay refused. A schedule's person-approved connector reads run here too, each by
+ * its exact rule and with its own audit row (`approved-connector-reads.ts`,
+ * DOR-4832). Beside them, the named status reads
  * ({@link NEVER_ASK_STATUS_READS_QUALIFIED}, DOR-3971), never in a turn that carries an
  * outsider's words, and those alone also at Ask first and Accept edits (DOR-4601): a PreToolUse
  * `allow` skips the card there, which a scheduled run has nobody to answer.
@@ -31,27 +33,24 @@
  * **It only ever allows, and only at Never ask** (the status reads aside). In every other mode, and on
  * any doubt (a throw, a slow lookup, an unknown name), it answers nothing, so
  * `dontAsk` refuses as before and every other mode reaches `canUseTool` as
- * before. A deny rule still beats its allow (QA, proven on the CLI).
+ * before. A deny rule still beats its allow (QA, proven on the CLI). One
+ * refusal it does spell out, at Never ask only: an own-grant read in a marked
+ * turn gets a `deny` that says the mark is why (DOR-4832), so a run learns to
+ * list its grants before it reads. That `deny` also beats a folder allow rule.
  *
  * Read at CALL time from the session, never captured at launch: a warm process
  * serves many turns, and the ceiling is assigned per send.
  *
  * @module services/runtimes/claude-code/tool-gate/never-ask-hook
  */
-import type { HookCallback } from '@anthropic-ai/claude-agent-sdk';
-import type { PermissionModeId } from '@dorkos/shared/schemas';
+import type { HookCallback, PreToolUseHookInput } from '@anthropic-ai/claude-agent-sdk';
 import { CHAT_SEND_TOOL } from '@dorkos/shared/chat-messages';
 import { chatReadOutsideWords } from '../../../core/turn-power/chat-outside-words.js';
 import { marksHold } from '../../../core/turn-power/turn-marks.js';
 import { marksOf } from '../../../core/turn-power/turn-levels.js';
 import { NEVER_ASK_MODE_ID } from '../runtime-constants.js';
 import { inSessionToolName } from '../../../core/tool-names/tool-names.js';
-import {
-  ceilingOn,
-  gatePermissionMode,
-  heldForOutsider,
-  type CeilingedMode,
-} from '../turn-permission.js';
+import { ceilingOn, gatePermissionMode, heldForOutsider } from '../turn-permission.js';
 import { DORKOS_AGENT_TOOLS, dorkosAutoAllows } from './auto-allow.js';
 import {
   NEVER_ASK_STATUS_READS_QUALIFIED,
@@ -59,10 +58,12 @@ import {
   yesOrDoubtful,
 } from './never-ask-status-reads.js';
 import { OWN_CONNECTION_READS_QUALIFIED } from './own-connection-reads.js';
+import { approvedReadFor, type ApprovedReadSession } from './approved-connector-reads.js';
+import { recordApprovedConnectorRead, type AuditToolHookOptions } from '../audit-tool-hooks.js';
 import type { ToolApprovalContext, ToolGateLogger } from '../messaging/interactive-handlers.js';
 
-/** What the hook reads from the session, at call time. */
-export type NeverAskSession = CeilingedMode<PermissionModeId>;
+/** What the hook reads from the session, at call time: mode, ceilings, this turn's approved rules. */
+export type NeverAskSession = ApprovedReadSession;
 
 /** How long the decision may take before it counts as doubt. */
 export const NEVER_ASK_HOOK_TIMEOUT_MS = 5_000;
@@ -83,6 +84,81 @@ const ALLOW = {
     permissionDecisionReason: 'DorkOS runs its own safe tools without asking.',
   },
 };
+
+/** What the hook answers when a schedule's approved rule covers a connector read (DOR-4832). */
+const ALLOW_APPROVED_READ = {
+  hookSpecificOutput: {
+    hookEventName: 'PreToolUse' as const,
+    permissionDecision: 'allow' as const,
+    permissionDecisionReason: 'A person approved this exact read for this schedule.',
+  },
+};
+
+/**
+ * Whether one of this turn's approved connector reads covers the call, with its audit row written
+ * first. Never throws: any doubt leaves the call to the rest of the hook.
+ */
+function approvedReadRuns(
+  session: NeverAskSession,
+  hookInput: PreToolUseHookInput,
+  input: Record<string, unknown>,
+  audit: AuditToolHookOptions
+): boolean {
+  try {
+    const read = approvedReadFor(session, hookInput.tool_name, input, hookInput.mcp_server);
+    return (
+      read !== null &&
+      recordApprovedConnectorRead(audit, {
+        // The canonical id once a first turn's rekey has landed, as the other per-call hooks use.
+        sessionId: session.sdkSessionId || audit.sessionId,
+        toolCallId: hookInput.tool_use_id,
+        rule: read.rule,
+      })
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * What the hook answers when a marked turn asks for its own grants at Never ask (DOR-4832). Claude
+ * Code's own refusal names only the mode, so a run could not tell that a read earlier in the turn
+ * (a room's canvas, a connected app) was why. It also beats an allow rule in the agent's folder
+ * that names these tools, which used to let them run in a marked turn: DOR-3205 meant them not to.
+ */
+const DENY_OWN_GRANTS_MARKED = {
+  hookSpecificOutput: {
+    hookEventName: 'PreToolUse' as const,
+    permissionDecision: 'deny' as const,
+    permissionDecisionReason:
+      'Something this run already read may carry words from outside the team, so it can’t list ' +
+      'its connected accounts now. List them first, before reading a room, a canvas or a ' +
+      'connected app.',
+  },
+};
+
+/**
+ * Whether a Never ask call to an own-grant read was refused only because the turn is marked, so
+ * the hook can say so (DOR-4832). Every other refusal still answers nothing.
+ *
+ * @param session - The session's chosen mode and both ceilings.
+ * @param toolName - The tool the model called.
+ * @param mcpServer - The serving server's provenance, from the hook input.
+ * @param isMarked - Whether the running turn is marked; a throw counts as yes.
+ */
+function ownGrantsRefusedForTheMark(
+  session: NeverAskSession,
+  toolName: string,
+  mcpServer: ToolApprovalContext['mcpServer'],
+  isMarked: () => boolean
+): boolean {
+  return (
+    gatePermissionMode(session) === NEVER_ASK_MODE_ID &&
+    mcpServer?.source === 'sdk' &&
+    OWN_CONNECTION_READS_QUALIFIED.has(toolName) &&
+    yesOrDoubtful(isMarked)
+  );
+}
 
 /**
  * The two outside-words checks a launch hands {@link createNeverAskHook}, each read at call time
@@ -179,13 +255,16 @@ export async function neverAskAllows(
  * @param isMarked - Whether the running turn is marked, read at call time.
  * @param readOutsideWords - Whether the chat read outside words by the DOR-4029 test, read at
  *   call time; bounds the status reads. Absent, it counts as yes (fails closed, Security S3).
+ * @param audit - The turn the audit log names; a schedule's approved connector reads run only
+ *   with it, each with its own row (DOR-4832). Absent, none run.
  */
 export function createNeverAskHook(
   session: NeverAskSession,
   resolveIdentity: () => Promise<unknown>,
   log: ToolGateLogger,
   isMarked: () => boolean = () => false,
-  readOutsideWords: () => boolean = () => true
+  readOutsideWords: () => boolean = () => true,
+  audit?: AuditToolHookOptions
 ): HookCallback {
   return async (hookInput) => {
     if (hookInput.hook_event_name !== 'PreToolUse') return {};
@@ -193,6 +272,7 @@ export function createNeverAskHook(
       hookInput.tool_input !== null && typeof hookInput.tool_input === 'object'
         ? (hookInput.tool_input as Record<string, unknown>)
         : {};
+    if (audit && approvedReadRuns(session, hookInput, input, audit)) return ALLOW_APPROVED_READ;
     const allowed = await neverAskAllows(
       session,
       hookInput.tool_name,
@@ -203,6 +283,9 @@ export function createNeverAskHook(
       isMarked,
       readOutsideWords
     );
-    return allowed ? ALLOW : {};
+    if (allowed) return ALLOW;
+    return ownGrantsRefusedForTheMark(session, hookInput.tool_name, hookInput.mcp_server, isMarked)
+      ? DENY_OWN_GRANTS_MARKED
+      : {};
   };
 }

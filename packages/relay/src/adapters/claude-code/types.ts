@@ -298,23 +298,23 @@ export interface AgentRuntimeLike {
     }
   ): AsyncGenerator<StreamEvent>;
   /**
-   * Get the SDK-assigned session UUID for a given session key.
+   * Get the runtime's own id for a given session key — `AgentRuntime.getInternalSessionId`.
    *
-   * The SDK may assign a different UUID from the one passed to ensureSession()
-   * after the first query() init message. This returns the actual SDK UUID.
+   * The Claude Code SDK may assign a different UUID from the one passed to
+   * ensureSession() after the first query() init message. This returns that id.
    *
-   * **Optional, because renaming your own sessions is a Claude Code habit and
-   * not a runtime contract.** Codex and OpenCode keep the id DorkOS hands them
-   * — a codex thread and an OpenCode session are both keyed by it — so there is
-   * no second id for them to report, and `AgentRuntime` does not declare this
-   * method at all. Callers must treat absence as "the key IS the durable id"
-   * rather than as a missing capability: a relay turn on such a runtime simply
-   * has no mapping to persist, and a sticky task run records the key it ran on.
+   * **Undefined, or absent, means "the key IS the durable id".** Renaming your
+   * own sessions is a Claude Code habit and not a runtime contract: Codex and
+   * OpenCode keep the id DorkOS hands them — a codex thread and an OpenCode
+   * session are both keyed by it — so they answer `undefined`. Callers must read
+   * that as "nothing to map" rather than as a missing capability: a relay turn
+   * on such a runtime simply has no mapping to persist, and a sticky task run
+   * records the key it ran on.
    *
    * @param sessionId - The session key used in ensureSession/sendMessage
-   * @returns The SDK session UUID, or undefined if the session does not exist
+   * @returns The runtime's own session id, or undefined when it is the key itself
    */
-  getSdkSessionId?(sessionId: string): string | undefined;
+  getInternalSessionId?(sessionId: string): string | undefined;
 
   /**
    * Resolve a pending tool approval interaction.

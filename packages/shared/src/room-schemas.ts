@@ -1355,6 +1355,42 @@ export const MergeRoomRepoRequestSchema = z
 export type MergeRoomRepoRequest = z.infer<typeof MergeRoomRepoRequestSchema>;
 
 /**
+ * What kind of chat wrote a handed-off draft (DOR-4065). A helper inside a chat posts as that chat,
+ * so it has no kind of its own.
+ */
+export const RoomSharedFromKindSchema = z.enum([
+  'direct',
+  'spin-off',
+  'scheduled-task',
+  'heartbeat',
+  'room',
+  'other',
+]);
+
+/** See {@link RoomSharedFromKindSchema}. */
+export type RoomSharedFromKind = z.infer<typeof RoomSharedFromKindSchema>;
+
+/**
+ * Where a handed-off post came from (DOR-4065): the agent's own chat that wrote the draft. It holds
+ * no title or room name, so the stored message names nobody's private chat; an agent reading the
+ * post is told the rest only when the chat is its own.
+ */
+export const RoomSharedFromSchema = z
+  .object({
+    sessionId: z.string().min(1).describe('The chat that wrote the draft.'),
+    kind: RoomSharedFromKindSchema,
+    runtime: z.string().optional().describe('The runtime that chat runs on, when known.'),
+    draftedAt: z.string().describe('When that chat handed the draft over (ISO 8601).'),
+    replies: z
+      .boolean()
+      .describe('Whether a chat message reaches that chat, so a reply can be passed on to it.'),
+  })
+  .openapi('RoomSharedFrom');
+
+/** See {@link RoomSharedFromSchema}. */
+export type RoomSharedFrom = z.infer<typeof RoomSharedFromSchema>;
+
+/**
  * The payload of a log entry.
  *
  * One shape rather than a union, because `kind` on the entry already says
@@ -1413,6 +1449,9 @@ export const RoomEntryBodySchema = z
       .describe(
         "Set on a `halted` line when one agent is still working, in its own chat, on work this room handed off (DOR-5563). A room's Stop does not reach that work, so the line says it goes on and links the chat where it is stopped. The chat is the agent's own, not its room seat, so its id stays good."
       ),
+    sharedFrom: RoomSharedFromSchema.optional().describe(
+      "Set on a post an agent's room chat made from a draft another of that agent's chats handed it (DOR-4065). The app never shows it; agents read it in room history and their turn context. It names no chat: a chat id opens nothing without that chat's own access. Only the server writes it."
+    ),
     greeting: z
       .enum(['first-run'])
       .optional()

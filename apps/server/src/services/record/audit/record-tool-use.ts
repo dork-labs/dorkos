@@ -369,10 +369,10 @@ export function recordRuntimeToolCall(
 }
 
 /**
- * Record something DorkOS did to a runtime's turn as a whole rather than to one tool call: a held
- * Codex turn's folders made read-only at launch, or its turn ended when a hold landed (DOR-5023).
+ * Record what DorkOS did to a runtime's whole turn, such as a held turn's folders (DOR-5023).
  *
  * @param event - The runtime, session and actor, and what happened.
+ * @returns Whether the row was written: a write the database refused answers `false`.
  */
 export function recordRuntimeTurnEvent(event: {
   runtime: string;
@@ -383,8 +383,8 @@ export function recordRuntimeTurnEvent(event: {
   outcome: 'ok' | 'refused';
   summary: string;
   reason: string;
-}): void {
-  recordAudit({
+}): boolean {
+  return !!recordAudit({
     actor: event.actor,
     source: { surface: 'runtime-tool', runtime: event.runtime, sessionId: event.sessionId },
     action: event.action,

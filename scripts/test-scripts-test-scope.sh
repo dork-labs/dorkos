@@ -145,6 +145,7 @@ expect_mode() { # <mode> <want> <label> <paths...>
 for path in \
   .github/workflows/security-gate.yml \
   .github/scripts/fixtures/security-path-pattern.regex \
+  .github/scripts/fixtures/security-deep-path-pattern.regex \
   .github/scripts/security-path-parity.test.mjs \
   tools/security-approve/Policy.swift \
   .github/workflows/lint.yml \

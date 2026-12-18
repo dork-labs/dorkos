@@ -79,31 +79,6 @@ describe('Badge', () => {
     expect(dot).toHaveClass('bg-status-success', 'motion-safe:animate-pulse');
   });
 
-  // The deprecated props still compile and resolve here until the codemod.
-  it('resolves the deprecated variant and shape', () => {
-    render(
-      <>
-        <Badge variant="destructive">Broken</Badge>
-        <Badge variant="outline" shape="default">
-          Old
-        </Badge>
-      </>
-    );
-    expect(screen.getByText('Broken')).toHaveAttribute('data-tone', 'error');
-    const old = screen.getByText('Old');
-    expect(old).toHaveAttribute('data-tone', 'neutral');
-    expect(old).toHaveClass('rounded-full');
-  });
-
-  it('lets an explicit tone win over the deprecated variant', () => {
-    render(
-      <Badge variant="destructive" tone="warning">
-        Held
-      </Badge>
-    );
-    expect(screen.getByText('Held')).toHaveAttribute('data-tone', 'warning');
-  });
-
   // A badge that navigates should BE the link, not sit inside one.
   it('becomes the child element with asChild, glyph and all', () => {
     render(

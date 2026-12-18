@@ -86,6 +86,7 @@ const FACTS_PARAMETERS: Record<string, string> = {
   'extensions-trusted-sources.ts': 'confirming',
   // Held task raises record the browser that confirmed the write (DOR-4355).
   'task-file-approve.ts': 'confirming',
+  'task-connector-reads.ts': 'confirming',
   'task-mode-undo.ts': 'who',
   // The agents-may-pick switch runs as `run(who)`: the request's own facts, or
   // the confirming request's once opening an account waits for "Confirm it's

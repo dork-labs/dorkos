@@ -44,6 +44,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
+
 jobs:
   redispatch:
     # One scan at a time; a burst of ticks collapses to the newest waiting.

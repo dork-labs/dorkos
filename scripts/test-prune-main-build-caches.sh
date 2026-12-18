@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fixture suite for scripts/prune-main-build-caches.sh, which build-cache.yml
+# Fixture suite for scripts/prune-main-build-caches.sh, which ci-build-cache.yml
 # runs after every merge to delete main's older turbo build caches (DOR-4627).
 #
 # The cases that matter most: it must never delete a pnpm store, a cache on

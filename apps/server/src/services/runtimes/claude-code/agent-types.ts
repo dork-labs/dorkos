@@ -188,6 +188,12 @@ export interface AgentSession {
    */
   turnLevelMode?: string;
   /**
+   * THIS turn's schedule-approved rules (`MessageOpts.taskApprovedAllow`), assigned on every send
+   * so a later turn never inherits them. Only the exact connector reads among them are read
+   * (`approved-connector-reads.ts`, DOR-4832).
+   */
+  turnApprovedAllow?: readonly string[];
+  /**
    * The ceiling background work an earlier ceilinged turn started still runs
    * under, while it may be running in this session's warm process. Unlike
    * {@link turnPermissionCeiling} it outlives its turn; owned by the warm-process

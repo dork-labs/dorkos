@@ -377,6 +377,7 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     db,
     registry: () => refs.capabilityRegistry,
     meshCore: () => refs.meshCore,
+    approvals: approvalService,
   });
   logger.info('[DorkOS] routes mounted', { routers: mountedRouters.join(' ') });
   bootProgress.mark('routes mounted');

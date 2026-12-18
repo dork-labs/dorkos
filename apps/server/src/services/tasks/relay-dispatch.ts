@@ -19,7 +19,7 @@ import type { TaskDispatchPayload } from '@dorkos/shared/relay-schemas';
 import { TASK_SCHEDULER_PRINCIPAL, taskDispatchSubject } from '@dorkos/shared/relay-schemas';
 import { RUN_LINE, sleptDuringRunError } from '@dorkos/shared/schedule-notice-copy';
 import { getAwakeClock, justWokeFromSleep, type AwakeClock } from '@dorkos/shared/awake-clock';
-import { buildTaskAppend } from './task-append.js';
+import { buildTaskAppend, taskTurnOpts } from './task-append.js';
 import { resolveRunSession, type RunSession } from './session/sticky-session.js';
 import { bindRunSession } from './session/record-run-session.js';
 import type { RunExecution } from './execution/resolve-run-execution.js';
@@ -34,6 +34,18 @@ import { formatDuration } from '../../lib/format-duration.js';
 const logger = createTaggedLogger('Tasks');
 
 /** Everything this path needs from the scheduler that owns it. */
+/**
+ * The rules a relayed run is approved for: the same list `taskTurnOpts` hands a direct run,
+ * approved connector reads included (DOR-4832).
+ *
+ * @param task - The task being run.
+ * @param run - This run of it.
+ */
+function relayApprovedAllow(task: Task, run: TaskRun): { approvedAllow?: string[] } {
+  const rules = taskTurnOpts(task, run).taskApprovedAllow;
+  return rules?.length ? { approvedAllow: [...rules] } : {};
+}
+
 export interface RelayDispatchDeps {
   store: TaskStore;
   relay: Pick<RelayCore, 'publish'>;
@@ -238,8 +250,8 @@ export async function dispatchRunViaRelay(
     // and the run's trigger are not otherwise on the wire — so it travels.
     systemPromptAppend: buildTaskAppend(task, run),
     // The person-approved rules for this task's runs, the same list the direct
-    // path hands its turn (`taskTurnOpts`, DOR-3637).
-    ...(task.approvedAllow?.length ? { approvedAllow: [...task.approvedAllow] } : {}),
+    // path hands its turn (`taskTurnOpts`, DOR-3637), approved connector reads included (DOR-4832).
+    ...relayApprovedAllow(task, run),
     // The session this run's turn executes under, and whether it already has
     // history to resume. `resumeSession` is false for every non-sticky run and
     // for a sticky task's first fire.

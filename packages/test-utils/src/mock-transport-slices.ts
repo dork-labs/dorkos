@@ -90,6 +90,8 @@ type SliceMethods =
   | 'getAgentInstructionsPreview'
   | 'undoAgentTaskMode'
   | 'approveTaskFile'
+  | 'getTaskConnectorReads'
+  | 'approveTaskConnectorReads'
   | 'sendFeedback'
   | 'listMyFeedback'
   | 'previewRoomTranscript'
@@ -245,6 +247,9 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
     undoAgentTaskMode: vi.fn().mockRejectedValue(new Error('Nothing to undo')),
     // No task's file is capped, so there is nothing to approve.
     approveTaskFile: vi.fn().mockRejectedValue(new Error('Nothing to change')),
+    // No schedule asks to read from a connected app.
+    getTaskConnectorReads: vi.fn().mockResolvedValue({ reads: [] }),
+    approveTaskConnectorReads: vi.fn().mockResolvedValue({ reads: [] }),
     // Another chat's queued message joins the running turn.
     steerQueuedChatMessage: vi.fn().mockResolvedValue({ outcome: 'steered' }),
     // No other runtime to continue a chat on, and no chat continues another.

@@ -48,6 +48,7 @@ export const HELD_IN_A_MARKED_TURN: ReadonlySet<string> = new Set([
   // Who can open a published page (Security, Dec 12): outsiders' words never share it,
   // change its password or stop sharing it unasked.
   'page.share_password',
+  'page.share_link',
   'page.new_password',
   'page.unshare',
 ]);

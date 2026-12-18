@@ -71,7 +71,7 @@ function agentWorkingFor(ms: number, onStart: () => void = () => {}): AgentRunti
         yield { type: 'done', data: { sessionId: 's' } };
       })()
     ),
-    getSdkSessionId: vi.fn().mockReturnValue(undefined),
+    getInternalSessionId: vi.fn().mockReturnValue(undefined),
     approveTool: vi.fn().mockReturnValue(true),
     interruptQuery: vi.fn().mockResolvedValue(true),
   } as unknown as AgentRuntimeLike;

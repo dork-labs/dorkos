@@ -43,15 +43,15 @@ DorkOS sends one small message to dorkos.ai about once a day. This is how we can
 }
 ```
 
-| Field                | What it is                                                                                                                                                                                                                |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `instanceId`         | A random id created once on your computer and kept. Every channel and feedback use the same one, so we do not double-count you. It is not tied to your name or account unless you link analytics to your account (below). |
-| `dorkosVersion`      | Which version of DorkOS you are running.                                                                                                                                                                                  |
-| `os`                 | Your platform and chip type, like `darwin-arm64`. Not your hostname.                                                                                                                                                      |
-| `runtimesConfigured` | Which agent runtimes you have turned on, like Claude Code or Codex.                                                                                                                                                       |
-| `tunnelEnabled`      | Whether you use the tunnel to reach DorkOS from your phone. True or false only.                                                                                                                                           |
-| `cloudLinked`        | Whether this install is linked to a DorkOS account. True or false only.                                                                                                                                                   |
-| `counts`             | Rough totals of your agents, tasks, and chat apps and other bridges. Just numbers, never their names or contents.                                                                                                         |
+| Field                | What it is                                                                                                                                                                                                                                            |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `instanceId`         | A random id created once on your computer and kept. Every channel and feedback use the same one, so we do not double-count you. It is not tied to your name or account unless you link this install to your account while sharing usage data (below). |
+| `dorkosVersion`      | Which version of DorkOS you are running.                                                                                                                                                                                                              |
+| `os`                 | Your platform and chip type, like `darwin-arm64`. Not your hostname.                                                                                                                                                                                  |
+| `runtimesConfigured` | Which agent runtimes you have turned on, like Claude Code or Codex.                                                                                                                                                                                   |
+| `tunnelEnabled`      | Whether you use the tunnel to reach DorkOS from your phone. True or false only.                                                                                                                                                                       |
+| `cloudLinked`        | Whether this install is linked to a DorkOS account. True or false only.                                                                                                                                                                               |
+| `counts`             | Rough totals of your agents, tasks, and chat apps and other bridges. Just numbers, never their names or contents.                                                                                                                                     |
 
 ## What it never sends
 
@@ -133,13 +133,13 @@ Before anything leaves your machine, home directories and full file paths are st
 
 When you link this install to a DorkOS account, this install's usage data can be tied to your account.
 
-- On the builds we publish, it follows the feature-usage channel: while that channel sends, the data is tied to your account. The card says so. While usage data is being shared, the **Link usage counts to your account** box starts ticked when you link, and you can untick it. If your settings already have account linking turned off, it stays off, and the card says that too.
-- On a build from source, it is off until you turn it on with the checkbox in the account-link flow, in Settings under DorkOS account.
+- On the builds we publish, it follows the feature-usage channel: while that channel sends, the data is tied to your account. It has no switch of its own, and the card says so. If your settings already have account linking turned off, it stays off, and the card says that too.
+- On a build from source, it is off, unless an earlier version turned it on. Even then it needs the feature-usage channel on.
 - It only takes effect at link time. If you link first and it turns on later, the connection happens the next time you link, not retroactively.
 - The environment kill switches turn it off too: with `DO_NOT_TRACK=1` or `DORKOS_TELEMETRY_DISABLED=1` set, nothing is connected.
 - It sends one more thing: this install's random `instanceId`, with the link request. Our analytics then treats your install, your account, and your visits to dorkos.ai while signed in (if you allow analytics cookies there) as one record. The counts themselves are the same ones described above, but they are no longer anonymous to us. The link uses a random account id, never your name or email.
 
-Turning it off (the checkbox, or turning off feature-usage events) takes effect from the next event DorkOS sends: usage events ask for no profile again. It does not undo a link already made. To remove the joined record, delete your DorkOS account, which asks PostHog to erase it, or email us.
+To stop it, turn off feature-usage events, or unlink this computer from your account. You can't keep sharing usage data and stop only the link. Either way takes effect from the next event DorkOS sends: usage events ask for no profile again. Unlinking stops new links, but it does not undo a link already made. To remove the joined record, delete your DorkOS account, which asks PostHog to erase it, or email us.
 
 ## AI run metadata (a separate opt-in)
 
@@ -322,7 +322,7 @@ From version 0.148.0, here is what each kind of install does for someone who has
 
 - This covers the three anonymous counts and the account link: the daily ping, install counts, feature-usage events, and linking them to your DorkOS account. Crash reports and AI run summaries stay off until you turn them on.
 - In the EU, the EEA, the UK and Switzerland, the card asks rather than tells. It has two equal buttons, and nothing sends until you press one. DorkOS guesses your region from the language and time zone settings on your computer and in your browser, never from your IP address. If it cannot tell, you get the choice too. If a server is already sending and you open it from a browser that needs the choice, sending pauses until you press a button.
-- If this install is linked to a DorkOS account, your counts are tied to that account while sharing is on, unless you untick the box when you link ([linking analytics to your account](#linking-analytics-to-your-account)).
+- If this install is linked to a DorkOS account, your counts are tied to that account while sharing is on, unless your settings already have account linking turned off ([linking analytics to your account](#linking-analytics-to-your-account)).
 - A choice you already made is kept. If you said no, you stay off. An upgrade never changes your answer. If you never answered, you see the new notice or card first; outside the EU, EEA, UK and Switzerland, sharing then starts.
 - The off switches always win, on every build: `DO_NOT_TRACK=1`, `DORKOS_TELEMETRY_DISABLED=1`, `dorkos telemetry disable`, the **Privacy & Data** tab, and the card's **Turn off sharing** button.
 - None of it ever carries your prompts, code, files or chats.

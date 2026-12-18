@@ -11,8 +11,8 @@
  * - The whole pipeline, with the real resolver and the real fetcher, because
  *   the composition is what the ticket is about — each half looked fine alone.
  * - Each door an address passes on its way to `git`: `PackageFetcher`'s one
- *   git path (`fetchGitTree`, which every git source form and the legacy
- *   bare-`gitUrl` entry share since DOR-2248) and the update check's
+ *   git path (`fetchGitTree`, which every git source form shares since
+ *   DOR-2248) and the update check's
  *   `lookupCommitSha`.
  *
  * Git itself is a fake `GitTreeSource`, and `node:child_process` is mocked at
@@ -326,9 +326,9 @@ describe('install addresses — the git seam in PackageFetcher', () => {
       const pkgDir = path.join(boundaryRoot, 'my-plugin');
       await mkdir(pkgDir, { recursive: true });
 
-      const result = await fetcher.fetchFromGit({
+      const result = await fetcher.fetchPackage({
         packageName: 'x',
-        gitUrl: pathToFileURL(pkgDir).href,
+        source: { source: 'url', url: pathToFileURL(pkgDir).href },
       });
 
       expect(result.path).toBe(pkgDir);
@@ -339,7 +339,10 @@ describe('install addresses — the git seam in PackageFetcher', () => {
 
     it('refuses a file:// package outside the boundary', async () => {
       await expect(
-        fetcher.fetchFromGit({ packageName: 'x', gitUrl: pathToFileURL(outside).href })
+        fetcher.fetchPackage({
+          packageName: 'x',
+          source: { source: 'url', url: pathToFileURL(outside).href },
+        })
       ).rejects.toBeInstanceOf(BoundaryError);
 
       expect(git.lookup).not.toHaveBeenCalled();
@@ -354,7 +357,7 @@ describe('install addresses — the git seam in PackageFetcher', () => {
       const climbing = `file://${boundaryRoot}/../${path.basename(outside)}`;
 
       await expect(
-        fetcher.fetchFromGit({ packageName: 'x', gitUrl: climbing })
+        fetcher.fetchPackage({ packageName: 'x', source: { source: 'url', url: climbing } })
       ).rejects.toBeInstanceOf(BoundaryError);
 
       expect(git.lookup).not.toHaveBeenCalled();
@@ -369,7 +372,7 @@ describe('install addresses — the git seam in PackageFetcher', () => {
       const encoded = `file://${boundaryRoot}/%2e%2e/${path.basename(outside)}`;
 
       await expect(
-        fetcher.fetchFromGit({ packageName: 'x', gitUrl: encoded })
+        fetcher.fetchPackage({ packageName: 'x', source: { source: 'url', url: encoded } })
       ).rejects.toBeInstanceOf(BoundaryError);
 
       expect(git.lookup).not.toHaveBeenCalled();
@@ -380,7 +383,10 @@ describe('install addresses — the git seam in PackageFetcher', () => {
       // The one host segment `fileURLToPath` accepts rather than rejecting, so
       // it is the one that still reaches the boundary check.
       await expect(
-        fetcher.fetchFromGit({ packageName: 'x', gitUrl: `file://localhost${outside}` })
+        fetcher.fetchPackage({
+          packageName: 'x',
+          source: { source: 'url', url: `file://localhost${outside}` },
+        })
       ).rejects.toBeInstanceOf(BoundaryError);
 
       expect(git.lookup).not.toHaveBeenCalled();
@@ -392,7 +398,10 @@ describe('install addresses — the git seam in PackageFetcher', () => {
       await symlink(outside, link, 'dir');
 
       await expect(
-        fetcher.fetchFromGit({ packageName: 'x', gitUrl: pathToFileURL(link).href })
+        fetcher.fetchPackage({
+          packageName: 'x',
+          source: { source: 'url', url: pathToFileURL(link).href },
+        })
       ).rejects.toBeInstanceOf(BoundaryError);
 
       expect(git.lookup).not.toHaveBeenCalled();
@@ -404,7 +413,10 @@ describe('install addresses — the git seam in PackageFetcher', () => {
       // through to the git door and is refused as an unsupported transport
       // rather than quietly bypassing the boundary check above.
       await expect(
-        fetcher.fetchFromGit({ packageName: 'x', gitUrl: `FILE://${outside}` })
+        fetcher.fetchPackage({
+          packageName: 'x',
+          source: { source: 'url', url: `FILE://${outside}` },
+        })
       ).rejects.toBeInstanceOf(UnsupportedSourceUrlError);
 
       expect(git.lookup).not.toHaveBeenCalled();
@@ -412,15 +424,9 @@ describe('install addresses — the git seam in PackageFetcher', () => {
     });
   });
 
-  it('refuses through the legacy bare-gitUrl entry as well', async () => {
-    await expect(
-      fetcher.fetchFromGit({ packageName: 'x', gitUrl: 'ext::sh -c id' })
-    ).rejects.toThrow(UNSUPPORTED_GIT_REMOTE_MESSAGE);
-  });
-
   describe('the `fetchGitTree` door on its own', () => {
     /**
-     * The door a resolver reaches without passing through `fetchFromGit` —
+     * The door a resolver reaches without passing through `fetchPackage` —
      * `FetcherDeps.fetchGitTree`, which is what `gitResolver` calls. Exercised
      * directly because every path that reaches it today is stopped earlier by
      * the source schema, so without this the line could be deleted with the

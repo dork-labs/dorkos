@@ -48,7 +48,7 @@ function refusal(code: string, message: string, body: unknown = {}) {
 afterEach(() => cleanup());
 
 describe('PublishedPagesList', () => {
-  it('lists each page with who can open it, and offers Update only on private ones', async () => {
+  it('lists each page with who can open it, and offers Update on shared ones too', async () => {
     setup([
       Q3,
       createMockPage({
@@ -60,10 +60,50 @@ describe('PublishedPagesList', () => {
     expect(await screen.findByText('Q3 deck')).toBeInTheDocument();
     expect(screen.getByText(/Only you · Version 2/)).toBeInTheDocument();
     expect(screen.getByText(/People with the password · Version 1/)).toBeInTheDocument();
-    // A shared page can't take a new version yet (the server refuses it), so it offers none.
     expect(screen.getByRole('button', { name: 'Update Q3 deck' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Update Launch list' })).not.toBeInTheDocument();
-    expect(screen.getByText('Shared pages can’t be updated here yet.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Update Launch list' })).toBeInTheDocument();
+  });
+
+  it('shows a page`s list, versions and who opened it, never naming a link or password opener', async () => {
+    const user = userEvent.setup();
+    const page = createMockPage({ ...Q3, waysIn: { list: false, password: false, link: true } });
+    const version = { files: 1, bytes: 10, publishedBy: 'laptop', savedBy: null, chat: null };
+    setup([page], {
+      getPage: vi.fn().mockResolvedValue({
+        page,
+        versions: [
+          { ...version, version: 2, digest: 'b'.repeat(64), publishedAt: new Date().toISOString() },
+          {
+            ...version,
+            version: 1,
+            digest: 'a'.repeat(64),
+            publishedAt: new Date(0).toISOString(),
+          },
+        ].map((v) => ({ ...v, readOutsideWords: false })),
+        shownFiles: [],
+        source: null,
+        list: [{ kind: 'domain', value: 'example.org' }],
+      }),
+      pageOpens: vi.fn().mockResolvedValue({
+        items: [
+          { at: '2026-01-02T12:10:00Z', way: 'link' },
+          { at: '2026-01-02T12:05:00Z', way: 'password' },
+          { at: '2026-01-02T12:00:00Z', way: 'list', email: 'sam@example.org' },
+          { at: '2026-01-02T11:00:00Z', way: 'unrecognised' },
+        ],
+        nextCursor: null,
+      }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'More for Q3 deck' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Details' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await screen.findByText('Someone with the link')).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('Someone with the password');
+    expect(dialog).toHaveTextContent('sam@example.org');
+    expect(dialog).toHaveTextContent('Someone, in a way this app doesn’t know yet');
+    expect(dialog).toHaveTextContent('Anyone at example.org');
+    expect(dialog).toHaveTextContent('Version 2');
+    expect(dialog).toHaveTextContent('Version 1');
   });
 
   it('reads every page of the list, not only the first', async () => {
@@ -120,7 +160,9 @@ describe('PublishedPagesList', () => {
     await user.click(await screen.findByRole('button', { name: 'More for Q3 deck' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Take down' }));
     expect(
-      await screen.findByText('Its link stops working and its files are deleted.')
+      await screen.findByText(
+        'Its link stops working and its files are deleted. Its open history is cleared.'
+      )
     ).toBeInTheDocument();
     expect(takeDownPage).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Take down' }));

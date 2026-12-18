@@ -446,13 +446,18 @@ export function channelDefaultStandsIn(
  * Whether this install's anonymous id may be tied to its DorkOS account
  * (`telemetry.linkAnalyticsToAccount`, ADR 261122-133041 "Account link").
  *
- * - A stored `true` is a yes, and a stored `false` is an explicit no: an old
- *   default cannot be told from a deliberate no, and silently flipping a
- *   privacy opt-out costs more trust than it gains.
+ * There is no switch for it in the app (DOR-5008): the link follows usage
+ * sharing, so turning usage off, or unlinking, is how a person stops it.
+ *
+ * - A stored `false` is an explicit no: an old default cannot be told from a
+ *   deliberate no, and silently flipping a privacy opt-out costs more trust
+ *   than it gains. The first-run card's "turn off" still writes it.
+ * - A stored `true` (from the checkbox earlier versions had) links only while
+ *   usage is on, read through {@link resolveTier1ChannelConsent}. No app
+ *   control writes `true` any more.
  * - With no stored value, on an official build (`channelDefault` other than
- *   `off`), linking follows the usage channel, read through
- *   {@link resolveTier1ChannelConsent}. Elsewhere no stored value is a no, as
- *   before the ADR: a source build only ever links on a stored `true`.
+ *   `off`), linking follows the usage channel too. Elsewhere no stored value
+ *   is a no: a source build links only on an old stored `true`.
  * - An env kill switch turns it off, always.
  *
  * New installs store no value (the schema seeds none since DOR-4999 part 2);
@@ -469,8 +474,7 @@ export function resolveAccountLinkConsent(
 ): boolean {
   if (config == null || isTelemetryDisabledByEnv(env)) return false;
   const stored = config.linkAnalyticsToAccount;
-  if (stored === true) return true;
   if (stored === false) return false;
-  if (channelDefault == null || channelDefault === 'off') return false;
+  if (stored !== true && (channelDefault == null || channelDefault === 'off')) return false;
   return resolveTier1ChannelConsent(config, 'usage', env, channelDefault);
 }
