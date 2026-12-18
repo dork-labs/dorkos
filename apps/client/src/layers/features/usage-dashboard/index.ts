@@ -6,6 +6,8 @@
  * @module features/usage-dashboard
  */
 export { UsageDashboard } from './ui/UsageDashboard';
+export { UsageHeader } from './ui/UsageHeader';
+export { ClearUsageHistory } from './ui/ClearUsageHistory';
 export { UsageStatTiles } from './ui/UsageStatTiles';
 export { UsageDailyChart } from './ui/UsageDailyChart';
 export { UsageBreakdown } from './ui/UsageBreakdown';

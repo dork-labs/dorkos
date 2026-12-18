@@ -11,11 +11,13 @@ import {
   type ActivityView,
 } from '@/layers/features/activity-feed-page';
 import {
+  ClearUsageHistory,
   dailySeries,
   dayKey,
   sumGroups,
   UsageBreakdown,
   UsageDailyChart,
+  UsageHeader,
   UsageStatTiles,
 } from '@/layers/features/usage-dashboard';
 import type { AuditEvent } from '@dorkos/shared/audit-schemas';
@@ -184,8 +186,20 @@ export function ActivityShowcases() {
 
       <PlaygroundSection
         title="Usage view"
-        description="The Usage view's parts with made-up data: stat tiles, the daily chart and the breakdown."
+        description="The Usage view's parts with made-up data: the header and its options menu, stat tiles, the daily chart and the breakdown."
       >
+        <ShowcaseLabel>Header with the options menu</ShowcaseLabel>
+        <ShowcaseDemo responsive>
+          <UsageHeader
+            range="7d"
+            onRangeChange={() => {}}
+            agentLabel={null}
+            model={null}
+            onClearAgent={() => {}}
+            onClearModel={() => {}}
+            options={<ClearUsageHistory />}
+          />
+        </ShowcaseDemo>
         <ShowcaseLabel>Stat tiles</ShowcaseLabel>
         <ShowcaseDemo responsive>
           <UsageStatTiles
