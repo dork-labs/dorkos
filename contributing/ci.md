@@ -134,6 +134,15 @@ Queue settings: squash, `ALLGREEN`, build up to 5 at a time, merge at least 3 (a
 - **Adding a shell fixture suite** is adding the file: `scripts/run-scripts-suites.sh` finds every `scripts/test-*.sh` and `.agents/skills/*/scripts/test-*.sh`. A suite runs in the required `fixtures` job unless its first 15 lines say `# scripts-suite-lane: harness`.
 - **Capacity.** The org has 60 concurrent jobs. One push to a PR starts about 14 to 20 jobs plus four browser shards; twenty agents pushing once fill the pool several times over. That is why no remedy here is "push an empty commit".
 
+## Telemetry in test runs
+
+**Every test, QA and CI run of DorkOS sets `DO_NOT_TRACK=1`.** It is the kill switch in `packages/shared/src/telemetry-consent.ts`, and it turns every outbound channel off whatever the config says.
+
+- **What sends by default.** Only a build stamped by an official release workflow: the published npm package (and Homebrew, which installs it), the signed desktop app, and the official Docker image. It sends only on an install nobody has answered for, only outside the regions that need a choice (there it waits for a yes), and only after the first-run notice or card has been shown. A source build, a local pack, a local image and a local desktop package carry no stamp and send nothing (`resolveChannelDefault`).
+- **So the runs that need the switch** are the ones that start a published or packaged build: a QA cold boot of `npx dorkos`, release checks, upgrade tests, and packaged probes in CI. A fresh home from them looks like a real install in analytics.
+- **Workflows.** Each file in `.github/workflows/` sets `DO_NOT_TRACK: '1'` in its top-level `env:`, once, so no step can forget. `pnpm check:ci-do-not-track` fails the required `typecheck` job on a workflow without it (job-level and step-level `env:` do not count). A new workflow starts with the line. The one exemption is `claude-code-review.yml`, which only runs the review action and never DorkOS code (`EXEMPT_WORKFLOWS` in `scripts/ci/do-not-track.ts`).
+- **Harnesses started by hand.** The e2e server helper (`apps/e2e/throwaway-home.ts`), the two-desktop launcher, the desktop proof scripts and the shell smoke scripts set it themselves, so a local run is covered too. A new harness that starts a packaged or published build sets it in the child's environment.
+
 ## Ratchets
 
 A ratchet is a count held in a committed baseline file that may only fall: files over 500 lines, mocks of our own modules, each package's test budget, imports across the server's walls, design-token misses, API lint findings, unused code. `scripts/ratchets/registry.ts` is the one list of them; `pnpm ratchet --help` says how to run and fix them.

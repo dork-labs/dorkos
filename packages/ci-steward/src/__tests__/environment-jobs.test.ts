@@ -131,7 +131,10 @@ describe('checkEnvironmentJobs on the real workflows', () => {
   });
 
   it('fails when a workflow-level env: reads an environment secret', () => {
-    const change = swap('\njobs:\n', '\nenv:\n  K: ${{ secrets.neon_api_key }}\n\njobs:\n');
+    const change = swap(
+      "  DO_NOT_TRACK: '1'\n",
+      "  DO_NOT_TRACK: '1'\n  K: ${{ secrets.neon_api_key }}\n"
+    );
     expect(run({ file: 'neon-preview-sweep.yml', change })).toEqual([
       ['environment-secrets/workflow-env', '.github/workflows/neon-preview-sweep.yml', 'env'],
     ]);
@@ -160,7 +163,10 @@ describe('checkEnvironmentJobs on the real workflows', () => {
   });
 
   it('fails when a workflow-level env: dumps every secret', () => {
-    const change = swap('\njobs:\n', '\nenv:\n  ALL: ${{ toJSON(secrets) }}\n\njobs:\n');
+    const change = swap(
+      "  DO_NOT_TRACK: '1'\n",
+      "  DO_NOT_TRACK: '1'\n  ALL: ${{ toJSON(secrets) }}\n"
+    );
     expect(run({ file: 'neon-preview-sweep.yml', change })).toEqual([
       ['environment-secrets/wholesale', '.github/workflows/neon-preview-sweep.yml', 'env'],
     ]);

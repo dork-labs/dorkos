@@ -62,6 +62,8 @@ on:
   workflow_dispatch:
 
 env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 # One group per ref, cancelling: the newest merge's builds are the ones worth
