@@ -59,6 +59,15 @@ export const desktopEnvDocs = {
       "Turns off telemetry and the app's own update checks. On a Mac the app also reads it from the login shell and passes it to the server.",
     secret: false,
   },
+  DORKOS_TELEMETRY_SINK: {
+    description:
+      "Where telemetry goes. The app's own crash reports are sent only when it names DorkOS or is unset.",
+    secret: false,
+  },
+  DORKOS_TELEMETRY_DEBUG: {
+    description: "Prints each of the app's own crash reports instead of sending it.",
+    secret: false,
+  },
   DORKOS_DESKTOP_SUPPRESS_HEARTBEAT: {
     description:
       'When 1, the app ignores the window saying it is alive, to test what happens when a window stops answering.',

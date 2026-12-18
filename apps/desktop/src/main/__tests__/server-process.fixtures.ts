@@ -172,12 +172,16 @@ export async function startupError(started: Promise<number>): Promise<Error> {
 }
 
 /**
- * The supervisor installs a process-wide `unhandledRejection` logger, and
- * every test re-imports it through `vi.resetModules()`. Snapshot the listener
- * list so those copies never accumulate into a MaxListeners warning — and so a
- * listener a test registers itself is always removed.
+ * The supervisor installs process-wide `unhandledRejection` and
+ * `uncaughtExceptionMonitor` listeners, and every test re-imports it through
+ * `vi.resetModules()`. Snapshot both lists so those copies never accumulate
+ * into a MaxListeners warning — and so a listener a test registers itself is
+ * always removed.
  */
-let originalRejectionListeners: Array<(...args: unknown[]) => void> = [];
+const SAFETY_NET_EVENTS = ['unhandledRejection', 'uncaughtExceptionMonitor'] as const;
+let originalListeners = new Map<string, Array<(...args: unknown[]) => void>>();
+/** `process` as a plain emitter: its typed overloads take one event name, not a union. */
+const processEvents: NodeJS.EventEmitter = process;
 
 /**
  * Pin every `startServer` in this file to a port nothing is using, so the
@@ -210,9 +214,12 @@ async function pinFreePort(): Promise<void> {
 export function useServerProcessHarness(): void {
   beforeEach(async () => {
     vi.resetModules();
-    originalRejectionListeners = process.listeners('unhandledRejection') as Array<
-      (...args: unknown[]) => void
-    >;
+    originalListeners = new Map(
+      SAFETY_NET_EVENTS.map((event) => [
+        event,
+        processEvents.listeners(event) as Array<(...args: unknown[]) => void>,
+      ])
+    );
     (await getElectronMock()).resetElectronMock();
     const childProcess = await getChildProcessMock();
     childProcess.resetChildProcessMock();
@@ -233,7 +240,9 @@ export function useServerProcessHarness(): void {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
-    process.removeAllListeners('unhandledRejection');
-    for (const listener of originalRejectionListeners) process.on('unhandledRejection', listener);
+    for (const event of SAFETY_NET_EVENTS) {
+      processEvents.removeAllListeners(event);
+      for (const listener of originalListeners.get(event) ?? []) processEvents.on(event, listener);
+    }
   });
 }
