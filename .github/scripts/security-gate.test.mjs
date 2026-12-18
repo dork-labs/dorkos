@@ -454,6 +454,7 @@ test('prGatesSignoff verifies a real signed marker end to end through pr-gates-c
       pull: {
         head: { sha: SHA40, repo: { full_name: 'made-up/repo' } },
         base: { repo: { full_name: 'made-up/repo' } },
+        user: { login: 'made-up-dev' },
         changed_files: 1,
       },
       statuses: [],

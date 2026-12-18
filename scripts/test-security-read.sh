@@ -307,7 +307,7 @@ export GH=$tmp/gh
 pr() {
   jq -n --rawfile body "$1" --arg a "${2:-OWNER}" --arg hr "${3:-made-up/repo}" --arg h "$HEAD_SHA" \
     '{head: {sha: $h, ref: "topic", repo: {full_name: $hr}}, base: {ref: "main", repo: {full_name: "made-up/repo"}},
-      body: $body, author_association: $a, title: "ci(review): x", changed_files: 2}' >"$fx/pull"
+      body: $body, author_association: $a, user: {login: "made-up-dev"}, title: "ci(review): x", changed_files: 2}' >"$fx/pull"
 }
 files() { printf '%s\n' "$@" | jq -R '{filename: ., status: "modified", additions: 1, deletions: 0, patch: "@@ -1 +1 @@\n-a\n+b"}' | jq -s . >"$fx/files"; }
 reset_pr() {
