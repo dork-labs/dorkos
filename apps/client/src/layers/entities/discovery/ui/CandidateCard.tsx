@@ -118,7 +118,7 @@ export function CandidateCard({
         <div className="flex flex-wrap items-center gap-1.5">
           <HoverCard openDelay={300}>
             <HoverCardTrigger asChild>
-              <Badge variant="secondary" className="hover:bg-secondary/80 cursor-default">
+              <Badge className="hover:bg-secondary/80 cursor-default">
                 {hints.detectedRuntime}
               </Badge>
             </HoverCardTrigger>
@@ -134,7 +134,7 @@ export function CandidateCard({
             hints.inferredCapabilities.map((cap) => (
               <Tooltip key={cap}>
                 <TooltipTrigger asChild>
-                  <Badge size="xs" variant="outline" className="cursor-default">
+                  <Badge size="xs" className="cursor-default">
                     {cap}
                   </Badge>
                 </TooltipTrigger>

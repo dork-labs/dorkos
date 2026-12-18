@@ -9,7 +9,7 @@ import {
   Suspense,
 } from 'react';
 import { motion } from 'motion/react';
-import { X, Paperclip } from 'lucide-react';
+import { X } from 'lucide-react';
 import { cn } from '@/layers/shared/lib';
 import { useIsTouchOnly } from '@/layers/shared/model';
 import { pageHeadingHasFocus } from '@/layers/shared/ui';
@@ -27,6 +27,7 @@ import type { ComposerFieldHandle, ComposerFieldProps } from './field/ComposerFi
  */
 const LexicalField = lazy(() => import('./field/LexicalField'));
 import { InputActionButton } from './InputActionButton';
+import { AttachMenu } from './attach/AttachMenu';
 
 export interface ComposerInputHandle {
   focus: () => void;
@@ -155,7 +156,7 @@ export interface ComposerInputProps {
    */
   paletteListboxId?: string;
   onCursorChange?: (pos: number) => void;
-  /** Callback when files are selected via the paperclip button. */
+  /** Callback when files are picked from the paperclip's Files, Photos or Camera. */
   onAttach?: (files: File[]) => void;
   /** Custom placeholder text for the textarea. Defaults to "Send a message…". */
   placeholder?: string;
@@ -295,7 +296,6 @@ export function ComposerInput({
   ref,
 }: ComposerInputProps) {
   const fieldRef = useRef<ComposerFieldHandle>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [isFocused, setIsFocused] = useState(false);
   const [tabbedIn, setTabbedIn] = useState(false);
   // The field reports its editing surface once it has one; until then the
@@ -480,29 +480,7 @@ export function ComposerInput({
           !onAttach && 'pl-3'
         )}
       >
-        {onAttach && (
-          <>
-            <input
-              ref={fileInputRef}
-              type="file"
-              className="hidden"
-              multiple
-              onChange={(e) => {
-                const files = Array.from(e.target.files ?? []);
-                if (files.length > 0) onAttach(files);
-                e.target.value = '';
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="focus-ring text-muted-foreground hover:text-foreground flex shrink-0 items-center justify-center rounded-md px-1.5 py-1 transition-colors disabled:opacity-50"
-              aria-label="Attach file"
-            >
-              <Paperclip className="size-4" />
-            </button>
-          </>
-        )}
+        {onAttach && <AttachMenu onAttach={onAttach} />}
         {richText ? (
           // The fallback is the TEXTAREA, not a spinner: a composer that is
           // briefly un-typeable is worse than one that is briefly plain, and

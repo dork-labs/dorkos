@@ -4,7 +4,7 @@ title: Two advisory workflows stop starting on pull requests that can't reach th
 kind: experiment
 status: active
 actor: agent
-gates: [wf.harness-windows.harness-windows, wf.site-build.site-build]
+gates: [wf.check-harness-windows.harness-windows, wf.check-site-build.site-build]
 prs: [3310]
 hypothesis:
   metric: tracked.job-minutes-per-merged-pr
@@ -35,7 +35,7 @@ paths don't reach shows up as a queue ejection rather than on the PR.
 **The expected move is small and noisy.** About 2%, because `test` dominates
 the job minutes. A busy week can hide it, so read the before and after by hand.
 
-**Revert if** `wf.harness-windows.harness-windows` or `wf.site-build.site-build`
+**Revert if** `wf.check-harness-windows.harness-windows` or `wf.check-site-build.site-build`
 causes more queue ejections with a real fix behind them in the after-window than
 in the window before: that means the PR leg was catching things and the paths
 are too narrow.

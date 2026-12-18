@@ -5,8 +5,8 @@ kind: hygiene
 status: proposed
 actor: agent
 gates:
-  - wf.windows-ordinary-smoke-witness.producer
-  - wf.windows-ordinary-smoke-witness.native
+  - wf.check-windows-ordinary-smoke-witness.producer
+  - wf.check-windows-ordinary-smoke-witness.native
 prs: []
 ratchet-release: []
 field-changes: []

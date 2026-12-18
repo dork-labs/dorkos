@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DorkOS API",
-    "version": "0.154.0",
+    "version": "0.155.0",
     "description": "The DorkOS server's HTTP and SSE API: sessions, agents, rooms, connections and the rest of the app, served on this computer. From this computer, an operation that takes the sign-in cookie or a personal API key needs neither while \"Ask for a password on this computer too\" is off, which is how DorkOS installs (`dorkos auth enable` turns it on). A request from another device always needs one. A call that another computer relays here is refused, and on a hub the owner signs in with their DorkOS account."
   },
   "servers": [
@@ -400,7 +400,8 @@
           "page_changed",
           "not_publishable",
           "publish_limit",
-          "sharing_off"
+          "sharing_off",
+          "link_not_available"
         ],
         "description": "The machine-readable failure code. Permanent once published."
       },
@@ -13831,6 +13832,19 @@
             },
             "maxItems": 20
           },
+          "requestedConnectorReads": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20
+          },
+          "approvedConnectorReads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovedConnectorRead"
+            }
+          },
           "folderRules": {
             "type": "object",
             "properties": {
@@ -14070,6 +14084,46 @@
           "dontAsk",
           "bypassPermissions",
           "auto"
+        ]
+      },
+      "ApprovedConnectorRead": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ConnectorReadMatch"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "agentId": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "agentId"
+            ]
+          }
+        ]
+      },
+      "ConnectorReadMatch": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string"
+          },
+          "connectionId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
+          },
+          "operationRevisionId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
+          }
+        },
+        "required": [
+          "request",
+          "connectionId",
+          "operationRevisionId"
         ]
       },
       "TaskRunPlace": {
@@ -14766,6 +14820,88 @@
           }
         },
         "additionalProperties": false
+      },
+      "TaskConnectorReadsResponse": {
+        "type": "object",
+        "properties": {
+          "reads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskConnectorRead"
+            }
+          }
+        },
+        "required": [
+          "reads"
+        ]
+      },
+      "TaskConnectorRead": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string"
+          },
+          "toolkit": {
+            "type": "string"
+          },
+          "operationSlug": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "ready",
+              "stale",
+              "refused"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "no_agent",
+              "no_connection",
+              "several_connections",
+              "not_granted",
+              "not_a_read",
+              "unavailable"
+            ]
+          },
+          "connectionId": {
+            "type": "string"
+          },
+          "connectionLabel": {
+            "type": "string"
+          },
+          "operationRevisionId": {
+            "type": "string"
+          },
+          "toolkitVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "request",
+          "toolkit",
+          "operationSlug",
+          "status"
+        ]
+      },
+      "ApproveTaskConnectorReadsRequest": {
+        "type": "object",
+        "properties": {
+          "reads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorReadMatch"
+            },
+            "minItems": 1,
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "reads"
+        ]
       },
       "CancelTaskRunResponse": {
         "type": "object",
@@ -16772,6 +16908,9 @@
             ],
             "description": "Set on a `halted` line when one agent is still working, in its own chat, on work this room handed off (DOR-5563). A room's Stop does not reach that work, so the line says it goes on and links the chat where it is stopped. The chat is the agent's own, not its room seat, so its id stays good."
           },
+          "sharedFrom": {
+            "$ref": "#/components/schemas/RoomSharedFrom"
+          },
           "greeting": {
             "type": "string",
             "enum": [
@@ -17053,6 +17192,46 @@
           "question",
           "elicitation"
         ]
+      },
+      "RoomSharedFrom": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The chat that wrote the draft."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "direct",
+              "spin-off",
+              "scheduled-task",
+              "heartbeat",
+              "room",
+              "other"
+            ]
+          },
+          "runtime": {
+            "type": "string",
+            "description": "The runtime that chat runs on, when known."
+          },
+          "draftedAt": {
+            "type": "string",
+            "description": "When that chat handed the draft over (ISO 8601)."
+          },
+          "replies": {
+            "type": "boolean",
+            "description": "Whether a chat message reaches that chat, so a reply can be passed on to it."
+          }
+        },
+        "required": [
+          "sessionId",
+          "kind",
+          "draftedAt",
+          "replies"
+        ],
+        "description": "Set on a post an agent's room chat made from a draft another of that agent's chats handed it (DOR-4065). The app never shows it; agents read it in room history and their turn context. It names no chat: a chat id opens nothing without that chat's own access. Only the server writes it."
       },
       "MentionSpan": {
         "type": "object",
@@ -48541,6 +48720,253 @@
         },
         "operationId": "tasks.approveFile",
         "x-stability": "stable"
+      }
+    },
+    "/api/tasks/{id}/connector-reads": {
+      "post": {
+        "operationId": "tasks.approveConnectorReads",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Approve a schedule’s connected-app reads",
+        "description": "Approves the matches you saw: each names its request, account and exact operation revision, which must still be what `GET` answers (DOR-4832). Its Never ask runs may then make that read, and only that one, while the file still asks for it. An approval never moves to a newer revision by itself. Only a person can use it, never from the network, and it waits for the owner to confirm it’s them.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveTaskConnectorReadsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Each request, as it matches now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskConnectorReadsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body names no read, or the schedule has no agent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only a person can do this, and not from the network",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Schedule not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Connected apps are off on this computer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: a read changed since you looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "stable"
+      },
+      "get": {
+        "operationId": "tasks.view_connector_reads",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "See what a schedule’s connected-app reads match",
+        "description": "**Preview.** This operation may change in any release.\n\nEach read from a connected app the schedule’s file asks for, as it matches the owner’s grants now: the account and the exact operation version, or why it can’t be approved.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The schedule."
+            },
+            "required": true,
+            "description": "The schedule.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "See what a schedule’s connected-app reads match result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskConnectorReadsResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
       }
     },
     "/api/tasks/runs/{id}": {
@@ -97921,7 +98347,7 @@
           "Page"
         ],
         "summary": "Save a new version of a published page",
-        "description": "**Preview.** This operation may change in any release.\n\nCopy a published page`s source again and save it as a new version. Send the digest page.preview answered for the page, and the page as page.get answered it (`expect`).",
+        "description": "**Preview.** This operation may change in any release.\n\nCopy a published page`s source again and save it as a new version. Send the digest page.preview answered for the page, and the page as page.get answered it (`expect`). On a shared page, everyone who can open it sees the new version unless one is pinned.",
         "parameters": [
           {
             "schema": {
@@ -98282,6 +98708,34 @@
                           "description": "What it was copied from, when this app recorded it."
                         }
                       ]
+                    },
+                    "list": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "address",
+                              "domain"
+                            ],
+                            "description": "A single mailbox, or every mailbox at a domain."
+                          },
+                          "value": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 254,
+                            "description": "The address, or the domain written without `@`. A domain matches exactly; each subdomain is its own entry."
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "value"
+                        ],
+                        "description": "One entry on a page`s list. A domain lets in anyone who can receive mail there, through groups, aliases and forwards too."
+                      },
+                      "description": "The addresses and domains on the page`s list. Only to a person in the app, never an agent."
                     }
                   },
                   "required": [
@@ -98553,6 +99007,203 @@
         }
       }
     },
+    "/api/pages/{pageId}/opens": {
+      "get": {
+        "operationId": "page.opens",
+        "x-stability": "preview",
+        "tags": [
+          "Page"
+        ],
+        "summary": "Read who opened a published page",
+        "description": "**Preview.** This operation may change in any release.\n\nWho opened one published page, newest first: how each got in, and the address of the owner or a list entry. Someone with the link or the password is never named.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "A published page`s id on DorkOS Publish; the id in `dork:page:<id>`."
+            },
+            "required": true,
+            "description": "A published page`s id on DorkOS Publish; the id in `dork:page:<id>`.",
+            "name": "pageId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read who opened a published page result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string"
+                          },
+                          "way": {
+                            "type": "string",
+                            "description": "owner, list, password, link, or unrecognised."
+                          },
+                          "email": {
+                            "type": "string",
+                            "description": "Only for the owner and a list entry."
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "way"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/pages/{pageId}/password": {
       "post": {
         "operationId": "page.share_password",
@@ -98578,6 +99229,154 @@
         "responses": {
           "200": {
             "description": "Share a published page with a password result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "page": {
+                      "$ref": "#/components/schemas/PublishedPage"
+                    },
+                    "password": {
+                      "type": "string",
+                      "description": "The new password, shown this once and only to a person. An agent never receives it."
+                    }
+                  },
+                  "required": [
+                    "page"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pages/{pageId}/shared-link": {
+      "post": {
+        "operationId": "page.share_link",
+        "x-stability": "preview",
+        "tags": [
+          "Page"
+        ],
+        "summary": "Share a published page by link",
+        "description": "**Preview.** This operation may change in any release.\n\nLet anyone with a published page`s link open it. This turns its password off, so people who opened it with the password need the link instead. Stop with page_unshare.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "A published page`s id on DorkOS Publish; the id in `dork:page:<id>`."
+            },
+            "required": true,
+            "description": "A published page`s id on DorkOS Publish; the id in `dork:page:<id>`.",
+            "name": "pageId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Share a published page by link result",
             "content": {
               "application/json": {
                 "schema": {

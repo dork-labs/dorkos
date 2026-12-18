@@ -173,17 +173,12 @@ function PackageRow({
           <PackageTypeBadge type={type} adapterType={adapterType} />
           {isDevLink && <DevLinkTag />}
           {installation.heldBack && (
-            <Badge
-              variant="outline"
-              className="border-amber-500/60 text-amber-700 dark:text-amber-300"
-            >
+            <Badge className="border-amber-500/60 text-amber-700 dark:text-amber-300">
               Held back
             </Badge>
           )}
-          {isActiveShape && <Badge variant="secondary">Active</Badge>}
-          <Badge variant="outline" className="font-mono">
-            v{version}
-          </Badge>
+          {isActiveShape && <Badge>Active</Badge>}
+          <Badge className="font-mono">v{version}</Badge>
           {scope === 'agent-local' && (
             <span className="text-3xs rounded-full bg-blue-100 px-1.5 py-0.5 font-medium text-blue-700 dark:bg-blue-900 dark:text-blue-300">
               Local

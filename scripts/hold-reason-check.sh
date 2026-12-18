@@ -17,7 +17,7 @@
 # Passes when the PR has no `hold` label, or when one of its comments starts
 # with `hold:` and says something after it, and the newest such reason does not
 # only wait on Security. Fails otherwise, naming the fix.
-# Run by .github/workflows/hold-reason.yml, an advisory check (never required).
+# Run by .github/workflows/queue-hold-reason.yml, an advisory check (never required).
 #
 # `--reason "<text>"` judges one reason and reads nothing from GitHub: exit 0
 # when it may hold a PR, 1 when it only waits on Security. scripts/open-pr.sh

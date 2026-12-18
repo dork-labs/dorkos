@@ -121,7 +121,7 @@ async function runPublishedTurn(): Promise<{ prompt: string; opts: Record<string
   const agentManager: AgentRuntimeLike = {
     ensureSession: vi.fn(),
     sendMessage,
-    getSdkSessionId: vi.fn().mockReturnValue(undefined),
+    getInternalSessionId: vi.fn().mockReturnValue(undefined),
     approveTool: vi.fn().mockReturnValue(true),
     interruptQuery: vi.fn().mockResolvedValue(true),
   };

@@ -42,7 +42,7 @@
 #   .github/workflows/*.yml     every workflow EXCEPT test.yml (it chooses and
 #                               runs the suites, and a pull request runs its own
 #                               copy), security-gate.yml (test.yml's text-only
-#                               lane reads it) and build-cache.yml (it writes
+#                               lane reads it) and ci-build-cache.yml (it writes
 #                               the builds the shards restore).
 #   scripts/__tests__/**        the scripts' own vitest suites and fixture
 #   scripts/test-*.sh           suites. Other workflows run them (scripts-test,
@@ -98,7 +98,7 @@ changed=$(git -c core.quotePath=false diff --no-renames --name-only "$base" "$he
 inert() {
   case $1 in
     package.json | */package.json) return 1 ;;
-    .github/workflows/test.yml | .github/workflows/security-gate.yml | .github/workflows/build-cache.yml) return 1 ;;
+    .github/workflows/test.yml | .github/workflows/security-gate.yml | .github/workflows/ci-build-cache.yml) return 1 ;;
     scripts/test-*/*) return 1 ;;
     ci/ledger/* | scripts/__tests__/* | scripts/test-*.sh) return 0 ;;
     .github/*.md | ci/*.md | scripts/*.md) return 0 ;;

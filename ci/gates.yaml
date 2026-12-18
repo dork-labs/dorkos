@@ -26,9 +26,6 @@ gates:
   - id: wf.security-review-initialize.merge-group
     source: .github/workflows/security-review-initialize.yml
     purpose: Writes the security-review verdict on each merge group's own SHA from main's copy of the gate.
-  - id: wf.community-two-desktop.journey
-    source: .github/workflows/community-two-desktop.yml
-    purpose: On demand, runs the two-desktop Community member journey at a release tag on a macOS runner and keeps its receipt.
   - id: wf.security-gate.security-gate
     source: .github/workflows/security-gate.yml
     purpose: Requires Security approval on each exact PR head before security-sensitive changes can merge.
@@ -58,28 +55,10 @@ gates:
     source: .github/workflows/codex-binary-macos.yml
     purpose: Reports on every PR and queue build that the macOS Codex suites passed, were out of scope, or already passed on the PR head, and fails closed on anything else (DOR-4402).
 
-  # --- mac-browser-reading.yml ---
-  - id: wf.mac-browser-reading.read
-    source: .github/workflows/mac-browser-reading.yml
-    purpose: On request, reads on macOS whether http pages stay http and what flags both Agent browser windows run with, for one commit's CLI tarball.
-
-  # --- app-frame-browser.yml ---
-  - id: wf.app-frame-browser.gesture-spec
-    source: .github/workflows/app-frame-browser.yml
+  # --- check-app-frame-browser.yml ---
+  - id: wf.check-app-frame-browser.gesture-spec
+    source: .github/workflows/check-app-frame-browser.yml
     purpose: On PRs that change the app frame, runs its cross-app page spec in real Chromium, ahead of the merge queue.
-
-  # --- mutation-pilot.yml ---
-  - id: wf.mutation-pilot.shared
-    source: .github/workflows/mutation-pilot.yml
-    purpose: On request, mutation-tests packages/shared with Stryker on CI and keeps the report, to calibrate which tests catch real changes.
-
-  # --- coverage-unique.yml ---
-  - id: wf.coverage-unique.cover
-    source: .github/workflows/coverage-unique.yml
-    purpose: On request, runs one sixteenth of a package's test files one at a time with coverage and records the lines each reaches.
-  - id: wf.coverage-unique.combine
-    source: .github/workflows/coverage-unique.yml
-    purpose: On request, lists the package's test files that reach no source line another test file does not.
 
   # --- browser-test.yml ---
   - id: wf.browser-test.text-only-scope
@@ -98,20 +77,20 @@ gates:
     source: .github/workflows/browser-test.yml
     purpose: The required browser-test check; requires successful smoke shards on PRs, or the full shards and first-run journey with execution proof off PRs.
 
-  # --- build-cache.yml ---
-  - id: wf.build-cache.test-builds
-    source: .github/workflows/build-cache.yml
+  # --- ci-build-cache.yml ---
+  - id: wf.ci-build-cache.test-builds
+    source: .github/workflows/ci-build-cache.yml
     purpose: After every merge to main, builds what the test suites import and saves main's test build cache and ubuntu-latest pnpm store for the queue and pull requests. Never required.
-  - id: wf.build-cache.browser-builds
-    source: .github/workflows/build-cache.yml
+  - id: wf.ci-build-cache.browser-builds
+    source: .github/workflows/ci-build-cache.yml
     purpose: After every merge to main, builds what the browser suite boots from and saves main's browser build cache and 24.04 pnpm store for the queue and pull requests. Never required.
-  - id: wf.build-cache.prune
-    source: .github/workflows/build-cache.yml
+  - id: wf.ci-build-cache.prune
+    source: .github/workflows/ci-build-cache.yml
     purpose: After every merge to main, deletes main's older turbo build caches, keeping the newest three of each family, so per-merge saves stay inside the cache budget. Never required.
 
-  # --- cache-cleanup.yml ---
-  - id: wf.cache-cleanup.cache-cleanup
-    source: .github/workflows/cache-cleanup.yml
+  # --- ci-cache-cleanup.yml ---
+  - id: wf.ci-cache-cleanup.cache-cleanup
+    source: .github/workflows/ci-cache-cleanup.yml
     purpose: Deletes a pull request's Actions caches when it closes, and twice a day sweeps the caches of every closed or merged PR; never touches main's or an open PR's. Never required.
 
   # --- changelog-fragment-check.yml ---
@@ -180,18 +159,18 @@ gates:
     source: .github/workflows/db-check.yml
     purpose: Fails when a Drizzle schema change ships without the migration it implies.
 
-  # --- dependabot-lockfile-repair.yml ---
-  - id: wf.dependabot-lockfile-repair.find-pr
-    source: .github/workflows/dependabot-lockfile-repair.yml
+  # --- ci-dependabot-lockfile-repair.yml ---
+  - id: wf.ci-dependabot-lockfile-repair.find-pr
+    source: .github/workflows/ci-dependabot-lockfile-repair.yml
     purpose: Never gates a merge. On workflow_run, names the Dependabot PR a request run was for, read live, only when Dependabot raised it from this repository into main at that head; holds no secret.
-  - id: wf.dependabot-lockfile-repair.repair-lockfile
-    source: .github/workflows/dependabot-lockfile-repair.yml
+  - id: wf.ci-dependabot-lockfile-repair.repair-lockfile
+    source: .github/workflows/ci-dependabot-lockfile-repair.yml
     purpose: Restores the pnpm overrides block Dependabot drops from pnpm-lock.yaml, so its PRs can install at all.
 
-  # --- dependabot-lockfile-repair-request.yml ---
-  - id: wf.dependabot-lockfile-repair-request.request
-    source: .github/workflows/dependabot-lockfile-repair-request.yml
-    purpose: Never gates a merge. Does nothing on a Dependabot PR that changes a manifest or the lockfile; its finishing starts main's dependabot-lockfile-repair on workflow_run.
+  # --- ci-dependabot-lockfile-repair-request.yml ---
+  - id: wf.ci-dependabot-lockfile-repair-request.request
+    source: .github/workflows/ci-dependabot-lockfile-repair-request.yml
+    purpose: Never gates a merge. Does nothing on a Dependabot PR that changes a manifest or the lockfile; its finishing starts main's ci-dependabot-lockfile-repair on workflow_run.
 
   # --- desktop-release.yml ---
   - id: wf.desktop-release.tag-is-on-main
@@ -233,9 +212,9 @@ gates:
     source: .github/workflows/evals.yml
     purpose: Runs the credentialed eval suite against a real model on manual dispatch, under a hard spend ceiling.
 
-  # --- harness-windows.yml ---
-  - id: wf.harness-windows.harness-windows
-    source: .github/workflows/harness-windows.yml
+  # --- check-harness-windows.yml ---
+  - id: wf.check-harness-windows.harness-windows
+    source: .github/workflows/check-harness-windows.yml
     purpose: Runs the harness projection engine and CLI harness-sync suites on a real Windows runner.
 
   # --- lint.yml ---
@@ -246,9 +225,9 @@ gates:
     source: .github/workflows/lint.yml
     purpose: Full-monorepo Prettier check, ESLint for every package, and ESLint for the repo-root scripts and hooks.
 
-  # --- neon-preview-sweep.yml ---
-  - id: wf.neon-preview-sweep.sweep
-    source: .github/workflows/neon-preview-sweep.yml
+  # --- ci-neon-preview-sweep.yml ---
+  - id: wf.ci-neon-preview-sweep.sweep
+    source: .github/workflows/ci-neon-preview-sweep.yml
     purpose: Nightly, deletes Neon preview databases idle 7+ days whose git branch has no open PR; green with a notice until NEON_API_KEY is set, red when it cannot read Neon or GitHub or a delete fails. Never required.
 
   # --- operating-skills-version-check.yml ---
@@ -321,10 +300,12 @@ gates:
     source: .github/workflows/queue-reentry.yml
     purpose: Never gates a merge. After the merge queue itself takes a PR out, turns auto-merge back on once its head is green and mergeable (at most twice per head, never after a person's dequeue, a hold or a repeat failure), and asks the author once per head to merge main when it conflicts; also tells the author, once per head, of any PR with auto-merge on that conflicts with main, since GitHub then runs no checks or review on it (DOR-5098); and enqueues, once per head, a PR GitHub left out of the queue with auto-merge on for 30+ minutes and every required check green, unless someone other than the merge-tail app turned auto-merge off or dequeued it since (DOR-5633).
 
-  # --- security-verdict.yml ---
-  - id: wf.required-workflows-on-label-pr.rerun
-    source: .github/workflows/required-workflows-on-label-pr.yml
+  # --- queue-required-workflows-on-label.yml ---
+  - id: wf.queue-required-workflows-on-label.rerun
+    source: .github/workflows/queue-required-workflows-on-label.yml
     purpose: Never gates a merge. Owned by ci-steward. When hold, requeue-ok or security-reviewed is added or removed, re-runs the latest completed run of each required workflow (org ruleset 28474099's fixed ids) on the pull request's head, since the ruleset's copies do not run on label events. On pull_request since its pull_request_target original stopped starting (ledgers 261206-020000, 261208-120500).
+
+  # --- security-verdict.yml ---
   - id: wf.security-verdict.poster
     source: .github/workflows/security-verdict.yml
     purpose: Never gates a merge. Reads which bot posts the security-verdict status from main's pinned SECURITY_VERDICT_BOT_USER_ID in ci/security/signoff.sh (0 is GitHub Actions; any other id is the dedicated verdict App), so the poster switches with pr-gates and the release gate.
@@ -363,12 +344,12 @@ gates:
     source: .github/workflows/main-red-alarm.yml
     purpose: Never gates a merge. Owned by ci-steward. When a required-check workflow's newest completed push run on main is red (for the nightly Evals run, its newest scheduled run), opens one main-red issue per workflow per red stretch, comments after 60 minutes (assigning doriancollier) and then at most every 2 hours, and closes it with the minutes red once that workflow is green on main (DOR-5579); for every other workflow with scheduled runs on main, opens one "main schedule is red" issue naming its owner once its newest 2 schedule runs in a row are red, never escalates it, and closes it once green.
 
-  # --- thin-pr-shadow.yml ---
-  - id: wf.thin-pr-shadow.plan
-    source: .github/workflows/thin-pr-shadow.yml
+  # --- check-thin-pr-shadow.yml ---
+  - id: wf.check-thin-pr-shadow.plan
+    source: .github/workflows/check-thin-pr-shadow.yml
     purpose: Never gates a merge. On each non-draft pull request push, works out the thin test plan (scripts/thin-pr-plan.sh from the base commit) and uploads it, as evidence for what a thin pull request lane would run and miss (DOR-5579 step 4).
-  - id: wf.thin-pr-shadow.unit
-    source: .github/workflows/thin-pr-shadow.yml
+  - id: wf.check-thin-pr-shadow.unit
+    source: .github/workflows/check-thin-pr-shadow.yml
     purpose: Never gates a merge. Runs the thin plan's import-chosen unit tests on one or two shards (scripts/thin-pr-unit.sh) and uploads their exit code, time, chosen tests, whole-suite fallbacks and log; always green (DOR-5579 step 4).
 
   # --- red-budget.yml ---
@@ -387,7 +368,7 @@ gates:
   # --- daily-release.yml ---
   - id: wf.daily-release.due
     source: .github/workflows/daily-release.yml
-    purpose: Never gates a merge. Lets the 15:07 UTC cron or the after-push backstop go on only once today's slot has passed and no run has done it yet (timed-slot.sh), so the slot runs once a day even when GitHub drops the cron.
+    purpose: Never gates a merge. Lets the 12:07 UTC cron or the after-push backstop go on only once today's slot has passed and no run has done it yet (timed-slot.sh), so the slot runs once a day even when GitHub drops the cron.
   - id: wf.daily-release.plan
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. Once a day (and by hand), reads the release state with daily-release.sh, takes PREVIOUS from npm's latest dorkos only when its vX.Y.Z tag is that release's commit (else refuses the cut), picks P (newest main commit of 48 h with a green full run that release-gate.sh ships; for a rollback, P_prev, and for a cut that stopped after its branch, that branch's P, which the gate must still ship), plans the version with release-commit.ts, refuses the cut when main's chromium-age.ts says P's fallback Chromium is over its age limit or could not be measured (DOR-3876), and writes what it would do to the step summary (DOR-5123).
@@ -431,9 +412,9 @@ gates:
     outside_account: The cloud verdict comes from the Claude review, which runs on the subscription behind CLAUDE_CODE_OAUTH_TOKEN (wf.claude-code-review.review).
     second_path: The review's second credential, CLAUDE_CODE_OAUTH_TOKEN_FALLBACK or the opt-in CLAUDE_REVIEW_API_KEY, tried in the same run (DOR-5189), so the cloud verdict needs no person. Security's signed marker stays an exception path, not the second path.
 
-  # --- hold-reason.yml ---
-  - id: wf.hold-reason.hold-reason
-    source: .github/workflows/hold-reason.yml
+  # --- queue-hold-reason.yml ---
+  - id: wf.queue-hold-reason.hold-reason
+    source: .github/workflows/queue-hold-reason.yml
     purpose: Advisory; flags a PR carrying the hold label with no comment starting hold, so every hold says why and who lifts it.
 
   # --- not-held.yml ---
@@ -462,9 +443,9 @@ gates:
     source: .github/workflows/scripts-test.yml
     purpose: Typechecks and tests the TypeScript under scripts/, which no workspace package covers, and runs the shell suites that need node_modules; on every PR and queue entry the scope list can reach, unless the queue entry's PR head already passed it.
 
-  # --- site-build.yml ---
-  - id: wf.site-build.site-build
-    source: .github/workflows/site-build.yml
+  # --- check-site-build.yml ---
+  - id: wf.check-site-build.site-build
+    source: .github/workflows/check-site-build.yml
     purpose: Runs the marketing site's real next build so a build-time break fails here, not at the Vercel deploy.
 
   # --- test.yml ---
@@ -545,43 +526,43 @@ gates:
     source: lefthook.yml
     purpose: Refuses a push while this branch's test or browser-test pull_request run on its last pushed commit is under ten minutes old, since the push would cancel it; prints when the refusal lifts.
 
-  # --- windows-custody-witness.yml ---
-  - id: wf.windows-custody-witness.x64-producer
-    source: .github/workflows/windows-custody-witness.yml
+  # --- check-windows-custody-witness.yml ---
+  - id: wf.check-windows-custody-witness.x64-producer
+    source: .github/workflows/check-windows-custody-witness.yml
     purpose: Builds the pinned private Windows guardian and ARM64 handoff, then records the x64 and ia32 witness cases on opt-in draft PRs.
-  - id: wf.windows-custody-witness.native-arm64
-    source: .github/workflows/windows-custody-witness.yml
+  - id: wf.check-windows-custody-witness.native-arm64
+    source: .github/workflows/check-windows-custody-witness.yml
     purpose: Verifies the exact prepared handoff and records the native ARM64 witness cases on the same opt-in draft PR.
-  - id: wf.windows-custody-witness.stock-vitest
-    source: .github/workflows/windows-custody-witness.yml
+  - id: wf.check-windows-custody-witness.stock-vitest
+    source: .github/workflows/check-windows-custody-witness.yml
     purpose: Records stock Windows Vitest owner closure on separately labeled same-repository draft PRs.
-  - id: wf.windows-custody-witness.eval-x64
-    source: .github/workflows/windows-custody-witness.yml
+  - id: wf.check-windows-custody-witness.eval-x64
+    source: .github/workflows/check-windows-custody-witness.yml
     purpose: Checks owned eval child shutdown in source and emitted layouts on explicitly labeled Windows x64 drafts.
-  - id: wf.windows-custody-witness.desktop-x64
-    source: .github/workflows/windows-custody-witness.yml
+  - id: wf.check-windows-custody-witness.desktop-x64
+    source: .github/workflows/check-windows-custody-witness.yml
     purpose: Checks the unsigned Windows x64 Desktop package on request and observes parent exit only under a separate explicit draft label.
-  - id: wf.windows-custody-witness.cli-pack
-    source: .github/workflows/windows-custody-witness.yml
+  - id: wf.check-windows-custody-witness.cli-pack
+    source: .github/workflows/check-windows-custody-witness.yml
     purpose: Produces one CLI package with both Windows owners on a labeled draft and records its hashes.
-  - id: wf.windows-custody-witness.cli-exit
-    source: .github/workflows/windows-custody-witness.yml
+  - id: wf.check-windows-custody-witness.cli-exit
+    source: .github/workflows/check-windows-custody-witness.yml
     purpose: Installs the same CLI package on both native Windows architectures and observes the managed child after its parent exits.
 
-  # --- windows-package-dry-run.yml ---
-  - id: wf.windows-package-dry-run.package
-    source: .github/workflows/windows-package-dry-run.yml
+  # --- desktop-windows-package-dry-run.yml ---
+  - id: wf.desktop-windows-package-dry-run.package
+    source: .github/workflows/desktop-windows-package-dry-run.yml
     purpose: Never gates a merge. Owned by ci-steward. Daily, and on a push to main that changes a packaging input, packages the Windows installer unsigned on build-windows's windows-2022 runner with Desktop Release's own steps and installs it silently, so a runner-image or dependency break is found before the daily release.
-  - id: wf.windows-package-dry-run.alert
-    source: .github/workflows/windows-package-dry-run.yml
+  - id: wf.desktop-windows-package-dry-run.alert
+    source: .github/workflows/desktop-windows-package-dry-run.yml
     purpose: Never gates a merge. Owned by ci-steward. After a package run on main, opens one "Windows packaging dry run is red" issue per red stretch (or comments on the open one), and closes it on the next green run.
 
-  # --- windows-ordinary-smoke-witness.yml ---
-  - id: wf.windows-ordinary-smoke-witness.producer
-    source: .github/workflows/windows-ordinary-smoke-witness.yml
+  # --- check-windows-ordinary-smoke-witness.yml ---
+  - id: wf.check-windows-ordinary-smoke-witness.producer
+    source: .github/workflows/check-windows-ordinary-smoke-witness.yml
     purpose: Produces the exact guardian and inert project probe pairs for a separately selected same-repository draft.
-  - id: wf.windows-ordinary-smoke-witness.native
-    source: .github/workflows/windows-ordinary-smoke-witness.yml
+  - id: wf.check-windows-ordinary-smoke-witness.native
+    source: .github/workflows/check-windows-ordinary-smoke-witness.yml
     purpose: Records project smoke completion and missing-preparation refusal on native Windows x64 and ARM64.
 
   # --- .claude/settings.json ---

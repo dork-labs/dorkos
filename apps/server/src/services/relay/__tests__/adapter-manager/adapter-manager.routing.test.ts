@@ -13,7 +13,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { taskDispatchSubject } from '@dorkos/shared/relay-schemas';
 import { AdapterRegistry } from '@dorkos/relay';
 import type { AdapterStatus, RelayAdapter, RelayPublisher } from '@dorkos/relay';
-import { AdapterManager, normalizeAgentRuntimes } from '../../adapter-manager.js';
+import { AdapterManager } from '../../adapter-manager.js';
 import type { AdapterMeshCoreLike } from '../../adapter-manager.js';
 import { BridgeStore } from '../../chat-bridge/bridge-store.js';
 import { RoomStore } from '../../../rooms/room-store.js';
@@ -79,26 +79,6 @@ describe('AdapterManager routing', () => {
       expect(mesh.buildContext('relay.human.console.client-1')).toBeUndefined();
       expect(mesh.buildContext('relay.system.tasks.sched-1')).toBeUndefined();
     });
-  });
-
-  // DOR-768: the wrap keyed the lone runtime under a hardcoded 'claude-code',
-  // so a TestModeRuntime was invisible to every lookup and the relay went quiet.
-  it('normalizeAgentRuntimes() keys a lone runtime under its own type', () => {
-    const runtime = {
-      type: 'test-mode',
-      ensureSession: vi.fn(),
-      sendMessage: vi.fn(),
-      approveTool: vi.fn(),
-      interruptQuery: vi.fn(),
-    };
-    expect([...normalizeAgentRuntimes({ agentManager: runtime }).keys()]).toEqual(['test-mode']);
-    const bare = {
-      ensureSession: vi.fn(),
-      sendMessage: vi.fn(),
-      approveTool: vi.fn(),
-      interruptQuery: vi.fn(),
-    };
-    expect([...normalizeAgentRuntimes({ agentManager: bare }).keys()]).toEqual(['claude-code']);
   });
 
   describe('canRunTaskOnBus (DOR-1614, DOR-1636)', () => {

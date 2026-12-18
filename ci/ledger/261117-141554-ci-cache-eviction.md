@@ -15,9 +15,9 @@ gates:
   - wf.evals.credentialed
   - wf.lint.lint
   - wf.scripts-test.harness
-  - wf.site-build.site-build
+  - wf.check-site-build.site-build
   - wf.typecheck.typecheck
-  - wf.cache-cleanup.cache-cleanup
+  - wf.ci-cache-cleanup.cache-cleanup
 prs: []
 hypothesis:
   metric: 'tracked.cache-hit-rate'

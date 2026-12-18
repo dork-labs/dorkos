@@ -28,7 +28,7 @@
  * (no `preview/` prefix, made by `console`, the default flag) and `vercel-dev`
  * on the prefix.
  *
- * Usage (the nightly workflow is .github/workflows/neon-preview-sweep.yml):
+ * Usage (the nightly workflow is .github/workflows/ci-neon-preview-sweep.yml):
  *   NEON_API_KEY=… NEON_PROJECT_ID=… GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo \
  *     node scripts/neon-preview-sweep.ts [--dry-run]
  *

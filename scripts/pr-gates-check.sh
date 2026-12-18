@@ -86,6 +86,22 @@
 #     changes workflows, scripts, package manifests or lockfiles (the paths in
 #     OUTSIDE_REVIEW_PATHS) needs Security's signed review; the cloud verdict
 #     alone does not count for it. Same-repository PRs are unchanged.
+#     A PR the cloud review refuses (Dec 16): one that changes a path in
+#     ci/security/lens-refused-paths (today only claude-code-review.yml) gets
+#     no cloud verdict. On such a PR only, Security's pre-open read marker in
+#     the PR body (namespace dorkos-security-read, bound to the merge-base..head
+#     change of every file, not to a commit) counts in place of the cloud
+#     verdict, when it verifies against main's allowed_signers; the PR must come
+#     from this repository and its author be an OWNER, MEMBER or COLLABORATOR.
+#     The change is rebuilt from a blobless, depth-1 fetch of the merge-base and
+#     the head (scripts/ci/security-read.sh, SECURITY_READ gives the path;
+#     pr-gates.yml sparse-checks out main's copy and the list). Every other PR
+#     never reads the body, and is decided exactly as before.
+#     Signed-review paths: on any pull request, a change to the files that
+#     decide how Security's sign-off is counted (SIGNED_REVIEW_PATHS), or a PR
+#     from Dependabot, needs Security's own signature: its signed review, or on
+#     a PR the cloud review refuses, its pre-open read. So does a file list that
+#     is incomplete or too long to check (SIGNED_REVIEW_MAX_FILES or more).
 #
 # Fails closed: any read that fails is exit 2, and so is an `unreadable`
 # verdict. (arm-door fails open because it must never jam the queue; a required
@@ -116,6 +132,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REQUIRED_CHECKS=${REQUIRED_CHECKS:-$here/../ci/required-checks.json}
 ALLOWED_SIGNERS=${ALLOWED_SIGNERS:-$here/../ci/security/allowed_signers}
 EXACT_REVERT_CHECK=${EXACT_REVERT_CHECK:-$here/ci/exact-revert-check.sh}
+SECURITY_READ=${SECURITY_READ:-$here/ci/security-read.sh}
 SIG_NAMESPACE=dorkos-security-review
 
 usage() {
@@ -135,6 +152,7 @@ explain() {
   case "$1" in
     no-security-signoff) echo "Security has not signed off at this head: no signed review marker that verifies against main's key, and no passing cloud security-verdict." ;;
     outside-contribution-needs-signed-review) echo "this pull request comes from another repository and changes workflows, scripts, package manifests or lockfiles, so it needs Security's signed review marker at this head; the cloud security-verdict alone does not count for it." ;;
+    needs-signed-review) echo "this pull request needs Security's signed review marker at this head, or its pre-open read where the cloud review refuses the PR (the lines above say why); the cloud security-verdict alone does not count for it." ;;
     no-qa-label) echo "this PR touches config or migration code and has no qa-real-data label from QA." ;;
     qa-label-older-than-head) echo "qa-real-data was added before the latest push; QA re-checks this head." ;;
     no-design-ok) echo "this PR changes something a person sees and has no design-ok from the designer." ;;
@@ -176,11 +194,40 @@ outside_review() {
     end' "$1" 2>/dev/null || return 2
 }
 
-# SECURITY_SIGNOFF (signed | cloud | revert | none) says whether Security signed
+# Signed-review paths (review policy): on any pull request, a change to these
+# needs Security's own signature, because they decide how Security's sign-off is
+# counted; the cloud verdict alone does not count for them. A rename counts
+# under both its old and new name, and names match without regard to case. So
+# does a PR from Dependabot. A file list GitHub could not give whole, or one of
+# SIGNED_REVIEW_MAX_FILES files or more, counts the same way.
+SIGNED_REVIEW_PATHS='^\.github/workflows/(claude-code-review|security-verdict)\.yml$|^ci/security/|^scripts/(pr-gates-check|security-verdict-check)\.sh$'
+SIGNED_REVIEW_MAX_FILES=300
+
+# signed_paths <payload.json>: prints why this PR needs Security's signed review
+# (one line each; a changed path as a JSON string), or nothing. Fails closed:
+# an author it cannot read and an incomplete or overlong file list print a
+# reason; only a payload jq cannot read at all is exit 2.
+signed_paths() {
+  jq -r --arg re "$SIGNED_REVIEW_PATHS" --argjson max "$SIGNED_REVIEW_MAX_FILES" '
+    (if (.author | type) != "string" or .author == "" then "the author could not be read"
+     elif (.author | ascii_downcase) == "dependabot[bot]" then "the author is dependabot[bot]"
+     else empty end),
+    (if (.files | type) != "array" or (.changedFiles | type) != "number"
+       or (.files | length) != .changedFiles or .changedFiles == 0
+     then "the full list of changed files could not be read"
+     elif .changedFiles >= $max then "it changes \(.changedFiles) files, too many to check one by one"
+     else [.files[] | (.filename, .previous_filename) | select(type == "string")
+           | select(test($re; "i"))] | unique | .[] | "changed: \(tojson)"
+     end)' "$1" 2>/dev/null || return 2
+}
+
+# SECURITY_SIGNOFF (signed | cloud | read | revert | none) says whether Security signed
 # off at the head, or the head is an exact auto-revert that needs no sign-off
 # (REVERT_OF names it); anything else is none. SIGNED_REVIEW_ONLY=yes (an
-# outside contribution, above) means only `signed` counts. arm-door's own
-# Security-label reasons never count either way.
+# outside contribution or a signed-review path, above) means only Security's
+# own signature counts: `signed`, and for a signed-review path also `read`.
+# SIGNED_REVIEW_WHY (outside | paths) says which, outside when unset.
+# arm-door's own Security-label reasons never count either way.
 decide() {
   local line=$1 reasons="" r out=() later=() list=()
   case "$line" in
@@ -194,9 +241,16 @@ decide() {
   case "${SECURITY_SIGNOFF:-none}:${SIGNED_REVIEW_ONLY:-no}" in
     signed:*) ;;
     cloud:no) ;;
+    read:no) ;;
     revert:no) ;;
     *:no) out+=(no-security-signoff) ;;
-    *) out+=(outside-contribution-needs-signed-review) ;;
+    read:yes) [ "${SIGNED_REVIEW_WHY:-outside}" = paths ] ||
+      out+=(outside-contribution-needs-signed-review) ;;
+    *) if [ "${SIGNED_REVIEW_WHY:-outside}" = outside ]; then
+      out+=(outside-contribution-needs-signed-review)
+    else
+      out+=(needs-signed-review)
+    fi ;;
   esac
   [ -n "$reasons" ] && IFS=, read -r -a list <<<"$reasons"
   for r in ${list[@]+"${list[@]}"}; do
@@ -299,11 +353,12 @@ check_marker() {
 
 # security_signoff <pr> <head> <payload.json> <workdir>: Security's sign-off at
 # <head>, the one decision both `run` (pr-gates) and `signoff` (the merge queue's
-# security-gate, per queued PR) use. Sets SECURITY_SIGNOFF (signed | cloud | none)
-# and SIGNED_REVIEW_ONLY (yes | no) and prints why. The payload needs .statuses
-# for <head>, and .files, .changedFiles, .headRepo and .baseRepo for the PR.
+# security-gate, per queued PR) use. Sets SECURITY_SIGNOFF (signed | cloud | read |
+# none), SIGNED_REVIEW_ONLY (yes | no) and SIGNED_REVIEW_WHY (outside | paths) and
+# prints why. The payload needs .statuses for <head>, and .files, .changedFiles,
+# .headRepo, .baseRepo and .author for the PR.
 security_signoff() {
-  local pr=$1 head=$2 payload=$3 w=$4 outside n
+  local pr=$1 head=$2 payload=$3 w=$4 outside paths n
   signed_review "$pr" "$head" "$w"
   SECURITY_SIGNOFF=none
   if [ "$SIGNED" = pass ]; then
@@ -314,26 +369,107 @@ security_signoff() {
   fi
   outside=$(outside_review "$payload") ||
     err "could not tell whether #$pr comes from another repository and what it changes. Re-run this check."
-  SIGNED_REVIEW_ONLY=no
+  paths=$(signed_paths "$payload") ||
+    err "could not tell who opened #$pr and what it changes. Re-run this check."
+  SIGNED_REVIEW_ONLY=no SIGNED_REVIEW_WHY=
   if [ -n "$outside" ]; then
-    SIGNED_REVIEW_ONLY=yes
+    SIGNED_REVIEW_ONLY=yes SIGNED_REVIEW_WHY=outside
     echo "Outside contribution: this pull request comes from another repository and changes these paths, so only Security's signed review counts:"
     head -n 20 <<<"$outside" | sed 's/^/  changed: /'
     n=$(wc -l <<<"$outside" | tr -d ' ')
     [ "$n" -gt 20 ] && echo "  changed: ...and $((n - 20)) more"
   fi
+  if [ -n "$paths" ]; then
+    SIGNED_REVIEW_ONLY=yes SIGNED_REVIEW_WHY=${SIGNED_REVIEW_WHY:-paths}
+    echo "Signed review needed: only Security's own signature counts for this pull request, because:"
+    head -n 20 <<<"$paths" | sed 's/^/  /'
+    n=$(wc -l <<<"$paths" | tr -d ' ')
+    [ "$n" -gt 20 ] && echo "  ...and $((n - 20)) more"
+  fi
   if [ "$(cloud_security "$payload")" = pass ]; then
-    if [ "$SIGNED_REVIEW_ONLY" = yes ]; then
+    if [ "$SIGNED_REVIEW_WHY" = outside ]; then
       echo "The cloud Security lens passed this head (security-verdict), but for an outside contribution like this one only Security's signed review counts."
+    elif [ "$SIGNED_REVIEW_ONLY" = yes ]; then
+      echo "The cloud Security lens passed this head (security-verdict), but for this pull request only Security's own signature counts."
     else
       [ "$SECURITY_SIGNOFF" = none ] && SECURITY_SIGNOFF=cloud
       echo "The cloud Security lens passed this head (security-verdict), which counts as Security's sign-off."
     fi
   fi
+  security_read "$pr" "$head" "$payload" "$w"
   if [ "$SIGNED" != pass ] && jq -e '.labels | any(. == "security-reviewed")' "$payload" >/dev/null 2>&1; then
     echo "Note: the security-reviewed label is on this PR, but a label alone is not Security's sign-off. Security signs off with a signed review marker in a comment (or the cloud verdict passes)."
   fi
   [ "$SECURITY_SIGNOFF:$SIGNED_REVIEW_ONLY" = none:no ] && exact_revert "$pr" "$head" "$w"
+  return 0
+}
+
+# security_read <pr> <head> <payload.json> <workdir>: on a PR the cloud review
+# refuses (a path in ci/security/lens-refused-paths, by either name of a
+# rename), Security's pre-open read marker in the PR body counts in place of
+# the cloud verdict: SECURITY_SIGNOFF=read. On any other PR it returns at once
+# and prints nothing. Never for an outside contribution or an author outside
+# the repository. A read or fetch that fails is exit 2 (fail closed).
+security_read() {
+  local pr=$1 head=$2 payload=$3 w=$4 scoped pull body_head base assoc mb out rc
+  [ -r "$SECURITY_READ" ] || return 0
+  jq -r '.files[]? | (.filename, .previous_filename) | select(type == "string")' "$payload" \
+    >"$w/read-paths" 2>/dev/null || err "could not read #$pr's files. Re-run this check."
+  scoped=$(bash "$SECURITY_READ" scope <"$w/read-paths") ||
+    err "could not match #$pr's files against ci/security/lens-refused-paths. Re-run this check."
+  [ -n "$scoped" ] || return 0
+  echo "The cloud review refuses this PR: it changes $(head -n 1 <<<"$scoped") (ci/security/lens-refused-paths), so it gets no cloud verdict. Security's pre-open read marker in the PR body can stand in for it."
+  case "$SECURITY_SIGNOFF" in signed | cloud) return 0 ;; esac
+  if [ "${SIGNED_REVIEW_WHY:-}" = outside ]; then
+    echo "Pre-open read not counted: it never counts for a pull request from another repository."
+    return 0
+  fi
+  pull=$("$GH" api "repos/$REPO/pulls/$pr" --jq '{body: (.body // ""), assoc: (.author_association // ""),
+    base: (.base.ref // ""), head: (.head.sha // ""), headRepo: (.head.repo.full_name // ""),
+    baseRepo: (.base.repo.full_name // "")} | tojson') || err "could not read #$pr"
+  if ! { body_head=$(jq -r .head <<<"$pull") && base=$(jq -r .base <<<"$pull") &&
+    assoc=$(jq -r .assoc <<<"$pull"); }; then
+    err "could not read #$pr"
+  fi
+  if [ "$(jq -r --arg repo "$REPO" '.headRepo == .baseRepo and .baseRepo == $repo' <<<"$pull")" != true ]; then
+    echo "Pre-open read not counted: it never counts for a pull request from another repository."
+    return 0
+  fi
+  case "$assoc" in
+    OWNER | MEMBER | COLLABORATOR) ;;
+    *)
+      echo "Pre-open read not counted: it never counts for an author outside the repository (${assoc:-none})."
+      return 0
+      ;;
+  esac
+  if [ "$body_head" != "$head" ]; then
+    echo "Pre-open read not counted: #$pr's head is now ${body_head:0:10}, not ${head:0:10}; this check re-runs on the push."
+    return 0
+  fi
+  jq -r .body <<<"$pull" >"$w/read-body" || err "could not read #$pr's body"
+  if ! tr -d '\r' <"$w/read-body" | grep '^dorkos-security-read v1 ' >/dev/null; then
+    echo "Pre-open read not counted: the PR body has none. Security reads such a change before it opens (scripts/ci/security-read.sh sign; scripts/open-pr.sh --security-read)."
+    return 0
+  fi
+  [[ "$base" =~ ^[A-Za-z0-9._/-]{1,200}$ ]] || err "unexpected base '$base' for #$pr"
+  mb=$("$GH" api "repos/$REPO/compare/$base...$head" --jq .merge_base_commit.sha) ||
+    err "could not read #$pr's merge base. Re-run this check."
+  [[ "$mb" =~ ^[0-9a-f]{40}$ ]] || err "unexpected merge base '$mb' for #$pr"
+  bash "$SECURITY_READ" fetch-listing "$REPO" "$mb" "$head" >"$w/read-listing" 2>"$w/read.err" ||
+    err "could not rebuild #$pr's change from git ($(tail -n 1 "$w/read.err" | cut -c1-300)). Re-run this check."
+  out=$(bash "$SECURITY_READ" check "$w/read-body" "$REPO" "$base" "$w/read-listing" "$ALLOWED_SIGNERS" 2>&1)
+  rc=$?
+  case "$rc" in
+    0)
+      SECURITY_SIGNOFF='read'
+      echo "Security's pre-open read covers this change (${out#ok }) and verifies against main's key, which counts in place of the cloud verdict on a PR the cloud review refuses."
+      ;;
+    1)
+      echo "Pre-open read not counted:"
+      printf '%s\n' "$out" | sed 's/^/  /'
+      ;;
+    *) err "could not check the pre-open read: $(tail -n 1 <<<"$out" | cut -c1-300)" ;;
+  esac
   return 0
 }
 
@@ -374,7 +510,7 @@ payload() {
   head=$("$GH" api "repos/$REPO/pulls/$pr" --jq .head.sha) || err "could not read #$pr"
   [[ "$head" =~ ^[0-9a-f]{40}$ ]] || err "unexpected head '$head' for #$pr"
   "$GH" api "repos/$REPO/pulls/$pr" \
-    --jq '{title, changed_files, branch: .head.ref, headRepo: .head.repo.full_name, baseRepo: .base.repo.full_name}' \
+    --jq '{title, changed_files, branch: .head.ref, headRepo: .head.repo.full_name, baseRepo: .base.repo.full_name, author: .user.login}' \
     >"$w/pull" ||
     err "could not read #$pr"
   committed=$("$GH" api "repos/$REPO/commits/$head" --jq '.commit.committer.date') ||
@@ -417,7 +553,7 @@ payload() {
      statuses: $statuses, checkRuns: $runs, required: $required[0],
      files: [$files[] | {filename, previous_filename}], changedFiles: $pull[0].changed_files,
      labels: $labels, patches: $patches, title: $pull[0].title,
-     headRepo: $pull[0].headRepo, baseRepo: $pull[0].baseRepo}' || err "could not build the payload"
+     headRepo: $pull[0].headRepo, baseRepo: $pull[0].baseRepo, author: $pull[0].author}' || err "could not build the payload"
 }
 
 # signoff_payload <pr> <head> <workdir>: the reads security_signoff needs, for
@@ -426,7 +562,7 @@ payload() {
 signoff_payload() {
   local pr=$1 head=$2 w=$3 now
   "$GH" api "repos/$REPO/pulls/$pr" \
-    --jq '{head: .head.sha, changedFiles: .changed_files, headRepo: .head.repo.full_name, baseRepo: .base.repo.full_name}' \
+    --jq '{head: .head.sha, changedFiles: .changed_files, headRepo: .head.repo.full_name, baseRepo: .base.repo.full_name, author: .user.login}' \
     >"$w/pull" || err "could not read #$pr"
   now=$(jq -r .head "$w/pull") || err "could not read #$pr"
   if [ "$now" != "$head" ]; then
@@ -440,7 +576,7 @@ signoff_payload() {
     err "could not read #$pr's files"
   jq -n --slurpfile pull "$w/pull" --slurpfile statuses "$w/statuses" --slurpfile files "$w/files" '
     {statuses: $statuses, files: $files, changedFiles: $pull[0].changedFiles,
-     headRepo: $pull[0].headRepo, baseRepo: $pull[0].baseRepo}' || err "could not build the payload"
+     headRepo: $pull[0].headRepo, baseRepo: $pull[0].baseRepo, author: $pull[0].author}' || err "could not build the payload"
 }
 
 mode=${1:-}
@@ -464,7 +600,7 @@ case "$mode" in
     echo "arm-door verdict for #$2: ${line:-<none>}"
     head=$(jq -r .head "$tmp/payload.json")
     security_signoff "$2" "$head" "$tmp/payload.json" "$tmp"
-    export SECURITY_SIGNOFF SIGNED_REVIEW_ONLY REVERT_OF
+    export SECURITY_SIGNOFF SIGNED_REVIEW_ONLY SIGNED_REVIEW_WHY REVERT_OF
     decide "$line"
     ;;
   signoff)
@@ -478,8 +614,22 @@ case "$mode" in
     case "$SECURITY_SIGNOFF:$SIGNED_REVIEW_ONLY" in
       signed:*) echo "SIGNOFF pass: Security's signed review for #$2 at ${3:0:10}" ;;
       cloud:no) echo "SIGNOFF pass: the cloud Security lens passed #$2 at ${3:0:10}" ;;
+      read:no) echo "SIGNOFF pass: Security's pre-open read covers #$2 at ${3:0:10}, which the cloud review refuses" ;;
+      read:yes) if [ "$SIGNED_REVIEW_WHY" = paths ]; then
+        echo "SIGNOFF pass: Security's pre-open read covers #$2 at ${3:0:10}, which the cloud review refuses"
+      else
+        echo "SIGNOFF none: #$2 at ${3:0:10} is an outside contribution and has no signed review"
+        exit 1
+      fi ;;
       revert:no) echo "SIGNOFF pass: #$2 at ${3:0:10} is an $REVERT_OF, which needs no sign-off" ;;
-      *:yes) echo "SIGNOFF none: #$2 at ${3:0:10} is an outside contribution and has no signed review"; exit 1 ;;
+      *:yes)
+        if [ "$SIGNED_REVIEW_WHY" = outside ]; then
+          echo "SIGNOFF none: #$2 at ${3:0:10} is an outside contribution and has no signed review"
+        else
+          echo "SIGNOFF none: #$2 at ${3:0:10} needs Security's signed review and has none"
+        fi
+        exit 1
+        ;;
       *) echo "SIGNOFF none: #$2 at ${3:0:10} has no signed review and no passing cloud verdict"; exit 1 ;;
     esac
     ;;

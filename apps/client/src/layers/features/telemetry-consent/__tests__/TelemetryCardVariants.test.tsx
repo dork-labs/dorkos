@@ -52,7 +52,7 @@ describe('TelemetryInformMoment', () => {
     const transport = renderCard(<TelemetryInformMoment onClose={vi.fn()} linkTurnedOff={false} />);
     expect(screen.getByText('DorkOS shares anonymous usage data')).toBeInTheDocument();
     expect(
-      screen.getByText('If you link a DorkOS account, this data is tied to it.')
+      screen.getByText('Sharing includes tying this data to your DorkOS account, if you link one.')
     ).toBeInTheDocument();
     await waitFor(() => expect(transport.reportTelemetryCardShown).toHaveBeenCalledTimes(1));
   });

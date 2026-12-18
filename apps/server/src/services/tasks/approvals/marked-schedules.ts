@@ -22,6 +22,7 @@ import { marksHold, type TurnMarks } from '../../core/turn-power/turn-marks.js';
 import { logger } from '../../../lib/logger.js';
 import { planTaskFileUpdate } from '../task-file-update.js';
 import { CLEARED_APPROVAL_RECEIPT } from './task-approval-receipt.js';
+import { CLEARED_RUN_GRANTS } from '../connector-reads/connector-read-columns.js';
 
 /** The names DorkOS knows for a teammate origin, for the card. */
 export interface OriginLabel {
@@ -138,7 +139,7 @@ export async function clearOutsiderParks(db: Db): Promise<number> {
         status: 'pending_approval',
         approvedContentKey: null,
         ...CLEARED_APPROVAL_RECEIPT,
-        approvedAllow: null,
+        ...CLEARED_RUN_GRANTS,
         previousApprovalKey: null,
         updatedAt: new Date().toISOString(),
       })
@@ -189,7 +190,7 @@ export function markScheduleOrigin(db: Db, id: string, marks: TurnMarks): boolea
       status: 'pending_approval',
       approvedContentKey: null,
       ...CLEARED_APPROVAL_RECEIPT,
-      approvedAllow: null,
+      ...CLEARED_RUN_GRANTS,
       // What was approved, so the card can say what changed.
       previousApprovalKey: row.approvedContentKey ?? row.previousApprovalKey,
       updatedAt: new Date().toISOString(),

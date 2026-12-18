@@ -6,6 +6,12 @@ DorkOS Community runs as its own service. It keeps its sign-in, PostgreSQL datab
 
 Set these values before starting the service. Keep secrets in your deployment's secret store. Do not put them in a repository or a client-side setting.
 
+The image lists every setting it reads at `/app/env-names.json`: each name, what it does, and whether it's required or a secret. It never holds a value. A setting not on the list does nothing, so compare your secret store's names with it before you deploy:
+
+```bash
+docker run --rm --entrypoint cat ghcr.io/dork-labs/dorkos-community:<version> /app/env-names.json
+```
+
 | Setting                                                                          | Required            | What it does                                                                                                                                                                                                                                                       |
 | -------------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `COMMUNITY_DATABASE_URL`                                                         | Yes                 | PostgreSQL connection URL.                                                                                                                                                                                                                                         |

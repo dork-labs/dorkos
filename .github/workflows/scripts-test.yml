@@ -202,6 +202,8 @@ on:
 # Opt into Node 24 for JavaScript-based actions (checkout) ahead of GitHub's
 # Sept 2026 cutoff for the Node 20 runtime.
 env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 # Cancel superseded runs on the same ref for PRs only. For push events, group by
@@ -329,7 +331,12 @@ jobs:
     # Measured, not guessed (CI Steward phase 0, 2026-09-19): 298 completed
     # runs over 2026-09-07..09-19, p95 1.12 min, max 1.30. Ceiling =
     # max(10, ceil(3 x p95)). Raise it only with new data and a ci/ledger entry.
-    timeout-minutes: 10
+    # Re-measured 2026-12-18 (ledger 261218-004935): 131 runs over
+    # Dec 16-18, success p50 8.7 min, p95 9.9 (pressed against the old 10-min
+    # cap), 16 cut off at the cap. The shell fixture suites step is ~9.5 of it.
+    # 20 is a stopgap well under 3 x p95. The ledger entry tracks the real fix:
+    # split or speed up the suites.
+    timeout-minutes: 20
     outputs:
       harness: ${{ steps.scope.outputs.harness }}
     steps:

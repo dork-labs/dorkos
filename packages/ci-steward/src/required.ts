@@ -82,7 +82,7 @@ function checkTriggers(
         file: wf.path,
         where: where(job, context),
         message: `\`on.${event}\` has a \`${key}:\` filter. A path-filtered workflow reports nothing at all when the filter misses, and a required check that never reports keeps the PR out of the queue, or holds a queued PR until check_response_timeout ejects it.`,
-        fix: `Remove \`${key}:\` from \`on.${event}\`. If the job should skip unrelated changes, decide that inside the job with a scope step (see site-build.yml), so the check still reports.`,
+        fix: `Remove \`${key}:\` from \`on.${event}\`. If the job should skip unrelated changes, decide that inside the job with a scope step (see check-site-build.yml), so the check still reports.`,
       });
     }
     if (!branchesAllowDefault(t.branches, defaultBranch) || t.branchesIgnore !== undefined) {

@@ -125,7 +125,7 @@ curl -sf -X POST "http://localhost:$API_PORT/api/test/scenario" \
 
 Start that chat with only the agent's folder as `cwd`: no `agentPath` is needed. A chat that records no agent belongs to the agent whose home its folder is (DOR-5035).
 
-The chat answers `HANDED-OFF: <handoff id>` at once, without waiting for the seat. The seat's own `simple-text` turn then posts exactly the words it was handed, with "Shared from another chat.", and the hand-off ends `posted` (a word-for-word hand-off too). Read it with `room_handoff_status` by that id. A busy seat (put it on `long-turn` with a per-session scenario) queues the hand-off. Other answers:
+The chat answers `HANDED-OFF: <handoff id>` at once, without waiting for the seat. The seat's own `simple-text` turn then posts exactly the words it was handed (no "Shared from" line: the source rides on the post as agent-only `sharedFrom` metadata, DOR-4065), and the hand-off ends `posted` (a word-for-word hand-off too). Read it with `room_handoff_status` by that id. A busy seat (put it on `long-turn` with a per-session scenario) queues the hand-off. Other answers:
 
 - `POST-TO-USAGE`: the message wasn't `<roomId> <text>`.
 - `POST-TO-NO-AGENT`: the chat stands in no agent's folder.

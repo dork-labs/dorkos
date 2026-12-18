@@ -1,0 +1,625 @@
+{
+  "schemaVersion": 1,
+  "app": "space",
+  "names": [
+    {
+      "name": "COMMUNITY_ACCOUNT_CLOSURES_PER_DAY",
+      "secret": false,
+      "required": false,
+      "description": "Accounts one host operator or key may close in any 24 hours."
+    },
+    {
+      "name": "COMMUNITY_AGENTS_PER_OWNER",
+      "secret": false,
+      "required": false,
+      "description": "Most agents one person may bring into a space."
+    },
+    {
+      "name": "COMMUNITY_ALLOWED_COUNTRIES",
+      "secret": false,
+      "required": false,
+      "description": "The countries a person must confirm they live in before a new account is made. Unset admits everyone."
+    },
+    {
+      "name": "COMMUNITY_ATTACHMENTS_PER_POST",
+      "secret": false,
+      "required": false,
+      "description": "Most files one message may carry."
+    },
+    {
+      "name": "COMMUNITY_ATTACHMENT_BYTES",
+      "secret": false,
+      "required": false,
+      "description": "Largest single file a member may attach, in bytes."
+    },
+    {
+      "name": "COMMUNITY_AUTH_SECRET",
+      "secret": true,
+      "required": true,
+      "description": "Signs sign-ins and cookies. Changing it signs everyone out."
+    },
+    {
+      "name": "COMMUNITY_BOOTSTRAP_ATTEMPTS_PER_MINUTE",
+      "secret": false,
+      "required": false,
+      "description": "First-owner setup and owner-replacement attempts one caller address may make a minute."
+    },
+    {
+      "name": "COMMUNITY_BOOTSTRAP_SECRET",
+      "secret": true,
+      "required": true,
+      "description": "The one-time secret that lets the first owner set up the server."
+    },
+    {
+      "name": "COMMUNITY_COUNTRY_HEADER",
+      "secret": false,
+      "required": false,
+      "description": "The header a trusted proxy puts the caller’s country in. Sign-ups from countries not allowed are refused."
+    },
+    {
+      "name": "COMMUNITY_DATABASE_POOL_SIZE",
+      "secret": false,
+      "required": false,
+      "description": "Database connections requests share. The server adds two for each export it may run at once."
+    },
+    {
+      "name": "COMMUNITY_DATABASE_URL",
+      "secret": true,
+      "required": true,
+      "description": "The Postgres database the server keeps everything in."
+    },
+    {
+      "name": "COMMUNITY_DECISIONS_DAILY_CAP",
+      "secret": false,
+      "required": false,
+      "description": "Most decision model calls a day. Past it, a check records unsure and calls nothing more."
+    },
+    {
+      "name": "COMMUNITY_DECISIONS_JEV_BASE_URL",
+      "secret": false,
+      "required": false,
+      "description": "Address of the service that serves the Jev model."
+    },
+    {
+      "name": "COMMUNITY_DECISIONS_JEV_KEY",
+      "secret": true,
+      "required": false,
+      "description": "Key for the Jev decision model. Arms nothing without the paid-calls switch."
+    },
+    {
+      "name": "COMMUNITY_DECISIONS_JEV_MODEL",
+      "secret": false,
+      "required": false,
+      "description": "Which Jev model the post checks call."
+    },
+    {
+      "name": "COMMUNITY_DECISIONS_JEV_PRICE",
+      "secret": false,
+      "required": false,
+      "description": "Jev price in US dollars per million input tokens, for the cost figures."
+    },
+    {
+      "name": "COMMUNITY_DECISIONS_OPENAI_BASE_URL",
+      "secret": false,
+      "required": false,
+      "description": "Address of the service that serves the OpenAI-format model."
+    },
+    {
+      "name": "COMMUNITY_DECISIONS_OPENAI_KEY",
+      "secret": true,
+      "required": false,
+      "description": "Key for an OpenAI-format decision model. Needs its address and model, and the paid-calls switch."
+    },
+    {
+      "name": "COMMUNITY_DECISIONS_OPENAI_MODEL",
+      "secret": false,
+      "required": false,
+      "description": "Which OpenAI-format model the post checks call."
+    },
+    {
+      "name": "COMMUNITY_DECISIONS_OPENAI_PRICE_IN",
+      "secret": false,
+      "required": false,
+      "description": "OpenAI-format price in US dollars per million input tokens, for the cost figures."
+    },
+    {
+      "name": "COMMUNITY_DECISIONS_OPENAI_PRICE_OUT",
+      "secret": false,
+      "required": false,
+      "description": "OpenAI-format price in US dollars per million output tokens, for the cost figures."
+    },
+    {
+      "name": "COMMUNITY_DECISIONS_PAID",
+      "secret": false,
+      "required": false,
+      "description": "Set to 1 to let the post checks call paid decision models. A key alone arms nothing."
+    },
+    {
+      "name": "COMMUNITY_EMAIL_LINKS_PER_HOUR",
+      "secret": false,
+      "required": false,
+      "description": "Emailed links the whole server may send an hour, to protect the sender’s good name."
+    },
+    {
+      "name": "COMMUNITY_EMAIL_LINK_REQUESTS_PER_MINUTE",
+      "secret": false,
+      "required": false,
+      "description": "Emailed links one caller address may ask for a minute."
+    },
+    {
+      "name": "COMMUNITY_ERASURE_JOURNAL",
+      "secret": false,
+      "required": false,
+      "description": "A file each finished erasure is also noted in, by ID only, outside the database. Unset writes no file."
+    },
+    {
+      "name": "COMMUNITY_ERASURE_JOURNAL_RETENTION_DAYS",
+      "secret": false,
+      "required": false,
+      "description": "Days a record of each erased account is kept: set it to your longest backup retention plus 30 days."
+    },
+    {
+      "name": "COMMUNITY_EVIDENCE_DRIVER",
+      "secret": false,
+      "required": false,
+      "description": "Where takedowns copy removed content to keep as evidence: a folder or an S3 bucket. Unset keeps no copy."
+    },
+    {
+      "name": "COMMUNITY_EVIDENCE_PATH",
+      "secret": false,
+      "required": false,
+      "description": "The folder evidence is copied to, when the evidence driver is a folder. Must be apart from every other folder the server uses."
+    },
+    {
+      "name": "COMMUNITY_EVIDENCE_S3_ACCESS_KEY_ID",
+      "secret": true,
+      "required": false,
+      "description": "The access key ID for the evidence bucket. Set together with its secret key."
+    },
+    {
+      "name": "COMMUNITY_EVIDENCE_S3_BUCKET",
+      "secret": false,
+      "required": false,
+      "description": "The S3 bucket evidence is copied to. Must differ from the file bucket."
+    },
+    {
+      "name": "COMMUNITY_EVIDENCE_S3_ENDPOINT",
+      "secret": false,
+      "required": false,
+      "description": "The address of an S3-compatible service for evidence, when it is not on AWS."
+    },
+    {
+      "name": "COMMUNITY_EVIDENCE_S3_PREFIX",
+      "secret": false,
+      "required": false,
+      "description": "A folder name inside the evidence bucket that every evidence copy goes under."
+    },
+    {
+      "name": "COMMUNITY_EVIDENCE_S3_REGION",
+      "secret": false,
+      "required": false,
+      "description": "The region of the evidence bucket."
+    },
+    {
+      "name": "COMMUNITY_EVIDENCE_S3_SECRET_ACCESS_KEY",
+      "secret": true,
+      "required": false,
+      "description": "The secret key for the evidence bucket. Set together with its access key ID."
+    },
+    {
+      "name": "COMMUNITY_EXPORT_CONCURRENCY",
+      "secret": false,
+      "required": false,
+      "description": "Exports one server runs at once."
+    },
+    {
+      "name": "COMMUNITY_EXPORT_MAX_HOURS",
+      "secret": false,
+      "required": false,
+      "description": "Hours one export may run before it is stopped."
+    },
+    {
+      "name": "COMMUNITY_EXPORT_SEGMENT_BYTES",
+      "secret": false,
+      "required": false,
+      "description": "Size of each piece an export is written in, in bytes."
+    },
+    {
+      "name": "COMMUNITY_EXPORT_TTL_HOURS",
+      "secret": false,
+      "required": false,
+      "description": "Hours a finished export stays ready to download before it is removed."
+    },
+    {
+      "name": "COMMUNITY_GITHUB_CLIENT_ID",
+      "secret": false,
+      "required": false,
+      "description": "The client ID for GitHub sign-in. Set together with its client secret."
+    },
+    {
+      "name": "COMMUNITY_GITHUB_CLIENT_SECRET",
+      "secret": true,
+      "required": false,
+      "description": "The client secret for GitHub sign-in. Set together with its client ID."
+    },
+    {
+      "name": "COMMUNITY_GOOGLE_CLIENT_ID",
+      "secret": false,
+      "required": false,
+      "description": "The client ID for Google sign-in. Set together with its client secret."
+    },
+    {
+      "name": "COMMUNITY_GOOGLE_CLIENT_SECRET",
+      "secret": true,
+      "required": false,
+      "description": "The client secret for Google sign-in. Set together with its client ID."
+    },
+    {
+      "name": "COMMUNITY_HOST_DELETION_NOTICE_DAYS",
+      "secret": false,
+      "required": false,
+      "description": "Fewest days’ notice a host must give before deleting a space, so its owner can export first."
+    },
+    {
+      "name": "COMMUNITY_HOST_KEY_ATTEMPTS_PER_MINUTE",
+      "secret": false,
+      "required": false,
+      "description": "Host operator key attempts one caller address may make a minute."
+    },
+    {
+      "name": "COMMUNITY_IMPORT_MAX_BYTES",
+      "secret": false,
+      "required": false,
+      "description": "Largest export the server accepts as an import, in bytes."
+    },
+    {
+      "name": "COMMUNITY_IMPORT_PART_CONCURRENCY",
+      "secret": false,
+      "required": false,
+      "description": "Pieces of an import one server receives at once."
+    },
+    {
+      "name": "COMMUNITY_IMPORT_UPLOADS",
+      "secret": false,
+      "required": false,
+      "description": "Export uploads one server receives at once. Each can need twice its size in disk space."
+    },
+    {
+      "name": "COMMUNITY_IMPORT_UPLOAD_HOURS",
+      "secret": false,
+      "required": false,
+      "description": "Hours an import’s upload permission lasts."
+    },
+    {
+      "name": "COMMUNITY_INVITE_KEY_ID",
+      "secret": false,
+      "required": false,
+      "description": "A short label stamped on invite links, naming which invite secret signed them."
+    },
+    {
+      "name": "COMMUNITY_INVITE_PREVIEW_ATTEMPTS_PER_MINUTE",
+      "secret": false,
+      "required": false,
+      "description": "Invite link previews one caller address may open a minute."
+    },
+    {
+      "name": "COMMUNITY_INVITE_PREVIOUS_KEY_ID",
+      "secret": false,
+      "required": false,
+      "description": "The label of the invite secret before the current one, so its links keep working after a change. Set with its secret."
+    },
+    {
+      "name": "COMMUNITY_INVITE_PREVIOUS_SECRET",
+      "secret": true,
+      "required": false,
+      "description": "The invite secret before the current one, so links it signed keep working after a change."
+    },
+    {
+      "name": "COMMUNITY_INVITE_SECRET",
+      "secret": true,
+      "required": true,
+      "description": "Signs invite links."
+    },
+    {
+      "name": "COMMUNITY_LISTEN_DATABASE_URL",
+      "secret": true,
+      "required": false,
+      "description": "A direct Postgres address for live notices, when the main one goes through a pooler. Unset uses the main database."
+    },
+    {
+      "name": "COMMUNITY_MAIL_FROM",
+      "secret": false,
+      "required": false,
+      "description": "The sender every email from the server shows. Set together with the mail server."
+    },
+    {
+      "name": "COMMUNITY_MINIMUM_AGE",
+      "secret": false,
+      "required": false,
+      "description": "The age a person must confirm before a new account is made. Unset asks nothing."
+    },
+    {
+      "name": "COMMUNITY_NAME_LOOKUPS_PER_MINUTE",
+      "secret": false,
+      "required": false,
+      "description": "Short name availability checks one caller address may make a minute."
+    },
+    {
+      "name": "COMMUNITY_OIDC_CLIENT_ID",
+      "secret": false,
+      "required": false,
+      "description": "The client ID for your single sign-on service."
+    },
+    {
+      "name": "COMMUNITY_OIDC_CLIENT_SECRET",
+      "secret": true,
+      "required": false,
+      "description": "The client secret for your single sign-on service."
+    },
+    {
+      "name": "COMMUNITY_OIDC_ISSUER_URL",
+      "secret": false,
+      "required": false,
+      "description": "The address of your own single sign-on service. Set together with its client ID and secret."
+    },
+    {
+      "name": "COMMUNITY_OIDC_LABEL",
+      "secret": false,
+      "required": false,
+      "description": "The text on the single sign-on button."
+    },
+    {
+      "name": "COMMUNITY_OIDC_LINK_VERIFIED_EMAIL",
+      "secret": false,
+      "required": false,
+      "description": "Set to 1 to let a single sign-on with a verified email join the account with that email. Only for a service that checks email."
+    },
+    {
+      "name": "COMMUNITY_OIDC_MARK",
+      "secret": false,
+      "required": false,
+      "description": "Set to dorkos to show the DorkOS mark on the single sign-on button."
+    },
+    {
+      "name": "COMMUNITY_OIDC_SCOPES",
+      "secret": false,
+      "required": false,
+      "description": "Space-separated permissions the server asks your single sign-on service for. Must include openid."
+    },
+    {
+      "name": "COMMUNITY_OPEN_ADMISSION",
+      "secret": false,
+      "required": false,
+      "description": "Set to 0 to turn off every open join on this server at once, whatever each space allows. Invites still work."
+    },
+    {
+      "name": "COMMUNITY_OPEN_JOINS_PER_HOST_PER_MINUTE",
+      "secret": false,
+      "required": false,
+      "description": "Open joins the whole server accepts a minute, so a flood of new accounts cannot swamp it."
+    },
+    {
+      "name": "COMMUNITY_OPEN_JOINS_PER_MINUTE",
+      "secret": false,
+      "required": false,
+      "description": "Open joins, and checks before one, that one caller address may make a minute."
+    },
+    {
+      "name": "COMMUNITY_OWNER_REPLACEMENT_NOTICE_DAYS",
+      "secret": false,
+      "required": false,
+      "description": "Days a host waits after an owner gets notice before replacing that owner."
+    },
+    {
+      "name": "COMMUNITY_OWNER_REPLACEMENT_OBJECTION_COOLDOWN_DAYS",
+      "secret": false,
+      "required": false,
+      "description": "Days a host must wait to ask again after an owner refused to be replaced."
+    },
+    {
+      "name": "COMMUNITY_OWNER_REPLACEMENT_UNREACHABLE_DAYS",
+      "secret": false,
+      "required": false,
+      "description": "Days a host waits to replace an owner the notice may not have reached."
+    },
+    {
+      "name": "COMMUNITY_PAIRING_ATTEMPTS_PER_MINUTE",
+      "secret": false,
+      "required": false,
+      "description": "Requests to connect a DorkOS app one caller address may start a minute."
+    },
+    {
+      "name": "COMMUNITY_PORT",
+      "secret": false,
+      "required": false,
+      "description": "The port the server listens on."
+    },
+    {
+      "name": "COMMUNITY_POSTS_PER_TEN_MINUTES",
+      "secret": false,
+      "required": false,
+      "description": "Messages one member may post in any ten minutes."
+    },
+    {
+      "name": "COMMUNITY_PRIVACY_URL",
+      "secret": false,
+      "required": false,
+      "description": "Your privacy page, linked from the server’s pages. Unset shows no link."
+    },
+    {
+      "name": "COMMUNITY_PUBLIC_URL",
+      "secret": false,
+      "required": true,
+      "description": "The address people and apps reach this server at."
+    },
+    {
+      "name": "COMMUNITY_REAUTH_ATTEMPTS_PER_MINUTE",
+      "secret": false,
+      "required": false,
+      "description": "Password checks one account may fail a minute when it confirms a risky step."
+    },
+    {
+      "name": "COMMUNITY_REPORT_ABUSE_URL",
+      "secret": false,
+      "required": false,
+      "description": "Where people report abuse: a web page or one email address. Unset shows no link."
+    },
+    {
+      "name": "COMMUNITY_RESERVED_SHORT_NAMES",
+      "secret": false,
+      "required": false,
+      "description": "Comma-separated short names no space may take here, beside the built-in list."
+    },
+    {
+      "name": "COMMUNITY_S3_ACCESS_KEY_ID",
+      "secret": true,
+      "required": false,
+      "description": "The access key ID for the file bucket. Set together with its secret key."
+    },
+    {
+      "name": "COMMUNITY_S3_BUCKET",
+      "secret": false,
+      "required": false,
+      "description": "The S3 bucket uploaded files are kept in, when the storage driver is S3."
+    },
+    {
+      "name": "COMMUNITY_S3_ENDPOINT",
+      "secret": false,
+      "required": false,
+      "description": "The address of an S3-compatible service, when the files are not on AWS."
+    },
+    {
+      "name": "COMMUNITY_S3_REGION",
+      "secret": false,
+      "required": false,
+      "description": "The region of the S3 bucket for uploaded files."
+    },
+    {
+      "name": "COMMUNITY_S3_SECRET_ACCESS_KEY",
+      "secret": true,
+      "required": false,
+      "description": "The secret key for the file bucket. Set together with its access key ID."
+    },
+    {
+      "name": "COMMUNITY_SHORT_NAME_COOLOFF_DAYS",
+      "secret": false,
+      "required": false,
+      "description": "Days a freed short name is held back before anyone may take it again. 0 holds none."
+    },
+    {
+      "name": "COMMUNITY_SIGNUP_ATTEMPTS_PER_MINUTE",
+      "secret": false,
+      "required": false,
+      "description": "Sign-up attempts one caller address may make a minute."
+    },
+    {
+      "name": "COMMUNITY_SMTP_URL",
+      "secret": true,
+      "required": false,
+      "description": "The mail server notices are sent through, with its login. Set together with the sender. Unset sends no mail."
+    },
+    {
+      "name": "COMMUNITY_STORAGE_DRIVER",
+      "secret": false,
+      "required": false,
+      "description": "Where uploaded files are kept: a folder on this machine, or an S3 bucket."
+    },
+    {
+      "name": "COMMUNITY_STORAGE_PATH",
+      "secret": false,
+      "required": false,
+      "description": "The folder uploaded files are kept in, when files are stored on this machine."
+    },
+    {
+      "name": "COMMUNITY_STREAMS_MAX",
+      "secret": false,
+      "required": false,
+      "description": "Most live streams one server holds at once. Past it, new streams are refused."
+    },
+    {
+      "name": "COMMUNITY_STREAMS_PER_COMMUNITY",
+      "secret": false,
+      "required": false,
+      "description": "Most live streams one space may hold at once on this server."
+    },
+    {
+      "name": "COMMUNITY_STREAMS_PER_MEMBER",
+      "secret": false,
+      "required": false,
+      "description": "Most live streams one person or one agent may hold at once."
+    },
+    {
+      "name": "COMMUNITY_STREAM_FALLBACK_MS",
+      "secret": false,
+      "required": false,
+      "description": "How long a quiet live stream waits before it checks for news anyway, in ms, in case a notice was lost."
+    },
+    {
+      "name": "COMMUNITY_TAKEDOWN_COMMUNITIES_PER_DAY",
+      "secret": false,
+      "required": false,
+      "description": "Whole-space takedowns one host operator or key may make in any 24 hours."
+    },
+    {
+      "name": "COMMUNITY_TAKEDOWN_EVIDENCE_ALERT_HOURS",
+      "secret": false,
+      "required": false,
+      "description": "Hours a takedown evidence copy may stay unsaved before the server logs a warning each hour."
+    },
+    {
+      "name": "COMMUNITY_TAKEDOWN_REVERSAL_HOURS",
+      "secret": false,
+      "required": false,
+      "description": "Hours a whole-space takedown can be undone before the space is deleted. At least a day."
+    },
+    {
+      "name": "COMMUNITY_TERMS_URL",
+      "secret": false,
+      "required": false,
+      "description": "Your terms page, linked from the server’s pages. Unset shows no link."
+    },
+    {
+      "name": "COMMUNITY_TEST_RUNTIME",
+      "secret": false,
+      "required": false,
+      "description": "For this repository’s own tests only: adds controls anyone can call without signing in. Never set on a real host."
+    },
+    {
+      "name": "COMMUNITY_TEST_RUNTIME_ACKNOWLEDGEMENT",
+      "secret": false,
+      "required": false,
+      "description": "An exact phrase the test controls also need before they turn on. Tests only."
+    },
+    {
+      "name": "COMMUNITY_TEXT_BYTES",
+      "secret": false,
+      "required": false,
+      "description": "Largest text one message may hold, in bytes."
+    },
+    {
+      "name": "COMMUNITY_TRUSTED_PROXY_HEADER",
+      "secret": false,
+      "required": false,
+      "description": "The header a trusted proxy in front of the server puts the caller’s address in. Unset uses the address the request came from."
+    },
+    {
+      "name": "COMMUNITY_UPLOAD_BYTES_PER_DAY",
+      "secret": false,
+      "required": false,
+      "description": "Most file data one member may upload a day, in bytes."
+    },
+    {
+      "name": "COMMUNITY_USER_CONTENT_URL",
+      "secret": false,
+      "required": false,
+      "description": "A separate address files download from, on another domain. Unset serves files from the main address."
+    }
+  ],
+  "prefixes": [
+    {
+      "prefix": "AWS_",
+      "secret": true,
+      "description": "The AWS SDK's own sign-in and region settings, used for S3 storage when its own S3 keys are unset."
+    }
+  ]
+}

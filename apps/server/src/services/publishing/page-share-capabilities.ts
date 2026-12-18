@@ -1,12 +1,13 @@
 /**
- * Sharing a page by password (spec `publish-and-share` §9, step PS6, password
- * only): turn the password on, ask for a new one, and stop sharing.
+ * Sharing a page (spec `publish-and-share` §9, steps PS6 and Publish MVP step
+ * 5): turn the password or the link on, ask for a new password, and stop sharing.
  *
- * | Capability           | Path                                    | Tool                 |
- * | -------------------- | --------------------------------------- | -------------------- |
+ * | Capability            | Path                                    | Tool                  |
+ * | --------------------- | --------------------------------------- | --------------------- |
  * | `page.share_password` | `POST /api/pages/{pageId}/password`     | `page_share_password` |
- * | `page.new_password`  | `POST /api/pages/{pageId}/new-password` | `page_new_password`  |
- * | `page.unshare`       | `POST /api/pages/{pageId}/unshare`      | `page_unshare`       |
+ * | `page.share_link`     | `POST /api/pages/{pageId}/shared-link`  | `page_share_link`     |
+ * | `page.new_password`   | `POST /api/pages/{pageId}/new-password` | `page_new_password`   |
+ * | `page.unshare`        | `POST /api/pages/{pageId}/unshare`      | `page_unshare`        |
  *
  * Security's ruling (Dec 12) sets the shape:
  *
@@ -14,7 +15,7 @@
  *   {@link withPublishClient}, the install's key and nothing else. A program is
  *   refused, and the tools sit on the in-session server alone, never on the
  *   remote `/mcp`.
- * - **A marked turn asks first.** All three are in `HELD_IN_A_MARKED_TURN`, so a
+ * - **A marked turn asks first.** All four are in `HELD_IN_A_MARKED_TURN`, so a
  *   turn that read words from outside the team gets a card for each; an
  *   unmarked turn, a person's or an agent's, runs with none. A chat its owner
  *   set to Full asks nobody (DOR-3394), so there it runs and Activity says so.
@@ -22,6 +23,8 @@
  *   did it (a person, or an agent and its chat) and whether the turn was
  *   marked. The password is never in a row, a log or an agent's answer: only a
  *   person calling from the app receives it, once.
+ * - **A page that changed meanwhile is read again, and the call sent once more**
+ *   against it. A second change in between is the refusal, `page_changed`.
  * - **Sharing is off while a person has Published pages off**
  *   (`publishedPages.enabled`, on by default since 0.153.2), so nothing asks
  *   DorkOS Cloud for a key that can share then.
@@ -45,7 +48,14 @@ import { pageDoor } from './page-read-capabilities.js';
 import { pageRowOf } from './page-view.js';
 import { againstLivePage, onlyPersonOrAgent, pageSubject } from './page-write-capabilities.js';
 import { publishingDepsOf, type PublishingDeps } from './publishing-deps.js';
-import { onService, passwordState, sharingOff } from './publishing-refusals.js';
+import { PublishServiceRefusal, type PublishClient } from './publish-client.js';
+import {
+  linkAlreadyOn,
+  onService,
+  passwordState,
+  serviceRefusal,
+  sharingOff,
+} from './publishing-refusals.js';
 
 /**
  * A share tool, on the in-session server only: the remote `/mcp` never shares
@@ -95,6 +105,32 @@ function shareSubject(deps: CapabilityDeps, pageId: string) {
     : Promise.resolve(undefined);
 }
 
+/**
+ * Send one share call against the page as just read; when the page changed in
+ * between, read it again and send the call once more (step 5). A second change
+ * is the refusal, with the page as it is now.
+ *
+ * @param client - The client for this install's key.
+ * @param pageId - The page.
+ * @param attempt - The call, against the page as read. It checks the page first.
+ */
+async function againstFreshPage<T>(
+  client: PublishClient,
+  pageId: string,
+  attempt: (page: PublishPage) => Promise<T>
+): Promise<T> {
+  const { page } = await onService(() => client.getPage(pageId));
+  try {
+    return await attempt(page);
+  } catch (error) {
+    if (!(error instanceof PublishServiceRefusal) || error.code !== 'page_changed') {
+      throw serviceRefusal(error);
+    }
+  }
+  const { page: again } = await onService(() => client.getPage(pageId));
+  return againstLivePage(client, pageId, () => attempt(again));
+}
+
 /** What the turn was, for the row: whether it had read words from outside the team. */
 function markedChange(deps: PublishingDeps, context: CapabilityHandlerContext) {
   return { field: 'turnReadOutsideWords', after: provenanceOf(deps, context).readOutsideWords };
@@ -123,13 +159,11 @@ export const pageSharePasswordCapability = defineCapability({
     mayShare(publishing, context);
     const answer = await withPublishClient(
       publishing,
-      async (client) => {
-        const { page } = await onService(() => client.getPage(pageId));
-        passwordState(page, 'off');
-        return againstLivePage(client, pageId, () =>
-          client.setWays(pageId, { password: true }, publishExpectOf(page))
-        );
-      },
+      (client) =>
+        againstFreshPage(client, pageId, (page) => {
+          passwordState(page, 'off');
+          return client.setWays(pageId, { password: true }, publishExpectOf(page));
+        }),
       'pages:share'
     );
     recordPageAudit(publishing, context, {
@@ -173,13 +207,11 @@ export const pageNewPasswordCapability = defineCapability({
     mayShare(publishing, context);
     const answer = await withPublishClient(
       publishing,
-      async (client) => {
-        const { page } = await onService(() => client.getPage(pageId));
-        passwordState(page, 'on');
-        return againstLivePage(client, pageId, () =>
-          client.newPassword(pageId, publishExpectOf(page))
-        );
-      },
+      (client) =>
+        againstFreshPage(client, pageId, (page) => {
+          passwordState(page, 'on');
+          return client.newPassword(pageId, publishExpectOf(page));
+        }),
       'pages:share'
     );
     recordPageAudit(publishing, context, {
@@ -197,6 +229,58 @@ export const pageNewPasswordCapability = defineCapability({
       page: pageRowOf(answer.page),
       ...(passwordGoesTo(context) ? { password: answer.password } : {}),
     };
+  },
+});
+
+/**
+ * `page.share_link`: let anyone with the page's link open it. Turning the link
+ * on turns the password off and ends the passes it gave.
+ */
+export const pageShareLinkCapability = defineCapability({
+  id: 'page.share_link',
+  title: 'Share a published page by link',
+  description:
+    'Let anyone with a published page`s link open it. This turns its password off, so ' +
+    'people who opened it with the password need the link instead. Stop with page_unshare.',
+  tier: 'act',
+  area: 'pages',
+  input: PageIdInputSchema,
+  output: PageShareOutputSchema,
+  approvalDisplayFields: ['pageId'],
+  approvalSubject: { field: 'pageId', kind: 'page' },
+  describeApprovalSubject: (deps, { pageId }) => shareSubject(deps, pageId),
+  surfaces: {
+    http: pageDoor('post', '/api/pages/{pageId}/shared-link'),
+    mcp: shareTool('page_share_link'),
+  },
+  invoke: async (deps, { pageId }, context) => {
+    const publishing = publishingDepsOf(deps);
+    mayShare(publishing, context);
+    // The page as last read before the change, for the row: whether its password was on.
+    let before: PublishPage | undefined;
+    const answer = await withPublishClient(
+      publishing,
+      (client) =>
+        againstFreshPage(client, pageId, (page) => {
+          if (page.waysIn.link) throw linkAlreadyOn();
+          before = page;
+          return client.setWays(pageId, { link: true }, publishExpectOf(page));
+        }),
+      'pages:share'
+    );
+    recordPageAudit(publishing, context, {
+      action: 'page.shared',
+      operation: 'modify',
+      pageId,
+      title: answer.page.title,
+      change: [
+        { field: 'link', before: 'off', after: 'on' },
+        ...(before?.waysIn.password ? [{ field: 'password', before: 'on', after: 'off' }] : []),
+        markedChange(publishing, context),
+      ],
+      summary: `Shared “${answer.page.title}” with anyone who has the link`,
+    });
+    return { page: pageRowOf(answer.page) };
   },
 });
 

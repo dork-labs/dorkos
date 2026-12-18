@@ -232,13 +232,10 @@ function useMockFilterState(): UseFilterStateReturn<AgentFilterDefs> {
  */
 const DEMO_DEFAULT_SORT_FIELD = 'name';
 
-// ── Status badge color map ─────────────────────────────────────
+// ── Status badge tone map ──────────────────────────────────────
 
-const STATUS_BADGE_VARIANT: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-  active: 'default',
-  inactive: 'secondary',
-  stale: 'outline',
-  unreachable: 'destructive',
+const STATUS_BADGE_TONE: Record<string, 'neutral' | 'error'> = {
+  unreachable: 'error',
 };
 
 // ── Showcase ───────────────────────────────────────────────────
@@ -305,13 +302,8 @@ export function FilterBarShowcase() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge size="xs" variant="outline">
-                        {agent.runtime}
-                      </Badge>
-                      <Badge
-                        size="xs"
-                        variant={STATUS_BADGE_VARIANT[agent.healthStatus] ?? 'outline'}
-                      >
+                      <Badge size="xs">{agent.runtime}</Badge>
+                      <Badge size="xs" tone={STATUS_BADGE_TONE[agent.healthStatus] ?? 'neutral'}>
                         {agent.healthStatus}
                       </Badge>
                     </div>

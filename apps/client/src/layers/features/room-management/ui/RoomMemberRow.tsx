@@ -382,9 +382,7 @@ export function RoomMemberRow({
               <RetiredMark retired={retired} className="ml-1 shrink-0" />
               {isLead && (
                 <Badge
-                  variant="secondary"
                   size="xs"
-                  shape="pill"
                   data-testid="room-lead-badge"
                   title="Answers messages nobody else is answering."
                   className="ml-1.5 shrink-0"

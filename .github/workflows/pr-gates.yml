@@ -23,6 +23,14 @@ name: pr-gates
 # fetches with this job's read-only token, checks nothing out and runs nothing
 # from the PR. Any doubt leaves the usual rule in force.
 #
+# A PR the cloud review refuses (a path in ci/security/lens-refused-paths, today
+# only claude-code-review.yml) gets no cloud verdict, so there Security's
+# pre-open read marker in the PR body stands in for it (Dec 16). It is bound to
+# the merge-base..head change of every file, which scripts/ci/security-read.sh
+# rebuilds from the same kind of blobless, depth-1 fetch (two commits, no
+# checkout), and verified against main's allowed_signers. Every other PR is
+# decided as before.
+#
 # Why on the PR: arm-door asks this only once a PR is in the queue, and takes it
 # back out. Once PRs turn on auto-merge when they open, GitHub queues a PR as
 # soon as its required checks are green, so the sign-offs must be a required
@@ -53,6 +61,8 @@ permissions:
   actions: read
 
 env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 jobs:
@@ -73,9 +83,11 @@ jobs:
             scripts/design-ok.sh
             scripts/queue-repeat-guard.sh
             scripts/ci/exact-revert-check.sh
+            scripts/ci/security-read.sh
             ci/required-checks.json
             ci/security/allowed_signers
             ci/security/signoff.sh
+            ci/security/lens-refused-paths
           sparse-checkout-cone-mode: false
 
       - name: Check the sign-off gates at the head

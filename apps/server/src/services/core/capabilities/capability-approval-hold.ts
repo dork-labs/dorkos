@@ -130,8 +130,12 @@ export interface CapabilityApprovalHold {
     ApprovalService,
     'awaitDecision' | 'getPending' | 'claimVerdictDelivery' | 'releaseVerdictDelivery'
   >;
-  /** The live session whose inline card and stall-pause the hold drives. */
-  session: CapabilityHoldSession;
+  /**
+   * The live session whose inline card and stall-pause the hold drives. Absent for a call from
+   * an agent computer, whose chat has no stream on the home yet: the card is on the person's
+   * Needs you list only, and the wait is the same (W12).
+   */
+  session?: CapabilityHoldSession;
   /** The held tool call's abort signal — a mid-turn interrupt ends the hold. */
   signal?: AbortSignal;
   /** Override the hold cap (tests). Defaults to {@link CAPABILITY_APPROVAL_HOLD_CAP_MS}. */
@@ -303,7 +307,9 @@ export async function awaitCapabilityApproval(
   if (hold.unattended?.() === true) return 'timeout';
   const capMs = hold.capMs ?? CAPABILITY_APPROVAL_HOLD_CAP_MS;
   const startedAt = Date.now();
-  const emitted = pushHoldCard(hold.session, payload, hold.approvals, startedAt, capMs);
+  const emitted =
+    hold.session !== undefined &&
+    pushHoldCard(hold.session, payload, hold.approvals, startedAt, capMs);
   // Before the await, never after it — see the module's "delivery claim" note.
   // `false` here means the other path already owns the delivery (or this approval
   // names no session to deliver to); the hold waits and resumes either way.
@@ -340,6 +346,6 @@ export async function awaitCapabilityApproval(
     if (claimed && (outcome === 'timeout' || owed || unbound)) {
       hold.approvals.releaseVerdictDelivery(payload.approvalId);
     }
-    if (emitted) pushHoldResolved(hold.session, payload.approvalId, outcome);
+    if (emitted && hold.session) pushHoldResolved(hold.session, payload.approvalId, outcome);
   }
 }

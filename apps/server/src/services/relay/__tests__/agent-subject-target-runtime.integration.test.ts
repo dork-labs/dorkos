@@ -47,10 +47,12 @@ function fakeRuntime(type: string): FakeAgentRuntime {
 function renamingItsOwnSessions(runtime: FakeAgentRuntime, sdkSessionId: string): FakeAgentRuntime {
   async function* renamingAnswer(): AsyncGenerator<StreamEvent> {
     await runtimeRegistry.rekeySessionSettings(AGENT_ID, sdkSessionId);
+    // From here on the runtime answers its own id, as claude-code does once a turn has started.
+    runtime.getInternalSessionId.mockReturnValue(sdkSessionId);
     yield* answerScenario();
   }
   runtime.withScenarios([renamingAnswer, renamingAnswer]);
-  return Object.assign(runtime, { getSdkSessionId: () => sdkSessionId });
+  return runtime;
 }
 
 /** Write a real `.dork/agent.json`. */

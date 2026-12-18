@@ -73,8 +73,8 @@ import { sessionAccountFacts } from '../member-checks/member-directory.js';
  * to do with cards.
  */
 export interface InSessionSurface {
-  /** The live session inline cards and hold cards are pushed onto. */
-  session: CapabilityHoldSession;
+  /** The live session inline cards and hold cards are pushed onto; absent over the wire (W12). */
+  session?: CapabilityHoldSession;
   /**
    * The approval primitive a destructive hold waits on, when one is wired — and,
    * while it waits, the single-delivery claim it holds so the out-of-band verdict
@@ -318,7 +318,7 @@ export async function invokeCapabilityAsMcpResult(
     );
     // The card is drawn from the SUCCESSFUL result and nothing else: a refusal
     // or a throw produced no sign-in link, so there is nothing to put on screen.
-    if (surface && capability?.inSessionCard) {
+    if (surface?.session && capability?.inSessionCard) {
       // `input` is what the caller SENT, not what the registry parsed, so a card
       // reading a field the capability defaults would see `undefined` — neither
       // card capability has one today (DOR-2053).
@@ -346,7 +346,7 @@ export async function invokeCapabilityAsMcpResult(
       ) {
         const hold: CapabilityApprovalHold = {
           approvals: surface.approvals,
-          session: surface.session,
+          ...(surface.session ? { session: surface.session } : {}),
           ...(surface.signal ? { signal: surface.signal } : {}),
           ...(surface.capMs !== undefined ? { capMs: surface.capMs } : {}),
           ...(surface.unattended ? { unattended: surface.unattended } : {}),

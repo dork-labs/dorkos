@@ -11,7 +11,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from '@/layers/shared/ui';
-import { usePageShare } from '../model/use-published-pages';
+import { useLinkUnavailable, usePageShare } from '../model/use-published-pages';
 
 /** Props for {@link ShareDialog}. */
 export interface ShareDialogProps {
@@ -27,21 +27,26 @@ export interface ShareDialogProps {
 
 /** Who can open the page now, in a person's words. */
 function statusLine(page: PageRow): string {
-  if (page.waysIn.link || page.waysIn.list) return 'Shared from your DorkOS Publish account.';
+  if (page.waysIn.link) return 'Anyone with the link can open it.';
+  if (page.waysIn.list) return 'Shared from your DorkOS Publish account.';
   return page.waysIn.password ? 'People with the password can open it.' : 'Only you can open it.';
 }
 
 /**
- * Share one page by password (spec `publish-and-share` §12.3, password only):
- * turn the password on, make a new one, or stop sharing. A new password is
- * shown here once, to be copied; nothing keeps it.
+ * Share one page (spec `publish-and-share` §12.3): turn the password on, make
+ * a new one, let anyone with the link open it, or stop sharing. A new password
+ * is shown here once, to be copied; nothing keeps it. While DorkOS Publish
+ * says sharing by link isn't available yet, that option stays off and says why.
  */
 export function ShareDialog({ page, open, onOpenChange, onStopSharing }: ShareDialogProps) {
   const share = usePageShare('share');
   const renew = usePageShare('new-password');
+  const byLink = usePageShare('link');
+  const linkUnavailable = useLinkUnavailable();
   const [password, setPassword] = useState<string | null>(null);
-  const busy = share.isPending || renew.isPending;
-  const error = share.error ?? renew.error;
+  const busy = share.isPending || renew.isPending || byLink.isPending;
+  // Once the link is known to be unavailable, the option itself says so: not twice.
+  const error = share.error ?? renew.error ?? (linkUnavailable ? null : byLink.error);
   const shared = Object.values(page.waysIn).some(Boolean);
 
   function close(next: boolean) {
@@ -50,6 +55,7 @@ export function ShareDialog({ page, open, onOpenChange, onStopSharing }: ShareDi
       setPassword(null);
       share.reset();
       renew.reset();
+      byLink.reset();
     }
     onOpenChange(next);
   }
@@ -90,6 +96,24 @@ export function ShareDialog({ page, open, onOpenChange, onStopSharing }: ShareDi
               <p className="text-muted-foreground text-xs">The old password stops working.</p>
             </div>
           ) : null}
+          {!password && !page.waysIn.link && (
+            <div className="space-y-2">
+              <p className="text-muted-foreground text-sm">
+                {linkUnavailable
+                  ? 'Sharing by link isn’t available yet.'
+                  : page.waysIn.password
+                    ? 'Or let anyone with the link open it. The password stops working.'
+                    : 'Or let anyone with the link open it.'}
+              </p>
+              <Button
+                variant="outline"
+                disabled={busy || linkUnavailable}
+                onClick={() => void byLink.run(page)}
+              >
+                {byLink.isPending ? 'Turning on…' : 'Share by link'}
+              </Button>
+            </div>
+          )}
           {/* Amber, not red: a refusal here is never the person's doing. */}
           {error && (
             <p className="text-status-warning-fg text-sm" role="alert">

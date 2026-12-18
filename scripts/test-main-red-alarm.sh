@@ -376,7 +376,7 @@ check 'issues not opened by the alarm, or with another title, are not its issue'
 
 reset_act
 runs_fx lint.yml '2 failure 2026-11-26T11:30:00Z'
-issue_fx 70 'main is red: Codex binary (macOS)' "<!-- main-red-alarm since=2026-11-26T11:40:00Z sha=$(s 9) notified=none -->"
+issue_fx 70 'main is red: codex-binary-macos' "<!-- main-red-alarm since=2026-11-26T11:40:00Z sha=$(s 9) notified=none -->"
 issue_fx 71 'main is red: lint' "<!-- main-red-alarm since=2026-11-26T11:30:00Z sha=$(s 2) notified=none -->"
 run_act
 check 'the second page of open issues is read too (lint already open: nothing)' '' "$(writes)"
@@ -408,7 +408,7 @@ sched_fx() { # "name|file" per workflow: one schedule run each, as the list API 
 }
 reset_act
 sched_fx 'ci-steward|ci-steward.yml' 'Evals|evals.yml' 'ci-steward|ci-steward.yml' 'bad`name|x.yml' 'odd|dynamic/thing' \
-  'Windows packaging dry run|windows-package-dry-run.yml'
+  'desktop-windows-package-dry-run|desktop-windows-package-dry-run.yml'
 runs_fx ci-steward.yml '1 success 2026-11-25T05:00:00Z' '2 failure 2026-11-26T05:00:00Z'
 run_act
 check 'found workflow, one red run: no write' '0 ' "$rc $(writes)"
@@ -417,7 +417,7 @@ check 'found workflow: read by its schedule runs on main, once' 1 \
 check 'a workflow WORKFLOWS reads by schedule is not read twice' 1 \
   "$(grep -c 'repos/made-up/repo/actions/workflows/evals.yml/runs' "$FX/reads")"
 check 'a SELF_ALERTING workflow is never read' 0 \
-  "$(grep -c 'workflows/windows-package-dry-run.yml' "$FX/reads")"
+  "$(grep -c 'workflows/desktop-windows-package-dry-run.yml' "$FX/reads")"
 check 'names or paths outside the safe shape are skipped' 0 \
   "$(grep -c 'workflows/x.yml\|workflows/thing' "$FX/reads")"
 check 'found workflow: polled with a streak' 'ci-steward: QUIET red-short' "$(grep '^ci-steward:' "$tmp/act.out")"

@@ -122,6 +122,8 @@ export async function launchDesktop(
       TMPDIR: process.env.TMPDIR || '/tmp',
       LANG: 'en_US.UTF-8',
       DORKOS_DESKTOP_SUPPRESS_INSTALL_PROMPT: '1',
+      // A packaged desktop build may send analytics by default; a test never does (DOR-5726).
+      DO_NOT_TRACK: '1',
       // The scripted test runtime answers every agent turn: no model, no spend.
       DORKOS_TEST_RUNTIME: 'true',
       DORKOS_TEST_RUNTIME_CLAUDE_ALIAS: 'true',

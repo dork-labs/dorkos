@@ -594,6 +594,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   tasks_delete: 'local',
   'tasks.view_list': 'local',
   'tasks.list_templates': 'local',
+  // The owner's own account labels and DorkOS's catalog names (DOR-4832).
+  'tasks.view_connector_reads': 'local',
   // The runtime menus (DOR-4978): features and models a runtime declares stay local; a slash
   // command's or subagent's description may come with a plugin or a cloned repo.
   'capabilities.get': 'local',

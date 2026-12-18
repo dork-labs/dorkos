@@ -139,8 +139,7 @@ export class PackageStager {
    *
    * Reports the {@link SourceKey} of the concrete source it fetched, computed
    * from the same source handed to the fetcher, so what an install records is
-   * what the update check later recomputes. The local branch and the legacy
-   * bare-`gitUrl` branch record none.
+   * what the update check later recomputes. The local branch records none.
    *
    * @internal
    */
@@ -155,35 +154,23 @@ export class PackageStager {
       return { path: resolved.localPath };
     }
 
-    // Modern path: dispatch via pluginSource (handles all five source types).
-    if (resolved.pluginSource !== undefined) {
-      const source = this.buildFetchableSource(resolved);
-      const fetched = await this.deps.fetcher.fetchPackage({
-        packageName: resolved.packageName,
-        source,
-        marketplaceRoot: resolved.marketplaceRoot,
-        pluginRoot: resolved.pluginRoot,
-        force: req.force,
-      });
-      // A placeholder commit is never recorded as provenance (DOR-147, "never
-      // fabricate"): a remote git fetch reports the commit its checkout holds
-      // (DOR-2248), while file:// and relative-path sources report a sentinel.
-      const commitSha = isRealCommitSha(fetched.commitSha) ? fetched.commitSha : undefined;
-      return { path: fetched.path, commitSha, sourceKey: sourceKeyOfFetchable(source) };
+    // Dispatch via pluginSource (handles all five source types).
+    if (resolved.pluginSource === undefined) {
+      throw new Error(`Resolved ${resolved.kind} package missing pluginSource`);
     }
-
-    // Legacy path: bare gitUrl (deprecated — kept for backward compat with
-    // pre-superset install inputs that resolve directly to a git URL).
-    if (!resolved.gitUrl) {
-      throw new Error(`Resolved ${resolved.kind} package missing gitUrl and pluginSource`);
-    }
-    const fetched = await this.deps.fetcher.fetchFromGit({
+    const source = this.buildFetchableSource(resolved);
+    const fetched = await this.deps.fetcher.fetchPackage({
       packageName: resolved.packageName,
-      gitUrl: resolved.gitUrl,
+      source,
+      marketplaceRoot: resolved.marketplaceRoot,
+      pluginRoot: resolved.pluginRoot,
       force: req.force,
     });
+    // A placeholder commit is never recorded as provenance (DOR-147, "never
+    // fabricate"): a remote git fetch reports the commit its checkout holds
+    // (DOR-2248), while file:// and relative-path sources report a sentinel.
     const commitSha = isRealCommitSha(fetched.commitSha) ? fetched.commitSha : undefined;
-    return { path: fetched.path, commitSha };
+    return { path: fetched.path, commitSha, sourceKey: sourceKeyOfFetchable(source) };
   }
 
   /**

@@ -307,10 +307,10 @@ function ReconciliationEditor({
                               </span>
                               <Badge
                                 size="xs"
-                                variant={
+                                tone={
                                   candidate.capabilityClassification === 'destructive'
-                                    ? 'destructive'
-                                    : 'secondary'
+                                    ? 'error'
+                                    : 'neutral'
                                 }
                               >
                                 {
@@ -319,11 +319,7 @@ function ReconciliationEditor({
                                   ]
                                 }
                               </Badge>
-                              {!candidate.supported && (
-                                <Badge size="xs" variant="outline">
-                                  No longer available
-                                </Badge>
-                              )}
+                              {!candidate.supported && <Badge size="xs">No longer available</Badge>}
                               {older.has(candidate.operationRevisionId) && (
                                 <span className="text-muted-foreground text-xs">Older version</span>
                               )}

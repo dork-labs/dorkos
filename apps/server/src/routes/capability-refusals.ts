@@ -308,6 +308,11 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   INVALID_CURSOR: { code: 'invalid_request', detail: INVALID_CURSOR_DETAIL },
   // The task reads kept the hand routes' sentence (`tasks/view/task-view-capabilities.ts`).
   TASK_RUN_NOT_FOUND: { code: 'not_found', detail: 'No run has that id.' },
+  TASK_NOT_FOUND: { code: 'not_found', detail: 'No scheduled task has that id.' },
+  TASK_CONNECTOR_READS_PERSON_ONLY: {
+    code: 'person_only',
+    detail: 'Only a person sees a schedule’s connected-app reads.',
+  },
   TASKS_UNAVAILABLE: {
     code: 'temporarily_unavailable',
     detail: 'Scheduled tasks are not running on this server.',

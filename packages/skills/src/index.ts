@@ -34,9 +34,6 @@ export {
 } from './schedule-schema.js';
 export type { InvalidSchedule, ScheduleBlock, ScheduleField } from './schedule-schema.js';
 
-export { CommandFrontmatterSchema } from './command-schema.js';
-export type { CommandFrontmatter } from './command-schema.js';
-
 export { WidgetTemplateSchema } from './ui-template.js';
 export type { WidgetTemplate, WidgetDocumentTemplate } from './ui-template.js';
 

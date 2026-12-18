@@ -197,7 +197,7 @@ entries:
     job: test-shard
     step: Keep only this run's build entries in the turbo cache
     kind: step-if
-    reason: Runs only on the main canary (refs/heads/main, not the rolling push run, whose builds build-cache.yml already saves, DOR-5130) because only main's cache scope is readable by later queue builds and pull requests (DOR-4190, ledger 261115-201939). It asserts nothing; it trims turbo's cache to build entries before the save, after every gating step has already passed.
+    reason: Runs only on the main canary (refs/heads/main, not the rolling push run, whose builds ci-build-cache.yml already saves, DOR-5130) because only main's cache scope is readable by later queue builds and pull requests (DOR-4190, ledger 261115-201939). It asserts nothing; it trims turbo's cache to build entries before the save, after every gating step has already passed.
   - workflow: test.yml
     job: test-shard
     step: Save the builds for the queue and pull requests
@@ -404,6 +404,11 @@ entries:
     step: Upload the binary suites' vitest reports for CI Steward
     kind: continue-on-error
     reason: Observability for the CI Steward collector (flaky-test-runs), the same upload each shard makes; an artifact-service 403 must cost one sample, never a queue build. The proof step and the shard-files-binary upload before it carry no continue-on-error.
+  - workflow: test.yml
+    job: community-packaged
+    step: Pull Docker Hub images through a mirror
+    kind: step-if
+    reason: Points the Docker daemon at a public pull-through mirror before the two builds below (ledger 261216-211828), under the same scope as they are, so a run that builds nothing does not restart Docker. It asserts nothing itself; when it runs and the mirror is not set it fails, and the fan-in fails the build.
   - workflow: test.yml
     job: community-packaged
     step: Build and test without public network access

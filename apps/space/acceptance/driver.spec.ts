@@ -1485,15 +1485,15 @@ test.describe('Packaged Community local-agent proof @integration', () => {
       await expect(localPage.getByRole('feed', { name: 'Space messages' })).toBeVisible();
       const localComposer = localPage.getByPlaceholder('Message general…');
       await expect(localComposer).toBeVisible();
-      const localFileChooser = localPage.waitForEvent('filechooser');
-      await localPage.getByRole('button', { name: 'Attach file', exact: true }).click();
-      await (
-        await localFileChooser
-      ).setFiles({
-        name: ownerAttachmentName,
-        mimeType: 'image/png',
-        buffer: ownerAttachmentBytes,
-      });
+      // The paperclip's Files input sits right before it (DOR-4220's attach menu).
+      await localPage
+        .getByRole('button', { name: 'Attach file', exact: true })
+        .locator('xpath=preceding-sibling::input[@type="file"][1]')
+        .setInputFiles({
+          name: ownerAttachmentName,
+          mimeType: 'image/png',
+          buffer: ownerAttachmentBytes,
+        });
       await expect(localPage.getByText(ownerAttachmentName, { exact: true })).toBeVisible();
       const ownerAttachmentUpload = localPage.waitForResponse(
         (response) =>

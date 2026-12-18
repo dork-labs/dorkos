@@ -106,6 +106,8 @@ on:
 # Opt into Node 24 for every JavaScript-based action ahead of GitHub's Sept 2026
 # hard cutoff for the Node 20 runtime (matches the other workflows here).
 env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 # Cancel superseded runs for PR pushes only. Merge-group refs are unique per
@@ -159,7 +161,7 @@ jobs:
     # The merge queue's own check_response_timeout_minutes is 120, so this
     # cannot stall the queue either way (`main: merge queue` ruleset).
     #
-    # Checked lint.yml (`timeout-minutes: 15`) and site-build.yml (`30`) for
+    # Checked lint.yml (`timeout-minutes: 15`) and check-site-build.yml (`30`) for
     # the same trap: no merge_group `cancelled`/`timed_out` runs turned up for
     # either in the sampled history, so neither shows this failure class and
     # neither changes here. (DOR-1775)
@@ -265,6 +267,13 @@ jobs:
       - name: No machine-specific paths in code (#5495)
         if: ${{ !cancelled() }}
         run: bash scripts/check-machine-paths.sh
+
+      # Every workflow keeps test and CI runs out of analytics (DOR-5726): a
+      # top-level `DO_NOT_TRACK: '1'`. Same reason to ride this job: required,
+      # unfiltered, and it reads only the workflow files.
+      - name: Every workflow sets DO_NOT_TRACK (DOR-5726)
+        if: ${{ !cancelled() }}
+        run: pnpm run check:ci-do-not-track
 
       # The other half of that split: render-path strings in app source, judged
       # by the TypeScript parser rather than grep (DOR-855 wave 1, DOR-1517
@@ -705,6 +714,13 @@ jobs:
       - name: No machine-specific paths in code (#5495)
         if: ${{ !cancelled() }}
         run: bash scripts/check-machine-paths.sh
+
+      # Every workflow keeps test and CI runs out of analytics (DOR-5726): a
+      # top-level `DO_NOT_TRACK: '1'`. Same reason to ride this job: required,
+      # unfiltered, and it reads only the workflow files.
+      - name: Every workflow sets DO_NOT_TRACK (DOR-5726)
+        if: ${{ !cancelled() }}
+        run: pnpm run check:ci-do-not-track
 
       # The other half of that split: render-path strings in app source, judged
       # by the TypeScript parser rather than grep (DOR-855 wave 1, DOR-1517

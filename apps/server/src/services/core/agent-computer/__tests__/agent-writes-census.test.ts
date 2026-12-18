@@ -486,6 +486,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'PATCH /api/tasks/:id',
       'POST /api/tasks',
       'POST /api/tasks/:id/approve-file',
+      'POST /api/tasks/:id/connector-reads',
       'POST /api/tasks/:id/trigger',
       'POST /api/tasks/:id/undo-agent-mode',
       'PATCH /api/tasks/runs/:id',

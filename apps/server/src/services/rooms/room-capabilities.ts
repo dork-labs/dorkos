@@ -227,6 +227,7 @@ import {
   resolveHandles,
 } from './service/room-capability-answers.js';
 import { seatCapabilities } from './handoff/seat-capabilities.js';
+import { seatPostFields } from './handoff/source/shared-from.js';
 import {
   FIND_ROOMS_MAX,
   HISTORY_PAGE_MAX,
@@ -419,8 +420,8 @@ export const roomsDomain: CapabilityDomain = {
               viewer,
               {
                 authorId,
-                text: seat.text,
-                ...(seat.replyTo !== undefined ? { replyTo: seat.replyTo } : {}),
+                // The words, the thread, and a hand-off's agent-only source (DOR-4065).
+                ...seatPostFields(seat),
                 ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
                 // The session the in-session server verified, never an argument,
                 // and whether a verified agent token stood behind the call.
