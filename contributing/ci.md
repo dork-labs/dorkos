@@ -273,7 +273,7 @@ Moving a secret is the owner's step in the repository's settings. Add it to the 
 Every pipeline change is an experiment: a ledger entry with a metric, a baseline, a target and a date, and code later computes whether it worked. The reference is [ci-steward.md](ci-steward.md); the method is the `stewarding-ci-pipeline` skill.
 
 - **Ledger coverage.** A PR that touches a gate source, a script a gate invokes, `turbo.json`, `lefthook.yml`, `.claude/settings.json`, a `ci/` hand file, `packages/ci-steward/src/**` or the `creating-pull-requests` skill must add a ledger entry (`pnpm ci:ledger-new --slug <slug>`), or add its PR number to an existing entry's `prs:`. Dependabot PRs are exempt.
-- **The census** (`pnpm ci:census`, a step of the required `typecheck` job) fails when YAML and `ci/gates.yaml` disagree, a job has no `timeout-minutes`, a generated block drifted (`pnpm ci:census --fix`), or a required check can deadlock: a context with no job of that name, a workflow without both `pull_request` and `merge_group`, a `paths:` filter, or an `if:` or `continue-on-error` that can skip or hide it.
+- **The census** (`pnpm ci:census`, a step of the required `typecheck` job) fails when YAML and `ci/gates.yaml` disagree, a job has no `timeout-minutes`, a generated block drifted (`pnpm ci:census --fix`), a workflow breaks the naming rules (below), or a required check can deadlock: a context with no job of that name, a workflow without both `pull_request` and `merge_group`, a `paths:` filter, or an `if:` or `continue-on-error` that can skip or hide it.
 - **An allowlist expiry is a deadline for a person, never a switch.** When a `ci/census-allowlist.yaml` entry expires, the census fails on every PR until a PR removes it. A behaviour change on a date goes in `ci/config.yaml` for the tool to read.
 
 ### Changing the required set
@@ -283,6 +283,18 @@ The ruleset is edited by hand with the operator's admin session; nothing in Acti
 1. **PR:** the ledger entry (with `field-changes`), the `ci/required-checks.json` change, the regenerated blocks, and, when adding a check, the job itself reporting on both `pull_request` and `merge_group`.
 2. **Ruleset edit**, after that PR is on `main`.
 3. **When removing a check,** a later PR deletes the job, once the ruleset no longer requires it.
+
+### Naming workflows
+
+The census checks three rules (`packages/ci-steward/src/naming.ts`):
+
+1. **`name:` is the file stem**, in kebab-case: `name: ci-red-budget` in `ci-red-budget.yml`. Then `workflow_run` lists, `gh run list --workflow`, the Actions sidebar and issue titles all use one word. `run-name:` stays free text.
+2. **The stem starts with a group prefix:** `ci-` (pipeline upkeep and main's health), `check-` (a check that is not required), `queue-` (merge queue and PR flow), `release-`, `security-`, `review-` (automated code review) or `desktop-`. Two kinds of file keep a plain name:
+   - **Required checks.** A workflow with a job that reports a required context keeps the word people see on every PR (`typecheck`, `lint`, `test` and the rest). This is worked out from `ci/required-checks.json`, not listed.
+   - **Pinned paths.** `ci/workflow-names.yaml` lists under `pinned`, each with its reason, the files that keep their path: mostly because something outside the repo depends on it (the org ruleset, npm trusted publishing, shipped CLIs).
+3. **Every `workflow_run: workflows:` entry names a workflow that exists.** GitHub matches the `name:`, and a name that matches nothing fails silently: the listener never fires. Renaming a `name:` means changing its listeners in the same PR.
+
+Files that broke a rule when the rules landed are listed under `pending` in `ci/workflow-names.yaml`. That list may only shrink: each rename PR removes its own row, and the census fails on a row that now conforms, names no file, or was added later. A rename also rewrites the file's `wf.<stem>.*` gate ids and the live ledger entries that name them, and starts a fresh run history.
 
 **Report copy is terse by rule.** The steward's report strings are deterministic code: shortest words that keep the meaning, lead with the number, never drop a number, unit, name or caveat. The full rule is in [ci-steward.md](ci-steward.md), `packages/ci-steward/templates/report.html` and the `stewarding-ci-pipeline` skill.
 

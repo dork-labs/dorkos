@@ -1,0 +1,52 @@
+# Exceptions to the workflow naming rules (contributing/ci.md, "Naming workflows").
+# The census (packages/ci-steward/src/naming.ts) reads this file in the required
+# typecheck job.
+#
+# pinned: files that keep their path for a reason outside the naming rules, each
+#   with the reason. They keep their file name; their name: still equals the stem.
+# pending: files still to be renamed. The list may only shrink. Each rename PR
+#   removes its row, and the census fails on a row that now conforms.
+
+pinned:
+  pr-gates.yml: The org ruleset "DorkOS gate workflows from main" requires this path.
+  not-held.yml: The org ruleset "DorkOS gate workflows from main" requires this path.
+  release-window.yml: The org ruleset "DorkOS gate workflows from main" requires this path.
+  release-publish.yml: npm trusted publishing is pinned to this file and the npm-release environment.
+  publish-community.yml: Shipped CLIs verify community release assets with --signer-workflow naming this path.
+  claude-code-review.yml: The review action refuses any PR that changes this file, so a rename gets no automated review and waits on Security's signed review; its name already equals its stem.
+
+pending:
+  - after-merge-alert.yml
+  - app-frame-browser.yml
+  - auto-revert.yml
+  - browser-native-release-artifact.yml
+  - build-cache.yml
+  - cache-cleanup.yml
+  - claude.yml
+  - cli-smoke-test.yml
+  - codeql.yml
+  - codex-binary-macos.yml
+  - daily-release.yml
+  - daily-sweep.yml
+  - dependabot-lockfile-repair-request.yml
+  - dependabot-lockfile-repair.yml
+  - desktop-release.yml
+  - desktop-renderer.yml
+  - desktop-smoke.yml
+  - evals.yml
+  - harness-windows.yml
+  - hold-reason.yml
+  - main-red-alarm.yml
+  - neon-preview-sweep.yml
+  - publish-community.yml
+  - publish-docker.yml
+  - red-budget.yml
+  - release-publish.yml
+  - required-workflows-on-label-pr.yml
+  - rolling-bisect.yml
+  - site-build.yml
+  - thin-pr-shadow.yml
+  - update-homebrew.yml
+  - windows-custody-witness.yml
+  - windows-ordinary-smoke-witness.yml
+  - windows-package-dry-run.yml
