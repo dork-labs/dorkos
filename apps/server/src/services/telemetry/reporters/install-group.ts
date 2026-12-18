@@ -14,11 +14,11 @@
 import {
   GROUP_IDENTIFY_EVENT,
   INSTALL_GROUP_ARCH,
-  INSTALL_GROUP_OS,
   INSTALL_GROUP_TYPE,
   installGroupSet,
   type InstallGroupSet,
 } from '@dorkos/shared/telemetry-group-identify';
+import { telemetryInstallOs } from '@dorkos/shared/telemetry-envelope';
 import { TELEMETRY_SEMVER_PATTERN } from '@dorkos/shared/telemetry-product-events';
 
 import type { InstallChannel } from './lifecycle-events.js';
@@ -54,7 +54,7 @@ function oneOf<T extends string>(list: readonly T[], value: string, fallback: T)
  */
 export function installGroupFacts(inputs: InstallGroupInputs): InstallGroupSet {
   return {
-    os: oneOf(INSTALL_GROUP_OS, inputs.platform, 'other'),
+    os: telemetryInstallOs(inputs.platform),
     arch: oneOf(INSTALL_GROUP_ARCH, inputs.arch, 'other'),
     ...(TELEMETRY_SEMVER_PATTERN.test(inputs.version) && { appVersion: inputs.version }),
     channel: inputs.channel,

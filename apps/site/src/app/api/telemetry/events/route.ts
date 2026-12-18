@@ -61,6 +61,7 @@ import {
   type TelemetryIngestEventName,
   type TelemetryWirePayloads,
 } from '@dorkos/shared/telemetry-registry';
+import { installEnvelopeProperties } from '@dorkos/shared/telemetry-envelope';
 import { GROUP_IDENTIFY_EVENT, installGroupSet } from '@dorkos/shared/telemetry-group-identify';
 import { workspaceSnapshotPersonSet } from '@dorkos/shared/telemetry-snapshot';
 
@@ -182,7 +183,8 @@ const NO_LOCATION = { $ip: null, $geoip_disable: true } as const;
  * logged so a PostHog hiccup never turns into a non-200 the app might retry on.
  *
  * `distinct_id` is the event's own anonymous `distinctId`; the DorkOS version
- * rides in `properties` as `dorkos_version`. A `$exception` event carries its
+ * rides in `properties` as `dorkos_version`, and the envelope's install facts
+ * as `install_os` and `install_channel` (DOR-5730). A `$exception` event carries its
  * PostHog Error Tracking fields (`$exception_list`, …) in `properties`, which
  * spread through unchanged — PostHog groups it into an Issue server-side.
  */
@@ -209,6 +211,8 @@ async function forwardToPostHog(events: AcceptedEvent[]): Promise<void> {
           properties: {
             ...e.properties,
             dorkos_version: e.dorkosVersion,
+            // The parsed install facts, under names no event's own `os` or `channel` uses.
+            ...installEnvelopeProperties(e),
             // Marks these as owned-ingest events (vs the site's browser SDK).
             $lib: 'dorkos-owned-ingest',
             ...NO_LOCATION,

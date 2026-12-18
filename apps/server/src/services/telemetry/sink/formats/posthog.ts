@@ -7,7 +7,8 @@
  * project sees the same events, names and properties DorkOS sees:
  *
  * - an enveloped event keeps its `event` and `properties`; `distinctId`
- *   becomes `distinct_id` and `dorkosVersion` the `dorkos_version` property;
+ *   becomes `distinct_id`, `dorkosVersion` the `dorkos_version` property, and
+ *   `installOs`/`installChannel` the `install_os`/`install_channel` ones;
  * - the heartbeat becomes a `heartbeat_sent` event keyed by its anonymous
  *   `instanceId`, and an install a `package_installed` event keyed by its
  *   anonymous `installId`. Both are marked `$process_person_profile: false`,
@@ -21,6 +22,8 @@
  *
  * @module services/telemetry/sink/formats/posthog
  */
+import { installEnvelopeProperties } from '@dorkos/shared/telemetry-envelope';
+
 import type { PosthogDestination } from '../destinations.js';
 import {
   JSON_HEADERS,
@@ -90,6 +93,7 @@ export function toPosthogEvent(item: CheckedTelemetry, now: Date): PosthogBatchE
         properties: {
           ...properties,
           dorkos_version: dorkosVersion,
+          ...installEnvelopeProperties(item.payload),
           $lib: POSTHOG_LIB,
           $geoip_disable: true,
         },
