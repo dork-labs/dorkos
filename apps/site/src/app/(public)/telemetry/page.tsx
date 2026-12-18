@@ -58,7 +58,7 @@ export default function TelemetryPage() {
       <article className="space-y-8">
         <header className="space-y-2">
           <h1 className="text-charcoal font-mono text-3xl font-bold">Telemetry</h1>
-          <p className="text-warm-gray text-lg">Last updated: December 7, 2026</p>
+          <p className="text-warm-gray text-lg">Last updated: December 18, 2026</p>
           <p className="text-warm-gray leading-relaxed">
             DorkOS is made by {company.legalName}. From version 0.148.0, the builds we publish share
             a little anonymous data by default, after telling you first, so we can see roughly how
@@ -160,6 +160,10 @@ export default function TelemetryPage() {
             hostname or username, IP address, or anything from your chats. This is what makes it
             anonymous rather than personal. If we ever want to add a field, we change this page
             first.
+          </p>
+          <p className="text-warm-gray leading-relaxed">
+            Before 0.155.0, PostHog added an approximate location (country and city) from the
+            connection. Newer versions don’t. Records from before then still have it.
           </p>
         </section>
 

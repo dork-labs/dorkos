@@ -26,7 +26,7 @@ export default function PrivacyPolicyPage() {
       <article className="space-y-8">
         <header className="space-y-2">
           <h1 className="text-charcoal font-mono text-3xl font-bold">Privacy Policy</h1>
-          <p className="text-warm-gray text-lg">Last updated: December 7, 2026</p>
+          <p className="text-warm-gray text-lg">Last updated: December 18, 2026</p>
           <p className="text-warm-gray leading-relaxed">
             DorkOS is made by {company.legalName}. When this page says “we,” that is who we mean.
           </p>
@@ -325,7 +325,9 @@ export default function PrivacyPolicyPage() {
               text. Page addresses are recorded without their search words. There is no recording of
               your screen, and we do not log what you type, with one exception: when you sign up for
               the newsletter, the signup event notes your email’s domain (like gmail.com), never the
-              rest of the address. We do not use tracking that follows you to other sites.
+              rest of the address. We do not use tracking that follows you to other sites. If you
+              allow analytics cookies, PostHog also sees your IP address and uses it to estimate
+              your approximate location, such as your country and city.
             </p>
             <p className="text-warm-gray leading-relaxed">
               How we ask depends on where you are. In the EU, the EEA, the UK, and Switzerland, we
