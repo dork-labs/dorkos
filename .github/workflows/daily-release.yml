@@ -67,10 +67,12 @@ name: daily-release
 # This file never edits release-publish.yml; it only dispatches it on main,
 # where its own proofs and gates run.
 
-# WHEN IT RUNS (ledger 261124-161126). The cut slot is 15:07 UTC, off
+# WHEN IT RUNS (ledger 261124-161126). The cut slot is 12:07 UTC, off
 # minute 0, GitHub's busiest: the '0 15 * * *' cron did not fire on its first
-# day. GitHub may still start the cron late or drop it, so a backstop runs this
-# file (main's copy) whenever CLI Smoke Test finishes on main, which it does
+# day. 12:07, not 15:07 (ledger 261217-220709): a late start usually still
+# leaves the Chicago working day to tag and publish (contributing/ci.md, "Late
+# and dropped schedules"). GitHub may still start the cron late or drop it, so
+# a backstop runs this file (main's copy) whenever CLI Smoke Test finishes on main, which it does
 # after every push. Both go through the `due` job first: scripts/timed-slot.sh
 # lets the run on only once today's slot has passed and no cron or backstop run
 # has done it yet (it uploads the timed-slot-daily-release-<date> artifact when
@@ -87,7 +89,7 @@ name: daily-release
 on:
   schedule:
     # The cut slot. P is picked when it runs. `due` names the same slot.
-    - cron: '7 15 * * *'
+    - cron: '7 12 * * *'
   workflow_run:
     workflows: [CLI Smoke Test]
     types: [completed]
@@ -157,7 +159,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          answer=$(bash scripts/timed-slot.sh due daily-release.yml 15:07)
+          answer=$(bash scripts/timed-slot.sh due daily-release.yml 12:07)
           echo "$answer"
           read -r verdict marker _ <<<"$answer"
           if [ "$verdict" = DUE ]; then
