@@ -10,6 +10,7 @@ import { spawnServer, type ServerChild } from './server-spawn';
 import { formatServerOutput } from './server-output';
 import { recoverFromCrash } from './server-crash-recovery';
 import { describeLogLocation } from './log-location';
+import { reportMainProcessError } from './error-reporting';
 
 /**
  * Supervisor for the Express server the desktop shell runs as a child process.
@@ -89,32 +90,31 @@ let safetyNetInstalled = false;
 let restarting = false;
 
 /**
- * Log promise rejections nothing else handled.
+ * Log promise rejections nothing else handled, and report both kinds of
+ * unhandled error as crash reports when the person turned those on (DOR-5012).
  *
- * Electron's main process has no default handler for these, so before this a
- * rejection had nowhere to land: no dialog, no log line, nothing in
+ * Electron's main process has no default handler for rejections, so before
+ * this one had nowhere to land: no dialog, no log line, nothing in
  * `~/Library/Logs`. The crash-restart path below was the concrete case — but
  * the net is deliberately process-wide, because the whole main process is
  * event handlers whose promises nobody awaits.
  *
- * Know what registering this changes, because it is not local to this module.
- * Node's default for an unhandled rejection is to raise it as an uncaught
- * exception and terminate; **any** listener replaces that with "call the
- * listener and keep going". So from here on, every unawaited rejection
- * anywhere in the main process is survivable and shows up only as a log line.
- * That is the right trade for a desktop shell — a stray rejection in one
- * handler should not take the user's windows and running agents down with it —
- * but it does mean the log is now the only place such a bug surfaces.
+ * Know what this changes, because it is not local to this module. Node's
+ * default for an unhandled rejection is to terminate; **any** listener makes it
+ * "call the listener and keep going": right for a desktop shell, but the log
+ * and crash reports are now the only places such a bug surfaces. Uncaught
+ * exceptions are only watched (`uncaughtExceptionMonitor`): Electron's own
+ * handling of them is unchanged.
  */
 function installSafetyNet(): void {
   if (safetyNetInstalled) return;
   safetyNetInstalled = true;
   process.on('unhandledRejection', (reason: unknown) => {
-    log.error(
-      'Unhandled promise rejection in the main process:',
-      reason instanceof Error ? reason : new Error(String(reason))
-    );
+    const error = reason instanceof Error ? reason : new Error(String(reason));
+    log.error('Unhandled promise rejection in the main process:', error);
+    reportMainProcessError(error);
   });
+  process.on('uncaughtExceptionMonitor', reportMainProcessError);
 }
 
 /**

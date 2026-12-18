@@ -93,8 +93,8 @@ export default function TelemetryPage() {
             <li>
               Turn it off any time: run <span className="font-mono">dorkos telemetry disable</span>,
               set <span className="font-mono">DO_NOT_TRACK=1</span>, press{' '}
-              <strong>Turn off sharing</strong> on the card, or use the Privacy and Data tab in
-              settings. A choice you made is kept.
+              <strong>Turn off sharing</strong> on the card, or use Settings › Privacy & data. A
+              choice you made is kept.
             </li>
             <li>
               Crash reports and AI run summaries are separate choices. Each stays off until you turn
@@ -299,11 +299,20 @@ export default function TelemetryPage() {
               at all, because a message can contain whatever your code put in it. No prompts, no
               code, no file paths, no chat data.
             </li>
+            <li>
+              In the Mac and Windows apps, the same switch covers the app itself, not only the
+              server inside it. The app reads your choice first and sends nothing before it has. The
+              built-in Electron crash reporter, which uploads raw memory dumps, stays off.
+            </li>
+            <li>
+              The same crash sends at most 5 times an hour, so one bug in a loop cannot flood the
+              reports.
+            </li>
           </ul>
           <p className="text-warm-gray leading-relaxed">
             Before anything is sent, home directories and full file paths are stripped (so no
             username leaks), and anything that looks like a key, token, or password is redacted. To
-            turn it on, use the Privacy and Data tab, run{' '}
+            turn it on, use Settings › Privacy & data, run{' '}
             <span className="font-mono">dorkos telemetry enable --channel errors</span>, or set{' '}
             <span className="font-mono">telemetry.errorReporting: true</span> in your config. All
             three change the same setting. Leave it off (the default) and nothing is reported. You
@@ -322,10 +331,11 @@ export default function TelemetryPage() {
             runtime, the input and output token counts, how long it took, and what it cost. For
             about one turn in ten, and every turn that fails, it also sends an outline: whether the
             turn failed, and the kind of each tool it used (such as read or shell) with how long it
-            took. Never the name of a tool, what it was given, or what it returned. It carries no
-            prompt, no code, no file path, and nothing you or the agent said. It is off until you
-            turn it on with <span className="font-mono">telemetry.aiMetadata: true</span> or the
-            Privacy and Data tab.
+            took. Never the name of a tool, what it was given, or what it returned. At most 50
+            outlines a day. It carries no prompt, no code, no file path, and nothing you or the
+            agent said. It is off until you turn it on with{' '}
+            <span className="font-mono">telemetry.aiMetadata: true</span> or Settings › Privacy &
+            data.
           </p>
         </section>
 
@@ -389,8 +399,8 @@ export default function TelemetryPage() {
               config, so it turns every channel off at once. It also stops the update checks.
             </li>
             <li>
-              Open settings and use the <span className="font-mono">Privacy and Data</span> tab,
-              which has a switch for each channel.
+              Open <span className="font-mono">Settings › Privacy & data</span>, which has a switch
+              for each channel.
             </li>
           </ul>
           <p className="text-warm-gray leading-relaxed">
@@ -529,8 +539,8 @@ export default function TelemetryPage() {
               <span className="font-mono">DO_NOT_TRACK=1</span>,{' '}
               <span className="font-mono">DORKOS_TELEMETRY_DISABLED=1</span>,{' '}
               <span className="font-mono">dorkos telemetry disable</span>,{' '}
-              <strong>Turn off sharing</strong> on the card, and the Privacy and Data tab in
-              settings. To ship an image with the default off, set{' '}
+              <strong>Turn off sharing</strong> on the card, and Settings › Privacy & data. To ship
+              an image with the default off, set{' '}
               <span className="font-mono">DORKOS_TELEMETRY_DEFAULT=off</span>.
             </li>
           </ul>

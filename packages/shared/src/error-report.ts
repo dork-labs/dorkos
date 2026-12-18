@@ -60,7 +60,7 @@ export interface ErrorEvent {
   release: string;
   environment: string;
   sdk: { name: string; version: string };
-  /** Only non-PII tags: the surface (`server`/`cli`) and OS `platform-arch`. */
+  /** Only non-PII tags: the surface (`server`/`cli`/`client`/`desktop`) and OS `platform-arch`. */
   tags: Record<string, string>;
   exception: {
     values: Array<{
@@ -79,8 +79,8 @@ export interface BuildErrorEventInput {
   release: string;
   /** Deployment environment, e.g. `production` / `development`. */
   environment: string;
-  /** Which surface reported it. */
-  surface: 'server' | 'cli' | 'client';
+  /** Which surface reported it; `desktop` is the desktop app's main process (DOR-5012). */
+  surface: 'server' | 'cli' | 'client' | 'desktop';
   /** OS tag, e.g. `darwin-arm64`. */
   os: string;
   /**

@@ -157,6 +157,10 @@
       "types": "./src/error-report.ts",
       "default": "./dist/error-report.js"
     },
+    "./error-rate-limit": {
+      "types": "./src/error-rate-limit.ts",
+      "default": "./dist/error-rate-limit.js"
+    },
     "./chat-links": {
       "types": "./src/chat-links.ts",
       "default": "./dist/chat-links.js"

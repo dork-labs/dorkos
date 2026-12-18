@@ -311,7 +311,7 @@ describe('CloudLinkPanel', () => {
       const linkBtn = await screen.findByRole('button', { name: /link this computer/i });
       await waitFor(() => expect(transport.getConfig).toHaveBeenCalled());
       expect(screen.queryByRole('checkbox')).toBeNull();
-      const line = /usage counts will link to your account/i;
+      const line = /ties your usage counts to this account/i;
       if (linkLine) expect(await screen.findByText(line)).toBeInTheDocument();
       else expect(screen.queryByText(line)).toBeNull();
 
