@@ -41,7 +41,10 @@
  * property, joined to the site's `hero_install_copy` in queries. The one person
  * property write is `workspace_snapshot`'s `$set` (DOR-5072): the ingest accepts
  * only the snapshot's own bucket values on a person, and forwards a `$set` it
- * rebuilt from them, never the one it received. Public payload docs:
+ * rebuilt from them, never the one it received. A linked install's usage events
+ * may carry `$groups: { install: <distinctId> }`, and its `$groupidentify`
+ * carries only enum and version facts, forwarded as a `$group_set` rebuilt
+ * here (DOR-5009); no space or org id is ever accepted. Public payload docs:
  * https://dorkos.ai/telemetry
  *
  * @module app/api/telemetry/events
@@ -58,6 +61,7 @@ import {
   type TelemetryIngestEventName,
   type TelemetryWirePayloads,
 } from '@dorkos/shared/telemetry-registry';
+import { GROUP_IDENTIFY_EVENT, installGroupSet } from '@dorkos/shared/telemetry-group-identify';
 import { workspaceSnapshotPersonSet } from '@dorkos/shared/telemetry-snapshot';
 
 import { env } from '@/env';
@@ -147,9 +151,17 @@ export async function POST(request: Request): Promise<Response> {
  * A `workspace_snapshot` with a `$set` leaves with a `$set` built here from the
  * event's own checked fields, never the one it arrived with. The registry
  * schema has already refused a `$set` with any other key, any other value, or
- * beside `$process_person_profile`. Every other event passes through as parsed.
+ * beside `$process_person_profile`. A `$groupidentify` leaves with a
+ * `$group_set` rebuilt the same way (DOR-5009). Every other event passes
+ * through as parsed.
  */
 function withRebuiltPersonSet(event: AcceptedEvent): AcceptedEvent {
+  if (event.event === GROUP_IDENTIFY_EVENT) {
+    return {
+      ...event,
+      properties: { ...event.properties, $group_set: installGroupSet(event.properties.$group_set) },
+    };
+  }
   if (event.event !== 'workspace_snapshot' || event.properties.$set === undefined) return event;
   return {
     ...event,

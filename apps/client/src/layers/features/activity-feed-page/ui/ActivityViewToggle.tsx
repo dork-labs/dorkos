@@ -11,7 +11,8 @@ export interface ActivityViewToggleProps {
 }
 
 /**
- * Switches the Activity page between its feed and every recorded action.
+ * Switches the Activity page between its feed, every recorded action, and
+ * what agent turns used.
  *
  * Controlled, so the page owns the state (`useActivityView`) and the Dev
  * Playground can show both stops without a router.
@@ -19,13 +20,14 @@ export interface ActivityViewToggleProps {
 export function ActivityViewToggle({ view, onViewChange, className }: ActivityViewToggleProps) {
   return (
     <SegmentedControl
-      aria-label="Which list to show"
+      aria-label="Which view to show"
       className={cn('w-fit shrink-0', className)}
       value={view}
       onValueChange={(next) => onViewChange(next as ActivityView)}
     >
       <SegmentedControlItem value="activity">Activity</SegmentedControlItem>
       <SegmentedControlItem value="all">All actions</SegmentedControlItem>
+      <SegmentedControlItem value="usage">Usage</SegmentedControlItem>
     </SegmentedControl>
   );
 }

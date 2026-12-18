@@ -62,6 +62,10 @@ const FunnelStateSchema = z.object({
   aiTraceCapDay: z.string().nullable().default(null),
   /** Sampled AI traces counted against their own daily allowance (DOR-5005). */
   aiTraceCapCount: z.number().int().min(0).default(0),
+  /** The UTC day the last `$groupidentify` was sent (DOR-5009). */
+  groupIdentifyDay: z.string().nullable().default(null),
+  /** The install group's facts as last sent, as JSON, so a change is noticed. */
+  groupIdentifyFacts: z.string().nullable().default(null),
   /** The last version that started with sharing on. */
   lastVersion: z.string().nullable().default(null),
   /** How the last run with sharing on ended. */

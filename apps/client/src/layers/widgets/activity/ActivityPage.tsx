@@ -9,7 +9,9 @@ import {
   ActivityFilterBar,
   ActivitySinceLastVisit,
   ActivityViewToggle,
+  ActivityErrorState,
 } from '@/layers/features/activity-feed-page';
+import { UsageDashboard } from '@/layers/features/usage-dashboard';
 import { LoadGateQueueCard } from '@/layers/features/load-gate-queue';
 import { ActivityTimeline } from './ui/ActivityTimeline';
 import { ActivityLoadMore } from './ui/ActivityLoadMore';
@@ -19,15 +21,17 @@ import { ExtensionSections } from './ui/ExtensionSections';
 /**
  * Activity page — full-page, time-grouped, paginated activity feed at /activity.
  *
- * Two lists behind one toggle (`?view=all`): the Activity feed, and every
- * action the audit log recorded. Each list is its own component so only the
- * one on screen fetches.
+ * Three views behind one toggle: the Activity feed, every action the audit
+ * log recorded (`?view=all`), and what agent turns used (`?view=usage`). Each
+ * is its own component so only the one on screen fetches.
  *
  *   ActivityViewToggle + ActivityFilterBar (filters belong to the feed only)
  *   LoadGateQueueCard       (heavy jobs waiting their turn, only while there are some)
  *   ActivityWeekSummary     (week-at-a-glance line + sparkline)
  *   ExtensionSections       (conditional "From your extensions" sections)
  *   ActivityFeedList | AllActionsList
+ *
+ * The Usage view replaces everything under the toggle with the usage dashboard.
  */
 export function ActivityPage() {
   const { view, setView } = useActivityView();
@@ -46,16 +50,22 @@ export function ActivityPage() {
           {view === 'activity' && <ActivityFilterBar className="min-w-0 flex-1" />}
         </div>
 
-        {/* Heavy jobs waiting for the computer to be less busy — no card while none wait */}
-        <LoadGateQueueCard />
+        {view === 'usage' ? (
+          <UsageDashboard renderError={(retry) => <ActivityErrorState onRetry={retry} />} />
+        ) : (
+          <>
+            {/* Heavy jobs waiting for the computer to be less busy — no card while none wait */}
+            <LoadGateQueueCard />
 
-        {/* How busy the week has been — zero DOM until the session list answers */}
-        <ActivityWeekSummary />
+            {/* How busy the week has been — zero DOM until the session list answers */}
+            <ActivityWeekSummary />
 
-        {/* Extension-contributed sections — zero DOM when no extension contributes */}
-        <ExtensionSections />
+            {/* Extension-contributed sections — zero DOM when no extension contributes */}
+            <ExtensionSections />
 
-        {view === 'all' ? <AllActionsList /> : <ActivityFeedList />}
+            {view === 'all' ? <AllActionsList /> : <ActivityFeedList />}
+          </>
+        )}
       </PageContainer>
     </>
   );

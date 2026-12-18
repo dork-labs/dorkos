@@ -7496,7 +7496,7 @@ export interface paths {
          * Read the usage history
          * @description **Preview.** This operation may change in any release.
          *
-         *     What agent turns on this computer used (turns, tokens in and out, prompt-cache reads and writes, cost, time, tool calls), grouped by `agent`, `chat`, `model`, `runtime` or `day` over a window (the last 30 days unless `from` and `to` say otherwise). Biggest cost first. An agent that was removed shows as removed. Callers on the network are refused.
+         *     What agent turns on this computer used (turns, tokens in and out, prompt-cache reads and writes, cost, time, tool calls, turns with no cost), grouped by `agent`, `chat`, `model`, `runtime` or `day` over a window (the last 30 days unless `from` and `to` say otherwise), optionally for one `agentId` or `model`. Biggest cost first; `since` is when the oldest kept turn was kept. An agent that was removed shows as removed. Callers on the network are refused.
          */
         get: operations["runs.turn_usage"];
         put?: never;
@@ -69857,6 +69857,12 @@ export interface operations {
                 from?: string;
                 /** @description Turns kept before this time, ISO 8601. Defaults to now. */
                 to?: string;
+                /** @description Count only this agent’s turns, by its id. */
+                agentId?: string;
+                /** @description Count only turns of this model id. */
+                model?: string;
+                /** @description For `day`: the reader’s clock as minutes from UTC (`-360` for UTC-6), so days start at their midnight. UTC when left out. */
+                utcOffsetMinutes?: number | null;
                 /** @description The `nextCursor` of the page before; leave it out for the first page. Send the same `groupBy`, `from` and `to` with it: the default window moves with the clock. */
                 cursor?: string;
                 /** @description How many groups this page holds, 1 to 500. */
@@ -69883,7 +69889,10 @@ export interface operations {
                             key: string | null;
                             name: string | null;
                             removed: boolean;
+                            agentName: string | null;
+                            startedAt: string | null;
                             turns: number;
+                            unpricedTurns: number;
                             inputTokens: number;
                             outputTokens: number;
                             cacheReadTokens: number;
@@ -69893,6 +69902,7 @@ export interface operations {
                             toolCalls: number;
                         }[];
                         nextCursor: string | null;
+                        since: string | null;
                     };
                 };
             };

@@ -46,6 +46,14 @@ export interface UserConfigFile {
      */
     extraCaCertsPath?: unknown;
   };
+  /**
+   * The `telemetry` section: the crash-report opt-in and where telemetry goes,
+   * read before every main-process crash report (`error-reporting/consent.ts`).
+   */
+  telemetry?: {
+    errorReporting?: unknown;
+    destinations?: { alsoSendToDorkos?: unknown };
+  };
 }
 
 /**

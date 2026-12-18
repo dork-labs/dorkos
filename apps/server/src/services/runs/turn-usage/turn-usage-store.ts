@@ -124,15 +124,26 @@ export function createTurnUsageStore(db: Db, runs: RunStore): TurnUsageStore {
     summarize(query) {
       const groups = runs.usageGroups(query);
       const names = query.groupBy === 'agent' ? agentNames(groups.map((group) => group.key)) : null;
-      return groups.map((group) => {
+      const chatAgents =
+        query.groupBy === 'chat' ? agentNames(groups.map((group) => group.agentId)) : null;
+      return groups.map(({ agentId, ...group }) => {
         const name = names && group.key !== null ? names.get(group.key) : undefined;
         return {
           ...group,
           name: name ?? null,
           // An agent the space no longer knows: shown as removed, never by an old name.
           removed: names !== null && group.key !== null && name === undefined,
+          agentName: (chatAgents && agentId !== null ? chatAgents.get(agentId) : undefined) ?? null,
         };
       });
+    },
+
+    firstAt() {
+      const row = db
+        .select({ at: sql<string | null>`min(${turnUsage.createdAt})` })
+        .from(turnUsage)
+        .get();
+      return row?.at ?? null;
     },
 
     prune: (before) => pruneAll(before),

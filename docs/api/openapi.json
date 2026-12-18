@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DorkOS API",
-    "version": "0.155.0",
+    "version": "0.156.0",
     "description": "The DorkOS server's HTTP and SSE API: sessions, agents, rooms, connections and the rest of the app, served on this computer. From this computer, an operation that takes the sign-in cookie or a personal API key needs neither while \"Ask for a password on this computer too\" is off, which is how DorkOS installs (`dorkos auth enable` turns it on). A request from another device always needs one. A call that another computer relays here is refused, and on a hub the owner signs in with their DorkOS account."
   },
   "servers": [
@@ -129570,7 +129570,7 @@
           "Runs"
         ],
         "summary": "Read the usage history",
-        "description": "**Preview.** This operation may change in any release.\n\nWhat agent turns on this computer used (turns, tokens in and out, prompt-cache reads and writes, cost, time, tool calls), grouped by `agent`, `chat`, `model`, `runtime` or `day` over a window (the last 30 days unless `from` and `to` say otherwise). Biggest cost first. An agent that was removed shows as removed. Callers on the network are refused.",
+        "description": "**Preview.** This operation may change in any release.\n\nWhat agent turns on this computer used (turns, tokens in and out, prompt-cache reads and writes, cost, time, tool calls, turns with no cost), grouped by `agent`, `chat`, `model`, `runtime` or `day` over a window (the last 30 days unless `from` and `to` say otherwise), optionally for one `agentId` or `model`. Biggest cost first; `since` is when the oldest kept turn was kept. An agent that was removed shows as removed. Callers on the network are refused.",
         "parameters": [
           {
             "schema": {
@@ -129600,6 +129600,46 @@
             "required": false,
             "description": "Turns kept before this time, ISO 8601. Defaults to now.",
             "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Count only this agent’s turns, by its id."
+            },
+            "required": false,
+            "description": "Count only this agent’s turns, by its id.",
+            "name": "agentId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9._:/@[\\]-]+$",
+              "description": "Count only turns of this model id."
+            },
+            "required": false,
+            "description": "Count only turns of this model id.",
+            "name": "model",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": -840,
+              "maximum": 840,
+              "description": "For `day`: the reader’s clock as minutes from UTC (`-360` for UTC-6), so days start at their midnight. UTC when left out."
+            },
+            "required": false,
+            "description": "For `day`: the reader’s clock as minutes from UTC (`-360` for UTC-6), so days start at their midnight. UTC when left out.",
+            "name": "utcOffsetMinutes",
             "in": "query"
           },
           {
@@ -129671,7 +129711,23 @@
                           "removed": {
                             "type": "boolean"
                           },
+                          "agentName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "startedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "turns": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "unpricedTurns": {
                             "type": "number",
                             "minimum": 0
                           },
@@ -129708,7 +129764,10 @@
                           "key",
                           "name",
                           "removed",
+                          "agentName",
+                          "startedAt",
                           "turns",
+                          "unpricedTurns",
                           "inputTokens",
                           "outputTokens",
                           "cacheReadTokens",
@@ -129725,6 +129784,12 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "since": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -129732,7 +129797,8 @@
                     "from",
                     "to",
                     "groups",
-                    "nextCursor"
+                    "nextCursor",
+                    "since"
                   ],
                   "additionalProperties": false
                 }

@@ -1,7 +1,30 @@
-# Changelog archive: v0.1.0 – v0.148.0
+# Changelog archive: v0.1.0 – v0.149.0
 
 Released versions aged out of the top-level [CHANGELOG.md](../../CHANGELOG.md).
 See [changelog/README.md](../README.md) for the fragment workflow.
+
+## [0.149.0] - 2026-12-10
+
+### Added
+
+- DorkOS checks your installed packages for updates in the background, every few hours. A security fix sends you a notification; other new versions add one row to Activity (DOR-3069, DOR-3829).
+- A security fix on offer is a card in your Inbox, with Update… and Skip this version. Marketplace counts the packages with an update, and Settings → Notifications → Update notices chooses what you hear about (DOR-3069, DOR-3829).
+- The `/flow` tool can now read Linear through an agent's own Linear connection in DorkOS, with read-only queries. Each query runs only with the Read access the person already gave that agent on that account, can't change anything in Linear, and counts as a read for the chat like any other. Every query is recorded in the audit log by its name, never its text. An answer over 1 MB is refused with nothing kept. (DOR-5645)
+- DorkOS now keeps its own record of what each agent turn used: tokens, cost, time and tool calls. It stays on your computer, works with usage sharing off, and is never sent anywhere. It keeps 13 months by default; change that with the `turnUsage.retentionMonths` setting, or clear it all at once.
+- A plugin can now keep its app for all agents. Installing it into one agent leaves the app out when it's already installed for all agents, so you no longer get one copy of the same app per project. The install preview and the update card say where the app comes from, and when its version differs from this agent's.
+- A Markdown doc an agent publishes now opens as a readable page with headings, lists, tables, code and its pictures, instead of raw text. It is made once, when you publish, and holds no script: any HTML written in the Markdown is left out, links can only go to web or email addresses, and only pictures from the doc's own folder are shown. A picture from anywhere else shows as a link.
+
+### Changed
+
+- Your agents can now change how many agent chats run at once, by the access you give them. Lowering it never asks. Raising it asks you first, unless you set **Change how many agent chats run at once** to Allowed for that agent under **DorkOS settings** on its Permissions page. The agent has to say why, and each change shows in Activity with the old and new number. (DOR-3441)
+- A chat that read words DorkOS can't vouch for can never raise this limit, whatever its access. The most anyone can set is 64, and lowering it never stops a chat that is already running. (DOR-3441)
+
+### Fixed
+
+- A chat a teammate's work started now keeps that teammate's limits when DorkOS picks it up on its own: after an approval is answered, after a sign-in, after a restart, when an account's limit resets, or when DorkOS moves the chat to another account itself. Before, those turns ran at your full level.
+- Removing a plugin from a project you opened through a symlinked folder now clears that copy's approval too, instead of leaving it behind.
+- Install and update cards now say "for all agents", the same words the Marketplace uses, instead of "installed globally".
+- The update check takes a package's security-fix marks only from the marketplace you installed it from. If that marketplace can't be reached and another one lists a package of the same name, the update check keeps what it found before (DOR-3069).
 
 ## [0.148.0] - 2026-12-09
 
@@ -10056,6 +10079,7 @@ save also made DorkOS reload that file. Now it writes only when something actual
 - Keyboard shortcuts for navigation
 - Directory picker for working directory selection
 
+[0.149.0]: https://github.com/dork-labs/dorkos/compare/v0.148.0...v0.149.0
 [0.148.0]: https://github.com/dork-labs/dorkos/compare/v0.147.0...v0.148.0
 [0.147.0]: https://github.com/dork-labs/dorkos/compare/v0.146.0...v0.147.0
 [0.146.0]: https://github.com/dork-labs/dorkos/compare/v0.144.1...v0.146.0
