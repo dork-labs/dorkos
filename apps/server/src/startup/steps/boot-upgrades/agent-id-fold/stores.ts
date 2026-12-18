@@ -551,6 +551,7 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   'uninstalled-agent.json': notKeyed('a parked agent file; its id is folded when it is put back'),
   'update-notices.json': notKeyed('package update notices, by install folder'),
   'vapid.json': notKeyed('push keys'),
+  'version.json': notKeyed("a kept package version's facts, by install folder"),
   'wake-agents-from.json': notKeyed('space connection side record, by owner and ref'),
   'warm-processes.json': notKeyed('warm processes, by session'),
   'workspace.json': notKeyed('a workspace, by path'),
