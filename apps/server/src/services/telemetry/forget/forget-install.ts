@@ -39,10 +39,10 @@ import { logger } from '../../../lib/logger.js';
 import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 
 /** File name (under dorkHome) holding when this install was last forgotten. */
-export const FORGOTTEN_AT_FILENAME = 'telemetry-id.forgotten-at';
+const FORGOTTEN_AT_FILENAME = 'telemetry-id.forgotten-at';
 
 /** How long the request to dorkos.ai may take before it counts as unreachable. */
-export const FORGET_TIMEOUT_MS = 10_000;
+const FORGET_TIMEOUT_MS = 10_000;
 
 /** What a forget reads and writes. */
 export interface ForgetInstallDeps {

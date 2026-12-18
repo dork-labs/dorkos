@@ -32,6 +32,7 @@ The environment variables the DorkOS website declares. Required means it will no
 - `NEXT_PUBLIC_POSTHOG_HOST`: Address of the PostHog region the site sends analytics to, through its own forwarding path.
 - `NEXT_PUBLIC_POSTHOG_KEY`: The site's PostHog project key for page analytics. Unset, the site loads no analytics and sends PostHog nothing.
 - `NODE_ENV`: Whether the site runs in development, production or test mode.
+- `POSTHOG_FORGET_API_KEY`: PostHog personal key for "Forget this install": person read and write in one project. Unset, the route answers not available. _Secret._
 - `POSTHOG_PERSONAL_API_KEY`: PostHog personal key, used only to erase a person's analytics when they delete their account. _Secret._
 - `POSTHOG_PROJECT_ID`: PostHog project number that analytics erasure works in. Unset, erasure is skipped and the deletion still goes ahead.
 - `POSTHOG_PROJECT_KEY`: PostHog project key the site uses to pass on app usage events. Unset, those events are accepted and dropped. _Secret._

@@ -22,16 +22,16 @@ import path from 'node:path';
 import { readInstanceId } from '../instance-id.js';
 
 /** File name (under dorkHome) holding the usage-data id. */
-export const TELEMETRY_ID_FILENAME = 'telemetry-id';
+const TELEMETRY_ID_FILENAME = 'telemetry-id';
 
 /** File name (under dorkHome) whose presence says the id was seeded once. */
-export const TELEMETRY_ID_SEEDED_MARKER = 'telemetry-id.seeded';
+const TELEMETRY_ID_SEEDED_MARKER = 'telemetry-id.seeded';
 
 /** Called with the new id whenever the usage-data id changes. */
 export type TelemetryIdListener = (id: string) => void;
 
 /** How long a forget waits for sends already under way before it asks dorkos.ai to delete. */
-export const TELEMETRY_SEND_SETTLE_MS = 5_000;
+const TELEMETRY_SEND_SETTLE_MS = 5_000;
 
 const cache = new Map<string, string>();
 const listeners = new Set<TelemetryIdListener>();
@@ -181,7 +181,7 @@ export async function restoreTelemetryId(dorkHome: string, id: string): Promise<
 }
 
 /** File name (under dorkHome) naming the last usage-data id handed to an account link. */
-export const TELEMETRY_ID_LINKED_MARKER = 'telemetry-id.linked';
+const TELEMETRY_ID_LINKED_MARKER = 'telemetry-id.linked';
 
 /**
  * Record that this id went into an account link's descriptor: once the link

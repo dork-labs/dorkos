@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isAnalyticsLinkedToAccount, resolveLinkTelemetryInstanceId } from '../link-telemetry.js';
-import { TELEMETRY_ID_FILENAME } from '../../../../lib/identity/telemetry-id.js';
+// On-disk file name; part of the contract, so spelled out here.
+const TELEMETRY_ID_FILENAME = 'telemetry-id';
 
 /** A throwaway dorkHome so the per-install id file is written in isolation. */
 function makeDorkHome(): string {

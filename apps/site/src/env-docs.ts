@@ -52,6 +52,11 @@ export const webEnvDocs = {
       "PostHog personal key, used only to erase a person's analytics when they delete their account.",
     secret: true,
   },
+  POSTHOG_FORGET_API_KEY: {
+    description:
+      'PostHog personal key for "Forget this install": person read and write in one project. Unset, the route answers not available.',
+    secret: true,
+  },
   POSTHOG_PROJECT_ID: {
     description:
       'PostHog project number that analytics erasure works in. Unset, erasure is skipped and the deletion still goes ahead.',

@@ -15,11 +15,12 @@ import {
   resetTelemetryIdForTests,
   restoreTelemetryId,
   rotateTelemetryId,
-  TELEMETRY_ID_FILENAME,
-  TELEMETRY_ID_SEEDED_MARKER,
 } from '../telemetry-id.js';
 
 const INSTALL_ID = '11111111-2222-4333-8444-555555555555';
+// File names are part of the on-disk contract, so the test spells them out.
+const TELEMETRY_ID_FILENAME = 'telemetry-id';
+const TELEMETRY_ID_SEEDED_MARKER = 'telemetry-id.seeded';
 
 let dorkHome: string;
 

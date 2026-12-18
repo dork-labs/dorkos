@@ -70,7 +70,7 @@ describe('ForgetInstallCard', () => {
     renderCard(ON);
     expect(await screen.findByText('Forget this install')).toBeInTheDocument();
     expect(
-      screen.getByText("Get a new anonymous id. dorkos.ai deletes this computer's past usage data.")
+      screen.getByText('Get a new anonymous id. dorkos.ai deletes this computer’s past usage data.')
     ).toBeInTheDocument();
     const button = screen.getByRole('button', { name: 'Forget…' });
     expect(button).not.toHaveAttribute('aria-disabled');

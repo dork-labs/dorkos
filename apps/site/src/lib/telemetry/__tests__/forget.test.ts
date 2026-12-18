@@ -11,19 +11,17 @@ import * as schema from '@/db/schema';
 // The real env object, set per test: it is a plain object parsed once at import.
 import { env } from '@/env';
 
-import {
-  FORGET_INGEST_WAIT_MS,
-  FORGET_JOB_BUDGET_MS,
-  FORGET_POLL_ATTEMPTS,
-  FORGET_POLL_INTERVAL_MS,
-  type ForgetDb,
-  forgetTelemetryInstall,
-} from '../forget';
+import { forgetTelemetryInstall } from '../forget';
 
 const ID = '7c6d2b9a-9f44-4f3a-bf67-3f3aa6bbf7c4';
 const OTHER_ID = '0b3f1e8c-2d4a-4c6e-9f10-aabbccddeeff';
 const FORGET_KEY = 'phx_test_fake';
 const PERSONS = 'https://us.posthog.com/api/projects/4242/persons';
+// The job's timings, spelled out so a change to them fails here on purpose.
+const FORGET_INGEST_WAIT_MS = 10_000;
+const FORGET_POLL_ATTEMPTS = 8;
+const FORGET_JOB_BUDGET_MS = 55_000;
+type ForgetDb = NonNullable<NonNullable<Parameters<typeof forgetTelemetryInstall>[1]>['db']>;
 const instant = async (): Promise<void> => {};
 
 type Person = { distinct_ids: string[]; is_identified?: boolean };
@@ -233,12 +231,6 @@ describe('forgetTelemetryInstall', () => {
     expect(outcome).toBe('no_person');
     expect(clock).toBeLessThanOrEqual(FORGET_JOB_BUDGET_MS);
     expect(deleteCalls(spy)).toHaveLength(0);
-  });
-
-  it('fits the nominal waits inside the budget', () => {
-    expect(FORGET_INGEST_WAIT_MS + FORGET_POLL_ATTEMPTS * FORGET_POLL_INTERVAL_MS).toBeLessThan(
-      FORGET_JOB_BUDGET_MS
-    );
   });
 
   it('works on the lowercase form of an uppercase id', async () => {

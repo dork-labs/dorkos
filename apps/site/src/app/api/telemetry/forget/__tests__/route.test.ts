@@ -11,13 +11,7 @@ vi.mock('next/server', () => ({
 
 // The real env object, set per test: it is a plain object parsed once at import.
 import { env } from '@/env';
-import {
-  consumeForgetGlobalQuota,
-  FORGET_GLOBAL_RATE_LIMIT,
-  FORGET_ID_RATE_LIMIT,
-  FORGET_IP_RATE_LIMIT,
-  resetForgetRateLimits,
-} from '@/lib/telemetry/forget-rate-limit';
+import { consumeForgetGlobalQuota, resetForgetRateLimits } from '@/lib/telemetry/forget-rate-limit';
 
 import { POST } from '../route';
 
@@ -25,6 +19,10 @@ const MERGED_ID = '7c6d2b9a-9f44-4f3a-bf67-3f3aa6bbf7c4';
 const SINGLE_ID = '0b3f1e8c-2d4a-4c6e-9f10-aabbccddeeff';
 const UNKNOWN_ID = '5e1c9a77-3b2d-4f8e-a6c0-112233445566';
 const FORGET_KEY = 'phx_test_fake';
+// The route's limits, spelled out: a change to them should fail here on purpose.
+const FORGET_IP_RATE_LIMIT = 5;
+const FORGET_ID_RATE_LIMIT = 3;
+const FORGET_GLOBAL_RATE_LIMIT = 2000;
 
 /** A forget POST with a raw body, from a given IP. */
 function forget(body: string, ip = '203.0.113.7'): Request {

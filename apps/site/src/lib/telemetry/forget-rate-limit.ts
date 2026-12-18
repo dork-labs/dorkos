@@ -25,22 +25,22 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
 /** Forget requests one client IP may send per {@link FORGET_IP_RATE_WINDOW_MS}. */
-export const FORGET_IP_RATE_LIMIT = 5;
+const FORGET_IP_RATE_LIMIT = 5;
 
 /** Per-IP window: one hour. */
-export const FORGET_IP_RATE_WINDOW_MS = HOUR_MS;
+const FORGET_IP_RATE_WINDOW_MS = HOUR_MS;
 
 /** Forget requests one anonymous id may receive per {@link FORGET_ID_RATE_WINDOW_MS}. */
-export const FORGET_ID_RATE_LIMIT = 3;
+const FORGET_ID_RATE_LIMIT = 3;
 
 /** Per-id window: one day. */
-export const FORGET_ID_RATE_WINDOW_MS = DAY_MS;
+const FORGET_ID_RATE_WINDOW_MS = DAY_MS;
 
 /** Forget requests the whole route accepts per {@link FORGET_GLOBAL_RATE_WINDOW_MS}. */
-export const FORGET_GLOBAL_RATE_LIMIT = 2000;
+const FORGET_GLOBAL_RATE_LIMIT = 2000;
 
 /** Global window: one day. */
-export const FORGET_GLOBAL_RATE_WINDOW_MS = DAY_MS;
+const FORGET_GLOBAL_RATE_WINDOW_MS = DAY_MS;
 
 /** The single bucket key the global ceiling counts under. */
 const GLOBAL_KEY = 'forget';

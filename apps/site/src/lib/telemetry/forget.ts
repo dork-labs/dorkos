@@ -49,23 +49,23 @@ import { deriveUiHost } from '@/lib/posthog-host';
 import { batchCaptureUrl, POSTHOG_TIMEOUT_MS } from '@/lib/posthog-server';
 
 /** The one fixed property the `$set` stub gives the person it creates, only to be deleted. */
-export const FORGET_MARKER_PROPERTY = 'dorkos_forget_requested';
+const FORGET_MARKER_PROPERTY = 'dorkos_forget_requested';
 
 /** Wait before the first lookup, in ms, so just-sent events finish ingesting. */
-export const FORGET_INGEST_WAIT_MS = 10_000;
+const FORGET_INGEST_WAIT_MS = 10_000;
 
 /** How many times the job looks for a just-created person before it gives up. */
-export const FORGET_POLL_ATTEMPTS = 8;
+const FORGET_POLL_ATTEMPTS = 8;
 
 /** Wait before each poll, in ms. */
-export const FORGET_POLL_INTERVAL_MS = 4000;
+const FORGET_POLL_INTERVAL_MS = 4000;
 
 /**
  * The most the whole job may take, in ms: under the route's `maxDuration` of 60
  * seconds, with room for the function itself. The waits above add up to 42
  * seconds; polling stops early rather than run past this.
  */
-export const FORGET_JOB_BUDGET_MS = 55_000;
+const FORGET_JOB_BUDGET_MS = 55_000;
 
 /** Time kept for the steps after polling: the re-check, the delete and our own rows. */
 const FORGET_TAIL_RESERVE_MS = 3 * POSTHOG_TIMEOUT_MS;
@@ -87,10 +87,10 @@ export type ForgetOutcome =
  * database could not be reached or refused), or `kept` (the PostHog side
  * stopped, so nothing was removed).
  */
-export type StoredRowsOutcome = 'deleted' | 'failed' | 'kept';
+type StoredRowsOutcome = 'deleted' | 'failed' | 'kept';
 
 /** The site database handle the job deletes from. */
-export type ForgetDb = ReturnType<typeof getDb>;
+type ForgetDb = ReturnType<typeof getDb>;
 
 /** Options for {@link forgetTelemetryInstall}. */
 export interface ForgetOptions {

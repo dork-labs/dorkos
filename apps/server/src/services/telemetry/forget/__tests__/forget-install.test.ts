@@ -15,14 +15,10 @@ import {
   resetTelemetryIdForTests,
   trackTelemetrySend,
 } from '../../../../lib/identity/telemetry-id.js';
-import {
-  FORGOTTEN_AT_FILENAME,
-  forgetInstall,
-  forgetInstallStatus,
-  type ForgetInstallDeps,
-} from '../forget-install.js';
+import { forgetInstall, forgetInstallStatus, type ForgetInstallDeps } from '../forget-install.js';
 
 const INSTALL_ID = '11111111-2222-4333-8444-555555555555';
+const FORGOTTEN_AT_FILENAME = 'telemetry-id.forgotten-at';
 
 let dorkHome: string;
 

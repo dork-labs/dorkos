@@ -58,7 +58,7 @@ export function ForgetInstallCard() {
           description={
             <>
               <span>
-                Get a new anonymous id. dorkos.ai deletes this computer&apos;s past usage data.
+                Get a new anonymous id. dorkos.ai deletes this computer’s past usage data.
               </span>
               {forgottenAt && (
                 <span className="mt-1 block">
