@@ -29,5 +29,11 @@ export function createUsageMethods(baseUrl: string) {
       // which a person's own read never gets; the cast keeps the report type.
       return answer as TurnUsageReport;
     },
+
+    /** Delete the whole usage history on this computer. */
+    async clearTurnUsage(): Promise<{ removed: number }> {
+      // A person's own clear never gets the mount's 202, as with the read above.
+      return (await api.call('runs.clear_turn_usage', {})) as { removed: number };
+    },
   };
 }

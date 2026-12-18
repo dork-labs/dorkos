@@ -120,6 +120,19 @@ export const MARKETPLACE_TOOL_REFUSALS = {
     code: 'precondition_failed',
     detail: 'This security fix changed since you saw it. Check again, then decide.',
   },
+  // Undoing an update (`marketplace-revert-capability.ts`, DOR-4852).
+  MARKETPLACE_UNDO_REFUSED: {
+    code: 'conflict',
+    detail: 'This package can’t go back to its earlier version. Nothing changed.',
+  },
+  MARKETPLACE_UNDO_CHANGED: {
+    code: 'precondition_failed',
+    detail: 'The earlier version changed since you looked. Nothing changed.',
+  },
+  MARKETPLACE_UNDO_FAILED: {
+    code: 'internal_error',
+    detail: 'Couldn’t put the earlier version back. The server log says why.',
+  },
   MARKETPLACE_PRECONDITION_FAILED: {
     code: 'precondition_failed',
     detail: 'This package changed what it runs since you looked. Review it again.',

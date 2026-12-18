@@ -248,6 +248,7 @@ export function useMarketplaceRoutes(): MarketplaceHarness {
         onPluginsChanged: h.onPluginsChanged,
         listAgentScopes: () => h.agentScopes,
         heldBackCards: { approvals: h.approvals, onGranted: vi.fn() },
+        consent: h.consent,
         logger: noopLogger,
       } as unknown as MarketplaceMcpDeps,
     };

@@ -42,6 +42,7 @@ export async function keptPreviousVersion(
 ): Promise<KeptVersion> {
   const kept = await readKeptVersion(dorkHome, installRoot, 'previous');
   if (!kept) return refuse('there is no earlier version to go back to');
+  if (kept.facts.name !== req.name) return refuse('the kept version is another package');
   if (req.approvedContentHash === undefined) {
     return refuse('nobody approved going back to the earlier version');
   }

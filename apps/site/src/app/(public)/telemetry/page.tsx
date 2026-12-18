@@ -262,8 +262,8 @@ export default function TelemetryPage() {
             Each event also carries{' '}
             <span className="font-mono">$process_person_profile: false</span>, which tells our
             analytics tool (PostHog) not to build a profile of you, unless you linked this install
-            to a DorkOS account and your usage data is tied to it (below). Then it names this
-            install as a group.
+            to a DorkOS account and your usage data is tied to it (below). Then each event also
+            names this install as a group (below).
           </p>
           <p className="text-warm-gray leading-relaxed">
             The install tag comes from a command copied on dorkos.ai by a visitor who allowed
@@ -349,6 +349,17 @@ export default function TelemetryPage() {
             computer, DorkOS checks it against that list and drops it if it does not match. Our
             server checks again and refuses any field that is not on the list. Fields appear here by
             the names they have in the message. Feedback you write and send is separate.
+          </p>
+          <p className="text-warm-gray leading-relaxed">
+            Every event here except the daily ping, the install counts and the Test event also names
+            two facts about your install, each from a fixed list:{' '}
+            <span className="text-charcoal font-mono">install_os</span> (your operating system:{' '}
+            <span className="font-mono">darwin</span>, <span className="font-mono">linux</span>,{' '}
+            <span className="font-mono">win32</span> or <span className="font-mono">other</span>)
+            and <span className="text-charcoal font-mono">install_channel</span> (how you installed
+            DorkOS: <span className="font-mono">desktop</span>,{' '}
+            <span className="font-mono">npm</span>, <span className="font-mono">homebrew</span>,{' '}
+            <span className="font-mono">docker</span> or <span className="font-mono">other</span>).
           </p>
           <TelemetryEventTable />
         </section>

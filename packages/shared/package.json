@@ -241,6 +241,10 @@
       "types": "./src/telemetry-group-identify.ts",
       "default": "./dist/telemetry-group-identify.js"
     },
+    "./telemetry-envelope": {
+      "types": "./src/telemetry-envelope.ts",
+      "default": "./dist/telemetry-envelope.js"
+    },
     "./heartbeat-telemetry": {
       "types": "./src/heartbeat-telemetry.ts",
       "default": "./dist/heartbeat-telemetry.js"

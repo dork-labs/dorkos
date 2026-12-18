@@ -24,6 +24,7 @@ import type { AgentPauseTransport } from './transport-agent-pause.js';
 import type { HeartbeatTransport } from './transport-heartbeats.js';
 import type { FeedbackTransport } from './transport-feedback.js';
 import type { UpdateNoticesTransport } from './transport-update-notices.js';
+import type { PackageUndoTransport } from './transport-package-undo.js';
 import type { RemoteAccessTransport } from './transport-remote-access.js';
 import type { ComputerTransport } from './transport-computers.js';
 import type { LocalBrowserTransport } from './transport-local-browser.js';
@@ -82,6 +83,7 @@ export interface TransportSlices
     HeartbeatTransport,
     FeedbackTransport,
     UpdateNoticesTransport,
+    PackageUndoTransport,
     RemoteAccessTransport,
     OnboardingTransport,
     ComputerTransport,

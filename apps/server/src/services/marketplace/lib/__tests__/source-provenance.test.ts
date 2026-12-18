@@ -1,15 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hostOf, matchesRecordedKey, resolvedFromSourceKey } from '../source-provenance.js';
-
-describe('hostOf', () => {
-  it('names the host of an https URL, an scp-style address, and falls back to the input', () => {
-    // Purpose: the "couldn't reach <host>" note must name a host a person
-    // recognizes for every address form git accepts, never throw.
-    expect(hostOf('https://github.com/dork-labs/marketplace')).toBe('github.com');
-    expect(hostOf('git@gitlab.example.com:team/repo.git')).toBe('gitlab.example.com');
-    expect(hostOf('not a url')).toBe('not a url');
-  });
-});
+import { matchesRecordedKey, resolvedFromSourceKey } from '../source-provenance.js';
 
 describe('resolvedFromSourceKey', () => {
   it('rebuilds a whole-repo key as a url source and a subdirectory key as git-subdir', () => {

@@ -48,7 +48,6 @@ import { recordPackageChange, type PackageVersionFacts } from '../lib/record-pac
 import { locateInstallRoot } from '../lib/locate-install.js';
 import { assertRunsOnThisDorkos, needsNewerDorkos } from '../lib/dorkos-compat.js';
 import {
-  hostOf,
   resolvedFromSourceKey,
   matchesRecordedKey,
   sourceKeyOfFetchable,
@@ -408,7 +407,7 @@ export class MarketplaceInstaller implements InstallerLike {
     });
     if (installRoot === null) throw new RevertRefusedError(req.name, 'it is not installed');
     const kept = await readKeptVersion(this.deps.dorkHome, installRoot, 'previous');
-    if (!kept || !(await keptVersionIsWhole(kept))) {
+    if (!kept || kept.facts.name !== req.name || !(await keptVersionIsWhole(kept))) {
       throw new RevertRefusedError(req.name, 'there is no earlier version to go back to');
     }
     const staged = await this.stager.stageKept(kept);
@@ -531,10 +530,9 @@ export class MarketplaceInstaller implements InstallerLike {
         resolved.entryVersion === opts.installed.entryVersion &&
         isRealCommitSha(opts.installed.commitSha)
       ) {
+        // A failed lookup (a placeholder, never equal) falls through: staging
+        // looks once more and its error says why (an outage costs one more ls-remote).
         const current = await opts.commitLookup(key.cloneUrl, key.ref);
-        if (!isRealCommitSha(current)) {
-          return { kind: 'unresolved', reason: `couldn't reach ${hostOf(key.cloneUrl)}` };
-        }
         if (current === opts.installed.commitSha) return { kind: 'unchanged' };
       }
 

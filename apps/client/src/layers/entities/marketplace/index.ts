@@ -41,6 +41,8 @@ export {
   useApplyingInstallPaths,
 } from './model/use-apply-updates';
 
+export { useRevertUpdate, useRevertingInstallPaths } from './model/use-revert-update';
+
 export { useReviewHeldBackPackage } from './model/use-review-held-back';
 export { useHeldBackPackages } from './model/use-held-back-packages';
 export { useUpdateNotices, useSkipSecurityUpdate } from './model/use-update-notices';

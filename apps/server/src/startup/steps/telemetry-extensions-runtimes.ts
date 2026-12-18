@@ -58,8 +58,10 @@ import {
   deliverTelemetry,
   setTelemetryConsentReader,
   setTelemetryDestinationSource,
+  setTelemetryInstallFacts,
   telemetryConsentReader,
 } from '../../services/telemetry/sink/telemetry-dispatch.js';
+import { telemetryInstallOs } from '@dorkos/shared/telemetry-envelope';
 import { isHub } from './capability-wiring/telemetry-destination-deps.js';
 import { TelemetryDestinationStore } from '../../services/telemetry/sink/destination-store.js';
 import { credentialStore } from '../../services/core/credential-provider.js';
@@ -388,6 +390,12 @@ export async function startTelemetryExtensionsAndRuntimes(
   setTelemetryConsentReader(
     telemetryConsentReader({ heartbeatOn, installOn, usageLive, errorReportingOn, aiMetadataOn })
   );
+  // Every enveloped event names the OS and install kind that sent it, from
+  // these fixed facts only (DOR-5730).
+  setTelemetryInstallFacts({
+    installOs: telemetryInstallOs(process.platform),
+    installChannel: installChannelOf(currentDistribution().kind),
+  });
   // Say a sink setting that sends nowhere, or unencrypted, in the log now, not
   // only after the first consented event.
   checkTelemetrySinkAtBoot();

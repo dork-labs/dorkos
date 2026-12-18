@@ -14,7 +14,7 @@ import { sumGroups, type UsageTotals } from '../lib/usage-totals';
 import type { UsageViewState } from './use-usage-view';
 
 /** Query key root for every usage history read. */
-const TURN_USAGE_QUERY_KEY = ['turn-usage'] as const;
+export const TURN_USAGE_QUERY_KEY = ['turn-usage'] as const;
 
 /** The most breakdown rows one read brings back. */
 const BREAKDOWN_LIMIT = 500;

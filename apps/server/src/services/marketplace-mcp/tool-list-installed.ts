@@ -25,7 +25,7 @@ import { z } from 'zod';
 import { PAGE_LIMIT_DEFAULT, PageQuerySchema } from '@dorkos/shared/paging';
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
 import type { InstalledPackage } from '../marketplace/installed-scanner.js';
-import { scanUpdateView } from '../marketplace/flows/update-installed.js';
+import { scanUpdateView, withUndoOffers } from '../marketplace/flows/update-installed.js';
 import type { InstallationUpdateCheck } from '../marketplace/flows/update-types.js';
 import { withIntegrity } from '../marketplace/lib/integrity/verify-install.js';
 import { invalidCursor } from '../core/capabilities/capability-definition.js';
@@ -172,6 +172,8 @@ export function createListInstalledHandler(deps: MarketplaceMcpDeps) {
       });
     }
 
+    // The earlier version an undo would put back, where one is kept (DOR-4852).
+    installed = await withUndoOffers(deps.dorkHome, installed);
     if (args.verify) installed = await withIntegrity(installed);
 
     return {

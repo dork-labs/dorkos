@@ -66,21 +66,6 @@ export function matchesRecordedKey(current: SourceKey, recorded: SourceKey): boo
 }
 
 /**
- * The host a clone URL points at, for a "couldn't reach" message: the URL's
- * host, the host of an scp-style `git@host:owner/repo`, or the URL itself.
- */
-export function hostOf(cloneUrl: string): string {
-  try {
-    const { host } = new URL(cloneUrl);
-    if (host) return host;
-  } catch {
-    // Not a WHATWG URL — try the scp-style form below.
-  }
-  const scp = /^[^@/\s]+@([^:/\s]+):/.exec(cloneUrl);
-  return scp?.[1] ?? cloneUrl;
-}
-
-/**
  * The {@link SourceKey} of a concrete, fetchable source. A string source is a
  * relative path inside a `file://` marketplace (a remote one was already
  * rewritten to `git-subdir` by `buildFetchableSource`), so it has no key.

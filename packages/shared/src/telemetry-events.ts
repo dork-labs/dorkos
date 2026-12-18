@@ -49,6 +49,9 @@ import {
   TELEMETRY_RUNTIMES,
   TelemetryChoiceMadeProperties,
 } from './telemetry-product-events.js';
+import { TELEMETRY_ENVELOPE_FIELDS } from './telemetry-envelope.js';
+/** The envelope fields live in `./telemetry-envelope`; re-exported for the event modules. */
+export { TELEMETRY_ENVELOPE_FIELDS } from './telemetry-envelope.js';
 import { refuseLooseInstallGroup, SEND_TIME_USAGE_FIELDS } from './telemetry-install-group.js';
 import {
   WorkspaceSnapshotProperties,
@@ -148,18 +151,6 @@ export const FirstRunCompletedProperties = z
  * envelope's anonymous `instanceId` and timestamp are the whole signal.
  */
 export const InstanceActiveProperties = z.object({}).strict();
-
-/**
- * The shared wire-envelope fields every event carries. `distinctId` is the
- * anonymous per-install `instanceId` (a UUID, not a user id); `timestamp` is an
- * ISO-8601 instant captured when the event occurred; `dorkosVersion` is the
- * emitting build.
- */
-export const TELEMETRY_ENVELOPE_FIELDS = {
-  distinctId: z.string().uuid().max(MAX_STRING_LEN),
-  timestamp: z.string().datetime().max(MAX_STRING_LEN),
-  dorkosVersion: z.string().min(1).max(MAX_STRING_LEN),
-};
 
 /**
  * One usage event's wire member from its finished wire properties, with the

@@ -67,17 +67,25 @@ function Slot() {
 function renderPage(
   initialUrl: string,
   history: Record<string, TurnUsageGroup[]>,
-  since: string | null
+  since: string | null,
+  clearTurnUsage = vi.fn(async () => ({ removed: 3 }))
 ) {
+  // A clear that worked empties the history the next read sees.
+  let cleared = false;
   const getTurnUsage = vi.fn(async (query: TurnUsageReadQuery) => ({
     groupBy: query.groupBy,
     from: query.from,
     to: query.to,
-    groups: history[query.groupBy] ?? [],
+    groups: cleared ? [] : (history[query.groupBy] ?? []),
     nextCursor: null,
-    since,
+    since: cleared ? null : since,
   }));
-  const transport = createMockTransport({ getTurnUsage });
+  const clear = vi.fn(async () => {
+    const answer = await clearTurnUsage();
+    cleared = true;
+    return answer;
+  });
+  const transport = createMockTransport({ getTurnUsage, clearTurnUsage: clear });
   const rootRoute = createRootRoute({ staticData: { header: null }, component: () => <Outlet /> });
   const activityRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -104,7 +112,7 @@ function renderPage(
       </TransportProvider>
     </QueryClientProvider>
   );
-  return { transport, router, getTurnUsage };
+  return { transport, router, getTurnUsage, clearTurnUsage: clear };
 }
 
 const search = (router: { state: { location: { search: unknown } } }) =>
@@ -176,5 +184,46 @@ describe('ActivityPage — Usage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove model filter' }));
     await waitFor(() => expect(search(router).model).toBeUndefined());
+  });
+
+  it('clears the whole history after a confirm, and shows the empty state', async () => {
+    const { clearTurnUsage } = renderPage(
+      '/activity?view=usage',
+      HISTORY,
+      '2026-01-01T00:00:00.000Z'
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Usage options' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Clear usage history…' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Clear usage history?' });
+    // A destructive confirm starts on the safe answer.
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Clear history' }));
+
+    expect(clearTurnUsage).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('No agent turns yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Usage options' })).toBeNull();
+  });
+
+  it('keeps the dialog open and says so when the clear fails', async () => {
+    renderPage(
+      '/activity?view=usage',
+      HISTORY,
+      '2026-01-01T00:00:00.000Z',
+      vi.fn(async () => {
+        throw new Error('refused');
+      })
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Usage options' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Clear usage history…' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Clear history' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Couldn’t clear usage history. Try again.'
+    );
+    expect(screen.getByText('$1.25', { selector: 'p' })).toBeInTheDocument();
   });
 });

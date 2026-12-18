@@ -50,4 +50,12 @@ export interface ActivityTransport {
    * @param query - The grouping, the window and any filter.
    */
   getTurnUsage(query: TurnUsageReadQuery): Promise<TurnUsageReport>;
+
+  /**
+   * Delete the whole local turn usage history (DOR-5729). It can't be undone;
+   * the chats themselves stay.
+   *
+   * @returns How many turns' usage went.
+   */
+  clearTurnUsage(): Promise<{ removed: number }>;
 }
