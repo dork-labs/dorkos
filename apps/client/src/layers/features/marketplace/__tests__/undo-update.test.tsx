@@ -157,17 +157,37 @@ describe('undo behind "Confirm it’s you"', () => {
 
   it('takes the loading toast down when a sheet opens after it showed', async () => {
     vi.useFakeTimers();
-    const loading = vi.spyOn(toast, 'loading').mockReturnValue('undo-toast');
+    const loading = vi.spyOn(toast, 'loading');
     const dismissed = vi.spyOn(toast, 'dismiss');
     const { result } = pendingUndo();
 
     act(() => result.current.undo(FLOW));
     await act(() => vi.advanceTimersByTimeAsync(500));
-    expect(loading).toHaveBeenCalledWith('Undoing the update of Flow…');
+    expect(loading).toHaveBeenCalledWith('Undoing the update of Flow…', {
+      id: expect.stringMatching(/^undo-update-/),
+    });
 
     act(() => void requestActionStepUp(HELD));
 
-    expect(dismissed).toHaveBeenCalledWith('undo-toast');
+    expect(dismissed).toHaveBeenCalledWith(loading.mock.calls[0]![1]!.id);
+  });
+
+  it('shows the loading toast again once the person confirms and the undo still runs', async () => {
+    vi.useFakeTimers();
+    const loading = vi.spyOn(toast, 'loading');
+    const { result } = pendingUndo();
+
+    act(() => result.current.undo(FLOW));
+    void requestActionStepUp(HELD);
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(loading).not.toHaveBeenCalled();
+
+    act(() => finishActionStepUp(HELD, { kind: 'confirmed', status: 200, result: null }));
+    await act(() => vi.advanceTimersByTimeAsync(500));
+
+    expect(loading).toHaveBeenCalledWith('Undoing the update of Flow…', {
+      id: expect.stringMatching(/^undo-update-/),
+    });
   });
 
   it('shows the loading toast when nothing asks first', async () => {
@@ -178,6 +198,8 @@ describe('undo behind "Confirm it’s you"', () => {
     act(() => result.current.undo(FLOW));
     await act(() => vi.advanceTimersByTimeAsync(500));
 
-    expect(loading).toHaveBeenCalledWith('Undoing the update of Flow…');
+    expect(loading).toHaveBeenCalledWith('Undoing the update of Flow…', {
+      id: expect.stringMatching(/^undo-update-/),
+    });
   });
 });

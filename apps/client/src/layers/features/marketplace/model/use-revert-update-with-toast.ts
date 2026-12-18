@@ -30,32 +30,48 @@ import { installationPlace } from '../lib/installed-updates';
 /** How long to wait for "Confirm it's you" before showing the loading toast. */
 const LOADING_DELAY_MS = 400;
 
+/** Gives each undo's loading toast its own id, so it can come back after a confirm. */
+let undoToastSeq = 0;
+
 /**
  * A loading toast that shows only while no "Confirm it's you" sheet is up:
- * after a short wait for the server to ask, and never once a sheet opens.
+ * after a short wait for the server to ask, taken down when a sheet opens,
+ * and back after the sheet closes if the undo is still running.
  *
  * @param message - The loading line.
- * @returns `settle`, which stops watching and gives the toast's id, if it showed.
+ * @returns `settle`, which stops watching and gives the toast's id, if it is showing.
  */
 function loadingUnlessConfirming(message: string) {
-  let id: string | number | undefined;
-  // A sheet already up, even another action's, is the waiting state too: this
-  // undo's own sheet queues behind it, so no toast would ever be seen.
-  let asked = getActionStepUpShowing() !== null;
-  const unsubscribe = subscribeActionStepUp(() => {
-    if (getActionStepUpShowing() === null) return;
-    asked = true;
-    if (id !== undefined) toast.dismiss(id);
-    id = undefined;
-  });
-  const timer = setTimeout(() => {
-    if (!asked) id = toast.loading(message);
-  }, LOADING_DELAY_MS);
+  const toastId = `undo-update-${++undoToastSeq}`;
+  let showing = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const wait = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      toast.loading(message, { id: toastId });
+      showing = true;
+    }, LOADING_DELAY_MS);
+  };
+  const onSheet = () => {
+    if (getActionStepUpShowing() === null) {
+      // The sheet closed with the undo still running: say it is running again.
+      if (timer === undefined) wait();
+      return;
+    }
+    // A sheet up, even another action's, is the waiting state: this undo's
+    // own sheet queues behind it.
+    clearTimeout(timer);
+    timer = undefined;
+    if (showing) toast.dismiss(toastId);
+    showing = false;
+  };
+  const unsubscribe = subscribeActionStepUp(onSheet);
+  if (getActionStepUpShowing() === null) wait();
   return {
     settle: () => {
       clearTimeout(timer);
       unsubscribe();
-      return id;
+      return showing ? toastId : undefined;
     },
   };
 }
