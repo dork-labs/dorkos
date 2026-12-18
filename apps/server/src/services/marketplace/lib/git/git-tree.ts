@@ -56,6 +56,7 @@ import {
 } from '@dorkos/marketplace/package-size';
 import { parseGitVersion } from '@dorkos/shared/git-hardening';
 import { freshGitFolder } from '../../../../lib/git-safety.js';
+import { explainGitFailure } from './git-failure.js';
 import { GitDownloadTooLargeError, runGit, type GitConfigEntry } from './git-runner.js';
 import {
   gitHubAuthConfig,
@@ -731,11 +732,10 @@ function reasonOf(err: unknown): string {
     .map((line) => line.trim())
     .filter(Boolean);
   const reported = [...lines].reverse().find((line) => /^(fatal|error):/i.test(line));
-  if (reported) return reported.replace(/^(fatal|error):\s*/i, '');
-  if (lines.length > 0) return lines[lines.length - 1]!;
+  if (reported) return explainGitFailure(reported.replace(/^(fatal|error):\s*/i, ''));
+  if (lines.length > 0) return explainGitFailure(lines[lines.length - 1]!);
   if (err instanceof Error) {
-    // execFile's own message starts with "Command failed: git …" and the argv;
-    // keep only what follows it, or a timeout's signal.
+    // execFile's message starts "Command failed: git …" + argv: keep what follows, or a timeout.
     if ('killed' in err && (err as { killed?: boolean }).killed) return 'timed out';
     return redactAuthTokens(
       err.message.split('\n')[0]!.replace(/^Command failed:.*$/, 'git failed')
