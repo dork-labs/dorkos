@@ -14,6 +14,8 @@
  * set — the caller folds both through `resolveTelemetryConsent` and passes the
  * result as `consent`. The raw message is omitted and paths/tokens are scrubbed
  * by the shared core; see ADR 260711-153307 and https://dorkos.ai/telemetry.
+ * The same crash sends only a few times an hour (`@dorkos/shared/error-rate-limit`,
+ * DOR-5012), shared with the desktop app's main process.
  *
  * State is a module singleton (mirroring the usage-reporter) so the thin
  * `POST /api/errors` route can report client-side crashes through the same gate
@@ -28,6 +30,7 @@ import {
   raceWithTimeout,
   FATAL_FLUSH_TIMEOUT_MS,
 } from '@dorkos/shared/error-report';
+import { createErrorRateLimiter, type ErrorRateLimiter } from '@dorkos/shared/error-rate-limit';
 
 import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
 import { logger } from '../../../lib/logger.js';
@@ -75,6 +78,8 @@ interface ReporterState {
   isConsentLive: () => boolean;
   /** Cached anonymous instance id, resolved lazily on the first capture. */
   instanceId: string | null;
+  /** Caps how often one crash signature sends (DOR-5012); one per registration. */
+  limiter: ErrorRateLimiter;
 }
 
 let state: ReporterState | null = null;
@@ -102,6 +107,7 @@ export function registerServerErrorReporting(options: RegisterServerErrorReporti
     deliver: options.deliver ?? deliverTelemetry,
     isConsentLive: options.isConsentLive,
     instanceId: null,
+    limiter: createErrorRateLimiter(),
   };
   logger.info('[Telemetry] Error reporting enabled (opt-in)');
 }
@@ -162,6 +168,8 @@ export async function captureServerError(
   });
   // Read right before the send: a person may have said no since boot.
   if (!liveConsent(s)) return;
+  // Last, so only a report that would really send counts against the limit.
+  if (!s.limiter.allow(event)) return;
   try {
     await s.deliver('events', [event]);
   } catch {

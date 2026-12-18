@@ -196,6 +196,14 @@
     "offSwitch": "Packaged app only; no separate switch yet"
   },
   {
+    "file": "apps/desktop/src/main/error-reporting/index.ts",
+    "destination": "dorkos.ai telemetry events",
+    "class": "consent",
+    "reason": "Crash reports from the desktop app's main process. Reads telemetry.errorReporting, the kill switches and the destination again right before every send; nothing sends before the server's env is known.",
+    "gatedBy": ["apps/desktop/src/main/error-reporting/consent.ts"],
+    "telemetryIngest": ["/api/telemetry/events"]
+  },
+  {
     "file": "apps/desktop/src/main/event-stream.ts",
     "destination": "This computer's own DorkOS server",
     "class": "feature",

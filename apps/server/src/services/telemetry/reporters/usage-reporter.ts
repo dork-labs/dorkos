@@ -39,12 +39,18 @@ import {
 } from '@dorkos/shared/telemetry-events';
 import { checkTelemetryPayload } from '@dorkos/shared/telemetry-registry';
 import { workspaceSnapshotPersonSet } from '@dorkos/shared/telemetry-snapshot';
+import {
+  GROUP_IDENTIFY_EVENT,
+  type InstallGroupIdentifyEvent,
+  type InstallGroupSet,
+} from '@dorkos/shared/telemetry-group-identify';
 
 import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
 import { logger } from '../../../lib/logger.js';
 import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
 import type { DeliverTelemetry } from '../sink/telemetry-kinds.js';
 import { funnelStatePath, recordRunEnded } from './funnel-state.js';
+import { dueGroupIdentify, markGroupIdentified } from './install-group.js';
 import {
   admitUsageEvent,
   createAllowanceState,
@@ -98,6 +104,12 @@ export interface UsageReporterOptions {
    * it (DOR-4989). Defaults to always-false.
    */
   isAnalyticsLinkedToAccount?: () => boolean;
+  /**
+   * This install's group facts (`./install-group`), read on a linked flush to
+   * decide whether a `$groupidentify` is due (DOR-5009). Left out, or when it
+   * throws, no `$groupidentify` is sent; events still carry `$groups`.
+   */
+  installGroupFacts?: () => InstallGroupSet;
   /** Resolved dorkHome path (for the anonymous instance id). */
   dorkHome: string;
   /** Current DorkOS version, stamped into every event's envelope. */
@@ -125,6 +137,10 @@ interface ReporterState {
   isConsentLive: () => boolean;
   /** See {@link UsageReporterOptions.isAnalyticsLinkedToAccount}. */
   isAnalyticsLinkedToAccount: () => boolean;
+  /** See {@link UsageReporterOptions.installGroupFacts}. */
+  installGroupFacts: (() => InstallGroupSet) | null;
+  /** Clock for the daily allowances and the daily `$groupidentify`. */
+  now: () => Date;
   /** Today's allowance counts and drop tally (`./usage-allowances`). */
   dailyCaps: AllowanceState;
 }
@@ -152,6 +168,7 @@ export function registerUsageReporter(options: UsageReporterOptions): void {
     return;
   }
 
+  const now = options.now ?? (() => new Date());
   state = {
     dorkHome: options.dorkHome,
     dorkosVersion: options.dorkosVersion,
@@ -162,7 +179,9 @@ export function registerUsageReporter(options: UsageReporterOptions): void {
     flushing: false,
     isConsentLive: options.isConsentLive,
     isAnalyticsLinkedToAccount: options.isAnalyticsLinkedToAccount ?? (() => false),
-    dailyCaps: createAllowanceState(options.dorkHome, options.now ?? (() => new Date())),
+    installGroupFacts: options.installGroupFacts ?? null,
+    now,
+    dailyCaps: createAllowanceState(options.dorkHome, now),
   };
 
   const intervalMs = options.flushIntervalMs ?? USAGE_FLUSH_INTERVAL_MS;
@@ -265,13 +284,15 @@ export async function flushUsageEvents(): Promise<void> {
     }
 
     // Read at send time, so linking or unlinking mid-run takes effect on the
-    // next flush. Anonymous unless the account link and its opt-in both hold.
+    // next flush. Anonymous unless the account link and its opt-in both hold;
+    // linked, each event names this install's group (DOR-5009).
     const anonymous = !analyticsLinked(s);
-    const events: TelemetryEvent[] = [];
+    const groupKey = anonymous ? null : s.instanceId;
+    const events: Array<TelemetryEvent | InstallGroupIdentifyEvent> = [];
     for (const item of drained) {
       const candidate = {
         event: item.input.event,
-        properties: sendTimeProperties(item.input, anonymous),
+        properties: sendTimeProperties(item.input, groupKey),
         distinctId: s.instanceId,
         timestamp: item.timestamp,
         dorkosVersion: s.dorkosVersion,
@@ -284,7 +305,11 @@ export async function flushUsageEvents(): Promise<void> {
     }
     if (events.length === 0) return;
 
+    const identify = groupKey === null ? null : groupIdentifyIfDue(s, groupKey);
+    if (identify) events.push(identify.event);
+
     await s.deliver('events', events);
+    if (identify) markGroupIdentified(funnelStatePath(s.dorkHome), identify.facts, identify.at);
   } catch {
     // Telemetry must never fail user operations.
   } finally {
@@ -293,16 +318,42 @@ export async function flushUsageEvents(): Promise<void> {
 }
 
 /**
- * An event's properties as they leave. Anonymous: `$process_person_profile:
- * false`. Linked: unchanged, except `workspace_snapshot`, which also sets its
- * own bucket values on the person (DOR-5072) and nothing else.
+ * An event's properties as they leave. Anonymous (`groupKey` null):
+ * `$process_person_profile: false`. Linked: `$groups` naming this install
+ * (DOR-5009), and for `workspace_snapshot` also its own bucket values on the
+ * person (DOR-5072), nothing else.
  */
-function sendTimeProperties(input: TelemetryEventInput, anonymous: boolean) {
-  if (anonymous) return { ...input.properties, $process_person_profile: false as const };
+function sendTimeProperties(input: TelemetryEventInput, groupKey: string | null) {
+  if (groupKey === null) return { ...input.properties, $process_person_profile: false as const };
+  const $groups = { install: groupKey };
   if (input.event === 'workspace_snapshot') {
-    return { ...input.properties, $set: workspaceSnapshotPersonSet(input.properties) };
+    return { ...input.properties, $groups, $set: workspaceSnapshotPersonSet(input.properties) };
   }
-  return input.properties;
+  return { ...input.properties, $groups };
+}
+
+/**
+ * The checked `$groupidentify` to send with this linked batch, with the facts
+ * and time to record once it is handed on, or `null` when none is due or the
+ * facts cannot be read. Never throws.
+ */
+function groupIdentifyIfDue(s: ReporterState, instanceId: string) {
+  if (!s.installGroupFacts) return null;
+  try {
+    const facts = s.installGroupFacts();
+    const at = s.now();
+    const candidate = dueGroupIdentify({
+      statePath: funnelStatePath(s.dorkHome),
+      instanceId,
+      facts,
+      dorkosVersion: s.dorkosVersion,
+      now: at,
+    });
+    const event = candidate && checkTelemetryPayload(GROUP_IDENTIFY_EVENT, candidate);
+    return event ? { event, facts, at } : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

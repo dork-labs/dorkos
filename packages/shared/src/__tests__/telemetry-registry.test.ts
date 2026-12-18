@@ -6,6 +6,7 @@ import { HeartbeatPayloadSchema } from '../heartbeat-telemetry.js';
 import { InstallTelemetryEventSchema } from '../marketplace-install-telemetry.js';
 import { HEARTBEAT_PAYLOAD_EXAMPLE, INSTALL_PAYLOAD_EXAMPLE } from '../telemetry-payloads.js';
 import { AiSpanEventSchema, AiTraceEventSchema } from '../telemetry-ai-trace.js';
+import { InstallGroupIdentifyEventSchema } from '../telemetry-group-identify.js';
 import {
   AiGenerationEventSchema,
   ExceptionEventSchema,
@@ -183,6 +184,7 @@ describe('the telemetry registry', () => {
       schedule_created: TelemetryEventSchema.options[21],
       schedule_run_completed: TelemetryEventSchema.options[22],
       agent_turn_completed: TelemetryEventSchema.options[23],
+      $groupidentify: InstallGroupIdentifyEventSchema,
       $exception: ExceptionEventSchema,
       $ai_generation: AiGenerationEventSchema,
       $ai_trace: AiTraceEventSchema,
@@ -238,7 +240,12 @@ describe('the telemetry registry', () => {
   it('lists the fields the page shows: properties for events, every key for flat payloads', () => {
     const fields = (name: string) =>
       telemetryEntryFields(TELEMETRY_REGISTRY.find((entry) => entry.name === name)!);
-    expect(fields('app_started')).toEqual(['os', 'runtimesConfigured', '$process_person_profile']);
+    expect(fields('app_started')).toEqual([
+      'os',
+      'runtimesConfigured',
+      '$process_person_profile',
+      '$groups',
+    ]);
     expect(fields('heartbeat_sent')).toEqual(Object.keys(HEARTBEAT_PAYLOAD_EXAMPLE));
   });
 });
