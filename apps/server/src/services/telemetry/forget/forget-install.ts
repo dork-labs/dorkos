@@ -35,9 +35,7 @@ import {
   telemetryIdIsSeededInstallId,
   telemetryIdWasLinked,
 } from '../../../lib/identity/telemetry-id.js';
-import { createTaggedLogger } from '../../../lib/logger.js';
-
-const logger = createTaggedLogger('TelemetryForget');
+import { logger } from '../../../lib/logger.js';
 import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 
 /** File name (under dorkHome) holding when this install was last forgotten. */
@@ -151,7 +149,9 @@ async function runForget(deps: ForgetInstallDeps): Promise<TelemetryForgetResult
       await restoreTelemetryId(deps.dorkHome, previous);
     } catch {
       // The new id stays in use and nothing was deleted; the refusal still says so.
-      logger.warn('Could not put the previous usage-data id back after a refused forget');
+      logger.warn(
+        '[TelemetryForget] Could not put the previous usage-data id back after a refused forget'
+      );
     }
     return { ok: false, reason: answer };
   }
@@ -161,7 +161,7 @@ async function runForget(deps: ForgetInstallDeps): Promise<TelemetryForgetResult
     await fs.writeFile(path.join(deps.dorkHome, FORGOTTEN_AT_FILENAME), forgottenAt, 'utf8');
   } catch {
     // dorkos.ai accepted and the id changed: that is the answer, with or without the date.
-    logger.warn('Could not record when this install was forgotten');
+    logger.warn('[TelemetryForget] Could not record when this install was forgotten');
   }
   deps.audit({
     action: 'telemetry.install-forgotten',

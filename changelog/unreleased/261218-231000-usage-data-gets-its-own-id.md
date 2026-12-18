@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(telemetry): usage data gets its own anonymous id (DOR-5010)'
+  - 'fix(telemetry): forget service logs through the shared logger (DOR-5010)'
 ---
 
 ### Changed
