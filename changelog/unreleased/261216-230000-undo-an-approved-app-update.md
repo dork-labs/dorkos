@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(marketplace): undo an approved package update by putting back the version it replaced (DOR-4852)'
+  - "feat(marketplace): the update card puts a mini app's new reach first, then its changed files (DOR-4852)"
 ---
 
 ### Added
