@@ -237,11 +237,7 @@ function PermissionSection({ title, items, tone, defaultOpen = false }: SectionP
           {title}
         </span>
       }
-      badge={
-        <Badge variant="secondary" className="text-xs">
-          {items.length}
-        </Badge>
-      }
+      badge={<Badge className="text-xs">{items.length}</Badge>}
     >
       <ul className="space-y-1.5">
         {items.map((item, index) => (

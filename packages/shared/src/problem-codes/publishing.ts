@@ -32,4 +32,9 @@ export const PUBLISHING_PROBLEM_CODES = [
   { code: 'publish_limit', status: 422, title: 'This is over a publishing limit.' },
   /** The Published pages experiment is off, so no page shares. Nothing reached DorkOS Publish. */
   { code: 'sharing_off', status: 501, title: 'Sharing pages is off.' },
+  /**
+   * DorkOS Publish doesn't yet let a page open by its link alone. Nothing
+   * changed; a password still shares it.
+   */
+  { code: 'link_not_available', status: 501, title: 'Sharing by link isn’t available yet.' },
 ] as const satisfies readonly ProblemCodeDefinition[];

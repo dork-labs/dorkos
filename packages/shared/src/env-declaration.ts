@@ -1,0 +1,158 @@
+/**
+ * Env declarations: what each environment variable an app reads is for, and
+ * the machine-readable list of names an image ships (DOR-5718).
+ *
+ * Every env schema stays plain zod (ADR 0042). Beside it, a docs map gives each
+ * variable a one-line description and says whether its value is a secret. The
+ * map is typed against the schema's shape, so a variable added to the schema
+ * without a description, or a description left behind for a removed one, fails
+ * the typecheck.
+ *
+ * {@link buildEnvNamesManifest} turns a schema and its docs map into the
+ * `env-names.json` an image carries, so an operator (or a deploy check) can
+ * compare the variables they set with the ones the image reads. It holds names,
+ * descriptions and two flags. It never holds a default, an example or a value.
+ *
+ * @module env-declaration
+ */
+import type { z } from 'zod';
+
+/** What one environment variable is for. */
+export interface EnvVarDoc {
+  /** One line, plain words: what setting it changes. Never a value or an example secret. */
+  readonly description: string;
+  /** True when the value must never be printed, logged or put in a document. */
+  readonly secret: boolean;
+}
+
+/** A docs map for one env schema: exactly one {@link EnvVarDoc} per declared name. */
+export type EnvDocs<Shape extends Record<string, z.ZodType>> = {
+  readonly [Name in keyof Shape]: EnvVarDoc;
+};
+
+/** One declared name in an `env-names.json`. */
+export interface EnvNameEntry {
+  readonly name: string;
+  readonly secret: boolean;
+  /** True when the app refuses to start with the variable unset. */
+  readonly required: boolean;
+  readonly description: string;
+}
+
+/** A family of names that share a prefix, such as `KEY_<id>`: every name that starts with it. */
+export interface EnvNamePrefix {
+  readonly prefix: string;
+  readonly secret: boolean;
+  readonly description: string;
+}
+
+/**
+ * The `env-names.json` an image ships. Adding a field keeps `schemaVersion` 1;
+ * removing or renaming one, or moving the file, raises it.
+ */
+export interface EnvNamesManifest {
+  readonly schemaVersion: 1;
+  readonly app: string;
+  readonly names: readonly EnvNameEntry[];
+  readonly prefixes: readonly EnvNamePrefix[];
+}
+
+/** The longest description a docs map may hold. */
+export const ENV_DESCRIPTION_MAX_LENGTH = 200;
+
+/**
+ * Whether the app refuses to start when `name` is unset: the field's own schema
+ * rejects `undefined`. A rule across several fields (one setting needed only
+ * when another is on) does not count, so such a name reads as not required.
+ */
+function isRequired(field: z.ZodType): boolean {
+  try {
+    return !field.safeParse(undefined).success;
+  } catch {
+    // A preprocess step that throws on a missing value refuses the boot too.
+    return true;
+  }
+}
+
+/** One env schema's shape and its docs map, paired by {@link envSource}. */
+export interface EnvSource {
+  readonly shape: Readonly<Record<string, z.ZodType>>;
+  readonly docs: Readonly<Record<string, EnvVarDoc>>;
+  /** True for a list of names passed on to child processes: a name an earlier source declares is skipped. */
+  readonly fillsGaps: boolean;
+}
+
+/**
+ * Pair a shape with its docs map, checking at compile time that the map covers
+ * the shape exactly.
+ *
+ * @param options.fillsGaps - Skip names an earlier source already declares, rather than
+ *   refusing them. For lists of names passed on to child processes, which overlap the schemas.
+ */
+export function envSource<Shape extends Record<string, z.ZodType>>(
+  shape: Shape,
+  docs: EnvDocs<Shape>,
+  options: { readonly fillsGaps?: boolean } = {}
+): EnvSource {
+  return { shape, docs, fillsGaps: options.fillsGaps ?? false };
+}
+
+/**
+ * Build the `env-names.json` for one app from every env schema it reads. Names
+ * are sorted, so the file only changes when a name does.
+ *
+ * @param app - Which app the list is for, as a deploy check names it (`server`, `space`).
+ * @param sources - Each schema the app reads, paired with its docs map by {@link envSource}.
+ * @param prefixes - Name families the app reads by building the name at run time.
+ * @throws When two sources declare one name or prefix, or a description is empty, longer
+ *   than {@link ENV_DESCRIPTION_MAX_LENGTH}, or more than one line.
+ */
+export function buildEnvNamesManifest(
+  app: string,
+  sources: readonly EnvSource[],
+  prefixes: readonly EnvNamePrefix[] = []
+): EnvNamesManifest {
+  const entries = new Map<string, EnvNameEntry>();
+  for (const { shape, docs, fillsGaps } of sources) {
+    for (const [name, field] of Object.entries(shape)) {
+      if (entries.has(name)) {
+        if (fillsGaps) continue;
+        throw new Error(`${name}: declared by two env schemas`);
+      }
+      const doc = docs[name];
+      if (!doc) throw new Error(`${name}: has no description`);
+      entries.set(name, {
+        name,
+        secret: doc.secret,
+        required: isRequired(field),
+        description: checkedDescription(name, doc.description),
+      });
+    }
+  }
+  const families = new Map<string, EnvNamePrefix>();
+  for (const family of prefixes) {
+    if (families.has(family.prefix)) throw new Error(`${family.prefix}: declared twice`);
+    families.set(family.prefix, {
+      prefix: family.prefix,
+      secret: family.secret,
+      description: checkedDescription(family.prefix, family.description),
+    });
+  }
+  const byKey = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return {
+    schemaVersion: 1,
+    app,
+    names: [...entries.values()].sort((a, b) => byKey(a.name, b.name)),
+    prefixes: [...families.values()].sort((a, b) => byKey(a.prefix, b.prefix)),
+  };
+}
+
+/** A description, trimmed, or a throw naming `name` when it is not one short line. */
+function checkedDescription(name: string, description: string): string {
+  const trimmed = description.trim();
+  if (trimmed === '' || trimmed.length > ENV_DESCRIPTION_MAX_LENGTH) {
+    throw new Error(`${name}: a description must be 1 to ${ENV_DESCRIPTION_MAX_LENGTH} characters`);
+  }
+  if (/[\r\n]/u.test(trimmed)) throw new Error(`${name}: a description must be one line`);
+  return trimmed;
+}

@@ -230,7 +230,8 @@ const serverFile = (at: string) => new URL(`../../../../${at.split(':')[0]}`, im
 describe('the named-action table (§8.5)', () => {
   it('lists, per file, as many rooms.see_error_detail sites as the file makes checks for it', () => {
     // Purpose: fails if a listed site's check was removed, or a site is listed that no call
-    // backs. Both kinds count, so G7's swap of an owner check for the named action keeps it.
+    // backs. Every kind counts, so G7's and G8b's swaps of an owner check for the named action
+    // (`memberMay`, and a viewer's `may`) keep it.
     const action = 'rooms.see_error_detail';
     const listed = new Map<string, number>();
     for (const row of NAMED_ACTIONS.filter((r) => r.name === action)) {
@@ -240,7 +241,7 @@ describe('the named-action table (§8.5)', () => {
       }
     }
     const calls = new RegExp(
-      `\\b(?:isOwnerCaller|isInstallOwner)\\(|\\bmemberMay(?:AtRoute)?\\([^)]*'${action}'`,
+      `\\b(?:isOwnerCaller|isInstallOwner)\\(|\\bmemberMay(?:AtRoute)?\\([^)]*'${action}'|\\.may\\('${action}'\\)`,
       'g'
     );
     for (const [file, n] of listed) {

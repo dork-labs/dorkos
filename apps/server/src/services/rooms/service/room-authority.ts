@@ -33,9 +33,11 @@
  * (DOR-598). Those were the same question only while this table held exactly one
  * human author. It will not: joining a community fills it with other humans —
  * cached remote members whose messages you hold (ADR 260727-184933 D6) — and
- * none of them operates this machine. Ownership is injected as `isOwnerAuthor`
- * rather than read here, because whether an account exists is not a room's
- * business to know.
+ * none of them operates this machine. Whether the CALLER may is a named action the
+ * caller's `RoomViewer` answers (member checks G8b), made from its member when the
+ * request came in. Whether a MEMBER is the owner, which the field checks ask, is
+ * injected as `isOwnerAuthor` rather than read here, because whether an account
+ * exists is not a room's business to know.
  *
  * Read "not the owner" literally: it means a request the server resolved to
  * somebody else. In the DEFAULT posture (`auth.enabled` off) a request carrying
@@ -52,17 +54,32 @@ import type { AuthorRecord } from '../author-registry.js';
 import { currentServerRole } from '../../../lib/server-role.js';
 import { RoomError } from '../room-errors.js';
 import type { RoomCore } from './room-core.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
+
+/**
+ * Refuse a check handed a viewer for one author and an author record for another: the viewer
+ * decides what the caller may do, the record its kind, and the two must be one caller.
+ *
+ * @param viewer - The caller's viewer.
+ * @param author - The caller's author record.
+ * @throws {Error} When they name different authors (a programming error, never a refusal).
+ */
+function requireSameAuthor(viewer: RoomViewer, author: AuthorRecord): void {
+  if (viewer.authorId !== author.id) {
+    throw new Error(`room authority: viewer ${viewer.authorId} is not author ${author.id}`);
+  }
+}
 
 /** The caller checks a room's write paths are gated on. */
 export class RoomAuthority {
-  /** Whether an author is the install's owner. Read per check, never captured. */
+  /**
+   * Whether an author is the install's owner, for the field checks that ask about a
+   * member rather than the caller. Read per check, never captured.
+   */
   private readonly isOwnerAuthor: (authorId: string) => boolean;
-  /** The record-based twin of {@link RoomAuthority.isOwnerAuthor}. */
-  private readonly isOwnerRecord: (record: AuthorRecord) => boolean;
 
   constructor(core: RoomCore) {
     this.isOwnerAuthor = core.isOwnerAuthor;
-    this.isOwnerRecord = core.isOwnerRecord;
   }
 
   /**
@@ -72,14 +89,15 @@ export class RoomAuthority {
    * it can see, so there is nothing left to hide, and telling an agent "you may
    * not" is more useful than telling it a room it just read no longer exists.
    *
-   * Same correction as {@link RoomVisibility.seesEveryRoom}: on `kind === 'human'`
-   * a second person could have rewritten any roster in any room.
+   * Same correction as `RoomViewer.seesEveryRoom`: on `kind === 'human'`
+   * a second person could have rewritten any roster in any room. The answer is
+   * the viewer's `operates` (`rooms.operate`, member checks G8b).
    *
-   * @param viewerAuthorId - The caller.
+   * @param viewer - The caller.
    * @param what - What they tried to change, for the message.
    */
-  requireOperator(viewerAuthorId: string, what: string): void {
-    if (this.isOwnerAuthor(viewerAuthorId)) return;
+  requireOperator(viewer: RoomViewer, what: string): void {
+    if (viewer.operates) return;
     throw new RoomError('OPERATOR_ONLY', `Only you can change ${what}`);
   }
 
@@ -111,17 +129,17 @@ export class RoomAuthority {
    * so the owner can still quiet the room without leaving it.
    *
    * @param room - The room being patched.
-   * @param viewerAuthorId - The caller.
+   * @param viewer - The caller; `rooms.rename_system_room` lets it through.
    * @param patch - The room-table half of the requested patch.
    */
   requireSystemRoomWritable(
     room: Room,
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     patch: { title?: string; archived?: boolean }
   ): void {
     if (!room.wellKnown) return;
     if (patch.title === undefined && patch.archived === undefined) return;
-    if (this.isOwnerAuthor(viewerAuthorId)) return;
+    if (viewer.may('rooms.rename_system_room')) return;
     throw new RoomError(
       'SYSTEM_ROOM',
       `Only you can rename or archive ${room.slug ? `#${room.slug}` : room.title}`
@@ -151,15 +169,15 @@ export class RoomAuthority {
    * encodes is about an agent relabelling somebody else's room.
    *
    * @param room - The room being patched.
-   * @param viewerAuthorId - The caller.
+   * @param viewer - The caller; `rooms.rename_direct_message` lets it through.
    * @param patch - The room-table half of the requested patch.
    */
-  requireDmTitleWritable(room: Room, viewerAuthorId: string, patch: { title?: string }): void {
+  requireDmTitleWritable(room: Room, viewer: RoomViewer, patch: { title?: string }): void {
     // `!== 'channel'`, never `=== 'dm'`: `rooms.kind` is a text column narrowed
     // by an unchecked cast, so an unrecognized kind takes the narrower branch.
     if (room.kind === 'channel') return;
     if (patch.title === undefined) return;
-    if (this.isOwnerAuthor(viewerAuthorId)) return;
+    if (viewer.may('rooms.rename_direct_message')) return;
     throw new RoomError(
       'TOOL_RENAME_NOT_IN_DM',
       'A direct message is named after who is in it, so it cannot be renamed. You can still set its topic.'
@@ -211,7 +229,7 @@ export class RoomAuthority {
    * coordination this product is for.
    *
    * **What the owner's membership buys is not visibility — she already has
-   * that.** {@link RoomVisibility.seesEveryRoom} shows the owner every room on the
+   * that.** `RoomViewer.seesEveryRoom` shows the owner every room on the
    * install whether or not she is on its roster, so "a conversation nobody can
    * see" was never the thing at risk. MEMBERSHIP is: only a membership carries a
    * read cursor, so only a room the owner is IN has an unread count at all
@@ -239,11 +257,17 @@ export class RoomAuthority {
    * `addMember` and `removeMember`, because a room that passes here could
    * otherwise be walked into the forbidden shape one membership call later.
    *
-   * @param creator - The author opening the room.
+   * @param viewer - The caller; `rooms.seat_agents` lets it seat anyone.
+   * @param creator - The author opening the room, the viewer's own author.
    * @param seeded - Every author the new roster will hold.
    */
-  requireSeedingAllowed(creator: AuthorRecord, seeded: readonly AuthorRecord[]): void {
-    if (this.isOwnerAuthor(creator.id)) return;
+  requireSeedingAllowed(
+    viewer: RoomViewer,
+    creator: AuthorRecord,
+    seeded: readonly AuthorRecord[]
+  ): void {
+    requireSameAuthor(viewer, creator);
+    if (viewer.may('rooms.seat_agents')) return;
     const conscripted = seeded.find(
       (author) => author.id !== creator.id && author.kind === 'agent'
     );
@@ -271,7 +295,7 @@ export class RoomAuthority {
    *
    * **A second person is still refused**, which is the half worth stating.
    * An invited human is not the install's owner and never inherits its powers
-   * (the same correction {@link RoomVisibility.seesEveryRoom} carries), so this
+   * (the same correction `RoomViewer.seesEveryRoom` carries), so this
    * widens the door for AGENTS the owner armed and for nobody else.
    *
    * **`requireOperator` itself is unchanged, and four of its call sites must
@@ -316,11 +340,13 @@ export class RoomAuthority {
    * added tomorrow gets the operator-only method by default, which is the point
    * of the split being two methods rather than a parameter.
    *
-   * @param caller - The author asking, already resolved.
+   * @param viewer - The caller; `rooms.write_roster` lets it through.
+   * @param caller - The viewer's own author, already resolved.
    * @param what - What they are changing, for the refusal's own words.
    */
-  requireRosterWriteAllowed(caller: AuthorRecord, what: string): void {
-    if (this.isOwnerRecord(caller)) return;
+  requireRosterWriteAllowed(viewer: RoomViewer, caller: AuthorRecord, what: string): void {
+    requireSameAuthor(viewer, caller);
+    if (viewer.may('rooms.write_roster')) return;
     if (caller.kind === 'agent') return;
     throw new RoomError('OPERATOR_ONLY', `Only you can change ${what}`);
   }

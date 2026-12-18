@@ -43,6 +43,7 @@ import {
 } from './file-hash.js';
 import { liveOrdinaryTurns, type OrdinaryTurnsSource } from './ordinary-turns.js';
 import { CAPPED_RUN_PREAMBLE } from './file-cap-copy.js';
+import { CLEARED_TASK_RUN_GRANTS } from '../../connector-reads/connector-read-columns.js';
 
 /** The audit action a cap is recorded under. */
 export const FILE_CAP_ACTION = 'tasks.file_cap';
@@ -201,6 +202,6 @@ export async function capRunIfFileChanged(
     prompt: `${CAPPED_RUN_PREAMBLE}\n\n${task.prompt}`,
     // The rules a person approved were for the reviewed prompt, not this one
     // (DOR-3637): under Don't ask they would be exactly what this run may do.
-    approvedAllow: null,
+    ...CLEARED_TASK_RUN_GRANTS,
   };
 }

@@ -3,13 +3,16 @@
  * `publish-and-share` §12.2): the person's pages on DorkOS Publish, on
  * `/api/pages`, for the Published pages screen.
  *
- * Reading, updating from the page's own source, taking down, and sharing by
- * password: on, a new one, and off. A new password comes back to a person once.
+ * Reading a page, its versions and who opened it, updating from the page's own
+ * source, taking down, and sharing: a password on, a new one, the link on, and
+ * off. A new password comes back to a person once.
  *
  * @module shared/transport-pages
  */
 import type {
+  PageDetail,
   PageListPage,
+  PageOpensPage,
   PagePreview,
   PageShareOutput,
   PageUpdateInput,
@@ -24,6 +27,21 @@ export interface PagesTransport {
    * @param query - The page: `cursor` from the last page, `limit` 1 to 200.
    */
   listPages(query?: { cursor?: string; limit?: number }): Promise<PageListPage>;
+
+  /**
+   * One page, with its versions, newest first.
+   *
+   * @param pageId - The page.
+   */
+  getPage(pageId: string): Promise<PageDetail>;
+
+  /**
+   * Who opened a page, newest first. A link or password opener is never named.
+   *
+   * @param pageId - The page.
+   * @param query - The page of the log: `cursor` from the last one, `limit` 1 to 200.
+   */
+  pageOpens(pageId: string, query?: { cursor?: string; limit?: number }): Promise<PageOpensPage>;
 
   /**
    * What a new version of a page would hold, copied again from its recorded
@@ -53,6 +71,13 @@ export interface PagesTransport {
    * @param pageId - The page.
    */
   sharePagePassword(pageId: string): Promise<PageShareOutput>;
+
+  /**
+   * Let anyone with a page's link open it. This turns its password off.
+   *
+   * @param pageId - The page.
+   */
+  sharePageLink(pageId: string): Promise<PageShareOutput>;
 
   /**
    * Give a shared page a new password; the old one stops working.

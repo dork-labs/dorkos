@@ -81,7 +81,12 @@ export type ConfirmationOperation =
  */
 export type ConfirmationResult =
   | { status: 'approved' }
-  | { status: 'declined'; reason?: string }
+  | {
+      status: 'declined';
+      reason?: string;
+      /** `person` when a person said no; absent when DorkOS refused before anyone decided. */
+      by?: 'person';
+    }
   | { status: 'pending'; token: string; approvalId: string; reason?: string };
 
 /**
@@ -929,7 +934,11 @@ export class TokenConfirmationProvider implements ConfirmationProvider {
         return { status: 'pending', token, approvalId: result.approvalId };
       case 'incomplete':
       case 'denied':
-        return { status: 'declined', ...(result.reason ? { reason: result.reason } : {}) };
+        return {
+          status: 'declined',
+          by: 'person',
+          ...(result.reason ? { reason: result.reason } : {}),
+        };
       case 'expired':
         return { status: 'declined', reason: 'Token expired' };
       case 'mismatched':
@@ -975,7 +984,8 @@ export class InAppConfirmationProvider implements ConfirmationProvider {
    * @param req - The confirmation request payload.
    */
   async requestInstallConfirmation(req: ConfirmationRequest): Promise<ConfirmationResult> {
-    return this.callback(req);
+    const result = await this.callback(req);
+    return result.status === 'declined' ? { ...result, by: 'person' } : result;
   }
 
   /**

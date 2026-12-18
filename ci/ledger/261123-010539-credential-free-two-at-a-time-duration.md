@@ -2,10 +2,10 @@
 id: 261123-010539
 title: credential-free-build, two tasks at a time, must not slow past its ceiling
 kind: experiment
-status: proposed
+status: active
 actor: agent
 gates: []
-prs: []
+prs: [4151]
 hypothesis:
   metric: 'gate.wf.credential-free-build.credential-free-build.duration_p90@pull_request'
   baseline: 17.0
@@ -34,3 +34,13 @@ own turbo call at a higher concurrency, after `build typecheck`.
 **Why `gates: []`.** 261123-005727 lists the same gate and lands in the same PR, so listing it
 here too would make that entry a confounder of this one and the ceiling would always come out
 `inconclusive`, as 261117-143945 explains for its own pair.
+
+## Evaluation, Dec 16
+
+Verdict (`ci-steward-data:verdicts/261123-010539.json`, computed 2026-12-16): **pending**. 3 of the 8
+after-window days are not collected yet (11-25, 11-29, 11-30). On the days collected, the PR leg's
+p90 is 18.3 min (n=860) against the 18.0 ceiling; the before-window measured 17.3 (n=655).
+
+Decision: keep (`status: active`, PR #4151); no verdict yet. Re-evaluate by Dec 23, once the
+backfill reaches the missing days. If the p90 settles above 18.0, take this entry's own fallback:
+keep two at a time and move `lint` into its own turbo call.

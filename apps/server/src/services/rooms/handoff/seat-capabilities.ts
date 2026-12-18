@@ -6,10 +6,9 @@
  */
 import { z } from 'zod';
 import { defineCapability } from '../../core/capabilities/capability-definition.js';
-import type { AuthorRecord } from '../author-registry.js';
 import { reseatCapabilities } from '../reseat/reseat-capabilities.js';
-import { callerAuthor } from '../service/room-caller-author.js';
-import { answering, isOwnerCaller, requireRoomDeps } from '../service/room-capability-answers.js';
+import { callerViewer } from '../service/room-caller-author.js';
+import { answering, requireRoomDeps } from '../service/room-capability-answers.js';
 
 /** Read how a hand-off went, by the id `post_to_room` gave back. */
 const handoffStatusCapability = defineCapability({
@@ -37,13 +36,13 @@ const handoffStatusCapability = defineCapability({
   },
   invoke: async (deps, input, context) => {
     const rooms = requireRoomDeps(deps);
-    let caller: AuthorRecord | undefined;
+    let called: ReturnType<typeof callerViewer> | undefined;
     return answering(
       () => {
-        caller = callerAuthor(rooms, context);
-        return rooms.handoffs.status(input.handoffId, caller.id);
+        called = callerViewer(rooms, context, 'read');
+        return rooms.handoffs.status(input.handoffId, called.author.id);
       },
-      () => isOwnerCaller(caller)
+      () => called?.viewer.may('rooms.see_error_detail') ?? false
     );
   },
 });

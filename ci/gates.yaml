@@ -26,9 +26,6 @@ gates:
   - id: wf.security-review-initialize.merge-group
     source: .github/workflows/security-review-initialize.yml
     purpose: Writes the security-review verdict on each merge group's own SHA from main's copy of the gate.
-  - id: wf.community-two-desktop.journey
-    source: .github/workflows/community-two-desktop.yml
-    purpose: On demand, runs the two-desktop Community member journey at a release tag on a macOS runner and keeps its receipt.
   - id: wf.security-gate.security-gate
     source: .github/workflows/security-gate.yml
     purpose: Requires Security approval on each exact PR head before security-sensitive changes can merge.
@@ -58,28 +55,10 @@ gates:
     source: .github/workflows/codex-binary-macos.yml
     purpose: Reports on every PR and queue build that the macOS Codex suites passed, were out of scope, or already passed on the PR head, and fails closed on anything else (DOR-4402).
 
-  # --- mac-browser-reading.yml ---
-  - id: wf.mac-browser-reading.read
-    source: .github/workflows/mac-browser-reading.yml
-    purpose: On request, reads on macOS whether http pages stay http and what flags both Agent browser windows run with, for one commit's CLI tarball.
-
   # --- app-frame-browser.yml ---
   - id: wf.app-frame-browser.gesture-spec
     source: .github/workflows/app-frame-browser.yml
     purpose: On PRs that change the app frame, runs its cross-app page spec in real Chromium, ahead of the merge queue.
-
-  # --- mutation-pilot.yml ---
-  - id: wf.mutation-pilot.shared
-    source: .github/workflows/mutation-pilot.yml
-    purpose: On request, mutation-tests packages/shared with Stryker on CI and keeps the report, to calibrate which tests catch real changes.
-
-  # --- coverage-unique.yml ---
-  - id: wf.coverage-unique.cover
-    source: .github/workflows/coverage-unique.yml
-    purpose: On request, runs one sixteenth of a package's test files one at a time with coverage and records the lines each reaches.
-  - id: wf.coverage-unique.combine
-    source: .github/workflows/coverage-unique.yml
-    purpose: On request, lists the package's test files that reach no source line another test file does not.
 
   # --- browser-test.yml ---
   - id: wf.browser-test.text-only-scope
@@ -325,9 +304,12 @@ gates:
   - id: wf.required-workflows-on-label-pr.rerun
     source: .github/workflows/required-workflows-on-label-pr.yml
     purpose: Never gates a merge. Owned by ci-steward. When hold, requeue-ok or security-reviewed is added or removed, re-runs the latest completed run of each required workflow (org ruleset 28474099's fixed ids) on the pull request's head, since the ruleset's copies do not run on label events. On pull_request since its pull_request_target original stopped starting (ledgers 261206-020000, 261208-120500).
+  - id: wf.security-verdict.poster
+    source: .github/workflows/security-verdict.yml
+    purpose: Never gates a merge. Reads which bot posts the security-verdict status from main's pinned SECURITY_VERDICT_BOT_USER_ID in ci/security/signoff.sh (0 is GitHub Actions; any other id is the dedicated verdict App), so the poster switches with pr-gates and the release gate.
   - id: wf.security-verdict.security-verdict
     source: .github/workflows/security-verdict.yml
-    purpose: After each Claude review run, posts a security-verdict commit status that is success only when the review's Security lens posted a pass for that exact head (DOR-5099), then re-runs that head's finished, unpassed pr-gates runs after a pass (DOR-5119).
+    purpose: After each Claude review run, posts a security-verdict commit status that is success only when the review's Security lens posted a pass for that exact head (DOR-5099), as GitHub Actions or, once pinned, the verdict App from the security-verdict environment; then re-runs that head's finished, unpassed pr-gates runs after a pass (DOR-5119).
 
   # --- after-merge-alert.yml ---
   - id: wf.after-merge-alert.alert
@@ -360,6 +342,14 @@ gates:
     source: .github/workflows/main-red-alarm.yml
     purpose: Never gates a merge. Owned by ci-steward. When a required-check workflow's newest completed push run on main is red (for the nightly Evals run, its newest scheduled run), opens one main-red issue per workflow per red stretch, comments after 60 minutes (assigning doriancollier) and then at most every 2 hours, and closes it with the minutes red once that workflow is green on main (DOR-5579); for every other workflow with scheduled runs on main, opens one "main schedule is red" issue naming its owner once its newest 2 schedule runs in a row are red, never escalates it, and closes it once green.
 
+  # --- thin-pr-shadow.yml ---
+  - id: wf.thin-pr-shadow.plan
+    source: .github/workflows/thin-pr-shadow.yml
+    purpose: Never gates a merge. On each non-draft pull request push, works out the thin test plan (scripts/thin-pr-plan.sh from the base commit) and uploads it, as evidence for what a thin pull request lane would run and miss (DOR-5579 step 4).
+  - id: wf.thin-pr-shadow.unit
+    source: .github/workflows/thin-pr-shadow.yml
+    purpose: Never gates a merge. Runs the thin plan's import-chosen unit tests on one or two shards (scripts/thin-pr-unit.sh) and uploads their exit code, time, chosen tests, whole-suite fallbacks and log; always green (DOR-5579 step 4).
+
   # --- red-budget.yml ---
   - id: wf.red-budget.measure
     source: .github/workflows/red-budget.yml
@@ -376,7 +366,7 @@ gates:
   # --- daily-release.yml ---
   - id: wf.daily-release.due
     source: .github/workflows/daily-release.yml
-    purpose: Never gates a merge. Lets the 15:07 UTC cron or the after-push backstop go on only once today's slot has passed and no run has done it yet (timed-slot.sh), so the slot runs once a day even when GitHub drops the cron.
+    purpose: Never gates a merge. Lets the 12:07 UTC cron or the after-push backstop go on only once today's slot has passed and no run has done it yet (timed-slot.sh), so the slot runs once a day even when GitHub drops the cron.
   - id: wf.daily-release.plan
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. Once a day (and by hand), reads the release state with daily-release.sh, takes PREVIOUS from npm's latest dorkos only when its vX.Y.Z tag is that release's commit (else refuses the cut), picks P (newest main commit of 48 h with a green full run that release-gate.sh ships; for a rollback, P_prev, and for a cut that stopped after its branch, that branch's P, which the gate must still ship), plans the version with release-commit.ts, refuses the cut when main's chromium-age.ts says P's fallback Chromium is over its age limit or could not be measured (DOR-3876), and writes what it would do to the step summary (DOR-5123).

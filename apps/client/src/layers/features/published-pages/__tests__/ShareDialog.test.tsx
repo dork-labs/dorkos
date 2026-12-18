@@ -101,3 +101,36 @@ describe('sharing a page by password', () => {
     expect(screen.queryByRole('menuitem', { name: 'Stop sharing' })).not.toBeInTheDocument();
   });
 });
+
+describe('sharing a page by its link', () => {
+  it('turns the link on, and then says anyone with the link can open it', async () => {
+    const user = userEvent.setup();
+    const linked = { ...PRIVATE, waysIn: { list: false, password: false, link: true } };
+    const listPages = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [PRIVATE], nextCursor: null })
+      .mockResolvedValue({ items: [linked], nextCursor: null });
+    const sharePageLink = vi.fn().mockResolvedValue({ page: linked });
+    setup([], { listPages, sharePageLink });
+    await user.click(await screen.findByRole('button', { name: 'Share Q3 deck' }));
+    await user.click(await screen.findByRole('button', { name: 'Share by link' }));
+    expect(sharePageLink).toHaveBeenCalledWith('page-q3');
+    expect(await screen.findByText('Anyone with the link can open it.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Share by link' })).not.toBeInTheDocument();
+  });
+
+  it('turns the option off and says why once DorkOS Publish says the link isn`t available', async () => {
+    const user = userEvent.setup();
+    const refusal = Object.assign(
+      new Error('Sharing by link isn’t available yet. A password still works.'),
+      { status: 501, code: 'link_not_available', body: {} }
+    );
+    setup([PRIVATE], { sharePageLink: vi.fn().mockRejectedValue(refusal) });
+    await user.click(await screen.findByRole('button', { name: 'Share Q3 deck' }));
+    await user.click(await screen.findByRole('button', { name: 'Share by link' }));
+    expect(await screen.findByText('Sharing by link isn’t available yet.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Share by link' })).toBeDisabled();
+    // The password still works.
+    expect(screen.getByRole('button', { name: 'Turn on password' })).toBeEnabled();
+  });
+});

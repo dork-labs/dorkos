@@ -3,12 +3,11 @@
  * capability that declares an `http` surface, so declaring the surface is what
  * serves the path.
  *
- * Each route turns its request into the capability's input (path segments,
- * then the query string, then the JSON body for a write; see
- * {@link HttpSurface}) and hands it to {@link dispatchCapability}, the same
- * dispatcher `POST /api/capabilities/{id}/invoke` uses. So a REST path and the
- * invoke endpoint meet the same tier gate, network rule, approval header and
- * statuses.
+ * Each route turns its request into the capability's input (path segments, then the
+ * query string, then the JSON body for a write; see {@link HttpSurface}) and hands it
+ * to {@link dispatchCapability}, the same dispatcher `POST /api/capabilities/{id}/invoke`
+ * uses. So a REST path and the invoke endpoint meet the same tier gate, network rule,
+ * approval header and statuses.
  *
  * ## Why the route table is static
  *
@@ -21,8 +20,7 @@
  * hand route fails when the app is built rather than on a request. The live
  * registry is read per request because it is composed and handed over during
  * boot; a capability whose domain did not start answers `404`
- * ({@link NOT_ON_THIS_COMPUTER}), and a server
- * still starting answers `503`.
+ * ({@link NOT_ON_THIS_COMPUTER}), and a server still starting answers `503`.
  *
  * ## Hand routes
  *
@@ -51,7 +49,8 @@ import type {
 import { composeCapabilityRegistryForDocs } from '../services/core/self-description/dorkos-registry.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { dispatchCapability, type CapabilityDoorPorts } from './capability-dispatch.js';
-import { problem, readJsonBody } from '@dorkos/http-kit';
+import { problem, readJsonBody, sendProblem } from '@dorkos/http-kit';
+import { experimentOffProblem } from './capability-prechecks.js';
 import { readQuery } from '../http/request-query.js';
 
 /**
@@ -213,6 +212,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   'GET /api/tasks/runs skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks/runs/:id skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks/templates skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
+  'GET /api/tasks/:id/connector-reads skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   ...Object.fromEntries(
     [
       'POST /api/extensions/:id/dismiss-approval',
@@ -375,6 +375,8 @@ export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEn
     claimed.set(key, capability.id);
     const served = capability as ServedCapability;
     const handler = (c: Context<ApiEnv>) => {
+      const hidden = experimentOffProblem(surface); // an experiment that is off hides the path
+      if (hidden) return sendProblem(c, hidden);
       if (surface.noStore) c.header('Cache-Control', 'no-store');
       const registry = deps.registry();
       // The path is declared on every server, but its domain may not have
@@ -402,12 +404,11 @@ export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEn
 }
 
 /**
- * Refuse to start when the registry holds a capability behind the
- * account-decision bar (`http.callerBar: 'account-decision'`) and the doors
- * were given no policy to run it with. The person bar needs none: the mount
- * runs `assessPerson` itself. Without
- * one the mount mints no proof and the registry refuses every such call, so
- * this is a wiring fault, said at boot rather than as a refusal on each request.
+ * Refuse to start when the registry holds a capability behind the account-decision
+ * bar (`http.callerBar: 'account-decision'`) and the doors were given no policy to
+ * run it with (the person bar needs none: the mount runs `assessPerson` itself).
+ * Without one the mount mints no proof and the registry refuses every such call:
+ * a wiring fault, said at boot rather than as a refusal on each request.
  *
  * @param registry - The composed registry.
  * @param ports - What the doors were given.

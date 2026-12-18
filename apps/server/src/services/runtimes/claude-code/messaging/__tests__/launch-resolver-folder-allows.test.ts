@@ -216,10 +216,12 @@ describe('an agent folder allow list at launch', () => {
     const settingsDir = path.join(home, '.claude');
     rmSync(settingsDir, { recursive: true, force: true });
 
-    const scheduled = await launch(home, { taskApprovedAllow: [taskRule] });
+    // An exact connector read is DorkOS's to enforce, never the CLI's (DOR-4832).
+    const readRule = 'mcp__dorkos__connectors_execute_read(01CONN:01OP)';
+    const scheduled = await launch(home, { taskApprovedAllow: [taskRule, readRule] });
     const plain = await launch(home);
 
-    expect(allowOf(scheduled.sdkOptions.settings)).toContain(taskRule);
+    expect(allowOf(scheduled.sdkOptions.settings)).toEqual([taskRule]);
     expect(
       denyOf(scheduled.sdkOptions.settings).some((rule) => rule.includes(`${home}/.claude`))
     ).toBe(true);

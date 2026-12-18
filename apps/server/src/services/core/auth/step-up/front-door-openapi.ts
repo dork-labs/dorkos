@@ -118,6 +118,7 @@ export const HELD_WRITES = new Set([
   'post /api/workspaces',
   'delete /api/workspaces/{id}',
   'post /api/tasks/{id}/approve-file',
+  'post /api/tasks/{id}/connector-reads',
   'post /api/tasks/{id}/undo-agent-mode',
   'post /api/runtimes/opencode/openrouter/key',
   'post /api/runtimes/opencode/openrouter/oauth-flows',

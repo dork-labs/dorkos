@@ -215,10 +215,21 @@ function hasApproval(review, sensitive, botUserId) {
   );
 }
 
-/** How a PR run's result starts when the PR is only waiting; the job still succeeds. */
-// Not "Waiting for Security": no PR waits for Security unless the lens can't
+/** How a PR run's result starts when the PR has no Security label to judge; the job still succeeds. */
+// Never "waiting" (Dec 16): no PR waits for Security unless the lens can't
 // settle it, and `pr-gates`, not this status, decides the merge (Nov 30).
-export const WAITING_PREFIX = 'security-review is waiting:';
+export const WAITING_PREFIX = 'security-review (not required; pr-gates decides):';
+
+/**
+ * How every non-success `security-review` status on a PR head opens (Dec 16).
+ * The status is not required: `pr-gates` decides, on the cloud Security review
+ * or Security's signed marker. Worded so nobody reads it as a wait: 70 of 109
+ * post-open Security signs Dec 2-16 followed a `hold` "waiting on Security".
+ */
+export const NOT_REQUIRED = 'Not required: pr-gates decides (cloud review or signed marker)';
+
+/** {@link NOT_REQUIRED} cut short, for a status that must also name the label state in 140 characters. */
+export const NOT_REQUIRED_SHORT = 'Not required: pr-gates decides';
 
 /**
  * Whether a Security label is acceptable to leave unjudged while `hold` is on:
@@ -259,8 +270,8 @@ export function awaitingReview(pr, input, deep) {
     return [REVIEW_LABEL, DEEP_LABEL].every((name) => deferrableUnderHold(input, name))
       ? `the ${HOLD_LABEL} label is on (judged in full when it comes off)`
       : null;
-  if (!has(REVIEW_LABEL)) return `no ${REVIEW_LABEL} label yet`;
-  if (deep && !has(DEEP_LABEL) && labelAtHead(input).passed) return `no ${DEEP_LABEL} label yet`;
+  if (!has(REVIEW_LABEL)) return `no ${REVIEW_LABEL} label`;
+  if (deep && !has(DEEP_LABEL) && labelAtHead(input).passed) return `no ${DEEP_LABEL} label`;
   return null;
 }
 
@@ -608,16 +619,10 @@ async function checkPullRequestOnce(
         (review?.description !== 'no security paths' ||
           review?.creator?.login !== 'github-actions[bot]'))
     ) {
-      review = await api.setStatus(
-        sha,
-        state,
-        sensitive
-          ? 'Not required: pr-gates decides (cloud lens or signed review)'
-          : 'no security paths'
-      );
+      review = await api.setStatus(sha, state, sensitive ? NOT_REQUIRED : 'no security paths');
     }
   }
-  if (write) await audit(api, number, sha, review, botUserId);
+  if (write) audit(number, sha, review);
   // Only ABSENT status permits computed clearance. Never bypass an explicit
   // pending/failure (or reused automatic approval on a now-sensitive diff).
   const computed = !write && !review && !sensitive;
@@ -643,11 +648,11 @@ async function checkPullRequestOnce(
     return { baseMoved: true };
   if (!verdict.passed)
     throw new Error(
-      `PR #${number}: ${verdict.reason} on ${sha}; Security must approve, then rerun security-gate`
+      `PR #${number}: ${verdict.reason} on ${sha}; security-review is not required (pr-gates decides the merge), so this refuses only the label state`
     );
   if (verdict.waiting)
     return {
-      said: `${WAITING_PREFIX} ${verdict.waiting} on ${sha}. This record is not success yet; pr-gates decides the merge`,
+      said: `${WAITING_PREFIX} ${verdict.waiting} on ${sha}. Not an approval; nobody needs to wait for a label`,
     };
   return { said: computed ? 'no security paths (computed)' : 'Security status verified' };
 }
@@ -733,29 +738,18 @@ async function queuedCommitFiles(api, base, sha, compared) {
   return files;
 }
 
-async function audit(api, number, sha, review, botUserId) {
+/**
+ * Who set the `security-review` status on this head, for the record: one line in
+ * the job log, never a PR comment. The per-head comment ("security-review =
+ * pending") read as a wait, and agents put `hold` on PRs "waiting on Security"
+ * that `pr-gates` already judged (Dec 16: 70 of 109 post-open signs, Dec 2-16).
+ * Nothing reads the old `<!-- security-gate:` marker; the status itself keeps its
+ * creator and id in the API.
+ */
+function audit(number, sha, review) {
   // The creator is the status author, NOT the person who triggered this run.
-  const marker = `<!-- security-gate:${sha}:${review?.state ?? 'missing'} -->`;
-  const prefix = `<!-- security-gate:${sha}:`;
-  const previous = (await api.comments(number))
-    .filter(
-      (comment) => comment.user?.login === 'github-actions[bot]' && comment.body.includes(prefix)
-    )
-    .at(-1);
-  if (previous?.body.includes(marker)) return;
-  // The first line says what decides the merge. This status is not a required
-  // check: agents read "approvals require a security-reviewed label" as a
-  // reason to wait for a local review, which no PR needs (Dorian, Nov 30;
-  // AGENTS principles 1 and 8). `pr-gates` decides.
-  const decides =
-    "Not a merge requirement: `pr-gates` decides, and it passes on the cloud Security lens (`security-verdict`) or on Security's signed review. Nobody needs to wait for a label. This comment records who set the `security-review` status.";
-  const rule =
-    approvalMode(botUserId) === 'label-at-head'
-      ? `${decides}\n\nFor the record, the \`security-review\` status itself turns success only on a security-reviewed label newer than the last push, with no hold label (a P0 identity path also needs ${DEEP_LABEL}), both newer than the last required check to finish at that head.`
-      : `${decides}\n\nFor the record, the \`security-review\` status itself needs the configured Security App as its creator. The security-reviewed label is a human signal only.`;
-  await api.comment(
-    number,
-    `Security gate: \`${CONTEXT} = ${review?.state ?? 'missing'}\` on \`${sha}\`, set by @${review?.creator?.login ?? 'unknown'}. Status id: ${review?.id ?? 'unknown'}.\n${marker}\n\n${rule}`
+  console.log(
+    `security-gate audit: PR #${number} ${CONTEXT} = ${review?.state ?? 'missing'} on ${sha}, set by ${review?.creator?.login ?? 'unknown'}, status id ${review?.id ?? 'unknown'}`
   );
 }
 
@@ -932,8 +926,7 @@ export function githubApi(repository, token, apiUrl = 'https://api.github.com') 
       return data.check_suites;
     },
     activity: (ref) => pages(`/activity?ref=${encodeURIComponent(ref)}`),
-    comments: (number) => pages(`/issues/${number}/comments`),
-    comment: (number, body) => request(`${root}/issues/${number}/comments`, { body }),
+    // No comment reads or writes (Dec 16): the gate posts nothing on a PR.
     async queue(baseRef) {
       const [owner, name] = repository.split('/');
       const entries = [];
@@ -987,7 +980,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       if (said.startsWith(WAITING_PREFIX)) {
         waiting = said;
         console.log(
-          `::notice title=security-review is waiting; pr-gates decides the merge::${said}`
+          // A property value may not hold `:` or `,` unescaped, so not NOT_REQUIRED itself.
+          `::notice title=security-review is not required; pr-gates decides the merge::${said}`
         );
       }
     } else if (process.env.GITHUB_EVENT_NAME === 'pull_request_target') {
@@ -1008,7 +1002,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       throw new Error('Unsupported security gate event');
     }
     console.log(
-      waiting ? 'Security gate is waiting; this is not an approval' : 'Security gate passed'
+      waiting
+        ? 'Security gate: not required, pr-gates decides; this is not an approval'
+        : 'Security gate passed'
     );
   } catch (error) {
     console.error(error.message);
@@ -1021,7 +1017,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (waiting)
       appendFileSync(
         process.env.GITHUB_STEP_SUMMARY,
-        `\n**Waiting, not approved.** ${waiting}. The merge queue and \`security-review\` still refuse this head.\n`
+        `\n**${NOT_REQUIRED}.** ${waiting}. Nobody needs to wait for a label; this run approves nothing.\n`
       );
   }
 }

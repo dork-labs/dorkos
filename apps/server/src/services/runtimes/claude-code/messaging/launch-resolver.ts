@@ -829,7 +829,7 @@ export async function resolveLaunch(args: {
       // per-call decision. Answers nothing in any other mode.
       {
         matcher: `^${IN_SESSION_TOOL_PREFIX}`,
-        hooks: [createNeverAskHook(session, resolveIdentity, logger, ...outsideChecks)],
+        hooks: [createNeverAskHook(session, resolveIdentity, logger, ...outsideChecks, auditTurn)],
       },
       // Who wrote a mini app's files, so path trust runs only its author's unheld edits (DOR-4528).
       noteWritesBefore(session, { sessionId, cwd: effectiveCwd, agentHome: turnAgentPath }),

@@ -24,6 +24,7 @@ const TABLE = {
 /** The share writes (Security, Dec 12): HTTP and the in-session server only, no command. */
 const SHARE_TABLE = {
   'page.share_password': ['post /api/pages/{pageId}/password', 'page_share_password'],
+  'page.share_link': ['post /api/pages/{pageId}/shared-link', 'page_share_link'],
   'page.new_password': ['post /api/pages/{pageId}/new-password', 'page_new_password'],
   'page.unshare': ['post /api/pages/{pageId}/unshare', 'page_unshare'],
 } as const;
@@ -31,8 +32,16 @@ const SHARE_TABLE = {
 describe('the page capabilities on each surface (PS16)', () => {
   it('lists every page capability, and no other', () => {
     expect(pageDomain.capabilities.map((c) => c.id).sort()).toEqual(
-      [...Object.keys(TABLE), ...Object.keys(SHARE_TABLE)].sort()
+      [...Object.keys(TABLE), ...Object.keys(SHARE_TABLE), 'page.opens'].sort()
     );
+  });
+
+  it('the open log is the app`s screen alone: HTTP, no MCP tool and no command', () => {
+    // It names the addresses on a page's list, so no agent reads it (step 5).
+    const { http, cli, mcp } = pageDomain.capabilities.find((c) => c.id === 'page.opens')!.surfaces;
+    expect(`${http?.method} ${http?.path}`).toBe('get /api/pages/{pageId}/opens');
+    expect(mcp).toBeUndefined();
+    expect(cli).toBeUndefined();
   });
 
   it.each(Object.entries(SHARE_TABLE))(

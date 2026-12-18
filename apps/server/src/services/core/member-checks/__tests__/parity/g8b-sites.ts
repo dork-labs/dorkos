@@ -10,11 +10,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { resolveCallerViewer } from '../../../../../routes/room-caller.js';
 import { roomErrorResponse } from '../../../../../routes/room-route.js';
 import { callerViewer } from '../../../../rooms/service/room-caller-author.js';
-import {
-  answering,
-  answeringAsync,
-  isOwnerCaller,
-} from '../../../../rooms/service/room-capability-answers.js';
+import { answering, answeringAsync } from '../../../../rooms/service/room-capability-answers.js';
 import { CapabilityToolError } from '../../../capabilities/capability-definition.js';
 import {
   createRoomSubsystem,
@@ -25,7 +21,13 @@ import {
 import { memberGateRuns } from '../../../agent-computer/hub-owned.js';
 import { spaceInCall } from '../../../capabilities/index.js';
 import type { NamedActionName } from '../../named-actions.js';
-import { capabilityCaller, memberGate, memberMay, namedRouteAction } from '../../member-gate.js';
+import {
+  capabilityCaller,
+  memberGate,
+  memberMay,
+  namedRouteAction,
+  type RoomViewer,
+} from '../../member-gate.js';
 import { capabilityContextOf, requestFactsOf, type ParityCell } from './caller-matrix.js';
 import type { Refusal } from './g7-answers.js';
 import { routeMemberMay } from './g7-sites.js';
@@ -170,9 +172,9 @@ function wordingOf(body: { error: string; command?: string }, err: RoomRepoConfi
 }
 
 /** The route door's error-detail site (`room-route.ts`), over the caller it resolved. */
-async function routeWording(cellAuthor: Parameters<typeof isOwnerCaller>[0]): Promise<G8bWording> {
+async function routeWording(viewer: RoomViewer): Promise<G8bWording> {
   const err = UNSAFE();
-  const app = new Hono().get('/', (c) => roomErrorResponse(c, err, 'parity', cellAuthor));
+  const app = new Hono().get('/', (c) => roomErrorResponse(c, err, 'parity', () => viewer));
   const body = (await (await app.request('/')).json()) as {
     detail: string;
     command?: string;
@@ -183,9 +185,7 @@ async function routeWording(cellAuthor: Parameters<typeof isOwnerCaller>[0]): Pr
 }
 
 /** The capability door's error-detail sites (`answering`, `answeringAsync`), as they ask. */
-async function capabilityWording(
-  cellAuthor: Parameters<typeof isOwnerCaller>[0]
-): Promise<readonly [G8bWording, G8bWording]> {
+async function capabilityWording(viewer: RoomViewer): Promise<readonly [G8bWording, G8bWording]> {
   const err = UNSAFE();
   const refusalOf = async (ask: () => unknown) => {
     try {
@@ -202,7 +202,7 @@ async function capabilityWording(
       () => {
         throw err;
       },
-      () => isOwnerCaller(cellAuthor)
+      () => viewer.may('rooms.see_error_detail')
     )
   );
   const async = await refusalOf(() =>
@@ -210,7 +210,7 @@ async function capabilityWording(
       async () => {
         throw err;
       },
-      () => isOwnerCaller(cellAuthor)
+      () => viewer.may('rooms.see_error_detail')
     )
   );
   return [wordingOf(sync, err), wordingOf(async, err)];
@@ -224,11 +224,11 @@ export async function todayG8b(
 ): Promise<G8bDoorAnswer> {
   const entered = refusing(() => enterG8b(world, cell, door));
   if ('refuse' in entered) return entered;
-  const { service, author, viewer, writer, helper } = entered;
+  const { service, viewer, writer, helper } = entered;
   const exported = [...service.exportRoom('late', viewer)][0] as {
     scope: { fromSeq: number; joinFloorApplied: boolean };
   };
-  const wording = door === 'route' ? [await routeWording(author)] : await capabilityWording(author);
+  const wording = door === 'route' ? [await routeWording(viewer)] : await capabilityWording(viewer);
   /** A room change as the write door hands it on: its refusal, or the site's answer. */
   const change = (ask: (as: typeof viewer) => unknown): G8bGate =>
     'refuse' in writer ? writer : gate(() => ask(writer));

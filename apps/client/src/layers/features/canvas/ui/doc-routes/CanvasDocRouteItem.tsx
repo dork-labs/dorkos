@@ -206,8 +206,6 @@ export function CanvasDocRouteItem({
           </p>
         </div>
         <Badge
-          shape="pill"
-          variant="outline"
           size="xs"
           tone={STATE_TONES[route.state]}
           data-testid={`doc-route-state-${route.id}`}

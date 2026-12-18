@@ -31,7 +31,7 @@ function DropPanel({ group }: { group: HarnessDropGroup }) {
       onOpenChange={setOpen}
       trigger={<span className="text-xs">Not shared with {group.label}</span>}
       badge={
-        <Badge variant="secondary" size="xs" className="whitespace-nowrap">
+        <Badge size="xs" className="whitespace-nowrap">
           {dropCountLabel(group.entries.length)}
         </Badge>
       }

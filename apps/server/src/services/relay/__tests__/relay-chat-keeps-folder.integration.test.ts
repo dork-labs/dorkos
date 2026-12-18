@@ -49,10 +49,13 @@ async function* answerScenario(): AsyncGenerator<StreamEvent> {
 
 /** A claude-code runtime with nothing in memory, which renames the chats it starts. */
 function freshClaudeCode(): FakeAgentRuntime {
-  const runtime = Object.assign(
-    new FakeAgentRuntime('claude-code').withScenarios([answerScenario]),
-    { getSdkSessionId: () => SDK_ID }
-  );
+  const runtime = new FakeAgentRuntime('claude-code');
+  // The runtime answers its own id once the turn has started, as claude-code does.
+  async function* renamingAnswer(): AsyncGenerator<StreamEvent> {
+    runtime.getInternalSessionId.mockReturnValue(SDK_ID);
+    yield* answerScenario();
+  }
+  runtime.withScenarios([renamingAnswer]);
   runtime.getInternalSessionId.mockReturnValue(undefined);
   return runtime;
 }

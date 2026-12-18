@@ -77,7 +77,7 @@ export interface InstallerTestHarness {
   dorkHome: string;
   spies: InstallerTestSpies;
   logger: Logger;
-  /** Exposed so tests can spy on `fetchFromGit` without reaching into private fields. */
+  /** Exposed so tests can spy on `fetchPackage` without reaching into private fields. */
   fetcher: PackageFetcher;
   /** Exposed so tests can stub `resolve` to return a git-kind descriptor. */
   resolver: PackageResolver;

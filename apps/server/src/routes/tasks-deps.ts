@@ -5,6 +5,7 @@ import type { TaskRegistrar } from '../services/tasks/task-registrar.js';
 import type { TaskSchedulerService } from '../services/tasks/task-scheduler-service.js';
 import type { TaskStore } from '../services/tasks/task-store.js';
 import type { TaskTimezoneDeps } from '../services/tasks/lifecycle/default-timezone.js';
+import type { ConnectorReadDeps } from '../services/tasks/connector-reads/resolve-connector-reads.js';
 
 /** What the Tasks routes read, handed over when Tasks starts. */
 export interface TasksRouterDeps extends TaskTimezoneDeps {
@@ -20,4 +21,6 @@ export interface TasksRouterDeps extends TaskTimezoneDeps {
   meshCore?: MeshCore;
   /** Where task writes are recorded; absent in tests that do not watch it. */
   activity?: ActivityService;
+  /** The owner's connector grants, for a schedule's connector reads; absent when connections are off. */
+  connectorReads?: ConnectorReadDeps;
 }

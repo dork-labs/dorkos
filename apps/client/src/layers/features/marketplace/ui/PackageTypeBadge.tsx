@@ -76,7 +76,6 @@ export function PackageTypeBadge({ type, adapterType, className }: PackageTypeBa
   return (
     <Badge
       size="xs"
-      variant="outline"
       className={cn(
         'font-mono tracking-wider',
         isConnector ? CONNECTOR_STYLE : TYPE_STYLES[type],

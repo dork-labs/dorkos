@@ -58,9 +58,7 @@ function WorktreeRow({ worktree }: { worktree: WorktreeScanEntry }) {
 
       <TableCell className="max-w-0">
         {!worktree.readable ? (
-          <Badge variant="outline" title="DorkOS couldn’t read this folder with git.">
-            Can’t read
-          </Badge>
+          <Badge title="DorkOS couldn’t read this folder with git.">Can’t read</Badge>
         ) : worktree.branch ? (
           <span className="flex items-center gap-1.5">
             <GitBranch className="text-muted-foreground size-3.5 shrink-0" />
@@ -100,7 +98,7 @@ function ProjectSection({
     <section>
       <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
         {project}
-        <Badge variant="secondary">{worktrees.length}</Badge>
+        <Badge>{worktrees.length}</Badge>
       </h2>
       <div className="bg-card rounded-lg border">
         <Table>

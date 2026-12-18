@@ -5,7 +5,7 @@
  * with only "it stayed busy for an hour". Now the room chat gets {@link HANDOFF_SEAT_WAIT_MS},
  * counted from when the draft was accepted. If it has not taken the hand-off as its own turn by
  * then, and nothing has been said in the room since the draft was written, DorkOS posts the draft
- * as written, as the agent, with the line that says where it came from.
+ * as written, as the agent, with where it came from kept as agent-only metadata (DOR-4065).
  *
  * **Why a post for the room chat, not a second turn in it.** A busy room chat cannot take a turn:
  * the room's one-turn-per-agent claim is held, or the runtime refuses the chat while background
@@ -36,6 +36,7 @@ import type { AsideCarry } from '../room-trigger/aside.js';
 import type { RoomCore } from '../service/room-core.js';
 import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
 import { roomAuthorFactsById, roomWorkSpace } from '../service/room-author-facts.js';
+import { sharedFromIn } from './handoff-presentation.js';
 import {
   renderPostedHandoff,
   type HandoffOutcome,
@@ -183,7 +184,11 @@ export function postForBusySeat(
       return { posted: false, reason: NOT_POSTED };
     }
     outbox.markRunning(handoff.id, dispatchId, now);
-    const rendered = renderPostedHandoff(handoff, { text: handoff.draft });
+    const rendered = renderPostedHandoff(
+      handoff,
+      { text: handoff.draft },
+      sharedFromIn(core, handoff)
+    );
     // The agent the hand-off was for is the post's author and the viewer (G8a, a named author).
     const viewer = authorRoomViewer(
       roomAuthorFactsById(core.authors, handoff.authorId),
@@ -196,6 +201,7 @@ export function postForBusySeat(
         authorId: handoff.authorId,
         text: rendered.text,
         ...(rendered.replyTo !== undefined ? { replyTo: rendered.replyTo } : {}),
+        sharedFrom: rendered.sharedFrom,
         vouching: [handoff.admission.callerSessionId, handoff.ownedSeatSessionId],
         carriedMarks: marksOfCarry(handoff.carried),
         dispatchId,

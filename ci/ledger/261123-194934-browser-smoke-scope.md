@@ -2,14 +2,14 @@
 id: 261123-194934
 title: a pull request whose diff no browser leg loads skips the four PR smoke shards
 kind: experiment
-status: proposed
+status: active
 actor: agent
 gates:
   - wf.browser-test.text-only-scope
   - wf.browser-test.browser-smoke
   - wf.browser-test.browser-test
   - wf.scripts-test.fixtures
-prs: []
+prs: [4168]
 hypothesis:
   metric: 'tracked.job-minutes-per-merged-pr'
   baseline: 1052.4
@@ -59,3 +59,17 @@ Revert, or shorten the inert list, if a queue ejection or a red main canary trac
 change this lane let skip the PR smoke, or if any run whose diff touches apps/client,
 apps/server outside its test folders, apps/e2e or a package in the browser apps' closure
 logs "No-browser lane".
+
+## Evaluation, Dec 16
+
+Verdict (`ci-steward-data:verdicts/261123-194934.json`, computed 2026-12-08): **inconclusive**,
+confounded by 17 entries inside the 14-day after-window. Metric `tracked.job-minutes-per-merged-pr`:
+1048.2 before (n=267), 1366.5 after (n=550), target 1040. It went the wrong way, up 30%.
+
+Decision: keep (`status: active`, PR #4168), because this change can only remove jobs: it skips
+the four PR smoke shards when no browser leg loads the diff, and leaves `merge_group` and the canary
+as they were. It cannot add job-minutes. Confounders in the same window add work, among them
+261123-194610 (a build-cache workflow on every merge) and 261124-014413 (the full browser suite on
+main). As this entry warned, the per-PR mean is too broad to show an 11%-of-merges skip. The direct
+reading (runs logging "No-browser lane") was not taken here. The 30% rise in job-minutes per merged
+PR is real and belongs to whichever of those changes added the work, not to this one.

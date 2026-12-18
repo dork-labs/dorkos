@@ -96,7 +96,7 @@ export class RoomMembership {
    */
   addMember(roomId: string, viewer: RoomViewer, input: AddMemberInput): RoomRosterEntry {
     const room = this.visibility.requireVisibleRoom(roomId, viewer);
-    this.authority.requireOperator(viewer.authorId, 'who is in a room');
+    this.authority.requireOperator(viewer, 'who is in a room');
     return this.addMemberTo(room, input);
   }
 
@@ -128,6 +128,7 @@ export class RoomMembership {
   addMemberFromTool(roomId: string, viewer: RoomViewer, input: AddMemberInput): RoomRosterEntry {
     const room = this.visibility.requireVisibleRoom(roomId, viewer);
     this.authority.requireRosterWriteAllowed(
+      viewer,
       this.roster.requireAuthor(viewer.authorId),
       'who is in a room'
     );
@@ -303,7 +304,7 @@ export class RoomMembership {
     responseMode: ResponseMode
   ): RoomRosterEntry {
     this.visibility.requireVisibleRoom(roomId, viewer);
-    this.authority.requireOperator(viewer.authorId, 'how an agent answers in a room');
+    this.authority.requireOperator(viewer, 'how an agent answers in a room');
     return this.roster.setResponseMode(roomId, authorId, responseMode);
   }
 
@@ -338,7 +339,7 @@ export class RoomMembership {
    */
   removeMember(roomId: string, viewer: RoomViewer, authorId: string): void {
     const room = this.visibility.requireVisibleRoom(roomId, viewer);
-    this.authority.requireOperator(viewer.authorId, 'who is in a room');
+    this.authority.requireOperator(viewer, 'who is in a room');
     this.removeMemberFrom(room, authorId);
   }
 
@@ -362,7 +363,7 @@ export class RoomMembership {
   removeMemberFromTool(roomId: string, viewer: RoomViewer, authorId: string): void {
     const room = this.visibility.requireVisibleRoom(roomId, viewer);
     const caller = this.roster.requireAuthor(viewer.authorId);
-    this.authority.requireRosterWriteAllowed(caller, 'who is in a room');
+    this.authority.requireRosterWriteAllowed(viewer, caller, 'who is in a room');
     // **An agent may never take the person out of a room, in any shape.** This
     // is STRONGER than the three-way rule below it, deliberately (spec §D7 row
     // 4, operator-settled): that rule refuses the owner's removal only once two

@@ -312,7 +312,7 @@ export function TaskRow({
                   {getAgentDisplayName(agent)}
                 </span>
                 {isSystem && (
-                  <Badge size="xs" variant="outline" className="px-1 leading-tight">
+                  <Badge size="xs" className="px-1 leading-tight">
                     <Shield className="mr-0.5 size-2.5" />
                     System
                   </Badge>

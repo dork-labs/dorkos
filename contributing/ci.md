@@ -48,7 +48,7 @@ PUSH     lefthook pre-push: fast deterministic checks that each front-run a CI c
 PR       about 14-20 Actions jobs; the required checks below must pass ON THE PR before it may enter the queue
 AUTO     open-pr.sh turns on auto-merge at open; GitHub queues the PR once every required check (pr-gates: Security) is green
 DOOR     queue-repeat-guard takes out a head that failed the same check twice
-QUEUE    merge_group: the required checks re-run on main + everything ahead, up to 5 PRs per group (browser: the scoped @smoke shards)
+QUEUE    merge_group: the required checks re-run on main + everything ahead, building up to 5 PRs at a time and merging up to 10 per group (browser: the scoped @smoke shards)
 MAIN     squash merge; then the full `test` sweep and the full browser suite (rolling runs), db-check, CLI smoke, scripts-test, desktop smoke
 ```
 
@@ -90,11 +90,11 @@ gh api repos/{owner}/{repo}/rules/branches/main \
   --jq '[.[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context]'
 ```
 
-Queue settings: squash, `ALLGREEN`, build and merge up to 5 per group, check timeout 120 minutes, strict status checks off. Admin bypass covers pull requests only: nobody pushes to `main` directly.
+Queue settings: squash, `ALLGREEN`, build up to 5 at a time, merge at least 3 (after a 5-minute wait) and at most 10 per group, check timeout 120 minutes, strict status checks off. The ruleset has no bypass actors: nobody, admins included, pushes to `main` or skips the queue.
 
 **Required workflows from main.** A named status check alone lets a PR replace its own workflow, so `pr-gates`, `not-held`, `release-window` and `docs-openapi-check.yml` are also required through organization "Require workflows to pass" rules sourced from `dork-labs/dorkos` at `refs/heads/main`. `ci/required-checks.json` lists them apart from named contexts; `pnpm ci:census --live` checks the live rules. GitHub runs a ruleset's copy of the workflow under another workflow id (`.github/scripts/required-workflow-runs.jq`), so find its runs by id, never by file.
 
-**Security's merge gate is `pr-gates`, run from main.** `security-gate` and the `security-review` status are records, not required checks (ledger `261209-095931`). The history and the original design are in [Security gate promotion](../ci/security-gate-promotion.md). To have `security-review` judged again without a push (a missing or stale verdict): `gh workflow run security-review-initialize.yml -R dork-labs/dorkos -f pr=<number> -f sha=<head sha>`. It runs main's copy and judges nothing unless the PR's head is still that SHA; a fork PR is judged only this way. `scripts/ci/gate-start-alarm.sh` names, each hour, any run that failed to start, any run stuck in the queue for an hour, and any gate that never ran on a fresh PR head (ledger `261208-120500`).
+**Security's merge gate is `pr-gates`, run from main.** `security-gate` and the `security-review` status are records, not required checks (ledger `261209-095931`). The history and the original design are in [Security gate promotion](../ci/security-gate-promotion.md). To have `security-review` judged again without a push (a missing or stale verdict): `gh workflow run security-review-initialize.yml -R dork-labs/dorkos -f pr=<number> -f sha=<head sha>`. It runs main's copy and judges nothing unless the PR's head is still that SHA; a fork PR is judged only this way. `scripts/ci/gate-start-alarm.sh` names, each hour, any run that failed to start, any run stuck in the queue for an hour, and any gate that never ran on a fresh PR head (ledger `261208-120500`). When the head the previous hour flagged has since been replaced by one whose gates started, it says `healed:` instead, and exits 3 when heals are all it found (ledger `261212-190000`).
 
 ## Two gates: local and Actions
 
@@ -184,9 +184,26 @@ In workflow conditions, "a release PR" is a `pull_request` whose `github.base_re
 **The rule is one rule:** `packages/cli/scripts/release-branch/check-picks.ts`, the same function the publish runs. The `release-branch-contents` workflow runs **main's** copy of it through **main's** `scripts/ci/release-branch-contents.sh`, so a PR cannot edit the rule that grades it. Every commit in `base..head` must be:
 
 - **A cherry-pick of main**, made with `git cherry-pick -x`, carrying exactly one `(cherry picked from commit <sha>)` line that names a commit on `origin/main` the branch does not already hold and main has not reverted, with a byte-exact matching patch.
-- **Or the release commit**: subject exactly `chore(release): v<X.Y.Z>`, setting `VERSION`, touching only release metadata (`VERSION`, the changelogs, the five `package.json` versions, fragment deletions, the blog post for the version, and the product archive for the version). Runnable code, config migrations included, lands on main by a normal PR before the cut. Its PR comes from the head branch `release-commit/vX.Y.Z`.
+- **Or the release commit**: subject exactly `chore(release): v<X.Y.Z>`, setting `VERSION`, touching only release metadata (`VERSION`, the changelogs, the five `package.json` versions, fragment deletions, and the rolling changelog archive). The blog post and the product media archive are not release files: they ship afterwards in the notes PR. Runnable code, config migrations included, lands on main by a normal PR before the cut. Its PR comes from the head branch `release-commit/vX.Y.Z`.
 
 **A conflict-resolved cherry-pick is refused, with no waiver in the check.** Land a preparatory commit on main and pick it first, or land the backport itself on main. When neither works, it is a Security decision (a ruleset bypass recorded on the PR), never an edit to the rule. Fixtures: `scripts/test-release-branch-contents.sh`.
+
+## Late and dropped schedules
+
+**Never trust a `schedule:` trigger to run on time, or at all.** GitHub queues scheduled runs behind everyone else's and drops some when it is busy. What we measured (`gh run list`, 2026-12-17):
+
+- `daily-release.yml`'s cron started 2 to 22 hours after its slot, about 10 hours in the middle case.
+- The 2026-12-02 slot got no run at all (the run created that day was the 12-01 slot, 22 hours late). The 2026-12-07 slot ran 13 hours late.
+- `review-redispatch.yml`'s 10-minute cron fired 14 times out of 1,008 in 7 days.
+
+Others see the same: [GitHub community discussion #201738](https://github.com/orgs/community/discussions/201738) reports a daily cron starting 8 to 14 hours late, with a day dropped.
+
+So a once-a-day workflow here does four things (ledger `261124-161126`, `261217-220709`):
+
+1. **Its cron sits off minute 0**, the busiest minute: `daily-release.yml` at 12:07 UTC (06:07 Chicago in winter, 07:07 in summer), `daily-sweep.yml` at 17:13 UTC. The release slot is early so a late start usually still leaves the working day to tag and publish.
+2. **A backstop** runs the same file after every `CLI Smoke Test` on `main`, so a push starts the day's slot when the cron did not.
+3. **A `due` job** (`scripts/timed-slot.sh`) lets a run go on only once today's slot has passed and no run has done it yet. So the cron and the backstop never do the slot twice.
+4. **A hand dispatch** still works at any time. A dispatched cut takes the day's slot. The day is the UTC day, so a cut by hand after 00:00 UTC (18:00 Chicago in winter) uses up the next day's slot.
 
 ## Merging: auto-merge at open, the PR-side gates, and the door
 
@@ -223,6 +240,24 @@ Only the required checks and the door bind. The Claude review's findings do not,
 **No admin merges.** Every agent here runs as the operator's GitHub account, which holds the admin role. `gh pr merge --admin`, a REST `PUT .../pulls/<n>/merge` and the GraphQL `mergePullRequest` mutation all skip the queue's checks; `.claude/hooks/merge-guard.mjs` refuses all three in Claude Code. The guard reads command text only, so it is the paved road, not a fence. No agent has a sanctioned admin merge (the break-glass path, `/ci-break-glass`, is not built).
 
 **No admin credential exists in GitHub Actions**, so no automated change can un-require a check. Workflows that write use a short-lived token for the `dorkos-merge-tail` GitHub App, which has no Administration or actions permission.
+
+### Secrets and environments
+
+A secret that can sign, publish or write lives in one GitHub environment that deploys from `main` only, never at repository level, where any job of any workflow can read it (DOR-4030):
+
+| Environment       | Secrets                                                                   | Read by                                                                       |
+| ----------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `release`         | `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` | `desktop-release.yml` (signed runs)                                           |
+| `release-mirrors` | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `HOMEBREW_TAP_TOKEN`             | `publish-docker.yml`, `update-homebrew.yml`                                   |
+| `automation`      | `MERGE_TAIL_APP_CLIENT_ID`, `MERGE_TAIL_APP_PRIVATE_KEY`, `NEON_API_KEY`  | the merge-tail App's workflows, `daily-release.yml`, `neon-preview-sweep.yml` |
+
+The list lives in `ci/config.yaml` (`secret_environments`), and three checks read it:
+
+- **The CI Steward census** (in `typecheck`) fails when a job reads one of these secrets without naming its environment, when a workflow-level `env:` reads one, or when any job uses `secrets: inherit`, `toJSON(secrets)` or a computed `secrets[...]` name (`packages/ci-steward/src/environment-jobs.ts`).
+- **The daily collector** turns the day red when an environment is gone, lets admins bypass it, or deploys a ref it should not. Its token may not list secrets, so it leaves the rest to Security.
+- **`bash scripts/secrets-scope-check.sh`** is that rest. Run with a token that may list secrets, it exits 0 only when each environment holds its secrets and no copy is left at repository, organization or Dependabot level. It reads names and settings only.
+
+Moving a secret is the owner's step in the repository's settings. Add it to the environment first, then delete the repository copy, or the jobs that read it lose it. Then rotate it: moving a secret does not replace the value.
 
 ## CI Steward: how the pipeline itself changes
 

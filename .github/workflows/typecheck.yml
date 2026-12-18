@@ -215,7 +215,7 @@ jobs:
 
       - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       # THE PNPM STORE: every ref restores it, only `refs/heads/main` saves it
@@ -258,6 +258,13 @@ jobs:
       - name: Retired-vocabulary gate — prose surfaces (DOR-1517)
         if: ${{ !cancelled() }}
         run: bash scripts/check-banned-words.sh
+
+      # One person's home folder or desk drive written into code (#5495: two
+      # tests named an SSD that came unplugged, and failed only on that Mac).
+      # Same reason to ride this job: required, unfiltered, git and grep only.
+      - name: No machine-specific paths in code (#5495)
+        if: ${{ !cancelled() }}
+        run: bash scripts/check-machine-paths.sh
 
       # The other half of that split: render-path strings in app source, judged
       # by the TypeScript parser rather than grep (DOR-855 wave 1, DOR-1517
@@ -654,7 +661,7 @@ jobs:
 
       - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       # THE PNPM STORE: every ref restores it, only `refs/heads/main` saves it
@@ -691,6 +698,13 @@ jobs:
       - name: Retired-vocabulary gate — prose surfaces (DOR-1517)
         if: ${{ !cancelled() }}
         run: bash scripts/check-banned-words.sh
+
+      # One person's home folder or desk drive written into code (#5495: two
+      # tests named an SSD that came unplugged, and failed only on that Mac).
+      # Same reason to ride this job: required, unfiltered, git and grep only.
+      - name: No machine-specific paths in code (#5495)
+        if: ${{ !cancelled() }}
+        run: bash scripts/check-machine-paths.sh
 
       # The other half of that split: render-path strings in app source, judged
       # by the TypeScript parser rather than grep (DOR-855 wave 1, DOR-1517

@@ -62,9 +62,39 @@ FAKE_LABELS=$'review:light\nskip-changelog' run 12
 check 'no hold passes' 0 "$rc"
 check 'no hold does not read comments' no "$(has "$(cat "$GH_LOG")" comments)"
 
-FAKE_LABELS=$'hold\nreview:deep' FAKE_COMMENTS='["looks good", "hold: waiting on Security for the token change"]' run 12
+FAKE_LABELS=$'hold\nreview:deep' FAKE_COMMENTS='["looks good", "hold: lands after #5700 merges"]' run 12
 check 'hold with a reason passes' 0 "$rc"
-check 'the reason is printed' yes "$(has "$out" 'held: hold: waiting on Security for the token change')"
+check 'the reason is printed' yes "$(has "$out" 'held: hold: lands after #5700 merges')"
+
+# Security is not a hold reason: pr-gates enforces it (Dec 16, AGENTS principle 5).
+FAKE_LABELS=$'hold\nreview:deep' FAKE_COMMENTS='["looks good", "hold: waiting on Security for the token change"]' run 12
+check 'a hold that only waits on Security fails' 1 "$rc"
+check 'the Security failure says pr-gates enforces it' yes "$(has "$out" 'pr-gates, a required check, already enforces Security')"
+check 'the Security failure names the PR' yes "$(has "$out" 'FAIL: #12 is held on Security alone')"
+check 'a Security-only reason is judged once, not re-read' 1 "$(grep -c comments "$GH_LOG")"
+FAKE_LABELS=hold FAKE_COMMENTS='["hold: waiting on Security", "hold: ships with the release; QA lifts it"]' run 12
+check 'the newest reason decides: a later real reason passes' 0 "$rc"
+FAKE_LABELS=hold FAKE_COMMENTS='["hold: ships with the release", "hold: Security sign pending"]' run 12
+check 'the newest reason decides: a later Security-only reason fails' 1 "$rc"
+
+judge() { # reason -> exit code of --reason, which reads nothing from GitHub
+  : >"$GH_LOG"
+  out=$("$SCRIPT" --reason "$1" 2>&1)
+  rc=$?
+  echo "$rc"
+}
+for reason in 'waits on Security' 'waiting for security' 'Security review pending' 'needs a sec read' \
+  'until Security signs' 'security sign-off first' 'Security OK needed' 'security lens must pass' \
+  'security-reviewed label' 'SECURITY: deep review'; do
+  check "--reason '$reason' only waits on Security" 1 "$(judge "$reason")"
+done
+for reason in 'lands after #5700 merges' 'ships with the release' 'after DOR-5098; Security read it' \
+  'freeze: Dorian decides' 'external: npm org transfer' 'security fix not ready yet' \
+  'the password reset ships Friday after the migration' 'waiting on QA' 'stacked on #5701'; do
+  check "--reason '$reason' is a reason no gate sees" 0 "$(judge "$reason")"
+done
+judge 'waits on Security' >/dev/null
+check '--reason reads nothing from GitHub' '' "$(cat "$GH_LOG")"
 
 FAKE_LABELS=hold FAKE_COMMENTS='["  hold: indented reason\nmore detail below"]' run 12
 check 'a reason after leading space, multi-line body, passes' 0 "$rc"
@@ -99,6 +129,10 @@ run 1 2
 check 'two arguments is a usage error' 2 "$rc"
 HOLD_REASON_TRIES=0 run 12
 check 'HOLD_REASON_TRIES=0 is a usage error' 2 "$rc"
+run --reason
+check '--reason with no text is a usage error' 2 "$rc"
+run --reason a b
+check '--reason with two texts is a usage error' 2 "$rc"
 
 FAKE_LABELS=hold FAKE_COMMENTS='["hold: x"]' run 12
 check 'it reads labels through the issues API' yes "$(has "$(cat "$GH_LOG")" 'api repos/made-up/repo/issues/12/labels')"

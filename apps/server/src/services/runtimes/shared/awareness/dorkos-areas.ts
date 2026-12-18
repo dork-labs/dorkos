@@ -292,6 +292,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'directory.',
       'workspaces.',
       'files.',
+      // The docs in a folder (the Docs experiment's index and lookup, DOR-4978) ride here too.
+      'documents.',
       // A project's agent-file sharing (`harness.status`, DOR-4978) rides here too.
       'harness.',
       // The installed Shapes (DOR-4978) ride here too, with no words of their own.

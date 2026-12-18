@@ -203,7 +203,7 @@ function VerdictLine({ verdict, explanation }: { verdict: OllamaFitVerdict; expl
 /** Small tier badge — omitted entirely when a model carries no tier. */
 function TierBadge({ tier }: { tier: ModelTier }) {
   return (
-    <Badge size="xs" variant="outline" className="font-normal">
+    <Badge size="xs" className="font-normal">
       {TIER_LABELS[tier]}
     </Badge>
   );

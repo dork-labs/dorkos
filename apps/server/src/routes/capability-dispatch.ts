@@ -14,7 +14,7 @@
  * | --- | --- |
  * | The capability ran | the route's success status (`200` unless declared) |
  * | A person must approve first | `202`, the approval payload (not an error) |
- * | A declared precheck refused (`http.precheck`): a part of DorkOS not started, spaces off, a hub | its problem (`503`, `404`, `409`), first |
+ * | Its experiment is off (`http.experiment`), or a declared precheck refused (`http.precheck`): a part of DorkOS not started, spaces off, a hub | the `/api` 404, or its problem (`503`, `404`, `409`), first |
  * | A caller that is not a person called a person-only capability (`http.audience: 'person'`) | `403` problem, `person_only` (from `registry.invoke`) |
  * | An agent asked a person's capability whose card port takes it (`ports.agentCards`) | `428` card, or its refusal |
  * | The account-decision bar refused (`http.callerBar: 'account-decision'`) | its `403`/`401` problem, before the input is read |
@@ -92,7 +92,7 @@ import { isDocOperatorAccount } from '../services/canvas/doc-channel/doc-source-
 import { readCallerPrincipal } from '../lib/caller-principal.js';
 import { notificationEntitlement } from '../services/notifications/notification-entitlement.js';
 import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
-import { precheckOf } from './cloud-account-prechecks.js';
+import { doorPrecheck } from './capability-prechecks.js';
 import { CONFIRM_ANOTHER_WAY, frontDoorProblem } from './front-door-step-up.js';
 import {
   accountDecisionBar,
@@ -212,8 +212,8 @@ export async function dispatchCapability(
   }
 
   const http = capability.surfaces.http;
-  // A declared precheck answers first, as the hand group's middleware did.
-  const unavailable = http?.precheck && precheckOf(http.precheck, dispatch.ports)?.();
+  // An experiment that is off, then a declared precheck, answers first, as hand middleware did.
+  const unavailable = doorPrecheck(http, dispatch.ports);
   if (unavailable) return sendProblem(c, unavailable);
 
   const facts = honoRequestFacts(c);

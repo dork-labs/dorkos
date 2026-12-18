@@ -49,6 +49,7 @@ import type { BridgedRoomFraming } from '../relay/chat-bridge/room-context-frami
 import { addressableHandles, rosterMentionCandidates } from './handles/author-handles.js';
 import type { EngagementWindow } from './engagement.js';
 import { addresseesOf, ccOf } from './mentions.js';
+import { entryLabels } from './handoff/source/shared-from.js';
 import {
   authorOrigin,
   isExternalNaturalKey,
@@ -705,9 +706,8 @@ export function buildRoomContext(
       // A person's comment a mini app forwarded (DOR-3325): which app and item,
       // so the agent knows what "yes, do it" is about. The title stays out: it
       // is the app's words, and the renderer prints this outside the fence.
-      ...(entry.body.via
-        ? { via: { appName: entry.body.via.appName, itemId: entry.body.via.itemId } }
-        : {}),
+      // A handed-off post's source rides here too, for agents only (DOR-4065).
+      ...entryLabels(entry, input.agentAuthorId),
     };
   };
 

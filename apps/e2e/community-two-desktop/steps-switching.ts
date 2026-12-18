@@ -172,6 +172,7 @@ export async function switchingSteps(w: World): Promise<void> {
       writeFileSync(file, ATTACH_BODY);
       const chooser = a.page.waitForEvent('filechooser', { timeout: 10_000 }).catch(() => null);
       await a.page.getByRole('button', { name: 'Attach file' }).first().click();
+      await a.page.getByRole('menuitem', { name: 'Files' }).click();
       const fileChooser = await chooser;
       if (fileChooser) await fileChooser.setFiles(file);
       else await a.page.locator('input[type="file"]').first().setInputFiles(file);

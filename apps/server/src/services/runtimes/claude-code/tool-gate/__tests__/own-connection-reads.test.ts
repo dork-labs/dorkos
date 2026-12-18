@@ -172,12 +172,14 @@ describe('a turn that carries an outsider’s words', () => {
   it.each(READS)(
     'does not run %s at Never ask in a turn a stranger’s line marked',
     async (tool) => {
-      expect(await neverAsk(tool, {}, SDK, () => true)).toEqual({});
+      // Refused either way; the hook says the mark is why (DOR-4832).
+      const refused = { hookSpecificOutput: { permissionDecision: 'deny' } };
+      expect(await neverAsk(tool, {}, SDK, () => true)).toMatchObject(refused);
       expect(
         await neverAsk(tool, {}, SDK, () => {
           throw new Error('no marks');
         })
-      ).toEqual({});
+      ).toMatchObject(refused);
     }
   );
 });

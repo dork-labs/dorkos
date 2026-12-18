@@ -2,10 +2,10 @@
 id: 261124-003748
 title: The 500-line ratchet holds test files too, in their own baseline
 kind: experiment
-status: proposed
+status: active
 actor: agent
 gates: [wf.typecheck.typecheck, lefthook.pre-push.ratchets]
-prs: []
+prs: [4216]
 hypothesis:
   metric: gate.wf.typecheck.typecheck.duration_p90@merge_group
   baseline: 10.82
@@ -25,3 +25,16 @@ Growth is judged per change. With `--base`, a file over its entry (or a new one 
 The real hypothesis is about the tests, and the collector cannot compute it, so the script is its measure: the count goes from 627 down each week and none grows. Read it with `jq '.files | length' scripts/max-lines/test-baseline.json` on `main`. The scored metric is the price: locally the script went from 12.6 s to 25.2 s under load, so the step should add 15 to 20 s and the job's p90 stay at or under 11.2 min.
 
 Revert or rework if the p90 passes 11.2 min because of this step, if `test-baseline.json` conflicts between the PRs splitting test files become a regular cause of DIRTY PRs, if people split tests into meaningless pieces instead of by subject, if unlocked shrinks pile up for more than a week, or if big tests escape by moving out of `__tests__` into a source path whose config switches `max-lines` off (such as `shared/ui`), a known gap left open on purpose.
+
+## Evaluation, Dec 16
+
+Verdict (`ci-steward-data:verdicts/261124-003748.json`, computed 2026-12-10): **inconclusive**,
+confounded by 15 entries that changed the `typecheck` job inside the 14-day after-window. Metric
+`typecheck duration_p90@merge_group`: 10.9 min before (n=568), 12.6 after (n=875), ceiling 11.2
+(ledger baseline 10.82). It went the wrong way, up 1.7 min.
+
+Decision: keep (`status: active`, PR #4216), because this step was expected to add 15 to 20 s, and
+cannot explain a rise of nearly two minutes. One spot read on Dec 16 (queue run 49798032565, one run,
+not a verdict): the whole ratchets step took 43 s and the package typecheck step 5 min 42 s of an
+8 min 15 s job. The real measure is moving the right way: `scripts/max-lines/test-baseline.json`
+lists 356 test files at origin/main 6f6014f323, down from 627.

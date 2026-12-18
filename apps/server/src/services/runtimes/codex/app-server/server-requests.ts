@@ -39,6 +39,7 @@ import { PENDING_APPROVAL_TIMING } from '../../shared/timing/pending-approval-ti
 import type { CodexFilePolicy } from '../policy/protected-profile.js';
 import { SHELL_TOOL_NAME } from '../event-mapper.js';
 import { fileChangeApproval } from './approvals/file-change.js';
+import { heldEscalation } from './approvals/held-escalation.js';
 import { refusalFor, type ServerRequest } from './protocol/methods.js';
 
 /** The card a request draws. */
@@ -127,11 +128,11 @@ export function mapServerRequest(
   const params = (request.params ?? {}) as Params;
   switch (request.method) {
     case 'item/commandExecution/requestApproval':
-      return commandApproval(request, params, turn);
+      return heldEscalation(turn, commandApproval(request, params, turn));
     case 'item/fileChange/requestApproval':
       return fileChangeApproval(params, turn, interactionIdOf(request, params), decisionReplies);
     case 'item/permissions/requestApproval':
-      return permissionsApproval(request, params);
+      return heldEscalation(turn, permissionsApproval(request, params));
     case 'mcpServer/elicitation/request':
       return elicitation(request, params, turn);
     case 'item/tool/requestUserInput':

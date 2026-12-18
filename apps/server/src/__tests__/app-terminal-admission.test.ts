@@ -310,8 +310,7 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/session-relay');
     // 76 -> 77: the sign-in landing page's record and Try again (DOR-2985).
     expect(mounts).toContain('/api/sign-in-landings');
-    // 77 -> 78: the docs in a space, for wiki links (DOR-2982).
-    expect(mounts).toContain('/api/documents');
+    // 77 -> 78: the docs in a space (DOR-2982), asked for by hand since they moved (69 -> 68).
     // 78 -> 79: each agent's Direct chat (rule S12, DOR-2997).
     expect(mounts).toContain('/api/direct-chats');
     // 79 -> 80: a person's own signed-in devices (DOR-2969).
@@ -357,7 +356,7 @@ describe('main HTTP admission through the real app', () => {
     // `/api/read-cursors` and `/api/team` are asked for by hand. 70 -> 69: the load gate and
     // the shell check moved there too (DOR-4978), so `/api/system` is asked for by hand.
     expect(mounts).toContain('/api/runtime-control/starts/admission-fixture');
-    expect(mounts).toHaveLength(69);
+    expect(mounts).toHaveLength(68);
     const byHand = [
       '/',
       '/x/fixture',
@@ -396,6 +395,7 @@ describe('main HTTP admission through the real app', () => {
       '/api/debug/doc-channels',
       '/api/read-cursors/room/admission-fixture',
       '/api/team/admission-fixture/rooms',
+      '/api/documents/index',
     ];
     for (const mount of [...mounts, ...byHand, '/unknown']) {
       expectTerminal(

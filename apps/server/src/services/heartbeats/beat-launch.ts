@@ -39,6 +39,8 @@ export interface BeatLaunchRequest {
    * as the beat's.
    */
   messageId: string;
+  /** Present only when this beat reserved a new chat. */
+  startKey?: string;
   /** The agent, by its Mesh id. */
   agentId: string;
   /** The agent's runtime, named so the launch never falls back to another. */
@@ -136,6 +138,7 @@ function launchOnPort(
         agentId: request.agentId,
         content: request.content,
         origin: { kind: 'heartbeat' },
+        ...(request.startKey ? { startKey: request.startKey } : {}),
         tier: 'owner',
         runtime: request.runtime,
         unattended: true,

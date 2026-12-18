@@ -18,7 +18,7 @@
 import { z } from 'zod';
 import { UserEditablePathSchema } from './user-editable.js';
 import { SkillNameSchema } from '@dorkos/skills/schema';
-import { TASK_PERMISSION_MODES } from '@dorkos/skills/schedule-schema';
+import { ConnectorReadsSchema, TASK_PERMISSION_MODES } from '@dorkos/skills/schedule-schema';
 import { PackageTypeSchema } from './package-types.js';
 import { MarketplaceCategorySchema } from './categories.js';
 
@@ -272,6 +272,14 @@ const BaseScheduleDeclSchema = z.object({
    * generated file, which a person then approves before anything fires.
    */
   startEnabled: z.boolean().default(false),
+
+  /**
+   * Reads from connected apps the schedule asks for, each `<toolkit>:<OPERATION_SLUG>`
+   * (`linear:LINEAR_LIST_LINEAR_ISSUES`), at most 20 (DOR-4832). Written into the file as
+   * `schedule.connector-reads`. A request, never a grant: a person approves each one against
+   * their own account on the schedule's card.
+   */
+  connectorReads: ConnectorReadsSchema.optional(),
 
   /**
    * RETIRED (DOR-607), and declared here for exactly one reason: so install/apply

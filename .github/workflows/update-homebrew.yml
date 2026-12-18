@@ -1,4 +1,6 @@
 name: Update Homebrew Formula
+# The release watch finds its run for a tag by this title (scripts/release-watch-runs.sh).
+run-name: Update Homebrew Formula ${{ inputs.tag }}
 
 # DISPATCHED ON MAIN ONLY (DOR-4030, Security M1, Nov 19). The release person
 # starts this by hand on main with `tag: vX.Y.Z`, once npm has the version
@@ -52,7 +54,7 @@ jobs:
           [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] ||
             { echo "::error::tag must be exactly vX.Y.Z. The tap was not touched."; exit 1; }
       # Node runs main's release-branch check for a release-branch tag.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Fail unless the tag's commit is on main or a checked release branch

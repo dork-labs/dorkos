@@ -52,7 +52,7 @@ function runtime(): AgentRuntimeLike {
         yield { type: 'done', data: {} } as StreamEvent;
       })()
     ),
-    getSdkSessionId: vi.fn().mockReturnValue(undefined),
+    getInternalSessionId: vi.fn().mockReturnValue(undefined),
     approveTool: vi.fn().mockReturnValue(true),
     interruptQuery: vi.fn().mockResolvedValue(true),
   };

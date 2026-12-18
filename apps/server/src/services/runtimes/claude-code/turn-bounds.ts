@@ -17,7 +17,11 @@ import type { AgentSession } from './agent-types.js';
 export function assignTurnBounds(
   session: Pick<
     AgentSession,
-    'unattendedApprovals' | 'unattendedTurn' | 'turnPermissionCeiling' | 'turnLevelMode'
+    | 'unattendedApprovals'
+    | 'unattendedTurn'
+    | 'turnPermissionCeiling'
+    | 'turnLevelMode'
+    | 'turnApprovedAllow'
   >,
   opts: MessageOpts | undefined
 ): void {
@@ -43,5 +47,12 @@ export function assignTurnBounds(
     session.turnLevelMode = opts.levelPermissionMode;
   } else {
     delete session.turnLevelMode;
+  }
+  // A schedule's approved rules (DOR-4832), per turn so no later turn in a warm process runs on
+  // another run's approval. Cleared when absent.
+  if (opts?.taskApprovedAllow?.length) {
+    session.turnApprovedAllow = opts.taskApprovedAllow;
+  } else {
+    delete session.turnApprovedAllow;
   }
 }

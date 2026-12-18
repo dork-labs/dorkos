@@ -27,6 +27,7 @@ import { TimezoneCombobox } from './TimezoneCombobox';
 import { TaskAgentField, type TaskAgentRoster } from './TaskAgentField';
 import { TaskAutonomyConfirm } from './autonomy/TaskAutonomyConfirm';
 import { TaskAutonomyField } from './autonomy/TaskAutonomyField';
+import { ScheduleConnectorReads } from '@/layers/features/schedule-approval';
 import { TaskExecutionFields } from './TaskExecutionFields';
 import { useAgentRuntimeState, useTaskExecution } from './use-task-execution';
 import {
@@ -381,17 +382,14 @@ export function ScheduleForm({
               />
             )}
           </form.AppField>
+          {editTask && <ScheduleConnectorReads task={editTask} />}
 
           {/* ── Schedule (optional) ── */}
           <CollapsibleFieldCard
             open={scheduleOpen}
             onOpenChange={setScheduleOpen}
             trigger="Schedule"
-            badge={
-              <Badge variant="secondary" className="text-xs">
-                {cronValue ? 'On a schedule' : 'Optional'}
-              </Badge>
-            }
+            badge={<Badge className="text-xs">{cronValue ? 'On a schedule' : 'Optional'}</Badge>}
           >
             <div className="space-y-4">
               <form.AppField name="cron">
@@ -438,9 +436,7 @@ export function ScheduleForm({
             trigger="Advanced settings"
             badge={
               advancedChanges > 0 ? (
-                <Badge variant="secondary" className="text-xs">
-                  {advancedChanges} changed
-                </Badge>
+                <Badge className="text-xs">{advancedChanges} changed</Badge>
               ) : undefined
             }
           >

@@ -75,6 +75,19 @@ function resolveEnabled(entry: ExperimentEntry, envName: string | undefined): bo
 }
 
 /**
+ * Whether the experiment at `path` is on right now, read on every call, the same
+ * way the Settings switch shows it (an environment override wins). `false` for a
+ * path that is not on the list.
+ *
+ * @param path - An entry's `path`, e.g. `docs.enabled`.
+ */
+export function experimentOn(path: string): boolean {
+  const entry = EXPERIMENTS.find((candidate) => candidate.path === path);
+  if (!entry) return false;
+  return resolveEnabled(entry, lockedByEnv(entry) ? entry.envOverride : undefined);
+}
+
+/**
  * The `experiments` block for `GET /api/config`.
  *
  * An ARRAY, in registry order, so the client never re-sorts and never has to

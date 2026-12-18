@@ -13,7 +13,7 @@ import {
   withoutCarriedTurnLimits,
 } from '@dorkos/relay';
 import {
-  SendMessageRequestSchema,
+  RelaySendMessageRequestSchema,
   MessageListQuerySchema,
   InboxQuerySchema,
   DeadLetterQuerySchema,
@@ -227,7 +227,7 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
 
   // POST /messages — Send a message
   router.post('/messages', async (c) => {
-    const result = SendMessageRequestSchema.safeParse(readJsonBody(c));
+    const result = RelaySendMessageRequestSchema.safeParse(readJsonBody(c));
     if (!result.success) return validationProblem(c, result.error);
 
     // This route takes a client-supplied `from`. It must not let an untrusted

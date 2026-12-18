@@ -110,7 +110,8 @@ describe('prepareBackmerge on a fixture repository', () => {
   });
 
   it('refuses an R that adds a release file as a symlink', () => {
-    // The release blog path: main's rule alone would let an added file there through.
+    // The symlink check runs before main's file rule, so a link is named as a
+    // link even on a path the rule would refuse anyway.
     repo.build({
       releaseEdit: () => {
         mkdirSync(path.join(repo.dir, 'blog'), { recursive: true });
@@ -122,11 +123,7 @@ describe('prepareBackmerge on a fixture repository', () => {
 
   it('refuses a file it could not write as text', () => {
     repo.build({
-      releaseEdit: () =>
-        repo.write(
-          `apps/site/public/product/archive/v${V}/hero.png`,
-          Buffer.from([0x89, 0x50, 0xff, 0xfe, 0x00])
-        ),
+      releaseEdit: () => repo.write('CHANGELOG.md', Buffer.from([0x89, 0x50, 0xff, 0xfe, 0x00])),
     });
     expect(() => prepare()).toThrow(/is not UTF-8 text/);
   });

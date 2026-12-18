@@ -18,13 +18,25 @@ import { CARRIED_OUTSIDER_LEVEL } from '@dorkos/shared/permission-semantics';
 import { DEV_LINKS_FILE } from '@dorkos/shared/marketplace-schemas';
 import { setUpScopedAuditTrail } from '../../../record/audit/__tests__/tool-use-harness.js';
 import { initConfigManager } from '../../../core/config-manager.js';
-import { recordTurnLevels } from '../../../core/turn-power/turn-levels.js';
+import { markRunningTurnOutsider, recordTurnLevels } from '../../../core/turn-power/turn-levels.js';
 import { resetLiveOutsiderTurns } from '../../../core/turn-power/live-outsider-turns.js';
 import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
-import { heldEditNotice, heldRefusalReason } from '../../claude-code/audit-tool-hooks.js';
+import {
+  heldEditNotice,
+  heldEscalationNotice,
+  heldEscalationReason,
+  heldRefusalReason,
+  HELD_TURN_STOPPED_NOTICE,
+} from '../../claude-code/audit-tool-hooks.js';
+import { runningTurnListenerCount } from '../../../core/turn-power/running-turn-marks.js';
+import {
+  linkSessionId,
+  resetSessionKeys,
+} from '../../../session/resolution/session-key-registry.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../claude-code/runtime-constants.js';
 import { mapServerRequest, type ServerRequestTurnView } from '../app-server/server-requests.js';
 import { resolveCodexLaunchTools } from '../mcp-server-config.js';
+import { danglingMiniAppsMessage } from '../policy/held-folders.js';
 
 const CEILING = { asks: 'always', reach: 'edit' } as const;
 
@@ -96,16 +108,17 @@ describe('a held Codex turn and the held-only folders', () => {
   });
   afterEach(async () => {
     resetLiveOutsiderTurns();
+    resetSessionKeys();
     vi.unstubAllEnvs();
     await fs.rm(root, { recursive: true, force: true });
   });
 
   /** The file policy a turn in `sessionId` launches with. */
-  async function launch(sessionId: string, opts?: MessageOpts) {
+  async function launch(sessionId: string, opts?: MessageOpts, controller?: AbortController) {
     const tools = await resolveCodexLaunchTools(
       home,
       home,
-      { sessionId, full: true, ...(opts ? { opts } : {}) },
+      { sessionId, full: true, ...(opts ? { opts } : {}), ...(controller ? { controller } : {}) },
       undefined,
       mesh,
       null,
@@ -185,9 +198,9 @@ describe('a held Codex turn and the held-only folders', () => {
       why: expect.any(String),
       notice: heldEditNotice('note'),
     });
-    expect(db.select().from(auditEvents).all()).toEqual([
-      expect.objectContaining({ outcome: 'refused', error: heldRefusalReason('note') }),
-    ]);
+    expect(db.select().from(auditEvents).all()).toContainEqual(
+      expect.objectContaining({ action: 'runtime.tool_used', error: heldRefusalReason('note') })
+    );
   });
 
   it('refuses a held turn’s relative file change in its own mini apps', async () => {
@@ -249,5 +262,137 @@ describe('a held Codex turn and the held-only folders', () => {
     await expect(launch('held-7', { permissionCeiling: CEILING })).rejects.toThrow(
       'registry unavailable'
     );
+  });
+
+  it('records the folders a held launch made read-only, with the hold', async () => {
+    const db = setUpScopedAuditTrail();
+    await launch('held-9', { permissionCeiling: CEILING });
+    expect(db.select().from(auditEvents).all()).toEqual([
+      expect.objectContaining({
+        action: 'runtime.held_folders',
+        outcome: 'ok',
+        summary: 'Made 3 folders read-only for this turn',
+        reason: expect.stringContaining('this turn runs with less permission'),
+      }),
+    ]);
+  });
+
+  it('refuses a held launch whose mini apps folder links to nothing', async () => {
+    const own = path.join(home, '.dork', 'extensions');
+    await fs.rm(own, { recursive: true });
+    await fs.symlink(path.join(root, 'gone'), own);
+    await expect(launch('held-10', { permissionCeiling: CEILING })).rejects.toThrow(
+      danglingMiniAppsMessage(own)
+    );
+    await expect(launch('open-6')).resolves.toBeDefined();
+  });
+
+  /** A turn's controller as the runtime builds it: its tool context says whether it runs. */
+  const turnController = (open = true) => {
+    const retired = new AbortController();
+    const controller = new AbortController();
+    const toolTurn = {
+      isOpen: () => open && !controller.signal.aborted,
+      ended: AbortSignal.any([retired.signal, controller.signal]),
+      retired: retired.signal,
+      notify: vi.fn(),
+      finish: () => retired.abort(),
+    };
+    return Object.assign(controller, { toolTurn, stopWork: vi.fn(async () => 'ended') });
+  };
+
+  it('stops a turn that launched unheld when it is marked while it runs, and records it', async () => {
+    const controller = turnController();
+    await launch('mid-1', undefined, controller);
+    const db = setUpScopedAuditTrail();
+    markRunningTurnOutsider('other-chat');
+    expect(controller.signal.aborted).toBe(false);
+    markRunningTurnOutsider('mid-1');
+    expect(controller.signal.aborted).toBe(true);
+    expect(controller.toolTurn.notify).toHaveBeenCalledWith([
+      { type: 'system_status', data: { message: HELD_TURN_STOPPED_NOTICE } },
+    ]);
+    // What it left running is stopped once its stream has ended, when it is tracked.
+    expect(controller.stopWork).not.toHaveBeenCalled();
+    controller.toolTurn.finish();
+    expect(controller.stopWork).toHaveBeenCalledOnce();
+    expect(db.select().from(auditEvents).all()).toEqual([
+      expect.objectContaining({
+        action: 'runtime.held_turn_stopped',
+        error: expect.stringContaining('read words from someone other than you'),
+      }),
+    ]);
+  });
+
+  it('leaves a finished turn, and a turn the session has moved past, alone', async () => {
+    const finished = turnController(false);
+    await launch('mid-2', undefined, finished);
+    markRunningTurnOutsider('mid-2');
+    expect(finished.signal.aborted).toBe(false);
+    const earlier = turnController();
+    await launch('mid-3', undefined, earlier);
+    const later = turnController();
+    await launch('mid-3', undefined, later);
+    markRunningTurnOutsider('mid-3');
+    expect(earlier.signal.aborted).toBe(false);
+    expect(later.signal.aborted).toBe(true);
+  });
+
+  it('stops a turn marked under another id of its chat', async () => {
+    linkSessionId('mid-5', 'mid-5-canonical');
+    linkSessionId('mid-5', 'mid-5-other');
+    const controller = turnController();
+    await launch('mid-5-canonical', undefined, controller);
+    markRunningTurnOutsider('mid-5-other');
+    expect(controller.signal.aborted).toBe(true);
+  });
+
+  it('stops watching a turn once it ends', async () => {
+    const before = runningTurnListenerCount();
+    const controller = turnController();
+    await launch('mid-4', undefined, controller);
+    expect(runningTurnListenerCount()).toBe(before + 1);
+    controller.toolTurn.finish();
+    expect(runningTurnListenerCount()).toBe(before);
+  });
+
+  /** One escalation request, of `method`, in a turn launched with `policy`. */
+  function askEscalation(
+    policy: Awaited<ReturnType<typeof launch>>,
+    method: 'item/commandExecution/requestApproval' | 'item/permissions/requestApproval'
+  ) {
+    const view: ServerRequestTurnView = {
+      fileRoots: policy.roots,
+      heldWrites: policy.heldWrites,
+      inputOf: () => undefined,
+      runningMcpCalls: () => [],
+    };
+    const params = { itemId: 'cmd-1', command: 'make', cwd: home, permissions: { network: {} } };
+    return mapServerRequest({ id: 2, method, params } as never, view);
+  }
+
+  it.each([
+    ['item/commandExecution/requestApproval', { decision: 'decline' }],
+    ['item/permissions/requestApproval', { permissions: {}, scope: 'turn' }],
+  ] as const)('declines a held turn’s %s, and records the hold', async (method, deny) => {
+    const db = setUpScopedAuditTrail();
+    const policy = await launch('held-11', { permissionCeiling: CEILING });
+    const mapped = askEscalation(policy, method);
+    expect(mapped).toEqual({
+      refuse: deny,
+      why: expect.any(String),
+      notice: heldEscalationNotice('limit'),
+    });
+    expect(db.select().from(auditEvents).all()).toContainEqual(
+      expect.objectContaining({ outcome: 'refused', error: heldEscalationReason('limit') })
+    );
+  });
+
+  it('puts an unheld turn’s escalation to the person, and declines it if a hold lands first', async () => {
+    const mapped = askEscalation(await launch('open-7'), 'item/commandExecution/requestApproval');
+    if (!('kind' in mapped)) throw new Error('Expected a card');
+    expect(mapped.replies.approvalRefusal?.()).toBeUndefined();
+    noteRoomTurnWords('open-7', true);
+    expect(mapped.replies.approvalRefusal?.()).toBe(heldEscalationNotice('note'));
   });
 });

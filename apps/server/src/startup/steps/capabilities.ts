@@ -96,6 +96,7 @@ import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
 import { captureClientError } from '../../services/telemetry/reporters/error-reporter.js';
 import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
+import { experimentOn } from '../../services/core/config/describe-experiments.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
 import { writeDefaultAgent } from '../../routes/config.js';
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
@@ -228,6 +229,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // An agent's approved `change_permission` writes through the same owner
       // Settings does (spec `agent-permissions` D9).
       permissionService,
+      // A permission request finds no capability behind an experiment that is off (DOR-4978).
+      experimentOn,
       // The Activity feed is on every server, whatever runtimes started.
       activityDeps: { activityService },
       // The Inbox's history, on `/api/notifications` wherever it was mounted by hand (DOR-4978).

@@ -108,7 +108,8 @@ const additions = [
   ],
   [
     'apps/server/src/services/rooms/manage/room-membership.ts',
-    'apps/server/src/services/rooms/manage/room-membership.tsx',
+    // The whole manage folder is on the list since G8b PR 4, so the look-alike sits beside it.
+    'apps/server/src/services/rooms/room-membership.ts',
   ],
   [
     'apps/server/src/services/rooms/service/room-awaiting.ts',
@@ -312,6 +313,12 @@ const additions = [
   [
     'apps/server/src/services/core/record-producer/record-producer.ts',
     'apps/server/src/services/core/record-producers/record-producer.ts',
+  ],
+  // DOR-5150 (G8b PR 4, Security's Q5): the rooms' manage folder, whose room authority callers
+  // now hand the caller's viewer to the owner-only checks.
+  [
+    'apps/server/src/services/rooms/manage/room-updates.ts',
+    'apps/server/src/services/rooms/managed/room-updates.ts',
   ],
   // DOR-5152 (C13-3): the run-lifecycle emitter, which wakes a failed run's agent only when the
   // run is positively unmarked (Security M6, DOR-3036).

@@ -82,7 +82,14 @@
 # (`do-not-merge`, `wip`, `blocked`), never a gate label someone else owns
 # (`security-*`, `design-ok`, `qa-*`, `needs-qa-gate`), never `review:light`
 # (the intensity is computed; `review:deep` may raise it) and never a comma
-# (gh splits `--label a,b` into two labels).
+# (gh splits `--label a,b` into two labels). `skip-review` is refused when the
+# diff touches a security path: it turns off the review that carries the cloud
+# Security lens.
+#
+# `--hold` is refused when its reason only waits on Security (Dec 16, AGENTS
+# principle 5): `pr-gates` already enforces Security and auto-merge waits for it.
+# The rule is scripts/hold-reason-check.sh --reason, which the advisory
+# hold-reason check also applies to holds put on by hand.
 #
 # `--dry-run` runs no `gh` command at all, not even the cap's read: it prints
 # the labels and the exact commands it would run.
@@ -181,6 +188,15 @@ if [ "$hold_given" = 1 ]; then
   case "$hold_reason" in *$'\n'* | *$'\r'*) die 2 "--hold takes a one-line reason" ;; esac
   hold_reason=$(printf '%s' "$hold_reason" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
   [ -n "$hold_reason" ] || die 2 "--hold needs a reason: a hold with no reason deadlocks the PR, because nobody knows who lifts it"
+  # Security is not a hold reason: pr-gates enforces it (Dec 16, AGENTS principle 5).
+  # One rule, in the advisory hold-reason check, which also judges holds put on by hand.
+  hold_rc=0
+  "$DIR/hold-reason-check.sh" --reason "$hold_reason" || hold_rc=$?
+  case "$hold_rc" in
+    0) ;;
+    1) die 1 "--hold refused: pr-gates already enforces Security, so a hold must name a reason no gate can see (above)" ;;
+    *) die 1 "could not judge the --hold reason (exit $hold_rc; jq is needed), so nothing was opened" ;;
+  esac
 fi
 
 for label in ${extra[@]+"${extra[@]}"}; do
@@ -230,6 +246,14 @@ security=$(printf '%s\n' "$files" | node --input-type=module -e '
   );
   for (const f of hits) console.log(f.filename);
 ' "file://$SECURITY_GATE_MJS" "$EXTRA_SECURITY_RE") || die 1 "could not classify security paths (node and $SECURITY_GATE_MJS are needed); nothing was opened"
+
+# `skip-review` turns off the automated review, the cloud Security lens's input on
+# a security path; there it would leave Security only the signed marker (Dec 16).
+for label in ${extra[@]+"${extra[@]}"}; do
+  if [ "$label" = "skip-review" ] && [ -n "$security" ]; then
+    die 1 "--extra-label skip-review: the diff touches a security path ($(head -1 <<<"$security")), which always gets the automated review. Drop skip-review."
+  fi
+done
 
 labels=()
 if [ -n "$security" ]; then

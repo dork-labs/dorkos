@@ -61,6 +61,7 @@ import {
   type PromptUndo,
 } from '../agent-mode/agent-mode-record-field.js';
 import type { PermissionMode } from '@dorkos/shared/types';
+import { CLEARED_RUN_GRANTS } from '../connector-reads/connector-read-columns.js';
 
 /**
  * What {@link TaskApprovals.rekeyMigratedFile} did with one migrated row.
@@ -188,7 +189,7 @@ export class TaskApprovals {
         status: 'pending_approval',
         approvedContentKey: null,
         ...CLEARED_APPROVAL_RECEIPT,
-        approvedAllow: null,
+        ...CLEARED_RUN_GRANTS,
         previousApprovalKey: row.approvedContentKey ?? row.previousApprovalKey,
         declinedContentKey: effectiveContentKey(row),
         updatedAt: new Date().toISOString(),
@@ -298,7 +299,7 @@ export class TaskApprovals {
               status: 'pending_approval',
               approvedContentKey: null,
               ...CLEARED_APPROVAL_RECEIPT,
-              approvedAllow: null,
+              ...CLEARED_RUN_GRANTS,
               previousApprovalKey: row.approvedContentKey ?? row.previousApprovalKey,
               followedAgentChanges: merged,
               reason: AGENT_DEFAULTS_CHANGED_OUTSIDE_REASON,
@@ -313,7 +314,7 @@ export class TaskApprovals {
             .set({
               approvedContentKey: null,
               ...CLEARED_APPROVAL_RECEIPT,
-              approvedAllow: null,
+              ...CLEARED_RUN_GRANTS,
               previousApprovalKey: row.approvedContentKey,
               followedAgentChanges: merged,
               updatedAt: now,
@@ -450,7 +451,7 @@ export class TaskApprovals {
           ...trustedAgentReceiptColumns(),
           // Rules a person approved for the old work never carry to new work
           // nobody reviewed (DOR-3637), whichever way the sync race went.
-          ...(substitutesWork ? { approvedAllow: null } : {}),
+          ...(substitutesWork ? CLEARED_RUN_GRANTS : {}),
           ...(parkedMidRequest
             ? {
                 status: 'active' as const,
@@ -473,7 +474,7 @@ export class TaskApprovals {
         status: 'pending_approval',
         approvedContentKey: null,
         ...CLEARED_APPROVAL_RECEIPT,
-        approvedAllow: null,
+        ...CLEARED_RUN_GRANTS,
         // What was approved, so the card can say what the agent changed. A sync
         // that parked mid-request already moved it here; keep that.
         previousApprovalKey: row.approvedContentKey ?? row.previousApprovalKey,
@@ -570,7 +571,7 @@ export class TaskApprovals {
   withdrawApproval(id: string): void {
     this.db
       .update(pulseSchedules)
-      .set({ approvedContentKey: null, ...CLEARED_APPROVAL_RECEIPT, approvedAllow: null })
+      .set({ approvedContentKey: null, ...CLEARED_APPROVAL_RECEIPT, ...CLEARED_RUN_GRANTS })
       .where(eq(pulseSchedules.id, id))
       .run();
   }
@@ -831,7 +832,7 @@ export class TaskApprovals {
             status: 'pending_approval',
             approvedContentKey: null,
             ...CLEARED_APPROVAL_RECEIPT,
-            approvedAllow: null,
+            ...CLEARED_RUN_GRANTS,
             // Kept for the card's "what changed" (DOR-2323).
             previousApprovalKey: existing.approvedContentKey ?? existing.previousApprovalKey,
             ...fileProvenance(existing, { reason }),

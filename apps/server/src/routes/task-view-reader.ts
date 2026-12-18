@@ -20,6 +20,7 @@ import {
 import { agentIdOfHome } from '../services/tasks/approvals/schedule-owner.js';
 import type { TaskViewReader } from '../services/tasks/view/task-view-capabilities.js';
 import { withTaskFolderRules } from './task-approval-rules.js';
+import { resolveConnectorReads } from '../services/tasks/connector-reads/resolve-connector-reads.js';
 import type { TasksRouterDeps } from './tasks-deps.js';
 
 /**
@@ -74,5 +75,10 @@ export function taskViewReader(deps: TasksRouterDeps): TaskViewReader {
     getRun: (id) => store.getRun(id),
     agentIdOfHome: (agentPath) => agentIdOfHome(meshCore, agentPath),
     templates: () => loadTemplates(deps.dorkHome),
+    async connectorReads(taskId) {
+      const task = store.getTask(taskId);
+      if (!task) return null;
+      return resolveConnectorReads(deps.connectorReads, task);
+    },
   };
 }

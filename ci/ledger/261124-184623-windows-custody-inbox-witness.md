@@ -2,12 +2,12 @@
 id: 261124-184623
 title: Check the private inbox on each Windows custody runner
 kind: experiment
-status: proposed
+status: active
 actor: agent
 gates:
   - wf.windows-custody-witness.x64-producer
   - wf.windows-custody-witness.native-arm64
-prs: []
+prs: [4310]
 hypothesis:
   metric: gate.wf.windows-custody-witness.x64-producer.duration_p90@pull_request
   baseline: 2.1
@@ -30,3 +30,12 @@ digest and the build and fixture logs. The guardian still needs all eleven
 native cases on each architecture. The extra two x64-host builds should keep
 the producer below six minutes at p90. Revisit the build steps if measured
 duration exceeds that budget or if a passing step lacks its receipt.
+
+## Evaluation, Dec 16
+
+Verdict (`ci-steward-data:verdicts/261124-184623.json`, computed 2026-12-09): **inconclusive**,
+confounded by 261202-201524, 261203-120505, 261204-060845 and 261208-074515. Metric
+`x64-producer duration_p90@pull_request`: 3.2 min before (n=5), 3.8 after (n=19), ceiling 6 (ledger
+baseline 2.1).
+
+Decision: keep (`status: active`, PR #4310). The producer stays well under its 6-minute budget.

@@ -8,6 +8,9 @@
  *   time on `[createdAt, id]`, cut in SQL. Rows differ by reader (an agent
  *   reads only its own schedules' runs), so its cursor is sealed to the reader.
  * - `tasks.view_run`: `GET /api/tasks/runs/{id}`: one run.
+ * - `tasks.view_connector_reads`: `GET /api/tasks/{id}/connector-reads`: what each read from
+ *   a connected app the schedule's file asks for matches for the owner now (DOR-4832). A
+ *   person's read only, behind the person bar: it names the owner's accounts.
  *
  * ## Who may read what
  *
@@ -38,7 +41,9 @@ import {
   TaskRunSchema,
   TaskSchema,
   TaskTemplateSchema,
+  TaskConnectorReadsResponseSchema,
   type Task,
+  type TaskConnectorRead,
   type TaskRun,
   type TaskTemplate,
 } from '@dorkos/shared/schemas';
@@ -83,6 +88,8 @@ export interface TaskViewReader {
   agentIdOfHome(agentPath: string): string | undefined;
   /** The schedule templates in the data directory, for the template gallery. */
   templates(): Promise<TaskTemplate[]>;
+  /** What each of a schedule's connector read requests matches now, or `null` for no schedule. */
+  connectorReads(taskId: string): Promise<TaskConnectorRead[] | null>;
 }
 
 /** Set when Tasks starts; absent, the reads say Tasks is not running. */
@@ -107,6 +114,22 @@ function readerOrRefuse(): TaskViewReader {
   }
   return reader;
 }
+
+/** What a request naming a schedule that is not there is told. */
+const TASK_NOT_FOUND = { code: 'TASK_NOT_FOUND', error: 'No scheduled task has that id.' } as const;
+
+/** What a program key asking for a schedule's connected-app reads is told. */
+const READS_PERSON_ONLY = {
+  code: 'TASK_CONNECTOR_READS_PERSON_ONLY',
+  error: 'Only a person sees a schedule’s connected-app reads.',
+} as const;
+
+/** What the person bar says to an agent asking for a schedule's connected-app reads. */
+const CONNECTOR_READS_PERSON_COPY = {
+  code: 'person_only',
+  subject: 'a schedule’s connected-app reads',
+  agent: 'Only a person sees and approves a schedule’s connected-app reads, on its card.',
+} as const;
 
 /** What a request naming a run that is not there, or not the caller's to read, is told. */
 const RUN_NOT_FOUND = { code: 'TASK_RUN_NOT_FOUND', error: 'No run has that id.' } as const;
@@ -231,6 +254,35 @@ export const taskViewDomain: CapabilityDomain = {
           throw new CapabilityToolError(RUN_NOT_FOUND);
         }
         return asRead(run, context);
+      },
+    }),
+    defineCapability({
+      id: 'tasks.view_connector_reads',
+      title: 'See what a schedule’s connected-app reads match',
+      description:
+        'Each read from a connected app the schedule’s file asks for, as it matches the owner’s ' +
+        'grants now: the account and the exact operation version, or why it can’t be approved.',
+      tier: 'observe',
+      area: 'tasks',
+      areaNote: 'a person’s own accounts, shown before they approve a schedule’s reads',
+      input: z.object({ id: z.string().min(1).describe('The schedule.') }),
+      output: TaskConnectorReadsResponseSchema,
+      surfaces: {
+        http: {
+          method: 'get',
+          path: '/api/tasks/{id}/connector-reads',
+          audience: 'person',
+          callerBar: 'person',
+          personCopy: CONNECTOR_READS_PERSON_COPY,
+        },
+      },
+      invoke: async (_deps, { id }, context) => {
+        // A program key passes the person bar with login off; account names stay the person's.
+        if (context.personBar?.caller !== 'person')
+          throw new CapabilityToolError(READS_PERSON_ONLY);
+        const reads = await readerOrRefuse().connectorReads(id);
+        if (!reads) throw new CapabilityToolError(TASK_NOT_FOUND);
+        return { reads };
       },
     }),
     defineCapability({
