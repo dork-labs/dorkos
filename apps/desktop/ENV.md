@@ -11,7 +11,9 @@ The environment variables the DorkOS desktop app declares. Required means it wil
 - `DORKOS_PARENT_PID`: Set by the app in development: the process the server watches, so the server exits when the app is gone.
 - `DORKOS_PARENT_STARTED_AT`: Set by the app in development: when the watched process started, so a reused process number is not taken for it.
 - `DORKOS_PORT`: Port the app would like the server to use, ahead of the one saved in config. The server process reads the port the app chose from it.
+- `DORKOS_TELEMETRY_DEBUG`: Prints each of the app's own crash reports instead of sending it.
 - `DORKOS_TELEMETRY_DISABLED`: Turns off telemetry and the app's own update checks. On a Mac the app also reads it from the login shell and passes it to the server.
+- `DORKOS_TELEMETRY_SINK`: Where telemetry goes. The app's own crash reports are sent only when it names DorkOS or is unset.
 - `DORKOS_UPDATE_CHECK_DISABLED`: Turns off the update checks the app makes on its own. Check for Updates in the app menu still works.
 - `DORK_HOME`: Folder where DorkOS keeps its data. Used in development; a packaged app always uses the one in the home folder and sets it for the server.
 - `DO_NOT_TRACK`: Turns off telemetry and the app's own update checks. On a Mac the app also reads it from the login shell and passes it to the server.
