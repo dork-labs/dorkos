@@ -9,6 +9,7 @@ import { SERVER_BIND_HOST } from '../shared/server-address';
 import { resolveServerCwd, type ServerWorkingDirectory } from './server-cwd';
 import { createStderrTail, type StderrTail } from './server-output';
 import { resolveChildPath, resolveChildTelemetryEnv } from './shell-path';
+import { startDesktopErrorReporting } from './error-reporting';
 
 /**
  * Spawning the desktop app's Express server as a child process.
@@ -368,6 +369,9 @@ function buildServerEnv(
   // A `DO_NOT_TRACK` set in the shell's rc files reaches the server too, the
   // same way (DOR-4990). Only names this process does not already carry.
   const telemetryEnv = resolveChildTelemetryEnv(process.env);
+  // The main process's own crash reports read consent with this same env, so
+  // a crash before this point is held, not sent (DOR-5012).
+  startDesktopErrorReporting(telemetryEnv);
   // Dev only: tell the child which pid to watch so it can kill itself if the
   // shell dies without cleaning up (see server-entry.ts's exitWhenOrphaned).
   // It has to be handed down explicitly because the child cannot work it out

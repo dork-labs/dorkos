@@ -97,6 +97,14 @@ describe('captureServerError', () => {
     expect(body).toContain('"surface":"server"');
     expect(body).toContain('dorkos@0.46.0');
   });
+
+  it('sends the same crash only up to the per-signature limit (DOR-5012)', async () => {
+    const deliver = deliverDouble();
+    registerServerErrorReporting({ ...baseOptions(deliver), consent: true });
+    const loop = new Error('boom');
+    for (let i = 0; i < 20; i++) await captureServerError(loop);
+    expect(deliver).toHaveBeenCalledTimes(5);
+  });
 });
 
 describe('captureClientError — server-side re-scrub of a hostile payload', () => {
