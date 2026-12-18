@@ -513,6 +513,15 @@ tracked:
       was already open for the same cause. A break the dry run found first
       counts zero. Read by hand from the Desktop Release runs and those issues
       (ledger 261211-201916); not computed by the daily collector.
+  - id: tracked.lens-refused-post-open-signs
+    unit: count
+    definition: >-
+      Merged agent PRs over the window that changed a path in
+      ci/security/lens-refused-paths (a PR the cloud review refuses) and got a
+      Security review marker (dorkos-security-review) in a comment after they
+      opened, instead of a pre-open read marker (dorkos-security-read) in the
+      body. Read by hand from the PRs' files and comments (ledger
+      261216-180000); not computed by the daily collector.
 
 slo_metrics:
   - headroom
