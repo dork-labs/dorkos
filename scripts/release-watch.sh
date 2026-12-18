@@ -3,7 +3,7 @@
 #
 #   scripts/release-watch.sh due [--gap <minutes>] [X.Y.Z]
 #   scripts/release-watch.sh checks-plan
-#   scripts/release-watch.sh check <npx|npm-view|docker|homebrew|download|github|issues> <X.Y.Z>
+#   scripts/release-watch.sh check <npx|npm-view|docker|homebrew|download|github|runs|issues> <X.Y.Z>
 #   scripts/release-watch.sh report <results-dir> <X.Y.Z> <run-url>
 #
 # DOR-5123, design §6 "Watch" (one release a day, release fast, fix forward).
@@ -30,36 +30,33 @@
 #     download   dorkos.ai/download/{mac,windows} 302 to /releases/download/vX.Y.Z/.
 #     github     GitHub's Latest release is vX.Y.Z or newer (id github/latest).
 #                The desktop app's updater and GitHub's front page follow it.
+#     runs       each release-surface workflow's run for X.Y.Z (release-watch-runs.sh).
 #     issues     issues opened since publish that name X.Y.Z (a signal: info).
 #   report       groups the results by the part of the id before `/` (npx,
-#                npm-view, docker, homebrew, download). A failing group opens
-#                or updates ONE issue, "Release watch: vX.Y.Z <group> fails",
-#                labelled release-watch (made if missing); a group that passes
-#                closes its open issue. Every `owed` result goes in ONE more
-#                issue, "Release watch: vX.Y.Z still owes surfaces" (rewritten
-#                each watch, closed when nothing is owed, and closed as
+#                npm-view, docker, homebrew, download, github, runs). A failing
+#                group opens or updates ONE issue, "Release watch: vX.Y.Z
+#                <group> fails", labelled release-watch (made if missing); a
+#                group that passes closes it. Every `owed` result goes in ONE
+#                more issue, "Release watch: vX.Y.Z still owes surfaces"
+#                (rewritten each watch, closed when nothing is owed or as
 #                superseded once a newer version is watched); owed alone never
 #                turns the run red. Prints a Markdown summary. Exit 1 when a
 #                group failed (the issue is written), so the run is red too.
 #
 # SURFACES. Docker, Homebrew and the desktop release ship by hand until the
-# daily release dispatches them (design §7). A surface that is simply behind
-# (no image yet, an older formula, download or Latest release) is `skip`
-# within SURFACE_GRACE_MIN (default 180) minutes of the npm publish. After
-# that it is `owed` while RELEASE_WATCH_SURFACES is not `daily` (tracked in the
-# version's "still owes" issue, the run stays green), and `fail` with `daily`.
-# A surface that is there but broken (pull, health, a non-302) always fails.
-# `owed` used to be a silent `skip`: v0.143.0 (Nov 29) skipped its desktop,
-# Docker and Homebrew steps and nothing tracked that they were never done.
+# daily release dispatches them (design §7). A surface only behind (no image
+# or run yet, an older formula, download or Latest) is `skip` for
+# SURFACE_GRACE_MIN (default 180) minutes after the npm publish, then `owed`
+# (in the version's "still owes" issue; the run stays green), or `fail` when
+# RELEASE_WATCH_SURFACES is `daily`. A surface there but broken (pull, health,
+# a non-302, a failed run) always fails.
 #
-# The room ping: the red-main alarm is a local task, with no cloud path, so the
-# issue (and the red run) is the alert. Text written here is public: versions,
-# check names, HTTP codes, issue numbers and run links only, never output.
-#
-# GH, NPM, NPX, DOCKER and CURL override the binaries, NOW (ISO 8601 UTC) the
-# clock, REPO ($GITHUB_REPOSITORY, then dork-labs/dorkos) the repository.
-# Exit codes: 0 done; 1 report saw a failing group; 2 usage, or GitHub or npm
-# could not be read. Fixtures: scripts/test-release-watch.sh.
+# The issue (and the red run) is the alert: the red-main alarm is local. Text
+# written here is public: versions, check names, HTTP codes, issue numbers and
+# run links only, never output. GH, NPM, NPX, DOCKER and CURL override the
+# binaries, NOW (ISO 8601 UTC) the clock, REPO ($GITHUB_REPOSITORY, then
+# dork-labs/dorkos) the repository. Exit codes: 0 done; 1 report saw a failing
+# group; 2 usage, or GitHub or npm could not be read. Fixtures: scripts/test-release-watch*.sh.
 set -uo pipefail
 
 GH=${GH:-gh}
@@ -81,6 +78,8 @@ FORMULA_URL=https://raw.githubusercontent.com/dork-labs/homebrew-dorkos/HEAD/For
 SITE=${SITE:-https://dorkos.ai}
 PACKAGES='dorkos @dork-labs/cloud-api @dork-labs/connector-providers'
 SEMVER='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+# shellcheck source=scripts/release-watch-runs.sh
+. "$(dirname "${BASH_SOURCE[0]}")/release-watch-runs.sh" || { echo "release-watch: no release-watch-runs.sh" >&2; exit 2; }
 
 usage() {
   sed -n '4,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
@@ -162,6 +161,7 @@ checks_plan() {
   printf '%s\n' npx/linux npx/macos npx/windows \
     npm-view/dorkos npm-view/cloud-api npm-view/connector-providers \
     docker homebrew download/mac download/windows github/latest issues
+  runs_plan
 }
 
 result() { jq -cn --arg c "$1" --arg s "$2" --arg d "$3" '{check: $c, status: $s, detail: $d}'; }
@@ -345,7 +345,7 @@ check() {
   case "$name" in
     npx) check_npx "$v" ;;
     npm-view) check_npm_view "$v" ;;
-    docker | homebrew | download | github | issues)
+    docker | homebrew | download | github | runs | issues)
       if [ -z "${PUBLISHED_AT:-}" ]; then
         PUBLISHED_AT=$(published_at "$v") || err "npm has no publish time for dorkos@$v"
       fi
@@ -423,7 +423,7 @@ Run: $url
 ${signal:+
 Issues: $signal
 }
-The watch runs hourly for 24 hours after the publish (\`release-watch.yml\`, DOR-5123). This issue closes itself when \`$g\` passes again for v$v. To roll back: \`gh workflow run daily-release.yml -f action=rollback -f bad_version=$v\`."
+The watch runs hourly for 24 hours after the publish (\`release-watch.yml\`, DOR-5123). This issue closes itself when \`$g\` passes again for v$v. $(if [ "$g" = runs ]; then echo "To fix: re-run the failed run linked above (\`gh run rerun <id> --failed\`), or dispatch its workflow again for v$v. npm's release is not at fault, so no rollback."; else echo "To roll back: \`gh workflow run daily-release.yml -f action=rollback -f bad_version=$v\`."; fi)"
           n=$("$GH" api --method POST "repos/$REPO/issues" -f title="$title" -f body="$body" \
             -f "labels[]=$LABEL" --jq .number) || err "could not open an issue for $title"
           echo "Opened #$n: $title" >&2
@@ -452,7 +452,7 @@ The watch runs hourly for 24 hours after the publish (\`release-watch.yml\`, DOR
 
 $owed
 
-Docker, Homebrew and the desktop release ship by hand until the daily release dispatches them. To catch up, run \`desktop-release.yml\` (\`gh workflow run desktop-release.yml --ref main -f tag=v$v\`, which also marks the release Latest), then \`publish-docker.yml\` and \`update-homebrew.yml\` with the same tag (\`/system-release\` 6.11b). Each watch rewrites this list (\`release-watch.yml\`, hourly for 24 hours after the publish); it closes itself when nothing is owed, or when a newer release is watched. After the 24 hours, \`gh workflow run release-watch.yml -f version=$v\` checks again.
+Docker, Homebrew and the desktop release ship by hand until the daily release dispatches them. To catch up, run \`desktop-release.yml\` (\`gh workflow run desktop-release.yml --ref main -f tag=v$v\`, which also marks the release Latest), then \`publish-docker.yml\` and \`update-homebrew.yml\` with the same tag (\`/system-release\` 6.11b). No \`runs/browser-native\` run: \`gh workflow run browser-native-release-artifact.yml --ref v$v\`. No \`runs/community\` run: the tag push started none, and that workflow has no dispatch, so a person decides. Each watch rewrites this list (\`release-watch.yml\`, hourly for 24 hours after the publish); it closes itself when nothing is owed, or when a newer release is watched. After the 24 hours, \`gh workflow run release-watch.yml -f version=$v\` checks again.
 
 Last run: $url"
     [ "$labelled" = 1 ] || { ensure_label; labelled=1; }

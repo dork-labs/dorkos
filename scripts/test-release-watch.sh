@@ -502,7 +502,7 @@ run check nope "$V"
 check 'check: an unknown check is usage' 2 "$rc"
 
 run checks-plan
-check 'checks-plan lists twelve ids' 12 "$(grep -c . <<<"$out")"
+check 'checks-plan lists seventeen ids' 17 "$(grep -c . <<<"$out")"
 
 echo "release-watch: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

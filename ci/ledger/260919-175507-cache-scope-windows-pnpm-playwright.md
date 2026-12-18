@@ -5,7 +5,7 @@ kind: experiment
 status: proposed
 actor: agent
 gates:
-  - wf.harness-windows.harness-windows
+  - wf.check-harness-windows.harness-windows
   - wf.browser-test.browser-shard
 prs: []
 hypothesis:

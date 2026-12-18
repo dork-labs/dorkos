@@ -19,9 +19,8 @@ import { EFFECT_BEARING_PATHS, PackageTypeSchema } from '@dorkos/marketplace';
 import { describePackageLink, findPackageLinks } from '@dorkos/marketplace/package-links';
 import { parseSkillFile } from '@dorkos/skills/parser';
 import { SkillFrontmatterSchema, hasSchedule } from '@dorkos/skills';
-import { declaredContributions, ExtensionManifestSchema } from '@dorkos/extension-api';
-import { declaredSet } from '../../extensions/isolation/permission-coverage.js';
-import { hasServerHalf } from '../../extensions/isolation/server-half.js';
+import type { ExtensionManifestSchema } from '@dorkos/extension-api';
+import { previewExtensionsOf, readExtensionManifests } from './app-reach.js';
 import { clampSchedulePermissionMode } from '../../tasks/schedule-permission-clamp.js';
 import { describeAppsLeftOut, isAppsPath, leavesAppsOut } from '../lib/extension-scope.js';
 import { installRootDirForType } from '../lib/install-roots.js';
@@ -33,12 +32,7 @@ import { readPackageHooks } from '../lib/declarations/package-hooks.js';
 import { readPackagePrograms } from '../lib/declarations/package-programs.js';
 import { readPackageSkills } from '../lib/declarations/package-skills.js';
 import { packageSchedules, scheduleDisplayName } from '../lib/declarations/package-schedules.js';
-import type {
-  ConflictReport,
-  PermissionPreview,
-  PreviewExtensionIsolation,
-  PreviewSchedule,
-} from '../types.js';
+import type { ConflictReport, PermissionPreview, PreviewSchedule } from '../types.js';
 
 /** Directory names ignored when walking the package contents. */
 const IGNORED_DIRECTORIES = new Set(['node_modules', '.git', 'dist']);
@@ -126,48 +120,6 @@ async function pathExists(path: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-/**
- * Read every `extension.json` under `<packagePath>/.dork/extensions/<id>/` and
- * return the parsed manifests. Invalid manifests are silently skipped — the
- * package validator (separate concern) is responsible for surfacing schema
- * errors before the preview ever runs.
- */
-async function readExtensionManifests(
-  packagePath: string
-): Promise<Array<{ id: string; manifest: ReturnType<typeof ExtensionManifestSchema.parse> }>> {
-  const extRoot = join(packagePath, ...EFFECT_BEARING_PATHS.extensions.split('/'));
-  if (!(await pathExists(extRoot))) return [];
-
-  const entries = await readdir(extRoot, { withFileTypes: true });
-  const results: Array<{
-    id: string;
-    manifest: ReturnType<typeof ExtensionManifestSchema.parse>;
-  }> = [];
-
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const manifestPath = join(extRoot, entry.name, 'extension.json');
-    if (!(await pathExists(manifestPath))) continue;
-    try {
-      // Inside the package, never through a link out of it (DOR-2319).
-      const raw = await readPackageFileWithin(
-        packagePath,
-        join(EFFECT_BEARING_PATHS.extensions, entry.name, 'extension.json'),
-        PACKAGE_TEXT_MAX_BYTES,
-        "The package's extension.json"
-      );
-      const parsed = ExtensionManifestSchema.safeParse(JSON.parse(raw));
-      if (parsed.success) {
-        results.push({ id: entry.name, manifest: parsed.data });
-      }
-    } catch {
-      // Malformed JSON or unreadable file — surfaced elsewhere; skip here.
-    }
-  }
-
-  return results;
 }
 
 /**
@@ -492,24 +444,7 @@ export class PermissionPreviewBuilder {
     preview.fileChanges = await this.computeFileChanges(packagePath, installRoot, omitApps);
 
     const extensionManifests = omitApps ? [] : await readExtensionManifests(packagePath);
-    const extRoot = join(packagePath, ...EFFECT_BEARING_PATHS.extensions.split('/'));
-    preview.extensions = await Promise.all(
-      extensionManifests.map(async ({ id, manifest: extManifest }) => ({
-        id,
-        // The places it will show in, and only those (DOR-4282); unknown keys
-        // are left out, so the card names only places DorkOS has.
-        slots: declaredContributions(extManifest),
-        isolation: isolationOfManifest(extManifest),
-        hasServer: await hasServerHalf(join(extRoot, id), extManifest),
-        secrets: (extManifest.serverCapabilities?.secrets ?? []).map(
-          ({ key, required, description }) => ({
-            key,
-            required,
-            ...(description ? { description } : {}),
-          })
-        ),
-      }))
-    );
+    preview.extensions = await previewExtensionsOf(packagePath, extensionManifests);
 
     Object.assign(
       preview,
@@ -607,19 +542,6 @@ function collectSecrets(
     }
   }
   return Array.from(seen.values());
-}
-
-/**
- * Where one extension runs and what it may reach (DOR-2686): the same set an
- * approval of it would record (`declaredSet`), so the install card and the
- * approval can never describe two different things.
- */
-function isolationOfManifest(
-  manifest: ReturnType<typeof ExtensionManifestSchema.parse>
-): PreviewExtensionIsolation {
-  // The places travel on the extension's own `slots` list.
-  const { slots: _slots, ...set } = declaredSet(manifest);
-  return set;
 }
 
 /**

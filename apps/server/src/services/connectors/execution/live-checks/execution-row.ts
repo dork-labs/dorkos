@@ -150,6 +150,19 @@ export function authorityDigest(value: unknown): string {
   return createHash('sha256').update(stableStringify(value)).digest('hex');
 }
 
+/**
+ * The part of the caller an authority digest covers. A runtime caller's binding id is minted anew
+ * for every turn, so it is left out: an approval asked for in one turn must still match the exact
+ * same call retried in a later turn of the same chat (DOR-5727). The agent and the chat stay in.
+ *
+ * @param actor - Who the call runs as.
+ */
+export function digestActor(actor: ResolvedExecutionActor): Record<string, unknown> {
+  if (actor.actorKind !== 'runtime') return { ...actor };
+  const { actorId: _perTurnBindingId, ...stable } = actor;
+  return stable;
+}
+
 /** What an agent reads when an account isn't ready but readiness can't name why. */
 const NOT_READY_FALLBACK =
   'This account isn’t ready to use right now. Try again in a few minutes, and tell the person if it keeps happening.';

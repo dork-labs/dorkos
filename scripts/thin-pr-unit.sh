@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run one shard of a thin plan's unit tests and record what happened, for the
 # thin pull request shadow lane (DOR-5579 step 4, ledger 261216-123440).
-# thin-pr-shadow.yml's unit job runs this with the plan scripts/thin-pr-plan.sh
+# check-thin-pr-shadow.yml's unit job runs this with the plan scripts/thin-pr-plan.sh
 # wrote.
 #
 # IT NEVER FAILS. It exits 0 whatever the tests do, so a red test shows in the

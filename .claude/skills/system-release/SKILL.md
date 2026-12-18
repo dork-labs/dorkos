@@ -1,6 +1,6 @@
 ---
 name: system-release
-description: Ship a DorkOS release through the daily release workflow — check and curate what goes in, cut (or let the 15:07 UTC cut run), get QA's GO, move the release step by step to npm and every surface, then the notes, blog post and feedback sweep
+description: Ship a DorkOS release through the daily release workflow — check and curate what goes in, cut (or let the 12:07 UTC cut run), get QA's GO, move the release step by step to npm and every surface, then the notes, blog post and feedback sweep
 argument-hint: '[patch|minor|major|X.Y.Z] [--dry-run]'
 allowed-tools: Bash, Read, Write, Edit, Glob, AskUserQuestion, Agent
 ---
@@ -11,7 +11,7 @@ Every DorkOS release ships through one path: the `daily-release.yml` workflow on
 
 ## How a release ships
 
-1. **Cut.** `daily-release.yml` picks the release point **P**, a commit on `main`. It writes the release commit (version bump, compiled changelog) on top of P, cuts `release/vX.Y.Z` at P, and opens the release PR into that branch with auto-merge on. It runs by itself at 15:07 UTC, or by hand (6.2).
+1. **Cut.** `daily-release.yml` picks the release point **P**, a commit on `main`. It writes the release commit (version bump, compiled changelog) on top of P, cuts `release/vX.Y.Z` at P, and opens the release PR into that branch with auto-merge on. It runs by itself at 12:07 UTC, or by hand (6.2).
 2. **Tag.** Once the release PR has merged and the ship gate says `SHIP` for P (QA's GO included), the workflow tags the branch tip `vX.Y.Z` and starts the native artifact build.
 3. **Publish.** Once that artifact is green, `release-publish.yml` publishes all three npm packages with npm's Trusted Publisher. No token exists: tokens are turned off on `dorkos`, `@dork-labs/cloud-api` and `@dork-labs/connector-providers`. It also writes the public release record.
 4. **Surfaces.** The draft GitHub Release (notes from the tag's changelog section), then the desktop apps and the Docker images. Then Homebrew.
@@ -309,7 +309,7 @@ The cut compiles every fragment on `main` at P as it stands. So curation happens
 
 With a large fragment set (~30+ fragments), delegate classification to a `context-isolator` agent: give it the last tag and `changelog/unreleased/`, and have it return a keep/drop/fold verdict per bullet with a one-line reason each, labeling audience drops and intra-release-fix drops distinctly. Judgment stays here — spot-check any drop that names a surface you know predates the last tag, and any audience drop naming a surface operators do touch.
 
-Land the verdicts as a `docs(changelog): curate fragments for vX.Y.Z` PR (delete a dropped fragment, edit a folded one). The 15:07 UTC cut does not wait for it, so land it before the slot, or cut by hand once it merges.
+Land the verdicts as a `docs(changelog): curate fragments for vX.Y.Z` PR (delete a dropped fragment, edit a folded one). The 12:07 UTC cut does not wait for it, so land it before the slot, or cut by hand once it merges.
 
 ### Present the plan
 
@@ -424,7 +424,7 @@ gate refuses, it names what is missing and the P it wanted.
 
 ### 6.2: The cut
 
-**The daily cut** runs at 15:07 UTC (a backstop run after CLI Smoke Test catches a late or dropped cron). It picks P itself: the newest `main` commit of the last 48 hours whose full browser run on main is green and that `scripts/release-gate.sh` can cut (on main, not reverted, every required check green in the merge queue, Security's checks passed; QA's GO comes after the cut). Nothing to do but watch it and check its plan.
+**The daily cut** runs at 12:07 UTC (a backstop run after CLI Smoke Test catches a late or dropped cron). It picks P itself: the newest `main` commit of the last 48 hours whose full browser run on main is green and that `scripts/release-gate.sh` can cut (on main, not reverted, every required check green in the merge queue, Security's checks passed; QA's GO comes after the cut). Nothing to do but watch it and check its plan.
 
 **A manual cut**, for a chosen version or P, on the PM's go:
 
@@ -434,7 +434,7 @@ gh workflow run daily-release.yml -R dork-labs/dorkos --ref main -f action=cut -
 
 - `version` and `p` are each optional; left out, the workflow picks them. `p` must be one the gate can cut.
 - Add `-f confirm=true` only for a new major.
-- A manual cut takes the day's slot, so no daily cut follows it that day. The day is the UTC day: a cut started by hand after 18:00 Chicago time (00:00 UTC) uses up the next day's 15:07 UTC slot. 0.154.0, cut by hand at 00:56 UTC on Dec 16, meant no daily cut ran that day.
+- A manual cut takes the day's slot, so no daily cut follows it that day. The day is the UTC day: a cut started by hand after 18:00 Chicago time (00:00 UTC) uses up the next day's 12:07 UTC slot. 0.154.0, cut by hand at 00:56 UTC on Dec 16, meant no daily cut ran that day.
 - It is refused while anything is in flight, or while the hold is set. Lifting the hold is the PM's call; only the PM lifts it.
 
 **A rehearsal** writes nothing and shows the next cut's plan, then replays the steps after npm for the newest version on npm:

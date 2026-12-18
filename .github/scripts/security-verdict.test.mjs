@@ -342,6 +342,28 @@ describe('a PR that edits the job that judges it (Security, 2026-11-02)', () => 
     }
   });
 
+  test("the gate's path lists judge too", async () => {
+    for (const filename of [
+      '.github/scripts/fixtures/security-path-pattern.regex',
+      '.github/scripts/fixtures/security-deep-path-pattern.regex',
+    ]) {
+      const only = fakeGitHub({ files: [filename] });
+      await verdictForPullRequest(only.api, event, lists);
+      assert.equal(verdictOf(only.written).state, 'failure', filename);
+      // A status description stops at 140 characters, so only the start of the reason shows.
+      assert.match(verdictOf(only.written).description, /\.regex judges/, filename);
+      const both = fakeGitHub({ files: [filename], ...deepLabels });
+      await verdictForPullRequest(both.api, event, lists);
+      assert.equal(verdictOf(both.written).state, 'success', filename);
+    }
+  });
+
+  test('a look-alike fixture is a security path, but not a judge', async () => {
+    const gh = fakeGitHub({ files: ['.github/scripts/fixtures/other-list.regex'] });
+    await verdictForPullRequest(gh.api, event, lists);
+    assert.equal(verdictOf(gh.written).state, 'success');
+  });
+
   test('a look-alike script is a security path, but not a judge', async () => {
     const gh = fakeGitHub({ files: ['.github/scripts/run-tests.mjs'] });
     await verdictForPullRequest(gh.api, event, lists);

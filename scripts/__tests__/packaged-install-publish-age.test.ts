@@ -109,7 +109,7 @@ describe('installs of the packed CLI take only versions a day old (DOR-5609)', (
     expect(new Set(covered)).toEqual(
       new Set([
         '.github/workflows/cli-smoke-test.yml',
-        '.github/workflows/windows-custody-witness.yml',
+        '.github/workflows/check-windows-custody-witness.yml',
         'Dockerfile',
         'apps/space/acceptance/Dockerfile',
       ])

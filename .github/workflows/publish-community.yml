@@ -27,6 +27,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
   REGISTRY: ghcr.io
   IMAGE_NAME: dork-labs/dorkos-community
   MINIMUM_FLYCTL_VERSION: 0.4.104

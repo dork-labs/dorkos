@@ -8,7 +8,7 @@ gates:
   - wf.browser-test.browser-smoke
   - wf.browser-test.browser-shard
   - wf.browser-test.first-run
-  - wf.app-frame-browser.gesture-spec
+  - wf.check-app-frame-browser.gesture-spec
 prs: []
 hypothesis:
   metric: 'tracked.cache-hit-rate'

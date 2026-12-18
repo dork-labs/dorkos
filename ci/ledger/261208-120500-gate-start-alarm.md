@@ -5,7 +5,7 @@ kind: incident-fix
 status: proposed
 actor: agent
 gates:
-  - wf.required-workflows-on-label-pr.rerun
+  - wf.queue-required-workflows-on-label.rerun
 prs: []
 hypothesis:
   metric: tracked.gate-start-detect

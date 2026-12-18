@@ -35,6 +35,8 @@ export const desktopEnvSchema = z.object({
   DORKOS_UPDATE_CHECK_DISABLED: z.string().optional(),
   DO_NOT_TRACK: z.string().optional(),
   DORKOS_TELEMETRY_DISABLED: z.string().optional(),
+  DORKOS_TELEMETRY_SINK: z.string().optional(),
+  DORKOS_TELEMETRY_DEBUG: z.string().optional(),
   DORKOS_DESKTOP_SUPPRESS_HEARTBEAT: z.string().optional(),
   DORKOS_DESKTOP_SUPPRESS_INSTALL_PROMPT: z.string().optional(),
   // Read only in the server child, straight from `process.env` (see the module doc).

@@ -11,7 +11,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
   Button,
-  Checkbox,
   FieldCard,
   FieldCardContent,
   Input,
@@ -20,7 +19,7 @@ import {
   Skeleton,
   Spinner,
 } from '@/layers/shared/ui';
-import { useConfig, useUpdateConfig } from '@/layers/entities/config';
+import { useConfig } from '@/layers/entities/config';
 import {
   appCount,
   ConnectionImpactList,
@@ -28,7 +27,7 @@ import {
   splitByImpact,
   useConnectorConnections,
 } from '@/layers/entities/connectors';
-import { cn, formatRelativeTime, useRenderSlot } from '@/layers/shared/lib';
+import { cn, formatRelativeTime } from '@/layers/shared/lib';
 import { SETTINGS_RELINK_SECTION, useSettingsDeepLink } from '@/layers/shared/model';
 import { DEVICE_NAME_MAX_LENGTH, normalizeDeviceName } from '@dorkos/shared/device-name';
 import { resolveAccountLinkConsent } from '@dorkos/shared/telemetry-consent';
@@ -220,10 +219,8 @@ function IdleState({
   /** The name the server would link under; the field starts with it. */
   suggestedName: string | undefined;
 }) {
-  const checkboxId = useId();
   const nameId = useId();
   const nameHintId = useId();
-  const { data: config } = useConfig();
   // Prefilled with the server's suggestion: the name this computer was linked
   // under when a person chose it, else a plain default. Until it arrives the
   // field is empty and Link waits. Left alone, the link sends no name and the
@@ -231,51 +228,16 @@ function IdleState({
   const [typedName, setTypedName] = useState<string | null>(null);
   const deviceName = typedName ?? suggestedName ?? '';
   const chosenName = normalizeDeviceName(deviceName);
-  const updateConfig = useUpdateConfig();
-  // The link in force (ADR 261122-133041): a stored answer, else what this build's
-  // default says (kill switches stay the server's, applied at link time). The box follows it
-  // until the operator touches it; a config that changes afterwards wins again.
-  // The tick is stamped against a GENERATION rather than the persisted value
-  // itself. A flag has two values, so it comes back to the one a tick was made
-  // over almost immediately, and a stamp made of the value cannot tell that new
-  // reading from the old one — the stale tick would then win over the change.
+  // No account-link choice here (DOR-5008): the link follows usage sharing.
+  // The line shows only when this link would tie usage counts to the account
+  // (kill switches stay the server's, applied at link time).
+  const { data: config } = useConfig();
   const telemetry = config?.telemetry;
-  const persisted = resolveAccountLinkConsent(telemetry, {}, telemetry?.channelDefault);
-  const persistedReading = useRenderSlot({ value: persisted, generation: 0 });
-  if (persistedReading.read().value !== persisted) {
-    persistedReading.write({
-      value: persisted,
-      generation: persistedReading.read().generation + 1,
-    });
-  }
-  const persistedGeneration = persistedReading.read().generation;
-
-  const [ticked, setTicked] = useState<{ generation: number; value: boolean } | null>(null);
-  const touched = ticked !== null && ticked.generation === persistedGeneration;
-  const linkAnalytics = touched ? ticked.value : persisted;
-  const setLinkAnalytics = (value: boolean) =>
-    setTicked({ generation: persistedGeneration, value });
-
-  const [consentError, setConsentError] = useState<string | null>(null);
-
-  // Persist a choice the operator made BEFORE starting the handshake: the descriptor
-  // is built server-side at link time, so the flag must be on disk first. An untouched
-  // box writes nothing, so "not stored" keeps following the build default instead of
-  // becoming an explicit no. Fail CLOSED on a write failure — never start the link;
-  // an unchecked box over a stored `true` would otherwise send the id after a withdrawal.
-  const handleLink = useCallback(async () => {
-    setConsentError(null);
-    try {
-      if (touched)
-        await updateConfig.mutateAsync({ telemetry: { linkAnalyticsToAccount: linkAnalytics } });
-    } catch {
-      setConsentError('Couldn’t save your choice. Try again.');
-      return;
-    }
-    await start(typedName === null || chosenName === null ? {} : { deviceName: chosenName });
-  }, [updateConfig, touched, linkAnalytics, start, typedName, chosenName]);
-
-  const busy = starting || updateConfig.isPending;
+  const linksUsage = resolveAccountLinkConsent(telemetry, {}, telemetry?.channelDefault);
+  const handleLink = useCallback(
+    () => start(typedName === null || chosenName === null ? {} : { deviceName: chosenName }),
+    [start, typedName, chosenName]
+  );
 
   return (
     <div className="space-y-4">
@@ -287,39 +249,31 @@ function IdleState({
           onChange={(event) => setTypedName(event.target.value)}
           maxLength={DEVICE_NAME_MAX_LENGTH}
           autoComplete="off"
-          disabled={busy}
+          disabled={starting}
           aria-describedby={nameHintId}
         />
         <p id={nameHintId} className="text-muted-foreground text-xs">
           Your account shows this name.
         </p>
       </div>
-      <div className="flex items-start gap-2.5">
-        <Checkbox
-          id={checkboxId}
-          checked={linkAnalytics}
-          onCheckedChange={(v) => setLinkAnalytics(v === true)}
-          disabled={busy}
-          className="mt-0.5"
-        />
-        <label htmlFor={checkboxId} className="space-y-1 text-sm leading-snug">
-          <span className="font-medium">Link usage counts to your account</span>
-          <span className="text-muted-foreground block text-xs">
-            See this install’s anonymous usage counts when signed in.
-          </span>
-          <span className="text-muted-foreground block text-xs">
-            Applies when you link. To change it later, link again.
-          </span>
-        </label>
-      </div>
+      {linksUsage && (
+        <div className="text-muted-foreground space-y-0.5 text-xs">
+          <p>Linking also ties your usage counts to this account.</p>
+          <p>To stop it, turn off feature-usage events in Settings › Privacy & data.</p>
+        </div>
+      )}
 
-      <Button onClick={() => void handleLink()} disabled={busy || chosenName === null}>
-        {busy ? <Spinner className="mr-1.5" /> : <Link2 className="mr-1.5 size-(--size-icon-sm)" />}
-        {busy ? 'Starting…' : 'Link this computer'}
+      <Button onClick={() => void handleLink()} disabled={starting || chosenName === null}>
+        {starting ? (
+          <Spinner className="mr-1.5" />
+        ) : (
+          <Link2 className="mr-1.5 size-(--size-icon-sm)" />
+        )}
+        {starting ? 'Starting…' : 'Link this computer'}
       </Button>
-      {(consentError ?? startError) && (
+      {startError && (
         <p className="text-destructive text-sm" role="alert">
-          {consentError ?? startError}
+          {startError}
         </p>
       )}
     </div>

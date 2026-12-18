@@ -220,7 +220,7 @@ collect:
     wf.test.community-packaged: Runs the packaged community journey in Playwright at retries 0, so a flake there can only show as a hard failure, never as failed-then-passed; its JSON report is uploaded but not read.
     wf.test.community-pg: Runs the community Postgres suite (vitest) and browser suite (Playwright, retries 0); the vitest JSON is not uploaded and neither report is read.
     wf.credential-free-build.credential-free-build: Builds, typechecks and boots the app with every credential stripped, and uploads no test report at all.
-    wf.harness-windows.harness-windows: Runs the harness and harness-sync vitest suites on Windows and uploads no test report.
+    wf.check-harness-windows.harness-windows: Runs the harness and harness-sync vitest suites on Windows and uploads no test report.
 
 # Deadlines that end a job before its own `timeout-minutes` does. `headroom`
 # (the SLO and trigger rule 8) reads each gate against the smaller of the two,

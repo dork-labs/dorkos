@@ -14,10 +14,10 @@
 # as notes); this list is where the review happens now.
 #
 # Security reviews the merges that touched a security path, by the gate's own
-# list: main's SECURITY_PATH_PATTERN in .github/workflows/security-gate.yml,
-# matched by touchesSecurity() in .github/scripts/security-gate.mjs (either side
-# of a rename), as security-paths-check.mjs and open-pr.sh call it. A PR on the
-# deep-review list (SECURITY_DEEP_PATH_PATTERN, or a workflow or gate file, as
+# list: main's .github/scripts/fixtures/security-path-pattern.regex, matched by
+# touchesSecurity() in .github/scripts/security-gate.mjs (either side of a
+# rename), as security-paths-check.mjs and open-pr.sh call it. A PR on the
+# deep-review list (security-deep-path-pattern.regex, or a workflow or gate file, as
 # security-verdict.mjs decides) is marked P0. This list does not replace the
 # security-review gate; it is Security's after-merge read.
 #

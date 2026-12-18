@@ -43,7 +43,8 @@
  * THE PR CANNOT GRADE ITSELF. The workflows run this file, and the security
  * list it reads, as they stand on the BASE commit (the same guard as
  * no-code-scope.sh, Security #3238). The security list is not copied here: it
- * is read from security-gate.yml through .github/scripts/security-gate.mjs.
+ * is read from .github/scripts/fixtures/security-path-pattern.regex through
+ * .github/scripts/security-gate.mjs.
  *
  * Usage:
  *   node scripts/text-only-scope.mjs <base-sha> <head-sha>

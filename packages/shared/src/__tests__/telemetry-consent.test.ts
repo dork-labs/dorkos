@@ -233,12 +233,13 @@ describe('effectiveTelemetrySwitches (DOR-4406)', () => {
     expect(effectiveTelemetrySwitches({ ...allOn, userHasDecided: true }, {})).toEqual(allOn);
   });
 
-  it('shows the Tier 1 channels off until the person answers', () => {
+  it('shows the Tier 1 channels, and the account link with usage, off until the person answers', () => {
     expect(effectiveTelemetrySwitches({ ...allOn, userHasDecided: false }, {})).toEqual({
       ...allOn,
       install: false,
       heartbeat: false,
       usage: false,
+      linkAnalyticsToAccount: false,
     });
   });
 

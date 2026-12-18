@@ -17,7 +17,12 @@ vi.mock('../server-process', () => ({
 // Launch-time purging drives the real filesystem; its own suite covers what it
 // deletes. Here it only has to be *called*, and only when packaged.
 vi.mock('../updater/cache', () => ({ purgeStaleStagedUpdates: vi.fn(() => []) }));
-import { getAutoUpdaterMock, getElectronMock, getUpdaterLog } from './auto-updater.fixtures';
+import {
+  clearUpdateCheckSwitches,
+  getAutoUpdaterMock,
+  getElectronMock,
+  getUpdaterLog,
+} from './auto-updater.fixtures';
 
 /** The mocked server supervisor, whose `stopServer` the restart path calls directly. */
 async function getServerProcessMock() {
@@ -232,6 +237,12 @@ describe('restarting to install an update (DOR-538)', () => {
 describe('handing the restart to the installer (DOR-1455)', () => {
   beforeEach(() => {
     vi.resetModules();
+    // CI runs with DO_NOT_TRACK on (DOR-5726), which also stops the launch check.
+    clearUpdateCheckSwitches();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   /**

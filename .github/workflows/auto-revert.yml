@@ -35,7 +35,7 @@ on:
       [
         scripts-test,
         CLI Smoke Test,
-        Desktop Smoke,
+        desktop-smoke,
         db-check,
         browser-test,
         lint,
@@ -52,6 +52,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 jobs:

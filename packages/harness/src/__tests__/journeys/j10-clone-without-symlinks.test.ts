@@ -10,7 +10,7 @@
  *
  * `git clone -c core.symlinks=false` reproduces that byte-for-byte on macOS and
  * Linux, which is why this journey can run everywhere rather than only on the
- * Windows leg (`.github/workflows/harness-windows.yml`, which runs the whole
+ * Windows leg (`.github/workflows/check-harness-windows.yml`, which runs the whole
  * package for real).
  *
  * The journey asserts three things, and the first is the seeded defect:

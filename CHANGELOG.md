@@ -13,6 +13,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Only /system:release compiles fragments into a version section below.
 -->
 
+## [0.156.0] - 2026-12-18
+
+### Added
+
+- The DorkOS and DorkOS Community Docker images now include `env-names.json`, a list of every setting they read, with what each does. Compare your settings with it to catch a mistyped name. It never holds a value.
+
+### Changed
+
+- Linking this computer to your DorkOS account no longer has a separate "Link usage counts to your account" checkbox. Your usage data is tied to your account only while usage sharing is on, so turning usage sharing off, or unlinking, stops it (it does not undo an earlier link). If you turned account linking off before, it stays off. (DOR-5008)
+- When an agent asks you to approve a new version of its mini app, the update card now lists only what the app can newly do: new server code, new sites it connects to, new programs, new secrets, new places it shows. If nothing is new, the card says "No new power." Below that, the card lists which files were added, changed or removed (DOR-4852).
+- A mini app that only had screens and now adds server code asks again in Activity before that code runs (DOR-4852).
+- The paperclip leaves out Camera when your computer has no camera. The camera window says "Starting camera…" while it waits, shows a mirrored preview, and takes the photo with one round button. Space or Enter takes the photo, and Esc cancels. When the camera is blocked, it says where to turn it on: System Settings in the Mac app, or your browser's site settings (DOR-4220).
+
 ## [0.155.0] - 2026-12-17
 
 ### Added
@@ -23,19 +36,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A new note that does not fit in a full memory file goes to an `inbox` notes file instead of being refused.
 - A schedule that comes with a package can now ask to read from a connected app, such as listing your Linear issues. Its card shows which of your accounts and which exact action each read would use, and you approve them after confirming it's you. After that, its Never ask runs make those reads on their own, and nothing else. A read added in a later version of the package waits for your yes again, and a read approval ends when the schedule's other approvals do (DOR-4832).
 - The paperclip in the message box now offers Files, Photos or Camera. On a phone, Photos opens your photo library and Camera opens the camera app. On a computer, Camera opens a small window where you take one photo, and it is added to your message. The camera turns on only when you click Camera yourself, for one photo at a time, and never the microphone. Agents can't turn it on (DOR-4220).
-- Published pages shows each page's list, its versions, and who opened it. Someone who used the link or the password is never named.
 
 ### Changed
 
 - A new version goes out only after QA has checked the exact build that ships (DOR-5689)
 - The two reads behind wiki links in Docs now go through the same door as DorkOS's other actions. Nothing changes for you: the addresses and the answers are the same, and while the Docs experiment is off both still answer "not found".
 - In the API document, `documents.getIndex` is now `documents.list_docs`, and the docs reads are listed under Documents instead of Docs. A generated client needs regenerating.
-- At 85% full, a save still goes through and the agent is told a tidy is queued. Every turn now tells the agent how full its memory is.
+- At 85% full, a save still goes through. If memory tidy is on for that agent and can run now, a tidy is queued and the agent is told so; if not, the agent is told to keep notes short or move detail to a notes file. Every turn now tells the agent how full its memory is.
 - An agent whose chats all start from another chat can now remove or shorten notes that were saved beside outside words. Other notes stay protected.
 - A note can no longer contain text shaped like a "noted in" line, a password or key, hidden characters, or an instruction aimed at an agent.
 - When one of an agent's other chats hands its room chat a message to post, the post no longer ends with a "Shared from another chat" line. People see the agent's words only. Agents still see which chat wrote it, and the agent that posted it gets that chat's link and how to pass a reply back to it (DOR-4065).
-- You can update a page you've shared. Everyone who can open it sees the new version, unless you pinned one.
-- Taking a page down now says that its open history is cleared too.
 
 ### Fixed
 
@@ -228,32 +238,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - DorkOS opens sooner on installs with many mini apps: mini apps finish loading just after it opens, and anything that needs them waits for them instead of showing none.
 
-## [0.149.0] - 2026-12-10
+Older releases (v0.1.0 – v0.149.0) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.149.0.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.149.0.md).
 
-### Added
-
-- DorkOS checks your installed packages for updates in the background, every few hours. A security fix sends you a notification; other new versions add one row to Activity (DOR-3069, DOR-3829).
-- A security fix on offer is a card in your Inbox, with Update… and Skip this version. Marketplace counts the packages with an update, and Settings → Notifications → Update notices chooses what you hear about (DOR-3069, DOR-3829).
-- The `/flow` tool can now read Linear through an agent's own Linear connection in DorkOS, with read-only queries. Each query runs only with the Read access the person already gave that agent on that account, can't change anything in Linear, and counts as a read for the chat like any other. Every query is recorded in the audit log by its name, never its text. An answer over 1 MB is refused with nothing kept. (DOR-5645)
-- DorkOS now keeps its own record of what each agent turn used: tokens, cost, time and tool calls. It stays on your computer, works with usage sharing off, and is never sent anywhere. It keeps 13 months by default; change that with the `turnUsage.retentionMonths` setting, or clear it all at once.
-- A plugin can now keep its app for all agents. Installing it into one agent leaves the app out when it's already installed for all agents, so you no longer get one copy of the same app per project. The install preview and the update card say where the app comes from, and when its version differs from this agent's.
-- A Markdown doc an agent publishes now opens as a readable page with headings, lists, tables, code and its pictures, instead of raw text. It is made once, when you publish, and holds no script: any HTML written in the Markdown is left out, links can only go to web or email addresses, and only pictures from the doc's own folder are shown. A picture from anywhere else shows as a link.
-
-### Changed
-
-- Your agents can now change how many agent chats run at once, by the access you give them. Lowering it never asks. Raising it asks you first, unless you set **Change how many agent chats run at once** to Allowed for that agent under **DorkOS settings** on its Permissions page. The agent has to say why, and each change shows in Activity with the old and new number. (DOR-3441)
-- A chat that read words DorkOS can't vouch for can never raise this limit, whatever its access. The most anyone can set is 64, and lowering it never stops a chat that is already running. (DOR-3441)
-
-### Fixed
-
-- A chat a teammate's work started now keeps that teammate's limits when DorkOS picks it up on its own: after an approval is answered, after a sign-in, after a restart, when an account's limit resets, or when DorkOS moves the chat to another account itself. Before, those turns ran at your full level.
-- Removing a plugin from a project you opened through a symlinked folder now clears that copy's approval too, instead of leaving it behind.
-- Install and update cards now say "for all agents", the same words the Marketplace uses, instead of "installed globally".
-- The update check takes a package's security-fix marks only from the marketplace you installed it from. If that marketplace can't be reached and another one lists a package of the same name, the update check keeps what it found before (DOR-3069).
-
-Older releases (v0.1.0 – v0.148.0) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.148.0.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.148.0.md).
-
-[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.155.0...HEAD
+[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.156.0...HEAD
+[0.156.0]: https://github.com/dork-labs/dorkos/compare/v0.155.0...v0.156.0
 [0.155.0]: https://github.com/dork-labs/dorkos/compare/v0.154.0...v0.155.0
 [0.154.0]: https://github.com/dork-labs/dorkos/compare/v0.153.3...v0.154.0
 [0.153.3]: https://github.com/dork-labs/dorkos/compare/v0.153.2...v0.153.3
@@ -262,5 +250,4 @@ Older releases (v0.1.0 – v0.148.0) are archived in [changelog/archive/CHANGELO
 [0.153.0]: https://github.com/dork-labs/dorkos/compare/v0.152.0...v0.153.0
 [0.152.0]: https://github.com/dork-labs/dorkos/compare/v0.151.0...v0.152.0
 [0.151.0]: https://github.com/dork-labs/dorkos/compare/v0.150.0...v0.151.0
-[0.149.0]: https://github.com/dork-labs/dorkos/compare/v0.148.0...v0.149.0
 [0.140.0]: https://github.com/dork-labs/dorkos/compare/v0.139.0...v0.140.0

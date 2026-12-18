@@ -47,15 +47,15 @@
  *
  * @module services/marketplace/flows/update
  */
-import { EFFECT_BEARING_PATHS, isRealCommitSha } from '@dorkos/marketplace';
+import { isRealCommitSha } from '@dorkos/marketplace';
 import type { AppsLeftOut, InstallRequest, InstallResult, PreviewExtension } from '../types.js';
 import { disclosedEffectsOf, type DisclosedEffects } from '../preview/disclosed-effects.js';
-import { packageContentHash } from '../lib/content-hash.js';
+import { packageContentEntries } from '../lib/content-hash.js';
 import { readRunnableDeclarations } from '../preview/permission-preview.js';
-import { readNpmDependencies, type NpmDependency } from '../lib/npm-dependencies.js';
+import type { NpmDependency } from '../lib/npm-dependencies.js';
+import { readInstalledSide, type InstalledSide } from './update-baseline.js';
 import { verifyInstall } from '../lib/integrity/verify-install.js';
 import { NpmResolutionCollector, npmResolutionChanged } from '../lib/npm-resolution.js';
-import { vouchesForFile, type InstallIntegrity } from '@dorkos/shared/marketplace-schemas';
 import type { OwnerConfirmedInstallContent } from '../installer/metadata.js';
 import type { InstallationRecord } from '../installed-scanner.js';
 import { Slots } from '../../../lib/concurrency/slots.js';
@@ -116,7 +116,7 @@ export const LINKED_INSTALL_NOTE = 'linked install — update its source instead
 export const DEV_LINK_NOTE = 'Dev link — runs from your folder';
 
 /** One check, plus the request that would apply it. */
-interface PlannedCheck {
+interface PlannedCheck extends InstalledSide {
   check: UpdateCheckResult;
   /** The reinstall request, present only when the check can be applied. */
   request?: InstallRequest;
@@ -132,8 +132,6 @@ interface PlannedCheck {
   appsLeftOut?: AppsLeftOut;
   /** The npm libraries the new version downloads, when planned with `disclose`. */
   npmDependencies?: NpmDependency[];
-  /** The npm libraries the installed copy declares, when planned with `disclose`. */
-  installedNpmDependencies?: NpmDependency[];
   /** The new version changes which exact library versions npm fetches, when planned with `disclose`. */
   npmResolutionChanged?: boolean;
   /** The marketplace's `dorkos.json` could not be read, so security fixes are unknown. */
@@ -222,6 +220,8 @@ export class UpdateFlow {
             appsLeftOut,
             npmDependencies,
             installedNpmDependencies,
+            appReach,
+            fileChanges,
             npmResolutionChanged,
           },
           i
@@ -234,6 +234,8 @@ export class UpdateFlow {
           ...(appsLeftOut !== undefined && { appsLeftOut }),
           ...(npmDependencies !== undefined && { npmDependencies }),
           ...(installedNpmDependencies !== undefined && { installedNpmDependencies }),
+          ...(appReach !== undefined && { appReach }),
+          ...(fileChanges !== undefined && { fileChanges }),
           ...(npmResolutionChanged !== undefined && { npmResolutionChanged }),
         })
       ),
@@ -418,8 +420,11 @@ export class UpdateFlow {
         record.package.installPath
       ).catch(() => undefined);
       const resolution = new NpmResolutionCollector();
-      const [contentHash, installedDisclosed, installedNpmDependencies] = await Promise.all([
-        packageContentHash(packagePath, resolution.onFile),
+      // One walk of the staged files: the content hash, and the file list the
+      // card compares with the installed copy (DOR-4852).
+      const staged = packageContentEntries(packagePath, resolution.onFile);
+      const [contentHash, installedDisclosed, installedSide] = await Promise.all([
+        staged.then((entries) => entries.hash),
         readRunnableDeclarations(record.package.installPath, {
           agentWorkspace: record.package.type === 'agent',
         }).then((declared) =>
@@ -429,7 +434,10 @@ export class UpdateFlow {
               : { ...declared, schedules: [] }
           )
         ),
-        installedLibraries(record.package.installPath, integrity),
+        readInstalledSide(record.package.installPath, packagePath, staged, integrity, {
+          omitApps: preview.appsLeftOut !== undefined,
+          agent: record.package.type === 'agent',
+        }),
       ]);
       // Read once the content hash's walk has handed over every file.
       const resolutionMoved = npmResolutionChanged(
@@ -445,7 +453,7 @@ export class UpdateFlow {
         extensions: preview.extensions,
         ...(preview.appsLeftOut !== undefined && { appsLeftOut: preview.appsLeftOut }),
         npmDependencies: preview.npmDependencies,
-        ...(installedNpmDependencies !== undefined && { installedNpmDependencies }),
+        ...installedSide, // Its libraries, apps and file changes, each only when vouched for.
         npmResolutionChanged: resolutionMoved,
         request: { ...planned.request, approvedContentHash: contentHash },
       };
@@ -540,21 +548,4 @@ export class UpdateFlow {
       isRealCommitSha
     );
   }
-}
-
-/**
- * The npm libraries an installed copy declares, only when its integrity check
- * vouches for its `package.json` (DOR-2393); otherwise `undefined`, which
- * makes every library of the new version New.
- *
- * @param installPath - The installation's root.
- * @param verified - Its integrity check, `undefined` when it did not answer.
- */
-async function installedLibraries(
-  installPath: string,
-  verified: Promise<InstallIntegrity | undefined>
-): Promise<NpmDependency[] | undefined> {
-  return vouchesForFile(await verified, EFFECT_BEARING_PATHS.npmManifest)
-    ? readNpmDependencies(installPath)
-    : undefined;
 }

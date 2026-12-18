@@ -278,7 +278,7 @@ describe.skipIf(!existsSync(turbo))('pr-test-plan.sh with the real turbo', () =>
     // restores what these define, they hold code, or they sit beside the
     // inert paths without being one.
     '.github/workflows/security-gate.yml',
-    '.github/workflows/build-cache.yml',
+    '.github/workflows/ci-build-cache.yml',
     '.github/workflows/nested/a.yml',
     '.github/scripts/security-gate.mjs',
     '.github/ISSUE_TEMPLATE/bug.yml',
