@@ -509,7 +509,7 @@ tracked:
     definition: >-
       Windows packaging breaks first found by a Desktop Release run over the
       window: a build-windows job that failed on a release tag while no
-      "Windows packaging dry run is red" issue (windows-package-dry-run.yml)
+      "Windows packaging dry run is red" issue (desktop-windows-package-dry-run.yml)
       was already open for the same cause. A break the dry run found first
       counts zero. Read by hand from the Desktop Release runs and those issues
       (ledger 261211-201916); not computed by the daily collector.
