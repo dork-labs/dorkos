@@ -8,8 +8,8 @@ name: daily-sweep
 # One GitHub issue per release window, labelled daily-sweep and titled
 # "Daily sweep: merged since vX.Y.Z", is rewritten each run with the PRs that
 # design-ok.sh or qa-real-data.sh flag, and the PRs that touched a path on the
-# security gate's list (security-gate.yml's SECURITY_PATH_PATTERN, matched by
-# security-gate.mjs) (scripts/daily-sweep.sh). Ticks survive the rewrite. The
+# security gate's list (.github/scripts/fixtures/security-path-pattern.regex,
+# matched by security-gate.mjs) (scripts/daily-sweep.sh). Ticks survive the rewrite. The
 # QA, designer and Security agents pick it up from their heartbeats, fix
 # forward, tick, and close it when every item is ticked. Nothing here gates a
 # merge or a release.
@@ -104,6 +104,8 @@ jobs:
             scripts/design-ok.sh
             scripts/qa-real-data.sh
             .github/workflows/security-gate.yml
+            .github/scripts/fixtures/security-path-pattern.regex
+            .github/scripts/fixtures/security-deep-path-pattern.regex
             .github/scripts/security-gate.mjs
             .github/scripts/security-verdict.mjs
             .github/scripts/security-label-at-head.mjs

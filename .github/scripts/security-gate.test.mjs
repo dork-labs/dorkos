@@ -14,11 +14,12 @@ import {
   touchesSecurity,
   latestReview,
   githubApi,
+  deepPatternOf,
   joinPathEntries,
   pathPatternFromWorkflow,
-  pathPatternOf,
   prGatesSignoff,
   NOT_REQUIRED,
+  securityDeepPathPattern,
   securityPathPattern,
 } from './security-gate.mjs';
 import { REQUIRED_RULESET_NAME } from './security-required-checks.mjs';
@@ -28,12 +29,12 @@ const initializerWorkflow = readFileSync(
   new URL('../workflows/security-review-initialize.yml', import.meta.url),
   'utf8'
 );
-// The list, one entry per line, as the workflow hands it to the gate's env.
+// The list, one entry per line, from its home.
 const pathList = readFileSync(
   new URL('./fixtures/security-path-pattern.regex', import.meta.url),
   'utf8'
 );
-const pattern = pathPatternOf(pathList);
+const pattern = joinPathEntries(pathList);
 const deepPattern = /^ {2}SECURITY_DEEP_PATH_PATTERN: '(.*)'$/m.exec(workflow)[1];
 const appSlug = 'dorkos-security-review';
 const botUserId = 424242;
@@ -196,14 +197,14 @@ test('the path list joins one entry per line, each line a pattern alone', () => 
 
 test('the gate reads its list one entry per line, in the env and in the workflow', () => {
   // The env carries the lines; the old single joined line is refused, never read.
-  assert.equal(pathPatternOf(pathList), pattern);
-  assert.throws(() => pathPatternOf(pattern), /two entries/);
-  assert.equal(pathPatternOf('^a/\n^b/\n'), '^a/|^b/');
-  assert.equal(pathPatternOf('^a/'), '^a/');
-  assert.throws(() => pathPatternOf('^a/\n^a/'), /repeats/);
-  assert.throws(() => pathPatternOf('^a/|^b/\n^c/'), /two entries/);
+  assert.equal(joinPathEntries(pathList), pattern);
+  assert.throws(() => joinPathEntries(pattern), /two entries/);
+  assert.equal(joinPathEntries('^a/\n^b/\n'), '^a/|^b/');
+  assert.equal(joinPathEntries('^a/'), '^a/');
+  assert.throws(() => joinPathEntries('^a/\n^a/'), /repeats/);
+  assert.throws(() => joinPathEntries('^a/|^b/\n^c/'), /two entries/);
   for (const value of [undefined, '', '  \n '])
-    assert.throws(() => pathPatternOf(value), /missing/);
+    assert.throws(() => joinPathEntries(value), /missing/);
   // The workflow: a literal block of lines; the old quoted line is no list at all.
   const block = "env:\n  SECURITY_PATH_PATTERN: |-\n    ^a/\n    ^b/\n  OTHER: 'x'\n";
   assert.equal(pathPatternFromWorkflow(block), '^a/|^b/');
@@ -217,9 +218,18 @@ test('the gate reads its list one entry per line, in the env and in the workflow
   const after = 'env:\n  SECURITY_PATH_PATTERN: |-\n    ^a/\n    ^b/\n\n  # next\n  OTHER: x\n';
   assert.equal(pathPatternFromWorkflow(after), '^a/|^b/');
   // A comment-looking line is content to YAML: refused, never matched as text.
-  assert.throws(() => pathPatternOf('^a/\n# note\n^b/'), /comment/);
-  // The real workflow's block and the reviewed fixture are the same list.
+  assert.throws(() => joinPathEntries('^a/\n# note\n^b/'), /comment/);
+  // The gate reads the reviewed list.
   assert.equal(securityPathPattern(), pattern);
+});
+
+test('the deep-review list is one pattern on one line', () => {
+  assert.equal(deepPatternOf('^(a|b)/\n'), '^(a|b)/');
+  assert.equal(deepPatternOf('^a/'), '^a/');
+  for (const text of ['', '\n', '^a/\n^b/\n', ' ^a/\n', '^a/\r\n'])
+    assert.throws(() => deepPatternOf(text), /one pattern on one line/, JSON.stringify(text));
+  assert.throws(() => deepPatternOf('^(a/\n'), SyntaxError);
+  assert.equal(securityDeepPathPattern(), deepPattern);
 });
 
 test('label-at-head finds the required ruleset by exact name', async () => {
@@ -1269,6 +1279,12 @@ test('pinned-main fixture blocks a branch whose workflow and script both exit 0'
     join(dir, '.github/scripts/security-required-checks.mjs'),
     readFileSync(new URL('./security-required-checks.mjs', import.meta.url))
   );
+  mkdirSync(join(dir, '.github/scripts/fixtures'), { recursive: true });
+  for (const list of ['security-path-pattern.regex', 'security-deep-path-pattern.regex'])
+    writeFileSync(
+      join(dir, '.github/scripts/fixtures', list),
+      readFileSync(new URL(`./fixtures/${list}`, import.meta.url))
+    );
   writeFileSync(join(dir, workflowPath), workflow);
   git('add', '.');
   git('commit', '-qm', 'trusted main gate');
@@ -1344,8 +1360,6 @@ test('pinned-main fixture blocks a branch whose workflow and script both exit 0'
         GITHUB_EVENT_NAME: 'merge_group',
         SECURITY_APPROVAL_BOT_USER_ID: String(botUserId),
         GITHUB_EVENT_PATH: eventPath,
-        SECURITY_PATH_PATTERN: pathList,
-        SECURITY_DEEP_PATH_PATTERN: deepPattern,
       },
     });
     let output = '';
