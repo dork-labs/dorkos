@@ -125,9 +125,7 @@ const config: KnipConfig = {
       entry: [
         // Workflows, lefthook, package scripts and shell scripts run these by path.
         ...scriptsRunDirectly(),
-        // Run through a variable the scan cannot read: `$SCRIPTS/<name>` in
-        // mac-browser-reading.yml, and `$here/run.ts` in scripts/harness-smoke/run.sh.
-        '.github/scripts/mac-browser-reading/{hosts,patch-bundle,reading,scenario}.mjs!',
+        // Run through a variable the scan cannot read: `$here/run.ts` in scripts/harness-smoke/run.sh.
         'scripts/harness-smoke/run.ts!',
         // Run by hand to refresh test fixtures from the Composio catalog
         // (contributing/connections-security-verification.md).
@@ -152,16 +150,6 @@ const config: KnipConfig = {
         'scripts/agent-computer/{qualify,qualify-app-runtime}.ts!',
       ],
       project: PRODUCTION_PROJECT,
-      // Production mode skips devDependencies, but these CI scripts run with them installed:
-      // .github/scripts/coverage-unique/run-chunk.mjs starts the root devDependency vitest.
-      ignoreBinaries: ['vitest'],
-      ignoreDependencies: [
-        // run-chunk.mjs runs vitest with v8 coverage inside apps/server or packages/shared,
-        // which list it.
-        '@vitest/coverage-v8',
-        // mac-browser-reading/reading.mjs requires it from the installed dorkos CLI, not this repo.
-        'playwright-core',
-      ],
     },
     'apps/client': {
       // shadcn/ui add-on-demand registry (main.tsx + test-setup are auto-detected).
@@ -441,7 +429,7 @@ const config: KnipConfig = {
       'test-utils': {
         entry: [
           ...DEFAULT_ENTRY,
-          // The native Windows custody suite. windows-custody-witness.yml runs
+          // The native Windows custody suite. check-windows-custody-witness.yml runs
           // `node --test tests/*.test.mjs`; .github/scripts/windows-custody-witness.mjs and
           // windows-ordinary-smoke-witness.mjs start the rest by path, and
           // run-windows-witnesses.mjs starts the two in witness-reporter.mjs's `witnessFiles`.
@@ -463,7 +451,7 @@ const config: KnipConfig = {
           'scripts/{doctor-dev,release-cli}.ts!',
           'scripts/release-gate/{release-dispatch,release-tag,publish-package}.ts!',
           // Workflows: desktop-release.yml, browser-native-release-artifact.yml, release-publish.yml,
-          // windows-custody-witness.yml; check-picks.ts through scripts/ci/release-branch-contents.sh.
+          // check-windows-custody-witness.yml; check-picks.ts through scripts/ci/release-branch-contents.sh.
           'scripts/{build-stamp,browser-native-artifact}.ts!',
           'scripts/release-branch/{check-picks,proof,publish-gate}.ts!',
           'scripts/release-gate/windows-owner-artifact.mjs!',

@@ -145,7 +145,7 @@ function isInstallableGitRemote(url: string): boolean {
  * flags. The predicate is the near layer, not the only one.
  *
  * `file://` addresses do not reach here, so this predicate does not allow them
- * and does not need to: `fetchFromGit` branches on `file://` first and reads
+ * and does not need to: `PackageFetcher` branches on `file://` first and reads
  * the directory, and the git-subdir path never carries one — a `file://`
  * marketplace resolves through the relative-path resolver instead. That branch
  * is not unguarded, it is guarded by a different question: nothing is handed to

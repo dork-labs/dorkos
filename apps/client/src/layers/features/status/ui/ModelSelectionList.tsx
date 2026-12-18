@@ -267,7 +267,7 @@ function ModelCard({ model, isSelected }: { model: ModelOption; isSelected: bool
       </div>
 
       {model.contextWindow && (
-        <Badge size="xs" variant="secondary" className="shrink-0">
+        <Badge size="xs" className="shrink-0">
           {formatContextWindow(model.contextWindow)}
         </Badge>
       )}

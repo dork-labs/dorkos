@@ -232,6 +232,58 @@ export function turboEnvGaps(
   return names.filter((name) => !listed(name) && !Object.hasOwn(exempt, name)).sort();
 }
 
+/** What {@link renderEnvReference} needs beside the list. */
+export interface EnvReferenceOptions {
+  /** The app, as a heading names it ("the DorkOS server"). */
+  readonly title: string;
+  /** Where the names are declared, for the reader who wants the source. */
+  readonly source: string;
+  /** The command that regenerates the file. */
+  readonly regenerate: string;
+  /**
+   * True only where a test proves the list covers every name the app reads, so the
+   * page may say that a name not on it does nothing.
+   */
+  readonly complete?: boolean;
+}
+
+/**
+ * The generated `ENV.md` for one app (DOR-5715): every name with what it does,
+ * and whether it is required or a secret. A list rather than a table, so the
+ * formatter leaves the file exactly as it is generated. Never a default or a value.
+ */
+export function renderEnvReference(
+  manifest: EnvNamesManifest,
+  options: EnvReferenceOptions
+): string {
+  const flags = (required: boolean, secret: boolean) =>
+    [required ? 'Required' : '', secret ? 'Secret' : ''].filter(Boolean).join(', ');
+  const line = (name: string, description: string, tags: string) =>
+    `- \`${name}\`: ${description}${tags ? ` _${tags}._` : ''}`;
+  const lines = [
+    `<!-- Generated from ${options.source}. Do not edit by hand: ${options.regenerate} -->`,
+    '',
+    `# Environment variables: ${options.title}`,
+    '',
+    options.complete
+      ? `Every environment variable ${options.title} reads. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.`
+      : `The environment variables ${options.title} declares. Required means it will not start without it; Secret means its value must never be shown or logged.`,
+    '',
+    ...manifest.names.map((entry) =>
+      line(entry.name, entry.description, flags(entry.required, entry.secret))
+    ),
+  ];
+  if (manifest.prefixes.length > 0) {
+    lines.push('', '## Name families', '');
+    lines.push(
+      ...manifest.prefixes.map((family) =>
+        line(`${family.prefix}*`, family.description, flags(false, family.secret))
+      )
+    );
+  }
+  return `${lines.join('\n')}\n`;
+}
+
 /** A description, trimmed, or a throw naming `name` when it is not one short line. */
 function checkedDescription(name: string, description: string): string {
   const trimmed = description.trim();

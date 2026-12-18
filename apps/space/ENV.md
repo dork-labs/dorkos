@@ -1,0 +1,112 @@
+<!-- Generated from apps/server/src/services/spaces/config.ts, services/spaces/env/env-docs.ts and services/spaces/decisions/env-docs.ts. Do not edit by hand: pnpm vitest run apps/server/src/__tests__/env-names.test.ts -u -->
+
+# Environment variables: the DorkOS Community server
+
+Every environment variable the DorkOS Community server reads. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.
+
+- `COMMUNITY_ACCOUNT_CLOSURES_PER_DAY`: Accounts one host operator or key may close in any 24 hours.
+- `COMMUNITY_AGENTS_PER_OWNER`: Most agents one person may bring into a space.
+- `COMMUNITY_ALLOWED_COUNTRIES`: The countries a person must confirm they live in before a new account is made. Unset admits everyone.
+- `COMMUNITY_ATTACHMENTS_PER_POST`: Most files one message may carry.
+- `COMMUNITY_ATTACHMENT_BYTES`: Largest single file a member may attach, in bytes.
+- `COMMUNITY_AUTH_SECRET`: Signs sign-ins and cookies. Changing it signs everyone out. _Required, Secret._
+- `COMMUNITY_BOOTSTRAP_ATTEMPTS_PER_MINUTE`: First-owner setup and owner-replacement attempts one caller address may make a minute.
+- `COMMUNITY_BOOTSTRAP_SECRET`: The one-time secret that lets the first owner set up the server. _Required, Secret._
+- `COMMUNITY_COUNTRY_HEADER`: The header a trusted proxy puts the caller’s country in. Sign-ups from countries not allowed are refused.
+- `COMMUNITY_DATABASE_POOL_SIZE`: Database connections requests share. The server adds two for each export it may run at once.
+- `COMMUNITY_DATABASE_URL`: The Postgres database the server keeps everything in. _Required, Secret._
+- `COMMUNITY_DECISIONS_DAILY_CAP`: Most decision model calls a day. Past it, a check records unsure and calls nothing more.
+- `COMMUNITY_DECISIONS_JEV_BASE_URL`: Address of the service that serves the Jev model.
+- `COMMUNITY_DECISIONS_JEV_KEY`: Key for the Jev decision model. Arms nothing without the paid-calls switch. _Secret._
+- `COMMUNITY_DECISIONS_JEV_MODEL`: Which Jev model the post checks call.
+- `COMMUNITY_DECISIONS_JEV_PRICE`: Jev price in US dollars per million input tokens, for the cost figures.
+- `COMMUNITY_DECISIONS_OPENAI_BASE_URL`: Address of the service that serves the OpenAI-format model.
+- `COMMUNITY_DECISIONS_OPENAI_KEY`: Key for an OpenAI-format decision model. Needs its address and model, and the paid-calls switch. _Secret._
+- `COMMUNITY_DECISIONS_OPENAI_MODEL`: Which OpenAI-format model the post checks call.
+- `COMMUNITY_DECISIONS_OPENAI_PRICE_IN`: OpenAI-format price in US dollars per million input tokens, for the cost figures.
+- `COMMUNITY_DECISIONS_OPENAI_PRICE_OUT`: OpenAI-format price in US dollars per million output tokens, for the cost figures.
+- `COMMUNITY_DECISIONS_PAID`: Set to 1 to let the post checks call paid decision models. A key alone arms nothing.
+- `COMMUNITY_EMAIL_LINKS_PER_HOUR`: Emailed links the whole server may send an hour, to protect the sender’s good name.
+- `COMMUNITY_EMAIL_LINK_REQUESTS_PER_MINUTE`: Emailed links one caller address may ask for a minute.
+- `COMMUNITY_ERASURE_JOURNAL`: A file each finished erasure is also noted in, by ID only, outside the database. Unset writes no file.
+- `COMMUNITY_ERASURE_JOURNAL_RETENTION_DAYS`: Days a record of each erased account is kept: set it to your longest backup retention plus 30 days.
+- `COMMUNITY_EVIDENCE_DRIVER`: Where takedowns copy removed content to keep as evidence: a folder or an S3 bucket. Unset keeps no copy.
+- `COMMUNITY_EVIDENCE_PATH`: The folder evidence is copied to, when the evidence driver is a folder. Must be apart from every other folder the server uses.
+- `COMMUNITY_EVIDENCE_S3_ACCESS_KEY_ID`: The access key ID for the evidence bucket. Set together with its secret key. _Secret._
+- `COMMUNITY_EVIDENCE_S3_BUCKET`: The S3 bucket evidence is copied to. Must differ from the file bucket.
+- `COMMUNITY_EVIDENCE_S3_ENDPOINT`: The address of an S3-compatible service for evidence, when it is not on AWS.
+- `COMMUNITY_EVIDENCE_S3_PREFIX`: A folder name inside the evidence bucket that every evidence copy goes under.
+- `COMMUNITY_EVIDENCE_S3_REGION`: The region of the evidence bucket.
+- `COMMUNITY_EVIDENCE_S3_SECRET_ACCESS_KEY`: The secret key for the evidence bucket. Set together with its access key ID. _Secret._
+- `COMMUNITY_EXPORT_CONCURRENCY`: Exports one server runs at once.
+- `COMMUNITY_EXPORT_MAX_HOURS`: Hours one export may run before it is stopped.
+- `COMMUNITY_EXPORT_SEGMENT_BYTES`: Size of each piece an export is written in, in bytes.
+- `COMMUNITY_EXPORT_TTL_HOURS`: Hours a finished export stays ready to download before it is removed.
+- `COMMUNITY_GITHUB_CLIENT_ID`: The client ID for GitHub sign-in. Set together with its client secret.
+- `COMMUNITY_GITHUB_CLIENT_SECRET`: The client secret for GitHub sign-in. Set together with its client ID. _Secret._
+- `COMMUNITY_GOOGLE_CLIENT_ID`: The client ID for Google sign-in. Set together with its client secret.
+- `COMMUNITY_GOOGLE_CLIENT_SECRET`: The client secret for Google sign-in. Set together with its client ID. _Secret._
+- `COMMUNITY_HOST_DELETION_NOTICE_DAYS`: Fewest days’ notice a host must give before deleting a space, so its owner can export first.
+- `COMMUNITY_HOST_KEY_ATTEMPTS_PER_MINUTE`: Host operator key attempts one caller address may make a minute.
+- `COMMUNITY_IMPORT_MAX_BYTES`: Largest export the server accepts as an import, in bytes.
+- `COMMUNITY_IMPORT_PART_CONCURRENCY`: Pieces of an import one server receives at once.
+- `COMMUNITY_IMPORT_UPLOADS`: Export uploads one server receives at once. Each can need twice its size in disk space.
+- `COMMUNITY_IMPORT_UPLOAD_HOURS`: Hours an import’s upload permission lasts.
+- `COMMUNITY_INVITE_KEY_ID`: A short label stamped on invite links, naming which invite secret signed them.
+- `COMMUNITY_INVITE_PREVIEW_ATTEMPTS_PER_MINUTE`: Invite link previews one caller address may open a minute.
+- `COMMUNITY_INVITE_PREVIOUS_KEY_ID`: The label of the invite secret before the current one, so its links keep working after a change. Set with its secret.
+- `COMMUNITY_INVITE_PREVIOUS_SECRET`: The invite secret before the current one, so links it signed keep working after a change. _Secret._
+- `COMMUNITY_INVITE_SECRET`: Signs invite links. _Required, Secret._
+- `COMMUNITY_LISTEN_DATABASE_URL`: A direct Postgres address for live notices, when the main one goes through a pooler. Unset uses the main database. _Secret._
+- `COMMUNITY_MAIL_FROM`: The sender every email from the server shows. Set together with the mail server.
+- `COMMUNITY_MINIMUM_AGE`: The age a person must confirm before a new account is made. Unset asks nothing.
+- `COMMUNITY_NAME_LOOKUPS_PER_MINUTE`: Short name availability checks one caller address may make a minute.
+- `COMMUNITY_OIDC_CLIENT_ID`: The client ID for your single sign-on service.
+- `COMMUNITY_OIDC_CLIENT_SECRET`: The client secret for your single sign-on service. _Secret._
+- `COMMUNITY_OIDC_ISSUER_URL`: The address of your own single sign-on service. Set together with its client ID and secret.
+- `COMMUNITY_OIDC_LABEL`: The text on the single sign-on button.
+- `COMMUNITY_OIDC_LINK_VERIFIED_EMAIL`: Set to 1 to let a single sign-on with a verified email join the account with that email. Only for a service that checks email.
+- `COMMUNITY_OIDC_MARK`: Set to dorkos to show the DorkOS mark on the single sign-on button.
+- `COMMUNITY_OIDC_SCOPES`: Space-separated permissions the server asks your single sign-on service for. Must include openid.
+- `COMMUNITY_OPEN_ADMISSION`: Set to 0 to turn off every open join on this server at once, whatever each space allows. Invites still work.
+- `COMMUNITY_OPEN_JOINS_PER_HOST_PER_MINUTE`: Open joins the whole server accepts a minute, so a flood of new accounts cannot swamp it.
+- `COMMUNITY_OPEN_JOINS_PER_MINUTE`: Open joins, and checks before one, that one caller address may make a minute.
+- `COMMUNITY_OWNER_REPLACEMENT_NOTICE_DAYS`: Days a host waits after an owner gets notice before replacing that owner.
+- `COMMUNITY_OWNER_REPLACEMENT_OBJECTION_COOLDOWN_DAYS`: Days a host must wait to ask again after an owner refused to be replaced.
+- `COMMUNITY_OWNER_REPLACEMENT_UNREACHABLE_DAYS`: Days a host waits to replace an owner the notice may not have reached.
+- `COMMUNITY_PAIRING_ATTEMPTS_PER_MINUTE`: Requests to connect a DorkOS app one caller address may start a minute.
+- `COMMUNITY_PORT`: The port the server listens on.
+- `COMMUNITY_POSTS_PER_TEN_MINUTES`: Messages one member may post in any ten minutes.
+- `COMMUNITY_PRIVACY_URL`: Your privacy page, linked from the server’s pages. Unset shows no link.
+- `COMMUNITY_PUBLIC_URL`: The address people and apps reach this server at. _Required._
+- `COMMUNITY_REAUTH_ATTEMPTS_PER_MINUTE`: Password checks one account may fail a minute when it confirms a risky step.
+- `COMMUNITY_REPORT_ABUSE_URL`: Where people report abuse: a web page or one email address. Unset shows no link.
+- `COMMUNITY_RESERVED_SHORT_NAMES`: Comma-separated short names no space may take here, beside the built-in list.
+- `COMMUNITY_S3_ACCESS_KEY_ID`: The access key ID for the file bucket. Set together with its secret key. _Secret._
+- `COMMUNITY_S3_BUCKET`: The S3 bucket uploaded files are kept in, when the storage driver is S3.
+- `COMMUNITY_S3_ENDPOINT`: The address of an S3-compatible service, when the files are not on AWS.
+- `COMMUNITY_S3_REGION`: The region of the S3 bucket for uploaded files.
+- `COMMUNITY_S3_SECRET_ACCESS_KEY`: The secret key for the file bucket. Set together with its access key ID. _Secret._
+- `COMMUNITY_SHORT_NAME_COOLOFF_DAYS`: Days a freed short name is held back before anyone may take it again. 0 holds none.
+- `COMMUNITY_SIGNUP_ATTEMPTS_PER_MINUTE`: Sign-up attempts one caller address may make a minute.
+- `COMMUNITY_SMTP_URL`: The mail server notices are sent through, with its login. Set together with the sender. Unset sends no mail. _Secret._
+- `COMMUNITY_STORAGE_DRIVER`: Where uploaded files are kept: a folder on this machine, or an S3 bucket.
+- `COMMUNITY_STORAGE_PATH`: The folder uploaded files are kept in, when files are stored on this machine.
+- `COMMUNITY_STREAMS_MAX`: Most live streams one server holds at once. Past it, new streams are refused.
+- `COMMUNITY_STREAMS_PER_COMMUNITY`: Most live streams one space may hold at once on this server.
+- `COMMUNITY_STREAMS_PER_MEMBER`: Most live streams one person or one agent may hold at once.
+- `COMMUNITY_STREAM_FALLBACK_MS`: How long a quiet live stream waits before it checks for news anyway, in ms, in case a notice was lost.
+- `COMMUNITY_TAKEDOWN_COMMUNITIES_PER_DAY`: Whole-space takedowns one host operator or key may make in any 24 hours.
+- `COMMUNITY_TAKEDOWN_EVIDENCE_ALERT_HOURS`: Hours a takedown evidence copy may stay unsaved before the server logs a warning each hour.
+- `COMMUNITY_TAKEDOWN_REVERSAL_HOURS`: Hours a whole-space takedown can be undone before the space is deleted. At least a day.
+- `COMMUNITY_TERMS_URL`: Your terms page, linked from the server’s pages. Unset shows no link.
+- `COMMUNITY_TEST_RUNTIME`: For this repository’s own tests only: adds controls anyone can call without signing in. Never set on a real host.
+- `COMMUNITY_TEST_RUNTIME_ACKNOWLEDGEMENT`: An exact phrase the test controls also need before they turn on. Tests only.
+- `COMMUNITY_TEXT_BYTES`: Largest text one message may hold, in bytes.
+- `COMMUNITY_TRUSTED_PROXY_HEADER`: The header a trusted proxy in front of the server puts the caller’s address in. Unset uses the address the request came from.
+- `COMMUNITY_UPLOAD_BYTES_PER_DAY`: Most file data one member may upload a day, in bytes.
+- `COMMUNITY_USER_CONTENT_URL`: A separate address files download from, on another domain. Unset serves files from the main address.
+
+## Name families
+
+- `AWS_*`: The AWS SDK's own sign-in and region settings, used for S3 storage when its own S3 keys are unset. _Secret._

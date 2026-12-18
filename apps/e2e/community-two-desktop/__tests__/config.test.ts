@@ -214,7 +214,7 @@ describe('two-Desktop remote mode (the live gate handoff)', () => {
   );
 });
 
-describe('two-Desktop Postgres on this machine, without Docker (GitHub macOS runners)', () => {
+describe('two-Desktop Postgres on this machine, without Docker', () => {
   const run = (env: Record<string, string>) =>
     readRunConfig({ [OPT_IN_VARIABLE]: '1', ...env }, [], mac);
 

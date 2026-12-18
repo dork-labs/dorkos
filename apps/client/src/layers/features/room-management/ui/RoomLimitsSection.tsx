@@ -92,9 +92,9 @@ export function RoomLimitsSection({ room }: RoomLimitsSectionProps) {
       trigger="Automatic replies"
       badge={
         stance === 'unlimited' ? (
-          <Badge variant="secondary">Not limited</Badge>
+          <Badge>Not limited</Badge>
         ) : hasOverrides ? (
-          <Badge variant="secondary">Custom</Badge>
+          <Badge>Custom</Badge>
         ) : undefined
       }
     >

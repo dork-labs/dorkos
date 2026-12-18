@@ -24,7 +24,7 @@
 # lockfile drops the `overrides:` block this repo's root package.json declares,
 # so every job on the PR dies at `pnpm install --frozen-lockfile` with
 # ERR_PNPM_LOCKFILE_CONFIG_MISMATCH. That is repaired automatically on
-# Dependabot branches by .github/workflows/dependabot-lockfile-repair.yml —
+# Dependabot branches by .github/workflows/ci-dependabot-lockfile-repair.yml —
 # read its header before assuming a red Dependabot PR needs hand repair.
 #
 # Dependabot also regenerates the lockfile in pnpm's own compact style rather

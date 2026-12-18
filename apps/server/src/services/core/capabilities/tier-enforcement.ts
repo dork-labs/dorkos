@@ -151,6 +151,7 @@ import {
   APPROVAL_TOKEN_HEADER,
   approvalMessage,
   approvalDeclineMessage,
+  mismatchNote,
   needsApprovalClause,
   retryGuidance,
   REVOKED_ACCESS_MESSAGE,
@@ -892,7 +893,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
    * that to the in-session hold. `awaiting_decision` echoes an existing approval
    * and is built inline below, so the compiler now keeps the two apart.
    */
-  const ask = (reason: FreshAskReason): TierEnforcementDecision => {
+  const ask = (reason: FreshAskReason, note?: string): TierEnforcementDecision => {
     // A turn nobody is watching (a scheduled run, an automatic carry-over) fails
     // at once with a reason instead of raising a card nobody can answer (DOR-3394).
     if (turnHasNobodyToAsk(requestingSession?.sessionId)) {
@@ -973,7 +974,12 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
       approvalToken: ticket.token,
       expiresAt: ticket.expiresAt,
       reason,
-      message: approvalMessage(reason, action.title, tier, action.id, blockedAsk, request.spendAsk),
+      message: [
+        approvalMessage(reason, action.title, tier, action.id, blockedAsk, request.spendAsk),
+        note,
+      ]
+        .filter(Boolean)
+        .join(' '),
       retry: retryGuidance(retryChannel, interactive),
     };
     audit({ action, ...attributed, decision: { outcome: 'approval_required', payload } });
@@ -1040,7 +1046,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     case 'consumed':
       return ask('already_used');
     case 'mismatched':
-      return ask('wrong_action');
+      return ask('wrong_action', mismatchNote(result.differs));
     case 'unknown':
       return ask('unknown_token');
   }

@@ -194,7 +194,7 @@ function buildInstallResult(manifest: MarketplacePackageManifest): InstallResult
 function buildDeps(): {
   deps: InstallerDeps;
   resolver: { resolve: ReturnType<typeof vi.fn> };
-  fetcher: { fetchFromGit: ReturnType<typeof vi.fn> };
+  fetcher: { fetchPackage: ReturnType<typeof vi.fn> };
   previewBuilder: { build: ReturnType<typeof vi.fn> };
   pluginFlow: {
     install: ReturnType<typeof vi.fn>;
@@ -208,7 +208,7 @@ function buildDeps(): {
   logger: Logger;
 } {
   const resolver = { resolve: vi.fn() };
-  const fetcher = { fetchFromGit: vi.fn(), fetchPackage: vi.fn() };
+  const fetcher = { fetchPackage: vi.fn() };
   const previewBuilder = { build: vi.fn() };
   const pluginFlow = { install: vi.fn(), refreshExtensionCopies: vi.fn() };
   const agentFlow = { install: vi.fn() };
@@ -264,7 +264,7 @@ function wireLocalResolution(
 /** Configure a resolver + fetcher combo that returns a git-backed package. */
 function wireGitResolution(
   resolver: { resolve: ReturnType<typeof vi.fn> },
-  fetcher: { fetchFromGit: ReturnType<typeof vi.fn> },
+  fetcher: { fetchPackage: ReturnType<typeof vi.fn> },
   packageName: string,
   marketplaceName: string,
   fetchedPath = '/tmp/cached-pkg'
@@ -273,10 +273,10 @@ function wireGitResolution(
     kind: 'marketplace',
     packageName,
     marketplaceName,
-    gitUrl: `https://example.com/${packageName}.git`,
+    pluginSource: { source: 'url', url: `https://example.com/${packageName}.git` },
   };
   resolver.resolve.mockResolvedValue(resolved);
-  fetcher.fetchFromGit.mockResolvedValue({
+  fetcher.fetchPackage.mockResolvedValue({
     path: fetchedPath,
     commitSha: 'abc123',
     fromCache: false,
@@ -388,9 +388,11 @@ describe('MarketplaceInstaller', () => {
       const installer = new MarketplaceInstaller(deps);
       await installer.install({ name: 'git-plugin', marketplace: 'dorkos-community' });
 
-      expect(fetcher.fetchFromGit).toHaveBeenCalledWith({
+      expect(fetcher.fetchPackage).toHaveBeenCalledWith({
         packageName: 'git-plugin',
-        gitUrl: 'https://example.com/git-plugin.git',
+        source: { source: 'url', url: 'https://example.com/git-plugin.git' },
+        marketplaceRoot: undefined,
+        pluginRoot: undefined,
         force: undefined,
       });
       expect(mockedValidatePackage).toHaveBeenCalledWith('/tmp/cached/git-plugin', {
@@ -433,7 +435,6 @@ describe('MarketplaceInstaller', () => {
         pluginRoot: './plugins',
         force: undefined,
       });
-      expect(fetcher.fetchFromGit).not.toHaveBeenCalled();
       expect(mockedValidatePackage).toHaveBeenCalledWith('/tmp/cached/code-reviewer', {
         localSource: false,
       });
@@ -467,7 +468,6 @@ describe('MarketplaceInstaller', () => {
         /isn't one DorkOS can fetch a marketplace from/
       );
       expect(fetcher.fetchPackage).not.toHaveBeenCalled();
-      expect(fetcher.fetchFromGit).not.toHaveBeenCalled();
     });
 
     it('refuses a marketplace address that begins with a dash (git option injection)', async () => {
@@ -848,7 +848,7 @@ describe('MarketplaceInstaller', () => {
   });
 
   describe('install() provenance (DOR-147)', () => {
-    it('records sourceRepo and the resolved commitSha for a legacy gitUrl install', async () => {
+    it('records sourceRepo and the resolved commitSha for a git url install', async () => {
       const { deps, resolver, fetcher, pluginFlow, previewBuilder } = buildDeps();
       const manifest = buildPluginManifest({ name: 'git-plugin' });
 

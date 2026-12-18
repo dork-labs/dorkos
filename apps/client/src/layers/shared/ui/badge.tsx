@@ -66,21 +66,6 @@ const badgeVariants = cva(
   }
 );
 
-/**
- * The old fill axis. Every value now draws the one tint, and `destructive`
- * resolves to `tone="error"`.
- *
- * @deprecated since 0.135, remove in 0.155; remove earlier with the Badge codemod (Phase 2 PR B).
- */
-type BadgeVariant = 'default' | 'secondary' | 'destructive' | 'outline' | null;
-
-/**
- * The old shape axis. Every badge is a pill now.
- *
- * @deprecated since 0.135, remove in 0.155; remove earlier with the Badge codemod (Phase 2 PR B).
- */
-type BadgeShape = 'default' | 'pill' | null;
-
 /** Everything a badge draws. */
 export interface BadgeProps extends React.ComponentProps<'span'> {
   /** What the badge means. Defaults to `neutral`. */
@@ -96,16 +81,11 @@ export interface BadgeProps extends React.ComponentProps<'span'> {
   live?: boolean;
   /** Render the caller's own element as the badge: a link, a `<dd>`. */
   asChild?: boolean;
-  /** @deprecated since 0.135, remove in 0.155. See {@link BadgeVariant}. */
-  variant?: BadgeVariant;
-  /** @deprecated since 0.135, remove in 0.155. See {@link BadgeShape}. */
-  shape?: BadgeShape;
 }
 
-/** The tone a badge draws, after the deprecated `variant` and `info` resolve. */
-function resolveTone(tone: BadgeTone | null | undefined, variant: BadgeVariant | undefined) {
+/** The tone a badge draws, after `info` resolves. */
+function resolveTone(tone: BadgeTone | null | undefined) {
   if (tone && tone !== 'info') return tone;
-  if (!tone && variant === 'destructive') return 'error';
   return 'neutral';
 }
 
@@ -134,12 +114,10 @@ function Badge({
   icon,
   live = false,
   asChild = false,
-  variant,
-  shape: _shape,
   children,
   ...props
 }: BadgeProps) {
-  const resolved = resolveTone(tone, variant);
+  const resolved = resolveTone(tone);
   const Icon = icon === undefined ? TONE_ICON[resolved] : icon;
   const Comp = asChild ? Slot.Root : 'span';
 

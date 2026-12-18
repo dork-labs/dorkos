@@ -181,8 +181,8 @@ function ProgramRow({ program, onEdit }: { program: ProgramView; onEdit: () => v
       <div className="min-w-0">
         <p className="flex items-center gap-2 truncate text-sm font-medium">
           <span className="truncate">{program.name}</span>
-          {program.savedKey && <Badge variant="secondary">Command line</Badge>}
-          {!program.enabled && <Badge variant="secondary">Off</Badge>}
+          {program.savedKey && <Badge>Command line</Badge>}
+          {!program.enabled && <Badge>Off</Badge>}
         </p>
         <p className="text-muted-foreground text-xs">
           {level} · {reachText(program)}

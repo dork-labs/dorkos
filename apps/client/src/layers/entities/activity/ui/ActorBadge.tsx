@@ -29,11 +29,7 @@ export function ActorBadge({ actorType, actorLabel, agentColor, className }: Act
   const Icon = config.icon;
 
   if (actorType === 'user') {
-    return (
-      <Badge shape="pill" variant="outline" className={cn('text-muted-foreground', className)}>
-        {actorLabel}
-      </Badge>
-    );
+    return <Badge className={cn('text-muted-foreground', className)}>{actorLabel}</Badge>;
   }
 
   if (actorType === 'agent') {

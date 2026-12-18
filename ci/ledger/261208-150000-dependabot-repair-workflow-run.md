@@ -5,9 +5,9 @@ kind: incident-fix
 status: proposed
 actor: agent
 gates:
-  - wf.dependabot-lockfile-repair.find-pr
-  - wf.dependabot-lockfile-repair.repair-lockfile
-  - wf.dependabot-lockfile-repair-request.request
+  - wf.ci-dependabot-lockfile-repair.find-pr
+  - wf.ci-dependabot-lockfile-repair.repair-lockfile
+  - wf.ci-dependabot-lockfile-repair-request.request
 prs: []
 hypothesis:
   metric: tracked.dependabot-repair-runs

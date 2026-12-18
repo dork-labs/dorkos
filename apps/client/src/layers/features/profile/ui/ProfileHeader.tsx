@@ -125,23 +125,11 @@ export function ProfileHeader({
       <div className="mt-2 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1">
         <h2 className="text-center text-base font-semibold">{member.displayName}</h2>
         {/* Flags on a row, never branches: the portrait is the same portrait. */}
-        {member.isSelf && (
-          <Badge size="xs" variant="secondary">
-            you
-          </Badge>
-        )}
-        {member.agent?.isSystem && (
-          <Badge size="xs" variant="outline">
-            system
-          </Badge>
-        )}
-        {member.agent?.isDefault && (
-          <Badge size="xs" variant="outline">
-            default
-          </Badge>
-        )}
+        {member.isSelf && <Badge size="xs">you</Badge>}
+        {member.agent?.isSystem && <Badge size="xs">system</Badge>}
+        {member.agent?.isDefault && <Badge size="xs">default</Badge>}
         {pause && (
-          <Badge size="xs" variant="secondary" data-testid="profile-paused-badge">
+          <Badge size="xs" data-testid="profile-paused-badge">
             paused
           </Badge>
         )}

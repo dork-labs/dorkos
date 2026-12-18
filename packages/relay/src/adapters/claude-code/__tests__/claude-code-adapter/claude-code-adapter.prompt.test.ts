@@ -200,7 +200,7 @@ describe('ClaudeCodeAdapter', () => {
   it('gives different contextIds distinct sessions and reuses the session for the same contextId', async () => {
     const agentSessionStore = createMockSessionStore();
     // The SDK assigns a real UUID per scope on first message, so the mapping persists.
-    vi.mocked(agentManager.getSdkSessionId!).mockImplementation((key: string) => `sdk-${key}`);
+    vi.mocked(agentManager.getInternalSessionId!).mockImplementation((key: string) => `sdk-${key}`);
     const isolated = new ClaudeCodeAdapter(
       'claude-code',
       { defaultCwd: '/tmp' },

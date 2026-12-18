@@ -8,6 +8,7 @@ import type {
 } from '@dorkos/shared/approval-schemas';
 import { cn } from '@/layers/shared/lib';
 import { ApprovalFullDetailSheet } from './ApprovalFullDetailSheet';
+import { MarketplaceFileChanges } from './MarketplaceFileChanges';
 
 /** How each install group is headed, most powerful first (spec v1.1 call 5). */
 const INSTALL_GROUPS: readonly { label: string; kinds: readonly MarketplaceRiskKind[] }[] = [
@@ -172,7 +173,12 @@ function verdictOf(summary: MarketplaceApprovalSummary, pkg: MarketplacePackageS
   if (count === 0) {
     return {
       lead: 'No new power.',
-      rest: `It runs the same ${pkg.unchangedCount} things it runs now.`,
+      rest:
+        pkg.unchangedCount === 0
+          ? ''
+          : pkg.unchangedCount === 1
+            ? 'It runs the same 1 thing it runs now.'
+            : `It runs the same ${pkg.unchangedCount} things it runs now.`,
     };
   }
   return {
@@ -233,6 +239,7 @@ function PackageBlock({
             : `${pkg.unchangedLibraryCount} npm libraries it already downloads stay the same`}
         </p>
       )}
+      {pkg.files && <MarketplaceFileChanges files={pkg.files} />}
     </div>
   );
 }

@@ -218,7 +218,9 @@ describe('AdapterManager start-failure logging never leaks a token into the real
     });
 
     const manager = new AdapterManager(registry, '/home/test/.dork/relay/adapters.json', {
-      agentManager: { ensureSession: vi.fn(), sendMessage: vi.fn() } as never,
+      agentRuntimes: new Map([
+        ['claude-code', { ensureSession: vi.fn(), sendMessage: vi.fn() } as never],
+      ]),
       traceStore: { insertSpan: vi.fn(), updateSpan: vi.fn() } as never,
       // DOR-280 secret materialization needs a store — the config's token
       // is already cleartext test data, not something this test exercises.

@@ -95,7 +95,7 @@ describe('only the main canary saves, and only build entries', () => {
     expect(workflow.split(`key: ${KEY}\n`).length - 1).toBe(3);
   });
 
-  // Not on a push run (DOR-5130): build-cache.yml saves the same key after every merge.
+  // Not on a push run (DOR-5130): ci-build-cache.yml saves the same key after every merge.
   // Never on a rolling-bisect run (DOR-5254): it tests an older merge, so it
   // must not save under main head's sha.
   it("trims to the build step's entries on refs/heads/main, shard 1, off push, never on a bisect, before the save", () => {

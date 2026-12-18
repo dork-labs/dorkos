@@ -14,8 +14,8 @@ import { resolveLinkTelemetryInstanceId } from './link-telemetry.js';
 
 /**
  * Default telemetry-instance-id resolver backed by the live config + server env.
- * Returns the anonymous per-install id only when the operator opted into linking
- * analytics (`telemetry.linkAnalyticsToAccount`) and no env kill switch is set;
+ * Returns the anonymous per-install id only when the account link is in force
+ * (`resolveAccountLinkConsent`: it follows usage sharing) and no env kill switch is set;
  * otherwise `undefined`, so the descriptor omits it.
  */
 export function resolveConfiguredLinkTelemetryInstanceId(): Promise<string | undefined> {

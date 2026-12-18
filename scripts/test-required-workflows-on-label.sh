@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fixture suite: .github/workflows/required-workflows-on-label-pr.yml re-runs
+# Fixture suite: .github/workflows/queue-required-workflows-on-label.yml re-runs
 # the required workflows' runs on a pull request's head when a label they read
 # changes (DOR-5242 follow-up). The step's run block is taken from the workflow
 # and run against a stub gh, so the rows test the shipped text. Its
@@ -9,9 +9,9 @@
 set -uo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-wf=${1:-$repo_root/.github/workflows/required-workflows-on-label-pr.yml}
+wf=${1:-$repo_root/.github/workflows/queue-required-workflows-on-label.yml}
 case "$(basename "$wf")" in
-  required-workflows-on-label-pr.yml) trigger=pull_request group=required-workflows-on-label-pr ;;
+  queue-required-workflows-on-label.yml) trigger=pull_request group=required-workflows-on-label-pr ;;
   *) echo "unknown workflow file: $wf" >&2; exit 2 ;;
 esac
 module=$repo_root/.github/scripts/required-workflow-runs.jq

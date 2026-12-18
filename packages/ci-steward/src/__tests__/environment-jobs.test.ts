@@ -44,7 +44,7 @@ describe('checkEnvironmentJobs on the real workflows', () => {
     ],
     [
       'a local action in a job that names an environment',
-      'neon-preview-sweep.yml',
+      'ci-neon-preview-sweep.yml',
       swap(`actions/checkout@${SHA} # v7.0.1`, './.github/actions/checkout'),
       'sweep: ./.github/actions/checkout',
     ],
@@ -88,6 +88,7 @@ describe('checkEnvironmentJobs on the real workflows', () => {
       );
     expect(uses.map(([n]) => n).sort()).toEqual([
       'auto-revert.yml',
+      'ci-dependabot-lockfile-repair.yml',
       // One mint per write step: the cut, the tag, and advance's SURFACES, BACKMERGE and
       // REBACKMERGE (DOR-5574).
       'daily-release.yml',
@@ -95,7 +96,6 @@ describe('checkEnvironmentJobs on the real workflows', () => {
       'daily-release.yml',
       'daily-release.yml',
       'daily-release.yml',
-      'dependabot-lockfile-repair.yml',
       'queue-reentry.yml',
       'queue-repeat-guard.yml',
       'review-redispatch.yml',
@@ -108,13 +108,13 @@ describe('checkEnvironmentJobs on the real workflows', () => {
   it.each([
     [
       'reads an environment secret without naming the environment',
-      'neon-preview-sweep.yml',
+      'ci-neon-preview-sweep.yml',
       NO_AUTOMATION,
       'sweep',
     ],
     [
       'reads a secret named in lower case (GitHub contexts ignore case)',
-      'neon-preview-sweep.yml',
+      'ci-neon-preview-sweep.yml',
       (t: string) => NO_AUTOMATION(t).replace('secrets.NEON_API_KEY', 'secrets.neon_api_key'),
       'sweep',
     ],
@@ -131,9 +131,12 @@ describe('checkEnvironmentJobs on the real workflows', () => {
   });
 
   it('fails when a workflow-level env: reads an environment secret', () => {
-    const change = swap('\njobs:\n', '\nenv:\n  K: ${{ secrets.neon_api_key }}\n\njobs:\n');
-    expect(run({ file: 'neon-preview-sweep.yml', change })).toEqual([
-      ['environment-secrets/workflow-env', '.github/workflows/neon-preview-sweep.yml', 'env'],
+    const change = swap(
+      "  DO_NOT_TRACK: '1'\n",
+      "  DO_NOT_TRACK: '1'\n  K: ${{ secrets.neon_api_key }}\n"
+    );
+    expect(run({ file: 'ci-neon-preview-sweep.yml', change })).toEqual([
+      ['environment-secrets/workflow-env', '.github/workflows/ci-neon-preview-sweep.yml', 'env'],
     ]);
   });
 
@@ -154,21 +157,24 @@ describe('checkEnvironmentJobs on the real workflows', () => {
       'sweep',
     ],
   ])('fails when a job uses %s, even inside its environment', (_label, change, where) => {
-    expect(run({ file: 'neon-preview-sweep.yml', change })).toEqual([
-      ['environment-secrets/wholesale', '.github/workflows/neon-preview-sweep.yml', where],
+    expect(run({ file: 'ci-neon-preview-sweep.yml', change })).toEqual([
+      ['environment-secrets/wholesale', '.github/workflows/ci-neon-preview-sweep.yml', where],
     ]);
   });
 
   it('fails when a workflow-level env: dumps every secret', () => {
-    const change = swap('\njobs:\n', '\nenv:\n  ALL: ${{ toJSON(secrets) }}\n\njobs:\n');
-    expect(run({ file: 'neon-preview-sweep.yml', change })).toEqual([
-      ['environment-secrets/wholesale', '.github/workflows/neon-preview-sweep.yml', 'env'],
+    const change = swap(
+      "  DO_NOT_TRACK: '1'\n",
+      "  DO_NOT_TRACK: '1'\n  ALL: ${{ toJSON(secrets) }}\n"
+    );
+    expect(run({ file: 'ci-neon-preview-sweep.yml', change })).toEqual([
+      ['environment-secrets/wholesale', '.github/workflows/ci-neon-preview-sweep.yml', 'env'],
     ]);
   });
 
   it("still accepts a literal secrets['NAME'] inside the environment", () => {
     const change = swap('secrets.NEON_API_KEY', "secrets['NEON_API_KEY']");
-    expect(run({ file: 'neon-preview-sweep.yml', change })).toEqual([]);
+    expect(run({ file: 'ci-neon-preview-sweep.yml', change })).toEqual([]);
   });
 
   it('leaves a shell array named secrets alone: only expressions count', () => {
@@ -176,7 +182,7 @@ describe('checkEnvironmentJobs on the real workflows', () => {
       'NEON_API_KEY: ${{ secrets.NEON_API_KEY }}',
       "NEON_API_KEY: ${{ secrets.NEON_API_KEY }}\n          LIST: '${secrets[@]}'"
     );
-    expect(run({ file: 'neon-preview-sweep.yml', change })).toEqual([]);
+    expect(run({ file: 'ci-neon-preview-sweep.yml', change })).toEqual([]);
   });
 });
 

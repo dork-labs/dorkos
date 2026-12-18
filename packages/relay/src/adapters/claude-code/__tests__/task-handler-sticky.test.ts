@@ -25,7 +25,7 @@ function mockAgentManager(): AgentRuntimeLike {
     ),
     // Models the SDK remap: after the turn, the session's real id differs from
     // the key it was handed. The handler must persist THIS, not the key.
-    getSdkSessionId: vi.fn().mockReturnValue('sdk-real-after-turn'),
+    getInternalSessionId: vi.fn().mockReturnValue('sdk-real-after-turn'),
     approveTool: vi.fn().mockReturnValue(true),
     interruptQuery: vi.fn().mockResolvedValue(true),
   } as unknown as AgentRuntimeLike;
@@ -91,7 +91,7 @@ describe('handleTasksMessage sticky session (DOR-1571)', () => {
       'do the thing',
       expect.anything()
     );
-    // The run row records the RUNTIME's own id after the turn (via getSdkSessionId),
+    // The run row records the RUNTIME's own id after the turn (via getInternalSessionId),
     // so the next fire resumes it and the run opens the real transcript — not the
     // key the handler was passed.
     expect(taskStore.updateRun).toHaveBeenCalledWith(

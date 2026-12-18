@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Work out the THIN test plan for one pull request push (DOR-5579 step 4,
-# ledger 261216-123440). thin-pr-shadow.yml runs this on every non-draft pull
+# ledger 261216-123440). check-thin-pr-shadow.yml runs this on every non-draft pull
 # request, runs the unit half of the plan on one or two shards
 # (scripts/thin-pr-unit.sh), and uploads the plan with its timings. Nothing
 # reads the answer to gate anything: the shadow lane never fails and is never

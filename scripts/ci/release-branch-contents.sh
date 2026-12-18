@@ -21,8 +21,8 @@
 #     `chore(release): v<X.Y.Z>`, setting VERSION to X.Y.Z, and touching only
 #     release metadata:
 #     VERSION, the changelogs, the five package.json files (version only),
-#     fragment deletions, the rolling changelog archive, the blog post and the
-#     product media archive. Workflow, tool and lockfile paths are refused by
+#     fragment deletions and the rolling changelog archive (the blog post and
+#     media archive ship later, in the notes PR). Workflow, tool and lockfile paths are refused by
 #     name; runnable code (config migrations, agent-release-notes.ts) is not
 #     metadata and lands on main before the cut;
 #   - merge and root commits, empty commits, shallow clones and read errors.

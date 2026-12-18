@@ -5,7 +5,7 @@ kind: experiment
 status: proposed
 actor: agent
 gates:
-  - wf.neon-preview-sweep.sweep
+  - wf.ci-neon-preview-sweep.sweep
 prs: [2128]
 hypothesis:
   metric: tracked.neon-preview-branches

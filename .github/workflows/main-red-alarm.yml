@@ -16,7 +16,7 @@ name: main-red-alarm
 # gets a "main schedule is red: <workflow>" issue, naming its owner, once its
 # newest 2 schedule runs in a row are red; those issues stay out of the red
 # budget too, and never escalate (Dec 8). A workflow that keeps its own red
-# issue (SELF_ALERTING in the script: windows-package-dry-run.yml) is left out.
+# issue (SELF_ALERTING in the script: desktop-windows-package-dry-run.yml) is left out.
 #
 # It replaces the laptop alarm, whose DorkOS schedule needed a person's
 # approval and never ran: main's full browser run was red from Nov 26 to
@@ -40,7 +40,7 @@ on:
       - db-check
       - docs-openapi-check
       - scripts-test
-      - Codex binary (macOS)
+      - codex-binary-macos
       - Evals
     # Evals runs on main only by schedule; the script reads its schedule runs.
     types: [completed]
@@ -59,6 +59,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 jobs:

@@ -97,16 +97,14 @@ function CardHeader({ d }: { d: AgentNodeData }) {
 
       {/* Runtime + capability badges */}
       <div className="mt-1 flex flex-wrap gap-1">
-        <Badge size="xs" variant="secondary">
-          {d.runtime}
-        </Badge>
+        <Badge size="xs">{d.runtime}</Badge>
         {d.capabilities.slice(0, 3).map((cap) => (
-          <Badge size="xs" key={cap} variant="outline">
+          <Badge size="xs" key={cap}>
             {cap}
           </Badge>
         ))}
         {overflowCount > 0 && (
-          <Badge size="xs" tone="neutral" variant="outline">
+          <Badge size="xs" tone="neutral">
             +{overflowCount}
           </Badge>
         )}
@@ -219,11 +217,7 @@ function ExpandedCard({ d, selected }: { d: AgentNodeData; selected?: boolean })
         {d.lastSeenAt && (
           <span className="text-muted-foreground text-3xs">{formatRelativeTime(d.lastSeenAt)}</span>
         )}
-        {d.behavior && (
-          <Badge size="xs" variant="outline">
-            {d.behavior.responseMode}
-          </Badge>
-        )}
+        {d.behavior && <Badge size="xs">{d.behavior.responseMode}</Badge>}
       </div>
 
       <Handle type="source" position={Position.Right} className="bg-muted-foreground!" />

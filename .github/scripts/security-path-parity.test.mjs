@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {
   joinPathEntries,
+  pathPatternFromWorkflow,
   securityDeepPathPattern,
   securityPathPattern,
   touchesSecurity,
@@ -22,7 +23,16 @@ const reference = joinPathEntries(referenceList);
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
 test('gate pattern equals Security reference and the installed interim checker', () => {
-  assert.equal(securityPathPattern(), reference, 'workflow differs from the approved reference');
+  assert.equal(securityPathPattern(), reference, 'the gate reads another list than the reference');
+  // security-gate.yml keeps a copy of both lists until it is retired: an older
+  // base copy of security-gate.mjs still reads them from its env.
+  const workflow = readFileSync(resolve(root, '.github/workflows/security-gate.yml'), 'utf8');
+  assert.equal(pathPatternFromWorkflow(workflow), reference, 'workflow copy differs from the list');
+  assert.equal(
+    /^ {2}SECURITY_DEEP_PATH_PATTERN: '(.+)'$/m.exec(workflow)?.[1],
+    securityDeepPathPattern(),
+    'workflow copy of the deep-review list differs from its home'
+  );
   // The host-only interim checker is deliberately absent on CI. Its reviewed
   // snapshot above always runs; a local installation must also match directly.
   const common = execFileSync('git', ['rev-parse', '--git-common-dir'], {
@@ -33,7 +43,7 @@ test('gate pattern equals Security reference and the installed interim checker',
   if (existsSync(interim)) {
     const pattern = /^re='([^']+)'$/m.exec(readFileSync(interim, 'utf8'))?.[1];
     assert.ok(pattern, 'interim checker pattern missing');
-    assert.equal(securityPathPattern(), pattern, 'workflow differs from the live interim checker');
+    assert.equal(securityPathPattern(), pattern, 'the list differs from the live interim checker');
   }
 });
 
@@ -61,7 +71,7 @@ test('the three homes hold the same entries, one per line, in the same order', (
   const block = /^ {2}SECURITY_PATH_PATTERN: \|-\n((?: {4}.*\n)+)/m.exec(workflow)?.[1];
   assert.ok(block, 'the workflow list is not a literal block');
   const fixture = entriesOf(referenceList);
-  assert.deepEqual(entriesOf(block), fixture, 'workflow entries differ from the fixture');
+  assert.deepEqual(entriesOf(block), fixture, 'workflow copy entries differ from the list');
   assert.deepEqual(
     entriesOf(swiftList() ?? ''),
     fixture,
@@ -187,6 +197,10 @@ const additions = [
   ['scripts/ci/community-pg-green.sh', 'scripts/test-community-pg-green.sh'],
   // The jq it runs decides the verdict, so it is gated too (Security, #5734).
   ['scripts/ci/community-pg-green.jq', 'scripts/ci/community-pg-green.jqx'],
+  // pr-gates accepts Security's pre-open read marker on this script's word, on a PR the cloud
+  // review refuses (Dec 16); its fixtures stay ungated. Its path list is under ci/security/.
+  ['scripts/ci/security-read.sh', 'scripts/test-security-read.sh'],
+  ['ci/security/lens-refused-paths', 'ci/security-lens-refused-paths'],
   // The release tag and publish gate (#4660): what it runs, the gate script's fixtures,
   // the release-branch proof, the CLI publish step and the required set the gate reads.
   [

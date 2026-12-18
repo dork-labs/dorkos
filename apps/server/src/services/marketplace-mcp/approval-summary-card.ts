@@ -43,7 +43,11 @@ import {
   placeOf,
   whenProgramsStart,
 } from './update-approval-detail.js';
-import { extensionDeclarationLines } from '../marketplace/preview/extension-disclosure.js';
+import {
+  extensionDeclarationLines,
+  fileCountsLine,
+  updateAppRows,
+} from '../marketplace/preview/extension-disclosure.js';
 import { libraryRow, unchangedLibrariesLine, updateLibraryRows } from './npm-library-lines.js';
 
 /** What a confirmation request carries that the summary reads. */
@@ -179,6 +183,7 @@ function updateSummary(update: ApprovableUpdate): MarketplacePackageSummary {
     update.installedNpmDependencies
   );
   const note = packageWaitNote(update);
+  const apps = updateAppRows(update, extensionRows, perAppWaitNote(update));
   return packageSummary(
     {
       name: update.packageName,
@@ -187,9 +192,10 @@ function updateSummary(update: ApprovableUpdate): MarketplacePackageSummary {
       toVersion: update.latestVersion,
       // Said once for the package, under its verdict, never inside one app's rows.
       ...(note && { note }),
+      ...(update.fileChanges && { files: update.fileChanges }),
     },
     [
-      ...extensionRows(update.extensions, baseline ? 'broader' : 'new', perAppWaitNote(update)),
+      ...apps.rows,
       ...rows,
       ...libraries.rows,
       // The same names and ranges can fetch other exact versions (DOR-2393).
@@ -203,7 +209,7 @@ function updateSummary(update: ApprovableUpdate): MarketplacePackageSummary {
           ]
         : []),
     ],
-    unchangedCount,
+    unchangedCount + apps.unchanged,
     libraries.unchangedCount
   );
 }
@@ -231,11 +237,16 @@ export function summaryDetail(summary: MarketplaceApprovalSummary): string {
         (risk.was ? `\n    was: ${risk.was}` : '')
     ),
     ...(pkg.unchangedCount > 0
-      ? [`  ${pkg.unchangedCount} things it already runs stay the same`]
+      ? [
+          pkg.unchangedCount === 1
+            ? '  1 thing it already runs stays the same'
+            : `  ${pkg.unchangedCount} things it already runs stay the same`,
+        ]
       : []),
     ...(pkg.unchangedLibraryCount
       ? [`  ${unchangedLibrariesLine(pkg.unchangedLibraryCount)}`]
       : []),
+    ...(pkg.files ? [`  ${fileCountsLine(pkg.files)}`] : []),
   ]);
   const room = APPROVAL_DETAIL_MAX_LENGTH - footer(blocks.length).length - 1;
   const kept: string[] = [];
@@ -304,10 +315,9 @@ export function planMarketplaceCard(req: SummarySource, fullText: string): Marke
     fullDetailLength: fullText.length,
   };
   // Screens-only apps stay visible, but do not spend the code-running cap.
-  const extensions = req.updates
-    ? req.updates.flatMap((update) => update.extensions ?? [])
-    : (req.preview?.extensions ?? []);
-  const screensOnly = extensions.filter((ext) => ext.hasServer === false).length;
+  const screensOnly = req.updates
+    ? req.updates.reduce((n, u) => n + updateAppRows(u, extensionRows).screensOnly, 0)
+    : (req.preview?.extensions ?? []).filter((ext) => ext.hasServer === false).length;
   const count = codeRowCount(allRows(summary)) - screensOnly;
   if (large && count > MARKETPLACE_SUMMARY_CODE_ROW_CAP) {
     return { kind: 'refuse', reason: overCapReason(req, count) };

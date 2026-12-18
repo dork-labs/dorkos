@@ -4,11 +4,11 @@ import { PlaygroundSection } from '../PlaygroundSection';
 import { ShowcaseLabel } from '../ShowcaseLabel';
 import { ShowcaseDemo } from '../ShowcaseDemo';
 import { ChatAppAnswerers, ConnectionStatusBanner } from '@/layers/features/relay';
-import type { RelayConnectionState } from '@/layers/entities/relay';
 import { BINDINGS_QUERY_KEY } from '@/layers/entities/binding';
 import type { AdapterBinding, CatalogInstance } from '@dorkos/shared/relay-schemas';
+import type { ConnectionState } from '@dorkos/shared/types';
 
-const CONNECTION_STATES: RelayConnectionState[] = ['disconnected', 'reconnecting'];
+const CONNECTION_STATES: ConnectionState[] = ['disconnected', 'reconnecting'];
 
 const TELEGRAM_BOT: CatalogInstance = {
   id: 'telegram-1',

@@ -24,10 +24,6 @@
       "types": "./src/schedule-schema.ts",
       "default": "./dist/schedule-schema.js"
     },
-    "./command-schema": {
-      "types": "./src/command-schema.ts",
-      "default": "./dist/command-schema.js"
-    },
     "./ui-template": {
       "types": "./src/ui-template.ts",
       "default": "./dist/ui-template.js"

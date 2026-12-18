@@ -64,6 +64,7 @@ describe('exact obsolete-action approval retirement', () => {
     expect(f.service.consume(ticket.token, { ...binding, inputHash: 'other' })).toEqual({
       outcome: 'mismatched',
       approvalId: ticket.approvalId,
+      differs: 'arguments',
     });
     expect(row(ticket.approvalId).consumedAt).toBeNull();
     expect(f.service.consume(ticket.token, binding)).toMatchObject({

@@ -57,7 +57,7 @@ function tripwire(): AgentRuntimeLike & Record<string, ReturnType<typeof vi.fn>>
     sendMessage: refuse('sendMessage'),
     interruptQuery: refuse('interruptQuery'),
     approveTool: vi.fn(() => false),
-    getSdkSessionId: vi.fn(() => undefined),
+    getInternalSessionId: vi.fn(() => undefined),
   } as unknown as AgentRuntimeLike & Record<string, ReturnType<typeof vi.fn>>;
 }
 

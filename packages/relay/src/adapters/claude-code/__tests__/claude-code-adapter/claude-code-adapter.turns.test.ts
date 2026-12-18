@@ -42,7 +42,7 @@ describe('ClaudeCodeAdapter', () => {
             yield { type: 'done', data: {} } as StreamEvent;
           })()
         ),
-        getSdkSessionId: vi.fn().mockReturnValue(undefined),
+        getInternalSessionId: vi.fn().mockReturnValue(undefined),
         approveTool: vi.fn(),
         interruptQuery: vi.fn().mockResolvedValue(true),
       };
@@ -380,7 +380,7 @@ describe('ClaudeCodeAdapter', () => {
       const serializedManager: AgentRuntimeLike = {
         ensureSession: vi.fn(),
         sendMessage: vi.fn().mockReturnValueOnce(hangingStream).mockReturnValueOnce(quickStream),
-        getSdkSessionId: vi.fn().mockReturnValue(undefined),
+        getInternalSessionId: vi.fn().mockReturnValue(undefined),
         approveTool: vi.fn(),
         interruptQuery: vi.fn().mockResolvedValue(true),
       };

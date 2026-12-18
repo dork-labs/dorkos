@@ -56,8 +56,8 @@ const SCRUB_REL = 'scripts/run-credential-free.sh';
 
 const TEST_WORKFLOW_REL = '.github/workflows/test.yml';
 const BROWSER_WORKFLOW_REL = '.github/workflows/browser-test.yml';
-const APP_FRAME_WORKFLOW_REL = '.github/workflows/app-frame-browser.yml';
-const HARNESS_WINDOWS_WORKFLOW_REL = '.github/workflows/harness-windows.yml';
+const APP_FRAME_WORKFLOW_REL = '.github/workflows/check-app-frame-browser.yml';
+const HARNESS_WINDOWS_WORKFLOW_REL = '.github/workflows/check-harness-windows.yml';
 const WORKFLOWS_DIR_REL = '.github/workflows';
 
 const workflowFile = readFileSync(path.join(repoRoot, WORKFLOW_REL), 'utf8');
@@ -119,7 +119,7 @@ describe('credential-free-build workflow', () => {
     // reports NOTHING — not success — so the required context never arrives and
     // the queue waits it out, which is the same stall by another route. The
     // scope decision belongs inside the job, as a step `if:`, where a skipped
-    // step still leaves the context reported (site-build.yml's header).
+    // step still leaves the context reported (check-site-build.yml's header).
     expect(
       /^\s+paths(-ignore)?:/m.test(onBlock),
       `${WORKFLOW_REL} gained a workflow-level \`paths:\` filter. A path-filtered workflow ` +
@@ -350,8 +350,8 @@ describe('credential-free-build workflow', () => {
   // test.yml installs in three jobs that key it: community-pg, test-shard and
   // test-binary (DOR-4190).
   // browser-test.yml installs in three jobs: browser-smoke, browser-shard and
-  // first-run (copy-spec-drift moved into typecheck, DOR-4937). app-frame-browser.yml and the Windows
-  // harness-windows.yml install in one each, and so does every job that used
+  // first-run (copy-spec-drift moved into typecheck, DOR-4937). check-app-frame-browser.yml and the Windows
+  // check-harness-windows.yml install in one each, and so does every job that used
   // setup-node's `cache: pnpm` on a pull request or merge group until ledger
   // 261117-141554 (evals.yml has two).
   //
@@ -393,7 +393,7 @@ describe('credential-free-build workflow', () => {
       ['.github/workflows/evals.yml', 2, 2],
       ['.github/workflows/lint.yml', 1, 1],
       ['.github/workflows/scripts-test.yml', 1, 1],
-      ['.github/workflows/site-build.yml', 1, 0],
+      ['.github/workflows/check-site-build.yml', 1, 0],
       ['.github/workflows/typecheck.yml', 2, 1],
     ] as const) {
       const text = readFileSync(path.join(repoRoot, rel), 'utf8');
