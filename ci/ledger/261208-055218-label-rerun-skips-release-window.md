@@ -4,7 +4,7 @@ title: A label change no longer re-runs release-window, and security-gate dates 
 kind: incident-fix
 status: proposed
 actor: agent
-gates: [wf.required-workflows-on-label-pr.rerun, wf.security-gate.security-gate]
+gates: [wf.queue-required-workflows-on-label.rerun, wf.security-gate.security-gate]
 prs: []
 hypothesis:
   metric: tracked.escaped

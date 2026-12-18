@@ -300,10 +300,12 @@ gates:
     source: .github/workflows/queue-reentry.yml
     purpose: Never gates a merge. After the merge queue itself takes a PR out, turns auto-merge back on once its head is green and mergeable (at most twice per head, never after a person's dequeue, a hold or a repeat failure), and asks the author once per head to merge main when it conflicts; also tells the author, once per head, of any PR with auto-merge on that conflicts with main, since GitHub then runs no checks or review on it (DOR-5098); and enqueues, once per head, a PR GitHub left out of the queue with auto-merge on for 30+ minutes and every required check green, unless someone other than the merge-tail app turned auto-merge off or dequeued it since (DOR-5633).
 
-  # --- security-verdict.yml ---
-  - id: wf.required-workflows-on-label-pr.rerun
-    source: .github/workflows/required-workflows-on-label-pr.yml
+  # --- queue-required-workflows-on-label.yml ---
+  - id: wf.queue-required-workflows-on-label.rerun
+    source: .github/workflows/queue-required-workflows-on-label.yml
     purpose: Never gates a merge. Owned by ci-steward. When hold, requeue-ok or security-reviewed is added or removed, re-runs the latest completed run of each required workflow (org ruleset 28474099's fixed ids) on the pull request's head, since the ruleset's copies do not run on label events. On pull_request since its pull_request_target original stopped starting (ledgers 261206-020000, 261208-120500).
+
+  # --- security-verdict.yml ---
   - id: wf.security-verdict.poster
     source: .github/workflows/security-verdict.yml
     purpose: Never gates a merge. Reads which bot posts the security-verdict status from main's pinned SECURITY_VERDICT_BOT_USER_ID in ci/security/signoff.sh (0 is GitHub Actions; any other id is the dedicated verdict App), so the poster switches with pr-gates and the release gate.
@@ -410,9 +412,9 @@ gates:
     outside_account: The cloud verdict comes from the Claude review, which runs on the subscription behind CLAUDE_CODE_OAUTH_TOKEN (wf.claude-code-review.review).
     second_path: The review's second credential, CLAUDE_CODE_OAUTH_TOKEN_FALLBACK or the opt-in CLAUDE_REVIEW_API_KEY, tried in the same run (DOR-5189), so the cloud verdict needs no person. Security's signed marker stays an exception path, not the second path.
 
-  # --- hold-reason.yml ---
-  - id: wf.hold-reason.hold-reason
-    source: .github/workflows/hold-reason.yml
+  # --- queue-hold-reason.yml ---
+  - id: wf.queue-hold-reason.hold-reason
+    source: .github/workflows/queue-hold-reason.yml
     purpose: Advisory; flags a PR carrying the hold label with no comment starting hold, so every hold says why and who lifts it.
 
   # --- not-held.yml ---

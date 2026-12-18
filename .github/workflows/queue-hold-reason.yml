@@ -1,4 +1,4 @@
-name: hold-reason
+name: queue-hold-reason
 
 # Advisory, never required: a pull request carrying `hold` should also carry a
 # comment starting `hold:` that says why, and who lifts it.

@@ -54,7 +54,7 @@
 #   4. `gh pr create` with every label at creation, so the `opened` event and
 #      the review see them. With `--hold`, `hold` is one of them and the reason
 #      is posted straight after as a one-line comment, `hold: <reason>`, which
-#      the hold-reason workflow looks for. Without `--hold` the PR never gets
+#      the queue-hold-reason workflow looks for. Without `--hold` the PR never gets
 #      `hold`, from here or from `--extra-label`.
 #   5. Auto-merge (DOR-5107, under DOR-5098): `gh pr merge --auto`, so the PR
 #      merges as soon as every required check is green, with nobody arming it.

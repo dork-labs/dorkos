@@ -1,4 +1,4 @@
-name: required-workflows-on-label-pr
+name: queue-required-workflows-on-label
 
 # Re-runs the required gates when a label they read changes. Started on Dec 6,
 # 2026 as the twin of required-workflows-on-label.yml, deleted Dec 8. Since Dec 2
