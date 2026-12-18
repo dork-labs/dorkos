@@ -26,6 +26,9 @@ import {
 } from './telemetry-product-events.js';
 import type { TelemetryFieldExemption, TelemetryRegistryEntry } from './telemetry-registry.js';
 
+/** Re-exported so a sender names the group type from the same place it builds the event. */
+export { INSTALL_GROUP_TYPE } from './telemetry-install-group.js';
+
 /** The event's name, as PostHog spells it. */
 export const GROUP_IDENTIFY_EVENT = '$groupidentify';
 

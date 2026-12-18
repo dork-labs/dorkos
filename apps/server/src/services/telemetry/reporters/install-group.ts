@@ -15,10 +15,10 @@ import {
   GROUP_IDENTIFY_EVENT,
   INSTALL_GROUP_ARCH,
   INSTALL_GROUP_OS,
+  INSTALL_GROUP_TYPE,
   installGroupSet,
   type InstallGroupSet,
 } from '@dorkos/shared/telemetry-group-identify';
-import { INSTALL_GROUP_TYPE } from '@dorkos/shared/telemetry-install-group';
 import { TELEMETRY_SEMVER_PATTERN } from '@dorkos/shared/telemetry-product-events';
 
 import type { InstallChannel } from './lifecycle-events.js';

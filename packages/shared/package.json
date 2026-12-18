@@ -233,10 +233,6 @@
       "types": "./src/telemetry-snapshot.ts",
       "default": "./dist/telemetry-snapshot.js"
     },
-    "./telemetry-install-group": {
-      "types": "./src/telemetry-install-group.ts",
-      "default": "./dist/telemetry-install-group.js"
-    },
     "./telemetry-group-identify": {
       "types": "./src/telemetry-group-identify.ts",
       "default": "./dist/telemetry-group-identify.js"
