@@ -95,7 +95,7 @@ check 'a pull_request run is never touched' '' "$(stale)"
 with_runs "$(run 202 test.yml main "$B" in_progress push)" "$(run 203 browser-test.yml main "$B" in_progress schedule)"
 check "main's rolling push run and the canary are never touched" '' "$(stale)"
 
-with_runs "$(run 204 build-cache.yml "$q11old" "$B")" "$(run 205 lint.yml "$q11old" "$B")"
+with_runs "$(run 204 ci-build-cache.yml "$q11old" "$B")" "$(run 205 lint.yml "$q11old" "$B")"
 check 'a workflow outside the heavy three is left to finish' '' "$(stale)"
 
 with_runs "$(run 206 test.yml "$q11old" "$B" completed)"

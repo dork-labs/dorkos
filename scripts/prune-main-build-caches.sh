@@ -2,7 +2,7 @@
 # Deletes main's older turbo build caches, keeping the newest few of each
 # family (DOR-4627, ledger 261123-194610-build-cache-per-merge).
 #
-# WHY. build-cache.yml saves `turbo-test-builds-*` and `turbo-browser-builds-*`
+# WHY. ci-build-cache.yml saves `turbo-test-builds-*` and `turbo-browser-builds-*`
 # on `refs/heads/main` after every merge, each key ending in that merge's SHA,
 # so every merge adds a new entry. GitHub never replaces an entry and keeps one
 # for 7 days unread, and the repository is already near its 10 GB budget. Left

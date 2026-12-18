@@ -1,5 +1,5 @@
 /**
- * build-cache.yml saves main's build caches after every merge (DOR-4627,
+ * ci-build-cache.yml saves main's build caches after every merge (DOR-4627,
  * ledger 261123-194610-build-cache-per-merge).
  *
  * Its whole value rests on one property: what it saves must be what the
@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vitest';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const read = (rel: string) => readFileSync(path.join(root, rel), 'utf8');
-const buildCache = read('.github/workflows/build-cache.yml');
+const buildCache = read('.github/workflows/ci-build-cache.yml');
 const testYml = read('.github/workflows/test.yml');
 const browserYml = read('.github/workflows/browser-test.yml');
 
@@ -86,7 +86,7 @@ const SAVE = 'Save the builds for the queue and pull requests';
 const TRIM = "Keep only this run's build entries in the turbo cache";
 const RESTORE = 'Restore the builds the last merge saved';
 
-describe('build-cache.yml runs after every merge and gates nothing', () => {
+describe('ci-build-cache.yml runs after every merge and gates nothing', () => {
   const on = /\non:\n((?: .*\n)+)/.exec(buildCache)?.[1] ?? '';
 
   it('triggers on push to main and on dispatch, never on a pull request or the queue', () => {

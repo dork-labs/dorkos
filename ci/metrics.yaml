@@ -106,7 +106,7 @@ tracked:
     unit: ratio
     definition: >-
       Share of Dependabot PR heads that change a manifest or the lockfile on
-      which dependabot-lockfile-repair's repair job runs to the end (a repair
+      which ci-dependabot-lockfile-repair's repair job runs to the end (a repair
       pushed, or nothing to repair), rather than failing or never starting
       (ledger 261208-150000). Read by hand from the runs; not computed by the
       daily collector.
@@ -316,7 +316,7 @@ tracked:
     definition: >-
       Neon branches in the site's database project (the Vercel project
       dorkos-web), read once a day as the "branches before" count in the
-      neon-preview-sweep job summary. Not computed by the collector: it lives
+      ci-neon-preview-sweep job summary. Not computed by the collector: it lives
       in Neon, which the collector has no credential for, so a verdict on it is
       read by hand from that workflow's runs. The Vercel-Neon integration makes
       one per deployed git branch; the plan includes 10 per project and bills

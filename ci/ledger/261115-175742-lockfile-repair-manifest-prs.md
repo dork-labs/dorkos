@@ -5,7 +5,7 @@ kind: incident-fix
 status: proposed
 actor: agent
 gates:
-  - wf.dependabot-lockfile-repair.repair-lockfile
+  - wf.ci-dependabot-lockfile-repair.repair-lockfile
   - wf.typecheck.typecheck
 prs: [3800]
 hypothesis:

@@ -39,7 +39,7 @@
 # not a red; a failed listing is a red, and deletes nothing. So is a sweep
 # that had PR refs to look up and could read none of them: that is a broken
 # token or API, not a quiet day.
-name: cache-cleanup
+name: ci-cache-cleanup
 
 on:
   pull_request:
