@@ -14,6 +14,7 @@
 import { z } from 'zod';
 import {
   TurnUsageGroupingSchema,
+  TurnUsageModelSchema,
   TurnUsageReportSchema,
   type TurnUsageReport,
 } from '@dorkos/shared/turn-port';
@@ -32,6 +33,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** The most groups one page holds. */
 const TURN_USAGE_PAGE_LIMIT = 500;
 
+/** The widest clock offset from UTC a reader may name: 14 hours. */
+const TURN_USAGE_MAX_OFFSET_MINUTES = 14 * 60;
+
 /** `runs.turn_usage`'s input, raw so a bad grouping reaches the handler and gets its own 400. */
 const TurnUsageInputSchema = z.object({
   groupBy: z
@@ -43,6 +47,23 @@ const TurnUsageInputSchema = z.object({
     .optional()
     .describe('Turns kept at or after this time, ISO 8601. Defaults to 30 days before `to`.'),
   to: z.string().optional().describe('Turns kept before this time, ISO 8601. Defaults to now.'),
+  agentId: z
+    .string()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe('Count only this agent’s turns, by its id.'),
+  model: TurnUsageModelSchema.optional().describe('Count only turns of this model id.'),
+  utcOffsetMinutes: z.coerce
+    .number()
+    .int()
+    .min(-TURN_USAGE_MAX_OFFSET_MINUTES)
+    .max(TURN_USAGE_MAX_OFFSET_MINUTES)
+    .optional()
+    .describe(
+      'For `day`: the reader’s clock as minutes from UTC (`-360` for UTC-6), so days start at ' +
+        'their midnight. UTC when left out.'
+    ),
   cursor: z
     .string()
     .regex(/^\d+$/)
@@ -168,13 +189,32 @@ export function turnUsageReport(
   }
   const onlyChats = readableChats(context, ledger.chatsIn(from, to));
   const groupBy = grouping.data;
-  const all = ledger.summarize({ groupBy, from, to, ...(onlyChats ? { onlyChats } : {}) });
+  const all = ledger.summarize({
+    groupBy,
+    from,
+    to,
+    ...(onlyChats ? { onlyChats } : {}),
+    ...(input.agentId !== undefined ? { agentId: input.agentId } : {}),
+    ...(input.model !== undefined ? { model: input.model } : {}),
+    ...(input.utcOffsetMinutes !== undefined
+      ? { utcOffsetMinutes: Number(input.utcOffsetMinutes) }
+      : {}),
+  });
   // The order is the ledger's (cost, then key), so a page's place is its offset.
   const start = input.cursor === undefined ? 0 : Number(input.cursor);
   const limit = Number(input.limit ?? 100);
   const groups = all.slice(start, start + limit);
   const next = start + groups.length;
-  return { groupBy, from, to, groups, nextCursor: next < all.length ? String(next) : null };
+  return {
+    groupBy,
+    from,
+    to,
+    groups,
+    nextCursor: next < all.length ? String(next) : null,
+    // The oldest kept turn is the whole ledger's, so a caller held to some chats
+    // (an agent) is not told it.
+    since: onlyChats ? null : ledger.firstAt(),
+  };
 }
 
 /**
@@ -188,9 +228,11 @@ export const turnUsageCapability = (readableChats: ReadableChats) =>
     title: 'Read the usage history',
     description:
       'What agent turns on this computer used (turns, tokens in and out, prompt-cache reads and ' +
-      'writes, cost, time, tool calls), grouped by `agent`, `chat`, `model`, `runtime` or `day` ' +
-      'over a window (the last 30 days unless `from` and `to` say otherwise). Biggest cost ' +
-      'first. An agent that was removed shows as removed. Callers on the network are refused.',
+      'writes, cost, time, tool calls, turns with no cost), grouped by `agent`, `chat`, `model`, ' +
+      '`runtime` or `day` over a window (the last 30 days unless `from` and `to` say ' +
+      'otherwise), optionally for one `agentId` or `model`. Biggest cost first; `since` is when ' +
+      'the oldest kept turn was kept. An agent that was removed shows as removed. Callers on the ' +
+      'network are refused.',
     tier: 'observe',
     area: null,
     areaNote: 'reading',
