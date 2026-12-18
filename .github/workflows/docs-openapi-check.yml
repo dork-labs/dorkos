@@ -13,7 +13,7 @@ name: docs-openapi-check
 # drifted unnoticed for ~3 months (broken export-script import), and a stale MDX
 # page for a removed operation later broke the site build at prerender time.
 #
-# TWO EVENTS, TWO DEPTHS, ONE JOB — the shape site-build.yml and test.yml settle
+# TWO EVENTS, TWO DEPTHS, ONE JOB — the shape check-site-build.yml and test.yml settle
 # on, and the reason this workflow can ever become a required check:
 #
 #   * `merge_group`: regenerates UNCONDITIONALLY, with NO `paths:` filter. That
@@ -71,7 +71,7 @@ env:
 # Cancel superseded runs for PR pushes only. Merge-group refs are unique per
 # build (gh-readonly-queue/main/pr-<n>-<sha>), so queue runs never share a group
 # and are never cancelled here — the queue supersedes builds by dequeuing them.
-# Deliberately identical in form to site-build.yml and test.yml.
+# Deliberately identical in form to check-site-build.yml and test.yml.
 concurrency:
   group: docs-openapi-check-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

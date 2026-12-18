@@ -17,7 +17,6 @@ pinned:
 
 pending:
   - after-merge-alert.yml
-  - app-frame-browser.yml
   - auto-revert.yml
   - browser-native-release-artifact.yml
   - claude.yml
@@ -27,16 +26,11 @@ pending:
   - daily-sweep.yml
   - desktop-release.yml
   - evals.yml
-  - harness-windows.yml
   - main-red-alarm.yml
   - publish-community.yml
   - publish-docker.yml
   - red-budget.yml
   - release-publish.yml
   - rolling-bisect.yml
-  - site-build.yml
-  - thin-pr-shadow.yml
   - update-homebrew.yml
-  - windows-custody-witness.yml
-  - windows-ordinary-smoke-witness.yml
   - windows-package-dry-run.yml

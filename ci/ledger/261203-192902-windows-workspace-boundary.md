@@ -5,10 +5,10 @@ kind: experiment
 status: proposed
 actor: agent
 gates:
-  - wf.harness-windows.harness-windows
+  - wf.check-harness-windows.harness-windows
 prs: []
 hypothesis:
-  metric: gate.wf.harness-windows.harness-windows.duration_p90@pull_request
+  metric: gate.wf.check-harness-windows.harness-windows.duration_p90@pull_request
   baseline: 10
   baseline_source: 'ci-steward-data 997bb9cfd, snapshots/2026-12-02.json, 100 harness-windows pull_request durations, p90 9.95 min rounded to 10.0'
   target: 10.5

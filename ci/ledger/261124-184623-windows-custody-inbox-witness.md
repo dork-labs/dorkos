@@ -5,11 +5,11 @@ kind: experiment
 status: active
 actor: agent
 gates:
-  - wf.windows-custody-witness.x64-producer
-  - wf.windows-custody-witness.native-arm64
+  - wf.check-windows-custody-witness.x64-producer
+  - wf.check-windows-custody-witness.native-arm64
 prs: [4310]
 hypothesis:
-  metric: gate.wf.windows-custody-witness.x64-producer.duration_p90@pull_request
+  metric: gate.wf.check-windows-custody-witness.x64-producer.duration_p90@pull_request
   baseline: 2.1
   baseline_source: 'CI Steward latest.json at cefa99f15f18 points to snapshots/2026-11-23.json. From November 17 through 23 the two completed x64 samples took 105 and 126 seconds. Five skipped jobs contributed no duration. The health warnings cover stale local hook exports.'
   target: 6

@@ -15,7 +15,7 @@ gates:
   - wf.evals.credentialed
   - wf.lint.lint
   - wf.scripts-test.harness
-  - wf.site-build.site-build
+  - wf.check-site-build.site-build
   - wf.typecheck.typecheck
   - wf.ci-cache-cleanup.cache-cleanup
 prs: []

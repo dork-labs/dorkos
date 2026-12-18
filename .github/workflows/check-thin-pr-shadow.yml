@@ -1,4 +1,4 @@
-name: Thin PR Shadow
+name: check-thin-pr-shadow
 
 # A SHADOW, NOT A GATE (DOR-5579 step 4, ledger 261216-123440). On every
 # non-draft pull request push this works out the THIN test plan

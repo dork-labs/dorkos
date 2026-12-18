@@ -12,7 +12,7 @@
  * `harness-sync-symlinks-off.test.ts` gives for being one: this is the whole of
  * what reaches somebody in that situation, and it is worth finding by name. The
  * `harness-sync` prefix is what puts it on the Windows CI leg
- * (`.github/workflows/harness-windows.yml` runs the prefix, not a file list).
+ * (`.github/workflows/check-harness-windows.yml` runs the prefix, not a file list).
  *
  * `process.platform` is redefined and the junction staged as what a junction IS
  * on disk — a link whose stored target is absolute — so the real command runs

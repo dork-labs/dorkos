@@ -161,7 +161,7 @@ jobs:
     # The merge queue's own check_response_timeout_minutes is 120, so this
     # cannot stall the queue either way (`main: merge queue` ruleset).
     #
-    # Checked lint.yml (`timeout-minutes: 15`) and site-build.yml (`30`) for
+    # Checked lint.yml (`timeout-minutes: 15`) and check-site-build.yml (`30`) for
     # the same trap: no merge_group `cancelled`/`timed_out` runs turned up for
     # either in the sampled history, so neither shows this failure class and
     # neither changes here. (DOR-1775)
