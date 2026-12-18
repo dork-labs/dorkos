@@ -6,6 +6,7 @@
  * @module services/core/capabilities/approval-wording
  */
 import { INCOMPLETE_APPROVAL_MESSAGE } from '../approvals/approval-completeness.js';
+import type { ApprovalMismatch } from '../approvals/model/approval-result-types.js';
 import { spendAskMessage } from '../../connectors/spending/spend-copy.js';
 import type { CapabilityTier } from '@dorkos/shared/capabilities';
 import type {
@@ -159,6 +160,24 @@ export function approvalMessage(
       return `That approval was granted for a different action, so it cannot be used here. DorkOS has asked for this one.`;
     case 'unknown_token':
       return `DorkOS does not recognize that approval token. It has asked for a new approval.`;
+  }
+}
+
+/**
+ * The sentence that says what a presented token's approval did not match (DOR-5727), added after
+ * the `wrong_action` message so an agent knows what to change.
+ *
+ * @param differs - What the approval did not match.
+ * @returns The sentence.
+ */
+export function mismatchNote(differs: ApprovalMismatch): string {
+  switch (differs) {
+    case 'action':
+      return 'It was granted for another tool.';
+    case 'arguments':
+      return 'The arguments are not the ones it was granted for.';
+    case 'access':
+      return 'The access this call runs under changed after it was asked.';
   }
 }
 

@@ -42,6 +42,7 @@ import {
   PRINCIPAL_REQUIRED,
   assertRowExecutable,
   authorityDigest,
+  digestActor,
   liveProviderFor,
   matchingGrants,
   operationOf,
@@ -318,7 +319,7 @@ export class ConnectorExecutionAuthorizationService implements ConnectorExecutio
     const digest = authorityDigest({
       capabilityId: input.capabilityId,
       owner,
-      actor,
+      actor: digestActor(actor),
       connectionId: row.connectionId,
       providerInstanceId: row.providerInstanceId,
       executionConfigGeneration: row.executionConfigGeneration,
