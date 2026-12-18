@@ -23,7 +23,7 @@ import { z } from 'zod';
 export const INSTALL_GROUP_TYPE = 'install';
 
 /** `$groups` on a usage event: the single `install` key, the event's own `distinctId`. */
-export const InstallGroupsSchema = z.strictObject({
+const InstallGroupsSchema = z.strictObject({
   install: z.string().uuid().max(64),
 });
 

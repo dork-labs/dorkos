@@ -2,6 +2,7 @@
 covers:
   - 'feat(telemetry): linked installs name their install group (DOR-5009)'
   - 'fix(telemetry): keep the install-group module internal to @dorkos/shared (DOR-5009)'
+  - 'fix(telemetry): keep InstallGroupsSchema private (DOR-5009)'
 ---
 
 ### Changed
