@@ -95,9 +95,9 @@ SCHEDULE_OWNERS='codeql|security-auditor'
 SCHEDULE_OWNER_DEFAULT=ci-steward
 # Workflow files that keep their own red issue, one per line: the sweep below
 # never reads them, so they never get a second issue from here.
-# windows-package-dry-run.yml opens "Windows packaging dry run is red" on its
+# desktop-windows-package-dry-run.yml opens "Windows packaging dry run is red" on its
 # first red run on main (a daily run cannot wait for SCHEDULE_STREAK).
-SELF_ALERTING='windows-package-dry-run.yml'
+SELF_ALERTING='desktop-windows-package-dry-run.yml'
 
 # Workflow name|file[|event]. The names must match main-red-alarm.yml's
 # `workflow_run.workflows:` (scripts/test-main-red-alarm.sh checks): the

@@ -408,7 +408,7 @@ sched_fx() { # "name|file" per workflow: one schedule run each, as the list API 
 }
 reset_act
 sched_fx 'ci-steward|ci-steward.yml' 'Evals|evals.yml' 'ci-steward|ci-steward.yml' 'bad`name|x.yml' 'odd|dynamic/thing' \
-  'Windows packaging dry run|windows-package-dry-run.yml'
+  'desktop-windows-package-dry-run|desktop-windows-package-dry-run.yml'
 runs_fx ci-steward.yml '1 success 2026-11-25T05:00:00Z' '2 failure 2026-11-26T05:00:00Z'
 run_act
 check 'found workflow, one red run: no write' '0 ' "$rc $(writes)"
@@ -417,7 +417,7 @@ check 'found workflow: read by its schedule runs on main, once' 1 \
 check 'a workflow WORKFLOWS reads by schedule is not read twice' 1 \
   "$(grep -c 'repos/made-up/repo/actions/workflows/evals.yml/runs' "$FX/reads")"
 check 'a SELF_ALERTING workflow is never read' 0 \
-  "$(grep -c 'workflows/windows-package-dry-run.yml' "$FX/reads")"
+  "$(grep -c 'workflows/desktop-windows-package-dry-run.yml' "$FX/reads")"
 check 'names or paths outside the safe shape are skipped' 0 \
   "$(grep -c 'workflows/x.yml\|workflows/thing' "$FX/reads")"
 check 'found workflow: polled with a streak' 'ci-steward: QUIET red-short' "$(grep '^ci-steward:' "$tmp/act.out")"

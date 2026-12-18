@@ -1,4 +1,4 @@
-name: Windows packaging dry run
+name: desktop-windows-package-dry-run
 
 # Packages the Windows desktop app once a day the way Desktop Release's
 # build-windows job does, unsigned and unpublished, so a break in Windows
@@ -74,7 +74,7 @@ on:
       - 'apps/desktop/scripts/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/desktop-release.yml'
-      - '.github/workflows/windows-package-dry-run.yml'
+      - '.github/workflows/desktop-windows-package-dry-run.yml'
   workflow_dispatch:
 
 permissions:
@@ -254,7 +254,7 @@ jobs:
           - Commit: [\`${SHA:0:7}\`](https://github.com/$REPO/commit/$SHA)
           - Event: $EVENT
 
-          windows-package-dry-run.yml mirrors build-windows in desktop-release.yml on the same \`windows-2022\` runner. Read the failing step, fix it in desktop-release.yml (and mirror the fix here), and dispatch this workflow on the fix's branch to prove it. Owner: ci-steward. This issue gets a comment on each red run on main and closes itself on the next green one."
+          desktop-windows-package-dry-run.yml mirrors build-windows in desktop-release.yml on the same \`windows-2022\` runner. Read the failing step, fix it in desktop-release.yml (and mirror the fix here), and dispatch this workflow on the fix's branch to prove it. Owner: ci-steward. This issue gets a comment on each red run on main and closes itself on the next green one."
           n=$(gh api --method POST "repos/$REPO/issues" -f title="$title" -f body="$body" \
             -f "labels[]=$label" --jq .number)
           echo "Red: opened #$n."

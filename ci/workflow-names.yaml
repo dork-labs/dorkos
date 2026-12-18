@@ -33,4 +33,3 @@ pending:
   - release-publish.yml
   - rolling-bisect.yml
   - update-homebrew.yml
-  - windows-package-dry-run.yml

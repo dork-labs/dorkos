@@ -5,8 +5,8 @@ kind: experiment
 status: proposed
 actor: agent
 gates:
-  - wf.windows-package-dry-run.package
-  - wf.windows-package-dry-run.alert
+  - wf.desktop-windows-package-dry-run.package
+  - wf.desktop-windows-package-dry-run.alert
 prs: []
 hypothesis:
   metric: tracked.windows-packaging-release-day-breaks
