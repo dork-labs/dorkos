@@ -26,9 +26,11 @@ export const serverEnvSchema = z.object({
   // Runtime
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   DORKOS_PORT: z.coerce.number().int().min(1).max(65535).default(4242),
+  // Containers set 0.0.0.0 so forwarded ports reach the server.
   DORKOS_HOST: z.string().default('localhost'),
   DORKOS_DEFAULT_CWD: z.string().optional(),
   DORKOS_BOUNDARY: z.string().optional(),
+  // 0 fatal, 1 error, 2 warn, 3 info, 4 debug, 5 trace.
   DORKOS_LOG_LEVEL: z.coerce.number().int().min(0).max(5).optional(),
   // Dev-server previews in the canvas each open a listener on a port of their
   // own (DOR-1260). By default the OS picks it, which is right for anyone
@@ -53,9 +55,20 @@ export const serverEnvSchema = z.object({
     })
     .optional(),
   DORK_HOME: z.string().optional(),
+  // For testing the upgrade UX: skips dev-mode detection and reports this version.
   DORKOS_VERSION_OVERRIDE: z.string().optional(),
+  // Set by the CLI package: where its built client assets are.
   CLIENT_DIST_PATH: z.string().optional(),
-  // MCP external server — optional API key for authenticated access
+  // Static bearer key for `/mcp` and the A2A gateway, for headless deployments
+  // nobody signs into. `decideMcpAuth` (middleware/mcp-auth.ts) accepts it ahead
+  // of every other credential. It lives in the environment, so the UI cannot
+  // revoke it, nor can a hub's sign-everyone-out, whose confirmation lists it
+  // while set. UNSET DOES NOT MEAN UNAUTHENTICATED: `/mcp` is fail-closed either
+  // way. Login off: a mutating `tools/call`, a `resources/read` or an unparseable
+  // body still needs a credential (by default the local MCP token); only the
+  // handshake, discovery and the read-only carve-out pass tokenless. Login on:
+  // `sessionGate` runs first and this key alone does not pass it (it still does
+  // on `/a2a`, which the gate does not cover). See contributing/authentication.md.
   MCP_API_KEY: z.string().optional(),
   // Telemetry kill switches (DOR-312) — force EVERY outbound channel off,
   // beating config (precedence: env > config). `DO_NOT_TRACK` is the universal
@@ -95,6 +108,8 @@ export const serverEnvSchema = z.object({
   // agent can reach through the API touches it.
   DORKOS_APPROVAL_TTL_MS: z.coerce.number().int().min(1000).optional(),
   // Feature flags (boolean after transform)
+  // Presence wins over `a2a.enabled` in both directions (startup/steps/late-routes.ts).
+  // The gateway also needs Relay and Mesh running.
   DORKOS_A2A_ENABLED: boolFlag,
   // DOR-3858: turns from someone other than the owner on Telegram, Slack or in a room carry the
   // outsider mark, so raises, grants, connector sends and destructive actions ask a person or are
@@ -150,8 +165,12 @@ export const serverEnvSchema = z.object({
   // (default 10 / 15 min). A knob for a dev/QA loop or a locked-out owner to
   // relax the limit without a restart; mirrors the A2A override knobs (DOR-281).
   DORKOS_AUTH_SIGNIN_RATE_LIMIT: z.coerce.number().int().min(1).optional(),
+  // Presence wins over `scheduler.enabled` in both directions
+  // (startup/steps/search-relay-mesh.ts). It also overrides the production firing
+  // gate: unset, scheduled tasks fire only in a real production environment (ADR-285).
   DORKOS_TASKS_ENABLED: boolFlag,
-  // Overrides `relay.enabled` only when present; unset lets the setting decide.
+  // Overrides `relay.enabled` only when present; unset lets the setting decide,
+  // and it defaults to on. Relay also carries the chat apps.
   DORKOS_RELAY_ENABLED: optionalBoolFlag,
   // Local-first debug tracing (DOR-294). When 'true' (set by `dorkos
   // --debug-trace`), the server records OpenTelemetry spans for session turns,
@@ -193,6 +212,12 @@ export const serverEnvSchema = z.object({
   // the bridge gateway, not loopback):
   //   - the `/api` host guard (middleware/host-guard.ts)
   //   - the local-only gate on the runtime connect/provision routes (routes/runtimes.ts)
+  // Two more relaxations: it permits mounting the A2A gateway on a non-loopback
+  // host with no auth (`checkA2aExposure`, services/core/auth/exposure-guard.ts),
+  // and on WebSocket upgrades it lets an IP-literal `Host` satisfy the same-origin
+  // pairing (lib/trusted-origins.ts). Only an IP literal: a DNS-rebound page
+  // brings a NAME, and that check guards the embedded terminal's shell. Reaching a
+  // container by name needs DORKOS_TRUSTED_HOSTS. ADR 260805-041016.
   DORKOS_ALLOW_INSECURE_BIND: boolFlag,
   // What this server is (ADR 261015-042933, DOR-2934): `computer` (the default,
   // a person's own DorkOS), `hub` (a person's own DorkOS in the cloud) or
@@ -201,19 +226,30 @@ export const serverEnvSchema = z.object({
   // login on, takes its owner from provisioning, and refuses
   // DORKOS_ALLOW_INSECURE_BIND (below the schema). An agent computer refuses it
   // too, and listens on loopback whatever DORKOS_HOST says.
+  // A hub also has no chat app connections, refuses sign-up
+  // (`REGISTRATION_PROVISIONED`), turns keep-awake and the update check off, and
+  // allows a non-loopback bind with no owner yet. An agent computer serves no
+  // client build or sign-in, admits only agent credentials, and runs OpenCode
+  // only (services/core/agent-computer/). Not in turbo.json pass-through, so
+  // `pnpm dev` ignores it; start a hub with `tsx src/index.ts`.
   DORKOS_SERVER_ROLE: z.enum(['computer', 'hub', 'agent-computer']).default('computer'),
   // A hub's DorkOS Cloud instance key (DOR-2935), set by Cloud when it boots
   // the hub image. Required on a hub and read only there, by the assignment
   // sync (`services/core/hub/hub-assignment-runner.ts`); it is not this
   // server's account link, so nothing else presents it. Never written to disk,
   // and removed from `process.env` once read (below the schema), so no child
-  // process (a terminal, an agent, an MCP server) inherits it.
+  // process (a terminal, an agent, an MCP server) inherits it. A hub's
+  // `cloud.instanceToken` stays empty, and the link, relink and unlink routes
+  // refuse (`hub_linked_by_cloud`).
   DORKOS_HUB_INSTANCE_KEY: z.string().min(16).optional(),
   // Extra host names the `/api` host guard accepts, comma-separated and without
   // ports (DOR-532), e.g. `dorkos.example.com,dorkos.internal`. Only consulted
   // in login-off mode: with login on, the guard is inert because auth cookies
   // are already origin-scoped. Set this when a login-off reverse proxy forwards
-  // its own `Host` to DorkOS. See middleware/host-guard.ts.
+  // its own `Host` to DorkOS. See middleware/host-guard.ts. The person bar and
+  // the stream origin check accept a page served at a listed name too
+  // (lib/http/person-bar.ts). Names match without their port, so a listed name
+  // is trusted on EVERY port of that host.
   DORKOS_TRUSTED_HOSTS: z.string().optional(),
   // Whether `X-Forwarded-For` may name the client for RATE LIMITING (DOR-1711).
   // Off by default: the header is free for anyone to write, so trusting it on a
@@ -222,6 +258,10 @@ export const serverEnvSchema = z.object({
   // every limiter keys on the TCP peer address instead. Turn it on only when a
   // proxy YOU control is the only way in and you need per-client buckets behind
   // it — everyone who can reach that proxy's upstream can then write the key.
+  // SINGLE hop only: with two proxies in the chain the key becomes the inner
+  // proxy's address, one bucket for everybody. DorkOS's own tunnel is no reason
+  // to set it: the ngrok agent runs in-process, so tunnel traffic has a loopback
+  // peer and shares one bucket, which is the strict direction.
   // Note this does NOT change `trust proxy` itself: `req.protocol` still sees
   // through a forwarded hop so proxied deployments keep secure cookies. See
   // middleware/rate-limit-key.ts.
@@ -246,7 +286,9 @@ export const serverEnvSchema = z.object({
   // Set by a supervising process that owns the server's lifecycle (DOR-532).
   // `desktop` means the Electron shell started this server as a utility process,
   // so the admin restart/reset endpoints refuse (409) rather than exit into a
-  // process nothing will bring back. See routes/admin.ts.
+  // process nothing will bring back. See routes/admin.ts. The desktop app's own
+  // windows never meet that 409: they ask the shell over IPC (DOR-542), which
+  // restarts or resets itself. The refusal stays for every other client.
   DORKOS_MANAGED_BY: z.enum(['desktop']).optional(),
   // Which kind of DorkOS this is, set by whatever launched the server: `desktop`
   // (the Electron shell), `npm` or `homebrew` (the CLI, from its own install
@@ -270,13 +312,16 @@ export const serverEnvSchema = z.object({
   // `/tmp/dorkos-cockpit-4245` isolates everything DorkOS owns and nothing
   // else — the index still resolved `~/.claude` from the operator's home, so
   // every browser-suite run copied their real transcripts into that temp dir.
-  // `apps/e2e/playwright.config.ts` sets this on both Express legs; nothing
-  // else in the repo does. See services/search/registry.ts `selectSearchSources`.
+  // The e2e harnesses on a throwaway home set it (`apps/e2e/playwright.config.ts`,
+  // `apps/e2e/capture/boot.ts` and others); leave it unset on a real install.
+  // Read once at boot by startup/steps/search-relay-mesh.ts. See services/search/registry.ts `selectSearchSources`.
   DORKOS_SEARCH_NO_EXTERNAL_HISTORY: boolFlag,
   // Turn off agent introductions in rooms (DOR-2106). An introduction starts a
   // real agent turn, so a harness that must start none sets this:
   // `apps/e2e/playwright.config.ts` does on its real-runtime Express legs, whose
-  // fixtures guarantee that no spec reaches a real runtime. Off by default.
+  // fixtures guarantee that no spec reaches a real runtime, as does capture/boot.ts.
+  // Off by default. DORKOS_TEST_RUNTIME turns introductions off by itself
+  // (`introductionsOnAtStartup`, read by startup/steps/rooms.ts).
   DORKOS_NO_ROOM_INTRODUCTIONS: boolFlag,
   // Activity feed retention in days. Overrides `activity.retentionDays` (default 365) when set.
   DORKOS_ACTIVITY_RETENTION_DAYS: z.coerce.number().int().min(1).optional(),
@@ -346,9 +391,16 @@ export const serverEnvSchema = z.object({
   // TUNNEL_ENABLED is tri-state on purpose: the boot-time autostart falls back to
   // the stored `tunnel.enabled` preference when nobody set the variable, so it
   // has to be able to tell that apart from an explicit `false`, which beats the
-  // stored value. See services/core/config/tunnel-settings.ts.
+  // stored value. See services/core/config/tunnel-settings.ts. The stored value is
+  // what the app's switch writes, so Remote Access survives a desktop restart; a
+  // tunnel is an exposure, so the narrowing `false` wins. Read by the boot
+  // autostart and by `PUT /api/tunnel`.
   TUNNEL_ENABLED: optionalBoolFlag,
+  // Unset, the port where a browser reaches the app here (`getLocalCockpitPort`):
+  // DORKOS_PORT in production, the Vite dev port outside it.
   TUNNEL_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+  // TUNNEL_AUTH (`user:password`), TUNNEL_DOMAIN and NGROK_AUTHTOKEN beat their
+  // stored values, whether the tunnel opens at boot or from the app (DOR-1738).
   TUNNEL_AUTH: z.string().optional(),
   TUNNEL_DOMAIN: z.string().optional(),
   // DorkOS managed remote access (DOR-2086). Off until the live supplier proof
@@ -430,6 +482,11 @@ export const serverEnvSchema = z.object({
     .string()
     .optional()
     .transform(() => undefined),
+  // EXTRA origins, comma-separated (http/cors-policy.ts). Honoured by CORS, the
+  // MCP mounts, the WebSocket upgrade check and Better Auth's CSRF allowlist, so
+  // a listed origin can sign in too. Additive since DOR-1711: entries join the
+  // per-request policy (loopback, the live tunnel, same-origin) rather than
+  // replacing it. `*` is ignored with a warning.
   DORKOS_CORS_ORIGIN: z.string().optional(),
   DORKOS_CLAUDE_CLI_PATH: z.string().optional(),
   DORKOS_CLI_ENTRYPOINT: z.string().optional(),

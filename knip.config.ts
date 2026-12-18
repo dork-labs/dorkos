@@ -169,7 +169,13 @@ const config: KnipConfig = {
       ],
       // Production source, as in the packages: helpers and fixtures under `__tests__/` and
       // `src/test-helpers/`, and the lint rules eslint.config.js loads, are not production code.
-      project: [...PRODUCTION_PROJECT, '!src/test-helpers/**!', '!eslint-rules/**!'],
+      // The env docs map is a build input: only tests read it (DOR-5715).
+      project: [
+        ...PRODUCTION_PROJECT,
+        '!src/test-helpers/**!',
+        '!eslint-rules/**!',
+        '!src/env-docs.ts!',
+      ],
       ignoreDependencies: [
         '@radix-ui/react-alert-dialog', // Settings tests import the real primitive behind their mocks.
         '@radix-ui/react-dialog', // Settings tests import the real primitive behind their mocks.
@@ -328,7 +334,8 @@ const config: KnipConfig = {
       entry: ['src/components/ui/**/*.{ts,tsx}', 'next.config.ts!'],
       next: { config: [] },
       // Production source, as in the packages: test helpers and fixtures under `__tests__/`.
-      project: PRODUCTION_PROJECT,
+      // The env docs map is a build input: only tests read it (DOR-5715).
+      project: [...PRODUCTION_PROJECT, '!src/env-docs.ts!'],
       ignoreDependencies: [
         '@base-ui/react', // The UI registry imports its primitive subpaths.
         'class-variance-authority', // The UI registry imports cva and VariantProps.
