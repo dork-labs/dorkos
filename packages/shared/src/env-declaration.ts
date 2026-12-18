@@ -203,7 +203,7 @@ export function renderEnvReference(
     `# Environment variables: ${options.title}`,
     '',
     options.complete
-      ? `Every environment variable ${options.title} reads. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.`
+      ? `Every environment variable read by ${options.title}. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.`
       : `The environment variables ${options.title} declares. Required means it will not start without it; Secret means its value must never be shown or logged.`,
     '',
     ...manifest.names.map((entry) =>

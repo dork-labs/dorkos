@@ -2,7 +2,7 @@
 
 # Environment variables: the dorkos command
 
-Every environment variable the dorkos command reads. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.
+Every environment variable read by the dorkos command. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.
 
 - `APPDATA`: The Windows app settings folder, passed on to the tools that set up a space.
 - `BETTER_AUTH_SECRET`: Secret that signs logins. The CLI only checks whether it is set. _Secret._

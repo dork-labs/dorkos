@@ -1,87 +1,87 @@
 <!-- Generated from apps/server/src/env.ts, apps/server/src/env-docs.ts and packages/cli/env-names.json. Do not edit by hand: pnpm vitest run apps/server/src/__tests__/env-names.test.ts -u -->
 
-# Environment variables: the DorkOS image (the server and the dorkos command)
+# Environment variables: the DorkOS server and the dorkos command
 
-Every environment variable the DorkOS image (the server and the dorkos command) reads. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.
+Every environment variable read by the DorkOS server and the dorkos command. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.
 
 - `ALL_PROXY`: Set by the system. Passed on to the agent runtimes DorkOS starts. _Secret._
-- `ANTHROPIC_API_KEY`: Passed on to the agent runtime (Claude common) when DorkOS starts it. _Secret._
-- `ANTHROPIC_AUTH_TOKEN`: Passed on to the agent runtime (Claude common) when DorkOS starts it. _Secret._
-- `ANTHROPIC_BASE_URL`: Passed on to the agent runtime (Claude common) when DorkOS starts it.
-- `ANTHROPIC_BEDROCK_BASE_URL`: Passed on to the agent runtime (Claude Bedrock) when DorkOS starts it.
-- `ANTHROPIC_BEDROCK_REGION_PREFIX`: Passed on to the agent runtime (Claude Bedrock) when DorkOS starts it.
-- `ANTHROPIC_CUSTOM_HEADERS`: Passed on to the agent runtime (Claude common) when DorkOS starts it. _Secret._
-- `ANTHROPIC_DEFAULT_FABLE_MODEL`: Passed on to the agent runtime (Claude common) when DorkOS starts it.
-- `ANTHROPIC_DEFAULT_HAIKU_MODEL`: Passed on to the agent runtime (Claude common) when DorkOS starts it.
-- `ANTHROPIC_DEFAULT_OPUS_MODEL`: Passed on to the agent runtime (Claude common) when DorkOS starts it.
-- `ANTHROPIC_DEFAULT_SONNET_MODEL`: Passed on to the agent runtime (Claude common) when DorkOS starts it.
-- `ANTHROPIC_FOUNDRY_API_KEY`: Passed on to the agent runtime (Claude Foundry) when DorkOS starts it. _Secret._
-- `ANTHROPIC_FOUNDRY_AUTH_TOKEN`: Passed on to the agent runtime (Claude Foundry) when DorkOS starts it. _Secret._
-- `ANTHROPIC_FOUNDRY_BASE_URL`: Passed on to the agent runtime (Claude Foundry) when DorkOS starts it.
-- `ANTHROPIC_FOUNDRY_RESOURCE`: Passed on to the agent runtime (Claude Foundry) when DorkOS starts it.
-- `ANTHROPIC_MODEL`: Passed on to the agent runtime (Claude common) when DorkOS starts it.
-- `ANTHROPIC_SMALL_FAST_MODEL`: Passed on to the agent runtime (Claude common) when DorkOS starts it.
-- `ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION`: Passed on to the agent runtime (Claude Bedrock) when DorkOS starts it.
-- `ANTHROPIC_VERTEX_BASE_URL`: Passed on to the agent runtime (Claude Vertex) when DorkOS starts it.
-- `ANTHROPIC_VERTEX_PROJECT_ID`: Passed on to the agent runtime (Claude Vertex) when DorkOS starts it.
+- `ANTHROPIC_API_KEY`: Passed on to the agent runtime (Claude Code) when DorkOS starts it. _Secret._
+- `ANTHROPIC_AUTH_TOKEN`: Passed on to the agent runtime (Claude Code) when DorkOS starts it. _Secret._
+- `ANTHROPIC_BASE_URL`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `ANTHROPIC_BEDROCK_BASE_URL`: Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it.
+- `ANTHROPIC_BEDROCK_REGION_PREFIX`: Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it.
+- `ANTHROPIC_CUSTOM_HEADERS`: Passed on to the agent runtime (Claude Code) when DorkOS starts it. _Secret._
+- `ANTHROPIC_DEFAULT_FABLE_MODEL`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `ANTHROPIC_DEFAULT_HAIKU_MODEL`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `ANTHROPIC_DEFAULT_OPUS_MODEL`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `ANTHROPIC_DEFAULT_SONNET_MODEL`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `ANTHROPIC_FOUNDRY_API_KEY`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it. _Secret._
+- `ANTHROPIC_FOUNDRY_AUTH_TOKEN`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it. _Secret._
+- `ANTHROPIC_FOUNDRY_BASE_URL`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `ANTHROPIC_FOUNDRY_RESOURCE`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `ANTHROPIC_MODEL`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `ANTHROPIC_SMALL_FAST_MODEL`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION`: Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it.
+- `ANTHROPIC_VERTEX_BASE_URL`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it.
+- `ANTHROPIC_VERTEX_PROJECT_ID`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it.
 - `APPDATA`: Set by the system. Passed on to the agent runtimes DorkOS starts.
-- `AWS_ACCESS_KEY_ID`: Passed on to the agent runtime (AWS chain) when DorkOS starts it. _Secret._
-- `AWS_BEARER_TOKEN_BEDROCK`: Passed on to the agent runtime (Claude Bedrock) when DorkOS starts it. _Secret._
-- `AWS_CONFIG_FILE`: Passed on to the agent runtime (AWS chain) when DorkOS starts it.
-- `AWS_CONTAINER_AUTHORIZATION_TOKEN`: Passed on to the agent runtime (AWS chain) when DorkOS starts it. _Secret._
-- `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`: Passed on to the agent runtime (AWS chain) when DorkOS starts it. _Secret._
-- `AWS_CONTAINER_CREDENTIALS_FULL_URI`: Passed on to the agent runtime (AWS chain) when DorkOS starts it. _Secret._
-- `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`: Passed on to the agent runtime (AWS chain) when DorkOS starts it. _Secret._
-- `AWS_DEFAULT_REGION`: Passed on to the agent runtime (AWS chain) when DorkOS starts it.
-- `AWS_EC2_METADATA_DISABLED`: Passed on to the agent runtime (AWS chain) when DorkOS starts it.
-- `AWS_PROFILE`: Passed on to the agent runtime (AWS chain) when DorkOS starts it.
-- `AWS_REGION`: Passed on to the agent runtime (AWS chain) when DorkOS starts it.
-- `AWS_ROLE_ARN`: Passed on to the agent runtime (AWS chain) when DorkOS starts it.
-- `AWS_ROLE_SESSION_NAME`: Passed on to the agent runtime (AWS chain) when DorkOS starts it.
-- `AWS_SECRET_ACCESS_KEY`: Passed on to the agent runtime (AWS chain) when DorkOS starts it. _Secret._
-- `AWS_SESSION_TOKEN`: Passed on to the agent runtime (AWS chain) when DorkOS starts it. _Secret._
-- `AWS_SHARED_CREDENTIALS_FILE`: Passed on to the agent runtime (AWS chain) when DorkOS starts it. _Secret._
-- `AWS_WEB_IDENTITY_TOKEN_FILE`: Passed on to the agent runtime (AWS chain) when DorkOS starts it. _Secret._
-- `AZURE_AUTHORITY_HOST`: Passed on to the agent runtime (Claude Foundry) when DorkOS starts it.
-- `AZURE_CLIENT_CERTIFICATE_PASSWORD`: Passed on to the agent runtime (Claude Foundry) when DorkOS starts it. _Secret._
-- `AZURE_CLIENT_CERTIFICATE_PATH`: Passed on to the agent runtime (Claude Foundry) when DorkOS starts it.
-- `AZURE_CLIENT_ID`: Passed on to the agent runtime (Claude Foundry) when DorkOS starts it.
-- `AZURE_CLIENT_SECRET`: Passed on to the agent runtime (Claude Foundry) when DorkOS starts it. _Secret._
-- `AZURE_CLIENT_SEND_CERTIFICATE_CHAIN`: Passed on to the agent runtime (Claude Foundry) when DorkOS starts it.
-- `AZURE_CONFIG_DIR`: Passed on to the agent runtime (Claude Foundry) when DorkOS starts it.
-- `AZURE_FEDERATED_TOKEN_FILE`: Passed on to the agent runtime (Claude Foundry) when DorkOS starts it. _Secret._
-- `AZURE_TENANT_ID`: Passed on to the agent runtime (Claude Foundry) when DorkOS starts it.
+- `AWS_ACCESS_KEY_ID`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AWS_BEARER_TOKEN_BEDROCK`: Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it. _Secret._
+- `AWS_CONFIG_FILE`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it.
+- `AWS_CONTAINER_AUTHORIZATION_TOKEN`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AWS_CONTAINER_CREDENTIALS_FULL_URI`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AWS_DEFAULT_REGION`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it.
+- `AWS_EC2_METADATA_DISABLED`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it.
+- `AWS_PROFILE`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it.
+- `AWS_REGION`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it.
+- `AWS_ROLE_ARN`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it.
+- `AWS_ROLE_SESSION_NAME`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it.
+- `AWS_SECRET_ACCESS_KEY`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AWS_SESSION_TOKEN`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AWS_SHARED_CREDENTIALS_FILE`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AWS_WEB_IDENTITY_TOKEN_FILE`: Passed on to the agent runtime (AWS sign-in) when DorkOS starts it. _Secret._
+- `AZURE_AUTHORITY_HOST`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `AZURE_CLIENT_CERTIFICATE_PASSWORD`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it. _Secret._
+- `AZURE_CLIENT_CERTIFICATE_PATH`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `AZURE_CLIENT_ID`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `AZURE_CLIENT_SECRET`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it. _Secret._
+- `AZURE_CLIENT_SEND_CERTIFICATE_CHAIN`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `AZURE_CONFIG_DIR`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `AZURE_FEDERATED_TOKEN_FILE`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it. _Secret._
+- `AZURE_TENANT_ID`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
 - `BETTER_AUTH_SECRET`: Secret that signs logins. Unset, DorkOS makes one and keeps it in its data folder. _Secret._
 - `CI`: Set by the system. Passed on to the agent runtimes DorkOS starts.
-- `CLAUDE_CODE_CLIENT_CERT`: Passed on to the agent runtime (Claude common) when DorkOS starts it.
-- `CLAUDE_CODE_CLIENT_KEY`: Passed on to the agent runtime (Claude common) when DorkOS starts it. _Secret._
-- `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE`: Passed on to the agent runtime (Claude common) when DorkOS starts it. _Secret._
-- `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`: Passed on to the agent runtime (Claude common) when DorkOS starts it.
-- `CLAUDE_CODE_OAUTH_TOKEN`: Passed on to the agent runtime (Claude common) when DorkOS starts it. _Secret._
+- `CLAUDE_CODE_CLIENT_CERT`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `CLAUDE_CODE_CLIENT_KEY`: Passed on to the agent runtime (Claude Code) when DorkOS starts it. _Secret._
+- `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE`: Passed on to the agent runtime (Claude Code) when DorkOS starts it. _Secret._
+- `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `CLAUDE_CODE_OAUTH_TOKEN`: Passed on to the agent runtime (Claude Code) when DorkOS starts it. _Secret._
 - `CLAUDE_CODE_SHELL`: The shell Claude Code runs commands in.
-- `CLAUDE_CODE_SKIP_BEDROCK_AUTH`: Passed on to the agent runtime (Claude Bedrock) when DorkOS starts it.
-- `CLAUDE_CODE_SKIP_FOUNDRY_AUTH`: Passed on to the agent runtime (Claude Foundry) when DorkOS starts it.
-- `CLAUDE_CODE_SKIP_VERTEX_AUTH`: Passed on to the agent runtime (Claude Vertex) when DorkOS starts it.
-- `CLAUDE_CODE_SUBAGENT_MODEL`: Passed on to the agent runtime (Claude common) when DorkOS starts it.
+- `CLAUDE_CODE_SKIP_BEDROCK_AUTH`: Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it.
+- `CLAUDE_CODE_SKIP_FOUNDRY_AUTH`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
+- `CLAUDE_CODE_SKIP_VERTEX_AUTH`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it.
+- `CLAUDE_CODE_SUBAGENT_MODEL`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
 - `CLAUDE_CODE_TMPDIR`: Claude Code's own temp folder.
 - `CLAUDE_CODE_USE_ANTHROPIC_AWS`: Picks a custom backend for Claude Code, passed on when allowed.
 - `CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD`: Picks a custom backend for Claude Code, passed on when allowed.
-- `CLAUDE_CODE_USE_BEDROCK`: Passed on to the agent runtime (Claude Bedrock) when DorkOS starts it.
-- `CLAUDE_CODE_USE_FOUNDRY`: Passed on to the agent runtime (Claude Foundry) when DorkOS starts it.
+- `CLAUDE_CODE_USE_BEDROCK`: Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it.
+- `CLAUDE_CODE_USE_FOUNDRY`: Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it.
 - `CLAUDE_CODE_USE_GATEWAY`: Picks a custom backend for Claude Code, passed on when allowed.
 - `CLAUDE_CODE_USE_MANTLE`: Picks a custom backend for Claude Code, passed on when allowed.
-- `CLAUDE_CODE_USE_VERTEX`: Passed on to the agent runtime (Claude Vertex) when DorkOS starts it.
-- `CLAUDE_CONFIG_DIR`: Passed on to the agent runtime (Claude common) when DorkOS starts it.
+- `CLAUDE_CODE_USE_VERTEX`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it.
+- `CLAUDE_CONFIG_DIR`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
 - `CLIENT_DIST_PATH`: Folder holding the built web app the server hands to browsers.
-- `CLOUDSDK_CONFIG`: Passed on to the agent runtime (Claude Vertex) when DorkOS starts it.
-- `CLOUD_ML_REGION`: Passed on to the agent runtime (Claude Vertex) when DorkOS starts it.
+- `CLOUDSDK_CONFIG`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it.
+- `CLOUD_ML_REGION`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it.
 - `CODEX_API_KEY`: Passed on to the agent runtime (Codex) when DorkOS starts it. _Secret._
 - `CODEX_HOME`: Passed on to the agent runtime (Codex) when DorkOS starts it.
 - `COLORTERM`: Set by the system. Passed on to the agent runtimes DorkOS starts.
 - `COMSPEC`: Set by the system. Passed on to the agent runtimes DorkOS starts.
 - `CURL_CA_BUNDLE`: Set by the system. Passed on to the agent runtimes DorkOS starts.
-- `DISABLE_ERROR_REPORTING`: Passed on to the agent runtime (Claude common) when DorkOS starts it.
-- `DISABLE_TELEMETRY`: Passed on to the agent runtime (Claude common) when DorkOS starts it.
+- `DISABLE_ERROR_REPORTING`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
+- `DISABLE_TELEMETRY`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
 - `DISPLAY`: The Linux screen, set by the system. Decides whether a visible browser window can open.
 - `DORKOS_A2A_CARD_RATE_LIMIT`: Most agent card lookups one address may make per minute.
 - `DORKOS_A2A_ENABLED`: Turns on the A2A gateway, so agents on other systems can reach your agents.
@@ -173,9 +173,9 @@ Every environment variable the DorkOS image (the server and the dorkos command) 
 - `GIT_SSH`: Set by the system. Passed on to the agent runtimes DorkOS starts.
 - `GIT_SSH_COMMAND`: Set by the system. Passed on to the agent runtimes DorkOS starts.
 - `GIT_TERMINAL_PROMPT`: Set by the system. Passed on to the agent runtimes DorkOS starts.
-- `GOOGLE_APPLICATION_CREDENTIALS`: Passed on to the agent runtime (Claude Vertex) when DorkOS starts it. _Secret._
-- `GOOGLE_CLOUD_PROJECT`: Passed on to the agent runtime (Claude Vertex) when DorkOS starts it.
-- `GOOGLE_CLOUD_QUOTA_PROJECT`: Passed on to the agent runtime (Claude Vertex) when DorkOS starts it.
+- `GOOGLE_APPLICATION_CREDENTIALS`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it. _Secret._
+- `GOOGLE_CLOUD_PROJECT`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it.
+- `GOOGLE_CLOUD_QUOTA_PROJECT`: Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it.
 - `HOME`: The user's home folder, used to find the files other programs keep there.
 - `HOMEDRIVE`: Set by the system. Passed on to the agent runtimes DorkOS starts.
 - `HOMEPATH`: Set by the system. Passed on to the agent runtimes DorkOS starts.
@@ -190,7 +190,7 @@ Every environment variable the DorkOS image (the server and the dorkos command) 
 - `LOGNAME`: Set by the system. Passed on to the agent runtimes DorkOS starts.
 - `LOG_LEVEL`: How much DorkOS logs, by level name. A command flag wins over it.
 - `MCP_API_KEY`: Key that outside tools must present to use DorkOS's MCP server. _Secret._
-- `MCP_TOOL_TIMEOUT`: Passed on to the agent runtime (Claude common) when DorkOS starts it.
+- `MCP_TOOL_TIMEOUT`: Passed on to the agent runtime (Claude Code) when DorkOS starts it.
 - `NANGO_BASE_URL`: Address of your self-hosted Nango, which turns on Nango for this server. _Secret._
 - `NANGO_ENCRYPTION_KEY`: The key your self-hosted Nango uses to encrypt saved logins. Nango is used only when this is set. _Secret._
 - `NEON_API_KEY`: A Neon key. When set, setup signs in to Neon with it instead of your saved Neon sign-in. _Secret._

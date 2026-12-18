@@ -2,7 +2,7 @@
 
 # Environment variables: the DorkOS Community server
 
-Every environment variable the DorkOS Community server reads. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.
+Every environment variable read by the DorkOS Community server. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.
 
 - `COMMUNITY_ACCOUNT_CLOSURES_PER_DAY`: Accounts one host operator or key may close in any 24 hours.
 - `COMMUNITY_AGENTS_PER_OWNER`: Most agents one person may bring into a space.
