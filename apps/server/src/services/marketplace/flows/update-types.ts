@@ -12,6 +12,8 @@ import type {
   VersionSource,
 } from '@dorkos/marketplace';
 import type { Logger } from '@dorkos/shared/logger';
+import type { MarketplaceFileChanges } from '@dorkos/shared/approval-schemas';
+import type { AppReachPair } from './update-baseline.js';
 import type { InstallIntegrity } from '@dorkos/shared/marketplace-schemas';
 import type {
   InstallRequest,
@@ -191,6 +193,15 @@ export interface InstallationUpdateCheck extends UpdateCheckResult {
    * not customized, not kept unproven); absent means every library is New.
    */
   installedNpmDependencies?: NpmDependency[];
+  /**
+   * Each mini app on both sides and which files the new version adds, changes
+   * and removes (DOR-4852), planned with `disclose`. Set ONLY when the install
+   * checks clean, so the card never compares with a copy an agent rewrote.
+   * Shown, never bound.
+   */
+  appReach?: AppReachPair;
+  /** See {@link appReach}. */
+  fileChanges?: MarketplaceFileChanges;
   /**
    * Whether the new version changes which exact library versions npm fetches
    * for the same names and ranges, planned with `disclose` (DOR-2393): it

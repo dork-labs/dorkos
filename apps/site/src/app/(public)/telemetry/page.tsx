@@ -123,7 +123,7 @@ export default function TelemetryPage() {
               <span className="text-charcoal font-mono">instanceId</span>: a random id created once
               on your computer and kept. Every channel and feedback use the same one, so we do not
               double-count you. It is not your name, and it is not tied to your account unless you
-              link analytics to your account (below).
+              link this install to your account while sharing usage data (below).
             </li>
             <li>
               <span className="text-charcoal font-mono">dorkosVersion</span>: which version of
@@ -347,17 +347,18 @@ export default function TelemetryPage() {
             Linking analytics to your account
           </h2>
           <p className="text-warm-gray leading-relaxed">
-            When you link DorkOS to a DorkOS account, this install’s usage data can be tied to that
-            account. On the builds we publish, it’s on when feature-usage events are on, and the
-            card says so; while usage data is being shared, the box starts ticked when you link, and
-            you can untick it. On a build from source, it is off until you tick a checkbox when you
-            link. A stored{' '}
+            When you link DorkOS to a DorkOS account while feature-usage events are on, this
+            install’s usage data is tied to that account. It is part of sharing usage data, with no
+            switch of its own, and the card says so. On a build from source, it is off unless an
+            earlier version turned it on. A stored{' '}
             <span className="font-mono">telemetry.linkAnalyticsToAccount: false</span> always stays
-            off. When it is on, DorkOS sends this install’s random id with the link request. Our
-            analytics then treats your install, your account, and your signed-in visits to dorkos.ai
-            (if you allow analytics cookies there) as one record. That record is no longer anonymous
-            to us. The link uses a random account id, never your name or email. Unlinking stops new
-            links, but it does not undo an earlier one.
+            off. To stop it, turn off feature-usage events or unlink this computer. You can’t keep
+            sharing usage data and stop only the link. When it is on, DorkOS sends this install’s
+            random id with the link request. Our analytics then treats your install, your account,
+            and your signed-in visits to dorkos.ai (if you allow analytics cookies there) as one
+            record. That record is no longer anonymous to us. The link uses a random account id,
+            never your name or email. Unlinking stops new links, but it does not undo an earlier
+            one.
           </p>
         </section>
 

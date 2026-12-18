@@ -23,19 +23,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A new note that does not fit in a full memory file goes to an `inbox` notes file instead of being refused.
 - A schedule that comes with a package can now ask to read from a connected app, such as listing your Linear issues. Its card shows which of your accounts and which exact action each read would use, and you approve them after confirming it's you. After that, its Never ask runs make those reads on their own, and nothing else. A read added in a later version of the package waits for your yes again, and a read approval ends when the schedule's other approvals do (DOR-4832).
 - The paperclip in the message box now offers Files, Photos or Camera. On a phone, Photos opens your photo library and Camera opens the camera app. On a computer, Camera opens a small window where you take one photo, and it is added to your message. The camera turns on only when you click Camera yourself, for one photo at a time, and never the microphone. Agents can't turn it on (DOR-4220).
-- Published pages shows each page's list, its versions, and who opened it. Someone who used the link or the password is never named.
 
 ### Changed
 
 - A new version goes out only after QA has checked the exact build that ships (DOR-5689)
 - The two reads behind wiki links in Docs now go through the same door as DorkOS's other actions. Nothing changes for you: the addresses and the answers are the same, and while the Docs experiment is off both still answer "not found".
 - In the API document, `documents.getIndex` is now `documents.list_docs`, and the docs reads are listed under Documents instead of Docs. A generated client needs regenerating.
-- At 85% full, a save still goes through and the agent is told a tidy is queued. Every turn now tells the agent how full its memory is.
+- At 85% full, a save still goes through. If memory tidy is on for that agent and can run now, a tidy is queued and the agent is told so; if not, the agent is told to keep notes short or move detail to a notes file. Every turn now tells the agent how full its memory is.
 - An agent whose chats all start from another chat can now remove or shorten notes that were saved beside outside words. Other notes stay protected.
 - A note can no longer contain text shaped like a "noted in" line, a password or key, hidden characters, or an instruction aimed at an agent.
 - When one of an agent's other chats hands its room chat a message to post, the post no longer ends with a "Shared from another chat" line. People see the agent's words only. Agents still see which chat wrote it, and the agent that posted it gets that chat's link and how to pass a reply back to it (DOR-4065).
-- You can update a page you've shared. Everyone who can open it sees the new version, unless you pinned one.
-- Taking a page down now says that its open history is cleared too.
 
 ### Fixed
 

@@ -107,22 +107,25 @@ function literalBlock(text, name) {
 }
 
 /**
- * The security path pattern from the gate's env: the list, one entry per line,
- * joined by {@link joinPathEntries}. The single-line spelling the list was
- * written as before is no longer read (#4699 bridged the switch).
- *
- * @param {string | undefined} value - The list.
- * @returns {string} The pattern.
+ * The security path list's one home: one entry per line, each a pattern alone,
+ * joined by {@link joinPathEntries}. Every reader goes through
+ * {@link securityPathPattern}; `tools/security-approve/Policy.swift` keeps a copy
+ * that security-path-parity.test.mjs holds equal to it.
  */
-export function pathPatternOf(value) {
-  return joinPathEntries(value);
-}
+export const SECURITY_PATH_LIST = new URL(
+  './fixtures/security-path-pattern.regex',
+  import.meta.url
+);
 
-/** The workflow is the sole security-path list, shared by both read-only tools. */
+/** The P0 deep-review list's one home: a single pattern on one line. */
+export const SECURITY_DEEP_PATH_LIST = new URL(
+  './fixtures/security-deep-path-pattern.regex',
+  import.meta.url
+);
+
+/** The security path pattern, from {@link SECURITY_PATH_LIST}. */
 export function securityPathPattern() {
-  return pathPatternFromWorkflow(
-    readFileSync(new URL('../workflows/security-gate.yml', import.meta.url), 'utf8')
-  );
+  return joinPathEntries(readFileSync(SECURITY_PATH_LIST, 'utf8'));
 }
 
 /**
@@ -136,15 +139,28 @@ export function pathPatternFromWorkflow(text) {
   return joinPathEntries(literalBlock(text, 'SECURITY_PATH_PATTERN'));
 }
 
-/** The P0 deep-review list, read from the same workflow file as {@link securityPathPattern}. */
+/** The P0 deep-review pattern, from {@link SECURITY_DEEP_PATH_LIST}. */
 export function securityDeepPathPattern() {
-  const text = readFileSync(new URL('../workflows/security-gate.yml', import.meta.url), 'utf8');
-  const pattern = /^ {2}SECURITY_DEEP_PATH_PATTERN: '(.+)'$/m.exec(text)?.[1];
-  if (!pattern) throw new Error('Security deep-review path list missing');
-  return pattern;
+  return deepPatternOf(readFileSync(SECURITY_DEEP_PATH_LIST, 'utf8'));
 }
 
-/** The approval mode's bot id, read from the same workflow file, never from the event. */
+/**
+ * The deep-review pattern a list file holds: exactly one non-empty line, with no
+ * space or carriage return around it, that compiles as a regex.
+ *
+ * @param {string} text - The file.
+ * @returns {string} The pattern.
+ */
+export function deepPatternOf(text) {
+  const lines = text.split('\n').filter(Boolean);
+  if (lines.length !== 1 || !lines[0] || lines[0] !== lines[0].trim()) {
+    throw new Error('Security deep-review path list must be one pattern on one line');
+  }
+  new RegExp(lines[0]);
+  return lines[0];
+}
+
+/** The approval mode's bot id, read from security-gate.yml, never from the event. */
 export function trustedBotUserId() {
   const text = readFileSync(new URL('../workflows/security-gate.yml', import.meta.url), 'utf8');
   return /^ {2}SECURITY_APPROVAL_BOT_USER_ID: '([^']+)'$/m.exec(text)?.[1];
@@ -965,15 +981,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       process.env.GITHUB_API_URL
     );
     if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
-      const said = await checkPullRequest(
-        api,
-        event,
-        pathPatternOf(process.env.SECURITY_PATH_PATTERN),
-        {
-          botUserId: process.env.SECURITY_APPROVAL_BOT_USER_ID,
-          deepPattern: process.env.SECURITY_DEEP_PATH_PATTERN,
-        }
-      );
+      const said = await checkPullRequest(api, event, securityPathPattern(), {
+        botUserId: process.env.SECURITY_APPROVAL_BOT_USER_ID,
+        deepPattern: securityDeepPathPattern(),
+      });
       console.log(said);
       // A waiting run succeeds, so say so where people look: an annotation on the
       // run and a line in its summary. It approves nothing (DOR-4459).
@@ -993,9 +1004,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         await checkMergeGroup(
           api,
           event,
-          pathPatternOf(process.env.SECURITY_PATH_PATTERN),
+          securityPathPattern(),
           process.env.SECURITY_APPROVAL_BOT_USER_ID,
-          process.env.SECURITY_DEEP_PATH_PATTERN
+          securityDeepPathPattern()
         )
       );
     } else {

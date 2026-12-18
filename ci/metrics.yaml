@@ -407,7 +407,7 @@ tracked:
     unit: count
     definition: >-
       Timed runs that did not happen in time, over the window: each day's
-      daily-release slot (15:07 UTC) and daily-sweep slot (17:13 UTC) with no
+      daily-release slot (12:07 UTC) and daily-sweep slot (17:13 UTC) with no
       run of its plan or sweep job starting within 30 minutes, plus each failed
       claude-code-review run on an open PR's head with no review-redispatch
       scan starting within 15 minutes after its retry rung passed. Read from
@@ -513,6 +513,15 @@ tracked:
       was already open for the same cause. A break the dry run found first
       counts zero. Read by hand from the Desktop Release runs and those issues
       (ledger 261211-201916); not computed by the daily collector.
+  - id: tracked.lens-refused-post-open-signs
+    unit: count
+    definition: >-
+      Merged agent PRs over the window that changed a path in
+      ci/security/lens-refused-paths (a PR the cloud review refuses) and got a
+      Security review marker (dorkos-security-review) in a comment after they
+      opened, instead of a pre-open read marker (dorkos-security-read) in the
+      body. Read by hand from the PRs' files and comments (ledger
+      261216-180000); not computed by the daily collector.
 
 slo_metrics:
   - headroom

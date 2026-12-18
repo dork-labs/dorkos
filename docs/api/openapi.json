@@ -8196,6 +8196,45 @@
           "note": {
             "type": "string",
             "maxLength": 4000
+          },
+          "files": {
+            "type": "object",
+            "properties": {
+              "added": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "maxItems": 40
+              },
+              "changed": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "maxItems": 40
+              },
+              "removed": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "maxItems": 40
+              },
+              "more": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "added",
+              "changed",
+              "removed",
+              "more"
+            ]
           }
         },
         "required": [
