@@ -15,7 +15,7 @@ name: not-held
 # The decision is scripts/not-held-check.sh (fixtures:
 # scripts/test-not-held-check.sh). It reads labels and comments through `gh api`
 # with a read-only token and checks out main's copy of the two scripts it runs,
-# never the pull request's code. hold-reason.yml is the separate advisory rule
+# never the pull request's code. queue-hold-reason.yml is the separate advisory rule
 # that a hold must say why.
 #
 # No job-level `if:` and no path filter: a required job that is skipped reports

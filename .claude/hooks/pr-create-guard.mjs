@@ -42,7 +42,7 @@
  * It reads command text only, like merge-guard.mjs: a `gh pr create` inside a
  * script on disk, an alias, `curl` with a token, or a harness that does not
  * run Claude hooks walks past it. For Codex and OpenCode agents the backstop
- * is .github/workflows/hold-reason.yml, which flags a `hold` with no reason.
+ * is .github/workflows/queue-hold-reason.yml, which flags a `hold` with no reason.
  *
  * ACCEPTED TEXT-ONLY LIMITS (Security's PASS on #4440; defense in depth). The
  * real boundary is ruleset 19893973 (required checks, no bypass) and the merge
