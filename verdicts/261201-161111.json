@@ -3,7 +3,7 @@
  "id": "261201-161111",
  "verdict": "pending",
  "reason": "Waiting: 1 of 8 after-window days not collected (2026-12-01); backfill reaches them first.",
- "computed_at": "2026-12-17T11:32:59.112Z",
+ "computed_at": "2026-12-18T11:05:31.883Z",
  "hypothesis_hash": "293341f1fc57c479",
  "metric": "gate.wf.pr-gates.pr-gates.failure_rate@pull_request",
  "anchor": "2026-12-01T17:09:40Z",

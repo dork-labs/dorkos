@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261216-180000",
+ "file": "ci/ledger/261216-180000-security-read-before-open.md",
+ "pr": 5748,
+ "merged_at": "2026-12-18T01:16:56Z",
+ "sha": "506862550fa944234adf47e78deb68ba35efb624",
+ "resolved_at": "2026-12-18T11:05:31.883Z"
+}

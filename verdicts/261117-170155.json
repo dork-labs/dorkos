@@ -2,9 +2,9 @@
  "schema": 1,
  "id": "261117-170155",
  "verdict": "inconclusive",
- "reason": "Confounded: 261117-184500, 261118-141016, 261120-043306, 261120-223425, 261123-194610, 261123-194934, 261123-195020 changed the same gate inside the after-window (2026-11-17T18:36:39Z to 2026-11-24T18:36:39Z), so the movement cannot be attributed to this change alone.",
- "computed_at": "2026-11-25T15:25:27.387Z",
- "hypothesis_hash": "9986b6ae4e1f9959",
+ "reason": "Confounded: 261117-184500, 261118-141016, 261120-043306, 261120-223425, 261123-194610, 261123-194934, 261123-195020, 261124-011443, 261124-014413 changed the same gate inside the after-window (2026-11-17T18:36:39Z to 2026-11-24T18:36:39Z), so the movement cannot be attributed to this change alone.",
+ "computed_at": "2026-12-18T11:05:31.883Z",
+ "hypothesis_hash": "b95368b01f0a4a11",
  "metric": "tracked.cache-hit-rate",
  "anchor": "2026-11-17T18:36:39Z",
  "prs": [
@@ -35,7 +35,9 @@
   "261120-223425",
   "261123-194610",
   "261123-194934",
-  "261123-195020"
+  "261123-195020",
+  "261124-011443",
+  "261124-014413"
  ],
  "slo": null
 }

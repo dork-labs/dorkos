@@ -3,7 +3,7 @@
  "id": "261216-211828",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-23T22:16:43Z; the verdict is computed on 2026-12-24.",
- "computed_at": "2026-12-17T11:32:59.112Z",
+ "computed_at": "2026-12-18T11:05:31.883Z",
  "hypothesis_hash": "3fdc8dc3a5cb22f8",
  "metric": "gate.wf.test.community-packaged.failure_rate",
  "anchor": "2026-12-16T22:16:43Z",
@@ -25,15 +25,15 @@
  "after": {
   "from": "2026-12-16T22:16:43Z",
   "to": "2026-12-23T22:16:43Z",
-  "n": 0,
-  "value": null
+  "n": 64,
+  "value": 0
  },
  "confounders": [],
  "slo": {
   "id": "wasted-queue-builds",
   "stat": "share",
   "before": 0.0921,
-  "after": null,
-  "movement": "unknown"
+  "after": 0.0667,
+  "movement": "better"
  }
 }

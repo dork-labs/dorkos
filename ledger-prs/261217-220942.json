@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261217-220942",
+ "file": "ci/ledger/261217-220942-security-verdict-pr-fallback.md",
+ "pr": 5810,
+ "merged_at": "2026-12-17T23:08:36Z",
+ "sha": "1365ac7cfe0f30970a420ade48ac640f0bcde44f",
+ "resolved_at": "2026-12-18T11:05:31.883Z"
+}

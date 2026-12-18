@@ -3,8 +3,8 @@
  "id": "261211-201916",
  "verdict": "pending",
  "reason": "The after-window runs to 2027-01-12T15:58:01Z; the verdict is computed on 2027-01-13.",
- "computed_at": "2026-12-17T11:32:59.112Z",
- "hypothesis_hash": "f08f1a368a1d61cb",
+ "computed_at": "2026-12-18T11:05:31.883Z",
+ "hypothesis_hash": "fbff941e94cc6e56",
  "metric": "tracked.windows-packaging-release-day-breaks",
  "anchor": "2026-12-13T15:58:01Z",
  "prs": [
@@ -28,6 +28,8 @@
   "n": 0,
   "value": null
  },
- "confounders": [],
+ "confounders": [
+  "261218-081500"
+ ],
  "slo": null
 }

@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261217-220500",
+ "file": "ci/ledger/261217-220500-retire-unused-workflows.md",
+ "pr": 5813,
+ "merged_at": "2026-12-17T23:18:17Z",
+ "sha": "69627e1b74b778884c407ec04b40030fed403339",
+ "resolved_at": "2026-12-18T11:05:31.883Z"
+}

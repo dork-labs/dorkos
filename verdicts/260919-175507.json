@@ -3,8 +3,8 @@
  "id": "260919-175507",
  "verdict": "inconclusive",
  "reason": "Confounded: 260919-175500, 260919-175503, 260919-175513, 260920-180654, 260920-184120, 260921-040000, 260923-095643, 260928-075416, 260928-075417 changed the same gate inside the after-window (2026-09-19T20:53:40Z to 2026-10-03T20:53:40Z), so the movement cannot be attributed to this change alone.",
- "computed_at": "2026-11-21T13:20:33.416Z",
- "hypothesis_hash": "42e691a78ade2be4",
+ "computed_at": "2026-12-18T11:05:31.883Z",
+ "hypothesis_hash": "70527e4f7a7c50f3",
  "metric": "tracked.cache-hit-rate",
  "anchor": "2026-09-19T20:53:40Z",
  "prs": [
