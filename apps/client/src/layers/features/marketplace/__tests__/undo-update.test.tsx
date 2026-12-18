@@ -10,10 +10,12 @@ import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-libr
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import type { InstalledPackage, RevertUpdateResult } from '@dorkos/shared/marketplace-schemas';
 import type { Transport } from '@dorkos/shared/transport';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import { TransportProvider } from '@/layers/shared/model';
+import { finishActionStepUp, requestActionStepUp } from '@/layers/shared/lib';
 import { marketplaceKeys } from '@/layers/entities/marketplace';
 import { useRevertUpdateWithToast } from '../model/use-revert-update-with-toast';
 import { UndoUpdateButton } from '../ui/InstalledRowParts';
@@ -106,5 +108,54 @@ describe('useRevertUpdateWithToast', () => {
     act(() => result.current.undo({ ...FLOW, undo: undefined }));
 
     expect(transport.revertMarketplaceUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe('undo behind "Confirm it’s you"', () => {
+  const HELD = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+
+  it('shows no loading toast while the sheet asks, and nothing when it is cancelled', async () => {
+    const loading = vi.spyOn(toast, 'loading');
+    const failed = vi.spyOn(toast, 'error');
+    let refuse!: (err: unknown) => void;
+    const revertMarketplaceUpdate = vi.fn(
+      () =>
+        new Promise<RevertUpdateResult>((_resolve, reject) => {
+          refuse = reject;
+        })
+    );
+    const { wrapper } = setup(createMockTransport({ revertMarketplaceUpdate }));
+    const { result } = renderHook(() => useRevertUpdateWithToast(), { wrapper });
+
+    act(() => result.current.undo(FLOW));
+    // The server holds it: the sheet opens before the loading toast would.
+    void requestActionStepUp(HELD);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(loading).not.toHaveBeenCalled();
+
+    finishActionStepUp(HELD, { kind: 'not-confirmed' });
+    act(() =>
+      refuse(
+        Object.assign(new Error('Not confirmed. Nothing changed.'), { code: 'step_up_required' })
+      )
+    );
+    await waitFor(() => expect(revertMarketplaceUpdate).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(failed).not.toHaveBeenCalled();
+    loading.mockRestore();
+    failed.mockRestore();
+  });
+
+  it('shows the loading toast when nothing asks first', async () => {
+    const loading = vi.spyOn(toast, 'loading');
+    const revertMarketplaceUpdate = vi.fn(() => new Promise<RevertUpdateResult>(() => {}));
+    const { wrapper } = setup(createMockTransport({ revertMarketplaceUpdate }));
+    const { result } = renderHook(() => useRevertUpdateWithToast(), { wrapper });
+
+    act(() => result.current.undo(FLOW));
+
+    await waitFor(() => expect(loading).toHaveBeenCalledWith('Undoing the update of Flow…'));
+    loading.mockRestore();
   });
 });

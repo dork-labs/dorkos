@@ -1,11 +1,14 @@
 /**
  * "Undo update" with its toast (DOR-4852).
  *
- * Wraps `useRevertUpdate` for one installed row: a loading toast while the
- * earlier version goes back in, then the version installed now, or the
- * server's own sentence for why it didn't. Each undo settles its own toast
- * through its `mutateAsync` promise, so a second undo, or leaving the view
- * while "Confirm it's you" is up, never leaves a toast spinning.
+ * Wraps `useRevertUpdate` for one installed row, then says the version
+ * installed now, or the server's own sentence for why it didn't. Each undo
+ * settles its own toast through its `mutateAsync` promise, so a second undo,
+ * or leaving the view, never leaves a toast spinning.
+ *
+ * When "Confirm it's you" asks first, the sheet is the waiting state: the
+ * undo runs inside the confirm itself, so no loading toast shows behind it,
+ * and cancelling the sheet says nothing, because nothing happened.
  *
  * @module features/marketplace/model/use-revert-update-with-toast
  */
@@ -13,9 +16,45 @@ import { useCallback } from 'react';
 import { toast } from 'sonner';
 
 import type { InstalledPackage } from '@dorkos/shared/marketplace-schemas';
-import { humanizePackageName } from '@/layers/shared/lib';
+import {
+  getActionStepUpShowing,
+  humanizePackageName,
+  isStepUpNotConfirmed,
+  subscribeActionStepUp,
+} from '@/layers/shared/lib';
 import { useRevertUpdate, useRevertingInstallPaths } from '@/layers/entities/marketplace';
 import { installationPlace } from '../lib/installed-updates';
+
+/** How long to wait for "Confirm it's you" before showing the loading toast. */
+const LOADING_DELAY_MS = 400;
+
+/**
+ * A loading toast that shows only while no "Confirm it's you" sheet is up:
+ * after a short wait for the server to ask, and never once a sheet opens.
+ *
+ * @param message - The loading line.
+ * @returns `settle`, which stops watching and gives the toast's id, if it showed.
+ */
+function loadingUnlessConfirming(message: string) {
+  let id: string | number | undefined;
+  let asked = getActionStepUpShowing() !== null;
+  const unsubscribe = subscribeActionStepUp(() => {
+    if (getActionStepUpShowing() === null) return;
+    asked = true;
+    if (id !== undefined) toast.dismiss(id);
+    id = undefined;
+  });
+  const timer = setTimeout(() => {
+    if (!asked) id = toast.loading(message);
+  }, LOADING_DELAY_MS);
+  return {
+    settle: () => {
+      clearTimeout(timer);
+      unsubscribe();
+      return id;
+    },
+  };
+}
 
 /**
  * Undo a row's last approved update, and whether a row is being undone now.
@@ -31,20 +70,23 @@ export function useRevertUpdateWithToast() {
       const where = installationPlace(pkg);
       const name = humanizePackageName(pkg.name);
       const subject = where ? `${name} on ${where}` : name;
-      const toastId = toast.loading(`Undoing the update of ${subject}…`);
+      const loading = loadingUnlessConfirming(`Undoing the update of ${subject}…`);
       const { version, contentHash } = pkg.undo;
       mutateAsync({
         name: pkg.name,
         options: { installPath: pkg.installPath, version, contentHash },
       })
         .then((result) => {
-          toast.success(`${subject} is back on ${result.version}.`, { id: toastId });
+          const id = loading.settle();
+          toast.success(`${subject} is back on ${result.version}.`, { id });
         })
         .catch((err: Error) => {
-          toast.error(`Couldn’t undo the update of ${subject}.`, {
-            id: toastId,
-            description: err.message,
-          });
+          const id = loading.settle();
+          if (isStepUpNotConfirmed(err)) {
+            if (id !== undefined) toast.dismiss(id);
+            return;
+          }
+          toast.error(`Couldn’t undo the update of ${subject}.`, { id, description: err.message });
         });
     },
     [mutateAsync]
