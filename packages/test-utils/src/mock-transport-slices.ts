@@ -39,6 +39,7 @@ type SliceMethods =
   | 'listActivityEvents'
   | 'listAuditEvents'
   | 'getTurnUsage'
+  | 'clearTurnUsage'
   | 'getAccountTimeline'
   | 'getChatActivity'
   | 'createSessionLocation'
@@ -183,6 +184,7 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
         nextCursor: null,
         since: null,
       })),
+    clearTurnUsage: vi.fn().mockResolvedValue({ removed: 0 }),
     getAccountTimeline: vi.fn().mockResolvedValue({ events: [] }),
     getChatActivity: vi.fn().mockResolvedValue({ sent: [], stops: [] }),
     listAgentPauses: vi.fn().mockResolvedValue({ pauses: [] }),

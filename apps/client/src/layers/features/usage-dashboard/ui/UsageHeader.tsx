@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   RemovableChip,
   SegmentedControl,
@@ -24,12 +25,14 @@ export interface UsageHeaderProps {
   onClearAgent: () => void;
   /** Drop the model filter. */
   onClearModel: () => void;
+  /** What sits at the row's right end: the Usage options menu. */
+  options?: ReactNode;
 }
 
 /**
  * The Usage view's header: the range (a segmented control, a select on a
  * phone), the one line saying where the numbers live, and any active filter
- * as a removable chip.
+ * as a removable chip. The options menu ends the row.
  */
 export function UsageHeader({
   range,
@@ -38,6 +41,7 @@ export function UsageHeader({
   model,
   onClearAgent,
   onClearModel,
+  options,
 }: UsageHeaderProps) {
   const pick = (next: string) => onRangeChange(next as UsageRange);
   return (
@@ -56,7 +60,7 @@ export function UsageHeader({
           ))}
         </SegmentedControl>
         <Select value={range} onValueChange={pick}>
-          <SelectTrigger aria-label="Range" className="h-11 w-full sm:hidden">
+          <SelectTrigger aria-label="Range" className="h-11 min-w-0 flex-1 sm:hidden">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -81,6 +85,7 @@ export function UsageHeader({
             )}
           </div>
         )}
+        {options}
       </div>
       <p className="text-muted-foreground text-xs">Counted on this computer. None of it leaves.</p>
     </div>

@@ -9,6 +9,7 @@ import { formatDate } from '../lib/usage-format';
 import { USAGE_RANGES } from '../lib/usage-range';
 import { useUsageData } from '../model/use-usage-data';
 import { useUsageView, type UsageGrouping } from '../model/use-usage-view';
+import { ClearUsageHistory } from './ClearUsageHistory';
 import { UsageBreakdown } from './UsageBreakdown';
 import { UsageDailyChart } from './UsageDailyChart';
 import { UsageHeader } from './UsageHeader';
@@ -68,6 +69,7 @@ export function UsageDashboard({ renderError }: UsageDashboardProps) {
       model={view.model ? (formatModelLabel(view.model) ?? view.model) : null}
       onClearAgent={() => view.update({ agentId: undefined })}
       onClearModel={() => view.update({ model: undefined })}
+      options={<ClearUsageHistory />}
     />
   );
 
