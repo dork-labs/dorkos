@@ -27,6 +27,7 @@ const NOT_THROUGH_TURBO: Record<string, string> = {
     'set by the packaged-app smoke checks, which run outside turbo',
   DORKOS_DESKTOP_SUPPRESS_INSTALL_PROMPT:
     'set by the packaged-app smoke checks, which run outside turbo',
+  DORKOS_TELEMETRY_SINK: 'your own PostHog, set in a deployment with its host and key',
 };
 
 describe('turbo.json and the desktop env schema', () => {
