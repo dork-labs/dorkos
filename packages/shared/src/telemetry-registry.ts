@@ -36,6 +36,11 @@ import {
 } from './marketplace-install-telemetry.js';
 import type { AiSpanEvent, AiTraceEvent } from './telemetry-ai-trace.js';
 import {
+  GROUP_IDENTIFY_ENTRIES,
+  GROUP_IDENTIFY_EXEMPTIONS,
+  type InstallGroupIdentifyEvent,
+} from './telemetry-group-identify.js';
+import {
   ExceptionEventSchema,
   TELEMETRY_ENVELOPE_FIELDS,
   type AiGenerationEvent,
@@ -53,7 +58,7 @@ import {
 /**
  * How identifying an event may be. `anonymous-ok` events carry only the random
  * per-install id; `identified-only` events may only be sent for an install
- * linked to an account. Every event today is `anonymous-ok`.
+ * linked to an account. `$groupidentify` is the one `identified-only` event (DOR-5009).
  */
 export const TELEMETRY_TIERS = ['anonymous-ok', 'identified-only'] as const;
 
@@ -118,6 +123,7 @@ type UsageWirePayloads = { [N in TelemetryEventName]: Extract<TelemetryEvent, { 
 export interface TelemetryWirePayloads extends UsageWirePayloads {
   heartbeat_sent: HeartbeatPayload;
   package_installed: InstallTelemetryEvent;
+  $groupidentify: InstallGroupIdentifyEvent;
   $exception: ExceptionEvent;
   $ai_generation: AiGenerationEvent;
   $ai_trace: AiTraceEvent;
@@ -235,6 +241,7 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
   },
   ...PRODUCT_LIFECYCLE_ENTRIES,
   ...PRODUCT_WORK_ENTRIES,
+  ...GROUP_IDENTIFY_ENTRIES,
   {
     name: '$exception',
     schema: ExceptionEventSchema,
@@ -453,6 +460,7 @@ export const TELEMETRY_FIELD_EXEMPTIONS: Readonly<
     },
   },
   ...AI_RUN_DATA_EXEMPTIONS,
+  ...GROUP_IDENTIFY_EXEMPTIONS,
 };
 
 // --- The send-side check -----------------------------------------------------

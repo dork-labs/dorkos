@@ -233,6 +233,10 @@
       "types": "./src/telemetry-snapshot.ts",
       "default": "./dist/telemetry-snapshot.js"
     },
+    "./telemetry-group-identify": {
+      "types": "./src/telemetry-group-identify.ts",
+      "default": "./dist/telemetry-group-identify.js"
+    },
     "./heartbeat-telemetry": {
       "types": "./src/heartbeat-telemetry.ts",
       "default": "./dist/heartbeat-telemetry.js"
