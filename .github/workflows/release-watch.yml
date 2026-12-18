@@ -6,10 +6,12 @@ name: release-watch
 # checks what shipped: `npx dorkos@X.Y.Z --version` on Linux, macOS and
 # Windows, `npm view` for the three packages, the GHCR image's health, the
 # Homebrew formula, both dorkos.ai/download links, GitHub's Latest release
-# (the desktop updater follows it), and new issues naming the version (a
-# signal only). scripts/release-watch.sh has the rules.
+# (the desktop updater follows it), the version's run of each release-surface
+# workflow (Community image, native browser artifact, Docker, desktop,
+# Homebrew), and new issues naming the version (a signal only).
+# scripts/release-watch.sh has the rules.
 #
-# A failing group (npx, npm-view, docker, homebrew, download) opens or updates
+# A failing group (npx, npm-view, docker, homebrew, download, runs) opens or updates
 # ONE issue per version, labelled release-watch, and the run goes red; the
 # issue closes when the group passes again. The red-main alarm that pings the
 # room is a local task, so there is no cloud path to the room: the issue is
@@ -89,7 +91,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          sparse-checkout: scripts/release-watch.sh
+          sparse-checkout: |
+            scripts/release-watch.sh
+            scripts/release-watch-runs.sh
           sparse-checkout-cone-mode: false
 
       - name: Is a release under 24 hours old due a watch?
@@ -153,9 +157,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          sparse-checkout: scripts/release-watch.sh
+          sparse-checkout: |
+            scripts/release-watch.sh
+            scripts/release-watch-runs.sh
           sparse-checkout-cone-mode: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: npx dorkos@X.Y.Z --version from a clean cache
@@ -181,6 +187,8 @@ jobs:
     permissions:
       contents: read
       issues: read
+      # The `runs` check reads the release-surface workflow runs.
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
@@ -191,15 +199,17 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          sparse-checkout: scripts/release-watch.sh
+          sparse-checkout: |
+            scripts/release-watch.sh
+            scripts/release-watch-runs.sh
           sparse-checkout-cone-mode: false
-      - name: npm, Docker, Homebrew, the download links, GitHub's Latest release and new issues
+      - name: npm, Docker, Homebrew, the download links, GitHub's Latest release, the surface runs and new issues
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/results"
           # One check that cannot run leaves its ids without a result, which
           # `report` fails; the others still run.
-          for c in npm-view docker homebrew download github issues; do
+          for c in npm-view docker homebrew download github runs issues; do
             bash scripts/release-watch.sh check "$c" "$VERSION" | tee "$RUNNER_TEMP/results/$c.jsonl" ||
               echo "::warning::The $c check could not run."
           done
@@ -228,7 +238,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          sparse-checkout: scripts/release-watch.sh
+          sparse-checkout: |
+            scripts/release-watch.sh
+            scripts/release-watch-runs.sh
           sparse-checkout-cone-mode: false
       # No result at all (both check jobs died) still reaches `report`.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

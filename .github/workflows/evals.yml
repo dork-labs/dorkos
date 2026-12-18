@@ -90,7 +90,7 @@ jobs:
 
       - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       # THE PNPM STORE: every ref restores it, only `refs/heads/main` saves it
@@ -222,7 +222,7 @@ jobs:
       - uses: pnpm/action-setup@v6
         if: steps.key.outputs.present == 'true'
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         if: steps.key.outputs.present == 'true'
         with:
           node-version: 24

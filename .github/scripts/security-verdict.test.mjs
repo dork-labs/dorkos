@@ -2,9 +2,19 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test, { describe } from 'node:test';
-import { checkMergeGroup, securityPathPattern } from './security-gate.mjs';
+import {
+  NOT_REQUIRED,
+  NOT_REQUIRED_SHORT,
+  checkMergeGroup,
+  securityPathPattern,
+} from './security-gate.mjs';
 import { REQUIRED_RULESET_NAME } from './security-required-checks.mjs';
-import { trustedLists, verdictForMergeGroup, verdictForPullRequest } from './security-verdict.mjs';
+import {
+  prHeadDescription,
+  trustedLists,
+  verdictForMergeGroup,
+  verdictForPullRequest,
+} from './security-verdict.mjs';
 
 const lists = {
   pattern: '^(apps/server/src/(http|services/tasks)/|\\.github/)',
@@ -138,6 +148,13 @@ function fakeGitHub({
 /** The last status the run wrote on the head: the verdict. */
 const verdictOf = (written) => written.at(-1);
 
+/** A non-success PR-head description after its "not required" opening (Dec 16). */
+const LABEL_PART = `${NOT_REQUIRED_SHORT}. Label: `;
+function labelPart(description) {
+  assert.ok(description.startsWith(LABEL_PART), `opens with "${LABEL_PART}": ${description}`);
+  return description.slice(LABEL_PART.length);
+}
+
 describe('the base-copy verdict on a pull request', () => {
   test('a head with no security path is success, "no security paths"', async () => {
     const gh = fakeGitHub({ files: ['docs/a.mdx'], labels: [], timeline: [] });
@@ -183,7 +200,7 @@ describe('the base-copy verdict on a pull request', () => {
     const gh = fakeGitHub({ labels: ['security-reviewed', 'hold'] });
     await verdictForPullRequest(gh.api, event, lists);
     assert.equal(verdictOf(gh.written).state, 'pending');
-    assert.equal(verdictOf(gh.written).description, 'the hold label is on');
+    assert.equal(labelPart(verdictOf(gh.written).description), 'the hold label is on');
   });
 
   test('a P0 path needs security-deep-reviewed too', async () => {
@@ -333,7 +350,8 @@ describe('a PR that edits the job that judges it (Security, 2026-11-02)', () => 
       const only = fakeGitHub({ files: [filename] });
       await verdictForPullRequest(only.api, event, lists);
       assert.equal(verdictOf(only.written).state, 'failure', filename);
-      assert.match(verdictOf(only.written).description, /judges this PR/, filename);
+      // A status description stops at 140 characters, so only the start of the reason shows.
+      assert.match(verdictOf(only.written).description, /\.regex judges/, filename);
       const both = fakeGitHub({ files: [filename], ...deepLabels });
       await verdictForPullRequest(both.api, event, lists);
       assert.equal(verdictOf(both.written).state, 'success', filename);
@@ -577,8 +595,9 @@ describe('waiting posts pending, wrong posts failure (DOR-4459)', () => {
       await verdictForPullRequest(gh.api, event, lists);
       assert.equal(verdictOf(gh.written).sha, SHA);
       assert.equal(verdictOf(gh.written).state, 'pending');
-      assert.match(verdictOf(gh.written).description, why);
+      assert.match(labelPart(verdictOf(gh.written).description), why);
       assert.ok(gh.written.every((w) => w.state === 'pending'));
+      assert.ok(gh.written.every((w) => w.description.startsWith(NOT_REQUIRED_SHORT)));
     });
   }
   for (const [what, { why, ...fixture }] of Object.entries(WRONG)) {
@@ -586,9 +605,39 @@ describe('waiting posts pending, wrong posts failure (DOR-4459)', () => {
       const gh = fakeGitHub(fixture);
       await verdictForPullRequest(gh.api, event, lists);
       assert.equal(verdictOf(gh.written).state, 'failure');
-      assert.match(verdictOf(gh.written).description, why);
+      assert.match(labelPart(verdictOf(gh.written).description), why);
+      assert.doesNotMatch(verdictOf(gh.written).description, /remove it and add it again/);
     });
   }
+});
+
+describe('a PR head status never reads as a wait (Dec 16)', () => {
+  test('a stale label says not required, without "remove it and add it again"', async () => {
+    const gh = fakeGitHub({ timeline: [labelled(EARLY)], activity: [push(LATE)] });
+    await verdictForPullRequest(gh.api, event, lists);
+    assert.equal(
+      verdictOf(gh.written).description,
+      `${NOT_REQUIRED_SHORT}. Label: security-reviewed is older than the last push`
+    );
+  });
+
+  test('success and the no-security-paths status keep their text', () => {
+    for (const description of ['no security paths', 'Security label covers this SHA'])
+      assert.equal(prHeadDescription({ state: 'success', description }), description);
+  });
+
+  test("a long reason is cut to GitHub's 140 characters, opening intact", () => {
+    const said = prHeadDescription({ state: 'failure', description: 'x'.repeat(300) });
+    assert.equal(said.length, 140);
+    assert.ok(said.startsWith(LABEL_PART));
+  });
+
+  test('the opening names pr-gates and never says wait', () => {
+    for (const said of [NOT_REQUIRED, NOT_REQUIRED_SHORT]) {
+      assert.match(said, /^Not required: pr-gates decides/);
+      assert.doesNotMatch(said, /wait|pending|approv/i);
+    }
+  });
 });
 
 describe("the merge queue reads the sign-off, not the head's label verdict (DOR-4459, DOR-5119)", () => {

@@ -85,10 +85,7 @@ export const FUNCTION_HOMES = {
   refuseFrontDoorChange: ['lib/caller-authority.ts'],
   isOwnerRecord: ['services/rooms/author-registry.ts'],
   isOwnerVoiceRecord: ['services/rooms/author-registry.ts'],
-  isOwnerCaller: [
-    'routes/room-error-response.ts',
-    'services/rooms/service/room-capability-answers.ts',
-  ],
+  isOwnerCaller: ['routes/room-error-response.ts'],
   callerIsOwner: ['services/todos/todo-http-capabilities.ts'],
   problemRefusalUnlessOwner: ['routes/cloud-owner-bar.ts'],
 };

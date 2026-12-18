@@ -874,6 +874,31 @@ Each row is one file; "Sites" lists each site's line and check, grouped by class
 - **Every member caller names its door.** `MemberCaller.named` is required; the member gate's two doors are `capability` and `member-gate-route`, neither on a rule list.
 - **The G8a rows build each viewer through its cell's own door**: the route door's maker, or the capability door's over the member its gate handed on.
 
+**As built (G8b).**
+
+- **18 sites, not 21.** Three had already left with DOR-4978: `profile.ts` 229 and 248, and `read-cursors.ts` 117. The owner-checks baseline's counted section fell by 18, from 46 to 28, across the step's five pull requests. Two `definition` entries went with the deleted wrapper.
+- **The moved lines.**
+
+  | Site                                                   | Named action                  | Now reads                              |
+  | ------------------------------------------------------ | ----------------------------- | -------------------------------------- |
+  | `room-authority.ts` `requireOperator`                  | `rooms.operate`               | `viewer.operates`                      |
+  | `room-authority.ts` `requireSystemRoomWritable`        | `rooms.rename_system_room`    | `viewer.may(...)`                      |
+  | `room-authority.ts` `requireDmTitleWritable`           | `rooms.rename_direct_message` | `viewer.may(...)`                      |
+  | `room-authority.ts` `requireSeedingAllowed`            | `rooms.seat_agents`           | `viewer.may(...)`, then the kind tests |
+  | `room-authority.ts` `requireRosterWriteAllowed`        | `rooms.write_roster`          | `viewer.may(...)`, then the kind test  |
+  | `room-projection.ts` `viewerIsOperator`                | `rooms.see_as_operator`       | `viewer.may(...)`                      |
+  | `room-reads.ts` `exportRoom`'s whole room              | `rooms.export_whole_room`     | `viewer.may(...)`                      |
+  | `room-route.ts` and the other eight error-detail sites | `rooms.see_error_detail`      | `viewer.may(...)`, asked lazily        |
+
+- **`RoomViewer.may(name)` and its closed list.**
+  - The makers fill a frozen record once, through `memberMay`, for each name in `ROOM_VIEWER_ACTIONS` (`named-actions.ts`). That list is G8b's seven names plus G9's six, so G9 does not reopen the viewer.
+  - A name outside the list fails to compile, and answers `false` at run time.
+  - A viewer lives for one request or one call. A room stream reads its viewer's answers only for its opening snapshot.
+- **Q3's ruling.** The seven callers of `requireOperator` hand it the viewer, and stay counted until G9a and G9b give each its own named action.
+- **The route door asks at write for a write.** The five room changes reach a route through its write door. That door refuses a key, and a caller with no session once an owner account exists (`PERSON_SESSION_REQUIRED`), before any G8b site runs. So `memberMay` says no to the four act-tier names for those callers, as today's door does. The G8b parity rows pin this.
+- **`FUNCTION_HOMES`.** `isOwnerCaller` is deleted from `room-capability-answers.ts`. Its only home left is `routes/room-error-response.ts`, whose one caller is `extensions-forward.ts`. The `rooms -> core/auth` import-boundary pair fell by one.
+- **Security's Q5.** `apps/server/src/services/rooms/manage/` joined the security path list in G8b's fourth pull request.
+
 ### 8.5 Every named action
 
 All 54 class (a) sites, each with the named action it asks after its step. "Person" means the action needs a person member, so an agent member is refused as today. "Rule" is the caller rule the site keeps beside the member check (§6.3): **ladder** is §6.3's table (the room resolvers); **account** is "with no signed-in account the call passes as today; a signed-in account must be the Owner member"; **in person** is today's `accountOwner` fact (`lib/caller-authority.ts:286`), not an agent; **receipts** is "with login off every caller sees all; with login on a verified account is needed, and the Owner member sees every sender's receipts". A field copy (`this.x = core.x`) is the wiring of the row it serves and goes with it. "None" in the last column means the site refuses nothing today; it chooses what to show.

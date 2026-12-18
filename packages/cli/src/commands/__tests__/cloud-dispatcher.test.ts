@@ -41,7 +41,7 @@ describe('resolveCliLinkTelemetryInstanceId', () => {
     expect(id).toBeUndefined();
   });
 
-  it('sends nothing on a source build unless the person said yes', async () => {
+  it('sends nothing on a source build unless an old yes is stored and usage is on', async () => {
     const dorkHome = makeDorkHome();
     const unset = await resolveCliLinkTelemetryInstanceId({
       telemetry: sharingNothingStored,
@@ -50,8 +50,15 @@ describe('resolveCliLinkTelemetryInstanceId', () => {
       env: {},
     });
     expect(unset).toBeUndefined();
+    const yesUsageOff = await resolveCliLinkTelemetryInstanceId({
+      telemetry: { userHasDecided: true, usage: false, linkAnalyticsToAccount: true },
+      channelDefault: 'off',
+      dorkHome,
+      env: {},
+    });
+    expect(yesUsageOff).toBeUndefined();
     const yes = await resolveCliLinkTelemetryInstanceId({
-      telemetry: { linkAnalyticsToAccount: true },
+      telemetry: { ...sharingNothingStored, linkAnalyticsToAccount: true },
       channelDefault: 'off',
       dorkHome,
       env: {},

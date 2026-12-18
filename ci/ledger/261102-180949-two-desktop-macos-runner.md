@@ -2,7 +2,7 @@
 id: 261102-180949
 title: The two-desktop Community journey runs on demand on a GitHub macOS runner, with Homebrew Postgres
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates:
   - wf.community-two-desktop.journey
@@ -26,3 +26,5 @@ The journey gains `DORKOS_TWO_DESKTOP_PG_URL`: a superuser URL for a Postgres on
 Runs of the two-desktop journey on a person's Mac go from the only way to run it to 0 needed for DOR-2974's release checks, within 14 days of merge. QA reads it from the workflow's run list; no collector metric covers it yet.
 
 Revert if the job can't finish a run at a release tag on the hosted runner.
+
+Closed on 2026-12-17 by 261217-220500: `community-two-desktop.yml` is removed. Its three runs (2026-11-02) all failed. The journey itself still runs locally (`apps/e2e/community-two-desktop`).

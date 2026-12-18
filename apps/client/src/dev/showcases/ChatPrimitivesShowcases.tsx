@@ -55,7 +55,7 @@ export function ChatPrimitivesShowcases() {
           <CompactResultRow
             icon={<Check className="size-3.5 text-emerald-500" />}
             label="Approved"
-            trailing={<Badge variant="secondary">auto</Badge>}
+            trailing={<Badge>auto</Badge>}
           />
         </ShowcaseDemo>
       </PlaygroundSection>

@@ -102,8 +102,6 @@
     "GET /api/connectors/usage/agent",
     "GET /api/devices/sessions",
     "GET /api/devices/sign-in-requests",
-    "GET /api/documents/index",
-    "GET /api/documents/lookup",
     "GET /api/extension-decisions",
     "GET /api/extensions/:id/bundle",
     "GET /api/extensions/:id/data",

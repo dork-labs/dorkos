@@ -137,12 +137,12 @@ describe('marketplace install pipeline — failure paths', () => {
     // installer routes through the fetcher (which in turn rejects to
     // simulate the git fetch blowing up on a network / auth failure).
     const fetchSpy = vi
-      .spyOn(harness.fetcher, 'fetchFromGit')
+      .spyOn(harness.fetcher, 'fetchPackage')
       .mockRejectedValue(new Error('simulated network failure: ECONNRESET'));
     vi.spyOn(harness.resolver, 'resolve').mockResolvedValue({
       kind: 'git',
       packageName: 'network-fail-plugin',
-      gitUrl: 'https://example.invalid/network-fail-plugin.git',
+      pluginSource: { source: 'url', url: 'https://example.invalid/network-fail-plugin.git' },
     });
 
     const stagingBefore = await listStagingDirs();

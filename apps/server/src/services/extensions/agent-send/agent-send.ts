@@ -12,7 +12,7 @@
  *    counts against the extension's start limits), and every later message
  *    lands in the same chat. Otherwise `to` is a chat id, used as it is when
  *    DorkOS has bound it and it is a chat an extension may write into
- *    ({@link MESSAGEABLE_ORIGINS}).
+ *    (`mayAppReachChat` in `chat-reach.ts`).
  * 2. **What the agent reads.** {@link renderAppMessage}: the extension's words
  *    inside the nonce fence room members' words get (`untrusted-fence.ts`, which
  *    runs `defuseSystemTags` over them), labelled inside as coming from the
@@ -80,7 +80,6 @@ import {
 } from '@dorkos/extension-api/server';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { logError, logger } from '../../../lib/logger.js';
-import { MESSAGEABLE_ORIGINS, RunIdSchema } from '@dorkos/shared/turn-port';
 import {
   RUN_ENDS,
   TurnStartRefusedError,
@@ -107,22 +106,14 @@ import {
   resumeChatQueueFor,
   type SessionFacts,
 } from './agent-send-defaults.js';
-import {
-  messageOfRun,
-  runOfRow,
-  SEND_SOURCE,
-  sendSourceRef,
-  stepOf,
-  waitOf,
-} from './agent-send-runs.js';
+import { messageOfRun, runOfRow, SEND_SOURCE, stepOf, waitOf } from './agent-send-runs.js';
 import { DeliveryListeners } from './agent-send-listeners.js';
+import { mayAppReachChat, type ChatReachFacts, type ChatReachRefusal } from './chat-reach.js';
 
 export type { SessionFacts } from './agent-send-defaults.js';
 
 /** How often held messages are tried again. */
 export const HELD_RETRY_MS = 5_000;
-
-export { UNHEARD_EVENTS_MAX } from './agent-send-listeners.js';
 
 /** What the agent-send seam needs. Everything after `store` has a production default. */
 export interface AgentSendDeps {
@@ -511,26 +502,38 @@ export class AgentSendService {
         throw new AgentSendError('unavailable', 'Agents aren’t loaded yet. Try again in a moment.');
       throw new AgentSendError('not_found', 'There is no agent or chat with that id here.');
     }
-    if (
-      facts.roomBound ||
-      facts.launchOrigin === null ||
-      !MESSAGEABLE_ORIGINS.has(facts.launchOrigin)
-    ) {
+    // The one rule a watch meets too (`chat-reach.ts`, {@link reachOf}).
+    const refusal = mayAppReachChat(extensionId, this.reachFacts(to, facts));
+    if (refusal === 'other_app') {
+      throw new AgentSendError('not_allowed', 'That chat belongs to another extension.');
+    }
+    if (refusal !== null) {
       throw new AgentSendError(
         'not_allowed',
         'Extensions can only write into your own chats. Not a room’s, a bridged chat, a scheduled run, or an older chat DorkOS can’t place.'
       );
     }
-    // Whose chat it is: a chat an extension keeps with an agent, or one in a
-    // chain an extension started, belongs to that extension. Another
-    // extension's is refused; the extension kinds must prove they are ours.
-    const owner = this.deps.store.keptChatOwner(to) ?? facts.startedByExtension;
-    const extensionKind =
-      facts.launchOrigin === 'extension-start' || facts.launchOrigin === 'extension-message';
-    if ((owner !== null && owner !== extensionId) || (extensionKind && owner !== extensionId)) {
-      throw new AgentSendError('not_allowed', 'That chat belongs to another extension.');
-    }
     return { sessionId: to };
+  }
+
+  /**
+   * Whether `extensionId` may reach chat `chatId` by the one rule its messages
+   * meet (`chat-reach.ts`): `null` when it may, otherwise why not. A watch's
+   * `register` asks this, so the two can never answer differently.
+   *
+   * @param extensionId - The mini app asking.
+   * @param chatId - The chat, as the surface bound it.
+   */
+  async reachOf(extensionId: string, chatId: string): Promise<ChatReachRefusal | null> {
+    return mayAppReachChat(
+      extensionId,
+      this.reachFacts(chatId, await this.describeSession(chatId))
+    );
+  }
+
+  /** A chat's facts for the reach rule. Whose it is: one an extension keeps, or one in a chain it started. */
+  private reachFacts(chatId: string, facts: SessionFacts): ChatReachFacts {
+    return { ...facts, owner: this.deps.store.keptChatOwner(chatId) ?? facts.startedByExtension };
   }
 
   /**
@@ -570,13 +573,12 @@ export class AgentSendService {
       reservation?.cancel();
       throw new Error('The turn port is not wired yet');
     }
-    // On the row before the start, so nothing that happens after it can
-    // report a chat id this message never had.
-    this.deps.store.update(row.id, { sessionId });
     const name = sanitizeIdentity(this.deps.extensionName(row.extensionId)) ?? row.extensionId;
     let runId: string;
     try {
-      ({ runId } = door.start(
+      ({ runId } = this.deps.store.startMessage(
+        door,
+        row,
         {
           origin: { kind: 'extension-message' },
           sessionId,
@@ -586,15 +588,13 @@ export class AgentSendService {
           ...(row.cwd ? { cwd: row.cwd } : target.agent ? { cwd: target.agent.path } : {}),
           content: row.content ?? '',
           tier: 'owner',
-          sourceRef: sendSourceRef(row.id),
           ...(reservation
             ? {
                 seedContext: `This chat was opened by the ${name} app so it can send this agent messages.`,
               }
             : {}),
         },
-        // A message from before runs were named by it (a UUID) gets a run id of its own.
-        RunIdSchema.safeParse(row.id).success ? { runId: row.id } : {}
+        reservation !== undefined
       ));
     } catch (err) {
       reservation?.cancel();

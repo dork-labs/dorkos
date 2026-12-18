@@ -32,11 +32,6 @@ export interface IndexedMessage {
   sender?: string | null;
 }
 
-/** @deprecated since 0.135, remove in 0.155. Use `Db` from `@dorkos/db` instead. */
-export interface SqliteIndexOptions {
-  dbPath: string;
-}
-
 // === SqliteIndex ===
 
 /**

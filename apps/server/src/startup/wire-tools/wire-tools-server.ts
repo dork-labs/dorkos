@@ -21,13 +21,23 @@
  *    in the registry's one gate with the proof in its context, and answers only
  *    with the fields the connection agreed.
  *
+ * A call is taken once (W12's stored answers): before its tool runs, its row
+ * goes in the once-only ledger (`runs/wire-receipts/tool-call-receipts.ts`),
+ * and a repeat that finds it answered, or left running by a home restart, gets
+ * that answer and runs nothing. A call that needs a person's yes waits up to
+ * the hold cap with its card on the person's Needs you list, since the chat
+ * has no stream on the home yet; at most `AGENT_COMPUTER_MAX_HELD_CALLS` wait
+ * at once per computer, and a turn the computer says is unattended never
+ * waits. A held call its computer gave up, or a later boot or an unlink ended,
+ * withdraws its card; an ended one answers `call_abandoned`.
+ *
  * Every refusal is an `ok: false` answer, never a frame refusal, so none counts
  * toward closing the connection (security K4). A list that is not bound to a
  * run of this computer answers no tools.
  *
- * Live turn facts: only `unattended: true` makes a call stricter, and holds
- * come with the next step, so W12 reads none yet; `mode` and `holdsConnection`
- * are carried and never read, which can never loosen a call.
+ * Live turn facts: only `unattended: true` is read, and only to make a call
+ * stricter (it never waits); `mode` and `holdsConnection` are carried and never
+ * read, which can never loosen a call.
  *
  * The computer tools kit (step 6 §5.9) is not built yet, so no kit tool is on
  * the list to leave out; W13 brings `kit.call`.
@@ -44,10 +54,13 @@ import {
   type ToolsPortOutcome,
   type ToolsPortTool,
 } from '@dorkos/shared/tools-port';
-import type {
-  WireToolsCall,
-  WireToolsServer,
+import {
+  CallAbandoned,
+  type WireToolsCall,
+  type WireToolsServer,
 } from '../../services/core/hub-relay/tools-receiver/index.js';
+import { WIRE_TOOL_CALL_ENDINGS } from '@dorkos/shared/wire/tools';
+import type { ApprovalService } from '../../services/core/approvals/index.js';
 import type { CapabilityRegistry } from '../../services/core/capabilities/index.js';
 import { capabilitiesForMcpServer } from '../../services/core/capabilities/mcp-projection.js';
 import { gateViewOf } from '../../services/core/capabilities/declarations/gate-action.js';
@@ -63,6 +76,10 @@ import { wireComputerReads } from '../space-computers.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import { isOwnedBy } from '../../services/runs/wire-receipts/remote-owner.js';
 import {
+  createToolCallReceipts,
+  type ToolCallKey,
+} from '../../services/runs/wire-receipts/tool-call-receipts.js';
+import {
   addOutsiderMark,
   runCarriesOutsiderMark,
 } from '../../services/runs/turn-levels/run-marks.js';
@@ -77,6 +94,7 @@ import {
 import { logger } from '../../lib/logger.js';
 import { backgroundCalls } from '../agent-tool-reach/background-call-reads.js';
 import { registryToolSource } from '../agent-tool-reach/registry-tool-source.js';
+import { endHeldCall } from './held-call-ending.js';
 
 /** What the server reads, live, at each call. */
 export interface WireToolsWiring {
@@ -86,13 +104,28 @@ export interface WireToolsWiring {
   readonly registry: () => CapabilityRegistry | undefined;
   /** Mesh, once boot has started it: the agent's folder on the home by its id. */
   readonly meshCore: () => Pick<MeshCore, 'listWithPaths'> | undefined;
+  /** What a held call waits on; without it a call that needs a yes gets the check-back answer. */
+  readonly approvals?: Pick<
+    ApprovalService,
+    'awaitDecision' | 'getPending' | 'claimVerdictDelivery' | 'releaseVerdictDelivery'
+  >;
 }
 
 /** The computer a call came on, as the channel proved it. */
 interface ProvenComputer {
   readonly hostId: string;
   readonly bootId: string;
+  readonly callId: string;
   readonly agreed: readonly string[];
+  /** Take one of the computer's held places; `false` when all are taken. */
+  readonly hold: () => boolean;
+}
+
+/** The run a call was bound to, and whether it came from the run's background work. */
+interface BoundRun {
+  readonly id: string;
+  readonly sessionId: string;
+  readonly background: boolean;
 }
 
 /** What a computer someone else linked hears when a tool fails on the home. */
@@ -116,6 +149,7 @@ function toolsVersionOf(tools: readonly ToolsPortTool[]): string {
  */
 export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer {
   const computers = wireComputerReads(wiring.db);
+  const receipts = createToolCallReceipts(wiring.db);
   const ports = new WeakMap<CapabilityRegistry, ServerToolsPort>();
   const reads: RunReads = {
     runOfBinding: () => undefined,
@@ -157,7 +191,9 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
   async function callerOf(
     registry: CapabilityRegistry,
     call: WireToolsCall,
-    proof: WireComputerProof
+    proof: WireComputerProof,
+    computer: ProvenComputer,
+    run: BoundRun
   ): Promise<WireCaller | undefined> {
     const agent = wiring
       .meshCore()
@@ -183,7 +219,38 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
       sessionId: call.sessionId,
       hiddenToolNames: new Set([...visibility.hiddenToolNames, ...refused]),
       runtimeHiddenToolNames: new Set(),
+      ...(wiring.approvals ? { hold: holdOf(wiring.approvals, call, computer, run, proof) } : {}),
     };
+  }
+
+  /**
+   * How one call waits on a person. It does not wait when the computer says nobody is at the
+   * turn, or when the computer already has every held place taken; a yes resumes it only while
+   * the computer is still linked, by the same account as when the gate decided, and the run
+   * still takes calls.
+   */
+  function holdOf(
+    approvals: NonNullable<WireToolsWiring['approvals']>,
+    call: WireToolsCall,
+    computer: ProvenComputer,
+    run: BoundRun,
+    proof: WireComputerProof
+  ): NonNullable<WireCaller['hold']> {
+    const unattended = call.op === 'tools.call' && call.turnFacts?.unattended === true;
+    return {
+      approvals,
+      unattended: () => unattended || !computer.hold(),
+      stillBound: () =>
+        proofOf(computer)?.ownerLinked === proof.ownerLinked && stillTakesCalls(run),
+    };
+  }
+
+  /** Whether the run still takes calls: its chat open, and for the main thread, live and not stopping. */
+  function stillTakesCalls(run: BoundRun): boolean {
+    if (!reads.background || reads.background.chatEnded(run.sessionId, run.id)) return false;
+    if (run.background) return true;
+    const live = reads.liveRunOf(run.sessionId);
+    return live?.id === run.id && (live.endingDetail.stopRequests ?? []).length === 0;
   }
 
   /** The context the call names. */
@@ -272,13 +339,35 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
     const named = { proof, agentId: call.agentId, sessionId: call.sessionId };
     const bound = await runOfWireCall(reads, contextOf(call), named, Date.now());
     if ('refused' in bound) return refused;
-    const caller = await callerOf(registry, call, proof);
+    const run: BoundRun = {
+      id: bound.run.id,
+      sessionId: bound.run.sessionId,
+      background: call.backgroundWorkId !== undefined,
+    };
+    const caller = await callerOf(registry, call, proof, computer, run);
     if (!caller) return refused;
     const port = portOf(registry);
     if (call.op === 'tools.list') return list(port, call, caller, computer.agreed);
-    const reported = call.marks?.outsider === true;
-    keepMarks(bound.run.id, bound.run.sessionId, reported, caller.identity.agentPath);
-    return callTool(port, call, caller, signal, computer.agreed);
+    // Ended while it was being bound (an unlink, a new boot, a cancel): it runs nothing.
+    if (signal.aborted || !proofOf(computer)) {
+      return signal.reason instanceof CallAbandoned
+        ? { ok: false, code: 'call_abandoned', message: WIRE_TOOL_CALL_ENDINGS.call_abandoned }
+        : refused;
+    }
+    // Taken once: a repeat after a restart or after its answer runs nothing.
+    const { hostId, bootId, callId } = computer;
+    const key: ToolCallKey = { hostId, bootId, callId };
+    const start = receipts.begin(key, run.id);
+    if (start.kind === 'answered') return start.answer;
+    let outcome = toolsPortRefusal('tools_unavailable');
+    try {
+      keepMarks(run.id, run.sessionId, call.marks?.outsider === true, caller.identity.agentPath);
+      outcome = await callTool(port, call, caller, signal, computer.agreed);
+      outcome = endHeldCall(wiring.db, outcome, signal, caller.identity.agentPath);
+      return outcome;
+    } finally {
+      receipts.finish(key, outcome);
+    }
   }
 
   return {

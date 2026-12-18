@@ -264,8 +264,9 @@ describe('a hand-off to a busy room chat (DOR-4252)', () => {
     expect(Date.now() - sentAt).toBeLessThanOrEqual(SEAT_WAIT_MS);
     const [post] = bosPosts();
     expect(post!.id).toBe(status.entryId);
-    // Who asked, and from where, as a seat's own post of it says.
-    expect(post!.body.text).toBe('The release notes are ready.\n\n_Shared from another chat._');
+    // The words alone for people; where they came from rides on the post for agents (DOR-4065).
+    expect(post!.body.text).toBe('The release notes are ready.');
+    expect(post!.body.sharedFrom).toMatchObject({ sessionId: 'bo-direct-chat' });
     // Its own turn at the ceiling: it wakes nobody and is never read as a reply.
     expect(post!.cascadeRoot).toBe(post!.id);
     expect(post!.threadRootEntryId).toBeNull();

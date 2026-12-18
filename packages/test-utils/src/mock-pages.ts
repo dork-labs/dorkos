@@ -11,10 +11,13 @@ import type { Transport } from '@dorkos/shared/transport';
 type PageMethods = Pick<
   Transport,
   | 'listPages'
+  | 'getPage'
+  | 'pageOpens'
   | 'previewPageUpdate'
   | 'updatePage'
   | 'takeDownPage'
   | 'sharePagePassword'
+  | 'sharePageLink'
   | 'newPagePassword'
   | 'unsharePage'
 >;
@@ -46,10 +49,13 @@ export function createMockPage(overrides: Partial<PageRow> = {}): PageRow {
 export function pagesTransportMocks(): PageMethods {
   return {
     listPages: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
+    getPage: vi.fn().mockRejectedValue(new Error('getPage not mocked')),
+    pageOpens: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
     previewPageUpdate: vi.fn().mockRejectedValue(new Error('previewPageUpdate not mocked')),
     updatePage: vi.fn().mockRejectedValue(new Error('updatePage not mocked')),
     takeDownPage: vi.fn().mockRejectedValue(new Error('takeDownPage not mocked')),
     sharePagePassword: vi.fn().mockRejectedValue(new Error('sharePagePassword not mocked')),
+    sharePageLink: vi.fn().mockRejectedValue(new Error('sharePageLink not mocked')),
     newPagePassword: vi.fn().mockRejectedValue(new Error('newPagePassword not mocked')),
     unsharePage: vi.fn().mockRejectedValue(new Error('unsharePage not mocked')),
   };

@@ -2,12 +2,12 @@
 id: 261123-195117
 title: a pull request runs the test files that import its change, not every file of every planned suite
 kind: experiment
-status: proposed
+status: active
 actor: agent
 gates:
   - wf.test.test-shard-count
   - wf.test.test-shard
-prs: []
+prs: [4190]
 hypothesis:
   metric: 'gate.wf.test.test-shard.duration_p50@pull_request'
   slo: 'pr-feedback'
@@ -48,3 +48,21 @@ one keeps the count so a package that falls back has the shards it had.
 Revert if a queue ejection or a red main canary traces to a test this lane skipped on the pull
 request, or if `gate.wf.test.test-shard.ejections_caused` rises above its floor with no gain in
 PR shard duration.
+
+## Evaluation, Dec 16
+
+Verdict (`ci-steward-data:verdicts/261123-195117.json`, computed 2026-12-08): **inconclusive**,
+confounded by 261124-015041, 261124-131757, 261124-133558, 261125-184450 and 261201-031027. Metric
+`test-shard duration_p50@pull_request`: 18.6 min before (n=3600), 20.1 after (n=8220), target 14.
+It went the wrong way, up 1.5 min. The pr-feedback SLO has no after reading.
+
+This change may have caused some of it. On a PR the lane takes, every shard runs
+`scripts/related-tests.mjs`, which starts Vitest once per planned package to read its import graph
+before anything runs, and all six shards repeat that. A PR that falls back pays nothing extra, so
+the confounders and suite growth may carry the rest.
+
+Needs a decision (`status: active` for now, PR #4190): split the PR shard p50 by lane (runs logging
+"Tests chosen by import" against fallback runs) over the same window. Keep if the lane's runs are
+faster than fallback runs; otherwise cache or share the graph read across shards, or revert. This
+entry's own revert tests (an ejection traced to a skipped test, `ejections_caused` above its floor)
+were not checked here.

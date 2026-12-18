@@ -232,6 +232,13 @@ declare global {
      */
     captureAppView?(): Promise<DesktopCaptureResult>;
     /**
+     * Arm the camera for one photo (DOR-4220). Call inside the person's click
+     * on the composer's Camera row, then `getUserMedia` at once; the shell
+     * refuses every other camera request. `composer/ui/attach/camera-capture.ts`
+     * is the one caller.
+     */
+    armCamera?(): Promise<boolean>;
+    /**
      * The native file dialog, for company certificates' "Choose…" in Settings
      * → Server → Network. The picked path, or `null` when cancelled. Mirrors
      * the desktop preload's `chooseCertificateFile`.

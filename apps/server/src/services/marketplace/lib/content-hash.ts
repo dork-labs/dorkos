@@ -209,10 +209,14 @@ export function packageContentHash(
  * {@link packageContentHash}, with the files it covers.
  *
  * @param root - A staged package root.
+ * @param onFile - Receives the exact file identities that contribute to the digest.
  * @throws {TreeUnhashableError} See {@link hashTree}.
  */
-export function packageContentEntries(root: string): ReturnType<typeof hashTreeEntries> {
-  return hashTreeEntries(root, skipsForPackage);
+export function packageContentEntries(
+  root: string,
+  onFile?: (file: PackageContentFile) => void
+): ReturnType<typeof hashTreeEntries> {
+  return hashTreeEntries(root, skipsForPackage, onFile);
 }
 
 /** Thrown when a staged package ships a path DorkOS keeps for itself. */

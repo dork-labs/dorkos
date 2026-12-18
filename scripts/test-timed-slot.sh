@@ -235,7 +235,7 @@ wired() {
   # shellcheck disable=SC2016 # a literal workflow expression
   check "$wf: the marker is the name due printed" yes "$(grep -qF -e 'name: ${{ needs.due.outputs.marker }}' -e 'MARKER: ${{ needs.due.outputs.marker }}' <<<"$text" && echo yes || echo no)"
 }
-wired daily-release.yml 7 15
+wired daily-release.yml 7 12
 wired daily-sweep.yml 13 17
 rr=$(cat "$repo_root/.github/workflows/review-redispatch.yml")
 check 'review-redispatch ticks on the same backstop' yes "$(grep -A3 '^  workflow_run:' <<<"$rr" | tr -d ' \n' | grep -F 'workflows:[CLISmokeTest]types:[completed]branches:[main]' >/dev/null && echo yes || echo no)"

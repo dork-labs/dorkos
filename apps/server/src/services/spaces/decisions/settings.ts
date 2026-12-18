@@ -69,7 +69,8 @@ const price = z
   .transform(Number)
   .optional();
 
-const EnvSchema = z.object({
+/** The decisions settings the space server reads; exported for its `env-names.json`. */
+export const decisionsEnvSchema = z.object({
   COMMUNITY_DECISIONS_JEV_KEY: optional,
   COMMUNITY_DECISIONS_JEV_MODEL: optional,
   COMMUNITY_DECISIONS_JEV_BASE_URL: z.url().optional(),
@@ -103,7 +104,7 @@ export function decisionSettings(
   env: Record<string, string | undefined>,
   deps: { paidArmed: boolean; fetch: FetchLike }
 ): DecisionSettings {
-  const value = EnvSchema.parse(env);
+  const value = decisionsEnvSchema.parse(env);
   const dailyCallCap = value.COMMUNITY_DECISIONS_DAILY_CAP ?? DEFAULT_DAILY_CALL_CAP;
   const setKeys = (Object.keys(DECISIONS_KEY_VARS) as Array<keyof typeof DECISIONS_KEY_VARS>)
     .filter((slot) => value[DECISIONS_KEY_VARS[slot]] !== undefined)

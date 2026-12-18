@@ -80,6 +80,8 @@ export interface WireMcpTasksAndSkillsInput {
   firing: StartSearchRelayAndMeshResult['firing'];
   agentPauses: WireCoreStoresResult['agentPauses'];
   mountedRouters: string[];
+  connectorAccess: WireDocDeliveryResult['connectorAccess'];
+  connectorOwner: WireCoreStoresResult['connectorOwner'];
 }
 
 /**
@@ -341,6 +343,8 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
     agentPauses,
     currentAdapterManager: () => refs.adapterManager,
     mountedRouters,
+    // A schedule's connector reads resolve against the owner's own grants (DOR-4832).
+    connectorReads: { access: built.connectorAccess, owner: () => built.connectorOwner },
   }));
   // A skill an agent writes into `.agents/skills` reaches Claude Code within
   // seconds instead of at the next manual sync or the next boot (DOR-1850).

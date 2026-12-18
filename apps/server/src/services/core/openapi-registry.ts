@@ -71,6 +71,8 @@ import {
   HistoryReadSchema,
   TaskItemSchema,
   TaskSchema,
+  TaskConnectorReadsResponseSchema,
+  ApproveTaskConnectorReadsRequestSchema,
   CancelTaskRunRequestSchema,
   CancelTaskRunResponseSchema,
   CreateTaskRequestSchema,
@@ -86,7 +88,7 @@ import {
   RelayEnvelopeSchema,
   RelayDeliveryReceiptSchema,
   RelayMessageIdSchema,
-  SendMessageRequestSchema as RelaySendMessageRequestSchema,
+  RelaySendMessageRequestSchema,
   MessageListQuerySchema,
   InboxQuerySchema,
   DeadLetterQuerySchema,
@@ -1495,6 +1497,37 @@ registry.registerPath({
     403: problemResponse('Only a person can do this'),
     404: problemResponse('Schedule not found'),
     412: problemResponse('`precondition_failed`: the file changed again since the cap you saw'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/tasks/{id}/connector-reads',
+  operationId: 'tasks.approveConnectorReads',
+  tags: ['Tasks'],
+  summary: 'Approve a schedule’s connected-app reads',
+  description:
+    'Approves the matches you saw: each names its request, account and exact operation ' +
+    'revision, which must still be what `GET` answers (DOR-4832). Its Never ask runs may then ' +
+    'make that read, and only that one, while the file still asks for it. An approval never ' +
+    'moves to a newer revision by itself. Only a person can use it, never from the network, ' +
+    'and it waits for the owner to confirm it’s them.',
+  request: {
+    params: z.object({ id: z.string() }),
+    body: {
+      content: { 'application/json': { schema: ApproveTaskConnectorReadsRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Each request, as it matches now',
+      content: { 'application/json': { schema: TaskConnectorReadsResponseSchema } },
+    },
+    400: problemResponse('The body names no read, or the schedule has no agent'),
+    403: problemResponse('Only a person can do this, and not from the network'),
+    404: problemResponse('Schedule not found'),
+    409: problemResponse('Connected apps are off on this computer'),
+    412: problemResponse('`precondition_failed`: a read changed since you looked'),
   },
 });
 

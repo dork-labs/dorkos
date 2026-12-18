@@ -117,12 +117,6 @@ const config: KnipConfig = {
     // update it by hand). Any edit under packages/operating-skills/src/skills needs a skill-pack
     // version bump, so the operating-skills owner decides with the next pack (DOR-4629 follow-ups issue).
     'packages/operating-skills/src/skills/building-dorkos-apps.ts': ['exports'],
-    // Held by open PR #5251 (saving heartbeat and mini-app chats before dispatch, which edits
-    // this file): `ChatPlaceSessionResolution`. Remove when it merges (DOR-4191).
-    'apps/server/src/services/session/launch/resolve-chat-place.ts': ['types'],
-    // Held by open PR #5251 (saving heartbeat and mini-app chats before dispatch): agent-send.ts,
-    // which it edits, re-exports `UNHEARD_EVENTS_MAX` from here. Remove when it merges (DOR-4191).
-    'apps/server/src/services/extensions/agent-send/agent-send-listeners.ts': ['exports'],
   },
 
   workspaces: {
@@ -131,9 +125,7 @@ const config: KnipConfig = {
       entry: [
         // Workflows, lefthook, package scripts and shell scripts run these by path.
         ...scriptsRunDirectly(),
-        // Run through a variable the scan cannot read: `$SCRIPTS/<name>` in
-        // mac-browser-reading.yml, and `$here/run.ts` in scripts/harness-smoke/run.sh.
-        '.github/scripts/mac-browser-reading/{hosts,patch-bundle,reading,scenario}.mjs!',
+        // Run through a variable the scan cannot read: `$here/run.ts` in scripts/harness-smoke/run.sh.
         'scripts/harness-smoke/run.ts!',
         // Run by hand to refresh test fixtures from the Composio catalog
         // (contributing/connections-security-verification.md).
@@ -158,16 +150,6 @@ const config: KnipConfig = {
         'scripts/agent-computer/{qualify,qualify-app-runtime}.ts!',
       ],
       project: PRODUCTION_PROJECT,
-      // Production mode skips devDependencies, but these CI scripts run with them installed:
-      // .github/scripts/coverage-unique/run-chunk.mjs starts the root devDependency vitest.
-      ignoreBinaries: ['vitest'],
-      ignoreDependencies: [
-        // run-chunk.mjs runs vitest with v8 coverage inside apps/server or packages/shared,
-        // which list it.
-        '@vitest/coverage-v8',
-        // mac-browser-reading/reading.mjs requires it from the installed dorkos CLI, not this repo.
-        'playwright-core',
-      ],
     },
     'apps/client': {
       // shadcn/ui add-on-demand registry (main.tsx + test-setup are auto-detected).
@@ -234,7 +216,16 @@ const config: KnipConfig = {
       // Production source, as in the packages: test helpers and fixtures under `__tests__/`, the
       // lint rules eslint.config.js loads (and the ratchet scripts read), and the vitest config
       // runner-parent-exit.test.ts starts for its child run, are not production code.
-      project: [...PRODUCTION_PROJECT, '!eslint-rules/**!', '!vitest.*.config.ts!'],
+      // The env docs maps are build inputs, not runtime code: only env-names.test.ts reads them,
+      // to write the env-names.json each image ships (DOR-5718).
+      project: [
+        ...PRODUCTION_PROJECT,
+        '!eslint-rules/**!',
+        '!vitest.*.config.ts!',
+        '!src/env-docs.ts!',
+        '!src/services/spaces/env/env-docs.ts!',
+        '!src/services/spaces/decisions/env-docs.ts!',
+      ],
       ignore: [
         // Marketplace install fixtures are intentionally standalone sample packages.
         'src/services/marketplace/fixtures/**',
@@ -398,6 +389,13 @@ const config: KnipConfig = {
         entry: [
           ...DEFAULT_ENTRY,
           'scripts/generate.ts!', // The root `api-client:generate` package script.
+        ],
+      },
+      'ci-steward': {
+        entry: [
+          ...DEFAULT_ENTRY,
+          // Security's secrets-scope check: scripts/secrets-scope-check.sh runs it by path.
+          'src/secrets-scope.ts!',
         ],
       },
       db: {

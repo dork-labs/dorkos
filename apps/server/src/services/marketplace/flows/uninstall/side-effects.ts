@@ -314,6 +314,15 @@ export class UninstallSideEffects {
    *
    * @internal
    */
+  private endWatchesOf(id: string): void {
+    try {
+      this.deps.endWatches?.(id);
+    } catch (err) {
+      // Each watch still ends at its deadline; the uninstall goes on.
+      this.deps.logger.warn(`[marketplace/uninstall] Could not end the watches of '${id}'`, err);
+    }
+  }
+
   private async disableBundledExtensions(
     ids: readonly string[],
     installRoot: string,
@@ -341,6 +350,8 @@ export class UninstallSideEffects {
         );
       } else {
         await this.deps.extensionManager.disable(id);
+        // This package's copy was the live one, so its watches go with it (one-wake §7.6).
+        this.endWatchesOf(id);
       }
       // Always asked, whichever copy is live: an approval recorded for THIS
       // package's copy must not survive it (a reinstall would run unasked), and

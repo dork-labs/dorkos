@@ -62,7 +62,7 @@ About 8,000 characters, a couple of pages. It is small on purpose. The notes go 
 
 The agent sees how full the file is on every turn, so it can write tighter as it fills.
 
-- **At 85% full**, a save still goes through, and the agent is told a tidy is queued.
+- **At 85% full**, a save still goes through. If memory tidy is on for that agent and can run now, a tidy is queued and the agent is told so. If not, the agent is told to keep notes short or move detail to a notes file.
 - **When a new note does not fit**, it is saved to a notes file called `inbox` instead, with its usual "noted in" line. Nothing is lost. The next tidy folds it in.
 - **A change to an existing note** that would push the file over the limit is refused, and the refusal says how big the file is, what the limit is, and to tidy up first.
 

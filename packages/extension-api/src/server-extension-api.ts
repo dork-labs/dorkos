@@ -41,6 +41,18 @@ export {
   ExtensionConnectionError,
 } from './extension-connections.js';
 import type { ExtensionConnectionsApi } from './extension-connections.js';
+export type {
+  WakeEndedBy,
+  WakeErrorCode,
+  WakeFireInput,
+  WakeFireResult,
+  WakeRegisterInput,
+  WakeRegistration,
+  WakeState,
+  WakesApi,
+} from './wakes.js';
+export { WakeError } from './wakes.js';
+import type { WakesApi } from './wakes.js';
 export type { PersonRecordApi, PersonRecordReceipt } from './person-record.js';
 import type { PersonRecordApi } from './person-record.js';
 
@@ -365,6 +377,13 @@ export interface DataProviderContext {
    * Probe with `ctx.connections !== undefined`.
    */
   readonly connections?: ExtensionConnectionsApi;
+  /**
+   * Wake the chat that called your tool when something happens (spec
+   * `one-wake-and-watchers` §7). Only the server half of an extension that runs
+   * in the subprocess runtime and declares `allow.wakes: true` has it. Probe
+   * with `ctx.wakes !== undefined`.
+   */
+  readonly wakes?: WakesApi;
   /**
    * DorkOS's own record of what this extension did for a signed-in person, to
    * check a "a person did this" claim against instead of the data file

@@ -221,13 +221,13 @@ import {
   answering,
   answeringAsync,
   applyPerMember,
-  isOwnerCaller,
   reachOf,
   requireMergeDeps,
   requireRoomDeps,
   resolveHandles,
 } from './service/room-capability-answers.js';
 import { seatCapabilities } from './handoff/seat-capabilities.js';
+import { seatPostFields } from './handoff/source/shared-from.js';
 import {
   FIND_ROOMS_MAX,
   HISTORY_PAGE_MAX,
@@ -420,8 +420,8 @@ export const roomsDomain: CapabilityDomain = {
               viewer,
               {
                 authorId,
-                text: seat.text,
-                ...(seat.replyTo !== undefined ? { replyTo: seat.replyTo } : {}),
+                // The words, the thread, and a hand-off's agent-only source (DOR-4065).
+                ...seatPostFields(seat),
                 ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
                 // The session the in-session server verified, never an argument,
                 // and whether a verified agent token stood behind the call.
@@ -589,7 +589,7 @@ export const roomsDomain: CapabilityDomain = {
             called = callerViewer(rooms, context, 'write');
             return merges.merge(input.roomId, called.viewer, { summary: input.summary });
           },
-          () => isOwnerCaller(called?.author)
+          () => called?.viewer.may('rooms.see_error_detail') ?? false
         );
         return { merged: true, ...result };
       },
@@ -629,7 +629,7 @@ export const roomsDomain: CapabilityDomain = {
             called = callerViewer(rooms, context, 'read');
             return merges.status(input.roomId, called.viewer);
           },
-          () => isOwnerCaller(called?.author)
+          () => called?.viewer.may('rooms.see_error_detail') ?? false
         );
       },
     }),

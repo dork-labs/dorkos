@@ -21,7 +21,7 @@ import type { AuthorRecord } from '../services/rooms/index.js';
 import { callerAccessOf } from './caller-access.js';
 import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
 import { resolveCallerViewer } from './room-caller.js';
-import { isOwnerCaller, sendRoomError } from './room-error-response.js';
+import { sendRoomError } from './room-error-response.js';
 import { validationProblem } from '@dorkos/http-kit';
 
 /**
@@ -33,19 +33,23 @@ export type RoomCaller = (() => AuthorRecord) & { readonly viewer: () => RoomVie
 /**
  * Answer a room refusal for a caller that may or may not have been resolved.
  *
+ * The fuller wording goes to a viewer that may `rooms.see_error_detail` (member checks G8b).
+ * The viewer is asked lazily, only for the one refusal it changes, so a throw while making it
+ * is "no" (`roomRefusalFor`), and so is no caller at all.
+ *
  * @param c - The Hono context.
  * @param err - What was thrown.
  * @param context - Route label for the log line.
- * @param caller - The caller resolved before the throw, if any.
+ * @param viewer - Makes the viewer of the caller resolved before the throw, if any.
  * @returns The refusal.
  */
 export function roomErrorResponse(
   c: Context,
   err: unknown,
   context: string,
-  caller: AuthorRecord | undefined
+  viewer?: () => RoomViewer
 ): Response {
-  return sendRoomError(c, err, context, () => isOwnerCaller(caller));
+  return sendRoomError(c, err, context, () => viewer?.().may('rooms.see_error_detail') ?? false);
 }
 
 /**
@@ -86,7 +90,7 @@ export async function roomRoute(
   try {
     return await run(caller);
   } catch (err) {
-    return roomErrorResponse(c, err, context, resolved?.author);
+    return roomErrorResponse(c, err, context, resolved?.viewer);
   }
 }
 

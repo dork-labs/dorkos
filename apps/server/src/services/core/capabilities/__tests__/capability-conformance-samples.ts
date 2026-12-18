@@ -137,6 +137,8 @@ export function conformanceSampleInputs(
     },
     'page.take_down': { pageId: 'conformance-page' },
     'page.share_password': { pageId: 'conformance-page' },
+    'page.share_link': { pageId: 'conformance-page' },
+    'page.opens': { pageId: 'conformance-page' },
     'page.new_password': { pageId: 'conformance-page' },
     'page.unshare': { pageId: 'conformance-page' },
     'page.publish': {
@@ -180,8 +182,7 @@ export function conformanceSampleInputs(
     // Zod parse before the gate ever runs, which would read as "the gate did not
     // refuse this" (DOR-1698).
     'operator.update_agent_boundaries': { cwd: fixture.sandboxCwd, nopeContent: 'Never do that.' },
-    // Destructive, and `path` and `content` are required for the same reason
-    // (DOR-4266).
+    // Destructive, and `path` and `content` are required for the same reason (DOR-4266).
     'operator.update_agent_config': {
       cwd: fixture.sandboxCwd,
       path: 'settings.json',
@@ -213,9 +214,8 @@ export function conformanceSampleInputs(
     'marketplace.recommend': { context: 'observability for a next.js app' },
     'marketplace.install': { name: 'nonexistent-conformance-pkg' },
     'marketplace.uninstall': { name: 'nonexistent-conformance-pkg' },
-    // Destructive with a required `path`: parseable, so the gate (not a
-    // ZodError) answers. A call past the gate meets the stub's structured
-    // refusal.
+    // Destructive with a required `path`: parseable, so the gate (not a ZodError)
+    // answers. A call past the gate meets the stub's structured refusal.
     'marketplace.link': { path: '/nonexistent-conformance-folder' },
     'marketplace.create_package': {
       name: 'conformance-pkg',
@@ -249,6 +249,7 @@ export function conformanceSampleInputs(
     'sessions.get_continue_options': { sessionId: 'conformance-not-a-chat-id' },
     // No Tasks running in conformance, so the handler answers its own `TASKS_UNAVAILABLE`.
     'tasks.view_run': { id: 'conformance-no-such-run' },
+    'tasks.view_connector_reads': { id: 'conformance-no-such-task' },
     // A person's writes, valid input for each; the person-only door refuses the anonymous call.
     'todos.add_as_person': { what: 'Conformance', assignee: { kind: 'person', account: 'owner' } },
     'todos.change_as_person': { id: 'conformance-no-such-todo', state: 'kept' },
@@ -264,6 +265,8 @@ export function conformanceSampleInputs(
     'diff.advance_baseline': { cwd: '/conformance', path: 'a.ts', sessionId: 'conformance-chat' },
     'diff.pending': { cwd: '/conformance', sessionId: 'conformance-chat' },
     'diff.revert': { cwd: '/conformance', path: 'a.ts', sessionId: 'conformance-chat' },
+    'documents.list_docs': { cwd: '/conformance' },
+    'documents.find_doc': { cwd: '/conformance', target: 'conformance' },
     // The file browser and a folder's MCP servers (DOR-4978): each read refuses a folder outside
     // the boundary; each person-only door refuses the anonymous call before it runs.
     'files.read_text': { cwd: '/conformance-no-such-folder', path: 'a.md' },

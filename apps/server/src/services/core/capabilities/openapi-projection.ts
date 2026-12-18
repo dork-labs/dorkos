@@ -35,6 +35,7 @@ import {
 import { PROBLEM_CONTENT_TYPE, ProblemSchema } from '@dorkos/shared/problem';
 import { capabilityInputObject, splitPathParams } from './input-projection.js';
 import { describeHttpError } from './declarations/refusal-sentences.js';
+import { experimentOffDescription } from './declarations/experiment-gate.js';
 
 import type { CapabilityRegistry } from './registry.js';
 
@@ -127,8 +128,18 @@ function projectSuccess(
       },
     ])
   );
+  // A path behind an experiment answers the `/api` 404 while it is off; a declared 404 says more.
+  const experiment = capability.surfaces.http?.experiment;
+  const hidden: RouteConfig['responses'] = experiment
+    ? {
+        404: {
+          description: experimentOffDescription(experiment),
+          content: { [PROBLEM_CONTENT_TYPE]: { schema: ProblemSchema } },
+        },
+      }
+    : {};
   // A 202 success replaces the approval entry: both mean "accepted, not done".
-  return { ...capabilityStandardResponses(), ...own, [status]: success };
+  return { ...capabilityStandardResponses(), ...hidden, ...own, [status]: success };
 }
 
 /**

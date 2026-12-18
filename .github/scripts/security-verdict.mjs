@@ -52,6 +52,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   DEEP_LABEL,
+  NOT_REQUIRED_SHORT,
   awaitingReview,
   checkMergeGroup,
   checkPullRequest,
@@ -208,8 +209,25 @@ async function decidePullRequest(api, event, lists) {
   if (!verdict) return `PR #${number}: App mode, the App decides ${sha}`;
   const current = await api.pr(number);
   if (current.head.sha !== sha) return `PR #${number} moved past ${sha}; the newer run decides`;
-  await api.setStatus(sha, verdict.state, verdict.description);
-  return `PR #${number}: security-review ${verdict.state} on ${sha} (${verdict.description})`;
+  const description = prHeadDescription(verdict);
+  await api.setStatus(sha, verdict.state, description);
+  return `PR #${number}: security-review ${verdict.state} on ${sha} (${description})`;
+}
+
+/**
+ * What a PR head's `security-review` status says (Dec 16). A head that is not
+ * `success` opens with {@link NOT_REQUIRED_SHORT}, so the status never reads as a
+ * wait, and drops the label rule's "remove it and add it again", an instruction
+ * nobody needs to follow: `pr-gates` decides the merge, not this label. The state
+ * is unchanged, so the merge-group leg and arm.sh judge exactly as before.
+ *
+ * @param {{state: string, description: string}} verdict From {@link headVerdict}.
+ * @returns {string} At most 140 characters (GitHub's cap).
+ */
+export function prHeadDescription({ state, description }) {
+  if (state === 'success') return description;
+  const label = description.replaceAll('; remove it and add it again', '');
+  return `${NOT_REQUIRED_SHORT}. Label: ${label}`.slice(0, 140);
 }
 
 /**

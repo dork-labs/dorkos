@@ -44,7 +44,7 @@ export function ProjectLevelNoticesPanel({ entries }: ProjectLevelNoticesPanelPr
       onOpenChange={setOpen}
       trigger={<span className="text-xs">Project-level notices</span>}
       badge={
-        <Badge variant="secondary" size="xs" className="whitespace-nowrap">
+        <Badge size="xs" className="whitespace-nowrap">
           {projectEntryCountLabel(entries.length)}
         </Badge>
       }

@@ -329,7 +329,12 @@ jobs:
     # Measured, not guessed (CI Steward phase 0, 2026-09-19): 298 completed
     # runs over 2026-09-07..09-19, p95 1.12 min, max 1.30. Ceiling =
     # max(10, ceil(3 x p95)). Raise it only with new data and a ci/ledger entry.
-    timeout-minutes: 10
+    # Re-measured 2026-12-18 (ledger 261218-004935): 131 runs over
+    # Dec 16-18, success p50 8.7 min, p95 9.9 (pressed against the old 10-min
+    # cap), 16 cut off at the cap. The shell fixture suites step is ~9.5 of it.
+    # 20 is a stopgap well under 3 x p95. The ledger entry tracks the real fix:
+    # split or speed up the suites.
+    timeout-minutes: 20
     outputs:
       harness: ${{ steps.scope.outputs.harness }}
     steps:
@@ -402,7 +407,7 @@ jobs:
           fi
           echo "harness=$verdict" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
 
@@ -543,7 +548,7 @@ jobs:
 
       - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
       # THE PNPM STORE: every ref restores it, only `refs/heads/main` saves it

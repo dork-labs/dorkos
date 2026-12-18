@@ -168,6 +168,16 @@ tracked:
       way rather than as merge-to-first-red because main is usually green, and
       a metric with no value on a healthy week cannot say whether the canary is
       still running.
+  - id: tracked.thin-lane-misses
+    unit: count
+    definition: >-
+      Breaks a thin pull request lane would have let through, per day of the
+      thin-pr-shadow window (ledger 261216-123440): a queue ejection, a red
+      main run or a main known failure whose failing test the PR's last
+      thin-pr-shadow plan did not choose (not in its unit tests, and not the
+      @smoke set or a changed spec), counted once per break and grouped by the
+      plan's `ignored` reason. Counted by hand or by the ci-steward from the
+      thin-pr-shadow artifacts; not computed by the daily collector yet.
   - id: tracked.unalarmed-red-stretches
     unit: count
     definition: >-
@@ -397,7 +407,7 @@ tracked:
     unit: count
     definition: >-
       Timed runs that did not happen in time, over the window: each day's
-      daily-release slot (15:07 UTC) and daily-sweep slot (17:13 UTC) with no
+      daily-release slot (12:07 UTC) and daily-sweep slot (17:13 UTC) with no
       run of its plan or sweep job starting within 30 minutes, plus each failed
       claude-code-review run on an open PR's head with no review-redispatch
       scan starting within 15 minutes after its retry rung passed. Read from

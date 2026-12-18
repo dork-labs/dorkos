@@ -44,7 +44,7 @@ function BeatRow({ beat, onOpenChat }: { beat: BeatSummary; onOpenChat?: () => v
           {formatRelativeTime(beat.startedAt)}
         </time>
         <span>{BEAT_KIND_LABEL[beat.kind]}</span>
-        <Badge variant="outline" size="xs" tone={badge.tone} className="ml-auto">
+        <Badge size="xs" tone={badge.tone} className="ml-auto">
           {badge.label}
         </Badge>
       </div>

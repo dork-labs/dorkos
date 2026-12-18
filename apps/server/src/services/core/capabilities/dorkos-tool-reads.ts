@@ -350,8 +350,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'relay.update_binding': 'local',
   'relay.widen_binding': 'local',
   'relay.get_chat_route': 'local',
-  // The claim feed (DOR-4978): ids, counts and the chat's and sender's names the platform gave,
-  // never a message body.
+  // The claim feed (DOR-4978): ids, counts and names the platform gave, never a message body.
   'relay.list_unclaimed_chats': 'local',
   'relay.ignore_unclaimed_chat': 'local',
   'relay.block_unclaimed_chat': 'local',
@@ -369,8 +368,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'push.list_subscriptions': 'local',
   'push.save_subscription': 'local',
   'push.remove_subscription': 'local',
-  // The crash-report intake and the port check (DOR-4978): each answers `ok`, or a yes or no
-  // about a port.
+  // The crash-report intake and the port check (DOR-4978): `ok`, or a yes or no about a port.
   'errors.report': 'local',
   'workbench.check_port': 'local',
   // Closing a terminal (DOR-4978): it answers nothing.
@@ -551,8 +549,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'directory.browse': 'local',
   'directory.default': 'local',
   'directory.create': 'local',
-  // Any file's text inside a folder the caller names, a cloned repo's included.
+  // Any file's text inside a folder the caller names, a cloned repo's included; a doc's title too.
   'diff.baseline': 'outside',
+  'documents.list_docs': 'outside',
+  'documents.find_doc': 'outside',
   'diff.advance_baseline': 'local',
   'diff.pending': 'local',
   'diff.revert': 'local',
@@ -592,6 +592,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   tasks_delete: 'local',
   'tasks.view_list': 'local',
   'tasks.list_templates': 'local',
+  // The owner's own account labels and DorkOS's catalog names (DOR-4832).
+  'tasks.view_connector_reads': 'local',
   // The runtime menus (DOR-4978): features and models a runtime declares stay local; a slash
   // command's or subagent's description may come with a plugin or a cloned repo.
   'capabilities.get': 'local',

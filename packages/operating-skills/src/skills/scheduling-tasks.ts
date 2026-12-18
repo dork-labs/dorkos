@@ -8,7 +8,8 @@ export const schedulingTasks: OperatingSkill = {
     'Use when scheduling recurring work, creating or editing a task, running a task now, ' +
     'or checking whether past task runs succeeded. Covers cron schedules, the task approval ' +
     'gate, scheduling for an agent installed from the marketplace, retiming or copying a ' +
-    "package's own schedule, and reading run history.",
+    "package's own schedule, letting a Never ask task read from a connected app, and reading " +
+    'run history.',
   body: `# Scheduling tasks
 
 ${TOOL_NAME_NOTE}
@@ -89,20 +90,12 @@ Where a task lives is decided once. \`tasks_update\` refuses \`target\` or
 
 ### Live at once, or waiting for approval
 
-Read the returned \`status\`. \`active\`: DorkOS trusts its agents, so a task you
-create in a session is live and the person is told, with Pause; say what you
-scheduled and when it runs. \`pending_approval\`: it waits (the person chose
-Careful, you omitted \`target\` or used \`"global"\`, or it came over the external MCP connection or without your agent
-token); tell them it needs their approval, and promise nothing before that.
+Read the returned \`status\`. \`active\`: DorkOS trusts its agents, so a task you create in a session is live and the person is told, with Pause; say what you scheduled and when it runs. \`pending_approval\`: it waits (the person chose Careful, you omitted \`target\` or used \`"global"\`, or it came over the external MCP connection or without your agent token); tell them it needs their approval, and promise nothing before that.
 
 Moving a task to \`active\` IS a person's approval, so it is not yours to do:
 \`tasks_update\` refuses \`status\` and changes nothing else in the same call.
 
-**Editing can send a task back for approval.** Change the \`prompt\`, \`cron\` or
-\`timezone\` of a task that came from a file or a package, or of any task on
-Careful, and DorkOS stops it at once and asks the person again. Your edit is
-saved and the reply says \`needsReapproval: true\`: tell them it is waiting on them.
-Otherwise your edit keeps it running. Every other field is free, \`enabled\` included: that is how you turn a task on or off. An account change has its own rule, under "Which account pays" above.
+**Editing can send a task back for approval.** Change the \`prompt\`, \`cron\` or \`timezone\` of a task that came from a file or a package, or of any task on Careful, and DorkOS stops it at once and asks the person again. Your edit is saved and the reply says \`needsReapproval: true\`: tell them it is waiting on them. Otherwise your edit keeps it running. Every other field is free, \`enabled\` included: that is how you turn a task on or off. An account change has its own rule, under "Which account pays" above.
 
 This is the tasks scheduler's own gate, not the capability approval flow in
 operating-dorkos: there is no \`approvalToken\`, only telling the user and waiting.
@@ -141,6 +134,15 @@ waits for them, and a raise from a scheduled run or a heartbeat is refused, with
 outside words ask the user (outside words cap the mode lower; the refusal names the highest you can set). \`status: "active"\`, sent alone, approves: it asks the user, never your own or
 your chain's work, never from /mcp. Switched off, either field refuses the whole call.
 **Need more than you may set?** Ask instead: \`requestedPermissionMode\` and \`requestedAllow\` (up to 20 exact rules, each naming one specific action; a whole tool, the home folder, any web domain or any command an interpreter runs is refused) go to the person, who sees them when they approve the task. Rules work only for Claude Code runs: a task on any other runtime refuses them. Both apply only to that task's runs, and nothing applies until a person approves it.
+
+### Let a Never ask task read from a connected app
+
+A run at Never ask (\`dontAsk\`) has nobody to ask, so a connected-app read is normally refused. A person can approve exact reads for a task once; after that, its Never ask runs make them on their own. Claude Code runs only.
+
+- **In the task's file** (the way a package's schedule asks): add \`connector-reads\` to its \`schedule:\` block, up to 20 entries, each \`<app>:<OPERATION_SLUG>\` (\`linear:LINEAR_LIST_LINEAR_ISSUES\`). One entry in any other shape parks the task. The task's card shows each read with the person's own account, and they approve with one button. DorkOS matches each to the one account of that app the task's agent was given, and an operation granted to it as a read; with no such account, more than one, or an operation that changes things, the card says why and it can't be approved. Each Never ask run is then told the exact \`connectionId\` and \`operationRevisionId\` to pass to \`connectors_execute_read\`.
+- **As a rule:** send \`requestedAllow\` with \`mcp__dorkos__connectors_execute_read(<connectionId>:<operationRevisionId>)\`, ids from \`connectors_list_granted_connections\` and \`connectors_list_granted_operations\`. The run isn't told these ids, so put them in the prompt.
+
+The approval counts only at Never ask. Still refused: a write or delete, another operation or account, a wildcard, and any turn held by a stranger's message, a mini app's message or wake, or marked words another agent passed on. A turn marked only by what it read (its own reads, a canvas, a room someone else posted in) can still make approved reads. It can't list its connections, though: list them first, or use the ids DorkOS gives you. A read the file adds later waits for a new yes, and one it drops loses its yes. When the approved operation version is no longer granted, the card asks for a yes on the current one.
 
 **Edited its SKILL file with file tools?** Its runs are then capped at \`dontAsk\` (only the tools already allowed; some steps may fail) until it is accepted. Accept your own edit in the same turn, from your own chat, in two calls: \`tasks_update\` with just the task's \`id\` keeps the cap and replies with what changed (untrusted text) and its \`hash\`; read it, then call again with \`acceptFileHash\` set to that hash.
 Missed it? Those two calls on your next ordinary turn are the fix. A scheduled run, a heartbeat, a chat either messaged or started, or a turn that read outside words cannot accept it; the user can, from the task.

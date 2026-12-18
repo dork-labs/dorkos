@@ -49,9 +49,7 @@ export function DeniedView() {
           </div>
           {/* `shrink-0`, or the badge gives its width up to the path beside it
               and wraps its own single word (DOR-1747). */}
-          <Badge variant="outline" className="shrink-0">
-            {d.deniedBy}
-          </Badge>
+          <Badge className="shrink-0">{d.deniedBy}</Badge>
         </div>
       ))}
     </div>

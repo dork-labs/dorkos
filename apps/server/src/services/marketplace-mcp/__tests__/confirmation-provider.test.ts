@@ -196,7 +196,7 @@ describe('TokenConfirmationProvider', () => {
       decidePending('denied', 'user said no');
 
       const first = await provider.resolveToken(issued.token, buildRequest());
-      expect(first).toEqual({ status: 'declined', reason: 'user said no' });
+      expect(first).toEqual({ status: 'declined', by: 'person', reason: 'user said no' });
 
       // Single-use: a second resolve must NOT return declined-with-reason.
       const second = await provider.resolveToken(issued.token, buildRequest());

@@ -2,7 +2,7 @@
 id: 261123-194610
 title: main saves the test and browser build caches after every merge, not only from the scheduled canary
 kind: experiment
-status: proposed
+status: active
 actor: agent
 gates:
   - wf.build-cache.test-builds
@@ -11,7 +11,7 @@ gates:
   - wf.test.test-shard
   - wf.browser-test.browser-shard
   - wf.scripts-test.fixtures
-prs: []
+prs: [4168]
 hypothesis:
   metric: 'gate.wf.test.test-shard.duration_p50@merge_group'
   slo: 'queue-build'
@@ -65,3 +65,13 @@ family. This shares its gate and window with 261118-140000, so the computed verd
 `inconclusive`; read the restore lines too. Revert if total cache use stays over 10 GB because of
 these entries, if `prune` ever deletes anything but an older turbo build entry on `main`, or if a
 queue shard passes on a stale build.
+
+## Evaluation, Dec 16
+
+Verdict (`ci-steward-data:verdicts/261123-194610.json`, computed 2026-12-08): **inconclusive**,
+confounded by 20 entries that changed the same gates inside the 14-day after-window. Metric
+`test-shard duration_p50@merge_group`: 21.5 min before (n=2496), 15.8 after (n=8915), target 19.5
+(ledger baseline 21.3). The queue-build p50 went 26.8 to 22.2.
+
+Decision: keep (`status: active`, PR #4168). The p50 is under target, though this change cannot
+claim it alone. The restore lines and cache-size checks named above were not re-read here.

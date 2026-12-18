@@ -60,7 +60,7 @@ import {
   OPENCODE_DORKOS_TOOL_PREFIX,
 } from '../../core/tool-names/tool-names.js';
 import { homeOf, resolveAgentHome, turnAgentOf } from '../../core/agent-identity/agent-home.js';
-import { auditTrail } from './audit-trail.js';
+import { auditTrail, recordAudit } from './audit-trail.js';
 import { writeToolCallRow } from './tool-call-report.js';
 import { redactAuditText } from './audit-redaction.js';
 import { outsideTextMarker } from './outside-text-stream.js';
@@ -365,6 +365,34 @@ export function recordRuntimeToolCall(
     summary: `${outcome === 'ok' ? 'Used' : 'Tried'} ${call.name}${
       call.helperId ? ' (in a helper)' : ''
     }${target?.name ? `: ${target.name}` : ''}`,
+  });
+}
+
+/**
+ * Record what DorkOS did to a runtime's whole turn, such as a held turn's folders (DOR-5023).
+ *
+ * @param event - The runtime, session and actor, and what happened.
+ * @returns Whether the row was written: a write the database refused answers `false`.
+ */
+export function recordRuntimeTurnEvent(event: {
+  runtime: string;
+  sessionId: string;
+  actor: AuditActor;
+  action: string;
+  operation: AuditOperation;
+  outcome: 'ok' | 'refused';
+  summary: string;
+  reason: string;
+}): boolean {
+  return !!recordAudit({
+    actor: event.actor,
+    source: { surface: 'runtime-tool', runtime: event.runtime, sessionId: event.sessionId },
+    action: event.action,
+    operation: event.operation,
+    target: null,
+    outcome: event.outcome,
+    ...(event.outcome === 'refused' ? { error: event.reason } : { reason: event.reason }),
+    summary: event.summary,
   });
 }
 

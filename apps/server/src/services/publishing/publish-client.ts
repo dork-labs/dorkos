@@ -18,6 +18,7 @@ import {
   PublishKeySchema,
   PublishListRemoveResponseSchema,
   PublishNewPasswordResponseSchema,
+  PublishOpenLogSchema,
   PublishPageDetailSchema,
   PublishPageListSchema,
   PublishProblemFieldsSchema,
@@ -190,6 +191,18 @@ export function createPublishClient(options: PublishClientOptions) {
     },
     /** A page with the versions it keeps. */
     getPage: (pageId: string) => read(PublishPageDetailSchema, 'GET', v1Path.publishPage(pageId)),
+    /** Who opened a page, newest first, one page of the log at a time. */
+    opens(pageId: string, page: { cursor?: string; limit?: number }) {
+      const query = new URLSearchParams();
+      if (page.cursor) query.set('cursor', page.cursor);
+      if (page.limit) query.set('limit', String(page.limit));
+      const text = query.toString();
+      return read(
+        PublishOpenLogSchema,
+        'GET',
+        `${v1Path.publishPageOpens(pageId)}${text ? `?${text}` : ''}`
+      );
+    },
     /** One version's file list. */
     versionFiles: (pageId: string, version: number) =>
       read(PublishVersionFilesSchema, 'GET', v1Path.publishVersionFiles(pageId, version)),

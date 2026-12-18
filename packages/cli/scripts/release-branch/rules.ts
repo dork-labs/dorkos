@@ -364,10 +364,10 @@ function isReleaseFileChange(file: ReleaseBranchFile, version: string): boolean 
   // Every release renames the rolling archive (…-to-v<previous>.md) by delete and add.
   if (/^changelog\/archive\/CHANGELOG-v0\.1\.0-to-v\d+\.\d+\.\d+\.md$/.test(path))
     return status === 'D' || status === 'A';
-  if (path === `blog/dorkos-${version.replaceAll('.', '-')}.mdx`)
-    return status === 'A' || status === 'M';
-  if (path.startsWith(`apps/site/public/product/archive/v${version}/`) && !path.includes('/../'))
-    return status === 'A';
+  // The blog post and the product media archive are not release files: they
+  // ship later in the notes PR, off main. `scripts/release-window-check.sh`
+  // refuses them on the back-merge, so allowing them here would let a release
+  // pass this check and then stall at the window.
   return false;
 }
 

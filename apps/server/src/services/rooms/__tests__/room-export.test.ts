@@ -6,7 +6,7 @@
  * actually holds, and a fixture standing in for any of those would only prove
  * the fixture round-trips.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from 'vitest';
 import {
   ROOM_EXPORT_FORMAT,
   RoomExportLineSchema,
@@ -16,6 +16,8 @@ import {
   type RoomExportLine,
   type RoomExportSummary,
 } from '@dorkos/shared/room-export-schemas';
+import { createPrivateSpaceDirectory } from '../../core/member-checks/index.js';
+import { memberDirectory, setMemberDirectory } from '../../core/member-checks/member-directory.js';
 import type { AuthorRegistry } from '../author-registry.js';
 import type { AttachmentRowStore } from '../attachments/attachment-row-store.js';
 import type { RoomService } from '../room-service.js';
@@ -362,6 +364,16 @@ describe('exporting a room', () => {
     });
 
     it('applies the floor to a second person, not only to agents', () => {
+      // The viewer's member checks read the same owner account the harness binds (G8b).
+      const directory = memberDirectory();
+      setMemberDirectory(
+        createPrivateSpaceDirectory({
+          ownerAccountId: () => 'owner-1',
+          ownerExists: () => true,
+          loginOn: () => true,
+        })
+      );
+      onTestFinished(() => setMemberDirectory(directory));
       const owned = createRoomHarness({ agents, ownerUserId: 'owner-1' });
       const owner = owned.authors.bindOwner('owner-1').id;
       const guest = owned.authors.human('guest-1').id;
