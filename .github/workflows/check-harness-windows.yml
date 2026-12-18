@@ -1,4 +1,4 @@
-name: harness-windows
+name: check-harness-windows
 
 # Runs the harness projection engine's own suite, the CLI's `harness sync`
 # suite, the server's isolated-extension suite and its workspace boundary test
@@ -85,7 +85,7 @@ on:
       - '.gitattributes'
       - 'turbo.json'
       - 'vitest.config.ts'
-      - '.github/workflows/harness-windows.yml'
+      - '.github/workflows/check-harness-windows.yml'
   # After merge, not in the queue (DOR-5130): this check is advisory, so a
   # queue run gated nothing and held a Windows runner per queue entry.
   # after-merge-alert.yml tells the author when a merge breaks it on main.
@@ -102,7 +102,7 @@ on:
       - '.gitattributes'
       - 'turbo.json'
       - 'vitest.config.ts'
-      - '.github/workflows/harness-windows.yml'
+      - '.github/workflows/check-harness-windows.yml'
   # Weekly, on main, ONLY so main holds the Windows pnpm store the queue and
   # pull requests restore (DOR-4190, ledger 261117-170155). Only a run on
   # refs/heads/main saves it (the save step below), and before this nothing on
@@ -127,7 +127,7 @@ env:
 # Cancel superseded runs for PR pushes only. Merge-group refs are unique per
 # build (gh-readonly-queue/main/pr-<n>-<sha>), so queue runs never share a group
 # and are never cancelled by this block. Deliberately IDENTICAL in form to
-# test.yml and site-build.yml (keep them in step).
+# test.yml and check-site-build.yml (keep them in step).
 concurrency:
   group: harness-windows-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -313,7 +313,7 @@ jobs:
       # `--dry=json` is captured to a FILE and parsed with node rather than piped
       # to `jq`. Two reasons: node is already set up and needs no assumption
       # about the Windows image's toolbox, and a pipe under `set -o pipefail`
-      # (which `shell: bash` sets) is the SIGPIPE trap site-build.yml's scope
+      # (which `shell: bash` sets) is the SIGPIPE trap check-site-build.yml's scope
       # step documents at length. No pipe, no trap.
       - name: Decide whether this pull request can reach the harness engine
         id: scope
@@ -332,7 +332,7 @@ jobs:
           count=$(node -e "console.log(JSON.parse(require('node:fs').readFileSync('affected.json','utf8')).packages.length)")
           echo "turbo reports $count affected package(s) among @dorkos/harness and dorkos"
           changed=$(git diff --no-renames --name-only "$BASE"...HEAD)
-          if printf '%s\n' "$changed" | grep -E '^\.github/workflows/harness-windows\.yml$' > /dev/null; then
+          if printf '%s\n' "$changed" | grep -E '^\.github/workflows/check-harness-windows\.yml$' > /dev/null; then
             echo 'this workflow changed — running the suites whatever the count says'
             echo 'run=true' >> "$GITHUB_OUTPUT"
           elif [ "$count" -gt 0 ]; then
@@ -355,7 +355,7 @@ jobs:
       # projected nothing, and the CLI suite then failed on the tree that was
       # never written. Reproduced on macOS by deleting `packages/relay/dist`.
       # Deriving the set from the workspace graph is what stops that repeating —
-      # the same argument site-build.yml's header makes for the site.
+      # the same argument check-site-build.yml's header makes for the site.
       #
       # Through turbo, not a bare `pnpm --filter … build`, because the imports
       # resolve through `exports` maps that point at dist/ and `pnpm --filter`

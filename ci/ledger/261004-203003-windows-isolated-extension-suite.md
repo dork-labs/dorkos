@@ -5,10 +5,10 @@ kind: experiment
 status: proposed
 actor: agent
 gates:
-  - wf.harness-windows.harness-windows
+  - wf.check-harness-windows.harness-windows
 prs: []
 hypothesis:
-  metric: 'gate.wf.harness-windows.harness-windows.failure_rate@pull_request'
+  metric: 'gate.wf.check-harness-windows.harness-windows.failure_rate@pull_request'
   baseline: 0.0187
   baseline_source: 'origin/ci-steward-data snapshots/2026-09-27.json through 2026-10-03.json, gates["wf.harness-windows.harness-windows@pull_request"]: 12 failure / 641 decided (success + failure); duration p50 over the same 641 runs 5.33 min'
   target: 0.03

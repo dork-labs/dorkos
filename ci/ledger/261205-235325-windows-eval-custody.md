@@ -5,7 +5,7 @@ kind: hygiene
 status: proposed
 actor: agent
 gates:
-  - wf.windows-custody-witness.eval-x64
+  - wf.check-windows-custody-witness.eval-x64
 prs: []
 ratchet-release: []
 field-changes: []

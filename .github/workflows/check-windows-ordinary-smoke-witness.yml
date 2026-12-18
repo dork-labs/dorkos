@@ -1,11 +1,11 @@
-name: Windows ordinary smoke witness
+name: check-windows-ordinary-smoke-witness
 
 on:
   pull_request:
     branches: [main]
     types: [labeled]
     paths:
-      - '.github/workflows/windows-ordinary-smoke-witness.yml'
+      - '.github/workflows/check-windows-ordinary-smoke-witness.yml'
       - '.github/scripts/windows-ordinary-smoke-witness.mjs'
       - '.github/scripts/windows-custody-witness.mjs'
       - 'scripts/harness-smoke/**'

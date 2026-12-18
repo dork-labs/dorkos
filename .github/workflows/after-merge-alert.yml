@@ -22,8 +22,8 @@ on:
       - CLI Smoke Test
       - desktop-smoke
       - db-check
-      - site-build
-      - harness-windows
+      - check-site-build
+      - check-harness-windows
       - browser-test
       - lint
       - credential-free-build
