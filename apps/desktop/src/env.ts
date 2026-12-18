@@ -19,7 +19,11 @@ import { z } from 'zod';
  * @module env
  */
 
-/** The variables the desktop app reads, each an optional string. */
+/**
+ * The variables the desktop app reads, each an optional string.
+ *
+ * @internal Exported for testing: the env docs test checks its docs map against it.
+ */
 export const desktopEnvSchema = z.object({
   ELECTRON_RENDERER_URL: z.string().optional(),
   PATH: z.string().optional(),
