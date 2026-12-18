@@ -17,7 +17,7 @@
 
 import { z } from 'zod';
 
-import { TELEMETRY_ENVELOPE_FIELDS } from './telemetry-events.js';
+import { TELEMETRY_ENVELOPE_FIELDS, TELEMETRY_INSTALL_OS } from './telemetry-envelope.js';
 import { INSTALL_GROUP_TYPE } from './telemetry-install-group.js';
 import {
   TELEMETRY_INSTALL_CHANNELS,
@@ -32,15 +32,13 @@ export { INSTALL_GROUP_TYPE } from './telemetry-install-group.js';
 /** The event's name, as PostHog spells it. */
 export const GROUP_IDENTIFY_EVENT = '$groupidentify';
 
-/** The operating systems a group may name; anything else is `other`. */
-export const INSTALL_GROUP_OS = ['darwin', 'linux', 'win32', 'other'] as const;
-
 /** The processor kinds a group may name; anything else is `other`. */
 export const INSTALL_GROUP_ARCH = ['arm64', 'x64', 'other'] as const;
 
 /** The group's facts: enums and a plain version, strict. */
 export const InstallGroupSetSchema = z.strictObject({
-  os: z.enum(INSTALL_GROUP_OS),
+  /** The envelope's own operating system list (`./telemetry-envelope`). */
+  os: z.enum(TELEMETRY_INSTALL_OS),
   arch: z.enum(INSTALL_GROUP_ARCH),
   /** Left out for a build whose version is not plain `x.y.z` (a dev build). */
   appVersion: z.string().max(32).regex(TELEMETRY_SEMVER_PATTERN).optional(),
