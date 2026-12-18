@@ -484,6 +484,11 @@ async function buildCLI() {
   cpSync(path.join(ROOT, 'packages/db/drizzle'), path.join(OUT, 'drizzle'), { recursive: true });
   console.log('  ✓ Copied Drizzle migrations to dist/drizzle/');
 
+  // 2.55: Ship the list of env names the server reads (DOR-5718). Docker images keep it at
+  // /usr/local/lib/node_modules/dorkos/dist/env-names.json; hosts read it there, so keep the path.
+  cpSync(path.join(ROOT, 'apps/server/env-names.json'), path.join(OUT, 'env-names.json'));
+  console.log('  ✓ Copied env-names.json to dist/');
+
   // 2.6: Copy bundled core-extension source (hello-world, linear-issues,
   // marketplace) alongside the CLI package — NOT inside dist/.
   //

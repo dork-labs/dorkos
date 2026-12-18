@@ -241,6 +241,10 @@
       "types": "./src/install-ref.ts",
       "default": "./dist/install-ref.js"
     },
+    "./env-declaration": {
+      "types": "./src/env-declaration.ts",
+      "default": "./dist/env-declaration.js"
+    },
     "./extension-id": {
       "types": "./src/extension-id.ts",
       "default": "./dist/extension-id.js"
