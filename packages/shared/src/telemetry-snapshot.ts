@@ -24,6 +24,7 @@
 import { z } from 'zod';
 
 import { COUNT_BUCKETS } from './telemetry-buckets.js';
+import { SEND_TIME_USAGE_FIELDS } from './telemetry-install-group.js';
 
 /** Re-exported so a sender buckets with the same edges the schema checks. */
 export { bucketCount, bucketDuration } from './telemetry-buckets.js';
@@ -83,14 +84,15 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 /**
  * The wire properties of `workspace_snapshot`: the snapshot's fields, plus the
- * send-time `$process_person_profile: false` for an unlinked install or a
- * `$set` copy for a linked one. Never both, and a `$set` whose values differ
- * from the event's own is refused.
+ * send-time `$process_person_profile: false` for an unlinked install or, for a
+ * linked one, `$groups` and a `$set` copy. Never both, and a `$set` whose
+ * values differ from the event's own is refused. The event-level `$groups`
+ * rule is `refuseLooseInstallGroup` (`./telemetry-install-group`).
  */
 export const WorkspaceSnapshotWireProperties = z
   .strictObject({
     ...workspaceSnapshotFields,
-    $process_person_profile: z.literal(false).optional(),
+    ...SEND_TIME_USAGE_FIELDS,
     $set: WorkspaceSnapshotPersonSetSchema.optional(),
   })
   .superRefine((properties, ctx) => {
