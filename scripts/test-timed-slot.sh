@@ -155,6 +155,14 @@ artifact 108
 run 108 .github/workflows/daily-release.yml workflow_dispatch
 due 2026-11-24T16:00:00Z
 check 'a dispatch on main that uploaded it (a dispatched cut, Q2): done' "NOT_DUE run 108 already did today's 15:07 UTC slot" "$out"
+# The Mac timer fires twice a day (daily-release.yml respect_slot): after a
+# recorded cut, both later checks say NOT_DUE, and neither counts failures.
+: >"$tmp/gh/calls.log"
+due 2026-11-24T16:00:00Z
+first=$out
+due 2026-11-24T17:00:00Z
+check 'two due checks after a recorded cut: both NOT_DUE' "NOT_DUE run 108 already did today's 15:07 UTC slot|NOT_DUE run 108 already did today's 15:07 UTC slot" "$first|$out"
+check 'and once done, no failed-run count is even asked' no "$(has "$(calls)" 'status=failure')"
 reset
 artifact 112
 run 112 .github/workflows/daily-release.yml workflow_dispatch my-branch
@@ -186,6 +194,10 @@ due 2026-11-24T16:00:00Z
 check 'failed dispatches (refused inputs) do not count toward the cap' 'DUE timed-slot-daily-release-2026-11-24' "$out"
 check 'each trigger is counted by its own event filter' 'yes yes' \
   "$(has "$(calls)" 'status=failure&event=schedule&') $(has "$(calls)" 'status=failure&event=workflow_run&')"
+# A run the concurrency group cancelled ends `cancelled`, not `failure`, and a
+# dispatch (the Mac timer's too) is never asked about: neither counts.
+check 'the cap asks only for failures of the cron and the backstop' 'no no 0' \
+  "$(has "$(calls)" 'cancelled') $(has "$(calls)" 'event=workflow_dispatch') $(grep -F 'status=' "$tmp/gh/calls.log" | grep -cvE 'status=failure&event=(schedule|workflow_run)&')"
 failed 3 120
 due 2026-11-24T16:00:00Z
 check 'past 100 runs: three cron failures behind 120 failed dispatches still stop it' "NOT_DUE 3 runs failed since today's 15:07 UTC slot; the next try is tomorrow's" "$out"

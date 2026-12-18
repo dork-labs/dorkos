@@ -116,7 +116,7 @@ chmod +x "$tmp/gh" "$tmp/npm" "$tmp/node"
 mkdir -p "$tmp/fx"
 export GH="$tmp/gh" NPM="$tmp/npm" NODE="$tmp/node" GH_LOG="$tmp/log" REPO=made-up/repo FX=$tmp/fx \
   NOW=2026-12-01T15:00:00Z NODE_SHA=$C
-unset GH_FAIL NODE_FAIL CHROMIUM_RC CHROMIUM_OUT PLAN_RC PLAN_VERSION ACTION BAD_VERSION DAILY_RELEASE_HOLD REHEARSE
+unset GH_FAIL NODE_FAIL CHROMIUM_RC CHROMIUM_OUT PLAN_RC PLAN_VERSION ACTION BAD_VERSION DAILY_RELEASE_HOLD REHEARSE RESPECT_SLOT
 b64() { printf '%s\n' "$1" | base64 | tr -d '\n'; }
 # Nothing in flight: main and npm at 0.141.0; tag v0.141.0 at $D, the tip of
 # release/v0.141.0, which made VERSION 0.141.0 (its one parent $A: 0.140.1).
@@ -487,12 +487,17 @@ fx
 rec=$(ACTOR=alice TRIGGERING_ACTOR=bob GITHUB_EVENT_NAME=workflow_dispatch GITHUB_RUN_ID=77 IN_VERSION=0.142.0 IN_P=$P IN_CONFIRM=true \
   CUT_RECORD=$tmp/rec.json run_cut >/dev/null; jq -c . "$tmp/rec.json"; [ -e "$tmp/rec.json.tmp" ] && echo 1 || echo 0)
 check 'Q7 a new cut records the dispatcher, who re-ran it and the inputs, with no temp file left' \
-  "{\"event\":\"workflow_dispatch\",\"actor\":\"alice\",\"triggering_actor\":\"bob\",\"version\":\"0.142.0\",\"p\":\"$P\",\"run\":\"77\",\"inputs\":{\"version\":\"0.142.0\",\"p\":\"$P\",\"confirm\":true}}"$'\n0' "$rec"
+  "{\"event\":\"workflow_dispatch\",\"actor\":\"alice\",\"triggering_actor\":\"bob\",\"version\":\"0.142.0\",\"p\":\"$P\",\"run\":\"77\",\"inputs\":{\"version\":\"0.142.0\",\"p\":\"$P\",\"confirm\":true,\"respect_slot\":false}}"$'\n0' "$rec"
 fx
 rm -f "$tmp/rec.json"
-rec=$(ACTOR=x TRIGGERING_ACTOR='a b' GITHUB_EVENT_NAME=schedule GITHUB_RUN_ID=78 CUT_RECORD=$tmp/rec.json run_cut >/dev/null
-  jq -c '[.event, .inputs.version, .inputs.p, .inputs.confirm, .triggering_actor]' "$tmp/rec.json")
-check 'Q7 a scheduled cut records no inputs, and a malformed triggering actor as none' '["schedule","","",false,""]' "$rec"
+rec=$(ACTOR=x TRIGGERING_ACTOR='a b' GITHUB_EVENT_NAME=schedule GITHUB_RUN_ID=78 RESPECT_SLOT=true CUT_RECORD=$tmp/rec.json run_cut >/dev/null
+  jq -c '[.event, .inputs.version, .inputs.p, .inputs.confirm, .triggering_actor, .inputs.respect_slot]' "$tmp/rec.json")
+check 'Q7 a scheduled cut records no inputs, and a malformed triggering actor as none' '["schedule","","",false,"",false]' "$rec"
+fx
+rm -f "$tmp/rec.json"
+rec=$(ACTOR=alice GITHUB_EVENT_NAME=workflow_dispatch GITHUB_RUN_ID=79 RESPECT_SLOT=true CUT_RECORD=$tmp/rec.json run_cut >/dev/null
+  jq -c '[.event, .actor, .inputs.respect_slot]' "$tmp/rec.json")
+check 'the Mac timer'"'"'s dispatch (respect_slot) is recorded as such' '["workflow_dispatch","alice",true]' "$rec"
 fx
 rm -f "$tmp/rec.json"
 CUT_RECORD=$tmp/rec.json NODE_FAIL=commit run_cut >/dev/null

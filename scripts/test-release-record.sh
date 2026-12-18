@@ -209,9 +209,26 @@ for by in alice ''; do
   run 1.2.3 "$P" 9876543210
   check "triggering_actor '$by': no re-run shown" "- Dispatcher: \`alice\` (workflow_dispatch, cut run [515]($U/515))" "$(tail2 | head -1)"
 done
+# The Mac timer's dispatch (respect_slot): labelled "scheduled (Mac)", display only.
+scenario
+cut 516 workflow_dispatch alice '' '' false
+jq '.inputs.respect_slot = true' "$S/record-516.json" >"$S/r" && mv "$S/r" "$S/record-516.json"
+run 1.2.3 "$P" 9876543210
+check 'the Mac timer: scheduled (Mac), the inputs as recorded' "0 - Dispatcher: \`alice\` (scheduled (Mac), workflow_dispatch, cut run [516]($U/516))
+- Inputs: version=none, p=none, confirm=\`false\`, respect_slot=\`true\`" "$rc $(tail2)"
+scenario
+cut 517 workflow_dispatch alice 1.2.3 '' false
+jq '.inputs.respect_slot = false' "$S/record-517.json" >"$S/r" && mv "$S/r" "$S/record-517.json"
+run 1.2.3 "$P" 9876543210
+check 'respect_slot=false: a hand dispatch, as before' "- Dispatcher: \`alice\` (workflow_dispatch, cut run [517]($U/517))" "$(tail2 | head -1)"
+scenario
+cut 518 schedule someone '' '' false
+jq '.inputs.respect_slot = true' "$S/record-518.json" >"$S/r" && mv "$S/r" "$S/record-518.json"
+run 1.2.3 "$P" 9876543210
+check 'respect_slot on a non-dispatch record changes nothing' "- Dispatcher: none (schedule, cut run [518]($U/518))" "$(tail2 | head -1)"
 for bad in '.actor = "a b"' '.event = "push"' '.inputs.version = "v1.2.3"' '.inputs.p = "abc"' \
   '.inputs.confirm = "yes"' '.version = "1.2.4"' '.run = "1"' '.p = "abc"' '.triggering_actor = "a b"' \
-  '.triggering_actor = 5'; do
+  '.triggering_actor = 5' '.inputs.respect_slot = "true"'; do
   scenario
   cut 509 workflow_dispatch alice 1.2.3 '' false
   jq "$bad" "$S/record-509.json" >"$S/r" && mv "$S/r" "$S/record-509.json"

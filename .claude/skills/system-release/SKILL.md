@@ -424,7 +424,7 @@ gate refuses, it names what is missing and the P it wanted.
 
 ### 6.2: The cut
 
-**The daily cut** runs at 12:07 UTC (a backstop run after CLI Smoke Test catches a late or dropped cron). It picks P itself: the newest `main` commit of the last 48 hours whose full browser run on main is green and that `scripts/release-gate.sh` can cut (on main, not reverted, every required check green in the merge queue, Security's checks passed; QA's GO comes after the cut). Nothing to do but watch it and check its plan.
+**The daily cut** runs at 12:07 UTC. A timer on Dorian's Mac starts it then (`-f respect_slot=true`, `scripts/launchd/README.md`); GitHub's cron and a backstop run after CLI Smoke Test catch a day the Mac is off. It picks P itself: the newest `main` commit of the last 48 hours whose full browser run on main is green and that `scripts/release-gate.sh` can cut (on main, not reverted, every required check green in the merge queue, Security's checks passed; QA's GO comes after the cut). Nothing to do but watch it and check its plan.
 
 **A manual cut**, for a chosen version or P, on the PM's go:
 

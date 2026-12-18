@@ -20,8 +20,10 @@
 #                    main (the cron, the backstop or a dispatch, never a pull
 #                    request) already uploaded today's marker; or MAX_FAILED (3)
 #                    cron or backstop runs of it failed since today's slot, so
-#                    the next try is tomorrow's slot (a dispatch still runs at
-#                    once, and a failed dispatch does not count).
+#                    the next try is tomorrow's slot (a hand dispatch still
+#                    runs at once; daily-release.yml's respect_slot dispatch,
+#                    the Mac timer, asks `due` like the cron; a failed dispatch
+#                    does not count).
 #
 # A run proves "done" only through its own artifact, checked back to the run
 # that uploaded it: on main, from this repository, from this workflow file, by
