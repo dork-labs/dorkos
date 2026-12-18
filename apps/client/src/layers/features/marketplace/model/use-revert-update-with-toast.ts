@@ -8,7 +8,8 @@
  *
  * When "Confirm it's you" asks first, the sheet is the waiting state: the
  * undo runs inside the confirm itself, so no loading toast shows behind it,
- * and cancelling the sheet says nothing, because nothing happened.
+ * and a sheet closed without confirming says the app's one calm line, never
+ * an error: nothing changed.
  *
  * @module features/marketplace/model/use-revert-update-with-toast
  */
@@ -20,6 +21,7 @@ import {
   getActionStepUpShowing,
   humanizePackageName,
   isStepUpNotConfirmed,
+  STEP_UP_NOT_CONFIRMED_MESSAGE,
   subscribeActionStepUp,
 } from '@/layers/shared/lib';
 import { useRevertUpdate, useRevertingInstallPaths } from '@/layers/entities/marketplace';
@@ -37,6 +39,8 @@ const LOADING_DELAY_MS = 400;
  */
 function loadingUnlessConfirming(message: string) {
   let id: string | number | undefined;
+  // A sheet already up, even another action's, is the waiting state too: this
+  // undo's own sheet queues behind it, so no toast would ever be seen.
   let asked = getActionStepUpShowing() !== null;
   const unsubscribe = subscribeActionStepUp(() => {
     if (getActionStepUpShowing() === null) return;
@@ -83,7 +87,7 @@ export function useRevertUpdateWithToast() {
         .catch((err: Error) => {
           const id = loading.settle();
           if (isStepUpNotConfirmed(err)) {
-            if (id !== undefined) toast.dismiss(id);
+            toast(STEP_UP_NOT_CONFIRMED_MESSAGE, { id });
             return;
           }
           toast.error(`Couldn’t undo the update of ${subject}.`, { id, description: err.message });

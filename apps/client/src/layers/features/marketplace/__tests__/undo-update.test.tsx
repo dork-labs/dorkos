@@ -114,9 +114,14 @@ describe('useRevertUpdateWithToast', () => {
 describe('undo behind "Confirm it’s you"', () => {
   const HELD = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
 
-  it('shows no loading toast while the sheet asks, and nothing when it is cancelled', async () => {
-    const loading = vi.spyOn(toast, 'loading');
-    const failed = vi.spyOn(toast, 'error');
+  afterEach(() => {
+    finishActionStepUp(HELD, { kind: 'not-confirmed' });
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  /** An undo whose request waits until the test settles it. */
+  function pendingUndo() {
     let refuse!: (err: unknown) => void;
     const revertMarketplaceUpdate = vi.fn(
       () =>
@@ -126,36 +131,53 @@ describe('undo behind "Confirm it’s you"', () => {
     );
     const { wrapper } = setup(createMockTransport({ revertMarketplaceUpdate }));
     const { result } = renderHook(() => useRevertUpdateWithToast(), { wrapper });
+    return { result, refuse: (err: unknown) => refuse(err) };
+  }
+
+  const notConfirmed = () =>
+    Object.assign(new Error('Not confirmed. Nothing changed.'), { code: 'step_up_required' });
+
+  it('shows no loading toast while the sheet asks, and no error toast when it closes', async () => {
+    vi.useFakeTimers();
+    const loading = vi.spyOn(toast, 'loading');
+    const failed = vi.spyOn(toast, 'error');
+    const { result, refuse } = pendingUndo();
 
     act(() => result.current.undo(FLOW));
     // The server holds it: the sheet opens before the loading toast would.
     void requestActionStepUp(HELD);
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await act(() => vi.advanceTimersByTimeAsync(500));
     expect(loading).not.toHaveBeenCalled();
 
     finishActionStepUp(HELD, { kind: 'not-confirmed' });
-    act(() =>
-      refuse(
-        Object.assign(new Error('Not confirmed. Nothing changed.'), { code: 'step_up_required' })
-      )
-    );
-    await waitFor(() => expect(revertMarketplaceUpdate).toHaveBeenCalled());
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await act(async () => refuse(notConfirmed()));
 
     expect(failed).not.toHaveBeenCalled();
-    loading.mockRestore();
-    failed.mockRestore();
+  });
+
+  it('takes the loading toast down when a sheet opens after it showed', async () => {
+    vi.useFakeTimers();
+    const loading = vi.spyOn(toast, 'loading').mockReturnValue('undo-toast');
+    const dismissed = vi.spyOn(toast, 'dismiss');
+    const { result } = pendingUndo();
+
+    act(() => result.current.undo(FLOW));
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(loading).toHaveBeenCalledWith('Undoing the update of Flow…');
+
+    act(() => void requestActionStepUp(HELD));
+
+    expect(dismissed).toHaveBeenCalledWith('undo-toast');
   });
 
   it('shows the loading toast when nothing asks first', async () => {
+    vi.useFakeTimers();
     const loading = vi.spyOn(toast, 'loading');
-    const revertMarketplaceUpdate = vi.fn(() => new Promise<RevertUpdateResult>(() => {}));
-    const { wrapper } = setup(createMockTransport({ revertMarketplaceUpdate }));
-    const { result } = renderHook(() => useRevertUpdateWithToast(), { wrapper });
+    const { result } = pendingUndo();
 
     act(() => result.current.undo(FLOW));
+    await act(() => vi.advanceTimersByTimeAsync(500));
 
-    await waitFor(() => expect(loading).toHaveBeenCalledWith('Undoing the update of Flow…'));
-    loading.mockRestore();
+    expect(loading).toHaveBeenCalledWith('Undoing the update of Flow…');
   });
 });
