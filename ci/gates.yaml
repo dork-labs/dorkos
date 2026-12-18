@@ -77,20 +77,20 @@ gates:
     source: .github/workflows/browser-test.yml
     purpose: The required browser-test check; requires successful smoke shards on PRs, or the full shards and first-run journey with execution proof off PRs.
 
-  # --- build-cache.yml ---
-  - id: wf.build-cache.test-builds
-    source: .github/workflows/build-cache.yml
+  # --- ci-build-cache.yml ---
+  - id: wf.ci-build-cache.test-builds
+    source: .github/workflows/ci-build-cache.yml
     purpose: After every merge to main, builds what the test suites import and saves main's test build cache and ubuntu-latest pnpm store for the queue and pull requests. Never required.
-  - id: wf.build-cache.browser-builds
-    source: .github/workflows/build-cache.yml
+  - id: wf.ci-build-cache.browser-builds
+    source: .github/workflows/ci-build-cache.yml
     purpose: After every merge to main, builds what the browser suite boots from and saves main's browser build cache and 24.04 pnpm store for the queue and pull requests. Never required.
-  - id: wf.build-cache.prune
-    source: .github/workflows/build-cache.yml
+  - id: wf.ci-build-cache.prune
+    source: .github/workflows/ci-build-cache.yml
     purpose: After every merge to main, deletes main's older turbo build caches, keeping the newest three of each family, so per-merge saves stay inside the cache budget. Never required.
 
-  # --- cache-cleanup.yml ---
-  - id: wf.cache-cleanup.cache-cleanup
-    source: .github/workflows/cache-cleanup.yml
+  # --- ci-cache-cleanup.yml ---
+  - id: wf.ci-cache-cleanup.cache-cleanup
+    source: .github/workflows/ci-cache-cleanup.yml
     purpose: Deletes a pull request's Actions caches when it closes, and twice a day sweeps the caches of every closed or merged PR; never touches main's or an open PR's. Never required.
 
   # --- changelog-fragment-check.yml ---
@@ -159,18 +159,18 @@ gates:
     source: .github/workflows/db-check.yml
     purpose: Fails when a Drizzle schema change ships without the migration it implies.
 
-  # --- dependabot-lockfile-repair.yml ---
-  - id: wf.dependabot-lockfile-repair.find-pr
-    source: .github/workflows/dependabot-lockfile-repair.yml
+  # --- ci-dependabot-lockfile-repair.yml ---
+  - id: wf.ci-dependabot-lockfile-repair.find-pr
+    source: .github/workflows/ci-dependabot-lockfile-repair.yml
     purpose: Never gates a merge. On workflow_run, names the Dependabot PR a request run was for, read live, only when Dependabot raised it from this repository into main at that head; holds no secret.
-  - id: wf.dependabot-lockfile-repair.repair-lockfile
-    source: .github/workflows/dependabot-lockfile-repair.yml
+  - id: wf.ci-dependabot-lockfile-repair.repair-lockfile
+    source: .github/workflows/ci-dependabot-lockfile-repair.yml
     purpose: Restores the pnpm overrides block Dependabot drops from pnpm-lock.yaml, so its PRs can install at all.
 
-  # --- dependabot-lockfile-repair-request.yml ---
-  - id: wf.dependabot-lockfile-repair-request.request
-    source: .github/workflows/dependabot-lockfile-repair-request.yml
-    purpose: Never gates a merge. Does nothing on a Dependabot PR that changes a manifest or the lockfile; its finishing starts main's dependabot-lockfile-repair on workflow_run.
+  # --- ci-dependabot-lockfile-repair-request.yml ---
+  - id: wf.ci-dependabot-lockfile-repair-request.request
+    source: .github/workflows/ci-dependabot-lockfile-repair-request.yml
+    purpose: Never gates a merge. Does nothing on a Dependabot PR that changes a manifest or the lockfile; its finishing starts main's ci-dependabot-lockfile-repair on workflow_run.
 
   # --- desktop-release.yml ---
   - id: wf.desktop-release.tag-is-on-main
@@ -225,9 +225,9 @@ gates:
     source: .github/workflows/lint.yml
     purpose: Full-monorepo Prettier check, ESLint for every package, and ESLint for the repo-root scripts and hooks.
 
-  # --- neon-preview-sweep.yml ---
-  - id: wf.neon-preview-sweep.sweep
-    source: .github/workflows/neon-preview-sweep.yml
+  # --- ci-neon-preview-sweep.yml ---
+  - id: wf.ci-neon-preview-sweep.sweep
+    source: .github/workflows/ci-neon-preview-sweep.yml
     purpose: Nightly, deletes Neon preview databases idle 7+ days whose git branch has no open PR; green with a notice until NEON_API_KEY is set, red when it cannot read Neon or GitHub or a delete fails. Never required.
 
   # --- operating-skills-version-check.yml ---

@@ -1,6 +1,6 @@
 /**
- * Drift guard for `.github/workflows/dependabot-lockfile-repair.yml` and its
- * trigger, `dependabot-lockfile-repair-request.yml` (DOR-4458; since Dec 8, 2026
+ * Drift guard for `.github/workflows/ci-dependabot-lockfile-repair.yml` and its
+ * trigger, `ci-dependabot-lockfile-repair-request.yml` (DOR-4458; since Dec 8, 2026
  * the paths live in the request workflow, ledger 261208-150000).
  *
  * Dependabot's security updates open a PR per workspace directory ("bump hono
@@ -23,11 +23,11 @@ import path from 'node:path';
 
 const repo = path.resolve(import.meta.dirname, '../..');
 const workflow = readFileSync(
-  path.join(repo, '.github/workflows/dependabot-lockfile-repair.yml'),
+  path.join(repo, '.github/workflows/ci-dependabot-lockfile-repair.yml'),
   'utf8'
 );
 const request = readFileSync(
-  path.join(repo, '.github/workflows/dependabot-lockfile-repair-request.yml'),
+  path.join(repo, '.github/workflows/ci-dependabot-lockfile-repair-request.yml'),
   'utf8'
 );
 
@@ -83,9 +83,9 @@ describe('dependabot-lockfile-repair trigger', () => {
 
   it("starts only from the request workflow, on main's copy", () => {
     expect(workflow).toMatch(
-      /^on:\n {2}workflow_run:\n {4}workflows: \[dependabot-lockfile-repair-request\]\n {4}types: \[completed\]$/m
+      /^on:\n {2}workflow_run:\n {4}workflows: \[ci-dependabot-lockfile-repair-request\]\n {4}types: \[completed\]$/m
     );
-    expect(request).toMatch(/^name: dependabot-lockfile-repair-request$/m);
+    expect(request).toMatch(/^name: ci-dependabot-lockfile-repair-request$/m);
     expect(request).toMatch(/^permissions: \{\}$/m);
   });
 

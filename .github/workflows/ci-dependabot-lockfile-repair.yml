@@ -1,4 +1,4 @@
-name: dependabot-lockfile-repair
+name: ci-dependabot-lockfile-repair
 
 # Repairs `pnpm-lock.yaml` on Dependabot PRs.
 #
@@ -149,7 +149,7 @@ name: dependabot-lockfile-repair
 # the edited manifest now asks for, and nothing else. The actor gate below is
 # unchanged, so the wider trigger reaches no new author.
 # scripts/__tests__/dependabot-lockfile-repair-paths.test.ts pins these paths
-# (now in dependabot-lockfile-repair-request.yml) against pnpm-workspace.yaml.
+# (now in ci-dependabot-lockfile-repair-request.yml) against pnpm-workspace.yaml.
 #
 # HOW IT STARTS NOW (Dec 8, 2026; ledger 261208-150000). Since Dec 2 GitHub
 # refuses to start `pull_request_target` on a public repository unless an
@@ -158,14 +158,14 @@ name: dependabot-lockfile-repair
 # `pull_request_target` now holds for `workflow_run`: it also runs the DEFAULT
 # BRANCH's copy of this file, with normal token and secret access, and its ref
 # is main, so the `automation` environment still deploys. It starts when
-# dependabot-lockfile-repair-request.yml finishes; that file runs on
+# ci-dependabot-lockfile-repair-request.yml finishes; that file runs on
 # `pull_request` with the old paths and types, holds no permission, and does
 # nothing. The event only says which PR: the job reads the PR live and repairs
 # it only if Dependabot opened it into main from this repository, Dependabot
 # raised the event, and the PR's head is still the one the request ran on.
 on:
   workflow_run:
-    workflows: [dependabot-lockfile-repair-request]
+    workflows: [ci-dependabot-lockfile-repair-request]
     types: [completed]
 
 # Read-only for GITHUB_TOKEN: the one write, the push, uses the merge-tail
@@ -336,7 +336,7 @@ jobs:
           # (a dedented line here would break the `run: |` block).
           git commit \
             -m "chore: repair pnpm-lock.yaml for Dependabot" \
-            -m "Dependabot cannot speak pnpm: it drops the root package.json's pnpm.overrides block from the lockfile, after which every job dies at pnpm install --frozen-lockfile with ERR_PNPM_LOCKFILE_CONFIG_MISMATCH (DOR-1644), and its per-directory security PRs edit a package.json without touching the lockfile at all, which fails the same jobs with ERR_PNPM_OUTDATED_LOCKFILE (DOR-4458). Repaired automatically by .github/workflows/dependabot-lockfile-repair.yml."
+            -m "Dependabot cannot speak pnpm: it drops the root package.json's pnpm.overrides block from the lockfile, after which every job dies at pnpm install --frozen-lockfile with ERR_PNPM_LOCKFILE_CONFIG_MISMATCH (DOR-1644), and its per-directory security PRs edit a package.json without touching the lockfile at all, which fails the same jobs with ERR_PNPM_OUTDATED_LOCKFILE (DOR-4458). Repaired automatically by .github/workflows/ci-dependabot-lockfile-repair.yml."
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       # Fails the job when the app key is missing, which is the point: see

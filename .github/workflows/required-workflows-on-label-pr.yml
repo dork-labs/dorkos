@@ -4,7 +4,7 @@ name: required-workflows-on-label-pr
 # 2026 as the twin of required-workflows-on-label.yml, deleted Dec 8. Since Dec 2
 # about 22:45Z every `pull_request_target` workflow in this repository ends in
 # `startup_failure` before any job starts (required-workflows-on-label,
-# security-review-initialize, dependabot-lockfile-repair), with no reason the
+# security-review-initialize, ci-dependabot-lockfile-repair), with no reason the
 # API can read. So lifting `hold` or adding `security-reviewed` re-ran nothing,
 # and held pull requests stayed red until someone re-ran not-held by hand.
 #

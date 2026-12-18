@@ -254,11 +254,11 @@ Only the required checks and the door bind. The Claude review's findings do not,
 
 A secret that can sign, publish or write lives in one GitHub environment that deploys from `main` only, never at repository level, where any job of any workflow can read it (DOR-4030):
 
-| Environment       | Secrets                                                                   | Read by                                                                       |
-| ----------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `release`         | `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` | `desktop-release.yml` (signed runs)                                           |
-| `release-mirrors` | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `HOMEBREW_TAP_TOKEN`             | `publish-docker.yml`, `update-homebrew.yml`                                   |
-| `automation`      | `MERGE_TAIL_APP_CLIENT_ID`, `MERGE_TAIL_APP_PRIVATE_KEY`, `NEON_API_KEY`  | the merge-tail App's workflows, `daily-release.yml`, `neon-preview-sweep.yml` |
+| Environment       | Secrets                                                                   | Read by                                                                          |
+| ----------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `release`         | `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` | `desktop-release.yml` (signed runs)                                              |
+| `release-mirrors` | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `HOMEBREW_TAP_TOKEN`             | `publish-docker.yml`, `update-homebrew.yml`                                      |
+| `automation`      | `MERGE_TAIL_APP_CLIENT_ID`, `MERGE_TAIL_APP_PRIVATE_KEY`, `NEON_API_KEY`  | the merge-tail App's workflows, `daily-release.yml`, `ci-neon-preview-sweep.yml` |
 
 The list lives in `ci/config.yaml` (`secret_environments`), and three checks read it:
 
