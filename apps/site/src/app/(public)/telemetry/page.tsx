@@ -263,7 +263,7 @@ export default function TelemetryPage() {
             <span className="font-mono">$process_person_profile: false</span>, which tells our
             analytics tool (PostHog) not to build a profile of you, unless you linked this install
             to a DorkOS account and your usage data is tied to it (below). Then it names this
-            install as a group instead.
+            install as a group.
           </p>
           <p className="text-warm-gray leading-relaxed">
             The install tag comes from a command copied on dorkos.ai by a visitor who allowed
