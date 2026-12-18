@@ -69,7 +69,7 @@
  * @module services/marketplace/lib/npm-dependencies
  */
 import { spawn } from 'node:child_process';
-import { lstat, readdir, realpath, rm } from 'node:fs/promises';
+import { lstat, readdir, realpath, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { PACKAGE_TEXT_MAX_BYTES, readPackageFileWithin } from '@dorkos/shared/bounded-read';
 import type { Logger } from '@dorkos/shared/logger';
@@ -174,14 +174,21 @@ export type NpmInstallRunner = (command: NpmInstallCommand) => Promise<NpmInstal
  * its own `npm audit --json` afterwards, so its answer can be read and said
  * plainly (`npm-audit.ts`, DOR-2395).
  *
+ * `frozen` runs `npm ci` instead, which installs exactly what the package's
+ * own lockfile pins and fails rather than resolve anything new: an undo puts
+ * back the library versions the earlier version installed where it can
+ * (DOR-4852). Only when the package ships a lockfile; without one there is
+ * nothing to hold npm to.
+ *
  * @param dir - Absolute path to the staged package root (npm's cwd).
+ * @param frozen - Install exactly what the shipped lockfile pins.
  * @returns The command, arguments, and working directory to run.
  */
-export function npmInstallCommand(dir: string): NpmInstallCommand {
+export function npmInstallCommand(dir: string, frozen = false): NpmInstallCommand {
   return {
     command: process.platform === 'win32' ? 'npm.cmd' : 'npm',
     args: [
-      'install',
+      frozen ? 'ci' : 'install',
       '--omit=dev',
       '--ignore-scripts',
       '--global=false',
@@ -266,6 +273,20 @@ export async function readNpmDependencies(packageRoot: string): Promise<NpmDepen
   return [...dependencies.values()];
 }
 
+/** Whether the package ships a lockfile npm can install from exactly. */
+async function shipsLockfile(dir: string): Promise<boolean> {
+  for (const name of ['npm-shrinkwrap.json', 'package-lock.json']) {
+    if (
+      await stat(path.join(dir, name)).then(
+        () => true,
+        () => false
+      )
+    )
+      return true;
+  }
+  return false;
+}
+
 /**
  * Install a staged package's npm dependencies, if it declares any.
  *
@@ -304,6 +325,8 @@ export async function installStagedNpmDependencies(opts: {
   run?: NpmInstallRunner;
   /** Audit runner override (DOR-2395). Defaults to the real `npm audit`. */
   audit?: NpmAuditRunner;
+  /** Install exactly what a shipped lockfile pins (`npm ci`), for an undo (DOR-4852). */
+  frozenLockfile?: boolean;
 }): Promise<string[]> {
   // Unconditional, and before the "are there dependencies?" check: a package
   // that declares none can still ship a hostile `.npmrc`, and it would sit at
@@ -313,7 +336,10 @@ export async function installStagedNpmDependencies(opts: {
   const dependencies = await readNpmDependencies(opts.stagingDir);
   if (dependencies.length === 0) return [];
 
-  const command = npmInstallCommand(opts.stagingDir);
+  const command = npmInstallCommand(
+    opts.stagingDir,
+    opts.frozenLockfile === true && (await shipsLockfile(opts.stagingDir))
+  );
   opts.logger.info(
     `[marketplace/npm] Installing ${dependencies.length} npm dependenc${
       dependencies.length === 1 ? 'y' : 'ies'

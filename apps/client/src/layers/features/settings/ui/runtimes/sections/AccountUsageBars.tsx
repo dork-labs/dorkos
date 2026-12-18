@@ -8,8 +8,9 @@
  *
  * @module features/settings/ui/runtimes/sections/AccountUsageBars
  */
+import { useNavigate } from '@tanstack/react-router';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
-import { accountWindow } from '@/layers/shared/lib';
+import { accountWindow, appRoutes } from '@/layers/shared/lib';
 import { UsageBar } from '@/layers/shared/ui';
 import { formatCost } from '@/layers/features/status';
 
@@ -62,6 +63,23 @@ export function SpendLine({ spend }: { spend: NonNullable<AccountUsage['spend']>
   );
 }
 
+/**
+ * Opens the Activity page's Usage view, grouped by agent (DOR-5016). Leaving
+ * for the Activity page drops the dialog's params, so Settings closes.
+ */
+function SeeUsageLink() {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      onClick={() => void navigate({ ...appRoutes.activity(), search: { view: 'usage' } })}
+      className="text-muted-foreground hover:text-foreground focus-ring inline-flex min-h-6 items-center rounded-sm text-xs underline-offset-4 hover:underline max-md:min-h-11"
+    >
+      See usage by agent
+    </button>
+  );
+}
+
 /** Props for {@link AccountUsageBars}. */
 export interface AccountUsageBarsProps {
   /** The account's usage record. */
@@ -73,7 +91,8 @@ export interface AccountUsageBarsProps {
 }
 
 /**
- * An account's 5-hour and weekly bars, or its spend line, or nothing.
+ * An account's 5-hour and weekly bars, or its spend line, or nothing, with a
+ * link to the Usage view.
  *
  * A window the record lacks is drawn by the bar's unknown branch (a dashed
  * track and the word "unknown"), never as an empty 0% bar.
@@ -89,6 +108,9 @@ export function AccountUsageBars({ usage, name, now = new Date() }: AccountUsage
             <UsageBar key={key} window={accountWindow(usage, key)} label={label} />
           ))
         : isThisMonthsSpend(usage.spend, now) && <SpendLine spend={usage.spend} />}
+      {/* Where the turns went, counted on this computer (DOR-5016). Leaving
+          for the Activity page drops the dialog's params, so Settings closes. */}
+      <SeeUsageLink />
     </div>
   );
 }

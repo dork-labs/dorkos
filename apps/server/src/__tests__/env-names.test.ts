@@ -188,7 +188,7 @@ describe('env-names.json', () => {
     expect(existsSync(path), 'run this test with -u to write it').toBe(true);
     await expect(
       renderEnvReference(serverManifest, {
-        title: 'the DorkOS image (the server and the dorkos command)',
+        title: 'the DorkOS server and the dorkos command',
         complete: true,
         source:
           'apps/server/src/env.ts, apps/server/src/env-docs.ts and packages/cli/env-names.json',
