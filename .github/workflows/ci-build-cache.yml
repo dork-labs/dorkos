@@ -44,7 +44,7 @@
 # and `turbo-browser-builds-*` entries, keeping the newest three of each
 # (scripts/prune-main-build-caches.sh). A pnpm store is saved only when its key
 # (image + lockfile) is new, so stores add nothing between lockfile changes.
-# cache-cleanup.yml still sweeps closed PRs' caches; it never touches main.
+# ci-cache-cleanup.yml still sweeps closed PRs' caches; it never touches main.
 #
 # COST. Public repository, so no money; runner minutes only. About 2-3 minutes
 # a job when the store and the previous merge's builds hit, so about 5 runner
@@ -54,7 +54,7 @@
 # NOT A GATE. It runs only on push to main and on dispatch, reports on no pull
 # request and no merge group, and must never become a required check. A red run
 # means the next queue build starts colder, nothing more.
-name: build-cache
+name: ci-build-cache
 
 on:
   push:
@@ -62,6 +62,8 @@ on:
   workflow_dispatch:
 
 env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 # One group per ref, cancelling: the newest merge's builds are the ones worth

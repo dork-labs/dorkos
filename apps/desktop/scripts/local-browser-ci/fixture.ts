@@ -133,7 +133,7 @@ async function main(): Promise<void> {
     );
     assert(!brands.some((item) => /electron|dorkos|Google Chrome/i.test(item.brand)), seen);
     const hint = found.headers['sec-ch-ua'];
-    // Chromium sends no Sec-CH-UA* on a service worker's own fetch (Desktop Smoke run
+    // Chromium sends no Sec-CH-UA* on a service worker's own fetch (desktop-smoke run
     // 44184242443: hints={} there, a plain UA and brands). An absent hint can't name the
     // app, so a worker's must only be clean when present; a page's must be present too.
     if (who !== 'worker' || hint !== undefined) {

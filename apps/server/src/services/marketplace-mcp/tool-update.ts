@@ -35,12 +35,14 @@ import { BoundaryError, validateBoundary } from '../../lib/boundary.js';
 import {
   applyApprovedUpdates,
   checkInstalledUpdates,
+  recordUpdateCardStep,
   type ApprovableUpdate,
   type InstalledUpdatesDeps,
 } from '../marketplace/flows/update-installed.js';
 
 import type {
   ConfirmationRequest,
+  ConfirmationResult,
   MarketplaceConfirmationContext,
 } from './confirmation-provider.js';
 import { WITHDRAW_PENDING_HINT } from './confirmation-provider.js';
@@ -222,6 +224,40 @@ export function createUpdateHandler(deps: MarketplaceMcpDeps) {
 }
 
 /**
+ * The audit row a card's answer leaves (DOR-4852): a new card is shown (a
+ * stale token's replacement too), a yes is approved, a person's no is
+ * declined, and anything DorkOS refused before a person decided is refused.
+ * A token still waiting records nothing more.
+ *
+ * @param confirmation - What the confirmation provider answered.
+ * @param withToken - Whether the call brought a token from an earlier card.
+ * @param updates - The updates the card is for.
+ * @param outsideWords - Whether the asking turn read outside words.
+ * @internal Exported for testing.
+ */
+export function recordCardOutcome(
+  confirmation: ConfirmationResult,
+  withToken: boolean,
+  updates: readonly ApprovableUpdate[],
+  outsideWords: boolean
+): void {
+  if (confirmation.status === 'pending') {
+    if (withToken && !confirmation.reason) return;
+    // A replacement card is new bytes asked about: staged, then shown.
+    if (withToken) recordUpdateCardStep('staged', updates, { outsideWords });
+    recordUpdateCardStep('shown', updates, { outsideWords, approvalId: confirmation.approvalId });
+    return;
+  }
+  if (confirmation.status === 'approved') {
+    recordUpdateCardStep('approved', updates, { outsideWords });
+    return;
+  }
+  const step = confirmation.by === 'person' ? 'declined' : 'refused';
+  const reason = confirmation.reason;
+  recordUpdateCardStep(step, updates, { outsideWords, ...(reason && { reason }) });
+}
+
+/**
  * Ask a person about one batch of reinstalls, or resolve the token they were
  * asked with. Returns `undefined` when the batch may run, else the response
  * that ends the call with nothing run.
@@ -246,9 +282,12 @@ async function confirmBatch(
     ...(context?.requestedByPath ? { requestedByPath: context.requestedByPath } : {}),
     ...(context?.outsideWords ? { outsideWords: true } : {}),
   };
+  const outsideWords = context?.outsideWords === true;
+  if (!args.confirmationToken) recordUpdateCardStep('staged', updates, { outsideWords });
   const confirmation = args.confirmationToken
     ? await deps.confirmationProvider.resolveToken(args.confirmationToken, req)
     : await deps.confirmationProvider.requestInstallConfirmation(req);
+  recordCardOutcome(confirmation, Boolean(args.confirmationToken), updates, outsideWords);
 
   if (confirmation.status === 'pending') {
     return jsonContent({

@@ -1,4 +1,4 @@
-name: App frame browser
+name: check-app-frame-browser
 
 # Runs one Playwright spec in real Chromium on the pull requests that change
 # the sandboxed frame apps run in: `tests/extensions/app-navigate-gesture.spec.ts`,
@@ -25,11 +25,13 @@ on:
       - 'apps/client/src/layers/features/extensions/frame/**'
       - 'apps/e2e/tests/extensions/app-navigate-gesture.spec.ts'
       - 'apps/e2e/fixtures/extensions/hop-fixture/**'
-      - '.github/workflows/app-frame-browser.yml'
+      - '.github/workflows/check-app-frame-browser.yml'
   workflow_dispatch:
 
 # Same Node 24 opt-in as the other workflows.
 env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 # PR-only, so cancel superseded runs on the same ref.

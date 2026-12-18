@@ -429,7 +429,7 @@ const config: KnipConfig = {
       'test-utils': {
         entry: [
           ...DEFAULT_ENTRY,
-          // The native Windows custody suite. windows-custody-witness.yml runs
+          // The native Windows custody suite. check-windows-custody-witness.yml runs
           // `node --test tests/*.test.mjs`; .github/scripts/windows-custody-witness.mjs and
           // windows-ordinary-smoke-witness.mjs start the rest by path, and
           // run-windows-witnesses.mjs starts the two in witness-reporter.mjs's `witnessFiles`.
@@ -451,7 +451,7 @@ const config: KnipConfig = {
           'scripts/{doctor-dev,release-cli}.ts!',
           'scripts/release-gate/{release-dispatch,release-tag,publish-package}.ts!',
           // Workflows: desktop-release.yml, browser-native-release-artifact.yml, release-publish.yml,
-          // windows-custody-witness.yml; check-picks.ts through scripts/ci/release-branch-contents.sh.
+          // check-windows-custody-witness.yml; check-picks.ts through scripts/ci/release-branch-contents.sh.
           'scripts/{build-stamp,browser-native-artifact}.ts!',
           'scripts/release-branch/{check-picks,proof,publish-gate}.ts!',
           'scripts/release-gate/windows-owner-artifact.mjs!',

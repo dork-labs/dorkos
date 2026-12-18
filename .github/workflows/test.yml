@@ -250,7 +250,7 @@ name: test
 # ONE CRON A DAY (DOR-5114, ledger 261123-195020-canary-once-a-day). Until
 # 2026-11-23 there were four slots (00, 05, 10 and 21 UTC), and GitHub
 # delivered two of them a day (02:xx and 14:xx UTC on 2026-11-18..22). The
-# canary was also the only writer of main's build caches; build-cache.yml now
+# canary was also the only writer of main's build caches; ci-build-cache.yml now
 # saves those after every merge. What is left for the canary is what the queue
 # cannot see on its own: drift with no code change (runner images, the npm
 # registry, date- and time-dependent tests), flake data and shard durations.
@@ -303,7 +303,7 @@ name: test
 # does SAVE turbo's local cache for the shards (DOR-4190), trimmed to `build`
 # entries first, so what it hands on is builds and never a test result. The canary
 # also re-warms the `refs/heads/main` Actions caches (pnpm store, Playwright
-# browsers), which every PR branch restores from. Since DOR-4627, build-cache.yml
+# browsers), which every PR branch restores from. Since DOR-4627, ci-build-cache.yml
 # saves the same build entries and pnpm stores after every merge, so the
 # canary's saves are a backstop rather than the only writer.
 # PULL REQUESTS INTO A RELEASE BRANCH RUN THE FULL SWEEP (DOR-4639).
@@ -372,6 +372,8 @@ run-name: ${{ inputs.bisect_sha && format('bisect {0} for run {1}', inputs.bisec
 # Opt into Node 24 for every JavaScript-based action ahead of GitHub's Sept 2026
 # hard cutoff for the Node 20 runtime (matches the other workflows here).
 env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 # Cancel superseded runs for PR pushes only. Merge-group refs are unique per
@@ -1514,7 +1516,7 @@ jobs:
       # `test` entry ever did get through, "Prove the suite actually executed"
       # refuses the replay; it is not weakened here.
       #
-      # WHO WRITES IT. Runs on `main` only: build-cache.yml after every merge
+      # WHO WRITES IT. Runs on `main` only: ci-build-cache.yml after every merge
       # (DOR-4627, ledger 261123-194610), and the main canary at the end of
       # this job. GitHub scopes caches by branch with a read fallback to
       # `main`, so main's entry is the one every queue build and every pull
@@ -1532,7 +1534,7 @@ jobs:
       # first through scripts/build-test-deps.sh, a `turbo run build` with no
       # `--` arguments, and the suites run with `--only`, so the same builds
       # hash the same in every shard, the pull request leg and test-binary.
-      # One entry serves them all; build-cache.yml saves it after every merge,
+      # One entry serves them all; ci-build-cache.yml saves it after every merge,
       # and shard 1 of the canary saves it too.
       - name: Restore the builds the last main canary made
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1999,7 +2001,7 @@ jobs:
       # request runs on refs/pull/*, a queue build on gh-readonly-queue/*, and
       # the first step of this job refuses a dispatch on any other branch.
       # After every step above, so a red shard saves nothing. Not on a `push`
-      # run (DOR-5130): build-cache.yml already saves this same key for every
+      # run (DOR-5130): ci-build-cache.yml already saves this same key for every
       # merge, so a second upload would only race it.
       #
       # The trim deletes every entry that is not one of THIS run's `build` or

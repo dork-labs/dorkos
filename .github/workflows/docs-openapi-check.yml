@@ -13,7 +13,7 @@ name: docs-openapi-check
 # drifted unnoticed for ~3 months (broken export-script import), and a stale MDX
 # page for a removed operation later broke the site build at prerender time.
 #
-# TWO EVENTS, TWO DEPTHS, ONE JOB — the shape site-build.yml and test.yml settle
+# TWO EVENTS, TWO DEPTHS, ONE JOB — the shape check-site-build.yml and test.yml settle
 # on, and the reason this workflow can ever become a required check:
 #
 #   * `merge_group`: regenerates UNCONDITIONALLY, with NO `paths:` filter. That
@@ -64,12 +64,14 @@ on:
 # Opt into Node 24 for every JavaScript-based action ahead of GitHub's Sept 2026
 # hard cutoff for Node 20 runtime.
 env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 # Cancel superseded runs for PR pushes only. Merge-group refs are unique per
 # build (gh-readonly-queue/main/pr-<n>-<sha>), so queue runs never share a group
 # and are never cancelled here — the queue supersedes builds by dequeuing them.
-# Deliberately identical in form to site-build.yml and test.yml.
+# Deliberately identical in form to check-site-build.yml and test.yml.
 concurrency:
   group: docs-openapi-check-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

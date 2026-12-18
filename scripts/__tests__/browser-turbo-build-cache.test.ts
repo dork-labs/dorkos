@@ -1,6 +1,6 @@
 /**
  * The turbo build cache for the browser workflows (DOR-4634, ledger
- * 261117-184500). Before it, browser-test.yml and app-frame-browser.yml had no
+ * 261117-184500). Before it, browser-test.yml and check-app-frame-browser.yml had no
  * turbo cache at all, so every browser job rebuilt server, client and their
  * packages from nothing (~130 s a job, seven jobs a queue build).
  *
@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest';
 const root = path.resolve(import.meta.dirname, '../..');
 const read = (name: string) => readFileSync(path.join(root, '.github/workflows', name), 'utf8');
 const browserTest = read('browser-test.yml');
-const appFrame = read('app-frame-browser.yml');
+const appFrame = read('check-app-frame-browser.yml');
 
 const PREFIX = 'turbo-browser-builds-${{ runner.os }}-${{ runner.arch }}-';
 const LOCK = "${{ hashFiles('pnpm-lock.yaml') }}";
@@ -55,7 +55,7 @@ describe.each([
   ['browser-test.yml', browserTest, 'browser-smoke'],
   ['browser-test.yml', browserTest, 'browser-shard'],
   ['browser-test.yml', browserTest, 'first-run'],
-  ['app-frame-browser.yml', appFrame, 'gesture-spec'],
+  ['check-app-frame-browser.yml', appFrame, 'gesture-spec'],
 ])('%s %s restores the build cache before it builds', (_file, workflow, id) => {
   const job = jobText(workflow, id);
   const step = stepText(job, RESTORE);

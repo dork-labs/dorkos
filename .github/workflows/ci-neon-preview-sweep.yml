@@ -19,9 +19,9 @@
 # GitHub, or a delete failed; the job summary says which, and nothing was
 # deleted on a read failure.
 #
-# Run it by hand with `gh workflow run neon-preview-sweep.yml` (dry run by
+# Run it by hand with `gh workflow run ci-neon-preview-sweep.yml` (dry run by
 # default when started by hand; pass `-f dry_run=false` to delete).
-name: neon-preview-sweep
+name: ci-neon-preview-sweep
 
 on:
   schedule:
@@ -40,6 +40,10 @@ concurrency:
 permissions:
   contents: read
   pull-requests: read # open PRs keep their preview database
+
+env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
 
 jobs:
   sweep:

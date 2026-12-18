@@ -1,10 +1,10 @@
-name: required-workflows-on-label-pr
+name: queue-required-workflows-on-label
 
 # Re-runs the required gates when a label they read changes. Started on Dec 6,
 # 2026 as the twin of required-workflows-on-label.yml, deleted Dec 8. Since Dec 2
 # about 22:45Z every `pull_request_target` workflow in this repository ends in
 # `startup_failure` before any job starts (required-workflows-on-label,
-# security-review-initialize, dependabot-lockfile-repair), with no reason the
+# security-review-initialize, ci-dependabot-lockfile-repair), with no reason the
 # API can read. So lifting `hold` or adding `security-reviewed` re-ran nothing,
 # and held pull requests stayed red until someone re-ran not-held by hand.
 #
@@ -34,6 +34,10 @@ on:
 
 permissions:
   actions: write
+
+env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
 
 jobs:
   rerun:

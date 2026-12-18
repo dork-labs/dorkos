@@ -1,7 +1,7 @@
 {
   "name": "@dorkos/monorepo",
   "private": true,
-  "version": "0.155.0",
+  "version": "0.156.0",
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "scripts": {
@@ -40,6 +40,7 @@
     "codex:protocol-snapshot": "tsx scripts/codex-protocol-snapshot.ts",
     "docs:runtime-capabilities": "tsx scripts/generate-runtime-capabilities.ts",
     "check:banned-words": "bash scripts/check-banned-words.sh",
+    "check:ci-do-not-track": "tsx scripts/ci/do-not-track.ts",
     "check:boundary": "tsx scripts/check-boundary.ts",
     "check:max-lines": "node scripts/check-max-lines.ts",
     "check:own-mocks": "node scripts/check-own-mocks.ts",

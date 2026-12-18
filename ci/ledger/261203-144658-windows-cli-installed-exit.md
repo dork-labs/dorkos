@@ -5,9 +5,9 @@ kind: hygiene
 status: proposed
 actor: agent
 gates:
-  - wf.windows-custody-witness.cli-pack
-  - wf.windows-custody-witness.cli-exit
-  - wf.windows-custody-witness.desktop-x64
+  - wf.check-windows-custody-witness.cli-pack
+  - wf.check-windows-custody-witness.cli-exit
+  - wf.check-windows-custody-witness.desktop-x64
 prs: []
 ratchet-release: []
 field-changes: []

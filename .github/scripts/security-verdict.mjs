@@ -74,13 +74,13 @@ const MAIN = 'main';
 const WORKFLOW_FILE = /^\.github\/workflows\/[^/]+\.ya?ml$/i;
 
 /**
- * The files that judge a PR: this workflow, the gate's own workflow (its path
- * lists) and the gate's scripts. In the queue the workflow file comes from the
+ * The files that judge a PR: this workflow, the gate's own workflow, the gate's
+ * scripts and its path lists (.github/scripts/fixtures/security-*). In the queue the workflow file comes from the
  * merge commit, so a PR that edits one of these could rewrite the job that
  * judges it. Such a PR needs `security-deep-reviewed` on its own head.
  */
 const JUDGE_FILE =
-  /^\.github\/(?:workflows\/(?:security-review-initialize|security-gate)\.ya?ml|scripts\/security-[^/]*)$/i;
+  /^\.github\/(?:workflows\/(?:security-review-initialize|security-gate)\.ya?ml|scripts\/(?:fixtures\/)?security-[^/]*)$/i;
 
 /**
  * The workflow files a PR touches, either side of a rename, removals included.

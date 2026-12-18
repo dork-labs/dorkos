@@ -5,9 +5,9 @@ kind: hygiene
 status: proposed
 actor: agent
 gates:
-  - wf.windows-custody-witness.x64-producer
-  - wf.windows-custody-witness.native-arm64
-  - wf.windows-custody-witness.stock-vitest
+  - wf.check-windows-custody-witness.x64-producer
+  - wf.check-windows-custody-witness.native-arm64
+  - wf.check-windows-custody-witness.stock-vitest
 prs: []
 ratchet-release: []
 field-changes: []

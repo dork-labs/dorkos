@@ -5,8 +5,8 @@ kind: hygiene
 status: proposed
 actor: agent
 gates:
-  - wf.harness-windows.harness-windows
-  - wf.site-build.site-build
+  - wf.check-harness-windows.harness-windows
+  - wf.check-site-build.site-build
 prs: []
 ratchet-release: []
 field-changes: []

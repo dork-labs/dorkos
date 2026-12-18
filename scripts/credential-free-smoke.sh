@@ -46,6 +46,9 @@
 # does not exist.
 set -uo pipefail
 
+# A test run never sends analytics, wherever it is started (DOR-5726).
+export DO_NOT_TRACK=1
+
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 server_entry="$repo_root/packages/cli/dist/bin/cli.js"
 port="${DORKOS_PORT:-4242}"

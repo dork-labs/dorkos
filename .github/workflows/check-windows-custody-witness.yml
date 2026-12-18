@@ -1,4 +1,4 @@
-name: Windows custody witness
+name: check-windows-custody-witness
 
 # An explicit label on a reviewed same-repository draft selects this evidence run.
 on:
@@ -6,7 +6,7 @@ on:
     branches: [main]
     types: [labeled]
     paths:
-      - '.github/workflows/windows-custody-witness.yml'
+      - '.github/workflows/check-windows-custody-witness.yml'
       - '.github/scripts/windows-custody-witness.mjs'
       # The stock driver, its selected Vitest test, and the Windows-only fixture inputs.
       - 'apps/server/src/services/runtimes/opencode/__tests__/custody/vitest-project.test.ts'
@@ -34,6 +34,8 @@ permissions:
   contents: read
 
 env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
   EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
 
