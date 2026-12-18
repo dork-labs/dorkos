@@ -301,9 +301,7 @@ export function ShapeSwitcherDialog({ open, onOpenChange }: ShapeSwitcherDialogP
                       {isPending ? (
                         <Spinner className="text-muted-foreground shrink-0" />
                       ) : shape.active ? (
-                        <Badge variant="secondary" className="shrink-0">
-                          Active
-                        </Badge>
+                        <Badge className="shrink-0">Active</Badge>
                       ) : (
                         <ArrowRight className="text-muted-foreground size-(--size-icon-sm) shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
                       )}

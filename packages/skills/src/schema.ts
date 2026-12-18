@@ -142,8 +142,8 @@ export const SkillFrontmatterSchema = z.object({
    * Claude Code dialect, adopted verbatim: it honors the field natively for
    * its own surfaces, and DorkOS honors it on the surfaces it composes for
    * the other runtimes (`services/runtimes/codex/scan-skill-commands.ts`).
-   * It lives on the base schema, not just `CommandFrontmatterSchema`, because
-   * those surfaces parse authored skills with the base schema.
+   * It lives on the base schema because those surfaces parse authored skills
+   * with it, and a command is a skill (ADR `260823-200728`).
    */
   'user-invocable': OptionalYamlBoolean,
 

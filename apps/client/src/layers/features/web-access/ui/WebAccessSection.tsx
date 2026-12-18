@@ -116,11 +116,7 @@ function LevelOption({
       <div className="space-y-0.5">
         <Label htmlFor={id} className={cn('text-sm', disabled && 'opacity-60')}>
           {title}
-          {comingSoon && (
-            <Badge variant="secondary" className="ml-2">
-              Coming soon
-            </Badge>
-          )}
+          {comingSoon && <Badge className="ml-2">Coming soon</Badge>}
         </Label>
         <p className="text-muted-foreground text-xs">{description}</p>
       </div>

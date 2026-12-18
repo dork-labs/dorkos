@@ -174,7 +174,7 @@ describe('ClaudeCodeAdapter — stopping an agent turn', () => {
     agentManager = {
       ensureSession: vi.fn(),
       sendMessage: vi.fn().mockReturnValue(turn.stream),
-      getSdkSessionId: vi.fn().mockReturnValue(undefined),
+      getInternalSessionId: vi.fn().mockReturnValue(undefined),
       approveTool: vi.fn().mockReturnValue(true),
       // A real runtime ends the query it was told to interrupt. Modelling that
       // is what makes this test about the WHOLE path rather than one call.

@@ -367,7 +367,7 @@ export function BindingDialog({
                     open={chatFilterOpen}
                     onOpenChange={setChatFilterOpen}
                     trigger="Chat filter"
-                    badge={hasChatFilter ? <Badge variant="secondary">Active</Badge> : undefined}
+                    badge={hasChatFilter ? <Badge>Active</Badge> : undefined}
                   >
                     {/* ChatId picker */}
                     <form.AppField name="chatId">

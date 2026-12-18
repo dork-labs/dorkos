@@ -37,11 +37,6 @@ const LEFT_ALONE: { file: string; line: string; why: string }[] = [
     why: 'The release smoke installs what `npm i -g dorkos` will resolve the moment it is published, newest dependencies included.',
   },
   {
-    file: '.github/workflows/mac-browser-reading.yml',
-    line: 'npm install -g --prefix "$home/cli" "$RUNNER_TEMP"/tarball/dorkos-*.tgz',
-    why: 'It reads a Playwright bump within a day of its push, and the bumped exact pin is usually under a day old, which --before refuses.',
-  },
-  {
     file: 'Dockerfile',
     line: 'RUN npm install -g "dorkos@${DORKOS_VERSION}" && \\',
     why: 'npm mode installs the dorkos version publish-docker.yml just released; --before would refuse that version itself.',

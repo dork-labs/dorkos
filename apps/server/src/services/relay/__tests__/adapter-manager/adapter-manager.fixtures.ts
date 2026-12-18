@@ -169,12 +169,17 @@ const mockCredentialProvider = {
 };
 
 export const mockDeps: AdapterManagerDeps = {
-  agentManager: {
-    ensureSession: vi.fn(),
-    sendMessage: vi.fn(),
-    approveTool: vi.fn(),
-    interruptQuery: vi.fn(),
-  },
+  agentRuntimes: new Map([
+    [
+      'claude-code',
+      {
+        ensureSession: vi.fn(),
+        sendMessage: vi.fn(),
+        approveTool: vi.fn(),
+        interruptQuery: vi.fn(),
+      },
+    ],
+  ]),
   traceStore: { insertSpan: vi.fn(), updateSpan: vi.fn() },
   credentialStore: mockCredentialStore,
   credentialProvider: mockCredentialProvider,

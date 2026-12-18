@@ -351,16 +351,16 @@ export async function handleTasksMessage(
   const sessionId = payload.sessionId ?? randomUUID();
   const hasStarted = payload.resumeSession ?? false;
   // The id to WRITE on the run row is the runtime's own id after the turn — the
-  // id the SDK actually wrote its transcript under (`getSdkSessionId`), which a
+  // id the SDK actually wrote its transcript under (`getInternalSessionId`), which a
   // sticky task's next fire resumes and which makes any run clickable through to
   // the real conversation. Resolved lazily so each terminal branch records the
   // freshest answer.
   //
-  // A runtime that does not rename its own sessions (codex, opencode) declares
-  // no `getSdkSessionId`, and the id it ran under is already the durable one —
-  // so the same expression records the right thing for it without a branch.
+  // A runtime that does not rename its own sessions (codex, opencode) answers
+  // `undefined`, and the id it ran under is already the durable one — so the
+  // same expression records the right thing for it without a branch.
   const persistedSessionId = (): string =>
-    deps.agentManager.getSdkSessionId?.(sessionId) ?? sessionId;
+    deps.agentManager.getInternalSessionId?.(sessionId) ?? sessionId;
 
   // Record trace span as delivered
   deps.traceStore.insertSpan({

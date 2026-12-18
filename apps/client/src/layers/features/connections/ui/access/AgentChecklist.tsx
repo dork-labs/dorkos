@@ -91,7 +91,7 @@ export function AgentChecklist({
               )}
             </div>
             {held !== 'none' && (
-              <Badge size="xs" variant="secondary" aria-label={`Now: ${HELD_LABELS[held]}`}>
+              <Badge size="xs" aria-label={`Now: ${HELD_LABELS[held]}`}>
                 {HELD_LABELS[held]}
               </Badge>
             )}

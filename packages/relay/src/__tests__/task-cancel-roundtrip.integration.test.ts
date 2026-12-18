@@ -100,7 +100,7 @@ describe('stopping a relay-dispatched run, end to end', () => {
     agentManager = {
       ensureSession: vi.fn(),
       sendMessage: vi.fn(),
-      getSdkSessionId: vi.fn().mockReturnValue(undefined),
+      getInternalSessionId: vi.fn().mockReturnValue(undefined),
       approveTool: vi.fn(),
       interruptQuery: vi.fn().mockResolvedValue(true),
     };

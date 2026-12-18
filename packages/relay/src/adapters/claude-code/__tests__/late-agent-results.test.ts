@@ -28,7 +28,7 @@ function runtimeSaying(text: string, holds: () => boolean): AgentRuntimeLike {
         yield { type: 'done', data: {} } as StreamEvent;
       })()
     ),
-    getSdkSessionId: vi.fn().mockReturnValue(undefined),
+    getInternalSessionId: vi.fn().mockReturnValue(undefined),
     approveTool: vi.fn().mockReturnValue(true),
     interruptQuery: vi.fn().mockResolvedValue(true),
     holdsBackgroundWork: vi.fn(holds),
@@ -260,7 +260,7 @@ describe('a relay turn whose agent keeps working after it ends', () => {
     // still the same conversation's, and the second message still ends it.
     const lateTurns = handDrivenLateTurns();
     const runtime = runtimeSaying('Working on it.', () => true);
-    vi.mocked(runtime.getSdkSessionId!).mockReturnValue('sdk-session-1');
+    vi.mocked(runtime.getInternalSessionId!).mockReturnValue('sdk-session-1');
     const mappings = new Map<string, string>();
     const relay = createRelay();
     const adapter = new ClaudeCodeAdapter(

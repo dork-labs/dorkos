@@ -124,7 +124,6 @@ export function RuntimeCardHeader({
           <span className="text-sm font-medium whitespace-nowrap">{descriptor.label}</span>
           {isDefault && (
             <Badge
-              variant="outline"
               className="shrink-0 border-[var(--runtime-accent)]/40 bg-[var(--runtime-accent)]/10 text-[var(--runtime-accent)]"
               data-testid={`runtime-default-pill-${type}`}
             >

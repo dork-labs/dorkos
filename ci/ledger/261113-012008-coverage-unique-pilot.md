@@ -2,7 +2,7 @@
 id: 261113-012008
 title: An on-demand per-file coverage reading of shared or server, on CI only
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates:
   - wf.coverage-unique.cover
@@ -53,3 +53,5 @@ whatever this says.
 
 Revert if it is dispatched and its report is never read, or if a run holds 16
 runners while the queue needed them.
+
+Closed on 2026-12-17 by 261217-220500: `coverage-unique.yml` is removed. It never ran.

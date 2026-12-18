@@ -275,7 +275,7 @@ function SubagentRow({ subagent }: { subagent: ActiveSubagent }) {
       <div className="flex items-center gap-2">
         <Users className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 truncate">{subagent.description ?? subagent.taskId}</span>
-        <Badge size="xs" variant="secondary" className="shrink-0">
+        <Badge size="xs" className="shrink-0">
           {subagent.status}
         </Badge>
       </div>
