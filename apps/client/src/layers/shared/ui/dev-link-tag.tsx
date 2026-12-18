@@ -15,7 +15,7 @@ export interface DevLinkTagProps {
  */
 export function DevLinkTag({ className }: DevLinkTagProps) {
   return (
-    <Badge variant="outline" size="xs" className={cn('text-muted-foreground', className)}>
+    <Badge size="xs" className={cn('text-muted-foreground', className)}>
       Dev link
     </Badge>
   );

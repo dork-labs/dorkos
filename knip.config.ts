@@ -125,9 +125,7 @@ const config: KnipConfig = {
       entry: [
         // Workflows, lefthook, package scripts and shell scripts run these by path.
         ...scriptsRunDirectly(),
-        // Run through a variable the scan cannot read: `$SCRIPTS/<name>` in
-        // mac-browser-reading.yml, and `$here/run.ts` in scripts/harness-smoke/run.sh.
-        '.github/scripts/mac-browser-reading/{hosts,patch-bundle,reading,scenario}.mjs!',
+        // Run through a variable the scan cannot read: `$here/run.ts` in scripts/harness-smoke/run.sh.
         'scripts/harness-smoke/run.ts!',
         // Run by hand to refresh test fixtures from the Composio catalog
         // (contributing/connections-security-verification.md).
@@ -152,16 +150,6 @@ const config: KnipConfig = {
         'scripts/agent-computer/{qualify,qualify-app-runtime}.ts!',
       ],
       project: PRODUCTION_PROJECT,
-      // Production mode skips devDependencies, but these CI scripts run with them installed:
-      // .github/scripts/coverage-unique/run-chunk.mjs starts the root devDependency vitest.
-      ignoreBinaries: ['vitest'],
-      ignoreDependencies: [
-        // run-chunk.mjs runs vitest with v8 coverage inside apps/server or packages/shared,
-        // which list it.
-        '@vitest/coverage-v8',
-        // mac-browser-reading/reading.mjs requires it from the installed dorkos CLI, not this repo.
-        'playwright-core',
-      ],
     },
     'apps/client': {
       // shadcn/ui add-on-demand registry (main.tsx + test-setup are auto-detected).

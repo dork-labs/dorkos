@@ -2,7 +2,7 @@
 id: 261129-034949
 title: mac-browser-reading opens the browser at its new address
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates: []
 prs: []
@@ -21,3 +21,5 @@ changes, so nothing measurable should move: hygiene.
 
 Revert if the Mac browser-reading job fails with a 404 from `/api/local-browser/`
 after this lands.
+
+Closed on 2026-12-17 by 261217-220500: `mac-browser-reading.yml` is removed. It ran once (2026-11-04), and nothing dispatches it.

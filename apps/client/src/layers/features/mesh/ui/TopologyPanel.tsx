@@ -37,7 +37,7 @@ function NamespaceGroup({ namespace, agentCount, agents }: NamespaceGroupProps) 
       >
         {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
         <span className="text-sm font-medium">{namespace}</span>
-        <Badge variant="secondary" className="ml-auto">
+        <Badge className="ml-auto">
           {agentCount} agent{agentCount !== 1 ? 's' : ''}
         </Badge>
       </button>
@@ -47,7 +47,7 @@ function NamespaceGroup({ namespace, agentCount, agents }: NamespaceGroupProps) 
             <div key={agent.id} className="flex items-center justify-between py-1">
               <div className="flex items-center gap-2">
                 <span className="text-sm">{getAgentDisplayName(agent)}</span>
-                <Badge variant="outline">{runtimeLabel(agent.runtime)}</Badge>
+                <Badge>{runtimeLabel(agent.runtime)}</Badge>
               </div>
             </div>
           ))}
@@ -89,12 +89,8 @@ function AccessRuleRow({
         <span className="font-mono">{sourceNamespace}</span>
         <span className="text-muted-foreground">&rarr;</span>
         <span className="font-mono">{targetNamespace}</span>
-        <Badge variant={action === 'allow' ? 'default' : 'destructive'}>{action}</Badge>
-        {isDefault && (
-          <Badge tone="neutral" variant="outline">
-            built-in
-          </Badge>
-        )}
+        <Badge tone={action === 'allow' ? 'neutral' : 'error'}>{action}</Badge>
+        {isDefault && <Badge tone="neutral">built-in</Badge>}
       </div>
       {isDefault ? (
         <span

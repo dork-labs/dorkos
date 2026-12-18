@@ -135,10 +135,13 @@ describe('PackageFetcher', () => {
     });
 
     const fetchMain = (fetcher: PackageFetcher, force?: boolean) =>
-      fetcher.fetchFromGit({
+      fetcher.fetchPackage({
         packageName: 'my-plugin',
-        gitUrl: 'https://gitlab.example.com/example/my-plugin.git',
-        ref: 'main',
+        source: {
+          source: 'url',
+          url: 'https://gitlab.example.com/example/my-plugin.git',
+          ref: 'main',
+        },
         force,
       });
 
@@ -216,9 +219,9 @@ describe('PackageFetcher', () => {
     it('refuses an unsafe address before any git runs', async () => {
       const git = buildGitMock();
       await expect(
-        new PackageFetcher(cache, git, buildLogger()).fetchFromGit({
+        new PackageFetcher(cache, git, buildLogger()).fetchPackage({
           packageName: 'x',
-          gitUrl: "ext::sh -c 'id'",
+          source: { source: 'url', url: "ext::sh -c 'id'" },
         })
       ).rejects.toBeInstanceOf(UnsupportedSourceUrlError);
       expect(git.lookup).not.toHaveBeenCalled();
@@ -580,7 +583,7 @@ describe('PackageFetcher', () => {
       expect(cache.writeMarketplace).toHaveBeenCalledWith('dork-labs', expect.any(Object));
     });
 
-    it('fetchFromGit returns the local directory immediately when gitUrl is file://', async () => {
+    it('fetchPackage returns the local directory immediately for a file:// url source', async () => {
       // Realpath'd and made the boundary root: a `file://` install is confined
       // to the directory boundary (DOR-1825), so a suite exercising the happy
       // path has to say which directory it is installing from within. What the
@@ -593,9 +596,9 @@ describe('PackageFetcher', () => {
       const cache = buildCacheMock();
       const fetcher = new PackageFetcher(cache, buildGitMock(), buildLogger());
 
-      const result = await fetcher.fetchFromGit({
+      const result = await fetcher.fetchPackage({
         packageName: 'my-plugin',
-        gitUrl: pathToFileURL(pkgDir).href,
+        source: { source: 'url', url: pathToFileURL(pkgDir).href },
       });
 
       expect(result.fromCache).toBe(true);

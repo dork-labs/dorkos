@@ -135,7 +135,7 @@ export function NetworkSection({
       trigger="Network"
       badge={
         inUse !== null ? (
-          <Badge variant="secondary" size="xs" data-testid="company-certificates-badge">
+          <Badge size="xs" data-testid="company-certificates-badge">
             {certificateCount(inUse)}
           </Badge>
         ) : undefined

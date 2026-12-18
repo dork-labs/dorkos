@@ -355,7 +355,6 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
               approval.subject?.kind !== 'agent_request' && (
                 <Badge
                   size="xs"
-                  variant="outline"
                   className={cn(
                     'shrink-0',
                     approval.tier === 'destructive' && 'border-destructive/30 text-destructive'

@@ -103,7 +103,7 @@ function willingRuntime(): AgentRuntimeLike {
         yield { type: 'done', data: {} } as StreamEvent;
       })()
     ),
-    getSdkSessionId: vi.fn().mockReturnValue(undefined),
+    getInternalSessionId: vi.fn().mockReturnValue(undefined),
     approveTool: vi.fn().mockReturnValue(true),
     interruptQuery: vi.fn().mockResolvedValue(true),
   };
@@ -262,7 +262,7 @@ describe('an expired envelope is refused at every seam (DOR-1770)', () => {
             ]);
           })()
         ),
-        getSdkSessionId: vi.fn().mockReturnValue(undefined),
+        getInternalSessionId: vi.fn().mockReturnValue(undefined),
         approveTool: vi.fn().mockReturnValue(true),
         interruptQuery: vi.fn().mockResolvedValue(true),
       };
