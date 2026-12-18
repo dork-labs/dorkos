@@ -315,8 +315,9 @@ ${T}marketplace_create_package -- all require explicit user confirmation through
      changing any of those on the retry invalidates it.
 
   ${T}marketplace_install(name, marketplace?, projectPath?, confirmationToken?)
-  ${T}marketplace_update(names?, installPaths?, projectPath?, apply?, confirmationToken?) -- without apply, only checks
-     what has a newer version and changes nothing; with apply, reinstalls the stale ones where they are installed
+  ${T}marketplace_update(names?, installPaths?, projectPath?, apply?, revert?, confirmationToken?) -- without apply, only checks
+     what has a newer version and changes nothing; with apply, reinstalls the stale ones where they are installed;
+     with revert and one installPaths entry, undoes the last approved update there (one card; no undo of an undo)
   ${T}marketplace_uninstall(name, purge?, projectPath?, confirmationToken?)
   ${T}marketplace_create_package(name, type, description, author?, categories?, confirmationToken?)
 

@@ -17,7 +17,7 @@ import { DisclosureChangedError, InvalidPackageError } from './errors.js';
 import type { InstallDispatcher } from './install-dispatch.js';
 import type { InstallerDeps } from './marketplace-installer.js';
 import { recordableContentHash, type OwnerConfirmedInstallContent } from './metadata.js';
-import { assertInstallable, type PackageStager } from './staging.js';
+import { assertInstallable, type PackageStager, type StagedPackage } from './staging.js';
 
 /** Applies updates, on the installer's dependencies and its staging and install steps. */
 export class InstallUpdater {
@@ -40,12 +40,16 @@ export class InstallUpdater {
    * @param resolved - The already-resolved package source, so the round trip
    *   and the lock above agree on the canonical package name.
    * @param confirmedContent - The new content identity held by the owner's confirmation, if any.
+   * @param prestaged - An undo's kept previous version (DOR-4852), staged
+   *   already; every check below holds it to the hash its card bound, under
+   *   this same lock.
    * @internal
    */
   async applyUpdate(
     req: InstallRequest,
     resolved: ResolvedPackageSource,
-    confirmedContent?: OwnerConfirmedInstallContent
+    confirmedContent?: OwnerConfirmedInstallContent,
+    prestaged?: StagedPackage
   ): Promise<InstallResult> {
     // Capture whether this package is the currently-applied Shape BEFORE the
     // uninstall half runs, so the post-install re-apply below knows to fire.
@@ -55,7 +59,7 @@ export class InstallUpdater {
     // Stage the new version BEFORE anything is removed, and install exactly
     // that one below (DOR-2195). A failed resolve or fetch now leaves the old
     // version in place, and nothing can land between the check and the install.
-    const staged = await this.stager.stageAndValidate(resolved, req);
+    const staged = prestaged ?? (await this.stager.stageAndValidate(resolved, req));
 
     // The new version must still be the package being updated. Its manifest
     // name picks the folder it installs into, so a source that ships a version

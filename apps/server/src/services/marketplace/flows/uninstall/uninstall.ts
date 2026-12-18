@@ -80,6 +80,7 @@ import { UninstallSideEffects } from './side-effects.js';
 import { packageIsDevLinked } from '../../dev-links/errors.js';
 import { devLinkInSlot } from '../../dev-links/registry.js';
 import { recordPackageChange } from '../../lib/record-package-change.js';
+import { dropKeptVersions } from '../../previous/kept-version.js';
 import {
   type LocatedPackage,
   type UninstallFlowDeps,
@@ -217,6 +218,8 @@ export class UninstallFlow {
         // The removal half of an update records nothing: the update records
         // itself, once, when the new version lands.
         if (!req.replacing) {
+          // Nothing to undo once it is gone (DOR-4852).
+          await dropKeptVersions(this.deps.dorkHome, located.installRoot).catch(() => undefined);
           recordPackageChange({
             kind: 'uninstalled',
             name: result.packageName,

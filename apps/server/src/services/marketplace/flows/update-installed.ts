@@ -54,6 +54,9 @@ import type { InstallationUpdatesResult } from './update-types.js';
 
 /** An update card's audit rows, for the surface that raises the card (DOR-4852). */
 export { recordUpdateCardStep } from '../lib/record-package-change.js';
+/** Undo an installation's last approved update, for the surface that raises its card (DOR-4852). */
+export { applyApprovedRevert } from './revert-installed.js';
+export { RevertRefusedError } from '../previous/revert-checks.js';
 
 /** What the all-packages door needs from the server. */
 export interface InstalledUpdatesDeps {
@@ -240,6 +243,11 @@ export interface ApprovableUpdate {
   appReach?: AppReachPair;
   /** See {@link appReach}. */
   fileChanges?: MarketplaceFileChanges;
+  /**
+   * An undo (DOR-4852): {@link latestVersion} is the earlier version an
+   * approved update replaced, put back from its kept files.
+   */
+  revert?: true;
   /**
    * The npm libraries the new version downloads (DOR-2393). Shown, never
    * bound by the disclosure: {@link contentHash} already binds the new

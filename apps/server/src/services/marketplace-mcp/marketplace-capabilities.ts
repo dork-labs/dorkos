@@ -373,11 +373,13 @@ export const marketplaceDomain: CapabilityDomain = {
         'and the updates it would make (versions, and every command, scheduled job, server, monitor and skill tool the new versions bring). ' +
         'After the user approves in DorkOS, re-call with the same arguments plus confirmationToken. If a new version changed ' +
         'in between, it asks again. Too many updates for one approval are refused: apply fewer, by installPaths. ' +
-        'A linked (symlinked) install is never reinstalled.',
+        'A linked (symlinked) install is never reinstalled. ' +
+        'Pass revert:true with exactly one installPaths entry to undo the last update a person approved there: ' +
+        'one card, then the version it replaced comes back. There is no undo of an undo.',
       tier: 'act',
       // Same area as install: an applied update is an install of a new version.
       area: 'packages',
-      approvalDisplayFields: ['names', 'installPaths', 'apply'],
+      approvalDisplayFields: ['names', 'installPaths', 'apply', 'revert'],
       approvalSentence: () => 'wants to review package updates',
       approvalViewDetail: () => 'DorkOS will show you what’s in it next.',
       input: z.object(UpdateInputSchema),
