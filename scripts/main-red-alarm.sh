@@ -5,7 +5,7 @@
 #   scripts/main-red-alarm.sh act
 #
 # DOR-5579 (plan-thin-gates step 2). The red-main alarm, run by
-# .github/workflows/main-red-alarm.yml when a push run (or, for Evals, a scheduled run) of a workflow in
+# .github/workflows/ci-main-red-alarm.yml when a push run (or, for Evals, a scheduled run) of a workflow in
 # WORKFLOWS completes on main and every 30 minutes. It replaces the laptop
 # alarm, whose DorkOS schedule never ran (main's full browser run was red from
 # Nov 26 to Nov 29 while 94 PRs merged, and nobody was told).
@@ -99,7 +99,7 @@ SCHEDULE_OWNER_DEFAULT=ci-steward
 # first red run on main (a daily run cannot wait for SCHEDULE_STREAK).
 SELF_ALERTING='desktop-windows-package-dry-run.yml'
 
-# Workflow name|file[|event]. The names must match main-red-alarm.yml's
+# Workflow name|file[|event]. The names must match ci-main-red-alarm.yml's
 # `workflow_run.workflows:` (scripts/test-main-red-alarm.sh checks): the
 # workflows behind main's required checks that run on push to main, and the
 # nightly Evals run, which runs on main only by schedule (red from Nov 29 to
@@ -233,7 +233,7 @@ one() {
           [ "$f2" = window-start ] && body+=", or earlier: no green schedule run is in the 100 newest"
           body+="
 
-The red-main alarm (main-red-alarm.yml) opened this for a scheduled workflow red $streak runs in a row. It does not comment while red, and closes this once the newest completed schedule run of \`$wf\` on main is green. It counts toward no red budget."
+The red-main alarm (ci-main-red-alarm.yml) opened this for a scheduled workflow red $streak runs in a row. It does not comment while red, and closes this once the newest completed schedule run of \`$wf\` on main is green. It counts toward no red budget."
           n=$("$GH" api --method POST "repos/$REPO/issues" -f title="$title" -f body="$body" \
             -f "labels[]=$LABEL" --jq .number) || { echo "$wf: could not open an issue" >&2; return 1; }
           echo "$wf: opened #$n"
@@ -255,7 +255,7 @@ The red-main alarm (main-red-alarm.yml) opened this for a scheduled workflow red
         [ "$f2" = window-start ] && body+=", or earlier: no green $ev run is in the 100 newest"
         body+="
 
-The red-main alarm (main-red-alarm.yml, DOR-5579) opened this. It comments after 60 minutes red, then at most every 2 hours, and closes this once the newest completed $ev run of \`$wf\` on main is green. The failing jobs, and the bisect's answer for a rolling run, are on the after-merge-failure issues."
+The red-main alarm (ci-main-red-alarm.yml, DOR-5579) opened this. It comments after 60 minutes red, then at most every 2 hours, and closes this once the newest completed $ev run of \`$wf\` on main is green. The failing jobs, and the bisect's answer for a rolling run, are on the after-merge-failure issues."
         # No assignee yet: after-merge-alert has told the author, and most red
         # runs on main are flakes that auto-revert's re-run clears in minutes.
         # ASSIGNEE is added at the first still-red comment.

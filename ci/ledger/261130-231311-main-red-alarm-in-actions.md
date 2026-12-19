@@ -4,7 +4,7 @@ title: The red-main alarm runs in GitHub Actions and keeps one issue per red str
 kind: incident-fix
 status: proposed
 actor: agent
-gates: [wf.main-red-alarm.poll]
+gates: [wf.ci-main-red-alarm.poll]
 prs: []
 hypothesis:
   metric: tracked.unalarmed-red-stretches

@@ -88,7 +88,7 @@ on:
       - '.github/workflows/check-harness-windows.yml'
   # After merge, not in the queue (DOR-5130): this check is advisory, so a
   # queue run gated nothing and held a Windows runner per queue entry.
-  # after-merge-alert.yml tells the author when a merge breaks it on main.
+  # ci-after-merge-alert.yml tells the author when a merge breaks it on main.
   push:
     branches: [main]
     paths:

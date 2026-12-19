@@ -209,9 +209,9 @@ name: test
 # as the canary does: every `if:` that reads `!= 'pull_request'` and every step
 # body that treats any event but `pull_request` as full. The jobs that left
 # the queue for it (community-pg and the packaged community proof) run here
-# and on the canary. after-merge-alert.yml (ROLLING=1: a failure names every
-# merge in the run's range) and rolling-bisect.yml read these push runs:
-# auto-revert.sh never re-runs a rolling run, and rolling-bisect.yml re-tests
+# and on the canary. ci-after-merge-alert.yml (ROLLING=1: a failure names every
+# merge in the run's range) and ci-rolling-bisect.yml read these push runs:
+# auto-revert.sh never re-runs a rolling run, and ci-rolling-bisect.yml re-tests
 # a failing head and bisects its merges by dispatching this workflow with
 # `bisect_sha` (DOR-5254; see the dispatch inputs below). The daily release
 # ships only a commit whose full run is green (DOR-5123).
@@ -346,7 +346,7 @@ on:
   workflow_dispatch:
     inputs:
       # ROLLING BISECT (DOR-5254, as browser-test.yml since DOR-5122):
-      # rolling-bisect.yml dispatches this workflow on main with one merge
+      # ci-rolling-bisect.yml dispatches this workflow on main with one merge
       # already on main, to find the merge that broke a rolling push run. Every
       # checkout below takes this commit instead of main's head, and the run is
       # titled "bisect <sha> for run <id>", which is how rolling-bisect.sh
@@ -357,12 +357,12 @@ on:
       # auto-revert and the release gate read push (and schedule) runs, and
       # merge-queue check runs, only. Empty on every other run.
       bisect_sha:
-        description: (rolling-bisect.yml) A merge on main to test instead of main's head
+        description: (ci-rolling-bisect.yml) A merge on main to test instead of main's head
         required: false
         type: string
         default: ''
       bisect_of:
-        description: (rolling-bisect.yml) The failed push run this bisects
+        description: (ci-rolling-bisect.yml) The failed push run this bisects
         required: false
         type: string
         default: ''

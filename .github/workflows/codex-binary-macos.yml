@@ -26,7 +26,7 @@ name: codex-binary-macos
 #                       including a scope it cannot read (fail closed).
 #
 # AFTER MERGE TOO: a push to main runs the same graph against the merge, and
-# after-merge-alert.yml tells the author when it is red. That is the backstop
+# ci-after-merge-alert.yml tells the author when it is red. That is the backstop
 # for the queue's attested skip and for two Codex changes that only clash once
 # combined. One run per merged commit (the concurrency group is the SHA), so a
 # red names one merge.
@@ -45,7 +45,7 @@ name: codex-binary-macos
 on:
   pull_request:
   merge_group:
-  # After merge too: the backstop for the attested skip (after-merge-alert.yml).
+  # After merge too: the backstop for the attested skip (ci-after-merge-alert.yml).
   push:
     branches: [main]
   workflow_dispatch:
@@ -55,7 +55,7 @@ permissions:
 
 # Superseded pushes to a pull request cancel their run. Queue refs are unique
 # per build, and a push to main is grouped by its SHA so every merge keeps its
-# own run (after-merge-alert.yml names the merge from it).
+# own run (ci-after-merge-alert.yml names the merge from it).
 concurrency:
   group: codex-binary-macos-${{ github.event_name == 'push' && github.sha || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

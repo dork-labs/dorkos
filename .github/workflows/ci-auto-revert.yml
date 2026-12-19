@@ -1,4 +1,4 @@
-name: auto-revert
+name: ci-auto-revert
 
 # Reverts a merge that turned main red (DOR-5122, under DOR-5098; Dorian,
 # Nov 23: release fast, fix forward). Never the release commit.
@@ -9,7 +9,7 @@ name: auto-revert
 #   - failed again, the same workflow was green on the parent commit, main has
 #     not moved on, and no revert is open: open a revert PR, which goes through
 #     the queue like any PR, with auto-merge on.
-# after-merge-alert.yml has already told the author. The revert PR names them.
+# ci-after-merge-alert.yml has already told the author. The revert PR names them.
 #
 # SWITCHED OFF BY DEFAULT. The revert step runs only when the repo variable
 # AUTO_REVERT is `on`. It pushes with the merge-tail app token, because a
@@ -19,11 +19,11 @@ name: auto-revert
 # A rolling run (browser-test's or test's push run, one run for several merges)
 # is skipped here at every attempt, never re-run: a re-run of an old push run
 # joins its workflow's `gate` concurrency group, where it would cancel the pending
-# newest-main run or be cancelled by the next merge. rolling-bisect.yml takes it
+# newest-main run or be cancelled by the next merge. ci-rolling-bisect.yml takes it
 # from its first failure, re-tests the failing head in a dispatched run of its
 # own, finds the first bad merge, and reverts it through the same
 # `scripts/auto-revert.sh revert` path, under the same AUTO_REVERT switch. The
-# full order, and the rolling list that must match rolling-bisect.yml's
+# full order, and the rolling list that must match ci-rolling-bisect.yml's
 # `workflows:`, are in the header of scripts/auto-revert.sh.
 #
 # A `workflow_run` workflow runs the default branch's copy, and both jobs check

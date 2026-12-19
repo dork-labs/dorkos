@@ -7,7 +7,7 @@
 #   scripts/rolling-bisect.sh probe <workflow-file> <origin-run-id> [<sha>]
 #
 # DOR-5122, under DOR-5098 (Dorian, Nov 23: release fast, fix forward). The
-# decision behind .github/workflows/rolling-bisect.yml.
+# decision behind .github/workflows/ci-rolling-bisect.yml.
 #
 # A ROLLING workflow (browser-test's and test's push runs, DOR-5130; test
 # since DOR-5254) keeps one run in flight on main, so one run covers every
@@ -68,7 +68,7 @@
 # run, a manual `run_id` dispatch, the schedule). Each state of a bisect gets
 # exactly one decision: its key is the newest finished bisect run of the
 # origin (or the origin itself before any) and its attempt, `<id>-<attempt>`.
-# rolling-bisect.yml's `next` job uploads an artifact named
+# ci-rolling-bisect.yml's `next` job uploads an artifact named
 # rolling-bisect-decided-<key> for the newest decision it acted on (any but
 # `wait` and `decided`), inside the workflow's concurrency group and before
 # the report and revert jobs start, so any later run reads it (`decided`) and
@@ -124,7 +124,7 @@ GH=${GH:-gh}
 REPO=${REPO:-${GITHUB_REPOSITORY:-dork-labs/dorkos}}
 REPO_ID=${REPO_ID:-${GITHUB_REPOSITORY_ID:-}}
 MAX_MERGES=16
-# The rolling workflows' files, for `sweep`: rolling-bisect.yml's `workflows:`
+# The rolling workflows' files, for `sweep`: ci-rolling-bisect.yml's `workflows:`
 # as <name>.yml (scripts/test-rolling-bisect-sweep.sh fails on any drift).
 ROLLING_FILES='browser-test.yml test.yml'
 # How long after a bisect run finishes the sweep still resumes it: twelve ticks.

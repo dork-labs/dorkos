@@ -4,7 +4,7 @@ title: The red-main alarm watches a renamed scheduled workflow once, under its n
 kind: hygiene
 status: proposed
 actor: agent
-gates: [wf.main-red-alarm.poll]
+gates: [wf.ci-main-red-alarm.poll]
 prs: []
 ratchet-release: []
 field-changes: []

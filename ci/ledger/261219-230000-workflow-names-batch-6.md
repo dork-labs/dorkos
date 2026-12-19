@@ -1,0 +1,49 @@
+---
+id: 261219-230000
+title: The five main-health workflows move to the ci- group
+kind: hygiene
+status: active
+actor: agent
+gates:
+  - wf.ci-after-merge-alert.alert
+  - wf.ci-auto-revert.decide
+  - wf.ci-auto-revert.revert
+  - wf.ci-rolling-bisect.find
+  - wf.ci-rolling-bisect.next
+  - wf.ci-rolling-bisect.report
+  - wf.ci-rolling-bisect.revert
+  - wf.ci-main-red-alarm.poll
+  - wf.ci-red-budget.measure
+prs: []
+ratchet-release: []
+field-changes: []
+---
+
+Rename batch 6 of the naming rule (ledger 261217-223500, `contributing/ci.md`,
+"Naming workflows"): the five workflows that watch main take the `ci-` prefix,
+file and `name:` alike.
+
+- `after-merge-alert.yml` → `ci-after-merge-alert.yml`
+- `auto-revert.yml` → `ci-auto-revert.yml`
+- `main-red-alarm.yml` → `ci-main-red-alarm.yml`
+- `red-budget.yml` → `ci-red-budget.yml`
+- `rolling-bisect.yml` → `ci-rolling-bisect.yml`
+
+No workflow listens to any of the five by name, so no `workflow_run` list
+moves. The lists they keep of other workflows (`ROLLING_WORKFLOWS`,
+`ROLLING_FILES`, the alarm's `WORKFLOWS`) name the watched workflows, not
+these, and do not change.
+
+Gate ids in `ci/gates.yaml` and the live ledger entries that name them move to
+`wf.ci-*`, so the steward's series for these nine gates start fresh. Paths in
+scripts, their fixtures, the watched workflows' header comments,
+`environment-jobs.test.ts` and `contributing/ci.md` follow. The five rows leave
+`pending` in `ci/workflow-names.yaml`.
+
+Unchanged on purpose: every job and concurrency group (no job is a required
+check), the issue and comment markers (`<!-- main-red-alarm ... -->`,
+`<!-- red-budget ... -->`, `<!-- after-merge-alert ... -->`), the `red-budget`
+and `auto-revert` labels, and the `auto-revert/<sha12>` branch names, which
+are keys that open issues and PRs already carry. The bisect's decision records
+are artifacts found by name across the repo, so a bisect in progress keeps its
+record. A renamed file is a new workflow to GitHub: run history starts again.

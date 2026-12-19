@@ -4,7 +4,7 @@ title: rolling-bisect's next job waits for the bisect run it started and decides
 kind: incident-fix
 status: proposed
 actor: agent
-gates: [wf.rolling-bisect.next]
+gates: [wf.ci-rolling-bisect.next]
 prs: []
 hypothesis:
   metric: tracked.bisect-probe-to-next
