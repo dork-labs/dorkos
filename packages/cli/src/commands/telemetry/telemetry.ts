@@ -33,6 +33,13 @@ import {
   type ChannelDefault,
   type Tier1Channel,
 } from '@dorkos/shared/telemetry-consent';
+import {
+  MAX_TELEMETRY_DROPS_BYTES,
+  TELEMETRY_DROPS_FILENAME,
+  parseTelemetryDropRecord,
+  totalTelemetryDrops,
+  type TelemetryDropRecord,
+} from '@dorkos/shared/telemetry-drop-record';
 import { TELEMETRY_CLI_CHOICE_FILENAME } from '@dorkos/shared/telemetry-product-events';
 import { cliDistribution } from '../../lib/distribution.js';
 import type { ConfigStore } from '../../config-commands.js';
@@ -82,6 +89,38 @@ export interface TelemetryDeps {
    * in tests; the dispatcher writes it beside `config.json`.
    */
   noteChoice?: (turnedOn: boolean) => void;
+  /**
+   * The server's record of payloads that failed their registry check and were
+   * never sent; `null` or left out when there is none.
+   */
+  drops?: TelemetryDropRecord | null;
+}
+
+/**
+ * The status line for a drop record, e.g. `2 events failed their check since
+ * 2026-12-18 and were never sent: heartbeat_sent (2).`
+ *
+ * @param record - The drop record.
+ */
+function dropLine(record: TelemetryDropRecord): string {
+  const total = totalTelemetryDrops(record);
+  const names = Object.entries(record.counts)
+    .map(([name, count]) => `${name} (${count})`)
+    .join(', ');
+  const what = total === 1 ? '1 event failed its check' : `${total} events failed their check`;
+  const sent = total === 1 ? 'was never sent' : 'were never sent';
+  return `${what} since ${record.since.slice(0, 10)} and ${sent}: ${names}.`;
+}
+
+/** Read the server's drop record in `dorkHome`; `null` when there is none. */
+function readDropRecord(dorkHome: string): TelemetryDropRecord | null {
+  try {
+    const file = path.join(dorkHome, TELEMETRY_DROPS_FILENAME);
+    if (fs.statSync(file).size > MAX_TELEMETRY_DROPS_BYTES) return null;
+    return parseTelemetryDropRecord(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -211,6 +250,10 @@ export function runTelemetryStatus(deps: TelemetryDeps): number {
     io.log(
       'Debug mode is on (DORKOS_TELEMETRY_DEBUG): payloads print to your terminal instead of being sent.'
     );
+  }
+  if (deps.drops && totalTelemetryDrops(deps.drops) > 0) {
+    io.log('');
+    io.log(dropLine(deps.drops));
   }
 
   io.log('');
@@ -429,6 +472,7 @@ export async function runTelemetryDispatcher(
         io: consoleIo,
         channelDefault: channelDefaultHere(),
         noteChoice: (turnedOn) => writeChoiceNote(dorkHome, turnedOn),
+        drops: readDropRecord(dorkHome),
       },
       subcommand,
       subArgs

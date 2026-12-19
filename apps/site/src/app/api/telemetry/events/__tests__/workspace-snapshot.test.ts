@@ -123,6 +123,7 @@ describe('workspace_snapshot at the ingest (DOR-5072)', () => {
     ['a $-prefixed key beside the fields', { ...FIELDS, $email: 'kai@example.com' }],
     ['a non-enum field value', { ...FIELDS, agents: 'about ten' }],
     ['a number as a field value', { ...FIELDS, agents: 12 }],
+    ['a runtime named twice', { ...FIELDS, runtimesConfigured: ['codex', 'codex'] }],
   ];
 
   it.each(refused)('refuses %s', async (_label, properties) => {

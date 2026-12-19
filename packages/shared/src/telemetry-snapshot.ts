@@ -25,7 +25,7 @@ import { z } from 'zod';
 
 import { COUNT_BUCKETS } from './telemetry-buckets.js';
 import { SEND_TIME_USAGE_FIELDS } from './telemetry-install-group.js';
-import { TELEMETRY_RUNTIMES } from './telemetry-product-events.js';
+import { TELEMETRY_RUNTIMES } from './telemetry-turn-usage.js';
 
 /** Re-exported so a sender buckets with the same edges the schema checks. */
 export { bucketCount, bucketDuration } from './telemetry-buckets.js';
@@ -50,8 +50,14 @@ const workspaceSnapshotFields = {
   miniApps: countBucket,
   packages: countBucket,
   workspaces: countBucket,
-  // The one runtime list every usage event shares, `doe` included (DOR-5695).
-  runtimesConfigured: z.array(z.enum(TELEMETRY_RUNTIMES)).max(TELEMETRY_RUNTIMES.length),
+  // The one runtime list every usage event shares, `doe` included (DOR-5695),
+  // each at most once: a repeat would count one runtime twice.
+  runtimesConfigured: z
+    .array(z.enum(TELEMETRY_RUNTIMES))
+    .max(TELEMETRY_RUNTIMES.length)
+    .refine((runtimes) => new Set(runtimes).size === runtimes.length, {
+      message: 'each runtime at most once',
+    }),
   cloudLinked: z.boolean(),
   tunnelRunning: z.boolean(),
   pushOn: z.boolean(),

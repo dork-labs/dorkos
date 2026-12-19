@@ -29,8 +29,13 @@ import {
   bucketTokens,
 } from './telemetry-buckets.js';
 
-/** The runtimes `agent_turn_completed` may name. Kept equal to `TELEMETRY_RUNTIMES`. */
-const TURN_RUNTIMES = ['claude-code', 'codex', 'opencode', 'doe'] as const;
+/**
+ * The agent runtimes a telemetry event may name: usage events, the turn
+ * record and `$ai_generation`'s `$ai_provider` all use this one list.
+ * Anything else (a test runtime, a runtime added later) is not sent. Defined
+ * here, the leaf module, so `./telemetry-product-events` can re-export it.
+ */
+export const TELEMETRY_RUNTIMES = ['claude-code', 'codex', 'opencode', 'doe'] as const;
 
 /**
  * How a turn ended: it finished, it failed, it was stopped, or it ran into a
@@ -182,7 +187,7 @@ export function telemetryToolKind(
  * roughly how many tool calls, and which kinds of tool.
  */
 export const AgentTurnCompletedProperties = z.strictObject({
-  runtime: z.enum(TURN_RUNTIMES),
+  runtime: z.enum(TELEMETRY_RUNTIMES),
   ending: z.enum(TELEMETRY_TURN_ENDINGS),
   duration: z.enum(DURATION_BUCKETS),
   turnTokensIn: z.enum(TOKEN_BUCKETS).optional(),
@@ -233,7 +238,7 @@ export interface TurnUsageHarvest {
  * @param harvest - What the turn reported.
  */
 export function buildTurnUsageRecord(harvest: TurnUsageHarvest): AgentTurnCompleted | null {
-  if (!(TURN_RUNTIMES as readonly string[]).includes(harvest.runtime)) return null;
+  if (!(TELEMETRY_RUNTIMES as readonly string[]).includes(harvest.runtime)) return null;
   const kinds = new Set(harvest.toolKinds);
   return {
     runtime: harvest.runtime as AgentTurnCompleted['runtime'],

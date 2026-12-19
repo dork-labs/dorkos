@@ -127,6 +127,21 @@ describe('runTelemetryDisable', () => {
 const INFORMED = { version: '0.147.0', informed: true, cardShown: false };
 
 describe('runTelemetryStatus', () => {
+  it('says how many payloads failed their check and were never sent, and only then', () => {
+    const quiet = makeDeps(createMockStore({ userHasDecided: true }));
+    runTelemetryStatus({ ...quiet, drops: null });
+    expect(quiet.lines.join('\n')).not.toContain('never sent');
+
+    const deps = makeDeps(createMockStore({ userHasDecided: true }));
+    runTelemetryStatus({
+      ...deps,
+      drops: { since: '2026-12-18T10:00:00.000Z', counts: { heartbeat_sent: 2, $exception: 1 } },
+    });
+    expect(deps.lines).toContain(
+      '3 events failed their check since 2026-12-18 and were never sent: heartbeat_sent (2), $exception (1).'
+    );
+  });
+
   it('shows the config value for each channel and the decision gate', () => {
     const store = createMockStore({
       install: true,

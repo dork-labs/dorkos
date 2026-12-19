@@ -1056,12 +1056,6 @@ export type ExceptionEvent = z.infer<typeof ExceptionEventSchema>;
 // ===========================================================================
 
 /**
- * The runtime ids an `$ai_generation` event may name as `$ai_provider`. A turn
- * from any other runtime (the test runtime, say) is dropped, never sent.
- */
-export const AI_PROVIDER_RUNTIMES = ['claude-code', 'codex', 'opencode', 'doe'] as const;
-
-/**
  * Strict allowlist of a `$ai_generation` event's properties — metadata only.
  * Every field is a model name, a coarse provider id, a token count, a duration,
  * or a cost; there is NO key a prompt, a path, or any content could ride on.
@@ -1073,7 +1067,7 @@ export const AI_PROVIDER_RUNTIMES = ['claude-code', 'codex', 'opencode', 'doe'] 
  *     never derived from content). PostHog requires it on every AI event.
  *   - `$ai_parent_id`: on a sampled turn only, the same UUID, so the generation
  *     sits under that turn's `$ai_trace` (`./telemetry-ai-trace`).
- *   - `$ai_provider`: the DorkOS runtime id, one of {@link AI_PROVIDER_RUNTIMES}.
+ *   - `$ai_provider`: the DorkOS runtime id, one of {@link TELEMETRY_RUNTIMES}.
  *   - `$ai_model`: the answering model, when the runtime reports one.
  *   - `$ai_input_tokens` / `$ai_output_tokens`: turn totals, when known.
  *   - `$ai_latency`: wall-clock turn duration in SECONDS (PostHog's unit).
@@ -1086,7 +1080,7 @@ export const AiGenerationEventPropertiesSchema = z
     $ai_trace_id: z.string().uuid().max(MAX_STRING_LEN),
     // On a sampled turn, the trace it hangs under (DOR-5005): the same UUID.
     $ai_parent_id: z.string().uuid().max(MAX_STRING_LEN).optional(),
-    $ai_provider: z.enum(AI_PROVIDER_RUNTIMES),
+    $ai_provider: z.enum(TELEMETRY_RUNTIMES),
     // The one free string here: whatever model id the runtime reports, capped
     // at 64 characters. Allowed because AI run summaries are a separate opt-in.
     $ai_model: z.string().min(1).max(MAX_STRING_LEN).optional(),

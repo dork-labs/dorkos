@@ -9,7 +9,8 @@
  */
 import { randomUUID } from 'crypto';
 
-import type { AI_PROVIDER_RUNTIMES, AiGenerationEvent } from '@dorkos/shared/telemetry-events';
+import type { AiGenerationEvent } from '@dorkos/shared/telemetry-events';
+import type { TelemetryRuntime } from '@dorkos/shared/telemetry-product-events';
 import type { TelemetryWirePayloads } from '@dorkos/shared/telemetry-registry';
 
 import type { AiTurnMetadata } from '../index.js';
@@ -55,9 +56,7 @@ export function sampleAiTrace(failed: boolean, rate: number, random: () => numbe
  *
  * @internal Exported for testing.
  */
-export const AI_PROVIDER_BY_RUNTIME: Readonly<
-  Record<ConnectorRuntime, (typeof AI_PROVIDER_RUNTIMES)[number]>
-> = {
+export const AI_PROVIDER_BY_RUNTIME: Readonly<Record<ConnectorRuntime, TelemetryRuntime>> = {
   'claude-code': 'claude-code',
   codex: 'codex',
   opencode: 'opencode',

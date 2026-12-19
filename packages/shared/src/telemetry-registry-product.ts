@@ -27,7 +27,7 @@ function usageEntry(name: TelemetryEventName, when: string, why: string): Teleme
   return {
     name,
     schema: usageEventSchema(name),
-    owner: 'analytics',
+    owner: 'DorkOS PM',
     tier: 'anonymous-ok',
     channel: 'usage',
     when,
