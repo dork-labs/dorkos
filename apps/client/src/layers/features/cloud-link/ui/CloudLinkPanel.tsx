@@ -19,7 +19,7 @@ import {
   Skeleton,
   Spinner,
 } from '@/layers/shared/ui';
-import { useConfig } from '@/layers/entities/config';
+import { useConfig, useTelemetrySinkView } from '@/layers/entities/config';
 import {
   appCount,
   ConnectionImpactList,
@@ -229,11 +229,15 @@ function IdleState({
   const deviceName = typedName ?? suggestedName ?? '';
   const chosenName = normalizeDeviceName(deviceName);
   // No account-link choice here (DOR-5008): the link follows usage sharing.
-  // The line shows only when this link would tie usage counts to the account
-  // (kill switches stay the server's, applied at link time).
+  // The line shows only when this link would tie usage counts to the account.
+  // The env kill switches live on the server; the sink view reports them, so
+  // a stored yes under DO_NOT_TRACK never claims a tie that nothing sends.
   const { data: config } = useConfig();
+  const { data: sinkView } = useTelemetrySinkView();
   const telemetry = config?.telemetry;
-  const linksUsage = resolveAccountLinkConsent(telemetry, {}, telemetry?.channelDefault);
+  const linksUsage =
+    sinkView?.killSwitch !== true &&
+    resolveAccountLinkConsent(telemetry, {}, telemetry?.channelDefault);
   const handleLink = useCallback(
     () => start(typedName === null || chosenName === null ? {} : { deviceName: chosenName }),
     [start, typedName, chosenName]

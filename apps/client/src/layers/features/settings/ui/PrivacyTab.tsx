@@ -1,7 +1,11 @@
 import { siteUrl } from '@dorkos/shared/links';
 import { FieldCard, FieldCardContent, MoreDetails, SwitchSettingRow } from '@/layers/shared/ui';
-import { useConfig, useUpdateConfig, TelemetryChannelSample } from '@/layers/entities/config';
-import { useTelemetrySinkView } from '../model/use-telemetry-destinations';
+import {
+  useConfig,
+  useUpdateConfig,
+  useTelemetrySinkView,
+  TelemetryChannelSample,
+} from '@/layers/entities/config';
 import { AdvancedTelemetrySection } from './privacy/AdvancedTelemetrySection';
 import { ForgetInstallCard } from './privacy/ForgetInstallCard';
 

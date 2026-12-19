@@ -9,6 +9,7 @@ import {
   createMockConnectionReadiness,
   createMockTransport,
 } from '@dorkos/test-utils/mock-factories';
+import { createMockTelemetrySinkView } from '@dorkos/test-utils';
 import type { Transport } from '@dorkos/shared/transport';
 import { TransportProvider } from '@/layers/shared/model';
 import { connectorKeys } from '@/layers/entities/connectors';
@@ -279,14 +280,18 @@ describe('CloudLinkPanel', () => {
   });
 
   it.each([
-    ['usage sharing is on', {}, true],
-    ['a stored no', { linkAnalyticsToAccount: false }, false],
-    ['usage sharing is off', { usage: false }, false],
+    ['usage sharing is on', {}, false, true],
+    ['a stored no', { linkAnalyticsToAccount: false }, false, false],
+    ['usage sharing is off', { usage: false }, false, false],
+    ['a stored yes under DO_NOT_TRACK', { linkAnalyticsToAccount: true }, true, false],
   ] as const)(
     'has no account-link box and stores no choice; with %s the link line shows: %s (DOR-5008)',
-    async (_label, overrides, linkLine) => {
+    async (_label, overrides, killSwitch, linkLine) => {
       const user = userEvent.setup();
       const transport = createMockTransport();
+      vi.mocked(transport.getTelemetrySinkView).mockResolvedValue(
+        createMockTelemetrySinkView({ killSwitch })
+      );
       const base = await transport.getConfig();
       vi.mocked(transport.getConfig).mockResolvedValue({
         ...base,
@@ -310,6 +315,7 @@ describe('CloudLinkPanel', () => {
 
       const linkBtn = await screen.findByRole('button', { name: /link this computer/i });
       await waitFor(() => expect(transport.getConfig).toHaveBeenCalled());
+      await waitFor(() => expect(transport.getTelemetrySinkView).toHaveBeenCalled());
       expect(screen.queryByRole('checkbox')).toBeNull();
       const line = /ties your usage counts to this account/i;
       if (linkLine) expect(await screen.findByText(line)).toBeInTheDocument();

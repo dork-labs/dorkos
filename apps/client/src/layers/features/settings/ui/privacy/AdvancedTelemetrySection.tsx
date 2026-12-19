@@ -6,10 +6,10 @@ import {
 } from '@dorkos/shared/telemetry-destinations';
 import { STEP_UP_NOT_CONFIRMED_MESSAGE, isStepUpNotConfirmed } from '@/layers/shared/lib';
 import { Button, CollapsibleFieldCard, SettingRow, Skeleton, Switch } from '@/layers/shared/ui';
+import { useTelemetrySinkView } from '@/layers/entities/config';
 import { changeError, retryCouldHelp } from '../../lib/telemetry-destination-lines';
 import {
   useSetTelemetryBuiltIn,
-  useTelemetrySinkView,
   useWaitingOnConfirm,
 } from '../../model/use-telemetry-destinations';
 import { AddDestinationForm } from './AddDestinationForm';

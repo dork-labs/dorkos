@@ -68,7 +68,7 @@ export const TELEMETRY_CHANNEL_PREVIEWS: Readonly<
     channel: 'aiMetadata',
     label: 'AI runs',
     json: preview(AI_METADATA_PAYLOAD_EXAMPLE),
-    note: 'One per finished turn. No prompts, code or chat text.',
+    note: 'One per turn; some turns add tool steps. No prompts, code or chat text.',
   },
   errorReporting: {
     channel: 'errorReporting',

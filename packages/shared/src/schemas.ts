@@ -5511,7 +5511,7 @@ export const ServerConfigSchema = z
         }),
         linkAnalyticsToAccount: z.boolean().optional().openapi({
           description:
-            'The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off)',
+            'The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off). A stored true joins nothing while `usage` is off or a DO_NOT_TRACK / DORKOS_TELEMETRY_DISABLED kill switch is set',
         }),
         aiMetadata: z.boolean().optional().openapi({
           description:
