@@ -131,6 +131,16 @@ i '.onNpm = false'
 check 'tagged, artifact green, not on npm: publish' 'PUBLISH 0.142.0' "$out"
 i '.onNpm = false | .publishInFlight = true'
 check 'a publish already running: wait' 'WAIT a Release Publish run is in progress' "$out"
+# Dec 19: npm showed a published version minutes after Release Publish passed,
+# and a run in that gap published again. A success waits; after an hour, refuse.
+i '.onNpm = false | .publishDone = true | .publishDoneMinutes = 4'
+check 'a publish that passed, npm not showing it yet: wait, never publish twice' \
+  'WAIT Release Publish for v0.142.0 succeeded; waiting for npm to show it' "$out"
+i '.onNpm = false | .publishDone = true | .publishDoneMinutes = 61'
+check 'a publish that passed over an hour ago, npm still without it: refuse' \
+  'REFUSE Release Publish for v0.142.0 succeeded over an hour ago but npm does not show it' "$out"
+i '.onNpm = false | .publishDone = false | .publishDoneMinutes = null'
+check 'no publish passed since the artifact run: publish' 'PUBLISH 0.142.0' "$out"
 i '.onNpm = false | .artifact = "pending"'
 check 'artifact still building: wait' 'WAIT the native artifact build for v0.142.0 is running' "$out"
 i '.onNpm = false | .artifact = "none"'
@@ -352,6 +362,24 @@ check 'tagged and artifact green: publish' 'PUBLISH 0.142.0' "$("$SCRIPT" decide
 echo '{"workflow_runs":[{"status":"in_progress"},{"status":"completed"}]}' >"$tmp/fx/publish"
 facts
 check 'a running publish is seen' 'WAIT a Release Publish run is in progress' "$("$SCRIPT" decide "$tmp/facts.json")"
+# Release Publish run titles name no version: a success created after this
+# version's newest artifact run (16:00) is this version's publish.
+echo '{"workflow_runs":[{"created_at":"2026-11-24T15:40:00Z","updated_at":"2026-11-24T15:50:00Z","status":"completed","conclusion":"success"},
+  {"created_at":"2026-11-24T16:10:00Z","updated_at":"2026-11-24T16:20:00Z","status":"completed","conclusion":"success"}]}' >"$tmp/fx/publish"
+NOW=2026-11-24T16:25:00Z facts
+check 'a publish that passed after the artifact run is seen, with its age' 'true 2026-11-24T16:20:00Z 5' \
+  "$(jq -r '"\(.inflight.publishDone) \(.inflight.publishDoneAt) \(.inflight.publishDoneMinutes)"' "$tmp/facts.json")"
+check '... and waits for npm' 'WAIT Release Publish for v0.142.0 succeeded; waiting for npm to show it' "$("$SCRIPT" decide "$tmp/facts.json")"
+NOW=2026-11-24T17:30:00Z facts
+check '... over an hour later, refuses' \
+  'REFUSE Release Publish for v0.142.0 succeeded over an hour ago but npm does not show it' "$("$SCRIPT" decide "$tmp/facts.json")"
+echo '{"workflow_runs":[{"created_at":"2026-11-24T15:40:00Z","updated_at":"2026-11-24T15:50:00Z","status":"completed","conclusion":"success"}]}' >"$tmp/fx/publish"
+facts
+check 'a publish that passed before the artifact run is not this version'"'"'s' 'false PUBLISH 0.142.0' \
+  "$(jq -r .inflight.publishDone "$tmp/facts.json") $("$SCRIPT" decide "$tmp/facts.json")"
+echo '{"workflow_runs":[{"created_at":"2026-11-24T16:10:00Z","updated_at":"yesterday","status":"completed","conclusion":"success"}]}' >"$tmp/fx/publish"
+facts
+check 'a publish success with no readable time is unreadable' 'REFUSE unreadable: Release Publish runs' "$("$SCRIPT" decide "$tmp/facts.json")"
 echo '{"workflow_runs":[{"status":"completed"}]}' >"$tmp/fx/publish"
 
 NPM_ANSWER=0.142.0 facts

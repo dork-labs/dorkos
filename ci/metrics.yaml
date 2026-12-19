@@ -523,6 +523,14 @@ tracked:
       opened, instead of a pre-open read marker (dorkos-security-read) in the
       body. Read by hand from the PRs' files and comments (ledger
       261216-180000); not computed by the daily collector.
+  - id: tracked.release-hand-dispatches
+    unit: count
+    definition: >-
+      Per daily release, the workflow_dispatch runs of daily-release.yml
+      between its cut and its back-merge PR opening, over the window's
+      releases; the verdict reads the worst one. Read by hand from
+      `gh run list -w daily-release.yml` (ledgers 261220-024500 and
+      261219-120000); not computed by the daily collector.
 
 slo_metrics:
   - headroom
