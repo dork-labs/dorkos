@@ -154,7 +154,8 @@ const TURN_STARTERS = [
   },
   {
     needle: '.executeCommandIntent(',
-    dispatcherFile: 'apps/server/src/services/session/message-dispatcher.ts',
+    // Metered there since DOR-5696, as `.sendMessage(` is.
+    dispatcherFile: 'apps/server/src/services/session/message-dispatcher/turn-deps.ts',
   },
   {
     needle: '.deliverIntoTurn(',

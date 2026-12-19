@@ -129,7 +129,7 @@ export const PRODUCT_WORK_ENTRIES: readonly TelemetryRegistryEntry[] = [
   ),
   usageEntry(
     'agent_turn_completed',
-    'When an agent finishes a turn: one reply, start to end.',
+    'When an agent finishes a turn, including a command such as /compact: one reply, start to end.',
     'Shows, in rough ranges, how agent turns end, how long and costly they are, and which tools.'
   ),
 ];

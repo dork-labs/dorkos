@@ -81,6 +81,7 @@ vi.mock('@dorkos/shared/manifest', () => ({
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { setProductEventSink } from '../../lib/telemetry-events/product-events.js';
 import {
   getOrCreateProjector,
   peekProjector,
@@ -149,6 +150,22 @@ describe('POST /api/sessions/:id/command-intents/:intent', () => {
     expect(events).toContain('compact_boundary');
     expect(events).toContain('turn_end');
     expect(collected.frames.some((f) => f.event === 'snapshot')).toBe(false);
+  });
+
+  it('counts the compact’s turn in usage telemetry, as a message’s turn is (DOR-5696)', async () => {
+    const sent: string[] = [];
+    setProductEventSink((event) => sent.push(event.event));
+    // A runtime the usage event knows; the fake's own name is not one.
+    (fakeRuntime as { type: string }).type = 'codex';
+    try {
+      const res = await request(testServer).post(
+        `/api/sessions/${SESSION_ID}/command-intents/compact`
+      );
+      expect(res.status).toBe(202);
+      await vi.waitFor(() => expect(sent).toEqual(['agent_turn_completed']));
+    } finally {
+      setProductEventSink(null);
+    }
   });
 
   it('threads optional body instructions through to the adapter', async () => {

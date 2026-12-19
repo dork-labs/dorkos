@@ -171,7 +171,7 @@ import { SESSIONS } from '../../config/constants.js';
 import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import { logger } from '../../lib/logger.js';
 import { carryBridgedSender } from '../core/turn-power/continuation-hold.js';
-import { turnDeps } from './message-dispatcher/turn-deps.js';
+import { commandIntentTurns, turnDeps } from './message-dispatcher/turn-deps.js';
 import {
   dispatchMutex,
   inFlight,
@@ -793,12 +793,12 @@ export async function dispatchCommandIntent(
       deps: {
         acquireLock: (sid, cid, lifecycle, tok) => runtime.acquireLock(sid, cid, lifecycle, tok),
         releaseLock: (sid, cid, tok) => runtime.releaseLock(sid, cid, tok),
-        executeCommandIntent: (sid, i, o) => runtime.executeCommandIntent(sid, i, o),
+        // Metered as a message's turn is: a summary costs tokens too (DOR-5696).
+        ...commandIntentTurns(runtime),
         // Omitted rather than stubbed, for the reason `turnDeps` gives.
         ...(runtime.settleOpenTurn !== undefined
           ? { settleOpenTurn: (sid: string) => runtime.settleOpenTurn!(sid) }
           : {}),
-        interruptQuery: (sid) => runtime.interruptQuery(sid),
         getInternalSessionId: (sid) => runtime.getInternalSessionId(sid),
       },
       queueWaitMs: opts.queueWaitMs ?? COMMAND_INTENT_QUEUE_WAIT_MS,
