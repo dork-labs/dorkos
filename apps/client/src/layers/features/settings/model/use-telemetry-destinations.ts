@@ -1,14 +1,12 @@
 import { useSyncExternalStore } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type {
   TelemetryDestinationAddInput,
   TelemetryDestinationUpdateInput,
 } from '@dorkos/shared/telemetry-destinations';
+import { TELEMETRY_SINK_KEY } from '@/layers/entities/config';
 import { getActionStepUpShowing, subscribeActionStepUp } from '@/layers/shared/lib';
 import { useTransport } from '@/layers/shared/model';
-
-/** Where usage data goes: the one view every destination change refreshes. */
-const TELEMETRY_SINK_KEY = ['telemetry-destinations'] as const;
 
 /**
  * What every change here shares. DorkOS runs on this computer, so `navigator.onLine` says nothing
@@ -18,17 +16,6 @@ const CHANGE_OPTIONS = {
   networkMode: 'always',
   meta: { suppressErrorToast: true },
 } as const;
-
-/** Where usage data goes on this server, and what the environment decides (DOR-5000). */
-export function useTelemetrySinkView() {
-  const transport = useTransport();
-  return useQuery({
-    queryKey: TELEMETRY_SINK_KEY,
-    queryFn: () => transport.getTelemetrySinkView(),
-    networkMode: 'always',
-    retry: false,
-  });
-}
 
 /** Refetch the view when a change ends, however it ended. */
 function useRefreshOnSettled() {
