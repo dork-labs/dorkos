@@ -6,6 +6,8 @@
  *
  * @module startup/steps/capability-wiring/workspace-snapshot-sources
  */
+import { lstat } from 'node:fs/promises';
+
 import type { Db } from '@dorkos/db';
 
 import { countConnectedApps } from '../../../services/connectors/owner-lists/connected-app-count.js';
@@ -13,6 +15,10 @@ import { getCloudLinkManager } from '../../../services/core/auth/cloud-link.js';
 import { tunnelManager } from '../../../services/core/tunnel-manager.js';
 import { runningHeartbeats } from '../../../services/heartbeats/heartbeats-wiring.js';
 import { scanInstallationsAcrossScopes } from '../../../services/marketplace/installed-scanner.js';
+import {
+  installRootsUnder,
+  projectScopeRoot,
+} from '../../../services/marketplace/lib/install-roots.js';
 import { PushSubscriptionStore } from '../../../services/notifications/push-subscription-store.js';
 import { getRoomAuthors } from '../../../services/rooms/index.js';
 import { RoomStore } from '../../../services/rooms/room-store.js';
@@ -26,19 +32,34 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 /** The relay adapter types that are chat connections. */
 const CHAT_ADAPTER_TYPES: ReadonlySet<string> = new Set(['telegram', 'slack']);
 
+/** What a schedule count reads of one schedule. */
+interface ScheduleState {
+  /** The schedule's own on/off switch. */
+  enabled: boolean;
+  /** `active`, or `paused` / `pending_approval`, which do not run. */
+  status: string;
+  /** Whether a person declined it as it reads now. */
+  declined?: boolean;
+}
+
 /**
  * The live services the readers count, as the server's refs hold them: each is
  * `undefined` until its startup step runs, or when it is turned off.
  */
 interface WorkspaceSnapshotRefs {
   /** The agent directory. */
-  meshCore: { list(): Array<{ id: string; isSystem?: boolean; registeredAt: string }> } | undefined;
+  meshCore:
+    | {
+        list(): Array<{ id: string; isSystem?: boolean; registeredAt: string }>;
+        listWithPaths(): Array<{ projectPath: string }>;
+      }
+    | undefined;
   /** Mini apps. */
   extensionManager: { listPublic(): Array<{ origin: 'core' | 'user' }> } | undefined;
   /** Chat connections (relay adapters). */
   adapterManager: { listAdapters(): Array<{ config: { type: string } }> } | undefined;
   /** Schedules. */
-  taskStore: { getTasks(): unknown[] } | undefined;
+  taskStore: { getTasks(): ScheduleState[] } | undefined;
   /** Workspaces. */
   managedWorkspaces: { list(): unknown[] } | undefined;
 }
@@ -53,6 +74,70 @@ export interface WorkspaceSnapshotSourceDeps {
   dorkHome: string;
   /** Clock override (tests). */
   now?: () => number;
+}
+
+/**
+ * How many schedules would run: switched on, active, and not declined. A
+ * schedule DorkOS paused, one waiting for approval, and one a person declined
+ * are set up but not in use, so they are left out.
+ *
+ * @param tasks - Every schedule the task store holds.
+ * @internal Exported for testing.
+ */
+export function countLiveSchedules(tasks: readonly ScheduleState[]): number {
+  return tasks.filter((task) => task.enabled && task.status === 'active' && !task.declined).length;
+}
+
+/** Whether a path is a symbolic link (false when it does not exist). */
+async function isSymlink(target: string): Promise<boolean> {
+  try {
+    return (await lstat(target)).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether an agent's install folders all stay inside the agent's folder: its
+ * `.dork/` and each install root under it are real folders, not links out.
+ */
+async function staysInFolder(projectPath: string): Promise<boolean> {
+  const scopeRoot = projectScopeRoot(projectPath);
+  const paths = [scopeRoot, ...installRootsUnder(scopeRoot).map(({ dir }) => dir)];
+  for (const target of paths) {
+    if (await isSymlink(target)) return false;
+  }
+  return true;
+}
+
+/**
+ * How many marketplace installations there are in every scope: for all agents,
+ * and inside each agent's own folder. One package installed in two places is
+ * two installations. The agents come from the registry, never a walk of the
+ * disk, and nothing linked out of an agent's folder counts: an agent whose
+ * install folders are links is skipped, and so are a linked package and a dev
+ * link in one. The all-agents installs count as they always have.
+ * Only the number leaves; no path or name does.
+ *
+ * @param dorkHome - Resolved data directory (the all-agents installs).
+ * @param agents - Every registered agent's folder, from the agent registry.
+ * @internal Exported for testing.
+ */
+export async function countPackages(
+  dorkHome: string,
+  agents: ReadonlyArray<{ projectPath: string }>
+): Promise<number> {
+  const scopes: Array<{ projectPath: string }> = [];
+  for (const { projectPath } of agents) {
+    if (await staysInFolder(projectPath)) scopes.push({ projectPath });
+  }
+  const installs = await scanInstallationsAcrossScopes(dorkHome, scopes);
+  // The all-agents installs count as before. In an agent's folder, a symlinked
+  // package and a dev link (a working copy that can live anywhere) are links
+  // out of the folder, so neither counts.
+  return installs.filter(
+    (install) => install.scope === 'global' || (!install.linked && install.devLink === undefined)
+  ).length;
 }
 
 /**
@@ -83,7 +168,7 @@ export function workspaceSnapshotSources(deps: WorkspaceSnapshotSourceDeps): Rea
         (author) => author.kind === 'human'
       );
       const heartbeats = runningHeartbeats()?.runner;
-      const packages = await scanInstallationsAcrossScopes(deps.dorkHome, []);
+      const packages = await countPackages(deps.dorkHome, meshCore.listWithPaths());
       return {
         agents: agents.length,
         agentsCreated7d: agents.filter((agent) => Date.parse(agent.registeredAt) >= since).length,
@@ -94,13 +179,13 @@ export function workspaceSnapshotSources(deps: WorkspaceSnapshotSourceDeps): Rea
           CHAT_ADAPTER_TYPES.has(config.type)
         ).length,
         connectedApps: countConnectedApps(deps.db),
-        schedules: taskStore?.getTasks().length ?? 0,
+        schedules: taskStore ? countLiveSchedules(taskStore.getTasks()) : 0,
         beatsOn: heartbeats
           ? agents.filter((agent) => heartbeats.nextBeatAt(agent.id) !== null).length
           : 0,
         workQueues: agents.filter((agent) => queues.settings(agent.id).enabled).length,
         miniApps: extensionManager.listPublic().filter((ext) => ext.origin === 'user').length,
-        packages: packages.length,
+        packages,
         workspaces: managedWorkspaces?.list().length ?? 0,
         cloudLinked: getCloudLinkManager().isLinked(),
         tunnelRunning: tunnelManager.isRunning,

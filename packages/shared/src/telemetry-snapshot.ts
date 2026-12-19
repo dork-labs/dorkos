@@ -52,7 +52,13 @@ const workspaceSnapshotFields = {
   miniApps: countBucket,
   packages: countBucket,
   workspaces: countBucket,
-  runtimesConfigured: z.array(z.enum(SNAPSHOT_RUNTIMES)).max(SNAPSHOT_RUNTIMES.length),
+  // Each runtime at most once: a repeat would count one runtime twice.
+  runtimesConfigured: z
+    .array(z.enum(SNAPSHOT_RUNTIMES))
+    .max(SNAPSHOT_RUNTIMES.length)
+    .refine((runtimes) => new Set(runtimes).size === runtimes.length, {
+      message: 'each runtime at most once',
+    }),
   cloudLinked: z.boolean(),
   tunnelRunning: z.boolean(),
   pushOn: z.boolean(),

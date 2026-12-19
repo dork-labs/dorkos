@@ -267,14 +267,16 @@ async function analyticsLinked(s: ReporterState, distinctId: string): Promise<bo
  * synchronous: it only validates and appends.
  *
  * @param input - The `{ event, properties }` half; the envelope is filled at flush.
+ * @returns Whether the event was queued. A caller that records "sent today"
+ *   records it only then, so a dropped event is tried again later.
  */
-export function reportUsageEvent(input: TelemetryEventInput): void {
-  if (!state || !liveConsent(state)) return;
+export function reportUsageEvent(input: TelemetryEventInput): boolean {
+  if (!state || !liveConsent(state)) return false;
   // Defensive: the registry is the source of truth even though the input is
   // typed. A malformed event is dropped, never sent.
   const parsed = TelemetryEventInputSchema.safeParse(input);
-  if (!parsed.success) return;
-  if (!admitUsageEvent(state.dailyCaps, parsed.data.event)) return;
+  if (!parsed.success) return false;
+  if (!admitUsageEvent(state.dailyCaps, parsed.data.event)) return false;
 
   state.queue.push({ input: parsed.data, timestamp: new Date().toISOString() });
   // Bound the queue: drop the oldest overflow so a wedged endpoint can't grow
@@ -282,6 +284,7 @@ export function reportUsageEvent(input: TelemetryEventInput): void {
   if (state.queue.length > USAGE_QUEUE_MAX) {
     state.queue.splice(0, state.queue.length - USAGE_QUEUE_MAX);
   }
+  return true;
 }
 
 /**

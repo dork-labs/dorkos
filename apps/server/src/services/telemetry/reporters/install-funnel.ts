@@ -220,8 +220,11 @@ export function startInstallFunnel(options: InstallFunnelOptions): () => void {
         runtimes: config.get('runtimes'),
         onboarding: config.get('onboarding'),
       });
-      reportUsageEvent({ event: 'workspace_snapshot', properties });
-      updateFunnelState(statePath, () => ({ lastSnapshotDay: today }));
+      // A dropped snapshot (refused by the registry, or usage turned off just
+      // now) is tried again at the next check, so only a queued one marks the day.
+      if (reportUsageEvent({ event: 'workspace_snapshot', properties })) {
+        updateFunnelState(statePath, () => ({ lastSnapshotDay: today }));
+      }
     } catch {
       // Telemetry must never surface to the user; the next check tries again.
     } finally {
