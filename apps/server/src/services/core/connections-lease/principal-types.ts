@@ -17,6 +17,8 @@ export type ConnectorOwnerAuthority =
 /**
  * Every runtime id the server can register outside tests, and so every runtime
  * adapter that may receive a turn-bound connector principal.
+ *
+ * @internal Exported for testing.
  */
 export const CONNECTOR_RUNTIMES = [
   'claude-code',

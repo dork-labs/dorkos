@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(telemetry): status says how many events were never sent, and the registry names real owners (DOR-5655)'
+  - 'fix(telemetry): mark the runtime list as exported for its pin test (DOR-5655)'
 ---
 
 ### Changed
