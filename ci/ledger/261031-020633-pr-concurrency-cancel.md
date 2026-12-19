@@ -9,7 +9,6 @@ gates:
   - wf.changelog-fragment-check.no-fragment-under-skip-label
   - wf.operating-skills-version-check.version-outranks-base
   - wf.security-approve-tests.acl
-  - wf.security-gate.security-gate
 prs: []
 hypothesis:
   metric: queue.queue_wait
@@ -43,3 +42,5 @@ Revert if a required check from one of these workflows is ever left cancelled wi
 newer run on the newest head, or if `queue.queue_wait` p50 does not move after 14 days
 (then the backlog is elsewhere: `claude.yml` and `security-review-initialize.yml` are the
 two `pull_request` workflows still without a group).
+
+Retired gate ids dropped 2026-12-19 (ledger 261219-225240): wf.security-gate.security-gate; the label-era workflow is gone, its change lives on in the concurrency groups of the other workflows it names.

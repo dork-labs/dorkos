@@ -41,7 +41,7 @@
 #
 #   harness   (the default) the list above: can this change reach `harness`?
 #   fixtures  the harness list plus the whole CI and tooling surface `fixtures`
-#             reads (workflows and their scripts, the security path list's three
+#             reads (workflows and their scripts, the security path list's two
 #             homes and its parity test, scripts/, tools/, ci/, the agent and
 #             harness folders). `fixtures` itself always runs unscoped on a pull
 #             request; this mode is read only by attest-pr-check.sh in the merge

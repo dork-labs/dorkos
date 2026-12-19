@@ -105,13 +105,9 @@ jobs:
             scripts/daily-sweep.sh
             scripts/design-ok.sh
             scripts/qa-real-data.sh
-            .github/workflows/security-gate.yml
             .github/scripts/fixtures/security-path-pattern.regex
             .github/scripts/fixtures/security-deep-path-pattern.regex
             .github/scripts/security-gate.mjs
-            .github/scripts/security-verdict.mjs
-            .github/scripts/security-label-at-head.mjs
-            .github/scripts/security-required-checks.mjs
           sparse-checkout-cone-mode: false
 
       - name: Build and post the sweep list

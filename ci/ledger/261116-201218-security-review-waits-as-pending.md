@@ -2,7 +2,7 @@
 id: 261116-201218
 title: 'A PR head that is only waiting for Security shows security-review pending, not failure'
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates:
   - wf.security-review-initialize.initialize
@@ -34,3 +34,5 @@ No trigger, permission, path list or required check changed.
 
 Revert if a PR merges, or arms, with `security-review` pending, or if a `merge_group` run
 of either workflow passes a group it refused before.
+
+Retired 2026-12-19 with the workflow it changed (ledger 261219-225240): pr-gates is Security's only check.

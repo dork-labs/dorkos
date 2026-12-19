@@ -50,9 +50,9 @@ NOW=${NOW:-$(date -u +%s)}
 
 # The workflows that run on every PR head into main, by name (an org ruleset's
 # copy has its own id but the same name, so a name counts either copy).
-# security-review-initialize is not here: it starts on `workflow_run`, and such a
-# run carries main's head sha, not the PR's; its own startup failures show in check 1.
-GATES='["security-gate","security-review-request","pr-gates","not-held","release-window"]'
+# A `workflow_run` workflow is not here: its run carries main's head sha, not the
+# PR's; its own startup failures show in check 1.
+GATES='["pr-gates","not-held","release-window"]'
 
 [[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "gate-start-alarm: bad repository '$REPO'" >&2; exit 2; }
 ago() { jq -nr --argjson now "$NOW" --argjson m "$1" '$now - $m * 60 | todate'; }
