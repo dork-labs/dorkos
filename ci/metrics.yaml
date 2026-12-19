@@ -98,8 +98,8 @@ tracked:
     definition: >-
       Median minutes between consecutive `schedule` starts of this repository's
       sub-hourly cron workflows (queue-reentry, review-redispatch,
-      release-window-refresh, rolling-bisect, red-budget, release-watch,
-      main-red-alarm), over 7 days, from `gh run list -e schedule`
+      release-window-refresh, ci-rolling-bisect, ci-red-budget, release-watch,
+      ci-main-red-alarm), over 7 days, from `gh run list -e schedule`
       (ledger 261206-030000). Read by hand; not computed by the daily
       collector.
   - id: tracked.dependabot-repair-runs
@@ -426,7 +426,7 @@ tracked:
   - id: tracked.bisect-no-base
     unit: count
     definition: >-
-      rolling-bisect answers of `inconclusive no-green-run-before` while some
+      ci-rolling-bisect answers of `inconclusive no-green-run-before` while some
       push run of the same workflow before the failure, among the 100 newest,
       passed every job of one of the failing job families, in the window. Read
       by hand from the bisect notes on the after-merge-failure issues and the
@@ -435,19 +435,19 @@ tracked:
     unit: count
     definition: >-
       Bisect runs of a rolling workflow (titled "bisect <sha> for run <id>")
-      that finished and had no rolling-bisect decision after them within 30
+      that finished and had no ci-rolling-bisect decision after them within 30
       minutes, in the window. Read by hand from the bisect runs and
-      rolling-bisect's runs (ledger 261201-170000); not computed by the daily
+      ci-rolling-bisect's runs (ledger 261201-170000); not computed by the daily
       collector.
   - id: tracked.bisect-probe-to-next
     unit: minutes
     definition: >-
       Per bisect run of a rolling workflow (titled "bisect <sha> for run <id>")
       that finished while its bisect was still open, minutes from its
-      completion to the start of the rolling-bisect decision after it (the next
+      completion to the start of the ci-rolling-bisect decision after it (the next
       dispatch, re-run or verdict); the window's max. A bisect run with no
       decision after it counts until the window's end. Read by hand from the
-      bisect runs and rolling-bisect's `next` logs (ledger 261201-184455); not
+      bisect runs and ci-rolling-bisect's `next` logs (ledger 261201-184455); not
       computed by the daily collector.
   - id: tracked.dead-queue-builds
     unit: ratio

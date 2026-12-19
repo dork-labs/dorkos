@@ -34,10 +34,12 @@ moves. The lists they keep of other workflows (`ROLLING_WORKFLOWS`,
 `ROLLING_FILES`, the alarm's `WORKFLOWS`) name the watched workflows, not
 these, and do not change.
 
-Gate ids in `ci/gates.yaml` and the live ledger entries that name them move to
+Gate ids in `ci/gates.yaml` and the ledger entries that name them move to
 `wf.ci-*`, so the steward's series for these nine gates start fresh. Paths in
 scripts, their fixtures, the watched workflows' header comments,
-`environment-jobs.test.ts` and `contributing/ci.md` follow. The five rows leave
+`environment-jobs.test.ts`, a canary reason in `ci/config.yaml`, the
+hand-read metrics in `ci/metrics.yaml` (which name the workflows to read with
+`gh run list`) and `contributing/ci.md` follow. The five rows leave
 `pending` in `ci/workflow-names.yaml`.
 
 Unchanged on purpose: every job and concurrency group (no job is a required
