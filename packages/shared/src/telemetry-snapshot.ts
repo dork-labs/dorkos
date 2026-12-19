@@ -25,12 +25,10 @@ import { z } from 'zod';
 
 import { COUNT_BUCKETS } from './telemetry-buckets.js';
 import { SEND_TIME_USAGE_FIELDS } from './telemetry-install-group.js';
+import { TELEMETRY_RUNTIMES } from './telemetry-turn-usage.js';
 
 /** Re-exported so a sender buckets with the same edges the schema checks. */
 export { bucketCount, bucketDuration } from './telemetry-buckets.js';
-
-/** The agent runtimes a snapshot can say are on. */
-export const SNAPSHOT_RUNTIMES = ['claude-code', 'codex', 'opencode'] as const;
 
 /** The autonomy presets a snapshot can report (`runtimes.defaultTrustStop`). */
 export const SNAPSHOT_AUTONOMY_PRESETS = ['ask', 'act', 'autonomy'] as const;
@@ -52,10 +50,11 @@ const workspaceSnapshotFields = {
   miniApps: countBucket,
   packages: countBucket,
   workspaces: countBucket,
-  // Each runtime at most once: a repeat would count one runtime twice.
+  // The one runtime list every usage event shares, `doe` included (DOR-5695),
+  // each at most once: a repeat would count one runtime twice.
   runtimesConfigured: z
-    .array(z.enum(SNAPSHOT_RUNTIMES))
-    .max(SNAPSHOT_RUNTIMES.length)
+    .array(z.enum(TELEMETRY_RUNTIMES))
+    .max(TELEMETRY_RUNTIMES.length)
     .refine((runtimes) => new Set(runtimes).size === runtimes.length, {
       message: 'each runtime at most once',
     }),
