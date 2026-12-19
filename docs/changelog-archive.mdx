@@ -1,11 +1,21 @@
 ---
 title: Changelog archive
-description: Older DorkOS releases (v0.1.0 – v0.149.0), aged out of the main changelog.
+description: Older DorkOS releases (v0.1.0 – v0.150.0), aged out of the main changelog.
 ---
 
 Older DorkOS releases, following [Semantic Versioning](https://semver.org/spec/v2.0.0.html). For recent releases see the [Changelog](/changelog).
 
 Backup names below describe those releases. Newer backups start with `dork-auto-` instead of `dork-`; both forms work with the restore steps. See [database snapshots](/docs/self-hosting/docker#database-snapshots) for both filename forms and how to restore them.
+
+## [0.150.0] - 2026-12-11
+
+### Added
+
+- A published Markdown doc now looks as it does in DorkOS's editor, in light and dark. Math (`$…$` and `$$…$$`) shows as formulas, `:::callout` blocks show as callouts, and wiki links show as plain text. Frontmatter is left out of the page. Mermaid diagrams stay as code for now, and the page still runs no script.
+
+### Changed
+
+- DorkOS opens sooner on installs with many mini apps: mini apps finish loading just after it opens, and anything that needs them waits for them instead of showing none.
 
 ## [0.149.0] - 2026-12-10
 
