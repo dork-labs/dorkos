@@ -386,7 +386,8 @@ export default function TelemetryPage() {
             and your signed-in visits to dorkos.ai (if you allow analytics cookies there) as one
             record. That record is no longer anonymous to us. The link uses a random account id,
             never your name or email. Unlinking stops new links, but it does not undo an earlier
-            one.
+            one. If you linked while feature-usage events were off, nothing is tied, and they stay
+            anonymous until you link this computer again.
           </p>
           <p className="text-warm-gray leading-relaxed">
             While linked, each feature-usage event also names this install as a group,{' '}

@@ -204,8 +204,20 @@ export async function markTelemetryIdLinked(dorkHome: string, id: string): Promi
  * @param dorkHome - The resolved dorkHome path.
  */
 export async function telemetryIdWasLinked(dorkHome: string): Promise<boolean> {
+  return telemetryIdLinkedAs(dorkHome, await getOrCreateTelemetryId(dorkHome));
+}
+
+/**
+ * Whether exactly `id` was the usage-data id handed to an account link. The
+ * usage reporter asks it for the id it is about to send: a computer linked
+ * while usage was off sent no id, so its events must not join a person.
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ * @param id - The id to compare with the one the last link descriptor carried.
+ */
+export async function telemetryIdLinkedAs(dorkHome: string, id: string): Promise<boolean> {
   const linked = await readTrimmed(path.join(dorkHome, TELEMETRY_ID_LINKED_MARKER));
-  return linked !== undefined && linked === (await getOrCreateTelemetryId(dorkHome));
+  return linked !== undefined && linked === id;
 }
 
 /**

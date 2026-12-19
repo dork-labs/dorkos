@@ -30,47 +30,52 @@ export const FUNNEL_STATE_FILENAME = 'telemetry-funnel.json';
  */
 const RUN_STATES = ['running', 'stopped', 'restarting'] as const;
 
-const FunnelStateSchema = z.object({
-  firstRunReportedAt: z.string().nullable().default(null),
-  lastActiveDay: z.string().nullable().default(null),
-  lastSnapshotDay: z.string().nullable().default(null),
-  /** The UTC day (`YYYY-MM-DD`) {@link capCount} counts. */
-  capDay: z.string().nullable().default(null),
-  /** Usage events counted against the daily cap on {@link capDay}. */
-  capCount: z.number().int().min(0).default(0),
-  /** The UTC day {@link chattyCapCount} counts. */
-  chattyCapDay: z.string().nullable().default(null),
-  /** `message_sent` and `chat_opened` events counted against their own daily allowance. */
-  chattyCapCount: z.number().int().min(0).default(0),
-  /** The UTC day {@link rareCapCount} counts. */
-  rareCapDay: z.string().nullable().default(null),
-  /** Rare product events (agent, room, schedule, connection…) counted against their own daily allowance. */
-  rareCapCount: z.number().int().min(0).default(0),
-  /** The UTC day {@link restartCapCount} counts. */
-  restartCapDay: z.string().nullable().default(null),
-  /** `server_restarted` events counted against their own daily allowance. */
-  restartCapCount: z.number().int().min(0).default(0),
-  /** The UTC day {@link choiceCapCount} counts. */
-  choiceCapDay: z.string().nullable().default(null),
-  /** `telemetry_choice_made` events counted against their own daily allowance. */
-  choiceCapCount: z.number().int().min(0).default(0),
-  /** The UTC day {@link turnCapCount} counts. */
-  turnCapDay: z.string().nullable().default(null),
-  /** `agent_turn_completed` events counted against their own daily allowance. */
-  turnCapCount: z.number().int().min(0).default(0),
-  /** The UTC day {@link aiTraceCapCount} counts. */
-  aiTraceCapDay: z.string().nullable().default(null),
-  /** Sampled AI traces counted against their own daily allowance (DOR-5005). */
-  aiTraceCapCount: z.number().int().min(0).default(0),
-  /** The UTC day the last `$groupidentify` was sent (DOR-5009). */
-  groupIdentifyDay: z.string().nullable().default(null),
-  /** The install group's facts as last sent, as JSON, so a change is noticed. */
-  groupIdentifyFacts: z.string().nullable().default(null),
-  /** The last version that started with sharing on. */
-  lastVersion: z.string().nullable().default(null),
-  /** How the last run with sharing on ended. */
-  run: z.enum(RUN_STATES).nullable().default(null),
-});
+const FunnelStateSchema = z
+  .object({
+    firstRunReportedAt: z.string().nullable().default(null),
+    lastActiveDay: z.string().nullable().default(null),
+    lastSnapshotDay: z.string().nullable().default(null),
+    /** The UTC day (`YYYY-MM-DD`) {@link capCount} counts. */
+    capDay: z.string().nullable().default(null),
+    /** Usage events counted against the daily cap on {@link capDay}. */
+    capCount: z.number().int().min(0).default(0),
+    /** The UTC day {@link chattyCapCount} counts. */
+    chattyCapDay: z.string().nullable().default(null),
+    /** `message_sent` and `chat_opened` events counted against their own daily allowance. */
+    chattyCapCount: z.number().int().min(0).default(0),
+    /** The UTC day {@link rareCapCount} counts. */
+    rareCapDay: z.string().nullable().default(null),
+    /** Rare product events (agent, room, schedule, connection…) counted against their own daily allowance. */
+    rareCapCount: z.number().int().min(0).default(0),
+    /** The UTC day {@link restartCapCount} counts. */
+    restartCapDay: z.string().nullable().default(null),
+    /** `server_restarted` events counted against their own daily allowance. */
+    restartCapCount: z.number().int().min(0).default(0),
+    /** The UTC day {@link choiceCapCount} counts. */
+    choiceCapDay: z.string().nullable().default(null),
+    /** `telemetry_choice_made` events counted against their own daily allowance. */
+    choiceCapCount: z.number().int().min(0).default(0),
+    /** The UTC day {@link turnCapCount} counts. */
+    turnCapDay: z.string().nullable().default(null),
+    /** `agent_turn_completed` events counted against their own daily allowance. */
+    turnCapCount: z.number().int().min(0).default(0),
+    /** The UTC day {@link aiTraceCapCount} counts. */
+    aiTraceCapDay: z.string().nullable().default(null),
+    /** Sampled AI traces counted against their own daily allowance (DOR-5005). */
+    aiTraceCapCount: z.number().int().min(0).default(0),
+    /** The UTC day the last `$groupidentify` was sent (DOR-5009). */
+    groupIdentifyDay: z.string().nullable().default(null),
+    /** The install group's facts as last sent, as JSON, so a change is noticed. */
+    groupIdentifyFacts: z.string().nullable().default(null),
+    /** The last version that started with sharing on. */
+    lastVersion: z.string().nullable().default(null),
+    /** How the last run with sharing on ended. */
+    run: z.enum(RUN_STATES).nullable().default(null),
+    // Loose, so a key this version does not know survives its rewrite: an older
+    // build run for a day no longer erases a newer build's allowance counters.
+    // The record stays on this computer; every reader takes named fields only.
+  })
+  .loose();
 
 /** The record, as read. */
 export type FunnelState = z.infer<typeof FunnelStateSchema>;

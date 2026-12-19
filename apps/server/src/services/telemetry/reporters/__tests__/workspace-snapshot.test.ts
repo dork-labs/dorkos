@@ -10,6 +10,10 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  getOrCreateTelemetryId,
+  markTelemetryIdLinked,
+} from '../../../../lib/identity/telemetry-id.js';
+import {
   flushUsageEvents,
   registerUsageReporter,
   shutdownUsageReporter,
@@ -140,6 +144,8 @@ describe('workspace_snapshot', () => {
 
   it('sets the same values on the person for a linked install', async () => {
     linked = true;
+    // The account link carried this install's id (DOR-5723).
+    await markTelemetryIdLinked(dorkHome, await getOrCreateTelemetryId(dorkHome));
     start();
     const [snapshot] = await snapshotsAfter(20);
     const { $set, $groups, ...properties } = snapshot.properties;
