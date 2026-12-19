@@ -61,9 +61,9 @@ import { setChatMessageStore, type ChatMessageStore } from './chat-message-store
 import { stampHistory } from './chat-message-stamps.js';
 import { setChatReportBack } from './chat-message-current.js';
 import { reportStartedAtFromStore, reportTargetFromStore } from './report-back/report-target.js';
-import { randomUUID } from 'node:crypto';
 import { ChatReportBack, type RoomSeatReport } from './chat-report-back.js';
 import { stoppedOnPurposeSince, type HeldWatchHooks } from './report-back/held-work-watch.js';
+import { waitReporter } from './report-back/wait-asks.js';
 import type { ChatReadDeps } from './chat-read.js';
 import { notifyUndeliveredReport } from './report-undelivered.js';
 import { resolveAgentIdForPath } from '../../mesh/agent-path-lookup.js';
@@ -489,32 +489,26 @@ export function wireChatReportBack(
       })
     );
   });
+  // One open card is one wait, however often it re-announces (DOR-5728).
+  const reportWait = waitReporter(
+    reportBack,
+    (sessionId) => peekProjector(sessionId)?.openAskIds(),
+    (sessionId) => askWhat.get(sessionId)
+  );
   const offAsk = onProjectorInteractionChange((change) => {
-    if (change.type === 'pending') askWhat.set(change.sessionId, describeAsk(change.interaction));
-    else askWhat.delete(change.sessionId);
+    if (change.type !== 'pending') return void askWhat.delete(change.sessionId);
+    askWhat.set(change.sessionId, describeAsk(change.interaction));
+    // A card opening while the chat already waits moves no lifecycle, so it reports from here.
+    void reportWait(change.sessionId);
   });
   // Every way a chat starts waiting on the person — an approval, a question,
   // an MCP form, a DorkOS capability hold — moves its lifecycle to `blocked`.
-  let waits = 0;
-  const waitEpoch = randomUUID();
   const offStatus = onProjectorStatusChange(({ sessionId, status }) => {
     // When each turn starts, so its report reads only the words it wrote.
     if (status.lifecycle === 'streaming' && !turnStarts.has(sessionId)) {
       turnStarts.set(sessionId, Date.now());
     }
-    if (status.lifecycle !== 'blocked') return;
-    waits += 1;
-    void reportBack
-      .onWaiting(sessionId, {
-        key: `${sessionId}:${waitEpoch}:${waits}`,
-        what: askWhat.get(sessionId) ?? 'It is waiting for the person to approve something.',
-      })
-      .catch((err: unknown) =>
-        logger.warn('[chat report-back] a wait could not be reported', {
-          sessionId,
-          ...logError(err),
-        })
-      );
+    if (status.lifecycle === 'blocked') void reportWait(sessionId);
   });
   return () => {
     reportBack.stop();

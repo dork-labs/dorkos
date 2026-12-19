@@ -360,6 +360,11 @@ export class ReportOutboxStore {
     return row?.state === 'running' && heldHere(KIND, id) && this.valid(row);
   }
 
+  /** Whether an interrupted delivery was cut off after it may have begun, so it may have arrived. */
+  mayHaveArrived(row: ReportOutboxRow): boolean {
+    return row.state === 'interrupted' && row.terminalReason === MAY_HAVE_STARTED;
+  }
+
   finish(
     id: string,
     state: 'delivered' | 'declined' | 'interrupted',
