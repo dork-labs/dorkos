@@ -30,7 +30,7 @@ export interface WorkspaceCounts {
   chatConnections: number;
   /** Connected apps, the test provider left out. */
   connectedApps: number;
-  /** Schedules. */
+  /** Schedules that would run: on, active and not declined. */
   schedules: number;
   /** Agents with a heartbeat scheduled. */
   beatsOn: number;
@@ -38,7 +38,7 @@ export interface WorkspaceCounts {
   workQueues: number;
   /** Mini apps a person or agent added (not the ones DorkOS ships). */
   miniApps: number;
-  /** Marketplace packages installed for all agents (not one agent's own). */
+  /** Marketplace installations, for all agents and in each agent's own folder. */
   packages: number;
   /** Workspaces. */
   workspaces: number;

@@ -168,6 +168,19 @@ describe('workspace_snapshot', () => {
     expect(await snapshotsAfter(5000)).toEqual([]);
   });
 
+  it('tries again the same day after a snapshot was dropped, not the next day', async () => {
+    const runtimes = SETTINGS.runtimes;
+    // A preset the registry does not list: the reporter refuses the event.
+    SETTINGS.runtimes = { ...(runtimes as object), defaultTrustStop: 'made-up' };
+    try {
+      start();
+      expect(await snapshotsAfter(20)).toEqual([]);
+    } finally {
+      SETTINGS.runtimes = runtimes;
+    }
+    expect(await snapshotsAfter(1000)).toHaveLength(1);
+  });
+
   it('waits for a later check while the counts are not ready', async () => {
     let ready = false;
     start(async () => (ready ? COUNTS : null));
