@@ -25,7 +25,6 @@ pending:
   - daily-release.yml
   - daily-sweep.yml
   - desktop-release.yml
-  - evals.yml
   - main-red-alarm.yml
   - publish-community.yml
   - publish-docker.yml

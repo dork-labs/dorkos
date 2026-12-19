@@ -112,7 +112,7 @@ db-check|db-check.yml
 docs-openapi-check|docs-openapi-check.yml
 scripts-test|scripts-test.yml
 codex-binary-macos|codex-binary-macos.yml
-Evals|evals.yml|schedule'
+check-evals|check-evals.yml|schedule'
 
 usage() {
   sed -n '4,5p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2

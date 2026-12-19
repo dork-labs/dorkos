@@ -148,7 +148,7 @@ const QuarantineConfigSchema = z
  * A canary leg is not a separate workflow — it is the same required workflow,
  * on a `schedule` or `workflow_dispatch` event, against the default branch — so
  * nothing in a run identifies it except its file name and its event. This list
- * is what stops `ci-steward.yml`'s own daily tick, `evals.yml` and `codeql.yml`
+ * is what stops `ci-steward.yml`'s own daily tick, `check-evals.yml` and `codeql.yml`
  * from being read as canary results.
  */
 const CanaryConfigSchema = z

@@ -1,4 +1,4 @@
-name: Evals
+name: check-evals
 
 # Eval cadence (spec `agent-trust`, task 3.5), scoped honestly to what runs
 # credential-free in CI:
