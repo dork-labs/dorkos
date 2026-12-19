@@ -28,7 +28,12 @@ import { SEND_TIME_USAGE_FIELDS } from './telemetry-install-group.js';
 import { TELEMETRY_RUNTIMES } from './telemetry-turn-usage.js';
 
 /** Re-exported so a sender buckets with the same edges the schema checks. */
-export { bucketCount, bucketDuration } from './telemetry-buckets.js';
+export {
+  COUNT_BUCKETS,
+  DURATION_BUCKETS,
+  bucketCount,
+  bucketDuration,
+} from './telemetry-buckets.js';
 
 /** The autonomy presets a snapshot can report (`runtimes.defaultTrustStop`). */
 export const SNAPSHOT_AUTONOMY_PRESETS = ['ask', 'act', 'autonomy'] as const;

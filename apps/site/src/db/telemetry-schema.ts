@@ -14,16 +14,46 @@
  *
  * @module db/telemetry-schema
  */
+import { sql } from 'drizzle-orm';
 import {
   bigserial,
   boolean,
+  check,
   index,
-  integer,
   pgTable,
   text,
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
+
+/**
+ * The count and duration ranges the CHECK constraints allow (DOR-5655). They
+ * are the labels of `COUNT_BUCKETS` and `DURATION_BUCKETS` in
+ * `@dorkos/shared/telemetry-buckets`, written out here because drizzle-kit
+ * reads this file without building that package; `schema.test.ts` pins the
+ * two lists equal.
+ *
+ * @internal Exported for that test.
+ */
+export const STORED_COUNT_RANGES = ['0', '1', '2-5', '6-20', '21-50', '51+'] as const;
+
+/**
+ * See {@link STORED_COUNT_RANGES}.
+ *
+ * @internal Exported for that test.
+ */
+export const STORED_DURATION_RANGES = ['<1s', '1-5s', '5-30s', '30s-2m', '2-10m', '10m+'] as const;
+
+/**
+ * A bucket list as a SQL `('a', 'b')` list for a CHECK constraint. The labels
+ * are the fixed lists above, never input.
+ */
+function bucketList(buckets: readonly string[]) {
+  for (const b of buckets) {
+    if (!/^[\w<+.-]+$/.test(b)) throw new Error(`bucket label not safe for SQL: ${b}`);
+  }
+  return sql.raw(`(${buckets.map((b) => `'${b}'`).join(', ')})`);
+}
 
 /**
  * `marketplace_install_events` — append-only event log for opt-in install
@@ -47,8 +77,8 @@ export const marketplaceInstallEvents = pgTable(
     type: text('type').notNull(),
     /** Install outcome — success | failure | cancelled. */
     outcome: text('outcome').notNull(),
-    /** Wall-clock duration of the install attempt in milliseconds. */
-    durationMs: integer('duration_ms').notNull(),
+    /** How long the install took, as a range from `DURATION_BUCKETS` (DOR-5655). */
+    duration: text('duration').notNull(),
     /** Optional error code (≤64 chars) when outcome is failure. */
     errorCode: text('error_code'),
     /**
@@ -73,6 +103,10 @@ export const marketplaceInstallEvents = pgTable(
   (t) => [
     index('idx_install_events_package_received').on(t.packageName, t.receivedAt.desc()),
     index('idx_install_events_marketplace_received').on(t.marketplace, t.receivedAt.desc()),
+    check(
+      'install_events_duration_bucket',
+      sql`${t.duration} IN ${bucketList(STORED_DURATION_RANGES)}`
+    ),
   ]
 );
 
@@ -120,16 +154,30 @@ export const instanceHeartbeats = pgTable(
     tunnelEnabled: boolean('tunnel_enabled').notNull(),
     /** Whether this instance is device-linked to a DorkOS account (fleet signal). */
     cloudLinked: boolean('cloud_linked').notNull(),
-    /** Rough count of registered agents. */
-    countAgents: integer('count_agents').notNull(),
-    /** Rough count of scheduled tasks. */
-    countTasks: integer('count_tasks').notNull(),
-    /** Rough count of configured relay adapters. */
-    countRelayAdapters: integer('count_relay_adapters').notNull(),
+    /** Registered agents, as a range from `COUNT_BUCKETS` (DOR-5655). */
+    countAgents: text('count_agents').notNull(),
+    /** Scheduled tasks, as a range from `COUNT_BUCKETS`. */
+    countTasks: text('count_tasks').notNull(),
+    /** Configured relay adapters, as a range from `COUNT_BUCKETS`. */
+    countRelayAdapters: text('count_relay_adapters').notNull(),
     /** Timestamp of the most recent heartbeat. Server clock, never the client's. */
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('idx_heartbeats_received').on(t.receivedAt.desc())]
+  (t) => [
+    index('idx_heartbeats_received').on(t.receivedAt.desc()),
+    check(
+      'heartbeats_count_agents_bucket',
+      sql`${t.countAgents} IN ${bucketList(STORED_COUNT_RANGES)}`
+    ),
+    check(
+      'heartbeats_count_tasks_bucket',
+      sql`${t.countTasks} IN ${bucketList(STORED_COUNT_RANGES)}`
+    ),
+    check(
+      'heartbeats_count_relay_adapters_bucket',
+      sql`${t.countRelayAdapters} IN ${bucketList(STORED_COUNT_RANGES)}`
+    ),
+  ]
 );
 
 /** A row read from `instance_heartbeats`. */

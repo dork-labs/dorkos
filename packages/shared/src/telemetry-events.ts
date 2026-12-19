@@ -50,6 +50,7 @@ import {
   TelemetryChoiceMadeProperties,
 } from './telemetry-product-events.js';
 import { TELEMETRY_ENVELOPE_FIELDS } from './telemetry-envelope.js';
+import { TELEMETRY_MODEL_ID_PATTERN } from './telemetry-model-id.js';
 /** The envelope fields live in `./telemetry-envelope`; re-exported for the event modules. */
 export { TELEMETRY_ENVELOPE_FIELDS } from './telemetry-envelope.js';
 import { refuseLooseInstallGroup, SEND_TIME_USAGE_FIELDS } from './telemetry-install-group.js';
@@ -1068,7 +1069,7 @@ export type ExceptionEvent = z.infer<typeof ExceptionEventSchema>;
  *   - `$ai_parent_id`: on a sampled turn only, the same UUID, so the generation
  *     sits under that turn's `$ai_trace` (`./telemetry-ai-trace`).
  *   - `$ai_provider`: the DorkOS runtime id, one of {@link TELEMETRY_RUNTIMES}.
- *   - `$ai_model`: the answering model, when the runtime reports one.
+ *   - `$ai_model`: the answering model when the runtime reports one: a known public model id, or `other`.
  *   - `$ai_input_tokens` / `$ai_output_tokens`: turn totals, when known.
  *   - `$ai_latency`: wall-clock turn duration in SECONDS (PostHog's unit).
  *   - `$ai_total_cost_usd`: the runtime's reported turn cost, when known.
@@ -1081,9 +1082,9 @@ export const AiGenerationEventPropertiesSchema = z
     // On a sampled turn, the trace it hangs under (DOR-5005): the same UUID.
     $ai_parent_id: z.string().uuid().max(MAX_STRING_LEN).optional(),
     $ai_provider: z.enum(TELEMETRY_RUNTIMES),
-    // The one free string here: whatever model id the runtime reports, capped
-    // at 64 characters. Allowed because AI run summaries are a separate opt-in.
-    $ai_model: z.string().min(1).max(MAX_STRING_LEN).optional(),
+    // A known public model id, or `other` (`./telemetry-model-id`): the sender
+    // maps the raw id with `telemetryModelId`, and the ingest refuses the rest.
+    $ai_model: z.string().min(1).max(MAX_STRING_LEN).regex(TELEMETRY_MODEL_ID_PATTERN).optional(),
     $ai_input_tokens: z.number().int().min(0).optional(),
     $ai_output_tokens: z.number().int().min(0).optional(),
     // Seconds, at most one day, like `$ai_trace` and `$ai_span`, so one

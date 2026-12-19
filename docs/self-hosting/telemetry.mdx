@@ -40,7 +40,7 @@ DorkOS sends one small message to dorkos.ai about once a day. This is how we can
   "runtimesConfigured": ["claude-code", "codex"],
   "tunnelEnabled": false,
   "cloudLinked": false,
-  "counts": { "agents": 4, "tasks": 2, "relayAdapters": 1 }
+  "counts": { "agents": "2-5", "tasks": "2-5", "relayAdapters": "1" }
 }
 ```
 
@@ -52,7 +52,7 @@ DorkOS sends one small message to dorkos.ai about once a day. This is how we can
 | `runtimesConfigured` | Which agent runtimes you have turned on, like Claude Code or Codex.                                                                                                                                                                                   |
 | `tunnelEnabled`      | Whether you use the tunnel to reach DorkOS from your phone. True or false only.                                                                                                                                                                       |
 | `cloudLinked`        | Whether this install is linked to a DorkOS account. True or false only.                                                                                                                                                                               |
-| `counts`             | Rough totals of your agents, tasks, and chat apps and other bridges. Just numbers, never their names or contents.                                                                                                                                     |
+| `counts`             | Rough totals of your agents, tasks, and chat apps and other bridges, as ranges like `2-5`, never the exact number. Never their names or contents.                                                                                                     |
 
 ## What it never sends
 
@@ -153,7 +153,7 @@ To stop it, turn off feature-usage events, or unlink this computer from your acc
 Every time an agent finishes a turn, DorkOS knows a few plain facts about it: which model ran, how many tokens it used, how long it took, and what it cost. You can choose to share a short summary of those facts with us, so we can see how the different runtimes compare. Like crash reports, this is **off until you turn it on**.
 
 - It goes to dorkos.ai, which passes it to PostHog, the analytics service we use. Feature-usage events take the same path. The daily ping and install counts stay in our own database.
-- Each turn sends one small summary: the model, the runtime (Claude Code, Codex, OpenCode, or DorkOS's own engine), the input and output token counts, the turn's time, and its cost.
+- Each turn sends one small summary: the model, the runtime (Claude Code, Codex, OpenCode, or DorkOS's own engine), the input and output token counts, the turn's time, and its cost. The model is sent by name only when it is a known public model, like `claude-opus-5-5`; any other model, such as your own or a local one, is sent as `other`.
 - For about one turn in ten, and every turn that fails, it also sends a short outline of the turn: how long it took, whether it failed, and one line per tool call with only the kind of tool (such as read, edit or shell), how long it took, and whether it failed. Never the tool's name, what it was given, or what it returned. At most 50 outlines a day.
 - It carries **no** prompt, **no** code, **no** file path, and **nothing** you or the agent said. It is counts, timings, tool kinds, pass or fail, and the model and runtime names. Nothing more.
 

@@ -537,7 +537,12 @@ describe('adopting the split on a database built by the frozen history', () => {
     );
     expect(await markBaselineApplied(db, PUBLIC)).toBe('marked-applied');
     await applyHistory(db, PUBLIC);
-    expect(await journalRows(client, 'drizzle', PUBLIC.migrationsTable)).toHaveLength(1);
+    // The baseline once, then each later migration once: no second baseline row.
+    const entries = JSON.parse(readFileSync(join(PUBLIC.folder, 'meta/_journal.json'), 'utf8'))
+      .entries as unknown[];
+    expect(await journalRows(client, 'drizzle', PUBLIC.migrationsTable)).toHaveLength(
+      entries.length
+    );
     await client.close();
   });
 });

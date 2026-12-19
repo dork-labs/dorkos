@@ -34,7 +34,7 @@
  */
 
 import {
-  InstallTelemetryEventSchema,
+  InstallTelemetryIngestSchema,
   type InstallTelemetryEvent,
 } from '@dorkos/shared/marketplace-install-telemetry';
 
@@ -73,7 +73,7 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
 
-  const parsed = InstallTelemetryEventSchema.safeParse(body);
+  const parsed = InstallTelemetryIngestSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json({ error: 'Invalid event', issues: parsed.error.issues }, { status: 400 });
   }
@@ -98,7 +98,7 @@ async function persistInstallEvent(event: InstallTelemetryEvent): Promise<void> 
       marketplace: event.marketplace,
       type: event.type,
       outcome: event.outcome,
-      durationMs: event.durationMs,
+      duration: event.duration,
       errorCode: event.errorCode ?? null,
       installId: event.installId,
       dorkosVersion: event.dorkosVersion,

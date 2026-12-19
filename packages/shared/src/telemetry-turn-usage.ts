@@ -28,6 +28,12 @@ import {
   bucketDuration,
   bucketTokens,
 } from './telemetry-buckets.js';
+import {
+  TELEMETRY_MODEL_FAMILIES,
+  telemetryModelId,
+  telemetryModelShapeFamily,
+  type TelemetryModelFamily,
+} from './telemetry-model-id.js';
 
 /**
  * The agent runtimes a telemetry event may name: usage events, the turn
@@ -48,39 +54,37 @@ export type TelemetryTurnEnding = (typeof TELEMETRY_TURN_ENDINGS)[number];
 
 // --- Model families ----------------------------------------------------------
 
-/** The model families a turn may name. Never the model id itself. */
-export const TELEMETRY_MODEL_FAMILIES = [
-  'claude-opus',
-  'claude-sonnet',
-  'claude-haiku',
-  'gpt',
-  'gemini',
-  'other',
-] as const;
-
-/** One of {@link TELEMETRY_MODEL_FAMILIES}. */
-export type TelemetryModelFamily = (typeof TELEMETRY_MODEL_FAMILIES)[number];
+// The families and the known model shapes live in `./telemetry-model-id`, the
+// one list `$ai_generation`'s `$ai_model` reads too.
+export {
+  TELEMETRY_MODEL_FAMILIES,
+  telemetryModelId,
+  type TelemetryModelFamily,
+} from './telemetry-model-id.js';
 
 /**
- * The fixed table, first match wins, read against the lowercased model id.
- * Covers the plain ids (`claude-opus-4-5`), the short aliases (`opus`), and a
- * provider prefix (`anthropic/claude-sonnet-4`, `openai/gpt-5`).
+ * The alias table, first match wins, read against the lowercased model id
+ * when it is not a known model shape. Covers the short aliases (`opus`) and
+ * ids the shapes do not keep (`claude-3-5-sonnet-20241022`).
  */
 const MODEL_FAMILY_TABLE: readonly (readonly [TelemetryModelFamily, RegExp])[] = [
   ['claude-opus', /(^|[^a-z])opus([^a-z]|$)/],
   ['claude-sonnet', /(^|[^a-z])sonnet([^a-z]|$)/],
   ['claude-haiku', /(^|[^a-z])haiku([^a-z]|$)/],
+  ['claude-fable', /(^|[^a-z])fable([^a-z]|$)/],
   ['gpt', /(^|[^a-z])(gpt|codex)([^a-z]|$)|(^|\/)o[1-9]([^0-9]|$)/],
   ['gemini', /(^|[^a-z])gemini([^a-z]|$)/],
 ];
 
 /**
- * The family a model id belongs to, from the fixed table; `other` for any id
- * it does not know.
+ * The family a model id belongs to: the known shape's family first, then the
+ * alias table; `other` for any id neither knows.
  *
  * @param model - The model id the runtime reported.
  */
 export function telemetryModelFamily(model: string): TelemetryModelFamily {
+  const known = telemetryModelShapeFamily(telemetryModelId(model));
+  if (known) return known;
   const id = model.toLowerCase();
   return MODEL_FAMILY_TABLE.find(([, pattern]) => pattern.test(id))?.[0] ?? 'other';
 }
