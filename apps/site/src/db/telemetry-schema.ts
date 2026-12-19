@@ -37,7 +37,11 @@ import {
  */
 export const STORED_COUNT_RANGES = ['0', '1', '2-5', '6-20', '21-50', '51+'] as const;
 
-/** See {@link STORED_COUNT_RANGES}. */
+/**
+ * See {@link STORED_COUNT_RANGES}.
+ *
+ * @internal Exported for that test.
+ */
 export const STORED_DURATION_RANGES = ['<1s', '1-5s', '5-30s', '30s-2m', '2-10m', '10m+'] as const;
 
 /**

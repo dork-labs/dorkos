@@ -32,7 +32,7 @@ export const TELEMETRY_MODEL_FAMILIES = [
 export type TelemetryModelFamily = (typeof TELEMETRY_MODEL_FAMILIES)[number];
 
 /** What a model id becomes when it is not a known public model. */
-export const TELEMETRY_OTHER_MODEL = 'other';
+const TELEMETRY_OTHER_MODEL = 'other';
 
 /** The longest raw model id considered at all; a longer one is `other`. */
 const MAX_MODEL_ID_LEN = 64;
@@ -48,7 +48,7 @@ interface TelemetryModelShape {
 }
 
 /** The known public model shapes, matched against a normalized id. */
-export const TELEMETRY_MODEL_SHAPES: readonly TelemetryModelShape[] = [
+const TELEMETRY_MODEL_SHAPES: readonly TelemetryModelShape[] = [
   { family: 'claude-opus', source: String.raw`claude-opus-\d{1,2}(?:-\d{1,2})?` },
   { family: 'claude-sonnet', source: String.raw`claude-sonnet-\d{1,2}(?:-\d{1,2})?` },
   { family: 'claude-haiku', source: String.raw`claude-haiku-\d{1,2}(?:-\d{1,2})?` },
