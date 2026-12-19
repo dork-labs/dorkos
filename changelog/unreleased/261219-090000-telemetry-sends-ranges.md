@@ -2,6 +2,7 @@
 covers:
   - 'fix(telemetry): the daily ping and install counts send ranges, and AI run summaries name only known models (DOR-5655)'
   - 'fix(telemetry): the site schema stands alone for drizzle-kit, and no new shared export keys (DOR-5655)'
+  - 'fix(telemetry): other reads as a value on /telemetry (DOR-5655)'
 ---
 
 ### Changed
