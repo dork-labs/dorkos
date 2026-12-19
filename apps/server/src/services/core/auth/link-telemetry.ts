@@ -15,12 +15,15 @@
  * Shared by the server's `CloudLinkManager` and the `dorkos cloud` CLI so both
  * link paths evaluate the opt-in identically. Kept out of the pure device-flow
  * HTTP client (`cloud-link-client.ts`) because it reads the on-disk per-install
- * id file via {@link getOrCreateInstanceId}.
+ * id file via {@link getOrCreateTelemetryId}.
  *
  * @module services/core/auth/link-telemetry
  */
 import { resolveTelemetryConsent, type TelemetryEnv } from '@dorkos/shared/telemetry-consent';
-import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
+import {
+  getOrCreateTelemetryId,
+  markTelemetryIdLinked,
+} from '../../../lib/identity/telemetry-id.js';
 
 /**
  * Resolve the telemetry instance id to include in the link descriptor, or
@@ -41,7 +44,10 @@ export async function resolveLinkTelemetryInstanceId(args: {
   // Env kill switch beats the opt-in: when either disable var is set,
   // resolveTelemetryConsent returns false no matter the flag.
   if (!resolveTelemetryConsent(args.linkAnalyticsToAccount, args.env)) return undefined;
-  return getOrCreateInstanceId(args.dorkHome);
+  const id = await getOrCreateTelemetryId(args.dorkHome);
+  // dorkos.ai merges this id into the account, so "Forget this install" stays off for it.
+  await markTelemetryIdLinked(args.dorkHome, id);
+  return id;
 }
 
 /**

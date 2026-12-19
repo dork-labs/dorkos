@@ -401,6 +401,8 @@
   "team.list tier=observe area=- audience=- mcp=-",
   "team.member_rooms tier=observe area=- audience=- mcp=-",
   "telemetry.add_destination tier=act area=- audience=person mcp=-",
+  "telemetry.forget_install tier=act area=- audience=person mcp=-",
+  "telemetry.forget_status tier=observe area=- audience=person mcp=-",
   "telemetry.list_destinations tier=observe area=- audience=person mcp=-",
   "telemetry.remove_destination tier=act area=- audience=person mcp=-",
   "telemetry.set_built_in_destination tier=act area=- audience=person mcp=-",

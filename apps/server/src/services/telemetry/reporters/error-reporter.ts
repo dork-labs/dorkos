@@ -32,7 +32,11 @@ import {
 } from '@dorkos/shared/error-report';
 import { createErrorRateLimiter, type ErrorRateLimiter } from '@dorkos/shared/error-rate-limit';
 
-import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
+import {
+  getOrCreateTelemetryId,
+  onTelemetryIdChange,
+  trackTelemetrySend,
+} from '../../../lib/identity/telemetry-id.js';
 import { logger } from '../../../lib/logger.js';
 import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
 import type { DeliverTelemetry } from '../sink/telemetry-kinds.js';
@@ -59,7 +63,7 @@ export interface RegisterServerErrorReportingOptions {
   environment: string;
   /** Absolute working directory, for relativizing in-app stack frames. */
   cwd: string;
-  /** Resolved `~/.dork` directory, for the anonymous per-install instance id. */
+  /** Resolved `~/.dork` directory, for the usage-data id (`lib/identity/telemetry-id`). */
   dorkHome: string;
   /** Where reports go (tests). Defaults to {@link deliverTelemetry}. */
   deliver?: DeliverTelemetry;
@@ -76,8 +80,12 @@ interface ReporterState {
   deliver: DeliverTelemetry;
   /** See {@link RegisterServerErrorReportingOptions.isConsentLive}. */
   isConsentLive: () => boolean;
-  /** Cached anonymous instance id, resolved lazily on the first capture. */
+  /** Cached usage-data id, resolved lazily on a capture; cleared when it changes. */
   instanceId: string | null;
+  /** Bumped on every usage-data id change, so a report in flight is dropped. */
+  idGeneration: number;
+  /** Stops listening for usage-data id changes. */
+  stopIdListener: () => void;
   /** Caps how often one crash signature sends (DOR-5012); one per registration. */
   limiter: ErrorRateLimiter;
 }
@@ -93,11 +101,12 @@ let state: ReporterState | null = null;
  * @param options - Consent, release/environment context, and delivery inputs.
  */
 export function registerServerErrorReporting(options: RegisterServerErrorReportingOptions): void {
+  state?.stopIdListener();
   if (!options.consent) {
     state = null;
     return;
   }
-  state = {
+  const s: ReporterState = {
     release: `dorkos@${options.version}`,
     environment: options.environment,
     cwd: options.cwd,
@@ -107,8 +116,15 @@ export function registerServerErrorReporting(options: RegisterServerErrorReporti
     deliver: options.deliver ?? deliverTelemetry,
     isConsentLive: options.isConsentLive,
     instanceId: null,
+    idGeneration: 0,
+    // A new usage-data id (DOR-5010): no report may leave under the old one.
+    stopIdListener: onTelemetryIdChange(() => {
+      s.instanceId = null;
+      s.idGeneration += 1;
+    }),
     limiter: createErrorRateLimiter(),
   };
+  state = s;
   logger.info('[Telemetry] Error reporting enabled (opt-in)');
 }
 
@@ -126,16 +142,19 @@ function liveConsent(s: ReporterState): boolean {
   }
 }
 
-/** Resolve (and cache) the anonymous per-install id, or `null` if it can't be read. */
+/** Resolve (and cache) the usage-data id, or `null` if it can't be read. */
 async function resolveInstanceId(s: ReporterState): Promise<string | null> {
   if (s.instanceId != null) return s.instanceId;
+  const generation = s.idGeneration;
   try {
-    s.instanceId = await getOrCreateInstanceId(s.dorkHome);
+    const id = await getOrCreateTelemetryId(s.dorkHome);
+    // Cache it only if it didn't change while reading, so a stale id never sticks.
+    if (s.idGeneration === generation) s.instanceId = id;
+    return id;
   } catch {
     // Can't identify the install — skip this report; a later capture retries.
     return null;
   }
-  return s.instanceId;
 }
 
 /**
@@ -154,8 +173,9 @@ export async function captureServerError(
 ): Promise<void> {
   const s = state;
   if (!s) return;
+  const generation = s.idGeneration;
   const distinctId = await resolveInstanceId(s);
-  if (!distinctId) return;
+  if (!distinctId || s.idGeneration !== generation) return;
   const event = buildExceptionEvent({
     error,
     release: s.release,
@@ -171,7 +191,8 @@ export async function captureServerError(
   // Last, so only a report that would really send counts against the limit.
   if (!s.limiter.allow(event)) return;
   try {
-    await s.deliver('events', [event]);
+    // Tracked, so a forget waits for it before asking dorkos.ai to delete.
+    await trackTelemetrySend(s.deliver('events', [event]));
   } catch {
     // Telemetry must never fail user operations.
   }

@@ -10,6 +10,8 @@
  * @module startup/steps/capability-wiring/telemetry-destination-deps
  */
 import type { CapabilityDeps } from '../../../services/core/capabilities/capability-definition.js';
+import { getCloudLinkManager } from '../../../services/core/auth/cloud-link.js';
+import { defaultConfigPort } from '../../../services/core/auth/cloud-link/cloud-link-config.js';
 import { recordAudit } from '../../../services/record/audit/audit-trail.js';
 import type { TelemetryDestinationStore } from '../../../services/telemetry/sink/destination-store.js';
 import {
@@ -19,7 +21,7 @@ import {
 import { env } from '../../../env.js';
 import { channelDefaultFacts } from '../../../lib/distribution/channel-default.js';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
-import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
+import { getOrCreateTelemetryId } from '../../../lib/identity/telemetry-id.js';
 import { currentServerRole } from '../../../lib/server-role.js';
 import { SERVER_VERSION } from '../../../lib/version.js';
 
@@ -33,8 +35,20 @@ export const isHub = () => currentServerRole() === 'hub';
  */
 export function telemetryDestinationDepsFor(
   store: TelemetryDestinationStore
-): Pick<CapabilityDeps, 'telemetryDestinationDeps'> {
+): Pick<CapabilityDeps, 'telemetryDestinationDeps' | 'telemetryForgetDeps'> {
   return {
+    // "Forget this install" (DOR-5010) rides the destination doors' domain.
+    telemetryForgetDeps: {
+      dorkHome: resolveDorkHome(),
+      isLinked: () => getCloudLinkManager().isLinked(),
+      // A key, a kept relink proof or a kept link name: each survives only a completed link.
+      hasLinkHistory: () => {
+        const cloud = defaultConfigPort();
+        return Boolean(
+          cloud.getToken() || cloud.getPreviousLinkProof() || cloud.getKeptName().storedName
+        );
+      },
+    },
     telemetryDestinationDeps: {
       store,
       readEnv: () => env,
@@ -44,7 +58,7 @@ export function telemetryDestinationDepsFor(
         sendDestinationTest(
           {
             store,
-            instanceId: () => getOrCreateInstanceId(resolveDorkHome()),
+            instanceId: () => getOrCreateTelemetryId(resolveDorkHome()),
             dorkosVersion: SERVER_VERSION,
             hub: isHub,
           },

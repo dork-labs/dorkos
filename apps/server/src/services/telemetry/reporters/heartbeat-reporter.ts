@@ -31,7 +31,7 @@ import type { HeartbeatCounts, HeartbeatPayload } from '@dorkos/shared/telemetry
 import { checkTelemetryPayload, formatTelemetryDrop } from '@dorkos/shared/telemetry-registry';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
+import { getOrCreateTelemetryId, trackTelemetrySend } from '../../../lib/identity/telemetry-id.js';
 import { logger } from '../../../lib/logger.js';
 import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
 import type { DeliverTelemetry } from '../sink/telemetry-kinds.js';
@@ -126,7 +126,8 @@ export async function sendHeartbeat(
   const checked = checkTelemetryPayload('heartbeat_sent', payload, debug ? printDrop : undefined);
   if (!checked) return;
   try {
-    await deliver('heartbeat', [checked]);
+    // Tracked, so a forget waits for it before asking dorkos.ai to delete.
+    await trackTelemetrySend(deliver('heartbeat', [checked]));
   } catch {
     // Telemetry must never fail user operations.
   }
@@ -230,7 +231,7 @@ export async function maybeSendHeartbeat(options: HeartbeatOptions): Promise<boo
   // Read again right before the send: counts can take a moment, and a person
   // may have said no in between.
   if (!liveConsent(options)) return false;
-  const instanceId = await getOrCreateInstanceId(options.dorkHome);
+  const instanceId = await getOrCreateTelemetryId(options.dorkHome);
   const payload = buildHeartbeatPayload({
     instanceId,
     dorkosVersion: options.dorkosVersion,

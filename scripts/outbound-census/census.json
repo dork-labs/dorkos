@@ -683,6 +683,14 @@
     "offSwitch": "Runs only on a Community server"
   },
   {
+    "file": "apps/server/src/services/telemetry/forget/forget-install.ts",
+    "destination": "dorkos.ai forget-this-install",
+    "class": "feature",
+    "reason": "Asks dorkos.ai to delete the old anonymous id's data, only when the owner presses Forget this install in Settings. Off in this build (FORGET_INSTALL_AVAILABLE).",
+    "offSwitch": "Do not press Forget this install",
+    "telemetryIngest": ["/api/telemetry/forget"]
+  },
+  {
     "file": "apps/server/src/services/telemetry/otel.ts",
     "destination": "The operator's own trace endpoint",
     "class": "feature",
@@ -972,5 +980,13 @@
     "class": "consent",
     "gatedBy": ["packages/cli/src/lib/error-reporter.ts"],
     "telemetryIngest": ["/api/telemetry/events"]
+  },
+  {
+    "file": "packages/shared/src/telemetry-forget.ts",
+    "destination": "dorkos.ai forget-this-install",
+    "class": "feature",
+    "reason": "Names the forget path and its wire shapes; the send is forget-install.ts, started only by the owner.",
+    "offSwitch": "Do not press Forget this install",
+    "telemetryIngest": ["/api/telemetry/forget"]
   }
 ]

@@ -13,6 +13,7 @@ import {
   initCliErrorReporting,
   installCliErrorHandlers,
   readErrorReportingConsent,
+  readTelemetryId,
   type CliErrorReporter,
 } from '../lib/error-reporter.js';
 
@@ -43,6 +44,31 @@ describe('readErrorReportingConsent', () => {
     const dir = makeDorkHome();
     fs.writeFileSync(path.join(dir, 'config.json'), '{not json', 'utf-8');
     expect(readErrorReportingConsent(dir)).toBe(false);
+  });
+});
+
+describe('readTelemetryId (DOR-5010)', () => {
+  it('reads the usage-data id when there is one, never the install id', () => {
+    const dir = makeDorkHome();
+    fs.writeFileSync(path.join(dir, 'telemetry-install-id'), 'install-1');
+    fs.writeFileSync(path.join(dir, 'telemetry-id'), 'usage-1\n');
+    expect(readTelemetryId(dir)).toBe('usage-1');
+  });
+
+  it('uses the install id while the usage-data id has never been seeded', () => {
+    const dir = makeDorkHome();
+    fs.writeFileSync(path.join(dir, 'telemetry-install-id'), 'install-1');
+    expect(readTelemetryId(dir)).toBe('install-1');
+  });
+
+  it('a forgotten id that is not remade yet gives a random id, not the install id', () => {
+    const dir = makeDorkHome();
+    fs.writeFileSync(path.join(dir, 'telemetry-install-id'), 'install-1');
+    fs.writeFileSync(path.join(dir, 'telemetry-id.seeded'), '');
+    const id = readTelemetryId(dir);
+    expect(id).not.toBe('install-1');
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(fs.readdirSync(dir).sort()).toEqual(['telemetry-id.seeded', 'telemetry-install-id']);
   });
 });
 

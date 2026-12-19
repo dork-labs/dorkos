@@ -418,6 +418,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'telemetry.remove_destination': 'local',
   'telemetry.test_destination': 'local',
   'telemetry.set_built_in_destination': 'local',
+  'telemetry.forget_status': 'local',
+  // Reaches dorkos.ai, but answers only its own fixed shape: never text from outside.
+  'telemetry.forget_install': 'local',
   'rooms.post': 'local',
   'rooms.react': 'local',
   'rooms.merge': 'local',

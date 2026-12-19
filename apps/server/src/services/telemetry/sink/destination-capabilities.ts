@@ -36,7 +36,6 @@
  * @module services/telemetry/sink/destination-capabilities
  */
 import { z } from 'zod';
-import type { HttpSurface } from '@dorkos/shared/capabilities';
 import {
   TelemetryBuiltInInputSchema,
   TelemetryDestinationAddInputSchema,
@@ -56,12 +55,13 @@ import {
   type CapabilityDeps,
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
-import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
 import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
+import { forgetCapabilities } from '../forget/forget-capabilities.js';
 import { isEnvSinkSet } from './destinations.js';
 import { addressOf, addressOfInput, type TelemetryDestinationStore } from './destination-store.js';
 import { boundDestinationInput, builtInState } from './destination-holds.js';
 import { DESTINATION_SENTENCES, destinationRefusal, storeRefusal } from './destination-refusals.js';
+import { PERSON_ONLY_NOTE, requireTelemetryFrontDoor, telemetryDoor } from './telemetry-doors.js';
 import type { DestinationTestLimiter } from './destination-test.js';
 import type { TelemetryDispatchEnv } from './telemetry-dispatch.js';
 import { telemetrySinkView } from './telemetry-sink-view.js';
@@ -91,39 +91,14 @@ interface TelemetryDestinationDeps {
   readonly nowMs?: () => number;
 }
 
-/** What the person bar's refusals say on these doors. */
-const PERSON_COPY = {
-  code: 'person_only',
-  subject: 'where usage data goes',
-  agent: 'Agents can’t see or change where usage data goes. The owner sets it in Settings.',
-} as const;
-
-/** Why no agent reaches these, for the catalog. */
-const PERSON_ONLY_NOTE = 'where a person’s usage data goes, and the keys for it; no agent sees it';
-
 /** What the front-door bar names in its refusal. */
 const SUBJECT = 'where usage data goes';
 
 /** The step-up kind the sheet and the record name. */
 const KIND = 'telemetry-destination.change';
 
-/** The person-only door every destination capability takes. */
-function door(
-  method: HttpSurface['method'],
-  path: string,
-  extra: Partial<HttpSurface> = {}
-): HttpSurface {
-  return {
-    method,
-    path,
-    stability: 'preview',
-    audience: 'person',
-    callerBar: 'person',
-    personCopy: PERSON_COPY,
-    noStore: true,
-    ...extra,
-  };
-}
+const door = telemetryDoor;
+const requireFrontDoor = requireTelemetryFrontDoor;
 
 /** The deps, or a wiring bug caught at boot by `assertDeps`. */
 function depsOf(deps: CapabilityDeps): TelemetryDestinationDeps {
@@ -131,25 +106,6 @@ function depsOf(deps: CapabilityDeps): TelemetryDestinationDeps {
     throw new Error('Telemetry destination capability invoked without its deps.');
   }
   return deps.telemetryDestinationDeps;
-}
-
-/** The person, never a key or an agent. */
-function requirePerson(context: CapabilityHandlerContext): void {
-  if (context.personBar?.caller !== 'person') {
-    throw destinationRefusal('TELEMETRY_DESTINATION_PERSON_ONLY', DESTINATION_SENTENCES.personOnly);
-  }
-}
-
-/** The owner, at this computer: every door, the list included. */
-function requireFrontDoor(context: CapabilityHandlerContext): void {
-  requirePerson(context);
-  if (context.request?.frontDoorOwner) return;
-  throw destinationRefusal(
-    'TELEMETRY_DESTINATION_FRONT_DOOR',
-    context.request?.frontDoorElsewhere
-      ? DESTINATION_SENTENCES.elsewhere
-      : DESTINATION_SENTENCES.notTheOwner
-  );
 }
 
 /** A stored destination, or the not-found refusal. */
@@ -459,5 +415,7 @@ export const telemetryDestinationDomain: CapabilityDomain = {
     removeDestinationCapability,
     testDestinationCapability,
     setBuiltInDestinationCapability,
+    // "Forget this install" (DOR-5010), on the same bars.
+    ...forgetCapabilities((deps) => depsOf(deps).audit),
   ],
 };

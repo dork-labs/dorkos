@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { InstallGroupSet } from '@dorkos/shared/telemetry-group-identify';
 
-import { getOrCreateInstanceId } from '../../../../lib/instance-id.js';
+import { getOrCreateTelemetryId } from '../../../../lib/identity/telemetry-id.js';
 import type { DeliverTelemetry } from '../../sink/telemetry-kinds.js';
 import { installGroupFacts } from '../install-group.js';
 import {
@@ -32,7 +32,7 @@ const FACTS: InstallGroupSet = {
 type Sent = { event: string; distinctId: string; properties: Record<string, unknown> };
 
 let dorkHome: string;
-/** This throwaway data folder's real anonymous id. */
+/** This throwaway data folder's real usage-data id. */
 let instanceId: string;
 let deliver: ReturnType<typeof vi.fn<DeliverTelemetry>>;
 let linked: boolean;
@@ -41,7 +41,7 @@ let clock: Date;
 
 beforeEach(async () => {
   dorkHome = fs.mkdtempSync(path.join(os.tmpdir(), 'install-group-'));
-  instanceId = await getOrCreateInstanceId(dorkHome);
+  instanceId = await getOrCreateTelemetryId(dorkHome);
   deliver = vi.fn<DeliverTelemetry>().mockResolvedValue(undefined);
   linked = true;
   facts = { ...FACTS };

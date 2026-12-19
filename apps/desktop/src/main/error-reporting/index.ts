@@ -1,5 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { app } from 'electron';
 import { sendExceptionEvent } from '@dorkos/shared/error-report';
 
@@ -7,6 +5,7 @@ import { readDesktopEnv } from '../../env';
 import { resolveDataDirectory } from '../dork-home';
 import { readUserConfig } from '../user-config';
 import { createDesktopErrorReporter, type DesktopErrorReporter } from './reporter';
+import { readTelemetryId } from './telemetry-id';
 
 /**
  * Crash reports from the desktop app's own main process (DOR-5012).
@@ -26,9 +25,6 @@ import { createDesktopErrorReporter, type DesktopErrorReporter } from './reporte
  * @module main/error-reporting
  */
 
-/** File under the data directory holding the install's anonymous id (the server's `lib/instance-id`). */
-const INSTANCE_ID_FILENAME = 'telemetry-install-id';
-
 let reporter: DesktopErrorReporter | undefined;
 
 /** The one reporter, made on first use so importing this reads nothing. */
@@ -39,19 +35,10 @@ function getReporter(): DesktopErrorReporter {
     appPath: app.getAppPath(),
     os: `${process.platform}-${process.arch}`,
     readConfig: () => readUserConfig(resolveDataDirectory()),
-    readInstanceId: () => readInstanceId(resolveDataDirectory()),
+    readInstanceId: () => readTelemetryId(resolveDataDirectory()),
     send: sendExceptionEvent,
   });
   return reporter;
-}
-
-/** The install id the server made, or `undefined` when there is none yet. */
-function readInstanceId(dorkHome: string): string | undefined {
-  try {
-    return fs.readFileSync(path.join(dorkHome, INSTANCE_ID_FILENAME), 'utf8').trim() || undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 /**

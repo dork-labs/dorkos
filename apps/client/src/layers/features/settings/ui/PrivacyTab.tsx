@@ -3,6 +3,7 @@ import { FieldCard, FieldCardContent, MoreDetails, SwitchSettingRow } from '@/la
 import { useConfig, useUpdateConfig, TelemetryChannelSample } from '@/layers/entities/config';
 import { useTelemetrySinkView } from '../model/use-telemetry-destinations';
 import { AdvancedTelemetrySection } from './privacy/AdvancedTelemetrySection';
+import { ForgetInstallCard } from './privacy/ForgetInstallCard';
 
 /**
  * Privacy & Data settings tab. Live per-channel control over the first-party
@@ -20,6 +21,8 @@ import { AdvancedTelemetrySection } from './privacy/AdvancedTelemetrySection';
  *
  * Advanced sharing (DOR-5000) holds where shared data goes: dorkos.ai, the owner's own
  * destinations, or both. Once it isn't dorkos.ai alone, no row here names dorkos.ai.
+ *
+ * "Forget this install" (DOR-5010) sits between the two, shown only when the build offers it.
  */
 export function PrivacyTab() {
   const { data: config } = useConfig();
@@ -135,6 +138,8 @@ export function PrivacyTab() {
           </div>
         </FieldCardContent>
       </FieldCard>
+
+      <ForgetInstallCard />
 
       <AdvancedTelemetrySection />
     </div>

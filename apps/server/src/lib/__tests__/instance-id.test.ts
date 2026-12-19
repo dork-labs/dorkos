@@ -2,7 +2,7 @@
  * Tests for the shared anonymous instance-id helper.
  *
  * Mocks `node:fs/promises` so reads/writes never touch disk. The id file is
- * `<dorkHome>/telemetry-install-id`, shared by every opt-in dorkos.ai channel.
+ * `<dorkHome>/telemetry-install-id`; usage data sends `lib/identity/telemetry-id` instead.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import path from 'node:path';

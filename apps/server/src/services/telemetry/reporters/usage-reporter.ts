@@ -45,12 +45,16 @@ import {
   type InstallGroupSet,
 } from '@dorkos/shared/telemetry-group-identify';
 
-import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
+import {
+  getOrCreateTelemetryId,
+  onTelemetryIdChange,
+  trackTelemetrySend,
+} from '../../../lib/identity/telemetry-id.js';
 import { logger } from '../../../lib/logger.js';
 import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
 import type { DeliverTelemetry } from '../sink/telemetry-kinds.js';
 import { funnelStatePath, recordRunEnded } from './funnel-state.js';
-import { dueGroupIdentify, markGroupIdentified } from './install-group.js';
+import { dueGroupIdentify, forgetGroupIdentified, markGroupIdentified } from './install-group.js';
 import {
   admitUsageEvent,
   createAllowanceState,
@@ -110,7 +114,7 @@ export interface UsageReporterOptions {
    * throws, no `$groupidentify` is sent; events still carry `$groups`.
    */
   installGroupFacts?: () => InstallGroupSet;
-  /** Resolved dorkHome path (for the anonymous instance id). */
+  /** Resolved dorkHome path (for the usage-data id, `lib/identity/telemetry-id`). */
   dorkHome: string;
   /** Current DorkOS version, stamped into every event's envelope. */
   dorkosVersion: string;
@@ -129,8 +133,12 @@ interface ReporterState {
   deliver: DeliverTelemetry;
   queue: QueuedEvent[];
   timer: NodeJS.Timeout | null;
-  /** Cached anonymous instance id, resolved lazily on the first flush. */
+  /** Cached usage-data id, resolved lazily on a flush; cleared when it changes. */
   instanceId: string | null;
+  /** Bumped on every usage-data id change, so a flush in flight drops its batch. */
+  idGeneration: number;
+  /** Stops listening for usage-data id changes. */
+  stopIdListener: () => void;
   /** Guards against overlapping async flushes. */
   flushing: boolean;
   /** See {@link UsageReporterOptions.isConsentLive}. */
@@ -162,6 +170,7 @@ export function registerUsageReporter(options: UsageReporterOptions): void {
   // A re-register (or a disable) tears down any prior timer first, and logs
   // the drops it tallied; the counts themselves live on in the funnel record.
   if (state?.timer) clearTimeout(state.timer);
+  state?.stopIdListener();
   if (state) logDroppedUsageEvents(state.dailyCaps, { endOfRun: true });
   if (!options.enabled) {
     state = null;
@@ -169,13 +178,26 @@ export function registerUsageReporter(options: UsageReporterOptions): void {
   }
 
   const now = options.now ?? (() => new Date());
-  state = {
+  const s: ReporterState = {
     dorkHome: options.dorkHome,
     dorkosVersion: options.dorkosVersion,
     deliver: options.deliver ?? deliverTelemetry,
     queue: [],
     timer: null,
     instanceId: null,
+    idGeneration: 0,
+    // A new usage-data id (DOR-5010): nothing queued under the old one may
+    // leave under either id, and the new group is identified fresh.
+    stopIdListener: onTelemetryIdChange(() => {
+      s.queue.length = 0;
+      s.instanceId = null;
+      s.idGeneration += 1;
+      try {
+        forgetGroupIdentified(funnelStatePath(s.dorkHome));
+      } catch {
+        // Telemetry must never fail user operations.
+      }
+    }),
     flushing: false,
     isConsentLive: options.isConsentLive,
     isAnalyticsLinkedToAccount: options.isAnalyticsLinkedToAccount ?? (() => false),
@@ -183,6 +205,7 @@ export function registerUsageReporter(options: UsageReporterOptions): void {
     now,
     dailyCaps: createAllowanceState(options.dorkHome, now),
   };
+  state = s;
 
   const intervalMs = options.flushIntervalMs ?? USAGE_FLUSH_INTERVAL_MS;
   const tick = (): void => {
@@ -270,30 +293,36 @@ export async function flushUsageEvents(): Promise<void> {
     return;
   }
   s.flushing = true;
+  const generation = s.idGeneration;
   try {
     const drained = s.queue.splice(0, USAGE_BATCH_MAX);
 
-    // Resolve the anonymous instance id once and cache it.
+    // Resolve the usage-data id once and cache it until it changes.
     if (s.instanceId == null) {
       try {
-        s.instanceId = await getOrCreateInstanceId(s.dorkHome);
+        const id = await getOrCreateTelemetryId(s.dorkHome);
+        // Cache it only if it didn't change while reading, so a stale id never sticks.
+        if (s.idGeneration === generation) s.instanceId = id;
       } catch {
         // Can't identify the install — drop this batch; a later flush retries.
         return;
       }
     }
+    // The id changed mid-flush: this batch was queued under the old one.
+    const distinctId = s.instanceId;
+    if (s.idGeneration !== generation || distinctId == null) return;
 
     // Read at send time, so linking or unlinking mid-run takes effect on the
     // next flush. Anonymous unless the account link and its opt-in both hold;
     // linked, each event names this install's group (DOR-5009).
     const anonymous = !analyticsLinked(s);
-    const groupKey = anonymous ? null : s.instanceId;
+    const groupKey = anonymous ? null : distinctId;
     const events: Array<TelemetryEvent | InstallGroupIdentifyEvent> = [];
     for (const item of drained) {
       const candidate = {
         event: item.input.event,
         properties: sendTimeProperties(item.input, groupKey),
-        distinctId: s.instanceId,
+        distinctId,
         timestamp: item.timestamp,
         dorkosVersion: s.dorkosVersion,
       };
@@ -308,8 +337,12 @@ export async function flushUsageEvents(): Promise<void> {
     const identify = groupKey === null ? null : groupIdentifyIfDue(s, groupKey);
     if (identify) events.push(identify.event);
 
-    await s.deliver('events', events);
-    if (identify) markGroupIdentified(funnelStatePath(s.dorkHome), identify.facts, identify.at);
+    if (s.idGeneration !== generation) return;
+    // Tracked, so a forget waits for it before asking dorkos.ai to delete.
+    await trackTelemetrySend(s.deliver('events', events));
+    // A change during the send cleared the memo for the new id; keep it clear.
+    if (identify && s.idGeneration === generation)
+      markGroupIdentified(funnelStatePath(s.dorkHome), identify.facts, identify.at);
   } catch {
     // Telemetry must never fail user operations.
   } finally {
@@ -369,5 +402,6 @@ export async function shutdownUsageReporter(): Promise<void> {
     state.timer = null;
   }
   await flushUsageEvents();
+  state?.stopIdListener();
   state = null;
 }
