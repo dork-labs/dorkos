@@ -32,7 +32,11 @@ throwaway `DORK_HOME`, it runs:
   must make no call. An ES import of `node:http` makes Node call it while loading, the call
   behind the startup freeze (item 66; Batch 50's "node:http still calls getHashes").
 
-The two fixes it checks pull against each other, so one script checks both. Run against
+The two fixes it checks pull against each other, so one script checks both. It checks the
+call at load only. Two calls remain later, both through external libraries, and both are
+follow-ups: `config set` makes one while it runs (npm undici's cookies module reads
+`globalThis.Headers` through `@slack/bolt`), and the server makes one before it listens
+(`@composio/core` imports `node:http` itself). Run against
 `origin/main` 1b55f0957c's build it fails all three; against this branch's build it passes.
 It took 1.3 s locally, hence the half-minute target on the job's median.
 

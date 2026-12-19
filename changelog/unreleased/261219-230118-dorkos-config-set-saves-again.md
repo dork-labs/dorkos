@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(cli): dorkos config set saves again (DOR-5735)'
+  - "fix(cli): keep node:http's harmless getters, and say which getHashes calls remain"
 ---
 
 ### Fixed

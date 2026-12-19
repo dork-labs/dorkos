@@ -8,21 +8,31 @@ const NAMESPACE = 'node-http-via-require';
 const HTTP_SPECIFIER = /^(?:node:)?http$/;
 
 /**
- * The names `node:http` exports as plain values on the Node that runs the build.
+ * Getters of `node:http` that are safe to read at import: they load nothing.
+ * Every other getter is left out of the named exports (see
+ * {@link httpNamedExports}).
+ */
+const SAFE_HTTP_GETTERS = new Set(['globalAgent', 'maxHeaderSize']);
+
+/**
+ * The names the virtual module exports by name: `node:http`'s plain values on
+ * the Node that runs the build, plus {@link SAFE_HTTP_GETTERS}.
  *
- * Getters are left out on purpose. Three of them (`WebSocket`, `CloseEvent`,
- * `MessageEvent`) load Node's bundled undici, which calls `crypto.getHashes()`
- * as it loads. Listing them as named exports would read them at import, the
- * very call this plugin exists to keep off startup. A bundle that imports one
- * by name fails to build, loudly, rather than quietly bringing the call back.
+ * Other getters are left out on purpose. Today they are `WebSocket`,
+ * `CloseEvent` and `MessageEvent`, and each loads Node's bundled undici, which
+ * calls `crypto.getHashes()` as it loads. Exporting them by name would read
+ * them at import, the very call this plugin exists to keep off startup. A
+ * bundle that imports one by name fails to build, loudly; use the default
+ * export, which is the real module, to reach one when it is needed.
  *
  * @returns The export names, sorted.
  */
-function httpValueExports(): string[] {
+function httpNamedExports(): string[] {
   const http = createRequire(import.meta.url)('node:http') as object;
   return Object.entries(Object.getOwnPropertyDescriptors(http))
-    .filter(([name, descriptor]) => !descriptor.get && /^[A-Za-z_$][\w$]*$/.test(name))
+    .filter(([name, descriptor]) => !descriptor.get || SAFE_HTTP_GETTERS.has(name))
     .map(([name]) => name)
+    .filter((name) => /^[A-Za-z_$][\w$]*$/.test(name))
     .sort();
 }
 
@@ -62,7 +72,7 @@ export function nodeHttpViaRequirePlugin(): Plugin {
           "import { createRequire } from 'node:module';",
           "const http = createRequire(import.meta.url)('node:http');",
           'export default http;',
-          `export const { ${httpValueExports().join(', ')} } = http;`,
+          `export const { ${httpNamedExports().join(', ')} } = http;`,
         ].join('\n'),
         loader: 'js',
       }));
