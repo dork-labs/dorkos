@@ -7,7 +7,7 @@ import { z } from 'zod';
 /**
  * Every variable the website reads.
  *
- * @internal Exported for testing: the env reference test builds `ENV.md` from it.
+ * @internal Exported for testing: the env reference and turbo-env tests read it.
  */
 export const webEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
