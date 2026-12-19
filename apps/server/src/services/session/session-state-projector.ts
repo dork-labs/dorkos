@@ -47,7 +47,11 @@ import {
   isUnrequestedAbortFailure,
 } from '@dorkos/shared/run-outcome';
 import { withToolApprovalCode } from '../core/approvals/model/tool-approval-binding.js';
-import { listPendingInteractions, pendingInteractionEntry } from './pending-interactions.js';
+import {
+  listPendingInteractions,
+  openAskIds,
+  pendingInteractionEntry,
+} from './pending-interactions.js';
 import { coldStatus, mergeBaseContextUsage } from './projector/cold-status.js';
 import { fanOutStatusChange, type ProjectorStatusUpdate } from './projector/status-change.js';
 import { RunningTaskDetails, staleUnlessLive } from './projector/running-tasks.js';
@@ -464,7 +468,7 @@ export class SessionStateProjector {
    * a turn that threw with a hold outstanding — self-expires rather than pausing
    * the watchdog forever; `turn_end` clears whatever is left, because a held tool
    * call cannot outlive its turn. Every read of this map goes through
-   * {@link hasLiveCapabilityHold}: a raw-size read is what let one stranded hold
+   * {@link openAskIds}: a raw-size read is what let one stranded hold
    * latch a session at `blocked` for good (DOR-987).
    */
   private readonly capabilityHolds = new Map<string, { startedAt: number; capMs: number }>();
@@ -1071,10 +1075,11 @@ export class SessionStateProjector {
   private trackCapabilityHold(
     event: Extract<SessionEvent, { type: 'capability_approval_required' }>
   ): void {
-    this.capabilityHolds.set(event.approval.approvalId, {
-      startedAt: event.startedAt,
-      capMs: event.capMs,
-    });
+    const { startedAt, capMs } = event;
+    this.capabilityHolds.set(event.approval.approvalId, { startedAt, capMs });
+    // A hold beside an open ask moves no lifecycle, so it announces itself: report-back
+    // reports a new card's wait from the announce (DOR-5728).
+    if (this.status.lifecycle === 'blocked') return this.announceNow();
     this.status.lifecycle = 'blocked';
   }
 
@@ -1099,11 +1104,11 @@ export class SessionStateProjector {
    * size meant one stranded hold latched the session at `blocked` for the rest of
    * its life — every later approval, question and elicitation settled back into
    * "waiting on you" after the person had already answered. The same
-   * {@link hasLiveCapabilityHold} bound {@link hasPendingInteractions} applies is
+   * {@link openAskIds} bound {@link hasPendingInteractions} applies is
    * used here, so the two answers to "is anyone still waiting?" cannot disagree.
    */
   private settleBlockedLifecycle(): void {
-    if (this.interactions.size === 0 && !this.hasLiveCapabilityHold(Date.now())) {
+    if (this.interactions.size === 0 && this.openAskIds().length === 0) {
       if (this.status.lifecycle === 'blocked') {
         this.status.lifecycle = this.inProgressTurn !== null ? 'streaming' : 'idle';
       }
@@ -1683,26 +1688,25 @@ export class SessionStateProjector {
    * @param now - Server epoch ms to evaluate expiry against (injected for tests).
    */
   hasPendingInteractions(now = Date.now()): boolean {
-    if (listPendingInteractions(this.interactions, now).length > 0) return true;
     // A capability hold (DOR-939) parks the turn on a person the same way, so it
     // pauses the watchdog too — bounded by its own cap so a stranded hold cannot
     // pause it forever, mirroring the interaction set's expiry.
-    return this.hasLiveCapabilityHold(now);
+    return this.openAskIds(now).length > 0;
   }
 
   /**
-   * Whether any in-session capability hold is still within its cap (plus
+   * The asks still open on this chat, by their own ids, oldest first: the live
+   * interactions, and the capability holds still within their cap (plus
    * {@link CAPABILITY_HOLD_PAUSE_GRACE_MS}). A hold past that is treated as gone:
    * the held tool call has, or is about to, degrade to the poll payload, so it
    * must stop pausing the watchdog and stop holding the lifecycle at `blocked`.
+   * A card keeps its id each time the agent asks again, so report-back keys a
+   * wait by it and one card reports once (DOR-5728).
    *
-   * @param now - Server epoch ms to evaluate each hold's cap against.
+   * @param now - Server epoch ms to evaluate expiry against.
    */
-  private hasLiveCapabilityHold(now: number): boolean {
-    for (const { startedAt, capMs } of this.capabilityHolds.values()) {
-      if (now - startedAt < capMs + CAPABILITY_HOLD_PAUSE_GRACE_MS) return true;
-    }
-    return false;
+  openAskIds(now = Date.now()): string[] {
+    return openAskIds(this.interactions, this.capabilityHolds, now, CAPABILITY_HOLD_PAUSE_GRACE_MS);
   }
 
   /** A copy of the held status projection. */
