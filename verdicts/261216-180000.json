@@ -3,7 +3,7 @@
  "id": "261216-180000",
  "verdict": "pending",
  "reason": "The after-window runs to 2027-01-17T01:16:56Z; the verdict is computed on 2027-01-18.",
- "computed_at": "2026-12-18T11:05:31.883Z",
+ "computed_at": "2026-12-19T10:35:46.681Z",
  "hypothesis_hash": "bf8ac07f0c7af579",
  "metric": "tracked.lens-refused-post-open-signs",
  "anchor": "2026-12-18T01:16:56Z",
