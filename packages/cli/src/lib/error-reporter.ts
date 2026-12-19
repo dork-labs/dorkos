@@ -24,6 +24,7 @@
 import fs from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
+import { fileURLToPath } from 'url';
 import {
   buildExceptionEvent,
   sendExceptionEvent,
@@ -34,6 +35,9 @@ import {
   isTelemetryDisabledByEnv,
   isTelemetryDebugEnabled,
 } from '@dorkos/shared/telemetry-consent';
+import { telemetryInstallOs } from '@dorkos/shared/telemetry-envelope';
+
+import { cliDistribution, cliInstallChannel } from './distribution.js';
 
 /**
  * Files (under dorkHome) the usage-data id is read from. Mirror
@@ -56,6 +60,11 @@ export interface InitCliErrorReportingOptions {
   dorkHome: string;
   /** CLI version (`__CLI_VERSION__`) used as the release + event `dorkosVersion`. */
   version: string;
+  /**
+   * The running CLI entry file, for the report's install kind. Defaults to this
+   * module's own file, which in the published CLI is the one bundle.
+   */
+  entryPath?: string;
 }
 
 /**
@@ -143,10 +152,18 @@ export function initCliErrorReporting(
   // eslint-disable-next-line no-restricted-syntax -- call-time env resolution (CLI convention)
   const debug = isTelemetryDebugEnabled(process.env);
   const os = `${process.platform}-${process.arch}`;
+  // eslint-disable-next-line no-restricted-syntax -- call-time env resolution (CLI convention)
+  const inherited = process.env.DORKOS_DISTRIBUTION;
+  const entryPath = options.entryPath ?? fileURLToPath(import.meta.url);
+  // The same two facts the server stamps on its own reports (DOR-5731).
+  const installFacts = {
+    installOs: telemetryInstallOs(process.platform),
+    installChannel: cliInstallChannel(cliDistribution(entryPath, inherited)),
+  };
 
   return {
     async capture(error: unknown): Promise<void> {
-      const event = buildExceptionEvent({
+      const built = buildExceptionEvent({
         error,
         release,
         environment,
@@ -157,7 +174,7 @@ export function initCliErrorReporting(
         distinctId: readTelemetryId(options.dorkHome),
         dorkosVersion: options.version,
       });
-      await sendExceptionEvent(event, { debug });
+      await sendExceptionEvent({ ...built, ...installFacts }, { debug });
     },
   };
 }

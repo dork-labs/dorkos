@@ -8,6 +8,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ExceptionEvent } from '@dorkos/shared/telemetry-events';
 import type { SendExceptionEventOptions } from '@dorkos/shared/error-report';
+import { checkTelemetryPayload } from '@dorkos/shared/telemetry-registry';
 
 import { desktopErrorReportingAllowed, type DesktopTelemetryConfig } from '../consent';
 import { createDesktopErrorReporter, type DesktopErrorReporterDeps } from '../reporter';
@@ -29,6 +30,7 @@ function reporter(overrides: Partial<DesktopErrorReporterDeps> = {}) {
     environment: 'production',
     appPath: APP_PATH,
     os: 'darwin-arm64',
+    platform: 'darwin',
     readConfig: () => OPTED_IN,
     readInstanceId: () => 'install-1',
     send,
@@ -130,6 +132,23 @@ describe('createDesktopErrorReporter', () => {
     expect(event.properties.release).toBe('dorkos@1.2.3');
     expect(event.properties.$exception_list[0]!.value).toBe('');
     expect(JSON.stringify(event)).not.toContain('could not open');
+  });
+
+  it('names the install: its operating system and the desktop kind (DOR-5731)', async () => {
+    for (const [platform, installOs] of [
+      ['win32', 'win32'],
+      ['freebsd', 'other'],
+    ] as const) {
+      const { send, reporter: r } = reporter({
+        platform,
+        readInstanceId: () => '11111111-1111-4111-8111-111111111111',
+      });
+      await r.start({});
+      await r.capture(new Error('boom'));
+      const [event] = send.mock.calls[0]!;
+      expect(event).toMatchObject({ installOs, installChannel: 'desktop' });
+      expect(checkTelemetryPayload('$exception', event)).not.toBeNull();
+    }
   });
 
   it('M5: strips user-named paths from desktop frames, Mac and Windows', async () => {

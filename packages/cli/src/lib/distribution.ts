@@ -14,6 +14,8 @@
  * @module lib/distribution
  */
 
+import type { TelemetryInstallChannel } from '@dorkos/shared/telemetry-envelope';
+
 /** What the CLI tells the server it is. */
 export type CliDistribution = 'docker' | 'homebrew' | 'npm' | 'dev' | 'unknown';
 
@@ -31,6 +33,16 @@ export function cliDistribution(entryPath: string, inherited: string | undefined
   if (normalized.includes('/node_modules/')) return 'npm';
   if (normalized.includes('/packages/cli/dist/')) return 'dev';
   return 'unknown';
+}
+
+/**
+ * The install kind a CLI crash report names (DOR-5731), mapped the way the
+ * server maps its own distribution: a checkout or an unknown install is `other`.
+ *
+ * @param distribution - From {@link cliDistribution}.
+ */
+export function cliInstallChannel(distribution: CliDistribution): TelemetryInstallChannel {
+  return distribution === 'dev' || distribution === 'unknown' ? 'other' : distribution;
 }
 
 /**
