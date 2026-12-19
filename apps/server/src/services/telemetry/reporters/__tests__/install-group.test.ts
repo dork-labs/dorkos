@@ -11,7 +11,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { InstallGroupSet } from '@dorkos/shared/telemetry-group-identify';
 
-import { getOrCreateTelemetryId } from '../../../../lib/identity/telemetry-id.js';
+import {
+  getOrCreateTelemetryId,
+  markTelemetryIdLinked,
+} from '../../../../lib/identity/telemetry-id.js';
 import type { DeliverTelemetry } from '../../sink/telemetry-kinds.js';
 import { installGroupFacts } from '../install-group.js';
 import {
@@ -42,6 +45,8 @@ let clock: Date;
 beforeEach(async () => {
   dorkHome = fs.mkdtempSync(path.join(os.tmpdir(), 'install-group-'));
   instanceId = await getOrCreateTelemetryId(dorkHome);
+  // The account link carried this id, as a link made with usage on does.
+  await markTelemetryIdLinked(dorkHome, instanceId);
   deliver = vi.fn<DeliverTelemetry>().mockResolvedValue(undefined);
   linked = true;
   facts = { ...FACTS };
@@ -74,6 +79,28 @@ async function flushOne(): Promise<Sent[]> {
 
 const identifies = (batch: Sent[]) => batch.filter((e) => e.event === '$groupidentify');
 const usage = (batch: Sent[]) => batch.filter((e) => e.event !== '$groupidentify');
+
+describe('a computer linked while usage was off (DOR-5723)', () => {
+  it('stays anonymous with usage on: no person, no $groups, no $groupidentify', async () => {
+    // Linked and opted in now, but the link sent no id, so no marker names it.
+    // Fails if the gate trusts the link alone.
+    fs.rmSync(path.join(dorkHome, 'telemetry-id.linked'));
+    const batch = await flushOne();
+    expect(identifies(batch)).toEqual([]);
+    expect(usage(batch)).toHaveLength(1);
+    expect(batch[0].properties.$process_person_profile).toBe(false);
+    expect(batch[0].properties).not.toHaveProperty('$groups');
+  });
+
+  it('stays anonymous when the marker names an older id', async () => {
+    // Fails if the gate counts the marker existing, not its id.
+    await markTelemetryIdLinked(dorkHome, '00000000-0000-4000-8000-000000000000');
+    const batch = await flushOne();
+    expect(identifies(batch)).toEqual([]);
+    expect(batch[0].properties.$process_person_profile).toBe(false);
+    expect(batch[0].properties).not.toHaveProperty('$groups');
+  });
+});
 
 describe('a linked install', () => {
   it('names its own install as the group on every event, with no person-profile opt-out', async () => {

@@ -37,6 +37,7 @@
  */
 import { randomUUID } from 'crypto';
 
+import { TELEMETRY_EVENT_BATCH_MAX } from '@dorkos/shared/telemetry-events';
 import { checkTelemetryPayload } from '@dorkos/shared/telemetry-registry';
 
 import type { AiTurnMetadata } from '../index.js';
@@ -61,14 +62,42 @@ import { funnelStatePath, readFunnelState, updateFunnelState } from './funnel-st
 export const AI_METADATA_FLUSH_INTERVAL_MS = 60_000;
 
 /**
- * Hard cap on the in-memory queue. If the endpoint is unreachable and events
- * pile up, the oldest are dropped past this bound so a wedged network can never
- * grow memory without limit. Metadata is best-effort; losing the tail is fine.
+ * Hard cap on the in-memory queue, in events. If the endpoint is unreachable
+ * and turns pile up, the oldest turns are dropped past this bound so a wedged
+ * network can never grow memory without limit. Metadata is best-effort; losing
+ * the tail is fine.
  */
 export const AI_METADATA_QUEUE_MAX = 500;
 
-/** Max events sent in a single batch POST (matches the ingest's batch bound). */
-export const AI_METADATA_BATCH_MAX = 100;
+/**
+ * Max events in one flush and in one batch POST: the ingest's own bound, so a
+ * batch never carries an event it would ignore. A flush takes whole turns
+ * until their events would pass it; a lone turn over it still goes, in more POSTs.
+ */
+export const AI_METADATA_BATCH_MAX = TELEMETRY_EVENT_BATCH_MAX;
+
+/**
+ * How many events a queued turn sends: its `$ai_generation`, and for a
+ * sampled turn its `$ai_trace` and one `$ai_span` per tool call.
+ */
+function turnEventCount(turn: QueuedAiTurn): number {
+  return turn.traceId === null ? 1 : 2 + turn.metadata.toolCalls.length;
+}
+
+/**
+ * How many turns from the front of `queue` the next flush takes: whole turns
+ * while their events fit {@link AI_METADATA_BATCH_MAX}, and always at least one.
+ */
+function turnsForOneFlush(queue: readonly QueuedAiTurn[]): number {
+  let events = 0;
+  let turns = 0;
+  for (const turn of queue) {
+    events += turnEventCount(turn);
+    if (turns > 0 && events > AI_METADATA_BATCH_MAX) break;
+    turns += 1;
+  }
+  return turns;
+}
 
 /**
  * Most sampled traces one install sends in a UTC day, failed turns included.
@@ -254,15 +283,18 @@ export function reportAiTurn(metadata: AiTurnMetadata): void {
     timestamp: new Date().toISOString(),
     traceId: traced ? randomUUID() : null,
   });
-  if (state.queue.length > AI_METADATA_QUEUE_MAX) {
-    state.queue.splice(0, state.queue.length - AI_METADATA_QUEUE_MAX);
+  let queued = 0;
+  for (const turn of state.queue) queued += turnEventCount(turn);
+  // Oldest turns go first, but never the turn just queued.
+  while (queued > AI_METADATA_QUEUE_MAX && state.queue.length > 1) {
+    queued -= turnEventCount(state.queue.shift() as QueuedAiTurn);
   }
 }
 
 /**
- * Flush queued turns now: drain up to {@link AI_METADATA_BATCH_MAX} turns,
- * build their events, and hand them to the dispatcher in batches of at most
- * {@link AI_METADATA_BATCH_MAX}. No-op when unregistered, already flushing, or
+ * Flush queued turns now: drain whole turns holding up to
+ * {@link AI_METADATA_BATCH_MAX} events, build their events, and hand them to
+ * the dispatcher in batches of at most {@link AI_METADATA_BATCH_MAX}. No-op when unregistered, already flushing, or
  * the queue is empty. Errors are swallowed; on a send failure the drained
  * events are dropped (best-effort).
  *
@@ -279,7 +311,7 @@ export async function flushAiMetadata(): Promise<void> {
   s.flushing = true;
   const generation = s.idGeneration;
   try {
-    const drained = s.queue.splice(0, AI_METADATA_BATCH_MAX);
+    const drained = s.queue.splice(0, turnsForOneFlush(s.queue));
 
     if (s.instanceId == null) {
       try {
@@ -329,7 +361,11 @@ export async function shutdownAiMetadataReporter(): Promise<void> {
     state.timer = null;
   }
   setAiMetadataBridge(null);
-  await flushAiMetadata();
+  // One flush takes at most one batch of events, so drain the whole queue.
+  // Each flush takes at least one turn; the bound only stops a stuck loop.
+  for (let i = 0; i < AI_METADATA_QUEUE_MAX && state?.queue.length && !state.flushing; i += 1) {
+    await flushAiMetadata();
+  }
   state?.stopIdListener();
   state = null;
 }

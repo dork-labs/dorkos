@@ -55,7 +55,9 @@ export async function resolveLinkTelemetryInstanceId(args: {
  * when the account link is in force (`resolveAccountLinkConsent`), no env kill
  * switch is set, AND the computer is linked to an account right now. The usage
  * reporter calls it on every send and marks each event
- * `$process_person_profile: false` while it is false (DOR-4989).
+ * `$process_person_profile: false` while it is false (DOR-4989). The reporter
+ * also requires that the id it sends is the one a link carried
+ * (`telemetryIdLinkedAs`, DOR-5723), since a link made with usage off sent none.
  *
  * @param args.linkAnalyticsToAccount - The account link in force, from `resolveAccountLinkConsent`.
  * @param args.env - The env record to read the kill switches from.

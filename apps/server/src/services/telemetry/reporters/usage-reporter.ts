@@ -48,6 +48,7 @@ import {
 import {
   getOrCreateTelemetryId,
   onTelemetryIdChange,
+  telemetryIdLinkedAs,
   trackTelemetrySend,
 } from '../../../lib/identity/telemetry-id.js';
 import { logger } from '../../../lib/logger.js';
@@ -241,10 +242,19 @@ function liveConsent(s: ReporterState): boolean {
   }
 }
 
-/** Read the account-link state; a reader that throws counts as not linked. */
-function analyticsLinked(s: ReporterState): boolean {
+/**
+ * Whether this batch may join a person: the account link and its opt-in hold
+ * now, AND the id being sent is the one an account link carried (DOR-5723). A
+ * computer linked while usage was off sent no id, so dorkos.ai never joined it;
+ * its events stay anonymous until a fresh link sends the id. A reader that
+ * throws counts as not linked.
+ *
+ * @param s - The reporter's state.
+ * @param distinctId - The usage-data id this batch goes out under.
+ */
+async function analyticsLinked(s: ReporterState, distinctId: string): Promise<boolean> {
   try {
-    return s.isAnalyticsLinkedToAccount();
+    return s.isAnalyticsLinkedToAccount() && (await telemetryIdLinkedAs(s.dorkHome, distinctId));
   } catch {
     return false;
   }
@@ -313,9 +323,11 @@ export async function flushUsageEvents(): Promise<void> {
     if (s.idGeneration !== generation || distinctId == null) return;
 
     // Read at send time, so linking or unlinking mid-run takes effect on the
-    // next flush. Anonymous unless the account link and its opt-in both hold;
-    // linked, each event names this install's group (DOR-5009).
-    const anonymous = !analyticsLinked(s);
+    // next flush. Anonymous unless the account link, its opt-in and the linked
+    // id all hold; linked, each event names this install's group (DOR-5009).
+    // The one gate for `$process_person_profile`, `$groups` and `$groupidentify`.
+    const anonymous = !(await analyticsLinked(s, distinctId));
+    if (s.idGeneration !== generation) return;
     const groupKey = anonymous ? null : distinctId;
     const events: Array<TelemetryEvent | InstallGroupIdentifyEvent> = [];
     for (const item of drained) {

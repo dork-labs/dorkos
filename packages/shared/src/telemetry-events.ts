@@ -1092,7 +1092,9 @@ export const AiGenerationEventPropertiesSchema = z
     $ai_model: z.string().min(1).max(MAX_STRING_LEN).optional(),
     $ai_input_tokens: z.number().int().min(0).optional(),
     $ai_output_tokens: z.number().int().min(0).optional(),
-    $ai_latency: z.number().min(0),
+    // Seconds, at most one day, like `$ai_trace` and `$ai_span`, so one
+    // posted value cannot skew PostHog's charts.
+    $ai_latency: z.number().min(0).max(86_400),
     $ai_total_cost_usd: z.number().min(0).optional(),
     $process_person_profile: z.literal(false),
   })
