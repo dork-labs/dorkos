@@ -44,6 +44,8 @@ vi.mock('../template-downloader.js', () => ({
 
 import { createAgentWorkspace, AgentCreationError } from '../../agent-creator.js';
 import { setOnAgentCreated } from '../../agent-created-hook.js';
+import type { TelemetryEventInput } from '@dorkos/shared/telemetry-events';
+import { setProductEventSink } from '../../../../lib/telemetry-events/product-events.js';
 import {
   cardTemplateGate,
   inspectTemplate,
@@ -111,6 +113,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   setOnAgentCreated(null);
+  setProductEventSink(null);
   await fs.rm(tmpRoot, { recursive: true, force: true });
 });
 
@@ -168,6 +171,19 @@ describe('createAgentWorkspace with a template', () => {
   it('lands a template that brings nothing without asking a person', async () => {
     const created = await create('plain', personTemplateGate());
     expect(await fs.readFile(path.join(created.path, 'README.md'), 'utf8')).toBe('# A template');
+  });
+
+  it('reports one agent_created naming a built-in template (DOR-5723)', async () => {
+    const events: TelemetryEventInput[] = [];
+    setProductEventSink((e) => events.push(e));
+    await createAgentWorkspace(
+      { name: 'from-nextjs', template: 'github:dorkos-templates/nextjs' },
+      undefined,
+      { templateGate: personTemplateGate() }
+    );
+    expect(events).toEqual([
+      { event: 'agent_created', properties: { template: 'nextjs', runtime: 'claude-code' } },
+    ]);
   });
 
   it('shows the skills a template brings and what they may do without asking', async () => {

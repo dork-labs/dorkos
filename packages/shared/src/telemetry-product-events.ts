@@ -113,8 +113,9 @@ export const TELEMETRY_CLI_CHOICE_FILENAME = 'telemetry-cli-choice.json';
 // --- Agents ------------------------------------------------------------------
 
 /**
- * The built-in agent templates `agent_created` may name. A marketplace or
- * custom template is `custom`; a new built-in is `custom` until it is added here.
+ * The built-in agent templates `agent_created` may name. A template that isn't
+ * built in is `custom`; a new built-in is `custom` until it is added here. A
+ * marketplace agent install sends no `agent_created` at all.
  */
 export const TELEMETRY_AGENT_TEMPLATES = [
   'blank',

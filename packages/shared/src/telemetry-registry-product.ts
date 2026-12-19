@@ -68,7 +68,7 @@ export const PRODUCT_LIFECYCLE_ENTRIES: readonly TelemetryRegistryEntry[] = [
 export const PRODUCT_WORK_ENTRIES: readonly TelemetryRegistryEntry[] = [
   usageEntry(
     'agent_created',
-    'When you or an agent creates a new agent.',
+    'When you or an agent makes a new agent, blank or from a template. Not a marketplace install.',
     'Shows which starting templates and runtimes people pick.'
   ),
   usageEntry('agent_paused', 'When an agent is paused.', 'Shows how often people stop an agent.'),
@@ -99,7 +99,7 @@ export const PRODUCT_WORK_ENTRIES: readonly TelemetryRegistryEntry[] = [
   ),
   usageEntry(
     'connection_granted',
-    'When an agent is given access to a connected app.',
+    'When an agent gets Read, or Read and write, on a connected app. Chosen actions alone do not count.',
     'Shows which popular apps agents use, and whether they can make changes there.'
   ),
   usageEntry(
