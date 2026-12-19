@@ -61,6 +61,7 @@ import {
   setTelemetryInstallFacts,
   telemetryConsentReader,
 } from '../../services/telemetry/sink/telemetry-dispatch.js';
+import { recordTelemetryDropsIn } from '../../services/telemetry/sink/drop-record.js';
 import { telemetryInstallOs } from '@dorkos/shared/telemetry-envelope';
 import { isHub } from './capability-wiring/telemetry-destination-deps.js';
 import { TelemetryDestinationStore } from '../../services/telemetry/sink/destination-store.js';
@@ -397,8 +398,9 @@ export async function startTelemetryExtensionsAndRuntimes(
     installChannel: installChannelOf(currentDistribution().kind),
   });
   // Say a sink setting that sends nowhere, or unencrypted, in the log now, not
-  // only after the first consented event.
+  // only after the first consented event. Count dropped payloads for `status`.
   checkTelemetrySinkAtBoot();
+  recordTelemetryDropsIn(dorkHome);
   // The owner's own destinations, and whether dorkos.ai stays one, read before
   // every send from here on (DOR-5000). The capability step serves its doors.
   // It writes `telemetry.destinations` alone, and only for the destination doors.

@@ -229,6 +229,10 @@
       "types": "./src/telemetry-destinations.ts",
       "default": "./dist/telemetry-destinations.js"
     },
+    "./telemetry-drop-record": {
+      "types": "./src/telemetry-drop-record.ts",
+      "default": "./dist/telemetry-drop-record.js"
+    },
     "./telemetry-forget": {
       "types": "./src/telemetry-forget.ts",
       "default": "./dist/telemetry-forget.js"

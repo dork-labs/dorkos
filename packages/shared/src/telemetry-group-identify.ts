@@ -100,7 +100,7 @@ export const GROUP_IDENTIFY_ENTRIES: readonly TelemetryRegistryEntry[] = [
   {
     name: GROUP_IDENTIFY_EVENT,
     schema: InstallGroupIdentifyEventSchema,
-    owner: 'analytics',
+    owner: 'DorkOS PM',
     tier: 'identified-only',
     channel: 'usage',
     when: 'Only for a computer linked to an account: when linked or a fact changes, at most daily.',
