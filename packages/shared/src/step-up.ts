@@ -151,6 +151,8 @@ export const STEP_UP_ACTION_KINDS = [
   'mcp-server.allow-global',
   /** Add a place usage data goes, or send to one more widely (DOR-5000). */
   'telemetry-destination.change',
+  /** Link usage data to the person's account on the next link (DOR-5723). */
+  'telemetry-account-link.change',
   /** Turn on the person's own browser for agents (DOR-3214). */
   'own-browser.enable',
   /** Add a site an agent may use in the person's own browser (DOR-3214). */

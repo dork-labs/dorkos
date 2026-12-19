@@ -10,8 +10,9 @@ interface TelemetryAccountLinkLineProps {
 
 /**
  * The account link, said on the card (ADR 261122-133041, "Account link"):
- * it is part of usage sharing, with no switch of its own (DOR-5008), so the
- * card states where it stands. A stored "no" stays a no, and the line says so.
+ * it follows usage sharing, with no switch on the card (DOR-5008), so the
+ * card states where it stands. A stored "no" stays a no until the owner turns
+ * it back on in Settings › Privacy & data (DOR-5723), and the line says so.
  */
 export function TelemetryAccountLinkLine({ turnedOff, variant }: TelemetryAccountLinkLineProps) {
   const Icon = turnedOff ? Link2Off : Link2;

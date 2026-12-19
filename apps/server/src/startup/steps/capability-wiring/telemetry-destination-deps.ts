@@ -12,6 +12,7 @@
 import type { CapabilityDeps } from '../../../services/core/capabilities/capability-definition.js';
 import { getCloudLinkManager } from '../../../services/core/auth/cloud-link.js';
 import { defaultConfigPort } from '../../../services/core/auth/cloud-link/cloud-link-config.js';
+import { configManager } from '../../../services/core/config-manager.js';
 import { recordAudit } from '../../../services/record/audit/audit-trail.js';
 import type { TelemetryDestinationStore } from '../../../services/telemetry/sink/destination-store.js';
 import {
@@ -21,9 +22,14 @@ import {
 import { env } from '../../../env.js';
 import { channelDefaultFacts } from '../../../lib/distribution/channel-default.js';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
-import { getOrCreateTelemetryId } from '../../../lib/identity/telemetry-id.js';
+import {
+  accountLinkHeldUntilNextLink,
+  getOrCreateTelemetryId,
+  holdAccountLinkUntilNextLink,
+} from '../../../lib/identity/telemetry-id.js';
 import { currentServerRole } from '../../../lib/server-role.js';
 import { SERVER_VERSION } from '../../../lib/version.js';
+import { writeAccountLinkChoice } from '../telemetry-extensions-runtimes.js';
 
 /** Whether this server is a hub, which refuses private and loopback destinations. */
 export const isHub = () => currentServerRole() === 'hub';
@@ -35,8 +41,20 @@ export const isHub = () => currentServerRole() === 'hub';
  */
 export function telemetryDestinationDepsFor(
   store: TelemetryDestinationStore
-): Pick<CapabilityDeps, 'telemetryDestinationDeps' | 'telemetryForgetDeps'> {
+): Pick<
+  CapabilityDeps,
+  'telemetryDestinationDeps' | 'telemetryForgetDeps' | 'telemetryAccountLinkDeps'
+> {
   return {
+    // The account link (DOR-5723): the telemetry step writes that one leaf, for this door alone.
+    telemetryAccountLinkDeps: {
+      read: () => configManager.get('telemetry').linkAnalyticsToAccount,
+      write: writeAccountLinkChoice,
+      holdUntilNextLink: () => holdAccountLinkUntilNextLink(resolveDorkHome()),
+      waitingForLink: async () =>
+        getCloudLinkManager().isLinked() && (await accountLinkHeldUntilNextLink(resolveDorkHome())),
+      audit: (input) => void recordAudit(input),
+    },
     // "Forget this install" (DOR-5010) rides the destination doors' domain.
     telemetryForgetDeps: {
       dorkHome: resolveDorkHome(),

@@ -56,6 +56,7 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
+import { accountLinkCapabilities } from '../account-link/account-link-capability.js';
 import { forgetCapabilities } from '../forget/forget-capabilities.js';
 import { isEnvSinkSet } from './destinations.js';
 import { addressOf, addressOfInput, type TelemetryDestinationStore } from './destination-store.js';
@@ -417,5 +418,7 @@ export const telemetryDestinationDomain: CapabilityDomain = {
     setBuiltInDestinationCapability,
     // "Forget this install" (DOR-5010), on the same bars.
     ...forgetCapabilities((deps) => depsOf(deps).audit),
+    // The account link (DOR-5723), on the same bars.
+    ...accountLinkCapabilities,
   ],
 };

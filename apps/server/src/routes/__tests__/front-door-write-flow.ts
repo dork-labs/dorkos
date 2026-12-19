@@ -29,6 +29,7 @@ export const CONFIRM_FIRST_ROUTES = [
   'put /api/connectors/connections/{connectionId}/agent-allowances/{agentId}',
   'put /api/heartbeats/triage-credits',
   'put /api/mcp-servers/{name}',
+  'put /api/telemetry-account-link',
   'put /api/telemetry-destinations/built-in',
 ];
 

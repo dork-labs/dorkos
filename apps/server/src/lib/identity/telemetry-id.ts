@@ -196,6 +196,66 @@ const TELEMETRY_ID_LINKED_MARKER = 'telemetry-id.linked';
 export async function markTelemetryIdLinked(dorkHome: string, id: string): Promise<void> {
   await fs.mkdir(dorkHome, { recursive: true });
   await fs.writeFile(path.join(dorkHome, TELEMETRY_ID_LINKED_MARKER), id, 'utf8');
+  // This link carries the id: a yes held back for the next link lifts once it
+  // completes ({@link releaseAccountLinkHoldOnLink}), never at its start, so a
+  // link started and then cancelled keeps the hold.
+  const held = path.join(dorkHome, ACCOUNT_LINK_HELD_MARKER);
+  if (await exists(held)) await fs.writeFile(held, HOLD_PENDING, 'utf8');
+}
+
+/** File name (under dorkHome) holding a turned-on account link back until the next link. */
+const ACCOUNT_LINK_HELD_MARKER = 'telemetry-id.link-held';
+
+/** The hold's content once a link that carries the id has started: it lifts when that link completes. */
+const HOLD_PENDING = 'pending';
+
+/**
+ * Hold usage events back from joining the account until the next account link
+ * (DOR-5723). The owner's door writes it when it turns the account link on: the
+ * yes only records the choice, so a computer already linked must not start
+ * joining events to the account before a link runs again. A link that
+ * carries the id marks it pending ({@link markTelemetryIdLinked}), and only
+ * that link completing removes it ({@link releaseAccountLinkHoldOnLink}).
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ */
+export async function holdAccountLinkUntilNextLink(dorkHome: string): Promise<void> {
+  await fs.mkdir(dorkHome, { recursive: true });
+  await fs.writeFile(path.join(dorkHome, ACCOUNT_LINK_HELD_MARKER), 'held', 'utf8');
+}
+
+/**
+ * Whether a turned-on account link still waits for the next link
+ * ({@link holdAccountLinkUntilNextLink}).
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ */
+export async function accountLinkHeldUntilNextLink(dorkHome: string): Promise<boolean> {
+  return exists(path.join(dorkHome, ACCOUNT_LINK_HELD_MARKER));
+}
+
+/**
+ * Put a pending hold back to held when a link starts that carries no id: only
+ * a completed link that sent the id may lift it, so a pending mark left by a
+ * cancelled one is not spent by a later link that sent none.
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ */
+export async function rearmAccountLinkHold(dorkHome: string): Promise<void> {
+  const held = path.join(dorkHome, ACCOUNT_LINK_HELD_MARKER);
+  if (await exists(held)) await fs.writeFile(held, 'held', 'utf8');
+}
+
+/**
+ * Lift the hold once a link completes, the new key saved, but only when that
+ * link carried the id (the hold is pending). A yes given after the link
+ * started, or a link that sent no id, keeps it.
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ */
+export async function releaseAccountLinkHoldOnLink(dorkHome: string): Promise<void> {
+  const held = path.join(dorkHome, ACCOUNT_LINK_HELD_MARKER);
+  if ((await readTrimmed(held)) === HOLD_PENDING) await fs.rm(held, { force: true });
 }
 
 /**

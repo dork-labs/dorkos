@@ -129,6 +129,8 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
   ['telemetry.add_destination', 'front-door'],
   ['telemetry.update_destination', 'front-door'],
   ['telemetry.set_built_in_destination', 'front-door'],
+  // Turning a stored "no" to linking usage data back on (DOR-5723).
+  ['telemetry.set_account_link', 'front-door'],
   ['connectors.let_agent_back_in', 'front-door'],
   ['connectors.answer_agent_request', 'front-door'],
   ['connectors.start_agent_request_sign_in', 'front-door'],
