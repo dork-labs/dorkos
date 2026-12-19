@@ -15,6 +15,7 @@
 import { z } from 'zod';
 
 import { COUNT_BUCKETS, DURATION_BUCKETS } from './telemetry-buckets.js';
+import { TELEMETRY_RUNTIMES } from './telemetry-turn-usage.js';
 
 /**
  * A plain release version, `x.y.z`, matched whole: no `v` prefix, no
@@ -26,13 +27,7 @@ export const TELEMETRY_SEMVER_PATTERN = /^\d+\.\d+\.\d+$/;
 /** A version string as a usage event may carry it. */
 const SemverSchema = z.string().max(32).regex(TELEMETRY_SEMVER_PATTERN);
 
-/**
- * The agent runtimes a usage event may name. Anything else (a test runtime, a
- * runtime added later) is not sent.
- */
-export const TELEMETRY_RUNTIMES = ['claude-code', 'codex', 'opencode', 'doe'] as const;
-
-/** One of {@link TELEMETRY_RUNTIMES}. */
+/** One of `TELEMETRY_RUNTIMES`, the agent runtimes a usage event may name. */
 export type TelemetryRuntime = (typeof TELEMETRY_RUNTIMES)[number];
 
 /**

@@ -25,7 +25,8 @@ What DorkOS sends depends on how you got it. From version 0.148.0, the builds we
 - It is anonymous. No prompts, no code, no file paths, no chat content, ever.
 - Turn it off in one step: `dorkos telemetry disable`, the **Privacy & data** settings tab, or the card's **Turn off sharing** button. Turn it on with `dorkos telemetry enable --channel <name>` one channel at a time, or in the same tab. A bare `dorkos telemetry enable` turns on every channel it knows, crash reports included. `DO_NOT_TRACK=1` keeps every channel off no matter what the settings say. A few other requests are not telemetry; [the list is below](#requests-that-are-not-telemetry), with how to stop each one.
 - The full payload is documented here and enforced in code and tests.
-- The public version of this page lives at [dorkos.ai/telemetry](https://dorkos.ai/telemetry).
+- Every event DorkOS can send is in one list in the source code, the telemetry registry. DorkOS checks each event against it just before sending, and drops any event that doesn't match. `dorkos telemetry status` says how many it dropped. dorkos.ai checks it again and refuses anything else.
+- The public version of this page lives at [dorkos.ai/telemetry](https://dorkos.ai/telemetry). Its list of events is built from the same registry.
 
 ## What the daily ping sends
 

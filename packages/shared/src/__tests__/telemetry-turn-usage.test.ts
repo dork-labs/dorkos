@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vitest';
 import { bucketCost, bucketTokens } from '../telemetry-buckets.js';
 import {
   AgentTurnCompletedProperties,
-  TELEMETRY_RUNTIMES,
   buildTurnUsageRecord,
   telemetryModelFamily,
   telemetryToolKind,
@@ -155,9 +154,5 @@ describe('buildTurnUsageRecord', () => {
       ['cacheUsed', 'duration', 'ending', 'runtime', 'toolCalls', 'toolKinds'].sort()
     );
     expect(buildTurnUsageRecord({ ...harvest, runtime: 'test-mode' })).toBeNull();
-  });
-
-  it('names the same runtimes as every other usage event', () => {
-    expect(AgentTurnCompletedProperties.shape.runtime.options).toEqual([...TELEMETRY_RUNTIMES]);
   });
 });
