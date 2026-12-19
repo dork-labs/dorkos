@@ -40,7 +40,7 @@ export const HEARTBEAT_PAYLOAD_EXAMPLE: HeartbeatPayload = {
   runtimesConfigured: ['claude-code', 'codex'],
   tunnelEnabled: false,
   cloudLinked: false,
-  counts: { agents: 4, tasks: 2, relayAdapters: 1 },
+  counts: { agents: '2-5', tasks: '2-5', relayAdapters: '1' },
 };
 
 /**
@@ -55,7 +55,7 @@ export const INSTALL_PAYLOAD_EXAMPLE: InstallTelemetryEvent = {
   marketplace: 'dorkos-community',
   type: 'agent',
   outcome: 'success',
-  durationMs: 4200,
+  duration: '1-5s',
   installId: EXAMPLE_INSTANCE_ID,
   dorkosVersion: EXAMPLE_VERSION,
   sourceType: 'relative-path',

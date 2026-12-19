@@ -41,7 +41,7 @@ const heartbeat = {
   runtimesConfigured: ['claude-code'],
   tunnelEnabled: false,
   cloudLinked: false,
-  counts: { agents: 1, tasks: 0, relayAdapters: 0 },
+  counts: { agents: '1', tasks: '0', relayAdapters: '0' },
 };
 
 let fetchMock = vi.fn();

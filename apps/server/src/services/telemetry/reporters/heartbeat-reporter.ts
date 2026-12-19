@@ -27,7 +27,11 @@
  * @module services/telemetry/reporters/heartbeat-reporter
  */
 
-import type { HeartbeatCounts, HeartbeatPayload } from '@dorkos/shared/telemetry-payloads';
+import {
+  bucketHeartbeatCounts,
+  type HeartbeatCountValues,
+} from '@dorkos/shared/heartbeat-telemetry';
+import type { HeartbeatPayload } from '@dorkos/shared/telemetry-payloads';
 import { checkTelemetryPayload, formatTelemetryDrop } from '@dorkos/shared/telemetry-registry';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -69,7 +73,7 @@ export interface HeartbeatInput {
   runtimesConfigured: string[];
   tunnelEnabled: boolean;
   cloudLinked: boolean;
-  counts: HeartbeatCounts;
+  counts: HeartbeatCountValues;
 }
 
 /**
@@ -87,7 +91,7 @@ export function buildHeartbeatPayload(input: HeartbeatInput): HeartbeatPayload {
     runtimesConfigured: input.runtimesConfigured,
     tunnelEnabled: input.tunnelEnabled,
     cloudLinked: input.cloudLinked,
-    counts: input.counts,
+    counts: bucketHeartbeatCounts(input.counts),
   };
 }
 
@@ -191,7 +195,7 @@ export interface HeartbeatOptions {
   /** Whether this instance is cloud-linked. */
   cloudLinked: boolean;
   /** Lazily gather activity counts at send time. Best-effort; may throw (guarded). */
-  collectCounts: () => HeartbeatCounts | Promise<HeartbeatCounts>;
+  collectCounts: () => HeartbeatCountValues | Promise<HeartbeatCountValues>;
 }
 
 /** Read live consent; a reader that throws counts as no. */
@@ -221,7 +225,7 @@ export async function maybeSendHeartbeat(options: HeartbeatOptions): Promise<boo
   // start; a real send still honors the once-a-day cadence.
   if (!options.debug && !isHeartbeatDue(lastSent, now)) return false;
 
-  let counts: HeartbeatCounts = { agents: 0, tasks: 0, relayAdapters: 0 };
+  let counts: HeartbeatCountValues = { agents: 0, tasks: 0, relayAdapters: 0 };
   try {
     counts = await options.collectCounts();
   } catch {
