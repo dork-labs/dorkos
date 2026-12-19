@@ -18,9 +18,10 @@ import {
   HASHED_INSTALL_NAME_HEX_LENGTH,
   HASHED_INSTALL_NAME_PREFIX,
   MAX_INSTALL_NAME_LEN,
+  type InstallTelemetryEvent,
   type InstallTelemetryPackageType,
 } from '@dorkos/shared/marketplace-install-telemetry';
-import { bucketDuration, type DurationBucket } from '@dorkos/shared/telemetry-buckets';
+import { bucketDuration } from '@dorkos/shared/telemetry-snapshot';
 import { checkTelemetryPayload, formatTelemetryDrop } from '@dorkos/shared/telemetry-registry';
 import { getOrCreateTelemetryId, trackTelemetrySend } from '../../../lib/identity/telemetry-id.js';
 import type { DeliverTelemetry } from '../../telemetry/sink/telemetry-kinds.js';
@@ -97,7 +98,7 @@ export interface TelemetryPayload {
   type: InstallTelemetryPackageType;
   outcome: InstallEvent['outcome'];
   /** How long the install took, as a range (DOR-5655). */
-  duration: DurationBucket;
+  duration: InstallTelemetryEvent['duration'];
   errorCode?: string;
   installId: string;
   dorkosVersion: string;

@@ -10,7 +10,7 @@
 import { randomUUID } from 'crypto';
 
 import type { AiGenerationEvent } from '@dorkos/shared/telemetry-events';
-import { telemetryModelId } from '@dorkos/shared/telemetry-model-id';
+import { telemetryModelId } from '@dorkos/shared/telemetry-product-events';
 import type { TelemetryRuntime } from '@dorkos/shared/telemetry-product-events';
 import type { TelemetryWirePayloads } from '@dorkos/shared/telemetry-registry';
 

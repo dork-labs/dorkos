@@ -14,7 +14,6 @@
  *
  * @module db/telemetry-schema
  */
-import { COUNT_BUCKETS, DURATION_BUCKETS } from '@dorkos/shared/telemetry-buckets';
 import { sql } from 'drizzle-orm';
 import {
   bigserial,
@@ -28,8 +27,22 @@ import {
 } from 'drizzle-orm/pg-core';
 
 /**
+ * The count and duration ranges the CHECK constraints allow (DOR-5655). They
+ * are the labels of `COUNT_BUCKETS` and `DURATION_BUCKETS` in
+ * `@dorkos/shared/telemetry-buckets`, written out here because drizzle-kit
+ * reads this file without building that package; `schema.test.ts` pins the
+ * two lists equal.
+ *
+ * @internal Exported for that test.
+ */
+export const STORED_COUNT_RANGES = ['0', '1', '2-5', '6-20', '21-50', '51+'] as const;
+
+/** See {@link STORED_COUNT_RANGES}. */
+export const STORED_DURATION_RANGES = ['<1s', '1-5s', '5-30s', '30s-2m', '2-10m', '10m+'] as const;
+
+/**
  * A bucket list as a SQL `('a', 'b')` list for a CHECK constraint. The labels
- * are fixed constants from `@dorkos/shared/telemetry-buckets`, never input.
+ * are the fixed lists above, never input.
  */
 function bucketList(buckets: readonly string[]) {
   for (const b of buckets) {
@@ -86,7 +99,10 @@ export const marketplaceInstallEvents = pgTable(
   (t) => [
     index('idx_install_events_package_received').on(t.packageName, t.receivedAt.desc()),
     index('idx_install_events_marketplace_received').on(t.marketplace, t.receivedAt.desc()),
-    check('install_events_duration_bucket', sql`${t.duration} IN ${bucketList(DURATION_BUCKETS)}`),
+    check(
+      'install_events_duration_bucket',
+      sql`${t.duration} IN ${bucketList(STORED_DURATION_RANGES)}`
+    ),
   ]
 );
 
@@ -145,11 +161,17 @@ export const instanceHeartbeats = pgTable(
   },
   (t) => [
     index('idx_heartbeats_received').on(t.receivedAt.desc()),
-    check('heartbeats_count_agents_bucket', sql`${t.countAgents} IN ${bucketList(COUNT_BUCKETS)}`),
-    check('heartbeats_count_tasks_bucket', sql`${t.countTasks} IN ${bucketList(COUNT_BUCKETS)}`),
+    check(
+      'heartbeats_count_agents_bucket',
+      sql`${t.countAgents} IN ${bucketList(STORED_COUNT_RANGES)}`
+    ),
+    check(
+      'heartbeats_count_tasks_bucket',
+      sql`${t.countTasks} IN ${bucketList(STORED_COUNT_RANGES)}`
+    ),
     check(
       'heartbeats_count_relay_adapters_bucket',
-      sql`${t.countRelayAdapters} IN ${bucketList(COUNT_BUCKETS)}`
+      sql`${t.countRelayAdapters} IN ${bucketList(STORED_COUNT_RANGES)}`
     ),
   ]
 );

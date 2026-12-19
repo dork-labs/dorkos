@@ -56,7 +56,11 @@ export type TelemetryTurnEnding = (typeof TELEMETRY_TURN_ENDINGS)[number];
 
 // The families and the known model shapes live in `./telemetry-model-id`, the
 // one list `$ai_generation`'s `$ai_model` reads too.
-export { TELEMETRY_MODEL_FAMILIES, type TelemetryModelFamily } from './telemetry-model-id.js';
+export {
+  TELEMETRY_MODEL_FAMILIES,
+  telemetryModelId,
+  type TelemetryModelFamily,
+} from './telemetry-model-id.js';
 
 /**
  * The alias table, first match wins, read against the lowercased model id

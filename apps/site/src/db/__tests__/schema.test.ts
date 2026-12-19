@@ -1,6 +1,16 @@
+import { COUNT_BUCKETS, DURATION_BUCKETS } from '@dorkos/shared/telemetry-snapshot';
 import { getTableColumns, getTableName } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
+
+import { STORED_COUNT_RANGES, STORED_DURATION_RANGES } from '../telemetry-schema';
+
+describe('the stored telemetry ranges (DOR-5655)', () => {
+  it('allow exactly the ranges the app sends', () => {
+    expect([...STORED_COUNT_RANGES]).toEqual([...COUNT_BUCKETS]);
+    expect([...STORED_DURATION_RANGES]).toEqual([...DURATION_BUCKETS]);
+  });
+});
 
 import {
   account,

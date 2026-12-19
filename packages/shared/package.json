@@ -237,14 +237,6 @@
       "types": "./src/telemetry-forget.ts",
       "default": "./dist/telemetry-forget.js"
     },
-    "./telemetry-buckets": {
-      "types": "./src/telemetry-buckets.ts",
-      "default": "./dist/telemetry-buckets.js"
-    },
-    "./telemetry-model-id": {
-      "types": "./src/telemetry-model-id.ts",
-      "default": "./dist/telemetry-model-id.js"
-    },
     "./telemetry-registry": {
       "types": "./src/telemetry-registry.ts",
       "default": "./dist/telemetry-registry.js"

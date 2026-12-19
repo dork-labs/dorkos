@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { PGlite } from '@electric-sql/pglite';
-import { bucketCount, bucketDuration } from '@dorkos/shared/telemetry-buckets';
+import { bucketCount, bucketDuration } from '@dorkos/shared/telemetry-snapshot';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.setConfig({ testTimeout: 60_000 });
