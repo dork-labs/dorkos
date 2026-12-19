@@ -90,6 +90,15 @@ describe('workspace_snapshot at the ingest (DOR-5072)', () => {
     expect(forwarded?.batch[0].properties).not.toHaveProperty('$set');
   });
 
+  it('forwards a snapshot that names doe, from the one shared runtime list', async () => {
+    const runtimesConfigured = ['claude-code', 'doe'];
+    const { accepted, forwarded } = await send(
+      snapshot({ ...FIELDS, runtimesConfigured, $process_person_profile: false })
+    );
+    expect(accepted).toBe(1);
+    expect(forwarded?.batch[0].properties.runtimesConfigured).toEqual(runtimesConfigured);
+  });
+
   it('forwards a linked snapshot with a $set equal to its own fields', async () => {
     const { accepted, forwarded } = await send(snapshot({ ...FIELDS, $set: { ...FIELDS } }));
     expect(accepted).toBe(1);
