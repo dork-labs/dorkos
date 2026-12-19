@@ -364,6 +364,8 @@ export default function TelemetryPage() {
             DorkOS: <span className="font-mono">desktop</span>,{' '}
             <span className="font-mono">npm</span>, <span className="font-mono">homebrew</span>,{' '}
             <span className="font-mono">docker</span> or <span className="font-mono">other</span>).
+            Crash reports name them whether they come from the server, the Mac and Windows apps or
+            the command line.
           </p>
           <TelemetryEventTable />
         </section>

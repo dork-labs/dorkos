@@ -34,6 +34,7 @@ function getReporter(): DesktopErrorReporter {
     environment: app.isPackaged ? 'production' : 'development',
     appPath: app.getAppPath(),
     os: `${process.platform}-${process.arch}`,
+    platform: process.platform,
     readConfig: () => readUserConfig(resolveDataDirectory()),
     readInstanceId: () => readTelemetryId(resolveDataDirectory()),
     send: sendExceptionEvent,

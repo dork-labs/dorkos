@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { buildExceptionEvent, type SendExceptionEventOptions } from '@dorkos/shared/error-report';
 import { createErrorRateLimiter } from '@dorkos/shared/error-rate-limit';
 import { isTelemetryDebugEnabled, type TelemetryEnv } from '@dorkos/shared/telemetry-consent';
+import { telemetryInstallOs } from '@dorkos/shared/telemetry-envelope';
 import type { ExceptionEvent } from '@dorkos/shared/telemetry-events';
 
 import { desktopErrorReportingAllowed, type DesktopTelemetryConfig } from './consent';
@@ -19,6 +20,8 @@ export interface DesktopErrorReporterDeps {
   appPath: string;
   /** OS tag, e.g. `darwin-arm64`. */
   os: string;
+  /** `process.platform`, for the report's `installOs` fact (DOR-5731). */
+  platform: string;
   /** Read `config.json` now; called before every report. */
   readConfig: () => DesktopTelemetryConfig | null;
   /** The usage-data id (`./telemetry-id`), if there is one. Never creates it. */
@@ -50,9 +53,11 @@ export interface DesktopErrorReporter {
  *
  * Every report goes through the shared scrubber and builder
  * (`buildExceptionEvent`: no message, scrubbed frames) as surface `desktop`,
- * then the shared per-signature rate limit, then `send`. Consent is read
- * before every report (see `consent.ts`); until the environment the server
- * gets is known, a crash is held in memory, a few at most, and never sent.
+ * stamped with the install facts the server stamps on its own reports
+ * (DOR-5731: this OS, install kind `desktop`), then the shared per-signature
+ * rate limit, then `send`. Consent is read before every report (see
+ * `consent.ts`); until the environment the server gets is known, a crash is
+ * held in memory, a few at most, and never sent.
  *
  * @param deps - App facts and the reads and send it needs.
  */
@@ -67,7 +72,7 @@ export function createDesktopErrorReporter(deps: DesktopErrorReporterDeps): Desk
   async function report(error: unknown, resolved: TelemetryEnv): Promise<void> {
     try {
       if (!desktopErrorReportingAllowed(deps.readConfig(), resolved)) return;
-      const event = buildExceptionEvent({
+      const built = buildExceptionEvent({
         error,
         release: `dorkos@${deps.version}`,
         environment: deps.environment,
@@ -77,6 +82,11 @@ export function createDesktopErrorReporter(deps: DesktopErrorReporterDeps): Desk
         distinctId: deps.readInstanceId() ?? (runOnlyId ??= randomUUID()),
         dorkosVersion: deps.version,
       });
+      const event: ExceptionEvent = {
+        ...built,
+        installOs: telemetryInstallOs(deps.platform),
+        installChannel: 'desktop',
+      };
       if (!limiter.allow(event)) return;
       await deps.send(event, { debug: isTelemetryDebugEnabled(resolved) });
     } catch {

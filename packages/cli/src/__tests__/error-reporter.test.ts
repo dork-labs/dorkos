@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { telemetryInstallOs } from '@dorkos/shared/telemetry-envelope';
 
 import {
   initCliErrorReporting,
@@ -80,6 +81,8 @@ describe('initCliErrorReporting — consent + env gate', () => {
     delete process.env.DORKOS_TELEMETRY_DISABLED;
     delete process.env.DORKOS_TELEMETRY_DEBUG;
     delete process.env.DORKOS_TELEMETRY_SINK;
+    process.env.DORKOS_DISTRIBUTION = savedEnv.DORKOS_DISTRIBUTION;
+    if (savedEnv.DORKOS_DISTRIBUTION === undefined) delete process.env.DORKOS_DISTRIBUTION;
     process.env.NODE_ENV = savedEnv.NODE_ENV;
     vi.restoreAllMocks();
   });
@@ -128,6 +131,40 @@ describe('initCliErrorReporting — consent + env gate', () => {
     expect(body).not.toContain('sk-abcdefgh12345678');
     expect(body).toContain('"event":"$exception"');
     expect(body).toContain('"surface":"cli"');
+    vi.unstubAllGlobals();
+  });
+
+  it('capture names the install: its operating system and how the CLI was installed (DOR-5731)', async () => {
+    const dorkHome = makeDorkHome({ telemetry: { errorReporting: true } });
+    delete process.env.DORKOS_DISTRIBUTION;
+    const cases = [
+      ['/opt/homebrew/Cellar/dorkos/1.0.0/libexec/bin/cli.js', 'homebrew'],
+      ['/usr/lib/node_modules/dorkos/dist/bin/cli.js', 'npm'],
+      ['/srv/checkout/packages/cli/dist/bin/cli.js', 'other'],
+    ] as const;
+    for (const [entryPath, installChannel] of cases) {
+      const fetchSpy = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+      vi.stubGlobal('fetch', fetchSpy);
+      const reporter = initCliErrorReporting({ dorkHome, version: '0.46.0', entryPath });
+      await reporter!.capture(new Error('boom'));
+      const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+      const { events } = JSON.parse(init.body as string) as { events: Record<string, unknown>[] };
+      expect(events[0], entryPath).toMatchObject({
+        installOs: telemetryInstallOs(process.platform),
+        installChannel,
+      });
+    }
+    // The one inherited kind kept is the Docker image's own.
+    process.env.DORKOS_DISTRIBUTION = 'docker';
+    const fetchSpy = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', fetchSpy);
+    const entryPath = cases[1][0];
+    await initCliErrorReporting({ dorkHome, version: '0.46.0', entryPath })!.capture(
+      new Error('x')
+    );
+    expect(String((fetchSpy.mock.calls[0]![1] as RequestInit).body)).toContain(
+      '"installChannel":"docker"'
+    );
     vi.unstubAllGlobals();
   });
 
