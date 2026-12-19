@@ -310,13 +310,15 @@ function dispatcherFeed(
     stopAsked: (runId) =>
       store.get(runId)?.endingDetail.stopRequests?.some((asked) => asked.via === 'stop') === true,
 
-    // A stop the runtime answered `failed` or `not-running` stopped nothing.
-    anyStopAsked: (runId) =>
+    // A stop the runtime answered `failed` or `not-running` stopped nothing. Requests are
+    // only ever added while a turn runs, so a mark is a place in the list.
+    anyStopAsked: (runId, since = 0) =>
       store
         .get(runId)
-        ?.endingDetail.stopRequests?.some(
-          (asked) => asked.outcome !== 'failed' && asked.outcome !== 'not-running'
-        ) === true,
+        ?.endingDetail.stopRequests?.slice(since)
+        .some((asked) => asked.outcome !== 'failed' && asked.outcome !== 'not-running') === true,
+
+    stopMark: (runId) => store.get(runId)?.endingDetail.stopRequests?.length ?? 0,
 
     runOfQueueRow: ({ chatKey, queueMessageId }) =>
       store.transaction(() => {
