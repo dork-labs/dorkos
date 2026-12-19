@@ -32,6 +32,7 @@ import type {
 } from '@dorkos/shared/marketplace-schemas';
 import { isInstallSiblingName } from '@dorkos/shared/marketplace-schemas';
 import { canonicalSlotPath, devLinkStateOf, readDevLinks } from './dev-links/registry.js';
+import { rowFromDevLinkRecord, withDevLink } from './installed-dev-link-rows.js';
 import type { InstallRootDir } from './lib/install-roots.js';
 import { installKey, installRootsUnder, projectScopeRoot } from './lib/install-roots.js';
 import { readInstallMetadata, type InstallMetadata } from './installed-metadata.js';
@@ -169,10 +170,14 @@ export interface InstallationRecord {
  *
  * - `{ agents }` — every scope: the global roots, then each listed agent's
  *   project, one record per installation. `{ agents: [] }` is global-only.
+ *   `withoutLinks` leaves out, inside each agent's folder, every package folder
+ *   that is a symlink, and every dev link, before reading anything in it: a link
+ *   can lead out of the folder (DOR-5733). The global roots are unchanged.
  * - `{ projectPath }` — one project's merged view: the global roots with that
  *   project's installs merged over them, one record per install root and name.
  */
-export type InstallationView = { projectPath: string } | { agents: AgentScopeRef[] };
+export type InstallationView =
+  { projectPath: string } | { agents: AgentScopeRef[]; withoutLinks?: boolean };
 
 /**
  * Walk every install root under a single scope root ({@link installRootsUnder}:
@@ -183,10 +188,13 @@ export type InstallationView = { projectPath: string } | { agents: AgentScopeRef
  * `scope` and any agent identity.
  *
  * @param scopeRoot - `dorkHome`, or a project's {@link projectScopeRoot}.
+ * @param devLinks - The recorded dev links; none when the caller passes `withoutLinks`.
+ * @param withoutLinks - Skip every symlinked package before reading anything in it.
  */
 async function scanScopeRoot(
   scopeRoot: string,
-  devLinks: readonly DevLinkRecord[] = []
+  devLinks: readonly DevLinkRecord[] = [],
+  withoutLinks = false
 ): Promise<InstallationRecord[]> {
   const found: InstallationRecord[] = [];
   for (const { kind, dir } of installRootsUnder(scopeRoot)) {
@@ -201,6 +209,7 @@ async function scanScopeRoot(
     for (const entry of await listPackageDirEntries(dir)) {
       const packagePath = join(dir, entry);
       const symlinked = await isSymlink(packagePath);
+      if (withoutLinks && symlinked) continue;
       const devLink = symlinked ? linksHere.get(join(canonicalDir, entry)) : undefined;
       const state = devLink ? await devLinkStateOf(devLink) : undefined;
       if (devLink && state === 'active') {
@@ -225,42 +234,6 @@ async function scanScopeRoot(
     }
   }
   return found;
-}
-
-/** Mark a listed installation as the dev link it is. */
-function withDevLink(
-  record: InstallationRecord,
-  link: DevLinkRecord,
-  state: InstalledDevLink['state']
-): InstallationRecord {
-  return {
-    ...record,
-    linked: false,
-    package: {
-      ...record.package,
-      devLink: { path: link.target, state, parked: link.parked !== undefined },
-    },
-  };
-}
-
-/** The row for a dev link nothing readable is behind. */
-function rowFromDevLinkRecord(
-  link: DevLinkRecord,
-  kind: InstallRootDir,
-  state: InstalledDevLink['state']
-): InstallationRecord {
-  return {
-    kind,
-    metadata: null,
-    linked: false,
-    package: {
-      name: link.name,
-      version: 'unknown',
-      type: link.type,
-      installPath: link.slot,
-      devLink: { path: link.target, state, parked: link.parked !== undefined },
-    },
-  };
 }
 
 /**
@@ -289,7 +262,7 @@ export async function scanInstallationRecords(
   const devLinks = await readDevLinkRecords(dorkHome);
   return 'projectPath' in view
     ? scanProjectView(dorkHome, view.projectPath, devLinks)
-    : scanEveryScope(dorkHome, view.agents, devLinks);
+    : scanEveryScope(dorkHome, view.agents, devLinks, view.withoutLinks);
 }
 
 /** Tag a record with scope fields, leaving the rest as the walk read it. */
@@ -339,7 +312,8 @@ async function scanProjectView(
 async function scanEveryScope(
   dorkHome: string,
   agents: AgentScopeRef[],
-  devLinks: readonly DevLinkRecord[]
+  devLinks: readonly DevLinkRecord[],
+  withoutLinks = false
 ): Promise<InstallationRecord[]> {
   const globalRecords = (await scanScopeRoot(dorkHome, devLinks)).map((record) =>
     withScope(record, { scope: 'global' })
@@ -352,7 +326,12 @@ async function scanEveryScope(
     if (seenPaths.has(agent.projectPath)) continue;
     seenPaths.add(agent.projectPath);
 
-    for (const record of await scanScopeRoot(projectScopeRoot(agent.projectPath), devLinks)) {
+    const agentRoot = projectScopeRoot(agent.projectPath);
+    for (const record of await scanScopeRoot(
+      agentRoot,
+      withoutLinks ? [] : devLinks,
+      withoutLinks
+    )) {
       agentRecords.push(
         withScope(record, {
           scope: globalKeys.has(installKey(record.kind, record.package.name))
@@ -421,13 +400,15 @@ export async function scanInstalledPackages(
  * @param dorkHome - Resolved DorkOS data directory.
  * @param agents - Registered agents whose project dirs to scan
  *   (typically `meshCore.listWithPaths()`).
+ * @param options - `withoutLinks`: see {@link InstallationView}.
  * @returns Every installation found, tagged with scope and agent identity.
  */
 export async function scanInstallationsAcrossScopes(
   dorkHome: string,
-  agents: AgentScopeRef[]
+  agents: AgentScopeRef[],
+  options: { withoutLinks?: boolean } = {}
 ): Promise<InstalledPackage[]> {
-  const records = await scanInstallationRecords(dorkHome, { agents });
+  const records = await scanInstallationRecords(dorkHome, { agents, ...options });
   return records.map((r) => r.package);
 }
 

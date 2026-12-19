@@ -131,13 +131,10 @@ export async function countPackages(
   for (const { projectPath } of agents) {
     if (await staysInFolder(projectPath)) scopes.push({ projectPath });
   }
-  const installs = await scanInstallationsAcrossScopes(dorkHome, scopes);
   // The all-agents installs count as before. In an agent's folder, a symlinked
   // package and a dev link (a working copy that can live anywhere) are links
-  // out of the folder, so neither counts.
-  return installs.filter(
-    (install) => install.scope === 'global' || (!install.linked && install.devLink === undefined)
-  ).length;
+  // out of the folder: the scan leaves them out without reading them.
+  return (await scanInstallationsAcrossScopes(dorkHome, scopes, { withoutLinks: true })).length;
 }
 
 /**
