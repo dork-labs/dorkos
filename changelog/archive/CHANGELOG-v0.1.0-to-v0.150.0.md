@@ -1,7 +1,17 @@
-# Changelog archive: v0.1.0 – v0.149.0
+# Changelog archive: v0.1.0 – v0.150.0
 
 Released versions aged out of the top-level [CHANGELOG.md](../../CHANGELOG.md).
 See [changelog/README.md](../README.md) for the fragment workflow.
+
+## [0.150.0] - 2026-12-11
+
+### Added
+
+- A published Markdown doc now looks as it does in DorkOS's editor, in light and dark. Math (`$…$` and `$$…$$`) shows as formulas, `:::callout` blocks show as callouts, and wiki links show as plain text. Frontmatter is left out of the page. Mermaid diagrams stay as code for now, and the page still runs no script.
+
+### Changed
+
+- DorkOS opens sooner on installs with many mini apps: mini apps finish loading just after it opens, and anything that needs them waits for them instead of showing none.
 
 ## [0.149.0] - 2026-12-10
 
