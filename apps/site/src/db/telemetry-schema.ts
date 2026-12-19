@@ -14,16 +14,29 @@
  *
  * @module db/telemetry-schema
  */
+import { COUNT_BUCKETS, DURATION_BUCKETS } from '@dorkos/shared/telemetry-buckets';
+import { sql } from 'drizzle-orm';
 import {
   bigserial,
   boolean,
+  check,
   index,
-  integer,
   pgTable,
   text,
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
+
+/**
+ * A bucket list as a SQL `('a', 'b')` list for a CHECK constraint. The labels
+ * are fixed constants from `@dorkos/shared/telemetry-buckets`, never input.
+ */
+function bucketList(buckets: readonly string[]) {
+  for (const b of buckets) {
+    if (!/^[\w<+.-]+$/.test(b)) throw new Error(`bucket label not safe for SQL: ${b}`);
+  }
+  return sql.raw(`(${buckets.map((b) => `'${b}'`).join(', ')})`);
+}
 
 /**
  * `marketplace_install_events` — append-only event log for opt-in install
@@ -47,8 +60,8 @@ export const marketplaceInstallEvents = pgTable(
     type: text('type').notNull(),
     /** Install outcome — success | failure | cancelled. */
     outcome: text('outcome').notNull(),
-    /** Wall-clock duration of the install attempt in milliseconds. */
-    durationMs: integer('duration_ms').notNull(),
+    /** How long the install took, as a range from `DURATION_BUCKETS` (DOR-5655). */
+    duration: text('duration').notNull(),
     /** Optional error code (≤64 chars) when outcome is failure. */
     errorCode: text('error_code'),
     /**
@@ -73,6 +86,7 @@ export const marketplaceInstallEvents = pgTable(
   (t) => [
     index('idx_install_events_package_received').on(t.packageName, t.receivedAt.desc()),
     index('idx_install_events_marketplace_received').on(t.marketplace, t.receivedAt.desc()),
+    check('install_events_duration_bucket', sql`${t.duration} IN ${bucketList(DURATION_BUCKETS)}`),
   ]
 );
 
@@ -120,16 +134,24 @@ export const instanceHeartbeats = pgTable(
     tunnelEnabled: boolean('tunnel_enabled').notNull(),
     /** Whether this instance is device-linked to a DorkOS account (fleet signal). */
     cloudLinked: boolean('cloud_linked').notNull(),
-    /** Rough count of registered agents. */
-    countAgents: integer('count_agents').notNull(),
-    /** Rough count of scheduled tasks. */
-    countTasks: integer('count_tasks').notNull(),
-    /** Rough count of configured relay adapters. */
-    countRelayAdapters: integer('count_relay_adapters').notNull(),
+    /** Registered agents, as a range from `COUNT_BUCKETS` (DOR-5655). */
+    countAgents: text('count_agents').notNull(),
+    /** Scheduled tasks, as a range from `COUNT_BUCKETS`. */
+    countTasks: text('count_tasks').notNull(),
+    /** Configured relay adapters, as a range from `COUNT_BUCKETS`. */
+    countRelayAdapters: text('count_relay_adapters').notNull(),
     /** Timestamp of the most recent heartbeat. Server clock, never the client's. */
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('idx_heartbeats_received').on(t.receivedAt.desc())]
+  (t) => [
+    index('idx_heartbeats_received').on(t.receivedAt.desc()),
+    check('heartbeats_count_agents_bucket', sql`${t.countAgents} IN ${bucketList(COUNT_BUCKETS)}`),
+    check('heartbeats_count_tasks_bucket', sql`${t.countTasks} IN ${bucketList(COUNT_BUCKETS)}`),
+    check(
+      'heartbeats_count_relay_adapters_bucket',
+      sql`${t.countRelayAdapters} IN ${bucketList(COUNT_BUCKETS)}`
+    ),
+  ]
 );
 
 /** A row read from `instance_heartbeats`. */

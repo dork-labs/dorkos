@@ -17,7 +17,7 @@ const VALID_EVENT = {
   marketplace: 'dorkos-community',
   type: 'agent' as const,
   outcome: 'success' as const,
-  durationMs: 1234,
+  duration: '1-5s',
   installId: '7c6d2b9a-9f44-4f3a-bf67-3f3aa6bbf7c4',
   dorkosVersion: '0.4.2',
   sourceType: 'github' as const,
@@ -191,12 +191,32 @@ describe('POST /api/telemetry/install', () => {
         marketplace: 'dorkos-community',
         type: 'agent',
         outcome: 'success',
-        durationMs: 1234,
+        duration: '1-5s',
         errorCode: 'rate_limited',
         installId: VALID_EVENT.installId,
         dorkosVersion: '0.4.2',
         sourceType: 'github',
       });
+    });
+
+    it("stores an older install's exact durationMs as its range, never the number", async () => {
+      const old: Record<string, unknown> = { ...VALID_EVENT, durationMs: 42_000 };
+      delete old.duration;
+      expect((await POST(makeRequest(old))).status).toBe(200);
+      const inserted = mockValues.mock.calls[0][0] as Record<string, unknown>;
+      expect(inserted.duration).toBe('30s-2m');
+      expect(inserted).not.toHaveProperty('durationMs');
+    });
+
+    it.each([
+      ['both duration and durationMs', { durationMs: 1234 }],
+      ['a duration that is not a range', { duration: '4321' }],
+      ['a negative durationMs', { duration: undefined, durationMs: -1 }],
+      ['a fractional durationMs', { duration: undefined, durationMs: 1.5 }],
+      ['neither', { duration: undefined }],
+    ])('refuses %s with 400', async (_label, change) => {
+      expect((await POST(makeRequest({ ...VALID_EVENT, ...change }))).status).toBe(400);
+      expect(mockValues).not.toHaveBeenCalled();
     });
 
     it('coerces missing errorCode to null', async () => {
@@ -251,7 +271,7 @@ describe('POST /api/telemetry/install', () => {
         marketplace: VALID_EVENT.marketplace,
         type: VALID_EVENT.type,
         outcome: VALID_EVENT.outcome,
-        durationMs: VALID_EVENT.durationMs,
+        duration: VALID_EVENT.duration,
         errorCode: null,
         installId: VALID_EVENT.installId,
         dorkosVersion: VALID_EVENT.dorkosVersion,

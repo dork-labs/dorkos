@@ -139,6 +139,15 @@ describe('ai-metadata reporter wire shape', () => {
     expect(typeof props.$ai_trace_id).toBe('string');
   });
 
+  it('sends an unknown model as other, with none of its id anywhere in the event', async () => {
+    registerAiMetadataReporter(baseOptions());
+    reportAiTurn({ ...TURN, model: 'ft:gpt-4o:acme-legal:contracts-v2' });
+    await flushAiMetadata();
+    const [event] = sentEvents();
+    expect((event.properties as Record<string, unknown>).$ai_model).toBe('other');
+    expect(JSON.stringify(event)).not.toMatch(/acme|contracts|ft:/);
+  });
+
   it('mints a distinct trace id per turn', async () => {
     registerAiMetadataReporter(baseOptions());
     reportAiTurn(TURN);

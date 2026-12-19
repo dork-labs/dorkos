@@ -9,7 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import os from 'node:os';
 import { UserConfigSchema } from '@dorkos/shared/config-schema';
-import type { HeartbeatCounts } from '@dorkos/shared/telemetry-payloads';
+import type { HeartbeatCountValues } from '@dorkos/shared/heartbeat-telemetry';
 import { telemetryDropCounts } from '@dorkos/shared/telemetry-registry';
 
 const { mockReadFile, mockWriteFile, mockMkdir } = vi.hoisted(() => ({
@@ -51,7 +51,9 @@ const ALLOWED_KEYS = [
   'counts',
 ] as const;
 
-const counts: HeartbeatCounts = { agents: 4, tasks: 2, relayAdapters: 1 };
+const counts: HeartbeatCountValues = { agents: 37, tasks: 2, relayAdapters: 1 };
+/** The same counts as the heartbeat sends them: ranges only (DOR-5655). */
+const sentCounts = { agents: '21-50', tasks: '2-5', relayAdapters: '1' };
 
 let deliver = vi.fn<DeliverTelemetry>();
 
@@ -206,7 +208,8 @@ describe('heartbeat-reporter', () => {
       for (const key of Object.keys(body)) {
         expect(allowed.has(key)).toBe(true);
       }
-      expect(body.counts).toEqual(counts);
+      expect(body.counts).toEqual(sentCounts);
+      expect(JSON.stringify(body.counts)).not.toContain('37');
       expect(body.dorkosVersion).toBe(DORKOS_VERSION);
     });
 
@@ -273,9 +276,7 @@ describe('heartbeat-reporter', () => {
 
     it('drops and counts a heartbeat the telemetry registry refuses, sending nothing', async () => {
       const before = telemetryDropCounts().heartbeat_sent ?? 0;
-      await maybeSendHeartbeat(
-        makeOptions({ collectCounts: () => ({ agents: 2.5, tasks: -1, relayAdapters: 0 }) })
-      );
+      await maybeSendHeartbeat(makeOptions({ runtimesConfigured: ['x'.repeat(65)] }));
       expect(deliver).not.toHaveBeenCalled();
       expect(telemetryDropCounts().heartbeat_sent).toBe(before + 1);
     });
@@ -283,17 +284,14 @@ describe('heartbeat-reporter', () => {
     it('in debug mode names the failing fields, never their values', async () => {
       const writeSpy = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
       await maybeSendHeartbeat(
-        makeOptions({
-          debug: true,
-          collectCounts: () => ({ agents: 2.5, tasks: -1, relayAdapters: 0 }),
-        })
+        makeOptions({ debug: true, runtimesConfigured: ['made-up-runtime'.padEnd(65, 'x')] })
       );
       const printed = writeSpy.mock.calls.map(([line]) => String(line)).join('');
       writeSpy.mockRestore();
       expect(printed).toContain(
-        'dropped: heartbeat_sent, failed registry check at counts.agents, counts.tasks'
+        'dropped: heartbeat_sent, failed registry check at runtimesConfigured.0'
       );
-      expect(printed).not.toContain('2.5');
+      expect(printed).not.toContain('made-up-runtime');
     });
   });
 
@@ -333,7 +331,7 @@ describe('heartbeat-reporter', () => {
         runtimesConfigured: ['claude-code'],
         tunnelEnabled: false,
         cloudLinked: false,
-        counts,
+        counts: sentCounts,
       });
     });
   });

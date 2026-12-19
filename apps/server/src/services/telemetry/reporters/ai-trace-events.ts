@@ -10,6 +10,7 @@
 import { randomUUID } from 'crypto';
 
 import type { AiGenerationEvent } from '@dorkos/shared/telemetry-events';
+import { telemetryModelId } from '@dorkos/shared/telemetry-model-id';
 import type { TelemetryRuntime } from '@dorkos/shared/telemetry-product-events';
 import type { TelemetryWirePayloads } from '@dorkos/shared/telemetry-registry';
 
@@ -106,7 +107,8 @@ function generationEvent(turn: QueuedAiTurn, envelope: Envelope): AiGenerationCa
       $ai_trace_id: turn.traceId ?? randomUUID(),
       ...(turn.traceId !== null ? { $ai_parent_id: turn.traceId } : {}),
       $ai_provider: aiProviderFor(metadata.runtime),
-      ...(metadata.model !== undefined ? { $ai_model: metadata.model } : {}),
+      // A known public model id or `other`; never the raw id (DOR-5655).
+      ...(metadata.model !== undefined ? { $ai_model: telemetryModelId(metadata.model) } : {}),
       ...(metadata.inputTokens !== undefined ? { $ai_input_tokens: metadata.inputTokens } : {}),
       ...(metadata.outputTokens !== undefined ? { $ai_output_tokens: metadata.outputTokens } : {}),
       $ai_latency: metadata.latencyMs / 1000,
