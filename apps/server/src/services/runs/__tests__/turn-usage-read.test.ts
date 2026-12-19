@@ -219,6 +219,17 @@ describe('each grouping', () => {
     );
     expect(second.groups.map((group) => group.key)).toEqual(['chat-demo-2']);
     expect(second.nextCursor).toBeNull();
+    // A cursor past every group, however long, is an empty last page.
+    const past = turnUsageReport({ groupBy: 'chat', ...window, cursor: '9'.repeat(40) }, HERE, ALL);
+    expect(past).toMatchObject({ groups: [], nextCursor: null });
+  });
+
+  it('reads an agent caller’s chats however many there are', () => {
+    // Past SQLite's cap on bound values (32,766), were each chat one of them.
+    const many = new Set(Array.from({ length: 40_000 }, (_, i) => `chat-demo-many-${i}`));
+    many.add('chat-demo-2');
+    const groups = getRunRecord()!.usage.summarize({ groupBy: 'chat', ...window, onlyChats: many });
+    expect(groups.map((group) => group.key)).toEqual(['chat-demo-2']);
   });
 
   it('reads only the chats an agent caller may read', () => {

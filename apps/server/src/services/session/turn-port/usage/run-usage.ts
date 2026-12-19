@@ -139,13 +139,20 @@ export function meterRunUsage(options: RunUsageMeterOptions): RunUsageMeter {
   let sawEvent = false;
   let cutByPause = false;
   // The Stop button, a chat stop, the turn port's stop and a pause each write
-  // their request on the run, so that is where a stop from outside is read.
-  const stopAsked = (): boolean => stopRequested || runRecordsStop(runId);
+  // their request on the run, so that is where a stop from outside is read:
+  // only one asked during this turn, never one left from the run's earlier try.
+  const since = runStopMark(runId);
+  const stopAsked = (): boolean => stopRequested || runRecordsStop(runId, since);
+  // Whether a stop was asked by the turn's last `done`: once the turn has
+  // finished, a Stop pressed before its run ends does not make it stopped.
+  let stopByDone: boolean | undefined;
 
   return {
     see: (event) => {
       sawEvent = true;
       fold.see(event);
+      if (event.type === 'done') stopByDone = stopAsked();
+      else if (fold.open) stopByDone = undefined;
     },
     noteStop: () => void (stopRequested = true),
     noteHeld: () => void (held = true),
@@ -161,7 +168,7 @@ export function meterRunUsage(options: RunUsageMeterOptions): RunUsageMeter {
       ended = true;
       let harvest: RunUsageHarvest;
       try {
-        harvest = fold.harvest(end, Date.now() - startedAt, stopAsked());
+        harvest = fold.harvest(end, Date.now() - startedAt, stopByDone ?? stopAsked());
       } catch (err) {
         logger.warn('[run-usage] could not read a turn’s usage', { runId, runtime, ...why(err) });
         return;
@@ -206,14 +213,28 @@ export function noteHolds(opts: MessageOpts, meter: RunUsageMeter): MessageOpts 
   };
 }
 
-/** Whether the run records a Stop; a read that fails reads as no, with a warning. */
-function runRecordsStop(runId: string | undefined): boolean {
+/**
+ * Whether the run records a Stop asked after `since`; a read that fails reads
+ * as no, with a warning.
+ */
+function runRecordsStop(runId: string | undefined, since: number): boolean {
   if (runId === undefined) return false;
   try {
-    return turnFacts()?.dispatcher.anyStopAsked(runId) === true;
+    return turnFacts()?.dispatcher.anyStopAsked(runId, since) === true;
   } catch (err) {
     logger.warn('[run-usage] could not read whether a Stop was asked', { runId, ...why(err) });
     return false;
+  }
+}
+
+/** Where the run's stop requests stand as its turn starts; 0 when unknown. */
+function runStopMark(runId: string | undefined): number {
+  if (runId === undefined) return 0;
+  try {
+    return turnFacts()?.dispatcher.stopMark(runId) ?? 0;
+  } catch (err) {
+    logger.warn('[run-usage] could not read the run’s stops', { runId, ...why(err) });
+    return 0;
   }
 }
 

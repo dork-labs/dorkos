@@ -189,7 +189,13 @@ export function turnUsageReport(
   }
   const onlyChats = readableChats(context, ledger.chatsIn(from, to));
   const groupBy = grouping.data;
-  const all = ledger.summarize({
+  // The order is the ledger's (cost, then key), so a page's place is its offset.
+  // One group past the page says whether another follows.
+  // Held to a whole number SQLite can bind: a cursor of any length is only digits.
+  const start =
+    input.cursor === undefined ? 0 : Math.min(Number(input.cursor), Number.MAX_SAFE_INTEGER);
+  const limit = Number(input.limit ?? 100);
+  const page = ledger.summarize({
     groupBy,
     from,
     to,
@@ -199,18 +205,16 @@ export function turnUsageReport(
     ...(input.utcOffsetMinutes !== undefined
       ? { utcOffsetMinutes: Number(input.utcOffsetMinutes) }
       : {}),
+    offset: start,
+    limit: limit + 1,
   });
-  // The order is the ledger's (cost, then key), so a page's place is its offset.
-  const start = input.cursor === undefined ? 0 : Number(input.cursor);
-  const limit = Number(input.limit ?? 100);
-  const groups = all.slice(start, start + limit);
-  const next = start + groups.length;
+  const groups = page.slice(0, limit);
   return {
     groupBy,
     from,
     to,
     groups,
-    nextCursor: next < all.length ? String(next) : null,
+    nextCursor: page.length > limit ? String(start + limit) : null,
     // The oldest kept turn is the whole ledger's, so a caller held to some chats
     // (an agent) is not told it.
     since: onlyChats ? null : ledger.firstAt(),

@@ -164,8 +164,17 @@ export interface DispatcherRunFeed {
    * {@link stopAsked}, a pause counts.
    *
    * @param runId - The run.
+   * @param since - Count only the stops asked after this {@link stopMark}; all of them when left out.
    */
-  anyStopAsked(runId: string): boolean;
+  anyStopAsked(runId: string, since?: number): boolean;
+  /**
+   * Where the run's stop requests stand now, for {@link anyStopAsked}'s `since`: a
+   * turn's meter takes it at the start, so a stop left from a run's earlier try
+   * (a pause cut it, and it runs again under the same id) never counts for this one.
+   *
+   * @param runId - The run.
+   */
+  stopMark(runId: string): number;
   /**
    * The run of a queue row this process is adopting: the one its acceptance
    * wrote, its `paused` wait cleared (transition 3) since a re-arm is what a

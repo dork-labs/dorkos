@@ -13,7 +13,8 @@
  * or one another computer owns, is refused; the first write wins and a
  * second is refused, never written over; prune removes rows older than the
  * limit and keeps newer ones; clear removes them all; a read counts turns
- * with no cost, reads one model when asked, and names its oldest row's time.
+ * with no cost, reads one model when asked, names its oldest row's time, and
+ * cuts one page of its order by offset and limit.
  *
  * What it does not: who may clear or change the retention (the route and the
  * config door check that), and that nothing kept reaches telemetry (tested at
@@ -199,6 +200,27 @@ export function turnUsageConformance(
       expect(
         ledger.store.summarize({ groupBy: 'chat', ...window, onlyChats: new Set(['chat-demo-b']) })
       ).toEqual([expect.objectContaining({ key: 'chat-demo-b', turns: 1 })]);
+    });
+
+    it('cuts one page of its order: an offset, then at most a limit', async () => {
+      const ledger = await makeLedger();
+      ledger.setNow('2026-11-20T10:00:00.000Z');
+      for (const [chat, costUsd] of [
+        ['chat-demo-a', 3],
+        ['chat-demo-b', 2],
+        ['chat-demo-c', 1],
+      ] as const) {
+        const runId = await ledger.addRun(MAC, chat);
+        ledger.store.record({ ...factFor(runId), costUsd }, MAC);
+      }
+      const window = { from: '2026-11-01T00:00:00.000Z', to: '2026-12-01T00:00:00.000Z' };
+      const keys = (page: { offset?: number; limit?: number }) =>
+        ledger.store.summarize({ groupBy: 'chat', ...window, ...page }).map((group) => group.key);
+      expect(keys({})).toEqual(['chat-demo-a', 'chat-demo-b', 'chat-demo-c']);
+      expect(keys({ limit: 2 })).toEqual(['chat-demo-a', 'chat-demo-b']);
+      expect(keys({ offset: 1, limit: 1 })).toEqual(['chat-demo-b']);
+      expect(keys({ offset: 2 })).toEqual(['chat-demo-c']);
+      expect(keys({ offset: 3, limit: 5 })).toEqual([]);
     });
 
     it('counts turns with no cost, reads one model, and says when its oldest row was kept', async () => {

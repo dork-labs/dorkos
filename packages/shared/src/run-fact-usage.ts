@@ -209,6 +209,10 @@ export interface TurnUsageQuery {
    * the reader's clock (`-360` for UTC-6). `0` when not given.
    */
   utcOffsetMinutes?: number;
+  /** Skip this many groups, in the read's order, for a page after the first. `0` when not given. */
+  offset?: number;
+  /** At most this many groups; every group when not given. */
+  limit?: number;
 }
 
 /**
@@ -254,8 +258,9 @@ export interface TurnUsageStore {
    */
   chatsIn(from: string, to: string): string[];
   /**
-   * The turns in a window, grouped and totalled, biggest cost first. An agent
-   * group's name is joined from the agents the space knows today.
+   * The turns in a window, grouped and totalled, biggest cost first, then by
+   * key; `offset` and `limit` cut one page of that order. An agent group's name
+   * is joined from the agents the space knows today.
    *
    * @param query - The grouping, the window and, for an agent caller, its chats.
    */

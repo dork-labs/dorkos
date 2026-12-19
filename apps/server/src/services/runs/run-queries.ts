@@ -276,7 +276,12 @@ function usageWindow(
   return and(
     gte(turnUsage.createdAt, query.from),
     lt(turnUsage.createdAt, query.to),
-    ...(query.onlyChats ? [inArray(turnRuns.sessionId, [...query.onlyChats])] : []),
+    // One bound value however many chats: an IN list of one per chat could pass SQLite's cap.
+    ...(query.onlyChats
+      ? [
+          sql`${turnRuns.sessionId} IN (SELECT value FROM json_each(${JSON.stringify([...query.onlyChats])}))`,
+        ]
+      : []),
     ...(query.agentId !== undefined ? [sql`${usageAgent} = ${query.agentId}`] : []),
     ...(query.model !== undefined ? [eq(turnUsage.model, query.model)] : [])
   );
@@ -288,7 +293,7 @@ function usageWindow(
  * agent and the chat are read from the run row, never copied into the ledger.
  *
  * @param db - The database.
- * @param query - The grouping, the window and, for an agent caller, its chats.
+ * @param query - The grouping, the window, for an agent caller its chats, and the page.
  */
 export function selectTurnUsageGroups(
   db: Db,
@@ -298,6 +303,8 @@ export function selectTurnUsageGroups(
   const key = usageGroupKey(query.groupBy, query.utcOffsetMinutes);
   const sum = (column: (typeof turnUsage)[UsageTotal]) =>
     sql<number>`coalesce(sum(${column}), 0)`.mapWith(Number);
+  // No limit asked is every group: SQLite takes no OFFSET without a LIMIT.
+  const limit = query.limit ?? Number.MAX_SAFE_INTEGER;
   return db
     .select({
       key,
@@ -327,6 +334,8 @@ export function selectTurnUsageGroups(
     .where(usageWindow(query))
     .groupBy(key)
     .orderBy(desc(sql`coalesce(sum(${turnUsage.costUsd}), 0)`), key)
+    .limit(limit)
+    .offset(query.offset ?? 0)
     .all();
 }
 
