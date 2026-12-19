@@ -95,10 +95,9 @@ case "$cmd" in
     fi
     repeats=$("$gate" --repeat-failure "$src" 2>/dev/null) || { echo "KEEP unreadable-payload"; exit 2; }
     # Only a required check can eject, so only a required check can make a
-    # repeat. Others fail in the queue without ejecting anything: security-gate
-    # is red on every merge group that touches a security path, by design, so
-    # two ejections for two different reasons would both list it and read as a
-    # repeat. A required-check list that cannot be read keeps the entry.
+    # repeat. Others fail in the queue without ejecting anything: an advisory
+    # check that is red on many merge groups by design would be listed by two
+    # ejections for two different reasons and read as a repeat. A required-check list that cannot be read keeps the entry.
     required=$(jq -r '.contexts[]? | strings' "$required_file" 2>/dev/null)
     if [[ -z "$required" ]]; then
       echo "KEEP required-checks-unknown"

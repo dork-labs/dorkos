@@ -2,7 +2,7 @@
 id: 261118-163235
 title: security-gate lists every file of a 300+ file queued commit instead of refusing it
 kind: incident-fix
-status: proposed
+status: reverted
 actor: agent
 gates:
   - wf.security-gate.security-gate
@@ -28,3 +28,5 @@ On `merge_group`, the gate reads each queued entry's files from `compare(base...
 - **Still fails closed:** the head must have exactly one parent, equal to the entry's base; any API error, malformed page or repeat refuses; 3,000 files or more refuses (GitHub's cap there); and the full list must contain every one of compare's 300 files, or it refuses.
 
 Revert if a merge_group run passes an entry whose full file list was not read, or if the gate's merge_group duration nears its 5-minute limit on a large entry.
+
+Retired 2026-12-19 with the workflow it changed (ledger 261219-225240): pr-gates is Security's only check.

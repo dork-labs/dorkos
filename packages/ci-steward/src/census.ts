@@ -339,7 +339,7 @@ function checkDocBlocks(root: string, files: HandFiles, fix: boolean, fixed: str
  * Security's M4). A workflow other than those two, or any script under
  * `scripts/` or `.github/scripts/` (a script extension, or none at all),
  * that names `known-failures` or `--known` is a finding, so wiring the list
- * into another gate (security-gate, security-verdict, pr-gates, scripts-test,
+ * into another gate (security-verdict, pr-gates, scripts-test,
  * fixtures, harness), directly or through a script that hands `--known` to
  * quarantine-gate, cannot happen quietly.
  *

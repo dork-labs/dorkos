@@ -81,10 +81,11 @@ tracked:
   - id: tracked.security-review-verdict-rate
     unit: ratio
     definition: >-
-      Share of same-repository pull request heads into main that get a
+      Share of same-repository pull request heads into main that got a
       security-review commit status within 10 minutes of their first
-      security-review-request run (ledger 261208-100255). Read by hand from
-      the runs and each head's statuses; not computed by the daily collector.
+      security-review-request run (ledger 261208-100255). Retired on
+      2026-12-19 with both workflows (ledger 261219-225240); kept so that
+      ledger entry still names a catalogue id. Nothing measures it now.
   - id: tracked.gate-start-detect
     unit: minutes
     definition: >-

@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {
   joinPathEntries,
-  pathPatternFromWorkflow,
   securityDeepPathPattern,
   securityPathPattern,
   touchesSecurity,
@@ -24,15 +23,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 
 test('gate pattern equals Security reference and the installed interim checker', () => {
   assert.equal(securityPathPattern(), reference, 'the gate reads another list than the reference');
-  // security-gate.yml keeps a copy of both lists until it is retired: an older
-  // base copy of security-gate.mjs still reads them from its env.
-  const workflow = readFileSync(resolve(root, '.github/workflows/security-gate.yml'), 'utf8');
-  assert.equal(pathPatternFromWorkflow(workflow), reference, 'workflow copy differs from the list');
-  assert.equal(
-    /^ {2}SECURITY_DEEP_PATH_PATTERN: '(.+)'$/m.exec(workflow)?.[1],
-    securityDeepPathPattern(),
-    'workflow copy of the deep-review list differs from its home'
-  );
+  assert.ok(securityDeepPathPattern(), 'the deep-review list is missing');
   // The host-only interim checker is deliberately absent on CI. Its reviewed
   // snapshot above always runs; a local installation must also match directly.
   const common = execFileSync('git', ['rev-parse', '--git-common-dir'], {
@@ -66,12 +57,8 @@ test('the approval helper shows Dorian the same gate pattern', () => {
   assert.equal(joinPathEntries(copy), reference, 'Policy.swift gatePathEntries differs');
 });
 
-test('the three homes hold the same entries, one per line, in the same order', () => {
-  const workflow = readFileSync(resolve(root, '.github/workflows/security-gate.yml'), 'utf8');
-  const block = /^ {2}SECURITY_PATH_PATTERN: \|-\n((?: {4}.*\n)+)/m.exec(workflow)?.[1];
-  assert.ok(block, 'the workflow list is not a literal block');
+test('the two homes hold the same entries, one per line, in the same order', () => {
   const fixture = entriesOf(referenceList);
-  assert.deepEqual(entriesOf(block), fixture, 'workflow copy entries differ from the list');
   assert.deepEqual(
     entriesOf(swiftList() ?? ''),
     fixture,
@@ -154,7 +141,7 @@ const additions = [
   // pr-gates trusts, the findings recipients, anything added later), and so are
   // pr-gates' check script and the findings script. Their fixtures stay ungated.
   ['ci/security/review-lens.md', 'ci/securityx.md'],
-  ['ci/security/allowed_signers', 'ci/security-gate-promotion.md'],
+  ['ci/security/allowed_signers', 'ci/security-verdict-app.md'],
   // How Security's sign-offs are counted, sourced by pr-gates-check.sh and release-gate.sh.
   ['ci/security/signoff.sh', 'scripts/lib/signoff.sh'],
   ['ci/security/findings-recipients.txt', 'docs/ci/security/findings-recipients.txt'],
@@ -901,20 +888,6 @@ for (const [match, miss] of [
     assert.equal(touchesSecurity([{ filename: miss }], reference), false, miss);
   });
 }
-
-test('both trusted gate workflows pin all actions to full commit SHAs', () => {
-  // The initializer has two jobs since the base-copy verdict (pull requests and merge_group).
-  for (const [name, count] of [
-    ['security-gate.yml', 2],
-    ['security-review-initialize.yml', 4],
-  ]) {
-    const workflow = readFileSync(new URL(`../workflows/${name}`, import.meta.url), 'utf8');
-    const uses = [...workflow.matchAll(/^\s*- uses:\s+([^\s#]+)/gm)].map((match) => match[1]);
-    assert.equal(uses.length, count, name);
-    for (const action of uses)
-      assert.match(action, /^actions\/(checkout|setup-node)@[0-9a-f]{40}$/);
-  }
-});
 
 // Keep this fixture byte-for-byte aligned with marketplace S3b (PR #121).
 const variantBytes = readFileSync(

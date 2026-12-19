@@ -4,7 +4,7 @@ title: The security gate counts the whole desktop app
 kind: hygiene
 status: proposed
 actor: agent
-gates: [wf.security-gate.security-gate, wf.security-review-initialize.initialize]
+gates: []
 prs: [3224]
 ratchet-release: []
 field-changes: []
@@ -31,3 +31,5 @@ touch `apps/desktop/` and reading their `security-review` status.
 No required check, permission, timeout or ruleset change. Cost: every desktop PR
 waits for Security. Revert only for a shown false classification, never to clear
 a pending review.
+
+Retired gate ids dropped 2026-12-19 (ledger 261219-225240): wf.security-gate.security-gate, wf.security-review-initialize.initialize; the label-era workflow is gone, its change lives on in .github/scripts/fixtures/ (the Security path lists).

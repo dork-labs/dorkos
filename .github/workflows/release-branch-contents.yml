@@ -29,7 +29,8 @@ name: release-branch-contents
 # rule that grades it (the same guard as no-code-scope.sh in test.yml, Security
 # #3238). This YAML itself still comes from the pull request's merge ref, as for
 # every `pull_request` workflow; pinning it to main takes a required WORKFLOW in
-# the release ruleset (like security-gate), which is Security's call.
+# the release ruleset (an organization rule, as pr-gates has on main), which is
+# Security's call.
 #
 # `release/**`, not `release/v*`, so a pull request into a misnamed branch goes
 # red with a reason instead of leaving a required check pending forever. The

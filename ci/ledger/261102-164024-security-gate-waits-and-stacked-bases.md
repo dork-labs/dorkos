@@ -2,7 +2,7 @@
 id: 261102-164024
 title: security-gate waits instead of failing on a PR that is only unlabelled, and re-runs when a stacked layer's base moves
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates:
   - wf.security-gate.security-gate
@@ -33,3 +33,5 @@ A base that moves mid-run starts the run over on the new base, reading the files
 `security-review` is still not required, and must not be until the Security App exists (#3426's condition). Until then `arm.sh` refuses unlabelled PRs on its own. DOR-3679's merge-tail arms on `security-gate` passing, so the DOR-3686 PR, which makes it read `security-review` instead, must merge before this one.
 
 Revert if an unlabelled or stale-labelled PR reaches the queue with `security-gate` green and nothing else stops it.
+
+Retired 2026-12-19 with the workflow it changed (ledger 261219-225240): pr-gates is Security's only check.

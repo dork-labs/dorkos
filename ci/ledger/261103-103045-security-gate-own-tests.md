@@ -6,7 +6,6 @@ status: proposed
 actor: agent
 gates:
   - wf.scripts-test.fixtures
-  - wf.security-gate.security-gate
 prs: []
 ratchet-release: []
 field-changes: []
@@ -24,3 +23,5 @@ field-changes: []
 ## Hypothesis
 
 Nothing measurable moves. Revert the step if it adds real time to `fixtures` or fails on the runner's checkout for reasons unrelated to the gate.
+
+Retired gate ids dropped 2026-12-19 (ledger 261219-225240): wf.security-gate.security-gate; the label-era workflow is gone, its change lives on in scripts-test.yml's fixtures job, which runs the Security path list tests.

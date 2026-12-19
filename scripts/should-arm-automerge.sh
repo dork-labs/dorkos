@@ -51,8 +51,7 @@
 #     "labels": [{"name": "hold"}],
 #     "unresolvedThreads": 0,
 #     "checks": [{"name": "typecheck", "bucket": "pass"},
-#                {"name": "security-gate", "bucket": "pass"},
-#                {"name": "security-review", "bucket": "pass"}],
+#                {"name": "pr-gates", "bucket": "pass"}],
 #     "headSince": "2026-09-21T15:02:45Z",
 #     "queueRemovals": [{"at": "2026-09-21T14:10:19Z",
 #                        "failedChecks": ["browser-shard (2/6)", "browser-test"]}]
@@ -244,32 +243,17 @@ verdict=$(jq -r --argjson hold "$HOLD_LABELS" --argjson repeat "$REPEAT_EJECTION
   elif (checks_readable | not)                      then "SKIP checks-unreadable"
   elif ((buckets) | length) == 0                    then "SKIP no-checks"
 
-  # The approval of Security, as the security-gate job decides it for this head: on
-  # a security path, `security-reviewed` added after the last push and no hold
-  # (`.github/scripts/security-gate.mjs`). Its ruleset is not enforced yet, so
-  # nothing else stops the queue merging a PR whose label predates its head.
-  # The job is the one source of that rule, so it is required here by name,
-  # affirmatively: no row (not created yet, or renamed) arms nothing.
-  elif ([.checks[] | select(.name == "security-gate")] | length) == 0
-                                                    then "SKIP security-gate-missing"
-  elif ([.checks[] | select(.name == "security-gate")
+  # The sign-off of Security at this head, as the required `pr-gates` check decides
+  # it (scripts/pr-gates-check.sh, run from main). Required here by name,
+  # affirmatively: no row (not created yet, or renamed) arms nothing, and a
+  # pending, failed, cancelled or skipped row refuses before the bucket rules
+  # below, so a missing sign-off is never read as an ordinary check in flight.
+  elif ([.checks[] | select(.name == "pr-gates")] | length) == 0
+                                                    then "SKIP pr-gates-missing"
+  elif ([.checks[] | select(.name == "pr-gates")
          | (.bucket // "") | (if type == "string" then ascii_downcase else "" end)]
         | any(. != "pass"))
-                                                    then "SKIP security-gate-not-passed"
-
-  # The verdict from main at this head (DOR-3686). `security-gate` runs the PR copy
-  # of the gate, so a PR that edits the gate passes its own check, and it passes while a
-  # PR is only waiting for its label or for `hold` to come off (DOR-4459; a held PR
-  # is refused above anyway). `security-review` is the commit status that
-  # the copy on main writes from `pull_request_target` (#3426): `success` only for a
-  # label at this head, from a person, with no hold. Pending, failure or no row
-  # all refuse here, before the bucket rules below, so a pending verdict is never
-  # read as an ordinary check still in flight. A workflow a PR adds can still
-  # forge this status until the Security App exists; arm.sh stays the arming path.
-  elif ([.checks[] | select(.name == "security-review")
-         | (.bucket // "") | (if type == "string" then ascii_downcase else "" end)]
-        | (length == 0 or any(. != "pass")))
-                                                    then "SKIP security-review-not-passed"
+                                                    then "SKIP pr-gates-not-passed"
   elif ((buckets) | any(. == "fail"))               then "SKIP failing-checks"
   elif ((buckets) | any(. == "cancel"))             then "SKIP cancelled-checks"
   elif ((buckets) | any(. == "pending"))            then "SKIP checks-in-flight"
