@@ -85,6 +85,7 @@ let stop: () => void;
 let deliverMock: ReturnType<typeof vi.fn<DeliverTelemetry>>;
 let usageOn: boolean;
 let linked: boolean;
+let doeOn: boolean;
 let today: Date;
 
 beforeEach(() => {
@@ -93,6 +94,7 @@ beforeEach(() => {
   deliverMock = vi.fn<DeliverTelemetry>().mockResolvedValue(undefined);
   usageOn = true;
   linked = false;
+  doeOn = false;
   today = new Date('2026-12-08T09:00:00Z');
   stop = () => {};
 });
@@ -122,6 +124,7 @@ function start(readCounts: () => Promise<WorkspaceCounts | null> = async () => C
     checkIntervalMs: 1000,
     snapshotFirstCheckMs: 10,
     readWorkspaceCounts: readCounts,
+    doeOn: () => doeOn,
   });
 }
 
@@ -166,6 +169,17 @@ describe('workspace_snapshot', () => {
     usageOn = false;
     start();
     expect(await snapshotsAfter(5000)).toEqual([]);
+  });
+
+  it('names doe, and counts it in app_started, only when it counts as on', async () => {
+    doeOn = true;
+    start();
+    const [snapshot] = await snapshotsAfter(20);
+    expect(snapshot.properties.runtimesConfigured).toEqual(['claude-code', 'codex', 'doe']);
+    const started = deliverMock.mock.calls
+      .flatMap(([, events]) => events as SentEvent[])
+      .find((e) => e.event === 'app_started');
+    expect(started?.properties.runtimesConfigured).toBe(3);
   });
 
   it('tries again the same day after a snapshot was dropped, not the next day', async () => {

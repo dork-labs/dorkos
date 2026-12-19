@@ -222,7 +222,6 @@ describe('installGroupFacts', () => {
   const runtimes = {
     codex: { enabled: true },
     opencode: { enabled: false },
-    doe: { enabled: false },
   };
 
   it('reads enums and a plain version', () => {
@@ -233,6 +232,7 @@ describe('installGroupFacts', () => {
         version: '0.155.0',
         channel: 'npm',
         runtimes,
+        doeOn: false,
       })
     ).toEqual({
       os: 'linux',
@@ -251,6 +251,7 @@ describe('installGroupFacts', () => {
         version: '0.0.0-dev+abc',
         channel: 'other',
         runtimes,
+        doeOn: false,
       })
     ).toEqual({
       os: 'other',
@@ -258,5 +259,21 @@ describe('installGroupFacts', () => {
       channel: 'other',
       runtimeKinds: ['claude-code', 'codex'],
     });
+  });
+
+  // DOR-5695: `runtimes.doe.enabled` is on by default, so the switch alone
+  // named doe on every install. Only the shared "counts as on" answer does.
+  it('names doe only when it counts as on', () => {
+    const facts = (doeOn: boolean) =>
+      installGroupFacts({
+        platform: 'linux',
+        arch: 'x64',
+        version: '0.155.0',
+        channel: 'npm',
+        runtimes,
+        doeOn,
+      }).runtimeKinds;
+    expect(facts(false)).toEqual(['claude-code', 'codex']);
+    expect(facts(true)).toEqual(['claude-code', 'codex', 'doe']);
   });
 });

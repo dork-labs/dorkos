@@ -14,6 +14,8 @@
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import { bucketCount, type WorkspaceSnapshot } from '@dorkos/shared/telemetry-snapshot';
 
+import { configuredRuntimes } from './configured-runtimes.js';
+
 /** The raw counts and facts a snapshot is built from, read live from each service. */
 export interface WorkspaceCounts {
   /** Agents, the system agent left out. */
@@ -57,21 +59,24 @@ export interface WorkspaceCounts {
 export type ReadWorkspaceCounts = () => Promise<WorkspaceCounts | null>;
 
 /** The settings a snapshot reads beside the counts. */
-type SnapshotSettings = Pick<UserConfig, 'runtimes' | 'onboarding'>;
+type SnapshotSettings = Pick<UserConfig, 'runtimes' | 'onboarding'> & {
+  /** Whether DorkOS's engine counts as on, by local state only. */
+  doeOn: boolean;
+};
 
 /**
  * The snapshot's properties: every count bucketed, the runtimes that are on
- * (the same rule as `app_started`: Claude Code always, Codex and OpenCode when
- * enabled), and the default autonomy preset.
+ * ({@link configuredRuntimes}, the rule `app_started` and the install group
+ * share), and the default autonomy preset.
  *
  * @param counts - Raw counts from {@link ReadWorkspaceCounts}.
- * @param settings - The `runtimes` and `onboarding` settings, read now.
+ * @param settings - The `runtimes` and `onboarding` settings, and `doeOn`, read now.
  */
 export function buildWorkspaceSnapshot(
   counts: WorkspaceCounts,
   settings: SnapshotSettings
 ): WorkspaceSnapshot {
-  const { runtimes, onboarding } = settings;
+  const { runtimes, onboarding, doeOn } = settings;
   return {
     agents: bucketCount(counts.agents),
     agentsCreated7d: bucketCount(counts.agentsCreated7d),
@@ -86,11 +91,7 @@ export function buildWorkspaceSnapshot(
     miniApps: bucketCount(counts.miniApps),
     packages: bucketCount(counts.packages),
     workspaces: bucketCount(counts.workspaces),
-    runtimesConfigured: [
-      'claude-code',
-      ...(runtimes.codex.enabled ? (['codex'] as const) : []),
-      ...(runtimes.opencode.enabled ? (['opencode'] as const) : []),
-    ],
+    runtimesConfigured: configuredRuntimes(runtimes, doeOn),
     cloudLinked: counts.cloudLinked,
     tunnelRunning: counts.tunnelRunning,
     pushOn: counts.pushOn,
