@@ -22,6 +22,7 @@ import {
 import { telemetryInstallOs } from '@dorkos/shared/telemetry-envelope';
 import { TELEMETRY_SEMVER_PATTERN } from '@dorkos/shared/telemetry-product-events';
 
+import { configuredRuntimes, type RuntimeSwitches } from './configured-runtimes.js';
 import type { InstallChannel } from './lifecycle-events.js';
 import { readFunnelState, updateFunnelState } from './funnel-state.js';
 
@@ -35,12 +36,10 @@ export interface InstallGroupInputs {
   version: string;
   /** How DorkOS was installed. */
   channel: InstallChannel;
-  /** The runtimes settings: Claude Code is always on, the others when enabled. */
-  runtimes: {
-    codex: { enabled: boolean };
-    opencode: { enabled: boolean };
-    doe: { enabled: boolean };
-  };
+  /** The Codex and OpenCode settings ({@link configuredRuntimes}). */
+  runtimes: RuntimeSwitches;
+  /** Whether DorkOS's engine counts as on, by local state only. */
+  doeOn: boolean;
 }
 
 /** Narrow a raw value to one of a fixed list, or `other`. */
@@ -59,12 +58,7 @@ export function installGroupFacts(inputs: InstallGroupInputs): InstallGroupSet {
     arch: oneOf(INSTALL_GROUP_ARCH, inputs.arch, 'other'),
     ...(TELEMETRY_SEMVER_PATTERN.test(inputs.version) && { appVersion: inputs.version }),
     channel: inputs.channel,
-    runtimeKinds: [
-      'claude-code',
-      ...(inputs.runtimes.codex.enabled ? (['codex'] as const) : []),
-      ...(inputs.runtimes.opencode.enabled ? (['opencode'] as const) : []),
-      ...(inputs.runtimes.doe.enabled ? (['doe'] as const) : []),
-    ],
+    runtimeKinds: configuredRuntimes(inputs.runtimes, inputs.doeOn),
   };
 }
 

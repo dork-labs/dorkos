@@ -46,7 +46,7 @@ import { getCloudLinkManager } from '../../services/core/auth/cloud-link.js';
 import { isAnalyticsLinkedToAccount } from '../../services/core/auth/link-telemetry.js';
 import { startInstallFunnel } from '../../services/telemetry/reporters/install-funnel.js';
 import { installChannelOf } from '../../services/telemetry/reporters/lifecycle-events.js';
-import { installGroupFacts } from '../../services/telemetry/reporters/install-group.js';
+import { doeOnNow, liveInstallGroupFacts } from './capability-wiring/usage-install-facts.js';
 import { choiceWasRegionGated } from '../../services/telemetry/reporters/telemetry-choice.js';
 import { currentDistribution } from '../../lib/distribution/index.js';
 import { workspaceSnapshotSources } from './capability-wiring/workspace-snapshot-sources.js';
@@ -321,14 +321,7 @@ export async function startTelemetryExtensionsAndRuntimes(
         isConsentLive: usageLive,
         isAnalyticsLinkedToAccount: analyticsLinkedToAccount,
         // A linked install's group facts, for `$groupidentify` (DOR-5009).
-        installGroupFacts: () =>
-          installGroupFacts({
-            platform: process.platform,
-            arch: process.arch,
-            version: SERVER_VERSION,
-            channel: installChannelOf(currentDistribution().kind),
-            runtimes: configManager.get('runtimes'),
-          }),
+        installGroupFacts: liveInstallGroupFacts,
         dorkHome,
         dorkosVersion: SERVER_VERSION,
       });
@@ -342,6 +335,7 @@ export async function startTelemetryExtensionsAndRuntimes(
         dorkosVersion: SERVER_VERSION,
         installChannel: installChannelOf(currentDistribution().kind),
         regionGated: () => choiceWasRegionGated(channelDefault, configManager.get('telemetry')),
+        doeOn: doeOnNow,
       });
       logger.info('[Telemetry] Usage reporter active (consent: opt-in, notice-gated)');
     },
