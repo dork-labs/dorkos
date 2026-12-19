@@ -140,15 +140,16 @@ Before anything leaves your machine, home directories and full file paths are st
 
 When you link this install to a DorkOS account, this install's usage data can be tied to your account.
 
-- On the builds we publish, it follows the feature-usage channel: while that channel sends, the data is tied to your account. It has no switch of its own, and the card says so. If your settings already have account linking turned off, it stays off, and the card says that too.
-- On a build from source, it is off, unless an earlier version turned it on. Even then it needs the feature-usage channel on.
+- On the builds we publish, it follows the feature-usage channel: while that channel sends, the data is tied to your account, and the card says so. If your settings already have account linking turned off, it stays off until you turn it back on, and the card says that too.
+- On a build from source, it is off, unless you or an earlier version turned it on. Even then it needs the feature-usage channel on.
+- Turn it on or off in Settings › Privacy & data, under feature-usage events. Only the owner can turn it on, on this computer, after confirming it's them. No agent, `config_patch`, `dorkos config set` or `PATCH /api/config` can turn it on; they can only turn it off. Turning it on sends nothing by itself: the tie starts the next time you link, even if this computer is linked now.
 - It only takes effect at link time. If you link first and it turns on later, the connection happens the next time you link, not retroactively.
 - The environment kill switches turn it off too: with `DO_NOT_TRACK=1` or `DORKOS_TELEMETRY_DISABLED=1` set, nothing is connected.
 - It sends one more thing: this install's random `instanceId`, with the link request. Our analytics then treats your install, your account, and your visits to dorkos.ai while signed in (if you allow analytics cookies there) as one record. The counts themselves are the same ones described above, but they are no longer anonymous to us. The link uses a random account id, never your name or email.
 - While linked, each usage event also names this install as a group, `$groups: { install: <instanceId> }`, so we can count installs per account. It is the same random id, never a space, team or account id.
 - While linked, DorkOS also sends `$groupidentify`, which saves a few facts on that install group: `os` (`darwin`, `linux`, `win32` or `other`), `arch` (`arm64`, `x64` or `other`), `appVersion` (a plain version like `0.155.0`, left out on a development build), `channel` (how DorkOS was installed: `desktop`, `npm`, `homebrew`, `docker` or `other`) and `runtimeKinds` (which runtimes are on, the same list as `runtimesConfigured`). It goes when you first link, and again only when one of those facts changes, at most once a day. It is never sent for an install that is not linked.
 
-To stop it, turn off feature-usage events, or unlink this computer from your account. You can't keep sharing usage data and stop only the link. Either way takes effect from the next event DorkOS sends: usage events ask for no profile and carry no group again, and `$groupidentify` stops. Unlinking stops new links, but it does not undo a link already made. To remove the joined record, delete your DorkOS account, which asks PostHog to erase it, or email us.
+To stop it, turn it off in Settings › Privacy & data, turn off feature-usage events, or unlink this computer from your account. Each takes effect from the next event DorkOS sends: usage events ask for no profile and carry no group again, and `$groupidentify` stops. Unlinking stops new links, but it does not undo a link already made. To remove the joined record, delete your DorkOS account, which asks PostHog to erase it, or email us.
 
 ## AI run metadata (a separate opt-in)
 

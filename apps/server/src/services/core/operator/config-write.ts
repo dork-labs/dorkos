@@ -76,6 +76,13 @@ import {
   type MaxAgentChatsTurn,
 } from './agent-chats/max-agent-chats.js';
 import { turnReadOutsideWords } from './outside-words/outside-words-turn.js';
+import { refuseTelemetryConfigPaths } from './dedicated-paths/telemetry-paths.js';
+
+export {
+  SERVER_RECORDED_SETTING_CODE,
+  USE_ACCOUNT_LINK_SETTING_CODE,
+  USE_TELEMETRY_DESTINATIONS_API_CODE,
+} from './dedicated-paths/telemetry-paths.js';
 
 /**
  * A write this caller may not make, in the one shape all three doors answer
@@ -461,41 +468,6 @@ function namesCloudRemote(patch: unknown): boolean {
   );
 }
 
-/** The refusal code a general config write answers a `telemetry.channelNotice` patch with. */
-export const SERVER_RECORDED_SETTING_CODE = 'SERVER_RECORDED_SETTING';
-
-/** The sentence that refusal carries. */
-const SERVER_RECORDED_SETTING_MESSAGE =
-  'DorkOS records this itself when it shows the sharing notice. DorkOS changed nothing.';
-
-/** The refusal code a general config write answers a `telemetry.destinations` patch with. */
-export const USE_TELEMETRY_DESTINATIONS_API_CODE = 'USE_TELEMETRY_DESTINATIONS_API';
-
-/** The sentence that refusal carries. */
-const USE_TELEMETRY_DESTINATIONS_API_MESSAGE =
-  'Change where usage data goes in Settings, under Privacy. DorkOS changed nothing.';
-
-/**
- * Whether a config patch names `telemetry.<key>` at any depth, nested or dotted.
- *
- * @param patch - The raw patch a caller supplied.
- * @param key - The member of `telemetry`.
- */
-function namesTelemetryKey(patch: unknown, key: string): boolean {
-  if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) return false;
-  const dotted = `telemetry.${key}`;
-  for (const name of Object.keys(patch)) {
-    if (name === dotted || name.startsWith(`${dotted}.`)) return true;
-  }
-  const telemetry = (patch as Record<string, unknown>).telemetry;
-  return (
-    telemetry !== null &&
-    typeof telemetry === 'object' &&
-    !Array.isArray(telemetry) &&
-    Object.hasOwn(telemetry, key)
-  );
-}
-
 /** Refuse settings that only their dedicated consent routes may write. */
 export function refuseDedicatedConfigPaths(requested: unknown): ConfigWriteRefusal | undefined {
   // Step 0, before either bar: what agents may do is never written through a
@@ -531,34 +503,8 @@ export function refuseDedicatedConfigPaths(requested: unknown): ConfigWriteRefus
     };
   }
 
-  // Step 0, once more: the record that the per-build telemetry notice or card
-  // was shown (ADR 261122-133041, DOR-4999) is written by the server alone,
-  // when it shows one to a person. Refused for every caller, the operator
-  // included: a record nobody was shown would stand in for an answer nobody
-  // gave. `CONFIG_WRITE_POLICY` marks it operator-only as a second line.
-  if (namesTelemetryKey(requested, 'channelNotice')) {
-    return {
-      status: 400,
-      code: SERVER_RECORDED_SETTING_CODE,
-      error: SERVER_RECORDED_SETTING_MESSAGE,
-      message: SERVER_RECORDED_SETTING_MESSAGE,
-      paths: ['telemetry.channelNotice'],
-    };
-  }
-
-  // Step 0, last: where usage data goes and the keys for it (DOR-5000) are
-  // written only by the destination doors on `/api/telemetry-destinations`, behind the
-  // front-door bar and "Confirm it's you", which keep secrets out of config.
-  // Refused for every caller at any depth; `CONFIG_WRITE_POLICY` is the second line.
-  if (namesTelemetryKey(requested, 'destinations')) {
-    return {
-      status: 400,
-      code: USE_TELEMETRY_DESTINATIONS_API_CODE,
-      error: USE_TELEMETRY_DESTINATIONS_API_MESSAGE,
-      message: USE_TELEMETRY_DESTINATIONS_API_MESSAGE,
-      paths: ['telemetry.destinations'],
-    };
-  }
+  // Step 0, last: the notice record, where usage data goes, and an account-link yes.
+  return refuseTelemetryConfigPaths(requested);
 }
 
 /**

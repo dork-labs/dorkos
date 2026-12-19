@@ -237,6 +237,10 @@
       "types": "./src/telemetry-forget.ts",
       "default": "./dist/telemetry-forget.js"
     },
+    "./telemetry-account-link": {
+      "types": "./src/telemetry-account-link.ts",
+      "default": "./dist/telemetry-account-link.js"
+    },
     "./telemetry-registry": {
       "types": "./src/telemetry-registry.ts",
       "default": "./dist/telemetry-registry.js"

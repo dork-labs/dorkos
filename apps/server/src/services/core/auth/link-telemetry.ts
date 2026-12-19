@@ -23,7 +23,11 @@ import { resolveTelemetryConsent, type TelemetryEnv } from '@dorkos/shared/telem
 import {
   getOrCreateTelemetryId,
   markTelemetryIdLinked,
+  rearmAccountLinkHold,
 } from '../../../lib/identity/telemetry-id.js';
+
+// The CLI's `dorkos cloud login` lifts a held yes through here once its key is saved (DOR-5723).
+export { releaseAccountLinkHoldOnLink } from '../../../lib/identity/telemetry-id.js';
 
 /**
  * Resolve the telemetry instance id to include in the link descriptor, or
@@ -43,7 +47,11 @@ export async function resolveLinkTelemetryInstanceId(args: {
 }): Promise<string | undefined> {
   // Env kill switch beats the opt-in: when either disable var is set,
   // resolveTelemetryConsent returns false no matter the flag.
-  if (!resolveTelemetryConsent(args.linkAnalyticsToAccount, args.env)) return undefined;
+  if (!resolveTelemetryConsent(args.linkAnalyticsToAccount, args.env)) {
+    // This link sends no id, so its completion must not lift a held yes (DOR-5723).
+    await rearmAccountLinkHold(args.dorkHome);
+    return undefined;
+  }
   const id = await getOrCreateTelemetryId(args.dorkHome);
   // dorkos.ai merges this id into the account, so "Forget this install" stays off for it.
   await markTelemetryIdLinked(args.dorkHome, id);

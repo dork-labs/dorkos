@@ -1,7 +1,7 @@
 /**
- * The telemetry destinations slice of the mock Transport (DOR-5000) and its
- * "Forget this install" methods (DOR-5010), and a factory for the sink view and
- * one destination.
+ * The telemetry destinations slice of the mock Transport (DOR-5000), its
+ * "Forget this install" methods (DOR-5010) and its account-link method
+ * (DOR-5723), and a factory for the sink view and one destination.
  *
  * @module test-utils/mock-telemetry-destinations
  */
@@ -24,6 +24,8 @@ type TelemetryDestinationMethods = Pick<
   | 'setTelemetryBuiltInDestination'
   | 'getTelemetryForgetStatus'
   | 'forgetTelemetryInstall'
+  | 'getTelemetryAccountLink'
+  | 'setTelemetryAccountLink'
 >;
 
 /** What a build with "Forget this install" off answers: not offered, not linked, never forgotten. */
@@ -94,5 +96,11 @@ export function telemetryDestinationTransportMocks(): TelemetryDestinationMethod
     forgetTelemetryInstall: vi
       .fn()
       .mockRejectedValue(new Error('forgetTelemetryInstall not mocked')),
+    getTelemetryAccountLink: vi
+      .fn()
+      .mockResolvedValue({ linkAnalyticsToAccount: null, waitingForLink: false }),
+    setTelemetryAccountLink: vi
+      .fn()
+      .mockRejectedValue(new Error('setTelemetryAccountLink not mocked')),
   };
 }

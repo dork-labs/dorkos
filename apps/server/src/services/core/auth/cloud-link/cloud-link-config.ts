@@ -4,6 +4,8 @@
  *
  * @module services/core/auth/cloud-link/cloud-link-config
  */
+import { resolveDorkHome } from '../../../../lib/dork-home.js';
+import { releaseAccountLinkHoldOnLink } from '../../../../lib/identity/telemetry-id.js';
 import { configManager } from '../../config-manager.js';
 import { logConfigWrite } from '../../operator/config-write.js';
 import { withRemoteForNewKey, withdrawnRemoteState } from '../../remote/remote-state.js';
@@ -65,6 +67,9 @@ export function defaultConfigPort(): CloudConfigPort {
         previousLinkProof: null,
       });
       logConfigWrite('the account link', 'cloud', current, configManager.get('cloud'));
+      // The link completed: a yes held back for it starts tying events now (DOR-5723).
+      // A failed release keeps the hold, so events stay anonymous: the safe side.
+      void releaseAccountLinkHoldOnLink(resolveDorkHome()).catch(() => undefined);
     },
     setAccountLabel: (label) => {
       // The heartbeat reports the owning account's label; persist it so

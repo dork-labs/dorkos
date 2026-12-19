@@ -233,6 +233,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'PUT /api/telemetry-destinations/built-in',
       // Forgetting this install (DOR-5010): the same bars as the destination doors.
       'POST /api/telemetry-forget',
+      // The account link (DOR-5723): the same bars.
+      'PUT /api/telemetry-account-link',
       // Clearing the turn usage history (DOR-5017): `act`, no network mode, so refused.
       'DELETE /api/runs/turn-usage',
     ],

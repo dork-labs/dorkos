@@ -118,7 +118,7 @@ export {
 } from './config/boot-errors.js';
 import { browserSettingRefusal } from './config/browser-setting.js';
 import { hubPinnedRead, hubSettingRefusal } from './config/hub-settings.js';
-import { restoreProtectedState } from './safe-defaults/protected-state.js';
+import { resetConfigSection, restoreProtectedState } from './safe-defaults/protected-state.js';
 import { backupConfigFile } from './config/backups.js';
 import { readStoredConfigForSalvage } from './config/salvage-read.js';
 import { loadConfigStore } from './config/load-store.js';
@@ -905,9 +905,9 @@ export class ConfigManager {
    * consent to start sharing again, and this is the verb the operator's own
    * phrasing was about: the safe option has to win *in case things get reset*.
    *
-   * Resetting one key is the escape hatch and stays literal: `reset('telemetry')`
-   * really does put the telemetry block back to its defaults, because naming the
-   * section IS the explicit act that the blanket reset lacks.
+   * Resetting one key is the escape hatch and stays literal, because naming the section IS
+   * the explicit act the blanket reset lacks. One exception: `reset('telemetry')` keeps a
+   * stored account-link "no", which only the owner's door turns back on (DOR-5723).
    *
    * Reset is also the one write that does NOT carry another build's keys across
    * ({@link ConfigManager.write}), for the same reason: "put this back to the
@@ -918,7 +918,7 @@ export class ConfigManager {
    */
   reset(key?: string): void {
     if (key) {
-      this.store.reset(key as keyof UserConfig);
+      resetConfigSection(this.store, key);
     } else {
       const stored = this.store.store;
       this.store.clear();
