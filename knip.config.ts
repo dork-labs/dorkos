@@ -148,6 +148,8 @@ const config: KnipConfig = {
         // (qualify.ts's own usage line; specs/agent-computer-mvp/04-implementation.md
         // records a run of qualify-app-runtime.ts).
         'scripts/agent-computer/{qualify,qualify-app-runtime}.ts!',
+        // A `node --import` preload: scripts/cli-bundle-smoke.mjs and its unit test pass its path.
+        'scripts/lib/gethashes-trace.mjs!',
       ],
       project: PRODUCTION_PROJECT,
     },
