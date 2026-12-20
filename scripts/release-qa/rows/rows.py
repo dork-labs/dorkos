@@ -329,6 +329,19 @@ def shrunk(before, after, append_only_ok=False, restored=False):
     return bad
 
 
+def settle(srv, quiet=10, cap=120):
+    """Wait until the server's log has been quiet for `quiet` seconds (at most `cap`): the first boot on
+    a big home does one-time work after it starts answering, and a person doesn't open the audit log in
+    that first minute either. Returns the seconds waited."""
+    t0 = time.monotonic(); last = srv.log.stat().st_size; since = time.monotonic()
+    while time.monotonic() - t0 < cap:
+        time.sleep(1)
+        size = srv.log.stat().st_size
+        if size != last: last, since = size, time.monotonic()
+        elif time.monotonic() - since >= quiet: break
+    return round(time.monotonic() - t0)
+
+
 def audit_walk(planted_seq, planted_hash, home):
     """The walk, then a count: it must have checked every row the home held before this boot
     (all but the planted one), so a server that answers `ok` without walking can't pass."""
@@ -617,6 +630,7 @@ try:
         pseq, phash = (man.get('audit') or {}).get('brokenSeq'), (man.get('audit') or {}).get('brokenHash')
         # The control: the OLD build must live with this home, or the seed is wrong and nothing below means anything.
         srv, v = boot(OLD, H, 'old-on-seed', timeout=900)
+        if v: info(f'{OLD["version"]} settled {settle(srv)} s after answering')
         aw = audit_walk(pseq, phash, H) if v else (False, 'not booted')
         if srv.p.poll() is None: srv.stop()
         # A seed the old build complains about is a seed that tests the complaints, not the upgrade: count them.
@@ -639,6 +653,7 @@ try:
                 pseq += 1
             srv, v = boot(NEW, H, 'cand1', timeout=1800)
             first_boot = srv.boot_s
+            if v: info(f'{a.version} settled {settle(srv)} s after answering')
             aw1 = audit_walk(pseq, phash, H) if v else (False, 'not booted')
             rss_new = srv.rss_kb() if v else None
             if srv.p.poll() is None: srv.stop()
