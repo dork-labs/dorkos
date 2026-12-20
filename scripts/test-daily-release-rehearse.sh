@@ -295,9 +295,9 @@ check 'hold, cut and advance run past a skipped due' 3 \
   "$(for j in hold cut advance; do key "$(job $j)" if | tr -d '\n' | grep -c "!cancelled() && needs.plan.result == 'success'"; done | paste -sd+ - | bc)"
 # slot-done never runs on a rehearsal (t1g), whatever due says.
 check 'slot-done skips on a rehearsal' "    if: >-
-      !cancelled() && !inputs.rehearse && needs.plan.result == 'success' &&
-      ((needs.due.outputs.due == 'true' && needs.cut.result != 'failure' && needs.advance.result != 'failure') ||
-      (github.event_name == 'workflow_dispatch' && needs.plan.outputs.step == 'cut' && needs.cut.result == 'success'))" "$(key "$(job slot-done)" if)"
+      !cancelled() && !inputs.rehearse && needs.plan.result == 'success' && needs.plan.outputs.step == 'cut' &&
+      ((needs.due.outputs.due == 'true' && needs.cut.result != 'failure') ||
+      (github.event_name == 'workflow_dispatch' && needs.cut.result == 'success'))" "$(key "$(job slot-done)" if)"
 check 'inputs.rehearse: the five skips, the rehearse job, the run group and two env lines' 9 "$(count 'inputs\.rehearse' "$(grep -v '^ *#' "$wf")")"
 check 'a rehearsal run has its own run group' $'concurrency:\n  group: daily-release${{ inputs.rehearse && \'-rehearsal\' || \'\' }}\n  cancel-in-progress: false' \
   "$(awk '/^concurrency:$/ {on = 1} on && /^$/ {exit} on' "$wf")"

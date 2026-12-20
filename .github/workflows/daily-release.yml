@@ -63,21 +63,44 @@ name: daily-release
 # checks `!inputs.rehearse`, and the plan step sets live=false.
 #
 # Writes use the dorkos-merge-tail app token (Dorian, Nov 24: reuse it), so the
-# release PR's checks and the tag's workflows run. Dispatches use GITHUB_TOKEN.
-# This file never edits release-publish.yml; it only dispatches it on main,
-# where its own proofs and gates run.
+# release PR's checks and the tag's workflows run; each step mints its own, with
+# only what that step writes. Dispatches use one more app token, actions: write
+# only (DOR-5739): a run GITHUB_TOKEN dispatched starts no workflow_run, so its
+# finish would never wake this workflow. That token lives only in `advance`'s
+# last step, which runs nothing but the literal `gh workflow run` lines; the
+# step before it says what to dispatch. Until the merge-tail app has Actions:
+# write that mint fails, and the step dispatches with GITHUB_TOKEN and warns:
+# the finish wakes nothing, and the 20-minute net carries the next step. This
+# file never edits
+# release-publish.yml; it only dispatches it on main, where its own proofs and
+# gates run.
 
-# WHEN IT RUNS (ledger 261124-161126). The cut slot is 12:07 UTC, off
-# minute 0, GitHub's busiest: the '0 15 * * *' cron did not fire on its first
-# day. 12:07, not 15:07 (ledger 261217-220709): a late start usually still
-# leaves the Chicago working day to tag and publish (contributing/ci.md, "Late
-# and dropped schedules"). GitHub may still start the cron late or drop it, so
-# a backstop runs this file (main's copy) whenever CLI Smoke Test finishes on main, which it does
-# after every push. Both go through the `due` job first: scripts/timed-slot.sh
-# lets the run on only once today's slot has passed and no cron or backstop run
-# has done it yet (it uploads the timed-slot-daily-release-<date> artifact when
-# it has). The concurrency group below holds every run, so the cron and the
-# backstop never act at once. A dispatch skips `due` and runs at once;
+# WHEN IT RUNS (ledger 261124-161126, 261219-120000). The cut slot is 12:07
+# UTC, off minute 0, GitHub's busiest: the '0 15 * * *' cron did not fire on
+# its first day. 12:07, not 15:07 (ledger 261217-220709): a late start usually
+# still leaves the Chicago working day to tag and publish (contributing/ci.md,
+# "Late and dropped schedules"). Every run is main's copy, and it wakes on:
+#   - the 12:07 cron, and a net every 20 minutes (:17, :37, :57), so a late or
+#     dropped 12:07 costs at most twenty minutes;
+#   - a finished run of CLI Smoke Test (after every push to main) or of the
+#     release's own workflows (the native artifact, Release Publish, the
+#     desktop release, the Docker images, the Homebrew tap), so each step of a
+#     release in flight starts as soon as the one before it ends. A wake while
+#     one of those still runs dispatches nothing: `decide` waits on a running
+#     artifact build or publish, and counts a running surface or Homebrew run
+#     as a run.
+# A wake-up is only a wake-up (Security, Dec 19). `due` goes on only for a
+# trusted one: a finished run started by a schedule, a dispatch, a
+# workflow_run or a push, from this repository, on main or on a release tag
+# vX.Y.Z; a pull request's run never reaches `plan`. Nothing else of the run
+# that woke it is read: `facts` reads the state fresh every time.
+# `due` then asks scripts/timed-slot.sh one thing: may a NEW cut happen now?
+# DUE once today's 12:07 has passed and no run has done today's cut yet (that
+# run uploads the timed-slot-daily-release-<date> artifact). `plan` runs on
+# every trusted wake with that answer (SLOT_DUE): a release in flight
+# advances whatever it says, and with nothing in flight a slot not due means
+# NONE. The concurrency group below holds every run, so two wakes never act at
+# once. A dispatch skips `due`, counts as due, and runs at once;
 # DAILY_RELEASE_LIVE and the hold (DAILY_RELEASE_HOLD, or an open release-hold
 # issue) work the same on every trigger. A dispatched cut that cuts takes the
 # day's slot too (Q2).
@@ -90,10 +113,20 @@ on:
   schedule:
     # The cut slot. P is picked when it runs. `due` names the same slot.
     - cron: '7 12 * * *'
+    # The net: a release in flight moves on, and a late or dropped 12:07 cut
+    # waits at most twenty minutes. Off minute 0.
+    - cron: '17,37,57 * * * *'
   workflow_run:
-    workflows: [CLI Smoke Test]
+    # Wake-ups only; `due` checks who started the finished run. No branch
+    # filter here: the native artifact build runs on its tag, vX.Y.Z.
+    workflows:
+      - CLI Smoke Test
+      - Browser Native Release Artifact
+      - Release Publish
+      - Desktop Release
+      - Publish Docker Image
+      - Update Homebrew Formula
     types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
       action:
@@ -123,7 +156,9 @@ on:
 permissions: {}
 
 # A rehearsal run has a group of its own, so it never waits behind, or
-# replaces a pending, live run.
+# replaces a pending, live run. Never cancel in progress: a run part way
+# through a step finishes it, however many wakes queue behind it (GitHub keeps
+# one pending run, the newest, which reads the state fresh anyway).
 concurrency:
   group: daily-release${{ inputs.rehearse && '-rehearsal' || '' }}
   cancel-in-progress: false
@@ -135,18 +170,48 @@ env:
 
 jobs:
   due:
-    # The cron and the backstop only. Read-only: it lists this workflow's runs
-    # and artifacts.
-    if: github.event_name != 'workflow_dispatch'
+    # Every trigger but a dispatch. Read-only: it lists this workflow's runs
+    # and artifacts. A workflow_run wake goes on only when the finished run
+    # was started by a trusted event (Security, Dec 19); the first step checks
+    # the rest. Neither passes anything of that run on.
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_run' &&
+      contains(fromJSON('["schedule","workflow_dispatch","workflow_run","push"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       actions: read
     outputs:
+      trusted: ${{ steps.trusted.outputs.trusted }}
       due: ${{ steps.due.outputs.due }}
       marker: ${{ steps.due.outputs.marker }}
     steps:
+      # From this repository, on main or a release tag (the native artifact
+      # build's ref). Prints nothing it was given.
+      - name: Is this wake trusted?
+        id: trusted
+        env:
+          EVENT: ${{ github.event_name }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          trusted=false
+          if [ "$EVENT" = schedule ]; then
+            trusted=true
+          elif [ "$EVENT" = workflow_run ] &&
+            [[ "$RUN_EVENT" =~ ^(schedule|workflow_dispatch|workflow_run|push)$ ]] &&
+            [ "$RUN_REPO" = "$REPO" ] &&
+            [[ "$RUN_BRANCH" =~ ^(main|v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$ ]]; then
+            trusted=true
+          fi
+          [ "$trusted" = true ] || echo "Not a trusted wake: this run does nothing."
+          echo "trusted=$trusted" >>"$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
@@ -156,9 +221,14 @@ jobs:
 
       - name: Is today's slot due and not yet done?
         id: due
+        if: steps.trusted.outputs.trusted == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          # Only a run whose `cut` job failed used one of the day's tries: a
+          # run that only moved a release in flight (a refusal, a dispatch
+          # that never showed) does not.
+          SLOT_JOB: cut
         run: |
           set -euo pipefail
           answer=$(bash scripts/timed-slot.sh due daily-release.yml 12:07)
@@ -174,10 +244,12 @@ jobs:
   plan:
     needs: due
     # Main's copy only: a dispatch on another ref would run that ref's file.
-    # The cron and the backstop go on only when `due` says so.
+    # Every trusted wake goes on, slot or not: the plan reads only, and the
+    # slot (SLOT_DUE below) holds back a new cut, never a release in flight.
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' || needs.due.outputs.due == 'true')
+      (github.event_name == 'workflow_dispatch' ||
+      (needs.due.result == 'success' && needs.due.outputs.trusted == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -226,6 +298,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           ACTION: ${{ inputs.action || 'cut' }}
+          # May a new cut happen now? `due`'s answer; a dispatch counts as due.
+          SLOT_DUE: ${{ github.event_name == 'workflow_dispatch' || needs.due.outputs.due == 'true' }}
           BAD_VERSION: ${{ inputs.bad_version }}
           DAILY_RELEASE_HOLD: ${{ vars.DAILY_RELEASE_HOLD }}
           REHEARSE: ${{ inputs.rehearse }}
@@ -241,14 +315,21 @@ jobs:
           bash tools/scripts/daily-release.sh facts >"$RUNNER_TEMP/facts.json"
           cat "$RUNNER_TEMP/facts.json"
           decision=$(bash tools/scripts/daily-release.sh decide "$RUNNER_TEMP/facts.json")
+          # Keep outputs one line: a line break in free text would start
+          # another output key.
+          decision=${decision//[$'\r\n']/ }
           echo "Decision: $decision"
           bash tools/scripts/daily-release.sh inputs-cut "$decision"
           [[ "$decision" == REFUSE* ]] && echo "::warning::daily-release: $decision"
+          previous=$(jq -r .previous "$RUNNER_TEMP/facts.json")
+          tip=$(jq -r '.inflight.branchSha // ""' "$RUNNER_TEMP/facts.json")
+          # As before: no answer from the parse is no ask, never a failed plan.
+          qa_go=$(bash tools/scripts/release/qa-go-ask.sh parse "$decision") || qa_go=''
           {
             echo "decision=$decision"
-            echo "previous=$(jq -r .previous "$RUNNER_TEMP/facts.json")"
-            echo "tip=$(jq -r '.inflight.branchSha // ""' "$RUNNER_TEMP/facts.json")"
-            echo "qa_go=$(bash tools/scripts/release/qa-go-ask.sh parse "$decision")"
+            echo "previous=${previous//[$'\r\n']/ }"
+            echo "tip=${tip//[$'\r\n']/ }"
+            echo "qa_go=${qa_go//[$'\r\n']/ }"
           } >>"$GITHUB_OUTPUT"
 
       - name: Pick the release point P
@@ -277,6 +358,8 @@ jobs:
           else
             pick=$(bash tools/scripts/daily-release.sh pick "$PREVIOUS")
           fi
+          # Keep outputs one line: a gate's reason is free text.
+          pick=${pick//[$'\r\n']/ }
           echo "Pick: $pick"
           echo "pick=$pick" >>"$GITHUB_OUTPUT"
           p=''
@@ -502,8 +585,9 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      # Dispatches only: the native artifact build, Release Publish, the
-      # desktop release, the Docker images and the Homebrew tap.
+      # Reads the surface and Homebrew runs, and dispatches when the dispatch
+      # app token cannot be minted (the fallback). Drop to `read` once the
+      # merge-tail app has Actions: write.
       actions: write
       # The one issue a refused surfaces or back-merge step opens.
       issues: write
@@ -600,7 +684,10 @@ jobs:
         with:
           node-version: '24'
 
+      # Takes the step and writes what it needs dispatched (`dispatch`, fixed
+      # workflow file names) for the last step; it never dispatches itself.
       - name: Take the step
+        id: take
         env:
           TAG_TOKEN: ${{ steps.tag-token.outputs.token }}
           SURFACES_TOKEN: ${{ steps.surfaces-token.outputs.token }}
@@ -611,6 +698,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          dispatch=''
           case "$STEP" in
             tag | publish)
               tip=$(gh api "repos/$REPO/git/ref/heads/release/v$VERSION" --jq .object.sha)
@@ -625,19 +713,22 @@ jobs:
                 # The app token, so the tag's own workflows start.
                 GH_TOKEN=$TAG_TOKEN gh api --method POST "repos/$REPO/git/refs" \
                   -f ref="refs/tags/v$VERSION" -f sha="$tip" >/dev/null
-                gh workflow run browser-native-release-artifact.yml --repo "$REPO" --ref "v$VERSION"
+                dispatch=browser-native-release-artifact.yml
               else
                 base=$(gh api "repos/$REPO/compare/main...$tip" --jq .merge_base_commit.sha)
                 [[ "$base" =~ ^[0-9a-f]{40}$ ]]
-                gh workflow run release-publish.yml --repo "$REPO" --ref main -f version="$VERSION" \
-                  -f expected_sha="$tip" -f mode=routine -f base="$base"
+                dispatch=release-publish.yml
+                { echo "tip=$tip"; echo "base=$base"; } >>"$GITHUB_OUTPUT"
               fi
               ;;
             surfaces)
-              APP_TOKEN=$SURFACES_TOKEN bash tools/scripts/daily-release.sh surfaces "$VERSION"
+              # Prints the surface workflows it still needs dispatched, one a line.
+              APP_TOKEN=$SURFACES_TOKEN bash tools/scripts/daily-release.sh surfaces "$VERSION" >"$RUNNER_TEMP/dispatch"
+              dispatch=$(tr '\n' ' ' <"$RUNNER_TEMP/dispatch")
               ;;
             homebrew)
-              bash tools/scripts/daily-release.sh homebrew "$VERSION"
+              bash tools/scripts/daily-release.sh homebrew "$VERSION" >"$RUNNER_TEMP/dispatch"
+              dispatch=$(tr '\n' ' ' <"$RUNNER_TEMP/dispatch")
               ;;
             backmerge)
               APP_TOKEN=$BACKMERGE_TOKEN bash tools/scripts/daily-release.sh backmerge "$VERSION" main "$B"
@@ -650,6 +741,123 @@ jobs:
               exit 1
               ;;
           esac
+          # Only the release's own workflows, by file name, on one line. Split on
+          # spaces only: no glob expands.
+          set -f
+          for wf in $dispatch; do
+            [[ "$wf" =~ ^(browser-native-release-artifact|release-publish|desktop-release|publish-docker|update-homebrew)\.yml$ ]] || {
+              echo "::error::daily-release: $STEP asked to dispatch something that is not one of the release's workflows."
+              exit 1
+            }
+          done
+          echo "dispatch=${dispatch% }" >>"$GITHUB_OUTPUT"
+
+      # The dispatch token: actions: write only, minted only when the step left
+      # something to dispatch, after it ran, and passed to the next step alone.
+      - name: Mint the merge-tail app token for the dispatches
+        id: dispatch-token
+        if: >-
+          contains(fromJSON('["tag","publish","surfaces","homebrew"]'), needs.plan.outputs.step) &&
+          steps.take.outputs.dispatch != ''
+        # Until the merge-tail app has Actions: write this mint fails; the
+        # dispatch step then falls back to the workflow token.
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.MERGE_TAIL_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_TAIL_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-actions: write
+
+      # An app token, so each dispatched run's finish wakes this workflow
+      # (DOR-5739). Nothing but these literal dispatches sees the token: no repo
+      # script runs here. Refs are main, or vX.Y.Z after the check below.
+      # After each dispatch it waits, reading with the workflow token, until
+      # GitHub lists the new run where `facts` looks for it, so the next wake
+      # never misses it and dispatches it again. A run that never shows fails
+      # the step; the next wake reads the state afresh. With no app token (the
+      # mint failed) it dispatches with the workflow token and warns: that
+      # run's finish wakes nothing, and the 20-minute net carries the next step.
+      - name: Dispatch the step's workflows
+        if: >-
+          contains(fromJSON('["tag","publish","surfaces","homebrew"]'), needs.plan.outputs.step) &&
+          steps.take.outputs.dispatch != ''
+        env:
+          GH_TOKEN: ${{ steps.dispatch-token.outputs.token || github.token }}
+          APP_TOKEN_MINTED: ${{ steps.dispatch-token.outcome == 'success' }}
+          READ_TOKEN: ${{ github.token }}
+          DISPATCH: ${{ steps.take.outputs.dispatch }}
+          TIP: ${{ steps.take.outputs.tip }}
+          BASE: ${{ steps.take.outputs.base }}
+        run: |
+          set -euo pipefail
+          # Every check exits by itself: errexit alone skips a failed [[ ]] in
+          # some shells.
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1
+          if [ "$APP_TOKEN_MINTED" != true ]; then
+            echo "::warning::daily-release: no dispatch app token (the merge-tail app needs Actions: write), so this dispatches with the workflow token. Its run's finish will not wake the release; the 20-minute net carries the next step."
+          fi
+          # listed <workflow> <since>: does the run list `facts` reads for that
+          # workflow hold a run created at or after <since>? true or false.
+          listed() {
+            local q title=''
+            case "$1" in
+              browser-native-release-artifact.yml) q="runs?branch=v$VERSION&event=workflow_dispatch&per_page=20" ;;
+              release-publish.yml) q='runs?per_page=10' ;;
+              desktop-release.yml) q='runs?event=workflow_dispatch&branch=main&per_page=50' title="Desktop Release v$VERSION" ;;
+              publish-docker.yml) q='runs?event=workflow_dispatch&branch=main&per_page=50' title="Publish Docker Image v$VERSION" ;;
+              update-homebrew.yml) q="runs?event=workflow_dispatch&branch=main&created=%3E%3D$2&per_page=1" ;;
+              *) return 1 ;;
+            esac
+            GH_TOKEN=$READ_TOKEN gh api "repos/$REPO/actions/workflows/$1/$q" \
+              --jq "any(.workflow_runs[]; (.created_at // \"\") >= \"$2\" and (\"$title\" == \"\" or .display_title == \"$title\"))"
+          }
+          # wait_listed <workflow> <since>: every 5 s, for up to 90 s.
+          # DISPATCH_POLL_SECONDS is for the fixtures only.
+          wait_listed() {
+            local i
+            for ((i = 0; i < 18; i++)); do
+              sleep "${DISPATCH_POLL_SECONDS:-5}"
+              [ "$(listed "$1" "$2" 2>/dev/null || true)" = true ] && return 0
+            done
+            echo "::error::daily-release: dispatched $1 for v$VERSION, but GitHub listed no run of it within 90 s; the next wake reads the state again."
+            exit 1
+          }
+          # Split the names on spaces only: no glob expands.
+          set -f
+          for wf in $DISPATCH; do
+            # A little before now, so a clock a few seconds apart still counts.
+            since=$(jq -rn 'now - 10 | floor | todateiso8601')
+            case "$wf" in
+              browser-native-release-artifact.yml)
+                [ "$STEP" = tag ] || exit 1
+                gh workflow run browser-native-release-artifact.yml --repo "$REPO" --ref "v$VERSION"
+                ;;
+              release-publish.yml)
+                [ "$STEP" = publish ] && [[ "$TIP" =~ ^[0-9a-f]{40}$ ]] && [[ "$BASE" =~ ^[0-9a-f]{40}$ ]] || exit 1
+                gh workflow run release-publish.yml --repo "$REPO" --ref main -f version="$VERSION" \
+                  -f expected_sha="$TIP" -f mode=routine -f base="$BASE"
+                ;;
+              desktop-release.yml)
+                [ "$STEP" = surfaces ] || exit 1
+                gh workflow run desktop-release.yml --repo "$REPO" --ref main -f tag="v$VERSION"
+                ;;
+              publish-docker.yml)
+                [ "$STEP" = surfaces ] || exit 1
+                gh workflow run publish-docker.yml --repo "$REPO" --ref main -f tag="v$VERSION"
+                ;;
+              update-homebrew.yml)
+                [ "$STEP" = homebrew ] || exit 1
+                gh workflow run update-homebrew.yml --repo "$REPO" --ref main -f tag="v$VERSION"
+                ;;
+              *)
+                echo "::error::daily-release: $wf is not one of the release's workflows."
+                exit 1
+                ;;
+            esac
+            wait_listed "$wf" "$since"
+            echo "Dispatched $wf for v$VERSION; GitHub lists its run."
+          done
 
   rehearse:
     # `-f rehearse=true` only, after the plan, on main's copy. Replays the steps
@@ -718,17 +926,19 @@ jobs:
         run: bash tools/scripts/daily-release.sh rehearse main "$B"
 
   slot-done:
-    # Records today's slot as done, so no later cron or backstop run repeats
-    # it: an artifact named by `due`, or for a dispatched cut that cut (Q2) by
-    # the plan's day (timed-slot.sh reads it back). Only when the plan finished
-    # and no step it chose failed; otherwise the next push tries again.
-    needs: [due, plan, cut, advance]
+    # Records today's slot as done, so no later run cuts again today: an
+    # artifact named by `due`, or for a dispatched cut that cut (Q2) by the
+    # plan's day (timed-slot.sh reads it back). Only for a cut the slot let
+    # on, the plan finished and the cut did not fail (in a dry run it is
+    # skipped, and the dry run's plan takes the slot as before); otherwise the
+    # next wake tries again. An advance, a WAIT or a NONE takes no slot.
+    needs: [due, plan, cut]
     # Never on a rehearsal, whatever `due` says (t1g): a rehearsal must not mark
     # the day's slot done and so skip the real cut.
     if: >-
-      !cancelled() && !inputs.rehearse && needs.plan.result == 'success' &&
-      ((needs.due.outputs.due == 'true' && needs.cut.result != 'failure' && needs.advance.result != 'failure') ||
-      (github.event_name == 'workflow_dispatch' && needs.plan.outputs.step == 'cut' && needs.cut.result == 'success'))
+      !cancelled() && !inputs.rehearse && needs.plan.result == 'success' && needs.plan.outputs.step == 'cut' &&
+      ((needs.due.outputs.due == 'true' && needs.cut.result != 'failure') ||
+      (github.event_name == 'workflow_dispatch' && needs.cut.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
