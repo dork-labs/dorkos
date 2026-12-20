@@ -30,7 +30,7 @@ Rows:
   browser       the app's page loads in Chromium with no page errors
   timing-boot   steady cold start: the candidate's second boot <= 1.10x the old build's, interleaved
                 old/new/old on this machine, same home
-  timing-backup the pre-migration backup <= 1.10x the previous release's on the same made-up data
+  timing-backup the pre-migration backup <= 1.10x the previous release's on the same made-up data, median of interleaved runs
 
 Writes <out>/rows.txt (one line per row), <out>/rows.json, and <out>/go.txt holding the GO line
 only when every row passed.
@@ -51,6 +51,7 @@ ap.add_argument('--repo', default='dork-labs/dorkos')
 ap.add_argument('--port', type=int, default=4810)
 ap.add_argument('--cold-boots', type=int, default=10)
 ap.add_argument('--timing-rounds', type=int, default=3)
+ap.add_argument('--backup-rounds', type=int, default=3)
 ap.add_argument('--only', default='', help='comma list of row groups (dev only; a partial run never writes go.txt)')
 ap.add_argument('--plant', default='', help='dev only: break one thing to prove a row goes red (rows, config, audit)')
 a = ap.parse_args()
@@ -433,19 +434,33 @@ def seed_home(build, home, label):
     return r.returncode == 0, man, f'seed {man.get("rows")} rows, exit {r.returncode}' + (f': {r.stderr.strip()[-200:]}' if r.returncode else '')
 
 
-def previous_backup_seconds():
-    """The last published version's own first-boot backup when it upgraded from the release before it,
-    over the same made-up data. Returns (seconds or None, why not)."""
-    if not OLDER: return None, 'no previous release installed (run.sh prepare --older); a migrating range needs it'
+def backup_samples(seed_copy, rounds):
+    """Pre-migration backups, interleaved: the last published version upgrading a copy of a home the release
+    before it seeded, then the candidate upgrading a copy of the old build's seeded home, `rounds` times each.
+    One sample against one on a shared runner is noise; a median of interleaved runs is not.
+    Returns (candidate seconds, previous seconds, why not)."""
+    if not OLDER: return [], [], 'no previous release installed (run.sh prepare --older); a migrating range needs it'
     if not [t for t in OLD['journal'] if t not in OLDER['journal']]:
-        return None, f'{OLD["version"]} added no migration over {OLDER["version"]}, so it never took a backup to compare with'
-    h = new_home('backup-baseline')
-    if not seed_home(OLDER, h, 'older')[0]: return None, f'could not seed a home on {OLDER["version"]}'
-    srv, v = boot(OLD, h, 'backup-baseline', timeout=1800)
-    if srv.p.poll() is None: srv.stop()
-    s = backup_seconds(LOGS / 'backup-baseline.log')
-    shutil.rmtree(h)
-    return s, None if s is not None else f'{OLD["version"]} logged no "backup done" line'
+        return [], [], f'{OLD["version"]} added no migration over {OLDER["version"]}, so it never took a backup to compare with'
+    older_home = new_home('backup-older')
+    if not seed_home(OLDER, older_home, 'older')[0]:
+        shutil.rmtree(older_home)
+        return [], [], f'could not seed a home on {OLDER["version"]}'
+    cands, prevs = [], []
+    for i in range(rounds):
+        for build, src, bag in ((OLD, older_home, prevs), (NEW, seed_copy, cands)):
+            h = W / 'homes/backup-sample'
+            if h.exists(): shutil.rmtree(h)
+            shutil.copytree(src, h, symlinks=True)
+            label = f'backup-{build["label"]}-{i}'
+            srv, v = boot(build, h, label, timeout=1800)
+            if srv.p.poll() is None: srv.stop()
+            s = backup_seconds(LOGS / f'{label}.log')
+            if s is not None: bag.append(s)
+            shutil.rmtree(h)
+    shutil.rmtree(older_home)
+    if rounds < 1: return cands, prevs, '--backup-rounds must be at least 1'
+    return cands, prevs, None if len(cands) == len(prevs) == rounds else 'not every upgrade logged its snapshot line'
 
 
 # ================================================================ seal
@@ -771,6 +786,18 @@ try:
 
                 # ==================================================== memory + timing, on the same home
                 if want('timing'):
+                    # Backup first, while the seed copy is still exactly the home cand1 upgraded. Only when the range
+                    # migrates; both sides read from each build's own log lines.
+                    if not pending:
+                        row(True, 'timing-backup', 'nothing pending: no pre-migration backup to time')
+                    else:
+                        cands, prevs, why = backup_samples(seed_copy, a.backup_rounds)
+                        mc = cands and statistics.median(cands)
+                        mp = prevs and statistics.median(prevs)
+                        ok = not why and mc <= 1.10 * mp
+                        row(ok, 'timing-backup', f'pre-migration backup on the same made-up data, median of {a.backup_rounds} interleaved: '
+                            f'candidate {mc} s vs {OLD["version"]} upgrading from {OLDER and OLDER["version"]} {mp} s (bar 1.10x); '
+                            f'runs new {cands} old {prevs}{"; " + why if why else ""}')
                     up_home = W / 'homes/upgraded-for-timing'
                     if up_home.exists(): shutil.rmtree(up_home)
                     # An upgraded home for the candidate: the seed copy, upgraded once (its first boot is not timed).
@@ -808,16 +835,6 @@ try:
                         row(False, 'memory', f'not every boot gave a memory reading: candidate {len(rss_n)}/{a.timing_rounds}, '
                             f'{OLD["version"]} {len(rss_o)}/{a.timing_rounds}')
                     shutil.rmtree(up_home)
-                    # Backup: only when the range migrates. The candidate's backup on this data against the previous release's
-                    # backup when IT upgraded, both read from each build's own log line.
-                    if not pending:
-                        row(True, 'timing-backup', 'nothing pending: no pre-migration backup to time')
-                    else:
-                        cand_bk = backup_seconds(LOGS / 'cand1.log')
-                        prev_bk, why = previous_backup_seconds()
-                        ok = cand_bk is not None and prev_bk is not None and cand_bk <= 1.10 * prev_bk
-                        row(ok, 'timing-backup', f'pre-migration backup on the same made-up data: candidate {cand_bk} s vs '
-                            f'{OLD["version"]} upgrading from {OLDER and OLDER["version"]} {prev_bk} s (bar 1.10x){"; " + why if why else ""}')
                 shutil.rmtree(seed_copy)
 
     # ============================================================ one fake-runtime turn
