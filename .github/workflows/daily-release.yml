@@ -18,8 +18,9 @@ name: daily-release
 #              (scripts/release/daily-release-cut.sh). A cut that stopped
 #              after the branch resumes (a rollback's as ROLLBACK): the gate must still ship P;
 #   qa         release PR merged, the gate missing QA's GO alone, and no
-#              release-qa.yml run for that version and P: dispatch it on main
-#              (DOR-5740). Its green run is QA's GO; a run going waits, a
+#              release-qa.yml run for that version, P and release-branch tip:
+#              dispatch it on main (DOR-5740). Its green run is QA's GO for
+#              that tip only (a pick since moves it); a run going waits, a
 #              failed one refuses until a person or a fix acts, never
 #              dispatched again on its own. The QA GO issue still opens;
 #   tag        release PR merged and the whole gate (QA's GO included) says
@@ -273,6 +274,8 @@ jobs:
       step: ${{ steps.plan.outputs.step }}
       version: ${{ steps.plan.outputs.version }}
       p: ${{ steps.plan.outputs.p }}
+      # The release-branch tip release-qa.yml tests (the qa step only).
+      qa_tip: ${{ steps.plan.outputs.qa_tip }}
       previous: ${{ steps.plan.outputs.previous }}
       # The release branch tip the gate checked before TAG; the tag goes there or nowhere.
       tip: ${{ steps.decide.outputs.tip }}
@@ -610,8 +613,9 @@ jobs:
       STEP: ${{ needs.plan.outputs.step }}
       VERSION: ${{ needs.plan.outputs.version }}
       CHECKED_TIP: ${{ needs.plan.outputs.tip }}
-      # The P release-qa.yml checks (the qa step only).
+      # The P and release-branch tip release-qa.yml checks (the qa step only).
       QA_P: ${{ needs.plan.outputs.p }}
+      QA_TIP: ${{ needs.plan.outputs.qa_tip }}
     steps:
       # Main's tools; the tag, the release branch and main's tip are only data.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -717,10 +721,12 @@ jobs:
           dispatch=''
           case "$STEP" in
             qa)
-              # release-qa.yml re-derives P on main and fails when it differs.
+              # release-qa.yml re-derives P on main, and fails when it differs
+              # or the branch is no longer at this tip.
               [[ "$QA_P" =~ ^[0-9a-f]{40}$ ]] || exit 1
+              [[ "$QA_TIP" =~ ^[0-9a-f]{40}$ ]] || exit 1
               dispatch=release-qa.yml
-              echo "p=$QA_P" >>"$GITHUB_OUTPUT"
+              { echo "p=$QA_P"; echo "tip=$QA_TIP"; } >>"$GITHUB_OUTPUT"
               ;;
             tag | publish)
               tip=$(gh api "repos/$REPO/git/ref/heads/release/v$VERSION" --jq .object.sha)
@@ -802,7 +808,7 @@ jobs:
       # run's finish wakes nothing, and the 20-minute net carries the next step.
       - name: Dispatch the step's workflows
         if: >-
-          contains(fromJSON('["tag","publish","surfaces","homebrew"]'), needs.plan.outputs.step) &&
+          contains(fromJSON('["qa","tag","publish","surfaces","homebrew"]'), needs.plan.outputs.step) &&
           steps.take.outputs.dispatch != ''
         env:
           GH_TOKEN: ${{ steps.dispatch-token.outputs.token || github.token }}
@@ -825,7 +831,7 @@ jobs:
           listed() {
             local q title=''
             case "$1" in
-              release-qa.yml) q='runs?event=workflow_dispatch&branch=main&per_page=50' title="release-qa v$VERSION $P" ;;
+              release-qa.yml) q='runs?event=workflow_dispatch&branch=main&per_page=50' title="release-qa v$VERSION $P $TIP" ;;
               browser-native-release-artifact.yml) q="runs?branch=v$VERSION&event=workflow_dispatch&per_page=20" ;;
               release-publish.yml) q='runs?per_page=10' ;;
               desktop-release.yml) q='runs?event=workflow_dispatch&branch=main&per_page=50' title="Desktop Release v$VERSION" ;;
@@ -854,8 +860,8 @@ jobs:
             since=$(jq -rn 'now - 10 | floor | todateiso8601')
             case "$wf" in
               release-qa.yml)
-                [ "$STEP" = qa ] && [[ "$P" =~ ^[0-9a-f]{40}$ ]] || exit 1
-                gh workflow run release-qa.yml --repo "$REPO" --ref main -f version="$VERSION" -f p="$P"
+                [ "$STEP" = qa ] && [[ "$P" =~ ^[0-9a-f]{40}$ ]] && [[ "$TIP" =~ ^[0-9a-f]{40}$ ]] || exit 1
+                gh workflow run release-qa.yml --repo "$REPO" --ref main -f version="$VERSION" -f p="$P" -f tip="$TIP"
                 ;;
               browser-native-release-artifact.yml)
                 [ "$STEP" = tag ] || exit 1

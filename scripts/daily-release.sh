@@ -45,8 +45,10 @@
 #                          commit v<prev> was cut at (design §6). A cut or advance
 #                          decides it again for that branch left at P_prev with no
 #                          release PR, held only by DAILY_RELEASE_HOLD (DOR-5605)
-#   QA <X.Y.Z> <P>         the tag waits for QA's GO alone and release-qa.yml
-#                          has no run for this version and P: dispatch it
+#   QA <X.Y.Z> <P> <tip>   the tag waits for QA's GO alone and release-qa.yml
+#                          has no run for this version, P and release-branch
+#                          tip (a pick since a green run moves the tip, so it
+#                          is dispatched again for the new one): dispatch it
 #                          (DOR-5740). A run going waits (`WAIT release-qa
 #                          ...`); a failed one refuses (`REFUSE release-qa
 #                          failed ...`) until a person or a fix acts; a green
@@ -211,12 +213,13 @@ decide() {
             else stop($f) // "RESUME \($i.version) \($i.branchSha)" end
           elif $i.tag | not then
             if $i.tagGate == "SHIP" then "TAG \($i.version)"
-            # Only the GO of QA is missing: release-qa.yml checks P (DOR-5740). A
-            # failed run is never dispatched again on its own; a green one
-            # leaves the gate answer standing.
-            elif $i.qaRun == "none" and ($i.base | sha) then "QA \($i.version) \($i.base)"
-            elif $i.qaRun == "pending" then "WAIT release-qa for \($v) at P \($i.base[0:12]) is running"
-            elif $i.qaRun == "failure" then "REFUSE release-qa failed for \($v) at P \($i.base[0:12]); see its run"
+            # Only the GO of QA is missing: release-qa.yml tests the release
+            # branch tip, cut at P (DOR-5740). A failed run for this tip is never
+            # dispatched again on its own; a green one leaves the gate answer
+            # standing.
+            elif $i.qaRun == "none" and ($i.base | sha) and ($i.branchSha | sha) then "QA \($i.version) \($i.base) \($i.branchSha)"
+            elif $i.qaRun == "pending" then "WAIT release-qa for \($v) at P \($i.base[0:12]), tip \($i.branchSha[0:12]), is running"
+            elif $i.qaRun == "failure" then "REFUSE release-qa failed for \($v) at P \($i.base[0:12]), tip \($i.branchSha[0:12]); see its run"
             else "WAIT the tag for \($v) waits for release-gate.sh at P \($i.base): \(($i.tagGate // "REFUSE it was not asked") | ltrimstr("REFUSE "))" end
           elif $i.onNpm | not then
             if $i.artifact == "success" then
@@ -371,11 +374,12 @@ facts() {
       tagGate=$(gate_answer "$version" "$base" "$sha")
     fi
     # The tag waits for QA's GO alone (the gate checks it last): release-qa.yml
-    # for this version and P, read with the gate's own checks (DOR-5740), says
-    # whether to dispatch it, wait for it, or stop for a person.
+    # for this version, P and the branch tip the gate was asked about, read with
+    # the gate's own checks (DOR-5740), says whether to dispatch it, wait for
+    # it, or stop for a person. A run for an older tip is none: dispatch anew.
     local qaRun=''
     if [[ "$tagGate" == "REFUSE no QA GO for v$version at P $base;"* ]]; then
-      qaRun=$(bash "$GATE" qa-run "$version" "$base" 2>/dev/null </dev/null) &&
+      qaRun=$(bash "$GATE" qa-run "$version" "$base" "$sha" 2>/dev/null </dev/null) &&
         [[ "$qaRun" =~ ^(none|pending|success|failure)$ ]] || { qaRun=''; mark 'release-qa runs'; }
     fi
     inflight=$(jq -n --arg version "$version" --arg sha "$sha" --arg base "$base" --arg pr "$pr" \

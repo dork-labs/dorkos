@@ -59,10 +59,10 @@ step_run() {
 # --- the trigger and the title ---
 check 'the file stem is its name' 'release-qa' "$(sed -n 's/^name: *//p' "$wf")"
 check 'workflow_dispatch is the only trigger' 'workflow_dispatch:' "$(block on '' <"$wf" | grep -E '^  [a-z_]+:' | sed 's/^ *//')"
-check 'the inputs are version and p, both required strings' 'version p' \
+check 'the inputs are version, p and tip, all required strings' 'version p tip' \
   "$(block inputs '    ' <"$wf" | grep -E '^      [a-z_]+:$' | sed 's/[ :]//g' | paste -sd' ' -)"
-check 'both inputs are required' 2 "$(block inputs '    ' <"$wf" | grep -c 'required: true')"
-check 'the run title names the version and P' 'run-name: release-qa v${{ inputs.version }} ${{ inputs.p }}' "$(grep '^run-name:' "$wf")"
+check 'all three inputs are required' 3 "$(block inputs '    ' <"$wf" | grep -c 'required: true')"
+check 'the run title names the version, P and the tip tested' 'run-name: release-qa v${{ inputs.version }} ${{ inputs.p }} ${{ inputs.tip }}' "$(grep '^run-name:' "$wf")"
 check 'no top-level permission' 'permissions: {}' "$(grep '^permissions:' "$wf")"
 
 # --- jobs, guards and permissions ---
@@ -90,7 +90,7 @@ check 'every action is pinned by full SHA with a version comment' 0 \
   "$(grep -cvE 'uses: [a-z0-9-]+/[a-z0-9/_.-]+@[0-9a-f]{40} # v[0-9]' <<<"$uses")"
 check 'GH_TOKEN only in the re-derive and go-record steps' 2 "$(grep -c 'GH_TOKEN:' "$wf")"
 check 'the token is only ever the workflow token' 2 "$(grep -cxE '          GH_TOKEN: \$\{\{ github\.token \}\}' "$wf")"
-check 'the re-derived release tip is checked out without stored credentials' yes \
+check 'the checked release tip is checked out without stored credentials' yes \
   "$(yn grep -qzE 'ref: \$\{\{ steps\.derive\.outputs\.tip \}\}\n +persist-credentials: false' "$wf")"
 check 'npm latest must be older than the version under test' yes \
   "$(yn grep -qF "is not older than v\$VERSION" "$wf")"
@@ -98,15 +98,17 @@ check 'go-record is a record only: it never fails the run' yes \
   "$(awk '/^  go-record:$/ {on = 1; next} on && /^  [a-z-]+:$/ {exit} on && /^    continue-on-error: true$/ {print "yes"; exit}' "$wf")"
 
 # --- inputs reach scripts only through env, and are checked first ---
-check 'inputs are read only in the run title and the two jobs env' 5 "$(grep -c 'inputs\.' "$wf")"
+check 'inputs are read only in the run title and the two jobs env' 6 "$(grep -c 'inputs\.' "$wf")"
 check 'env takes version from the input, in both jobs' 2 "$(grep -cxF '      VERSION: ${{ inputs.version }}' "$wf")"
 check 'env takes p from the input, in both jobs' 2 "$(grep -cxF '      P: ${{ inputs.p }}' "$wf")"
+check 'env takes tip from the input, in rows only' 1 "$(grep -cxF '      TIP: ${{ inputs.tip }}' "$wf")"
+check 'rows takes the tip' yes "$(yn grep -qxF '      TIP: ${{ inputs.tip }}' <<<"$(job rows)")"
 runs=$(awk '/^ +run: \|$/ {match($0, /^ */); ind = RLENGTH; on = 1; next}
   on { if ($0 !~ /^[[:space:]]*$/) { match($0, /^ */); if (RLENGTH <= ind) on = 0 } }
   on {print} /^ +(- )?run: [^|]/ {print}' "$wf")
 check 'no ${{ }} inside any run' 0 "$(grep -c '\${{' <<<"$runs")"
 first=$(job rows | grep -m1 -E '^      - (name|uses):')
-check 'the first step of rows is the re-derive step' "      - name: Refuse anything but main's copy, strict inputs and a P that re-derives" "$first"
+check 'the first step of rows is the re-derive step' "      - name: Refuse anything but main's copy, strict inputs, and a P and tip that re-derive" "$first"
 check 'the checkout of P comes after the re-derive step' yes \
   "$(job rows | awk '/name: Refuse anything/ && !r {r = NR} /uses: actions\/checkout/ && !c {c = NR} END {print (r && c && r < c) ? "yes" : "no"}')"
 
@@ -152,7 +154,7 @@ jq -r "$filter" "$FX/$f"
 EOF
 chmod +x "$tmp/bin/gh"
 export FX=$tmp/fx GH_LOG=$tmp/gh.log
-step_run "Refuse anything but main's copy, strict inputs and a P that re-derives" >"$tmp/derive.sh"
+step_run "Refuse anything but main's copy, strict inputs, and a P and tip that re-derive" >"$tmp/derive.sh"
 check 'the re-derive step was found' yes "$(yn grep -q 'merge_base_commit' "$tmp/derive.sh")"
 
 fx() { # <main VERSION> <branch sha or ""> <merge-base>
@@ -164,12 +166,12 @@ fx() { # <main VERSION> <branch sha or ""> <merge-base>
   fi
   jq -n --arg b "$3" '{merge_base_commit: {sha: $b}}' >"$FX/compare"
 }
-derive() { # <version> <p> [ref] [workflow ref]
+derive() { # <version> <p> [ref] [workflow ref] [tip, default $B]
   : >"$GH_LOG"
   : >"$tmp/derive.gho"
   PATH="$tmp/bin:$PATH" GITHUB_REPOSITORY=made-up/repo GITHUB_REF="${3:-refs/heads/main}" \
     GITHUB_WORKFLOW_REF="${4:-made-up/repo/.github/workflows/release-qa.yml@refs/heads/main}" \
-    GITHUB_OUTPUT="$tmp/derive.gho" VERSION="$1" P="$2" bash "$tmp/derive.sh" >"$tmp/derive.out" 2>&1
+    GITHUB_OUTPUT="$tmp/derive.gho" VERSION="$1" P="$2" TIP="${5-$B}" bash "$tmp/derive.sh" >"$tmp/derive.out" 2>&1
   echo $?
 }
 calls() { grep -c . "$GH_LOG" | tr -d ' '; }
@@ -177,6 +179,12 @@ calls() { grep -c . "$GH_LOG" | tr -d ' '; }
 fx 0.149.0 "$B" "$A"
 check 're-derive: the input p is the merge-base: ok' 0 "$(derive 0.150.0 "$A")"
 check 're-derive: hands on the release branch tip, not P, for the checkout' "tip=$B" "$(cat "$tmp/derive.gho")"
+# The GO binds to the tip tested: a pick since the dispatch moved the branch.
+check 're-derive: a tip input other than the live branch tip fails' 1 "$(derive 0.150.0 "$A" '' '' "$C")"
+contains '... and says where the branch is' "release/v0.150.0 is at $B, not at the tip this run was given ($C)" "$(cat "$tmp/derive.out")"
+check '... hands on no tip' '' "$(cat "$tmp/derive.gho")"
+check '... and compares nothing' 0 "$(grep -c compare "$GH_LOG")"
+check 're-derive: the right tip with another p still fails' 1 "$(derive 0.150.0 "$C" '' '' "$B")"
 check '... reads main VERSION, the branch, then the compare' 3 "$(calls)"
 check '... compares the branch tip with main' yes "$(yn grep -qF "repos/made-up/repo/compare/main...$B" "$GH_LOG")"
 check 're-derive: another p fails' 1 "$(derive 0.150.0 "$C")"
@@ -204,6 +212,7 @@ done
 for bad in "${A:0:12}" "${A}a" "$(tr a A <<<"$A")" '' "$A
 $B"; do
   check "re-derive: p '${bad:0:14}' fails before any read" '1 0' "$(derive 0.150.0 "$bad") $(calls)"
+  check "re-derive: tip '${bad:0:14}' fails before any read" '1 0' "$(derive 0.150.0 "$A" '' '' "$bad") $(calls)"
 done
 check 're-derive: a run on another ref fails before any read' '1 0' "$(derive 0.150.0 "$A" refs/heads/release/v0.150.0) $(calls)"
 check "re-derive: another branch's copy of the file fails" '1 0' \

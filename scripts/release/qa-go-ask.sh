@@ -13,8 +13,8 @@
 # `parse` prints `<X.Y.Z> <P>` when the decision is the tag waiting for QA's
 #   GO and nothing else (the decision's version, the P the gate was asked
 #   about and the P the refusal names all agree), or when it is `QA <X.Y.Z>
-#   <P>` (the release dispatches release-qa.yml for the GO, DOR-5740), and
-#   nothing otherwise.
+#   <P> <tip>` (the release dispatches release-qa.yml for the GO at that
+#   release-branch tip, DOR-5740), and nothing otherwise.
 # `ask` finds the open issue labelled release-ok titled
 #   `QA GO needed: v<X.Y.Z> at <P>`, or opens it. The gate reads GO comments
 #   on the 10 newest release-ok issues, so QA answers on that issue. It prints
@@ -36,9 +36,10 @@ usage() {
 
 parse() {
   local d=$1
-  # `QA <X.Y.Z> <P>`: the release dispatches release-qa.yml for that GO
-  # (DOR-5740); the issue still opens, so a person sees the wait too.
-  if [[ "$d" =~ ^QA\ ([0-9.]+)\ ([0-9a-f]{40})$ ]]; then
+  # `QA <X.Y.Z> <P> <tip>`: the release dispatches release-qa.yml for that GO
+  # (DOR-5740); the issue still opens, so a person sees the wait too. The
+  # issue names the version and P, as QA's own GO line does.
+  if [[ "$d" =~ ^QA\ ([0-9.]+)\ ([0-9a-f]{40})\ [0-9a-f]{40}$ ]]; then
     local qv=${BASH_REMATCH[1]} qp=${BASH_REMATCH[2]}
     [[ "$qv" =~ $SEMVER ]] && echo "$qv $qp"
     return 0

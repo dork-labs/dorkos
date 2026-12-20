@@ -29,7 +29,7 @@ QA's GO, a release tags with no local QA GO (DOR-5740).
   Security's rule, checked by `decide` on every field of every run (never the
   query's filter alone): path `.github/workflows/release-qa.yml`, head_branch
   `main`, event `workflow_dispatch`, this repository, completed, success, and
-  display_title exactly `release-qa v<X.Y.Z> <P>`, compared as a string. A
+  display_title exactly `release-qa v<X.Y.Z> <P> <tip>`, compared as a string. A
   failed read refuses as unreadable. The refusal text with no GO is unchanged,
   so the cut and `qa-go-ask.sh parse` read it as before.
 - `scripts/daily-release.sh`: when the tag waits for QA's GO alone, `facts`
@@ -41,6 +41,7 @@ QA's GO, a release tags with no local QA GO (DOR-5740).
   actions-write app token and waits until GitHub lists the run under its exact
   title. `qa-ask` also opens the QA GO issue on the QA step, so the human path
   stays visible.
+- The GO binds to the release-branch tip tested: release-qa.yml takes `tip`, refuses unless the live branch is there, and a green run for an older tip (a pick landed since) is no GO and `qa-run` says none, so the QA step dispatches the new tip.
 
 Measure: release PR merge to tag time on the next 3 releases (target: under an
 hour each, with no `dorkos-qa-go` comment needed).

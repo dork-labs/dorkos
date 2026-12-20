@@ -3,7 +3,7 @@
 #
 #   scripts/release-gate.sh decide <facts.json>
 #   scripts/release-gate.sh facts <version> <P-sha> [<release-branch-tip>]
-#   scripts/release-gate.sh qa-run <version> <P-sha>
+#   scripts/release-gate.sh qa-run <version> <P-sha> <release-branch-tip>
 #
 # DOR-5123 (daily release, design §5 `gate`). The decision the Release Publish
 # workflow's `gate` job makes right before npm, with nobody clicking approve.
@@ -84,15 +84,18 @@
 #      path is exactly .github/workflows/release-qa.yml, head_branch main,
 #      event workflow_dispatch, repository this one, status completed,
 #      conclusion success and display_title, compared as a string, exactly
-#      `release-qa v<X.Y.Z> <P>`. release-qa.yml re-derives P on main and
-#      fails when it differs, so a green run proves its title. The runs are
-#      read only when no GO comment counts; a failed read refuses as
-#      unreadable.
+#      `release-qa v<X.Y.Z> <P> <tip>`, tip being the release-branch tip the
+#      gate was given (none at the cut, so no run counts there). release-qa.yml
+#      re-derives P on main and fails unless the branch is at that tip, so a
+#      green run proves its title; a pick since then moves the tip, and the old
+#      run no longer counts. The runs are read only when no GO comment counts;
+#      a failed read refuses as unreadable.
 #
-# `qa-run <version> <P>` prints the newest such run, its status and
-# conclusion aside, as `none`, `pending`, `success` or `failure` (for
-# scripts/daily-release.sh, which dispatches release-qa.yml); exit 2 when the
-# runs cannot be read.
+# `qa-run <version> <P> <tip>` prints the newest such run for that tip, its
+# status and conclusion aside, as `none`, `pending`, `success` or `failure`,
+# for scripts/daily-release.sh, which dispatches release-qa.yml. A run for an
+# older tip is `none`, so the new tip gets its own run. Exit 2 when the runs
+# cannot be read.
 #
 # What it does NOT re-check, because proof.ts (job `prove`) and release-cli.ts
 # (job `prepare`) already prove it: the tip equals expected_sha, the branch was
@@ -134,15 +137,17 @@ MERGE_TAIL_APP='dorkos-merge-tail[bot]'
 BACKMERGE_REF_RE='^release-backmerge/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 # Rule 5's release-qa runs (Security's rule, DOR-5740): over a list of runs,
 # those that are release-qa.yml dispatched on main in $repo with the run name
-# `release-qa v$v $p`, status and conclusion aside. Every field is compared as
-# a string; nothing read is ever made into a pattern.
-# shellcheck disable=SC2016 # $repo, $v and $p are jq variables, not shell ones.
-QA_RUN_DEF='def qa_runs($repo; $v; $p):
+# `release-qa v$v $p $tip` (the release-branch tip it tested), status and
+# conclusion aside. Every field is compared as a string; nothing read is ever
+# made into a pattern. No tip, no run.
+# shellcheck disable=SC2016 # $repo, $v, $p and $tip are jq variables, not shell ones.
+QA_RUN_DEF='def qa_runs($repo; $v; $p; $tip):
   [ .[]? | objects
     | select(($repo | type) == "string" and $repo != "" and ($v | type) == "string" and ($p | type) == "string"
+        and ($tip | type) == "string" and ($tip | test("^[0-9a-f]{40}$"))
         and .path == ".github/workflows/release-qa.yml" and .head_branch == "main"
         and .event == "workflow_dispatch" and .repository == $repo
-        and .display_title == ("release-qa v" + $v + " " + $p)) ];
+        and .display_title == ("release-qa v" + $v + " " + $p + " " + $tip)) ];
   def qa_green: any(.[]; .status == "completed" and .conclusion == "success");'
 
 usage() {
@@ -203,8 +208,8 @@ decide() {
         | {c: $c, runs: (.runs | latest), other: (.other | latest)}] as $req
     # 4: Security read every merge in the range (facts.security)
     | ($f.security // null) as $s
-    # 5: a green release-qa run for exactly this version and P (DOR-5740).
-    | ((($s | objects | .qaRuns) | arrays) // [] | qa_runs($f.repo; $f.version; $p) | qa_green) as $qaRunGo
+    # 5: a green release-qa run for exactly this version, P and tip (DOR-5740).
+    | ((($s | objects | .qaRuns) | arrays) // [] | qa_runs($f.repo; $f.version; $p; (($s | objects | .tip) // null)) | qa_green) as $qaRunGo
     | def prs: map("#\(.pr)" + if .pick then " (picked as \(.pick[0:12]))" else "" end)
         | if length > 10 then .[:10] + ["and \(length - 10) more"] else . end | join(", ");
       # Picks on the release branch after P (null at the cut: no tip).
@@ -308,9 +313,9 @@ decide() {
   [ "$decision" = SHIP ] || return 0
   # A GO comment for this P, else the release-qa run that stood as the GO.
   jq -r "$QA_RUN_DEF"'. as $f | select(($f.security.qaGo | type) != "object" or $f.security.qaGo.p != $f.p)
-    | (($f.security.qaRuns | arrays) // [] | qa_runs($f.repo; $f.version; $f.p)
+    | (($f.security.qaRuns | arrays) // [] | qa_runs($f.repo; $f.version; $f.p; $f.security.tip)
        | map(select(.status == "completed" and .conclusion == "success")) | sort_by(.created_at // "", .id // 0) | last)
-    | "release-gate: release-qa run \(.id) (release-qa v\($f.version) \($f.p)) stands as QA'"'"'s GO"' \
+    | "release-gate: release-qa run \(.id) (release-qa v\($f.version) \($f.p) \($f.security.tip)) stands as QA'"'"'s GO"' \
     "$f" >&2 2>/dev/null || true
   jq -r 'select((.security.qaGo | type) == "object" and .security.qaGo.p == .p)
     | .version as $v | .security.qaGo | if .version == $v then "release-gate: QA'"'"'s GO (issue #\(.issue), \(.comment)) names this version and P"
@@ -446,13 +451,14 @@ qa_runs_read() {
   jq -ce 'arrays' <<<"$raw" 2>/dev/null || return 1
 }
 
-# qa_run <X.Y.Z> <P>: the newest release-qa run for exactly this version and P
-# (rule 5's checks, status and conclusion aside): none, pending, success or
-# failure (any other conclusion). Exit 2 when the runs cannot be read.
+# qa_run <X.Y.Z> <P> <tip>: the newest release-qa run for exactly this version,
+# P and release-branch tip (rule 5's checks, status and conclusion aside): none,
+# pending, success or failure (any other conclusion). A run for an older tip is
+# not this one, so it is none. Exit 2 when the runs cannot be read.
 qa_run() {
   local runs
   runs=$(qa_runs_read) || err "could not read the release-qa runs"
-  jq -r --arg repo "$REPO" --arg v "$1" --arg p "$2" "$QA_RUN_DEF"'qa_runs($repo; $v; $p)
+  jq -r --arg repo "$REPO" --arg v "$1" --arg p "$2" --arg tip "$3" "$QA_RUN_DEF"'qa_runs($repo; $v; $p; $tip)
     | sort_by(.created_at // "", .id // 0) | last
     | if . == null then "none" elif .status != "completed" then "pending"
       elif .conclusion == "success" then "success" else "failure" end' <<<"$runs" ||
@@ -561,14 +567,14 @@ security_facts() {
       | group_by(.v) | map(last) | sort_by(.v | semver) | reverse | .[:3][] | "\(.i) \(.v) \(.c)"' \
       "$w/qa-go-other" 2>/dev/null)
   fi
-  # No GO comment counts: a green release-qa run for exactly this version and
-  # P stands as the GO (DOR-5740). decide checks every field of every run.
+  # No GO comment counts: a green release-qa run for exactly this version, P
+  # and tip stands as the GO (DOR-5740). decide checks every field of every run.
   if [ "$go" = null ]; then
     if ! qaRuns=$(qa_runs_read); then
       mark 'QA GO: release-qa runs'
       return
     fi
-    jq -e --arg repo "$REPO" --arg v "$version" --arg p "$p" "$QA_RUN_DEF"'qa_runs($repo; $v; $p) | qa_green' \
+    jq -e --arg repo "$REPO" --arg v "$version" --arg p "$p" --arg tip "$tip" "$QA_RUN_DEF"'qa_runs($repo; $v; $p; $tip) | qa_green' \
       <<<"$qaRuns" >/dev/null 2>&1 && green=true
   fi
   # No GO for this P, but one for this version at another commit Q (DOR-5689:
@@ -791,8 +797,9 @@ case "${1:-}" in
     facts "$2" "$3" "${4:-}"
     ;;
   qa-run)
-    [ $# -eq 3 ] && [[ "$2" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] && [[ "$3" =~ ^[0-9a-f]{40}$ ]] || usage
-    qa_run "$2" "$3"
+    [ $# -eq 4 ] && [[ "$2" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] && [[ "$3" =~ ^[0-9a-f]{40}$ ]] &&
+      [[ "$4" =~ ^[0-9a-f]{40}$ ]] || usage
+    qa_run "$2" "$3" "$4"
     ;;
   *) usage ;;
 esac

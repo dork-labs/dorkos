@@ -1,18 +1,21 @@
 name: release-qa
-run-name: release-qa v${{ inputs.version }} ${{ inputs.p }}
+run-name: release-qa v${{ inputs.version }} ${{ inputs.p }} ${{ inputs.tip }}
 
 # QA's release rows, run in GitHub on the release point P (DOR-5740).
 #
 # daily-release.yml dispatches this file on main once a cut names P, with
-# `version` (X.Y.Z, the release/vX.Y.Z branch) and `p` (P's full SHA). The run
-# title carries both, so a run listed as `release-qa v<version> <p>` that
-# concluded success is QA's result for exactly that version and P.
+# `version` (X.Y.Z, the release/vX.Y.Z branch), `p` (P's full SHA) and `tip`
+# (the release branch tip's full SHA, the code it tests). The run title carries
+# all three, so a run listed as `release-qa v<version> <p> <tip>` that
+# concluded success is QA's result for exactly that version, P and tip; a pick
+# landing on the branch afterwards moves the tip, so that run no longer counts.
 #
 # rows:      re-derives P from fresh API state the way `scripts/daily-release.sh
 #            facts` does (release/v<version> exists and is newer than main's
 #            VERSION; P = compare/main...<branch sha>'s merge_base_commit.sha)
-#            and fails unless it equals the input p, so a successful run proves
-#            its own title. Then builds and packs dorkos at P, packs the latest
+#            and fails unless it equals the input p and the branch's live tip
+#            equals the input tip, so a successful run proves its own title.
+#            Then builds and packs dorkos at that tip, packs the latest
 #            dorkos on npm, and runs QA's scripts/release-qa/run.sh (prepare,
 #            then rows). Uploads rows.txt, rows.json and logs/.
 # go-record: only after rows passed, comments the validated go.txt line on the
@@ -38,6 +41,10 @@ on:
         description: "The release point P: the release branch's merge-base with main, full SHA"
         required: true
         type: string
+      tip:
+        description: 'The release branch tip this run tests, full SHA (P plus the release commit and any picks)'
+        required: true
+        type: string
 
 permissions: {}
 
@@ -59,10 +66,11 @@ jobs:
     env:
       VERSION: ${{ inputs.version }}
       P: ${{ inputs.p }}
+      TIP: ${{ inputs.tip }}
     outputs:
       go: ${{ steps.go.outputs.go }}
     steps:
-      - name: Refuse anything but main's copy, strict inputs and a P that re-derives
+      - name: Refuse anything but main's copy, strict inputs, and a P and tip that re-derive
         id: derive
         env:
           GH_TOKEN: ${{ github.token }}
@@ -74,6 +82,7 @@ jobs:
           semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
           [[ "$VERSION" =~ $semver ]] || { echo "::error::version is not X.Y.Z."; exit 1; }
           [[ "$P" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::p is not a full 40-character SHA."; exit 1; }
+          [[ "$TIP" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::tip is not a full 40-character SHA."; exit 1; }
           # As scripts/daily-release.sh facts reads them: main's VERSION, then
           # the release branch, then its merge-base with main.
           main=$(gh api "repos/$GITHUB_REPOSITORY/contents/VERSION?ref=main" --jq '.content | @base64d | gsub("\\s"; "")') ||
@@ -86,6 +95,12 @@ jobs:
             --jq ".[] | select(.ref == \"refs/heads/release/v$VERSION\") | .object.sha") ||
             { echo "::error::could not read the release branches."; exit 1; }
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::release/v$VERSION does not exist."; exit 1; }
+          # The GO binds to the code tested: a pick since the dispatch moved
+          # the tip, and this run's title would name code nobody tested.
+          if [[ "$sha" != "$TIP" ]]; then
+            echo "::error::release/v$VERSION is at $sha, not at the tip this run was given ($TIP)."
+            exit 1
+          fi
           base=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$sha" --jq .merge_base_commit.sha) ||
             { echo "::error::could not compare release/v$VERSION with main."; exit 1; }
           [[ "$base" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::GitHub gave no merge-base for release/v$VERSION."; exit 1; }
@@ -93,17 +108,17 @@ jobs:
             echo "::error::release/v$VERSION meets main at $base, not at the p this run was given ($P)."
             exit 1
           fi
-          echo "P $P re-derived: release/v$VERSION at $sha, newer than main's $main."
+          echo "P $P re-derived: release/v$VERSION at the given tip $TIP, newer than main's $main."
           # The release branch tip is P plus the release commit (VERSION and the
           # package versions at vX.Y.Z), which is what Release Publish ships; P
           # itself still carries main's version, so the rows test the tip.
-          echo "tip=$sha" >>"$GITHUB_OUTPUT"
+          echo "tip=$TIP" >>"$GITHUB_OUTPUT"
 
       # From here on the code is the release branch tip's: its own build and its
       # QA scripts, which is what this run tests. Acceptable because this job
       # holds no secret, its token reads contents only, and the checkout keeps no
-      # credentials. The tip was read above from release/vX.Y.Z, whose merge-base
-      # with main is P.
+      # credentials. The tip is the input tip, checked above against the live
+      # release/vX.Y.Z, whose merge-base with main is P.
       - name: Check out the release branch tip
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

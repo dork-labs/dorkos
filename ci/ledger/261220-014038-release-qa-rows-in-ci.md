@@ -26,7 +26,7 @@ QA's GO (DOR-5740).
   API state the way `scripts/daily-release.sh facts` does (release/v<version>
   exists and is newer than main's VERSION; P is the branch's merge-base with
   main), and fails unless it equals `p`. A successful run titled
-  `release-qa v<version> <p>` is QA's result for exactly that version and P.
+  `release-qa v<version> <p> <tip>` is QA's result for exactly that version, P and release-branch tip.
 - `rows` then checks out P (no stored credentials), builds and packs dorkos the
   way `cli-smoke-test.yml` does, packs npm's `latest` dorkos, installs
   Playwright's Chromium and runs `scripts/release-qa/run.sh prepare` and `rows`.
