@@ -127,6 +127,12 @@ const config: KnipConfig = {
         ...scriptsRunDirectly(),
         // Run through a variable the scan cannot read: `$here/run.ts` in scripts/harness-smoke/run.sh.
         'scripts/harness-smoke/run.ts!',
+        // QA's release rows (DOR-5740): run.sh and rows.py reach these through path variables;
+        // seed/bundle.mjs builds seed-home.ts; apply-migrations.ts is run by hand on the seed.
+        'scripts/release-qa/pick-older.mjs!',
+        'scripts/release-qa/rows/browser-smoke.mjs!',
+        'scripts/release-qa/seed/seed-home.ts!',
+        'scripts/release-qa/seed/apply-migrations.ts!',
         // Run by hand to refresh test fixtures from the Composio catalog
         // (contributing/connections-security-verification.md).
         'scripts/composio-repository-write-arguments.mjs!',
