@@ -102,7 +102,7 @@ export function LinkSafetyModal({ url, isOpen, onClose, onConfirm }: LinkSafetyM
               that works — the address reaches the clipboard, and whatever the
               reader uses for this scheme can have it. */}
           <Button
-            variant={refused ? 'default' : 'outline'}
+            variant={refused ? 'primary' : 'secondary'}
             className="flex-1"
             onClick={() => {
               void copy(url);

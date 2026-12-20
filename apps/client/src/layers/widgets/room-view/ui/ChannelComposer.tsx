@@ -364,7 +364,7 @@ export function ChannelComposer({
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="secondary"
           disabled={join.isPending}
           onClick={() =>
             join.mutate(

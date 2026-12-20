@@ -80,7 +80,7 @@ export function SlowModeControl({
       {readFailed ? (
         <span id={`${id}-slow-hint`} className="hint row gap-2" role="alert">
           Couldn't read slow mode.
-          <Button type="button" variant="outline" size="xs" onClick={() => void read()}>
+          <Button type="button" variant="secondary" size="xs" onClick={() => void read()}>
             Retry
           </Button>
         </span>

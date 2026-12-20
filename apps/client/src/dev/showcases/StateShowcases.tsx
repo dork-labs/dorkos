@@ -41,7 +41,7 @@ export function StateShowcases() {
             icon={PackageSearch}
             headline="No packages match your filters"
             description="Try another search or filter."
-            action={{ label: 'Reset filters', onClick: () => {}, variant: 'outline' }}
+            action={{ label: 'Reset filters', onClick: () => {}, variant: 'secondary' }}
           />
         </ShowcaseDemo>
 

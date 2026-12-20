@@ -154,7 +154,7 @@ export function RuntimeSetupPanel({
         <div className="flex items-center justify-end gap-3 pt-1">
           <p className="text-muted-foreground text-xs">Refresh after connecting.</p>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="gap-2"
             onClick={onRecheck}

@@ -572,7 +572,7 @@ export function RoomFlow({
       <Button
         type="button"
         size="sm"
-        variant={hasAgents ? 'ghost' : 'default'}
+        variant={hasAgents ? 'ghost' : 'primary'}
         onClick={onAddAgents}
         className="mt-1"
       >

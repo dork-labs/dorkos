@@ -42,7 +42,7 @@ export function MuteDialog({
         </select>
       </div>
       <div className="row justify-end gap-2">
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
         <Button variant="destructive" disabled={busy} onClick={() => onMute(minutes)}>

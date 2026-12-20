@@ -105,7 +105,7 @@ export function SignInMethodsPanel({ communityId }: { communityId: string }) {
       {options.emailLinks && !methods.emailConfirmed && (
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           className="mb-3"
           disabled={busy}
           onClick={() => void sendConfirmation()}
@@ -150,14 +150,14 @@ export function SignInMethodsPanel({ communityId }: { communityId: string }) {
             />
             <span className="hint">At least {COMMUNITY_PASSWORD_MIN_LENGTH} characters.</span>
           </div>
-          <Button type="submit" variant="outline" disabled={busy}>
+          <Button type="submit" variant="secondary" disabled={busy}>
             <KeyRound size={16} aria-hidden="true" /> Add password
           </Button>
         </form>
       )}
       {label && !methods.oidc && (
         <Button
-          variant="outline"
+          variant="secondary"
           className="mt-3"
           type="button"
           disabled={busy}

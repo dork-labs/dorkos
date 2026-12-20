@@ -378,7 +378,7 @@ export function ProfileShowcases() {
       <ShowcaseDemo>
         <div className="flex flex-wrap gap-2">
           {STATES.map((state) => (
-            <Button key={state.label} variant="outline" onClick={() => setOpenState(state)}>
+            <Button key={state.label} variant="secondary" onClick={() => setOpenState(state)}>
               {state.label}
             </Button>
           ))}

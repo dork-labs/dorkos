@@ -34,7 +34,7 @@ type ActionResult = { error?: { message?: string } | null };
  * @param props.description - The dialog body copy.
  * @param props.confirmLabel - The confirm button label.
  * @param props.onConfirm - Runs the action; receives the collected field value.
- * @param props.variant - Trigger + confirm button variant (default `outline`).
+ * @param props.variant - Trigger + confirm button variant (default `secondary`).
  * @param props.field - Optional free-text field config (value passed to onConfirm).
  * @param props.typedConfirm - Optional string the user must type to enable confirm.
  * @param props.disabled - Disables the trigger.
@@ -45,7 +45,7 @@ export function AdminAction({
   description,
   confirmLabel,
   onConfirm,
-  variant = 'outline',
+  variant = 'secondary',
   field,
   typedConfirm,
   disabled,
@@ -55,7 +55,7 @@ export function AdminAction({
   description: string;
   confirmLabel: string;
   onConfirm: (fieldValue: string) => Promise<ActionResult>;
-  variant?: 'outline' | 'destructive' | 'default';
+  variant?: 'secondary' | 'destructive' | 'primary';
   field?: { label: string; placeholder?: string };
   typedConfirm?: string;
   disabled?: boolean;

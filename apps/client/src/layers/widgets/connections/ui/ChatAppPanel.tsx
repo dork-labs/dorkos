@@ -101,7 +101,7 @@ export function ChatAppPanel({ entry, instance, onClose }: ChatAppPanelProps) {
           secondary={
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               className="h-auto min-h-8 max-w-full whitespace-normal max-md:min-h-11"
               onClick={() => setWizard('people')}
             >

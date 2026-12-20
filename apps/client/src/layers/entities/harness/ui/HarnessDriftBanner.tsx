@@ -162,7 +162,7 @@ export function HarnessDriftBanner({ projectPath }: HarnessDriftBannerProps) {
           line.actionable ? (
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               className="h-6 text-xs"
               disabled={sync.isPending}
               onClick={() => {

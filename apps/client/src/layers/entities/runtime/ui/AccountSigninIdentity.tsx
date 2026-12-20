@@ -134,7 +134,7 @@ export function SignInAgain({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         className={COARSE_HIT}
         disabled={login.isPending}

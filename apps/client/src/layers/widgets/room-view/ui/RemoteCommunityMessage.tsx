@@ -65,7 +65,7 @@ export function RemoteCommunityMessage({
           {entry.attachments.map((file) => (
             <Button
               key={file.id}
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={downloading !== null}
               onClick={() => void download(file.id, file.name)}

@@ -89,7 +89,7 @@ export function SidebarBootShowcases() {
             A cold boot changes state exactly once. Under a reduced-motion preference the same
             change is instant.
           </p>
-          <Button size="sm" variant="outline" onClick={() => setRevealed((on) => !on)}>
+          <Button size="sm" variant="secondary" onClick={() => setRevealed((on) => !on)}>
             {revealed ? 'Back to cold' : 'Replay the reveal'}
           </Button>
           <Panel>
@@ -170,7 +170,7 @@ function BootCacheControl() {
       </ul>
       <Button
         size="sm"
-        variant="outline"
+        variant="secondary"
         onClick={() => {
           clearBootCache();
           setReading(measureBootCache());

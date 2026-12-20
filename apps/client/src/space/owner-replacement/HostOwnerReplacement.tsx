@@ -234,7 +234,7 @@ export function HostOwnerReplacement({
                     {OPEN_STATES.has(row.state) && (
                       <div className="row mt-2 flex-wrap gap-2">
                         <Button
-                          variant="outline"
+                          variant="secondary"
                           size="sm"
                           disabled={busy}
                           onClick={() =>
@@ -244,7 +244,7 @@ export function HostOwnerReplacement({
                           Cancel
                         </Button>
                         <Button
-                          variant="outline"
+                          variant="secondary"
                           size="sm"
                           disabled={busy}
                           onClick={() =>
@@ -262,7 +262,7 @@ export function HostOwnerReplacement({
             {canAsk && (
               <div className="mt-3">
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   disabled={busy || capabilities === null || blocked !== null}
                   aria-describedby={blocked ? id('blocked') : undefined}
                   onClick={() => setDialog({ kind: 'request' })}
@@ -358,7 +358,7 @@ export function HostOwnerReplacement({
               />
             </div>
             <div className="row justify-end gap-2">
-              <Button type="button" variant="outline" onClick={closeDialog}>
+              <Button type="button" variant="secondary" onClick={closeDialog}>
                 Cancel
               </Button>
               <Button
@@ -379,7 +379,7 @@ export function HostOwnerReplacement({
             wait.
           </p>
           <div className="row justify-end gap-2">
-            <Button variant="outline" onClick={closeDialog}>
+            <Button variant="secondary" onClick={closeDialog}>
               Keep the request
             </Button>
             <Button
@@ -405,7 +405,7 @@ export function HostOwnerReplacement({
         <FocusDialog title="Send the claim link again?" error={dialogError} onClose={closeDialog}>
           <p>The owner will be told that the link was sent again.</p>
           <div className="row justify-end gap-2">
-            <Button variant="outline" onClick={closeDialog}>
+            <Button variant="secondary" onClick={closeDialog}>
               Cancel
             </Button>
             <Button

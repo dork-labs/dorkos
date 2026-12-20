@@ -94,7 +94,7 @@ export function SessionCommandRecovery(props: SessionCommandRecoveryProps) {
           <p className="truncate font-mono">{row.content}</p>
           <div className="flex flex-wrap gap-2">
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={loading || Boolean(draft)}
               onClick={() => void restoreQueued(row.id)}
@@ -117,7 +117,7 @@ export function SessionCommandRecovery(props: SessionCommandRecoveryProps) {
           <p className="truncate font-mono">{recovery.input.content}</p>
           <div className="flex flex-wrap gap-2">
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={Boolean(draft)}
               onClick={() => restore(recovery.input)}

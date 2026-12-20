@@ -316,7 +316,7 @@ export function Manage({
           {sections.map((item) => (
             <Button
               key={item}
-              variant={tab === item ? 'default' : 'outline'}
+              variant={tab === item ? 'primary' : 'secondary'}
               onClick={() => {
                 setTab(item);
                 setError('');
@@ -388,7 +388,7 @@ export function Manage({
                         <option value="private">Only invited members</option>
                       </select>
                     </div>
-                    <Button type="submit" variant="default" disabled={busy}>
+                    <Button type="submit" variant="primary" disabled={busy}>
                       <Plus size={16} /> Create channel
                     </Button>
                   </form>
@@ -422,7 +422,7 @@ export function Manage({
                           ))}
                         </select>
                       </div>
-                      <Button variant="default" disabled={busy} onClick={() => void createInvite()}>
+                      <Button variant="primary" disabled={busy} onClick={() => void createInvite()}>
                         <UserPlus size={16} /> Create invite
                       </Button>
                     </>
@@ -437,7 +437,7 @@ export function Manage({
                         onFocus={(event) => event.target.select()}
                       />
                       <Button
-                        variant="outline"
+                        variant="secondary"
                         type="button"
                         onClick={() => void navigator.clipboard.writeText(inviteLink)}
                       >
@@ -554,7 +554,7 @@ export function Manage({
                     </select>
                   </div>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     disabled={!selectedMember || busy}
                     onClick={() =>
                       void perform(
@@ -642,7 +642,7 @@ export function Manage({
                     </select>
                   </div>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     disabled={!selectedAgent || busy}
                     onClick={() =>
                       void perform(

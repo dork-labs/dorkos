@@ -42,7 +42,7 @@ function FilterBarSort({ options, defaultField, className }: FilterBarSortProps)
     <div data-slot="filter-bar-sort" className={cn('inline-flex items-center gap-1', className)}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm">
+          <Button variant="secondary" size="sm">
             Sort: {currentLabel}
           </Button>
         </DropdownMenuTrigger>

@@ -135,7 +135,7 @@ export function EmptyLoadingSection() {
       <ShowcaseLabel>Loading skeleton</ShowcaseLabel>
       <ShowcaseDemo>
         <div className="space-y-3">
-          <Button variant="outline" size="sm" onClick={() => setShowLoading((v) => !v)}>
+          <Button variant="secondary" size="sm" onClick={() => setShowLoading((v) => !v)}>
             {showLoading ? 'Show skeleton' : 'Show data'}
           </Button>
           {showLoading ? (

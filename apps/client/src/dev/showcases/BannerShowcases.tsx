@@ -44,7 +44,7 @@ export function BannerShowcases() {
             )}
           </div>
           {dismissed && (
-            <Button variant="outline" size="sm" onClick={() => setDismissed(false)}>
+            <Button variant="secondary" size="sm" onClick={() => setDismissed(false)}>
               Reset
             </Button>
           )}
@@ -60,7 +60,7 @@ export function BannerShowcases() {
             details={SAMPLE_DETAILS}
             actions={
               <>
-                <Button variant="outline" size="sm">
+                <Button variant="secondary" size="sm">
                   Turn off
                 </Button>
                 <Button size="sm">Keep sharing</Button>

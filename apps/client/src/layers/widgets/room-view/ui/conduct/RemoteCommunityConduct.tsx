@@ -39,7 +39,7 @@ export function RemoteCommunityConductNotice({
   if (hold?.kind === 'rules')
     return (
       <div className="px-1 pb-1">
-        <Button size="sm" variant="outline" onClick={onReadRules}>
+        <Button size="sm" variant="secondary" onClick={onReadRules}>
           Read the rules
         </Button>
       </div>
@@ -84,7 +84,7 @@ export function RemoteCommunityRulesDialog({
           )}
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
             Close
           </Button>
           {rules?.text && !accepted && (
@@ -190,7 +190,7 @@ function NameForm({
         )}
       </ResponsiveDialogBody>
       <ResponsiveDialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
+        <Button type="button" variant="secondary" onClick={onDone}>
           Cancel
         </Button>
         <Button type="submit" disabled={!trimmed || trimmed === currentName || rename.isPending}>

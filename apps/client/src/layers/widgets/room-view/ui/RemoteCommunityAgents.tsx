@@ -220,7 +220,7 @@ function EnrolledAgent({
       </p>
       <div className="flex flex-wrap gap-1">
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           disabled={pending !== null || !canEnroll || !agent.active || (!joined && !online)}
           onClick={() =>

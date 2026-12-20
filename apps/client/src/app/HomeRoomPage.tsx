@@ -167,7 +167,7 @@ function HomeRoomBody() {
       <HomeNotice
         title="Couldn’t load your team room"
         action={
-          <Button variant="outline" size="sm" className="mt-2" onClick={team.retry}>
+          <Button variant="secondary" size="sm" className="mt-2" onClick={team.retry}>
             Try again
           </Button>
         }
@@ -192,7 +192,7 @@ function HomeRoomBody() {
         title={`${roomDisplayTitle(room)} is archived`}
         action={
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="mt-2"
             disabled={unarchive.isPending}

@@ -124,14 +124,14 @@ export function KeepOwnership() {
         )}
         {stage === 'checking' && <p role="status">Checking your link…</p>}
         {stage === 'retry' && (
-          <Button variant="outline" type="button" onClick={() => void check()}>
+          <Button variant="secondary" type="button" onClick={() => void check()}>
             Try again
           </Button>
         )}
         {stage === 'ready' && preflight && (
           <>
             <p className="muted mb-6">{keepOwnershipSentence(preflight.objectionCooldownDays)}</p>
-            <Button variant="default" type="button" disabled={busy} onClick={() => void keep()}>
+            <Button variant="primary" type="button" disabled={busy} onClick={() => void keep()}>
               {busy ? 'Keeping ownership…' : 'Keep ownership'}
             </Button>
           </>
