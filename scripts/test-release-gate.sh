@@ -305,6 +305,57 @@ check 'a GO for a newer version never stands in' "$nogo" "$out"
 d '.security.qaGo = {issue: 3, comment: "comment 301", version: "0.148.0", p: $x, shipped: $x}'
 check 'a reused GO must still name this P' "$nogo" "$out"
 
+# --- 5. or a green release-qa run for exactly this version and P (DOR-5740) ---
+qarun='{id: 900, path: ".github/workflows/release-qa.yml", head_branch: "main", event: "workflow_dispatch",
+  status: "completed", conclusion: "success", display_title: ("release-qa v0.150.0 " + $p),
+  created_at: "2026-11-23T11:00:00Z", repository: "made-up/repo"}'
+# qr [<run edit>] [<facts edit>]: no GO comment, one release-qa run.
+qr() { d ".repo = \"made-up/repo\" | .security.qaGo = null | .security.qaRuns = [$qarun | ${1:-.}] | ${2:-.}"; }
+qr
+check 'no GO comment, a green release-qa run for this version and P: ship' SHIP "$out"
+check '... and decide names the run' "release-gate: release-qa run 900 (release-qa v0.150.0 $P) stands as QA's GO" \
+  "$("$SCRIPT" decide "$tmp/f.json" 2>&1 >/dev/null)"
+qr '.path = ".github/workflows/other.yml"'
+check 'the same run name from another workflow file is no GO' "$nogo" "$out"
+qr '.path = ".github/workflows/release-qa.yml.bak"'
+check 'a path that only starts the same is no GO' "$nogo" "$out"
+qr '.event = "pull_request"'
+check 'a pull_request run is no GO' "$nogo" "$out"
+qr '.event = "push"'
+check 'a push run is no GO' "$nogo" "$out"
+qr '.head_branch = "feature/x"'
+check 'a run off main is no GO' "$nogo" "$out"
+qr '.repository = "stranger/repo"'
+check 'a run from another repository is no GO' "$nogo" "$out"
+qr '.display_title = "release-qa v0.151.0 " + $p'
+check 'a run for another version is no GO' "$nogo" "$out"
+qr '.display_title = "release-qa v0.150.0 " + $x'
+check 'a run for another P is no GO' "$nogo" "$out"
+qr '.display_title = "release-qa v0.150.0 " + ($p | .[0:12])'
+check 'a run naming a short P is no GO' "$nogo" "$out"
+qr '.display_title = "release-qa v0a150a0 " + $p'
+check 'the name is compared as a string, never as a pattern' "$nogo" "$out"
+qr '.display_title = "release-qa v0.150.0 " + $p + " (rehearsal)"'
+check 'a longer run name is no GO' "$nogo" "$out"
+qr '.conclusion = "failure"'
+check 'a failed run is no GO' "$nogo" "$out"
+qr '.conclusion = "cancelled"'
+check 'a cancelled run is no GO' "$nogo" "$out"
+qr '.status = "in_progress" | .conclusion = null'
+check 'a run still going is no GO' "$nogo" "$out"
+qr '.status = "in_progress"'
+check 'a run not completed is no GO, whatever its conclusion says' "$nogo" "$out"
+qr . 'del(.repo)'
+check 'facts that name no repository take no run' "$nogo" "$out"
+qr . '.security.qaRuns = {"0": .security.qaRuns[0]}'
+check 'runs that are not a list take no run' "$nogo" "$out"
+qr '.conclusion = "failure"' '.security.qaRuns += [.security.qaRuns[0] | .id = 899 | .conclusion = "success"]'
+check 'any green run for this version and P is the GO' SHIP "$out"
+qr '.conclusion = "failure"' '.security.qaGo = {issue: 3, comment: "comment 301", version: "0.150.0", p: $p}'
+check 'a GO comment still ships beside a failed run' SHIP "$out"
+qr . '.fullRuns.runs = []'
+check 'a green run still comes last' "REFUSE no completed full browser-test.yml run on P $p12 from push/schedule on main" "$out"
+
 # --- 4. pr-gates read at each merged head (decide) ---
 ungated="REFUSE no passing pr-gates at the merged head of #42, so it may have merged outside the merge queue; a Security RELEASE-OK for v0.150.0 at P $p12 overrides"
 d '.security.merges[0].gates = "none"'
@@ -403,6 +454,8 @@ jq -nc '{total_count: 2, check_suites: [{id: 7, head_branch: "gh-readonly-queue/
 jq -nc --arg c "$(base64 <"$repo_root/.github/scripts/required-workflow-runs.jq" | tr -d '\n')" \
   '{content: ($c | .[0:60] + "\n" + .[60:])}' >"$fx/module"
 jq -nc '{total_count: 1, workflow_runs: [{id: 5, check_suite_id: 7, workflow_id: 321}]}' >"$fx/qruns"
+# No release-qa run yet (rule 5's other way to a GO, DOR-5740).
+echo '{"total_count":0,"workflow_runs":[]}' >"$fx/runs-release-qa.yml"
 
 # Rule 4's reads. Throwaway keys: `key` is Security's (in the test signers,
 # under the three namespaces main's file has), `other` is not.
@@ -870,6 +923,64 @@ check 'an unreadable tag base refuses' 'REFUSE unreadable: QA GO: where v0.148.0
 qa_go MEMBER "$(go_text 0.150.0 "$P")"
 sec
 check 'the exact GO needs no tag read' SHIP "$out"
+
+# --- 5. a green release-qa run, through facts (DOR-5740) ---
+# runs <edit>: release-qa.yml's runs as the API lists them, one green run for
+# v0.150.0 at P from main, edited.
+qa_runs_fx() {
+  jq -nc --arg p "$P" '{total_count: 1, workflow_runs: [{id: 900, name: "release-qa",
+    path: ".github/workflows/release-qa.yml", head_branch: "main", event: "workflow_dispatch",
+    status: "completed", conclusion: "success", display_title: ("release-qa v0.150.0 " + $p),
+    created_at: "2026-11-23T11:00:00Z", repository: {full_name: "made-up/repo"}}]}' | jq -c --arg x "$X" "${1:-.}" >"$fx/runs-release-qa.yml"
+}
+sec_reset
+echo '[]' >"$fx/comments-3"
+qa_runs_fx
+: >"$GH_LOG"
+sec
+check 'no GO comment, a green release-qa run for this version and P: ship' SHIP "$out"
+check '... read from its dispatches on main' yes \
+  "$(grep -qF 'repos/made-up/repo/actions/workflows/release-qa.yml/runs?event=workflow_dispatch&branch=main&per_page=100' "$GH_LOG" && echo yes || echo no)"
+check '... the facts keep each field decide checks' \
+  "[{\"id\":900,\"path\":\".github/workflows/release-qa.yml\",\"head_branch\":\"main\",\"event\":\"workflow_dispatch\",\"status\":\"completed\",\"conclusion\":\"success\",\"display_title\":\"release-qa v0.150.0 $P\",\"created_at\":\"2026-11-23T11:00:00Z\",\"repository\":\"made-up/repo\"}]" \
+  "$(jq -c .security.qaRuns "$tmp/facts.json")"
+check '... and the repository it read' made-up/repo "$(jq -r .repo "$tmp/facts.json")"
+qa_runs_fx '.workflow_runs[0].repository.full_name = "stranger/repo"'
+sec
+check 'a run from another repository is no GO' "$nogo" "$out"
+qa_runs_fx '.workflow_runs[0].conclusion = "failure"'
+sec
+check 'a failed run is no GO' "$nogo" "$out"
+rm "$fx/runs-release-qa.yml"
+sec
+check 'unreadable release-qa runs refuse as an unreadable GO' 'REFUSE unreadable: QA GO: release-qa runs' "$out"
+echo '{"total_count":0}' >"$fx/runs-release-qa.yml"
+sec
+check 'a run list with no runs field is unreadable too' 'REFUSE unreadable: QA GO: release-qa runs' "$out"
+qa_go MEMBER "$(go_text 0.150.0 "$P")"
+: >"$GH_LOG"
+sec
+check 'a GO comment still ships, the runs unread' "SHIP no" \
+  "$out $(grep -qF 'release-qa.yml' "$GH_LOG" && echo yes || echo no)"
+# qa-run, for daily-release.sh: the newest run for this version and P.
+qa_runs_fx
+check 'qa-run: a green run' success "$("$SCRIPT" qa-run 0.150.0 "$P" 2>/dev/null)"
+qa_runs_fx '.workflow_runs[0] |= (.status = "in_progress" | .conclusion = null)'
+check 'qa-run: a running run' pending "$("$SCRIPT" qa-run 0.150.0 "$P" 2>/dev/null)"
+qa_runs_fx '.workflow_runs[0].conclusion = "cancelled"'
+check 'qa-run: a cancelled run is a failure' failure "$("$SCRIPT" qa-run 0.150.0 "$P" 2>/dev/null)"
+qa_runs_fx '.workflow_runs += [.workflow_runs[0] | .id = 901 | .created_at = "2026-11-23T12:00:00Z" | .conclusion = "failure"]'
+check 'qa-run: the newest run counts' failure "$("$SCRIPT" qa-run 0.150.0 "$P" 2>/dev/null)"
+qa_runs_fx '.workflow_runs[0].display_title = "release-qa v0.150.0 " + $x'
+check 'qa-run: a run for another P is none' none "$("$SCRIPT" qa-run 0.150.0 "$P" 2>/dev/null)"
+qa_runs_fx '.workflow_runs[0].event = "pull_request"'
+check 'qa-run: a pull request run is none' none "$("$SCRIPT" qa-run 0.150.0 "$P" 2>/dev/null)"
+rm "$fx/runs-release-qa.yml"
+"$SCRIPT" qa-run 0.150.0 "$P" >/dev/null 2>&1
+check 'qa-run: unreadable runs exit 2' 2 "$?"
+"$SCRIPT" qa-run 0.150.0 "${P:0:12}" >/dev/null 2>&1
+check 'qa-run: a short P is a usage error' 2 "$?"
+echo '{"total_count":0,"workflow_runs":[]}' >"$fx/runs-release-qa.yml"
 
 # --- 4. pr-gates, through facts ---
 sec_reset

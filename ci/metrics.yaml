@@ -538,6 +538,14 @@ tracked:
       lint job went red on `dorkos/deprecated-removal`: a marker due at the
       new VERSION. Read by hand from the back-merge PRs' lint runs (ledger
       261219-183000); not computed by the daily collector.
+  - id: tracked.release-pr-merge-to-tag-minutes
+    unit: minutes
+    definition: >-
+      Per daily release, the time from its release PR (release-commit/vX.Y.Z)
+      merging to tag vX.Y.Z being created, over the window's releases; the
+      verdict reads the worst one. Read by hand from the release PR's
+      merged_at and the tag's commit time (ledger 261219-200000); not computed
+      by the daily collector.
 
 slo_metrics:
   - headroom

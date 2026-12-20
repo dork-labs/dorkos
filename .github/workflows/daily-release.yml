@@ -17,6 +17,11 @@ name: daily-release
 #              the release PR
 #              (scripts/release/daily-release-cut.sh). A cut that stopped
 #              after the branch resumes (a rollback's as ROLLBACK): the gate must still ship P;
+#   qa         release PR merged, the gate missing QA's GO alone, and no
+#              release-qa.yml run for that version and P: dispatch it on main
+#              (DOR-5740). Its green run is QA's GO; a run going waits, a
+#              failed one refuses until a person or a fix acts, never
+#              dispatched again on its own. The QA GO issue still opens;
 #   tag        release PR merged and the whole gate (QA's GO included) says
 #              SHIP for P and the tip it checked: tag that tip and start the
 #              native artifact;
@@ -128,6 +133,7 @@ on:
       - Desktop Release
       - Publish Docker Image
       - Update Homebrew Formula
+      - release-qa
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -270,7 +276,8 @@ jobs:
       previous: ${{ steps.plan.outputs.previous }}
       # The release branch tip the gate checked before TAG; the tag goes there or nowhere.
       tip: ${{ steps.decide.outputs.tip }}
-      # `<X.Y.Z> <P>` when the tag waits for QA's GO alone; empty otherwise.
+      # `<X.Y.Z> <P>` when the tag waits for QA's GO alone, or the QA step
+      # dispatches release-qa.yml for it (DOR-5740); empty otherwise.
       qa_go: ${{ steps.decide.outputs.qa_go }}
       rollback: ${{ steps.plan.outputs.rollback }}
       live: ${{ steps.plan.outputs.live }}
@@ -584,7 +591,7 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
       !inputs.rehearse &&
-      contains(fromJSON('["tag","publish","surfaces","homebrew","backmerge","rebackmerge"]'), needs.plan.outputs.step)
+      contains(fromJSON('["qa","tag","publish","surfaces","homebrew","backmerge","rebackmerge"]'), needs.plan.outputs.step)
     runs-on: ubuntu-latest
     # The merge-tail App key lives only in `automation`, which deploys main
     # only (DOR-4030). A schedule, workflow_run or dispatch run on main is main's copy.
@@ -603,6 +610,8 @@ jobs:
       STEP: ${{ needs.plan.outputs.step }}
       VERSION: ${{ needs.plan.outputs.version }}
       CHECKED_TIP: ${{ needs.plan.outputs.tip }}
+      # The P release-qa.yml checks (the qa step only).
+      QA_P: ${{ needs.plan.outputs.p }}
     steps:
       # Main's tools; the tag, the release branch and main's tip are only data.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -707,6 +716,12 @@ jobs:
           [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           dispatch=''
           case "$STEP" in
+            qa)
+              # release-qa.yml re-derives P on main and fails when it differs.
+              [[ "$QA_P" =~ ^[0-9a-f]{40}$ ]] || exit 1
+              dispatch=release-qa.yml
+              echo "p=$QA_P" >>"$GITHUB_OUTPUT"
+              ;;
             tag | publish)
               tip=$(gh api "repos/$REPO/git/ref/heads/release/v$VERSION" --jq .object.sha)
               [[ "$tip" =~ ^[0-9a-f]{40}$ ]]
@@ -752,7 +767,7 @@ jobs:
           # spaces only: no glob expands.
           set -f
           for wf in $dispatch; do
-            [[ "$wf" =~ ^(browser-native-release-artifact|release-publish|desktop-release|publish-docker|update-homebrew)\.yml$ ]] || {
+            [[ "$wf" =~ ^(release-qa|browser-native-release-artifact|release-publish|desktop-release|publish-docker|update-homebrew)\.yml$ ]] || {
               echo "::error::daily-release: $STEP asked to dispatch something that is not one of the release's workflows."
               exit 1
             }
@@ -764,7 +779,7 @@ jobs:
       - name: Mint the merge-tail app token for the dispatches
         id: dispatch-token
         if: >-
-          contains(fromJSON('["tag","publish","surfaces","homebrew"]'), needs.plan.outputs.step) &&
+          contains(fromJSON('["qa","tag","publish","surfaces","homebrew"]'), needs.plan.outputs.step) &&
           steps.take.outputs.dispatch != ''
         # Until the merge-tail app has Actions: write this mint fails; the
         # dispatch step then falls back to the workflow token.
@@ -796,6 +811,7 @@ jobs:
           DISPATCH: ${{ steps.take.outputs.dispatch }}
           TIP: ${{ steps.take.outputs.tip }}
           BASE: ${{ steps.take.outputs.base }}
+          P: ${{ steps.take.outputs.p }}
         run: |
           set -euo pipefail
           # Every check exits by itself: errexit alone skips a failed [[ ]] in
@@ -809,6 +825,7 @@ jobs:
           listed() {
             local q title=''
             case "$1" in
+              release-qa.yml) q='runs?event=workflow_dispatch&branch=main&per_page=50' title="release-qa v$VERSION $P" ;;
               browser-native-release-artifact.yml) q="runs?branch=v$VERSION&event=workflow_dispatch&per_page=20" ;;
               release-publish.yml) q='runs?per_page=10' ;;
               desktop-release.yml) q='runs?event=workflow_dispatch&branch=main&per_page=50' title="Desktop Release v$VERSION" ;;
@@ -836,6 +853,10 @@ jobs:
             # A little before now, so a clock a few seconds apart still counts.
             since=$(jq -rn 'now - 10 | floor | todateiso8601')
             case "$wf" in
+              release-qa.yml)
+                [ "$STEP" = qa ] && [[ "$P" =~ ^[0-9a-f]{40}$ ]] || exit 1
+                gh workflow run release-qa.yml --repo "$REPO" --ref main -f version="$VERSION" -f p="$P"
+                ;;
               browser-native-release-artifact.yml)
                 [ "$STEP" = tag ] || exit 1
                 gh workflow run browser-native-release-artifact.yml --repo "$REPO" --ref "v$VERSION"

@@ -76,6 +76,8 @@ summary() {
           [ "Decision: **\($none)**. P \($p | code) has no new changelog fragments." ]
         elif $cutting then
           [ "Decision: **\($none)**. The release commit for P \($p | code) was refused: \($s.planError // "unknown error")" ]
+        elif $w[0] == "QA" and ($w | length) == 3 then
+          [ "Decision: **QA for v\($w[1])**: dispatch `release-qa.yml` on main with `version=\($w[1])` and `p=\($w[2])`. A green run is the GO of QA for this exact version and P; the release-ok issue asking QA stays open for a person." ]
         elif $w[0] == "TAG" then
           [ "Decision: **tag v\($w[1])** at the merged release PR tip and dispatch `browser-native-release-artifact.yml --ref v\($w[1])`." ]
         elif $w[0] == "PUBLISH" then
@@ -130,7 +132,15 @@ step_outputs() {
     version=${VERSION:-}
   fi
   [ "$step" = rollback ] && [ -n "${ROLLBACK:-}" ] || ROLLBACK=''
-  case "$step" in cut | rollback | tag | publish | surfaces | homebrew | backmerge | rebackmerge) ;; *) step=none version='' ;; esac
+  # `QA <X.Y.Z> <P>`: the version and the P release-qa.yml checks (DOR-5740).
+  if [ "$step" = qa ]; then
+    local qv qp rest
+    read -r _ qv qp rest <<<"$DECISION"
+    if [[ "$qv" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] && [[ "$qp" =~ ^[0-9a-f]{40}$ ]] && [ -z "$rest" ]; then
+      version=$qv P=$qp
+    else step=none; fi
+  fi
+  case "$step" in cut | rollback | qa | tag | publish | surfaces | homebrew | backmerge | rebackmerge) ;; *) step=none version='' ;; esac
   echo "step=$step"
   echo "version=$version"
   echo "p=${P:-}"

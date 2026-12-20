@@ -53,6 +53,12 @@ check 'a GO refusal mentioned mid-line asks nothing' '' \
 check 'the cut ignores the refusal it overlooks' '' "$(bash "$SCRIPT" parse "CUT")"
 check 'the wait quoted inside another decision asks nothing' '' \
   "$(bash "$SCRIPT" parse "REFUSE earlier: $(wait_for 0.150.0 "$P" "$(nogo 0.150.0 "$P")")")"
+# The release dispatches release-qa.yml (DOR-5740); the person still hears of it.
+check 'the QA step asks too' "0.150.0 $P" "$(bash "$SCRIPT" parse "QA 0.150.0 $P")"
+check 'a QA step with a short P asks nothing' '' "$(bash "$SCRIPT" parse "QA 0.150.0 ${P:0:12}")"
+check 'a QA step with a bad version asks nothing' '' "$(bash "$SCRIPT" parse "QA 0.150.00 $P")"
+check 'a QA step with more after it asks nothing' '' "$(bash "$SCRIPT" parse "QA 0.150.0 $P x")"
+check 'a running release-qa asks nothing more' '' "$(bash "$SCRIPT" parse "WAIT release-qa for v0.150.0 at P ${P:0:12} is running")"
 
 # --- ask, through a stubbed gh ---
 cat >"$tmp/gh" <<'EOF'
