@@ -788,7 +788,7 @@ export const SessionSchema = z
      * `id` is the item identifier; `stage` and `runStatus` are the run's own.
      * ABSENT when no run names this session.
      *
-     * @deprecated since 0.135, remove in 0.157; remove earlier in the first minor release
+     * @deprecated since 0.135, remove in 0.160; remove earlier in the first minor release
      *   at least 60 days after a flow release reads only `trackerItems`, once the
      *   extension seam contract records removal (spec `flow-multiproject` §6.8).
      * Read `trackerItems` for every item, including work this chat started in
