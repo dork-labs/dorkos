@@ -606,7 +606,7 @@ function StatusFilterSelect({
   return (
     <div className="mb-1 flex items-center gap-2">
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger density="compact" className="h-7 w-[130px] text-xs">
+        <SelectTrigger density="compact" className="h-7 w-[130px] text-xs md:h-7">
           <SelectValue placeholder="Filter status" />
         </SelectTrigger>
         <SelectContent>

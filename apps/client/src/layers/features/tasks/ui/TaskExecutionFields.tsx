@@ -79,7 +79,6 @@ export function TaskExecutionFields({
         >
           <SelectTrigger
             id="schedule-runtime"
-            density="compact"
             className="text-sm"
             data-testid="task-runtime-select"
           >
@@ -107,12 +106,7 @@ export function TaskExecutionFields({
           value={model || INHERIT}
           onValueChange={(value) => onModelChange(value === INHERIT ? '' : value)}
         >
-          <SelectTrigger
-            id="schedule-model"
-            density="compact"
-            className="text-sm"
-            data-testid="task-model-select"
-          >
+          <SelectTrigger id="schedule-model" className="text-sm" data-testid="task-model-select">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -140,7 +134,6 @@ export function TaskExecutionFields({
           >
             <SelectTrigger
               id="schedule-effort"
-              density="compact"
               className="text-sm"
               data-testid="task-effort-select"
             >

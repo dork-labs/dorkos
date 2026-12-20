@@ -98,7 +98,7 @@ export function AdapterEventLog({ adapterId }: AdapterEventLogProps) {
           Events
         </h4>
         <Select value={filter} onValueChange={setFilter}>
-          <SelectTrigger density="compact" className="h-7 w-[130px] text-xs">
+          <SelectTrigger density="compact" className="h-7 w-[130px] text-xs md:h-7">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
