@@ -90,8 +90,12 @@ check 'every action is pinned by full SHA with a version comment' 0 \
   "$(grep -cvE 'uses: [a-z0-9-]+/[a-z0-9/_.-]+@[0-9a-f]{40} # v[0-9]' <<<"$uses")"
 check 'GH_TOKEN only in the re-derive and go-record steps' 2 "$(grep -c 'GH_TOKEN:' "$wf")"
 check 'the token is only ever the workflow token' 2 "$(grep -cxE '          GH_TOKEN: \$\{\{ github\.token \}\}' "$wf")"
-check 'P is checked out without stored credentials' yes \
-  "$(yn grep -qzE 'ref: \$\{\{ env\.P \}\}\n +persist-credentials: false' "$wf")"
+check 'the re-derived release tip is checked out without stored credentials' yes \
+  "$(yn grep -qzE 'ref: \$\{\{ steps\.derive\.outputs\.tip \}\}\n +persist-credentials: false' "$wf")"
+check 'npm latest must be older than the version under test' yes \
+  "$(yn grep -qF "is not older than v\$VERSION" "$wf")"
+check 'go-record is a record only: it never fails the run' yes \
+  "$(awk '/^  go-record:$/ {on = 1; next} on && /^  [a-z-]+:$/ {exit} on && /^    continue-on-error: true$/ {print "yes"; exit}' "$wf")"
 
 # --- inputs reach scripts only through env, and are checked first ---
 check 'inputs are read only in the run title and the two jobs env' 5 "$(grep -c 'inputs\.' "$wf")"
@@ -162,15 +166,17 @@ fx() { # <main VERSION> <branch sha or ""> <merge-base>
 }
 derive() { # <version> <p> [ref] [workflow ref]
   : >"$GH_LOG"
+  : >"$tmp/derive.gho"
   PATH="$tmp/bin:$PATH" GITHUB_REPOSITORY=made-up/repo GITHUB_REF="${3:-refs/heads/main}" \
     GITHUB_WORKFLOW_REF="${4:-made-up/repo/.github/workflows/release-qa.yml@refs/heads/main}" \
-    VERSION="$1" P="$2" bash "$tmp/derive.sh" >"$tmp/derive.out" 2>&1
+    GITHUB_OUTPUT="$tmp/derive.gho" VERSION="$1" P="$2" bash "$tmp/derive.sh" >"$tmp/derive.out" 2>&1
   echo $?
 }
 calls() { grep -c . "$GH_LOG" | tr -d ' '; }
 
 fx 0.149.0 "$B" "$A"
 check 're-derive: the input p is the merge-base: ok' 0 "$(derive 0.150.0 "$A")"
+check 're-derive: hands on the release branch tip, not P, for the checkout' "tip=$B" "$(cat "$tmp/derive.gho")"
 check '... reads main VERSION, the branch, then the compare' 3 "$(calls)"
 check '... compares the branch tip with main' yes "$(yn grep -qF "repos/made-up/repo/compare/main...$B" "$GH_LOG")"
 check 're-derive: another p fails' 1 "$(derive 0.150.0 "$C")"

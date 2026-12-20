@@ -63,6 +63,7 @@ jobs:
       go: ${{ steps.go.outputs.go }}
     steps:
       - name: Refuse anything but main's copy, strict inputs and a P that re-derives
+        id: derive
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -93,14 +94,20 @@ jobs:
             exit 1
           fi
           echo "P $P re-derived: release/v$VERSION at $sha, newer than main's $main."
+          # The release branch tip is P plus the release commit (VERSION and the
+          # package versions at vX.Y.Z), which is what Release Publish ships; P
+          # itself still carries main's version, so the rows test the tip.
+          echo "tip=$sha" >>"$GITHUB_OUTPUT"
 
-      # From here on the code is P's: P's own build and P's QA scripts, which is
-      # what this run tests. Acceptable because this job holds no secret, its
-      # token reads contents only, and the checkout keeps no credentials.
-      - name: Check out P
+      # From here on the code is the release branch tip's: its own build and its
+      # QA scripts, which is what this run tests. Acceptable because this job
+      # holds no secret, its token reads contents only, and the checkout keeps no
+      # credentials. The tip was read above from release/vX.Y.Z, whose merge-base
+      # with main is P.
+      - name: Check out the release branch tip
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.P }}
+          ref: ${{ steps.derive.outputs.tip }}
           persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -132,6 +139,10 @@ jobs:
           previous=$(npm view dorkos dist-tags.latest)
           [[ "$previous" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] ||
             { echo "::error::npm's latest dorkos is not X.Y.Z."; exit 1; }
+          # Old must be older than new, or upgrade rows keyed to the new version never run.
+          jq -en --arg a "$VERSION" --arg b "$previous" \
+            '($a | split(".") | map(tonumber)) > ($b | split(".") | map(tonumber))' >/dev/null ||
+            { echo "::error::npm's latest dorkos ($previous) is not older than v$VERSION."; exit 1; }
           mkdir -p "$RUNNER_TEMP/old"
           npm pack "dorkos@$previous" --pack-destination "$RUNNER_TEMP/old"
           echo "Previous release: $previous"
@@ -181,6 +192,8 @@ jobs:
   go-record:
     needs: rows
     if: success() && github.ref == 'refs/heads/main'
+    # A record only: a failed comment must not turn a passed run into a refusal.
+    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
