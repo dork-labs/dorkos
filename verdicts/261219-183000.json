@@ -1,0 +1,33 @@
+{
+ "schema": 1,
+ "id": "261219-183000",
+ "verdict": "pending",
+ "reason": "The after-window runs to 2027-01-03T05:43:02Z; the verdict is computed on 2027-01-04.",
+ "computed_at": "2026-12-20T10:42:01.458Z",
+ "hypothesis_hash": "01a6c8e6d09745ad",
+ "metric": "tracked.backmerge-deprecated-removal-reds",
+ "anchor": "2026-12-20T05:43:02Z",
+ "prs": [
+  5916
+ ],
+ "baseline": {
+  "value": 2,
+  "source": "ledger"
+ },
+ "target": 0,
+ "min_n": 10,
+ "before": {
+  "from": "2026-12-13T05:43:02Z",
+  "to": "2026-12-20T05:43:02Z",
+  "n": 0,
+  "value": null
+ },
+ "after": {
+  "from": "2026-12-20T05:43:02Z",
+  "to": "2027-01-03T05:43:02Z",
+  "n": 0,
+  "value": null
+ },
+ "confounders": [],
+ "slo": null
+}

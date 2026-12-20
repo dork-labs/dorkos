@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261219-183000",
+ "file": "ci/ledger/261219-183000-release-cut-deprecations-due.md",
+ "pr": 5916,
+ "merged_at": "2026-12-20T05:43:02Z",
+ "sha": "defe7219ab3abb63a31792941fdde5131b152e97",
+ "resolved_at": "2026-12-20T10:42:01.458Z"
+}

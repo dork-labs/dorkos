@@ -3,7 +3,7 @@
  "id": "261208-155500",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-22T17:14:47Z; the verdict is computed on 2026-12-23.",
- "computed_at": "2026-12-19T10:35:46.681Z",
+ "computed_at": "2026-12-20T10:42:01.458Z",
  "hypothesis_hash": "093cf0810fcbe5e6",
  "metric": "gate.wf.desktop-smoke.packaged-runtime.failure_rate",
  "anchor": "2026-12-08T17:14:47Z",
@@ -25,8 +25,8 @@
  "after": {
   "from": "2026-12-08T17:14:47Z",
   "to": "2026-12-22T17:14:47Z",
-  "n": 207,
-  "value": 0.0338
+  "n": 224,
+  "value": 0.0313
  },
  "confounders": [
   "261212-213524"

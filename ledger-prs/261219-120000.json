@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261219-120000",
+ "file": "ci/ledger/261219-120000-daily-release-self-advance.md",
+ "pr": 5915,
+ "merged_at": "2026-12-20T04:31:41Z",
+ "sha": "edbf0e12c7464721c2d8508a51886bed113602fd",
+ "resolved_at": "2026-12-20T10:42:01.458Z"
+}

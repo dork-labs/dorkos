@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261219-225240",
+ "file": "ci/ledger/261219-225240-retire-label-security-gate.md",
+ "pr": 5903,
+ "merged_at": "2026-12-20T00:04:09Z",
+ "sha": "eafb28686292debefe3f3405544683a1bf667c13",
+ "resolved_at": "2026-12-20T10:42:01.458Z"
+}

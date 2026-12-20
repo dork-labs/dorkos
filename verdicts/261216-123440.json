@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "id": "261216-123440",
- "verdict": "pending",
- "reason": "The after-window runs to 2026-12-19T14:41:34Z; the verdict is computed on 2026-12-20.",
- "computed_at": "2026-12-19T10:35:46.681Z",
+ "verdict": "failed",
+ "reason": "gate.wf.check-thin-pr-shadow.unit.duration_p50@pull_request is 30.8 against a target of 12, less than halfway from the baseline of 22.4.",
+ "computed_at": "2026-12-20T10:42:01.458Z",
  "hypothesis_hash": "5352c43001198c0c",
  "metric": "gate.wf.check-thin-pr-shadow.unit.duration_p50@pull_request",
  "anchor": "2026-12-16T14:41:34Z",
@@ -25,7 +25,7 @@
  "after": {
   "from": "2026-12-16T14:41:34Z",
   "to": "2026-12-19T14:41:34Z",
-  "n": 58,
+  "n": 81,
   "value": 30.8
  },
  "confounders": [],

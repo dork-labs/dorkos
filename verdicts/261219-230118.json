@@ -1,0 +1,39 @@
+{
+ "schema": 1,
+ "id": "261219-230118",
+ "verdict": "pending",
+ "reason": "The after-window runs to 2027-01-03T00:08:35Z; the verdict is computed on 2027-01-04.",
+ "computed_at": "2026-12-20T10:42:01.458Z",
+ "hypothesis_hash": "f85edb17f9f2778c",
+ "metric": "gate.wf.credential-free-build.credential-free-build.duration_p50@pull_request",
+ "anchor": "2026-12-20T00:08:35Z",
+ "prs": [
+  5902
+ ],
+ "baseline": {
+  "value": 16,
+  "source": "ledger"
+ },
+ "target": 16.5,
+ "min_n": 10,
+ "before": {
+  "from": "2026-12-13T00:08:35Z",
+  "to": "2026-12-20T00:08:35Z",
+  "n": 345,
+  "value": 12.1
+ },
+ "after": {
+  "from": "2026-12-20T00:08:35Z",
+  "to": "2027-01-03T00:08:35Z",
+  "n": 0,
+  "value": null
+ },
+ "confounders": [],
+ "slo": {
+  "id": "main-green",
+  "stat": "red_episodes",
+  "before": 74,
+  "after": 29,
+  "movement": "better"
+ }
+}

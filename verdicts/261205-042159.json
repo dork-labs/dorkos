@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "id": "261205-042159",
- "verdict": "pending",
- "reason": "The after-window runs to 2026-12-19T05:31:50Z; the verdict is computed on 2026-12-20.",
- "computed_at": "2026-12-19T10:35:46.681Z",
+ "verdict": "inconclusive",
+ "reason": "Confounded: 261206-030000, 261215-203145 changed the same gate inside the after-window (2026-12-05T05:31:50Z to 2026-12-19T05:31:50Z), so the movement cannot be attributed to this change alone.",
+ "computed_at": "2026-12-20T10:42:01.458Z",
  "hypothesis_hash": "8140bd030397070b",
  "metric": "gate.wf.claude-code-review.review.failure_rate@pull_request",
  "anchor": "2026-12-05T05:31:50Z",
@@ -19,8 +19,8 @@
  "before": {
   "from": "2026-11-28T05:31:50Z",
   "to": "2026-12-05T05:31:50Z",
-  "n": 607,
-  "value": 0.1054
+  "n": 624,
+  "value": 0.1122
  },
  "after": {
   "from": "2026-12-05T05:31:50Z",
