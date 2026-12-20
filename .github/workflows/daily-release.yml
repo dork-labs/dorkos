@@ -10,9 +10,11 @@ name: daily-release
 #              scripts/release-gate.sh can cut: on main, not reverted, every
 #              required check green in the merge queue, Security's checks;
 #              QA's GO comes after the cut), compute the version
-#              with scripts/release/release-commit.ts, check the fallback
-#              Chromium at P (DOR-3876), write the release commit, only then
-#              cut release/vX.Y.Z at P, and open the release PR
+#              with scripts/release/release-commit.ts, refuse it when a
+#              deprecation marker at P falls due at that version (DOR-5744),
+#              check the fallback Chromium at P (DOR-3876), write the
+#              release commit, only then cut release/vX.Y.Z at P, and open
+#              the release PR
 #              (scripts/release/daily-release-cut.sh). A cut that stopped
 #              after the branch resumes (a rollback's as ROLLBACK): the gate must still ship P;
 #   tag        release PR merged and the whole gate (QA's GO included) says
@@ -285,6 +287,9 @@ jobs:
             ci/security/signoff.sh
             scripts/release
             scripts/release-checks/chromium-age.ts
+            scripts/release-checks/deprecations-due.ts
+            packages/eslint-config/package.json
+            packages/eslint-config/rules/deprecation-schedule.js
             packages/cli/scripts/release-branch
           sparse-checkout-cone-mode: false
 
@@ -377,7 +382,9 @@ jobs:
           filter: blob:none
 
       # Main's tools, P's files as data: nothing from P is installed or run.
-      # The plan, then main's chromium-age.ts on P's pin (DOR-3876): over the
+      # The plan, then main's deprecations-due.ts on P's files (DOR-5744): a
+      # marker due at the planned version (exit 7) or unread (exit 8) refuses the
+      # cut. Then main's chromium-age.ts on P's pin (DOR-3876): over the
       # limit (exit 4), not measured (exit 5) or failed (exit 6) refuses the cut.
       - name: Plan the release commit and check the fallback Chromium (dry run)
         id: version

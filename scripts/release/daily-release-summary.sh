@@ -11,7 +11,8 @@
 # release-commit.ts's exit (3: no fragments), or 4 when the fallback Chromium at
 # P is over the age limit, 5 when its age could not be measured and 6 when the
 # check failed with no verdict (scripts/release/daily-release-cut.sh
-# `chromium`, DOR-3876).
+# `chromium`, DOR-3876), 7 when a deprecation marker is due at the version and
+# 8 when the markers could not be checked (`deprecations`, DOR-5744).
 # Fixtures: scripts/test-daily-release-cut.sh.
 
 summary() {
@@ -67,6 +68,10 @@ summary() {
           [ "Decision: **\($none)**. The age of the fallback Chromium at P \($p | code) could not be measured, and a check that cannot measure never passes (DOR-3876): \($s.planError // "")" ]
         elif $cutting and $s.planExit == 6 then
           [ "Decision: **\($none)**. The Chromium age check failed for P \($p | code), with no over-the-limit verdict, and a check that fails never passes (DOR-3876): \($s.planError // "")" ]
+        elif $cutting and $s.planExit == 7 then
+          [ "Decision: **\($none)**. Deprecated code at P \($p | code) falls due at this version, and its back-merge would fail lint after npm (DOR-5744): \($s.planError // "")" ]
+        elif $cutting and $s.planExit == 8 then
+          [ "Decision: **\($none)**. The deprecation markers at P \($p | code) could not be checked, and a check that cannot read never passes (DOR-5744): \($s.planError // "")" ]
         elif $cutting and $s.planExit == 3 then
           [ "Decision: **\($none)**. P \($p | code) has no new changelog fragments." ]
         elif $cutting then

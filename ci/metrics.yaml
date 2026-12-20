@@ -531,6 +531,13 @@ tracked:
       releases; the verdict reads the worst one. Read by hand from
       `gh run list -w daily-release.yml` (ledgers 261220-024500 and
       261219-120000); not computed by the daily collector.
+  - id: tracked.backmerge-deprecated-removal-reds
+    unit: count
+    definition: >-
+      Release back-merge PRs (release-backmerge/vX.Y.Z) over the window whose
+      lint job went red on `dorkos/deprecated-removal`: a marker due at the
+      new VERSION. Read by hand from the back-merge PRs' lint runs (ledger
+      261219-183000); not computed by the daily collector.
 
 slo_metrics:
   - headroom
