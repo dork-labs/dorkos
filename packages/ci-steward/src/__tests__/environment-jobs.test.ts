@@ -90,7 +90,8 @@ describe('checkEnvironmentJobs on the real workflows', () => {
       'auto-revert.yml',
       'ci-dependabot-lockfile-repair.yml',
       // One mint per write step: the cut, the tag, and advance's SURFACES, BACKMERGE and
-      // REBACKMERGE (DOR-5574).
+      // REBACKMERGE (DOR-5574), plus advance's dispatches, actions: write only (DOR-5739).
+      'daily-release.yml',
       'daily-release.yml',
       'daily-release.yml',
       'daily-release.yml',
