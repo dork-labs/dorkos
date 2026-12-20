@@ -6,8 +6,6 @@
  *
  * @module startup/steps/capability-wiring/workspace-snapshot-sources
  */
-import { lstat } from 'node:fs/promises';
-
 import type { Db } from '@dorkos/db';
 
 import { countConnectedApps } from '../../../services/connectors/owner-lists/connected-app-count.js';
@@ -15,10 +13,6 @@ import { getCloudLinkManager } from '../../../services/core/auth/cloud-link.js';
 import { tunnelManager } from '../../../services/core/tunnel-manager.js';
 import { runningHeartbeats } from '../../../services/heartbeats/heartbeats-wiring.js';
 import { scanInstallationsAcrossScopes } from '../../../services/marketplace/installed-scanner.js';
-import {
-  installRootsUnder,
-  projectScopeRoot,
-} from '../../../services/marketplace/lib/install-roots.js';
 import { PushSubscriptionStore } from '../../../services/notifications/push-subscription-store.js';
 import { getRoomAuthors } from '../../../services/rooms/index.js';
 import { RoomStore } from '../../../services/rooms/room-store.js';
@@ -88,35 +82,13 @@ export function countLiveSchedules(tasks: readonly ScheduleState[]): number {
   return tasks.filter((task) => task.enabled && task.status === 'active' && !task.declined).length;
 }
 
-/** Whether a path is a symbolic link (false when it does not exist). */
-async function isSymlink(target: string): Promise<boolean> {
-  try {
-    return (await lstat(target)).isSymbolicLink();
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Whether an agent's install folders all stay inside the agent's folder: its
- * `.dork/` and each install root under it are real folders, not links out.
- */
-async function staysInFolder(projectPath: string): Promise<boolean> {
-  const scopeRoot = projectScopeRoot(projectPath);
-  const paths = [scopeRoot, ...installRootsUnder(scopeRoot).map(({ dir }) => dir)];
-  for (const target of paths) {
-    if (await isSymlink(target)) return false;
-  }
-  return true;
-}
-
 /**
  * How many marketplace installations there are in every scope: for all agents,
  * and inside each agent's own folder. One package installed in two places is
  * two installations. The agents come from the registry, never a walk of the
- * disk, and nothing linked out of an agent's folder counts: an agent whose
- * install folders are links is skipped, and so are a linked package and a dev
- * link in one. The all-agents installs count as they always have.
+ * disk, and nothing linked out of an agent's folder counts: the scan skips a
+ * linked install folder, a linked package or file and a dev link in one,
+ * without reading them. The all-agents installs count as they always have.
  * Only the number leaves; no path or name does.
  *
  * @param dorkHome - Resolved data directory (the all-agents installs).
@@ -127,14 +99,10 @@ export async function countPackages(
   dorkHome: string,
   agents: ReadonlyArray<{ projectPath: string }>
 ): Promise<number> {
-  const scopes: Array<{ projectPath: string }> = [];
-  for (const { projectPath } of agents) {
-    if (await staysInFolder(projectPath)) scopes.push({ projectPath });
-  }
-  // The all-agents installs count as before. In an agent's folder, a symlinked
-  // package and a dev link (a working copy that can live anywhere) are links
-  // out of the folder: the scan leaves them out without reading them.
-  return (await scanInstallationsAcrossScopes(dorkHome, scopes, { withoutLinks: true })).length;
+  // The all-agents installs count as before. In an agent's folder, a link (a
+  // dev link is one: a working copy can live anywhere) may lead out of it.
+  return (await scanInstallationsAcrossScopes(dorkHome, [...agents], { withoutLinks: true }))
+    .length;
 }
 
 /**
