@@ -523,8 +523,7 @@ describe('event source through real durable private acceptance', () => {
     );
     const reboot = f.compose(f.db, 'boot-two');
     expect(reboot.acceptance.recoverUnobservedAttempts()).toBe(1);
-    expect(reboot.acceptance.findByQueueMessageId(accepted.receipt.queueMessageId)?.state).toBe(
-      'outcome_unknown'
-    );
+    const receipt = reboot.acceptance.findByQueueMessageId(accepted.receipt.queueMessageId);
+    expect(receipt?.state).toBe('outcome_unknown');
   });
 });
