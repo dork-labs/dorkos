@@ -78,7 +78,7 @@ function ArriveDemo() {
     <div className="space-y-2">
       <Button
         size="sm"
-        variant="outline"
+        variant="secondary"
         onClick={() => setRows(present ? TODAY : [NEWCOMER, ...TODAY])}
       >
         {present ? 'Take it away' : 'Something needs you'}
@@ -115,7 +115,7 @@ function MoveDemo() {
     <div className="space-y-2">
       <Button
         size="sm"
-        variant="outline"
+        variant="secondary"
         onClick={() => setRows((current) => [...current.slice(1), current[0]!])}
       >
         Reorder — the hold just released

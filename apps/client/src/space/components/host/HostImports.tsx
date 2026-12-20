@@ -145,7 +145,7 @@ export function HostImportForm({ onStarted }: { onStarted: () => void }) {
         <div className="field">
           <Button
             asChild
-            variant="outline"
+            variant="secondary"
             className={`justify-self-start ${busy ? 'pointer-events-none opacity-50' : ''}`}
           >
             {/* The input is invisible; Button shows its keyboard focus on the label around it. */}
@@ -169,7 +169,7 @@ export function HostImportForm({ onStarted }: { onStarted: () => void }) {
               : 'Leave empty to get upload details for whoever has the file.'}
           </span>
         </div>
-        <Button type="submit" variant="default" disabled={busy}>
+        <Button type="submit" variant="primary" disabled={busy}>
           Start import
         </Button>
       </form>
@@ -282,12 +282,12 @@ export function HostImportStatus({
       )}
       <div className="row flex-wrap gap-2">
         {current.state === 'validated' && (
-          <Button variant="default" disabled={busy} onClick={() => void act('commit')}>
+          <Button variant="primary" disabled={busy} onClick={() => void act('commit')}>
             Import now
           </Button>
         )}
         {['awaiting_upload', 'validating', 'validated', 'restoring'].includes(current.state) && (
-          <Button variant="outline" disabled={busy} onClick={() => void act('cancel')}>
+          <Button variant="secondary" disabled={busy} onClick={() => void act('cancel')}>
             Cancel import
           </Button>
         )}

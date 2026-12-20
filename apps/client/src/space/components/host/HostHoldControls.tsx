@@ -107,14 +107,14 @@ export function HostHoldControls({
       )}
       <div className="row flex-wrap gap-2">
         {holdable && (
-          <Button variant="outline" disabled={busy} onClick={() => setDialog('hold')}>
+          <Button variant="secondary" disabled={busy} onClick={() => setDialog('hold')}>
             Hold
           </Button>
         )}
         {held && (
           <>
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={busy}
               onClick={() =>
                 void perform(() => lifecycle({ action: 'release' }), `Released ${community.name}.`)
@@ -122,7 +122,7 @@ export function HostHoldControls({
             >
               Release hold
             </Button>
-            <Button variant="outline" disabled={busy} onClick={() => setDialog('notice')}>
+            <Button variant="secondary" disabled={busy} onClick={() => setDialog('notice')}>
               {community.deletionNoticeAt ? 'Change notice' : 'Publish deletion notice'}
             </Button>
             {noticePassed && (
@@ -133,7 +133,7 @@ export function HostHoldControls({
           </>
         )}
         {takenDown && (
-          <Button variant="outline" disabled={busy} onClick={() => setDialog('reverse')}>
+          <Button variant="secondary" disabled={busy} onClick={() => setDialog('reverse')}>
             Reverse takedown
           </Button>
         )}
@@ -141,7 +141,7 @@ export function HostHoldControls({
           community.lifecycle === 'deletion_pending' &&
           community.deletionRequestedBy === 'host' && (
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={busy}
               onClick={() =>
                 void perform(async () => {
@@ -178,11 +178,11 @@ export function HostHoldControls({
             />
           </div>
           <div className="row justify-end gap-2">
-            <Button variant="outline" onClick={close}>
+            <Button variant="secondary" onClick={close}>
               Cancel
             </Button>
             <Button
-              variant={dialog === 'hold' ? 'destructive' : 'default'}
+              variant={dialog === 'hold' ? 'destructive' : 'primary'}
               disabled={busy || (day !== '' && day < minimum)}
               onClick={() =>
                 void perform(
@@ -218,7 +218,7 @@ export function HostHoldControls({
             />
           </div>
           <div className="row justify-end gap-2">
-            <Button variant="outline" onClick={close}>
+            <Button variant="secondary" onClick={close}>
               Cancel
             </Button>
             <Button
@@ -255,7 +255,7 @@ export function HostHoldControls({
             />
           </div>
           <div className="row justify-end gap-2">
-            <Button variant="outline" onClick={close}>
+            <Button variant="secondary" onClick={close}>
               Cancel
             </Button>
             <Button

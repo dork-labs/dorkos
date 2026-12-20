@@ -295,7 +295,7 @@ export function CommunityApp() {
           <p role="alert" className="muted">
             {error}
           </p>
-          <Button variant="default" onClick={() => setRevision((old) => old + 1)}>
+          <Button variant="primary" onClick={() => setRevision((old) => old + 1)}>
             Try again
           </Button>
         </div>
@@ -366,7 +366,7 @@ export function CommunityApp() {
           <h1>{community?.name ?? 'Your space'}</h1>
           <p className="small muted mb-0">Signed in as {me.member.displayName}</p>
           <Button
-            variant="outline"
+            variant="secondary"
             className="mt-3 w-full"
             onClick={() => window.location.assign('/')}
           >
@@ -465,7 +465,7 @@ export function CommunityApp() {
           )}
           {settings && (
             <Button
-              variant="outline"
+              variant="secondary"
               onClick={() => {
                 setSettings(false);
                 leaveSettingsPath();
@@ -539,7 +539,7 @@ export function CommunityApp() {
             <div className="panel p-8">
               <h2>No channels yet</h2>
               <p className="muted">An admin can create a channel from Settings.</p>
-              <Button variant="default" onClick={() => setSettings(true)}>
+              <Button variant="primary" onClick={() => setSettings(true)}>
                 Open settings
               </Button>
             </div>

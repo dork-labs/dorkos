@@ -166,7 +166,7 @@ function StateDriver() {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {STATES.map((entry) => (
-        <Button key={entry.label} variant="outline" size="sm" onClick={() => entry.drive(pose)}>
+        <Button key={entry.label} variant="secondary" size="sm" onClick={() => entry.drive(pose)}>
           {entry.label}
         </Button>
       ))}

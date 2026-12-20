@@ -534,7 +534,7 @@ export function ChannelView({
               for channels you joined.
             </Notice>
           ) : (
-            <Button variant="default" onClick={() => void join()}>
+            <Button variant="primary" onClick={() => void join()}>
               Join channel <ArrowUp size={16} />
             </Button>
           )}
@@ -557,7 +557,7 @@ export function ChannelView({
           <>
             {nextCursor && (
               <div className="text-center">
-                <Button variant="outline" onClick={() => void older()}>
+                <Button variant="secondary" onClick={() => void older()}>
                   Load older messages
                 </Button>
               </div>
@@ -596,7 +596,7 @@ export function ChannelView({
                   Remove the rejected file, then choose a supported file.
                 </span>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   onClick={() => {
                     setFiles((previous) => previous.filter((file) => file !== rejectedFile));
                     setRejectedFile(null);
@@ -609,11 +609,11 @@ export function ChannelView({
                 </Button>
               </>
             ) : errorAction === 'retry-send' ? (
-              <Button variant="outline" onClick={() => void submit()}>
+              <Button variant="secondary" onClick={() => void submit()}>
                 <RotateCcw size={14} /> Retry sending
               </Button>
             ) : errorAction === 'reload' ? (
-              <Button variant="outline" onClick={() => void load()}>
+              <Button variant="secondary" onClick={() => void load()}>
                 <RotateCcw size={14} /> Retry
               </Button>
             ) : null}
@@ -688,7 +688,7 @@ export function ChannelView({
             </p>
           )}
           <div className="composer-foot">
-            <Button asChild variant="outline">
+            <Button asChild variant="secondary">
               <label aria-label="Add files">
                 <Paperclip size={17} /> Attach
                 <input
@@ -705,7 +705,7 @@ export function ChannelView({
             </Button>
             <Button
               type="submit"
-              variant="default"
+              variant="primary"
               disabled={busy || channel.archived || (!text.trim() && !files.length)}
             >
               {busy ? 'Sending…' : 'Send'}
@@ -779,7 +779,7 @@ export function ChannelView({
                   <span className="small muted">Replies stay in this thread.</span>
                   <Button
                     type="submit"
-                    variant="default"
+                    variant="primary"
                     disabled={busy || !text.trim() || channel.archived}
                   >
                     Reply <ArrowUp size={16} />

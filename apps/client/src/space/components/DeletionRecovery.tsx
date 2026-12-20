@@ -45,7 +45,7 @@ export function DeletionRecovery({ communityId }: { communityId: string }) {
           <p role="alert">
             {error || 'Deletion settings are only available to this space’s owner.'}
           </p>
-          <Button asChild variant="outline">
+          <Button asChild variant="secondary">
             <a href="/">Back to your spaces</a>
           </Button>
         </section>

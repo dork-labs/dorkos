@@ -38,7 +38,7 @@ export function OverlayShowcases() {
             <ShowcaseDemo>
               <ResponsiveSheet>
                 <ResponsiveSheetTrigger asChild>
-                  <Button variant="outline">Open Desktop Width</Button>
+                  <Button variant="secondary">Open Desktop Width</Button>
                 </ResponsiveSheetTrigger>
                 <ResponsiveSheetContent>
                   <ResponsiveSheetHeader>
@@ -59,7 +59,7 @@ export function OverlayShowcases() {
             <ShowcaseDemo>
               <ResponsiveSheet>
                 <ResponsiveSheetTrigger asChild>
-                  <Button variant="outline">Open Mobile Width</Button>
+                  <Button variant="secondary">Open Mobile Width</Button>
                 </ResponsiveSheetTrigger>
                 {/* Forces the mobile width class so this demo is comparable to
                     the one above without resizing the browser — the product
@@ -88,7 +88,7 @@ export function OverlayShowcases() {
         <ShowcaseDemo>
           <ResponsiveDialog>
             <ResponsiveDialogTrigger asChild>
-              <Button variant="outline">Open Responsive Dialog</Button>
+              <Button variant="secondary">Open Responsive Dialog</Button>
             </ResponsiveDialogTrigger>
             <ResponsiveDialogContent>
               <ResponsiveDialogHeader>
@@ -103,7 +103,7 @@ export function OverlayShowcases() {
               </div>
               <ResponsiveDialogFooter>
                 <ResponsiveDialogClose asChild>
-                  <Button variant="outline">Cancel</Button>
+                  <Button variant="secondary">Cancel</Button>
                 </ResponsiveDialogClose>
                 <ResponsiveDialogClose asChild>
                   <Button>Save</Button>

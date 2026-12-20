@@ -70,16 +70,16 @@ export function SimulatorControls({
 
         {/* Transport buttons */}
         <div className="flex items-center gap-1">
-          <Button variant="outline" size="icon-sm" onClick={sim.reset} aria-label="Reset">
+          <Button variant="secondary" size="icon-sm" onClick={sim.reset} aria-label="Reset">
             <RotateCcw className="size-3.5" />
           </Button>
           {isPlaying ? (
-            <Button variant="outline" size="icon-sm" onClick={sim.pause} aria-label="Pause">
+            <Button variant="secondary" size="icon-sm" onClick={sim.pause} aria-label="Pause">
               <Pause className="size-3.5" />
             </Button>
           ) : (
             <Button
-              variant="default"
+              variant="primary"
               size="icon-sm"
               onClick={sim.play}
               disabled={!canPlay}
@@ -89,7 +89,7 @@ export function SimulatorControls({
             </Button>
           )}
           <Button
-            variant="outline"
+            variant="secondary"
             size="icon-sm"
             onClick={sim.step}
             disabled={!canStep}

@@ -90,7 +90,7 @@ export function TeamHeader({ indicatorLayoutId = 'team-view-tabs' }: TeamHeaderP
       }
       actions={
         <Button
-          variant="outline"
+          variant="secondary"
           size="xs"
           onClick={() => openCreateDialog()}
           // On a phone the words are the first thing worth spending: five view

@@ -53,7 +53,7 @@ export function NativeBrowserStillDemo() {
         <div className="flex items-center gap-1">
           <Dialog>
             <DialogTrigger asChild>
-              <Button size="sm" variant="outline">
+              <Button size="sm" variant="secondary">
                 Settings
               </Button>
             </DialogTrigger>

@@ -114,7 +114,7 @@ export function TakedownBanner({
           <strong>{authorBannerText(notice)}</strong>
           <Reasons communityId={communityId} notice={notice} />
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="mt-2"
             onClick={() => {

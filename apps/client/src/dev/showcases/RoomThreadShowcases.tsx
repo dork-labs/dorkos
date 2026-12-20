@@ -86,7 +86,7 @@ function GrowingReplyRowDemo() {
         />
       </Conversation.Root>
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         onClick={() => setReplies((prev) => [...prev, threadReply(ROOT_FOR_ROW, 'one more')])}
       >
@@ -321,13 +321,13 @@ function ArrivalDemo() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" onClick={dropIn}>
+        <Button variant="secondary" size="sm" onClick={dropIn}>
           Ordinary reply drops in
         </Button>
-        <Button variant="outline" size="sm" onClick={kaiStartsWorking}>
+        <Button variant="secondary" size="sm" onClick={kaiStartsWorking}>
           1. Kai starts working
         </Button>
-        <Button variant="outline" size="sm" onClick={landKaisReply}>
+        <Button variant="secondary" size="sm" onClick={landKaisReply}>
           2. Land Kai’s reply — hands off
         </Button>
         <Button variant="ghost" size="sm" onClick={reset}>

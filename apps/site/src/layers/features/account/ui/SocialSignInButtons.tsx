@@ -60,7 +60,7 @@ export function SocialSignInButtons({ callbackURL }: { callbackURL: string }) {
     <div className="flex flex-col gap-2">
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         className="w-full"
         disabled={pending !== null}
         onClick={() => onClick('github')}
@@ -70,7 +70,7 @@ export function SocialSignInButtons({ callbackURL }: { callbackURL: string }) {
       </Button>
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         className="w-full"
         disabled={pending !== null}
         onClick={() => onClick('google')}

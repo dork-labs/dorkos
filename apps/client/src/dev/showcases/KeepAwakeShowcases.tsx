@@ -59,7 +59,7 @@ function StateDriver() {
       {STATES.map((entry) => (
         <Button
           key={entry.label}
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() => queryClient.setQueryData([...KEEP_AWAKE_KEY], entry.status)}
         >

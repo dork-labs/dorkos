@@ -78,7 +78,7 @@ export function FirstRunChips({ roomId, mode }: FirstRunChipsProps) {
       {/* The first run is over by now, so both open the setup the app always
           has, in Settings over this room: the account link, and the AI apps
           and the DorkOS model. Closing Settings lands back here. */}
-      <Button size="sm" variant="outline" onClick={() => settings.open('runtimes')}>
+      <Button size="sm" variant="secondary" onClick={() => settings.open('runtimes')}>
         Use my own AI
       </Button>
     </div>

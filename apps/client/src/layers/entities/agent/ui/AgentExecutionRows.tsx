@@ -615,7 +615,7 @@ export function AgentExecutionRows({ agent, onUpdate, className }: AgentExecutio
           </span>
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             className="h-6 px-2 text-xs"
             disabled={updateAgent.isPending}
             onClick={() => writeAccount(CREDITS_ACCOUNT_ID)}

@@ -63,7 +63,7 @@ export function AccountProfile({ user }: { user: AccountUser }) {
         </div>
       </CardContent>
       <div className="flex justify-end">
-        <Button variant="outline" onClick={onSignOut} disabled={pending}>
+        <Button variant="secondary" onClick={onSignOut} disabled={pending}>
           {pending ? 'Signing out…' : 'Sign out'}
         </Button>
       </div>

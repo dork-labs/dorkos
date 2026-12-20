@@ -190,7 +190,7 @@ function Variant({
       <ShowcaseDemo>
         <QueryClientProvider client={queryClient}>
           <TransportProvider transport={transport}>
-            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+            <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
               Open the picker
             </Button>
             <ContinueOnAccountDialog

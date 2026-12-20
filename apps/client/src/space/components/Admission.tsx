@@ -461,7 +461,7 @@ export function Admission({
                   <Button
                     type="button"
                     aria-pressed={mode === 'signup'}
-                    variant={mode === 'signup' ? 'default' : 'outline'}
+                    variant={mode === 'signup' ? 'primary' : 'secondary'}
                     className="h-auto min-h-11 whitespace-normal md:min-h-9"
                     onClick={() => setMode('signup')}
                   >
@@ -471,7 +471,7 @@ export function Admission({
                     <Button
                       type="button"
                       aria-pressed={mode === 'signin'}
-                      variant={mode === 'signin' ? 'default' : 'outline'}
+                      variant={mode === 'signin' ? 'primary' : 'secondary'}
                       className="h-auto min-h-11 whitespace-normal md:min-h-9"
                       onClick={() => setMode('signin')}
                     >

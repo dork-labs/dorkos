@@ -30,7 +30,7 @@ export function AdminSearch({ initial }: { initial: string }) {
         placeholder="Search by email…"
         aria-label="Search users by email"
       />
-      <Button type="submit" variant="outline">
+      <Button type="submit" variant="secondary">
         Search
       </Button>
       {initial ? (

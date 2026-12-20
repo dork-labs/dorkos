@@ -239,7 +239,7 @@ export function OneBarShowcases() {
             <TitleBar
               title="Scheduled"
               actions={
-                <Button variant="outline" size="xs">
+                <Button variant="secondary" size="xs">
                   <Plus />
                   New schedule
                 </Button>
@@ -290,7 +290,7 @@ export function OneBarShowcases() {
               }
               chips={<SystemHealthDot state="degraded" />}
               actions={
-                <Button variant="outline" size="xs">
+                <Button variant="secondary" size="xs">
                   <Plus />
                   New schedule
                 </Button>
@@ -319,7 +319,7 @@ export function OneBarShowcases() {
               actions={
                 <>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="xs"
                     aria-label="New schedule"
                     className="h-[35px] w-[35px] p-0"
@@ -699,7 +699,7 @@ export function OneBarShowcases() {
                 />
               }
               actions={
-                <Button variant="outline" size="xs" aria-label="New Agent">
+                <Button variant="secondary" size="xs" aria-label="New Agent">
                   <Plus />
                 </Button>
               }

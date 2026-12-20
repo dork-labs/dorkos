@@ -110,7 +110,7 @@ export function RouteErrorFallback({ error }: ErrorComponentProps) {
           </Button>
         ) : (
           <>
-            <Button variant="outline" size="sm" onClick={() => router.invalidate()}>
+            <Button variant="secondary" size="sm" onClick={() => router.invalidate()}>
               Try again
             </Button>
             <Button

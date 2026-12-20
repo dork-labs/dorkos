@@ -66,7 +66,7 @@ export function PostingStanding({
       {needsAcceptance && (
         <Notice tone="info" className="row mb-2" role="status">
           Accept this space's rules to post.
-          <Button type="button" variant="outline" onClick={() => setReading(true)}>
+          <Button type="button" variant="secondary" onClick={() => setReading(true)}>
             Read the rules
           </Button>
         </Notice>
@@ -90,7 +90,7 @@ export function PostingStanding({
         <FocusDialog title="Space rules" error={error} onClose={() => setReading(false)}>
           <p className="whitespace-pre-wrap">{rules.text}</p>
           <div className="row justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setReading(false)}>
+            <Button type="button" variant="secondary" onClick={() => setReading(false)}>
               Not now
             </Button>
             <Button type="button" disabled={busy} onClick={() => void accept()}>

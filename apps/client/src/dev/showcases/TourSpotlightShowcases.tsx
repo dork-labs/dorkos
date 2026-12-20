@@ -75,7 +75,7 @@ export function TourSpotlightShowcases() {
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => startTour(SPIKE_STEPS)}>Start tour</Button>
-            <Button variant="outline" onClick={() => startTour(MISSING_ANCHOR_STEPS)}>
+            <Button variant="secondary" onClick={() => startTour(MISSING_ANCHOR_STEPS)}>
               Start tour with a missing anchor (timeout-skip)
             </Button>
           </div>

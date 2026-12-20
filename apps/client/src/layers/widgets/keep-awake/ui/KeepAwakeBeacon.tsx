@@ -73,7 +73,7 @@ export function KeepAwakeBeacon() {
         <KeepAwakeHeading work={work} />
         <p className="text-muted-foreground text-xs">{KEEP_AWAKE_CAVEAT}</p>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() => {
             setOpen(false);

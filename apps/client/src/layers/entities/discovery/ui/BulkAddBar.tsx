@@ -21,7 +21,7 @@ export function BulkAddBar({ count, onAddAll, disabled }: BulkAddBarProps) {
       <span className="text-muted-foreground text-sm font-medium">
         {count} new project{count === 1 ? '' : 's'}
       </span>
-      <Button variant="outline" size="sm" onClick={onAddAll} disabled={disabled}>
+      <Button variant="secondary" size="sm" onClick={onAddAll} disabled={disabled}>
         Add all
       </Button>
     </div>
