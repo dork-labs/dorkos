@@ -189,7 +189,7 @@ export function BrowserViewer({ chatId, connectionId, tabId, visible }: BrowserV
             {message}
           </p>
           {currentPhase === 'unavailable' && (
-            <Button size="sm" variant="outline" onClick={() => retry((value) => value + 1)}>
+            <Button size="sm" variant="secondary" onClick={() => retry((value) => value + 1)}>
               Reconnect
             </Button>
           )}

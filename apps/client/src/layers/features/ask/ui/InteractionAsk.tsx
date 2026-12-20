@@ -196,7 +196,7 @@ export function InteractionAsk({
             )}
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               data-slot="ask-deny"
               disabled={isAnswering}
               aria-busy={isAnswering || undefined}

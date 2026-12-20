@@ -336,7 +336,7 @@ function LocalTokenAuthRow({
         </div>
         <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
           <AlertDialogTrigger asChild>
-            <Button variant="outline" size="sm">
+            <Button variant="secondary" size="sm">
               Rotate
             </Button>
           </AlertDialogTrigger>
@@ -393,7 +393,7 @@ function LocalTokenAuthRow({
           <CopyButton value={revealedToken} />
         </div>
       ) : (
-        <Button variant="outline" size="sm" onClick={handleReveal} disabled={isRevealing}>
+        <Button variant="secondary" size="sm" onClick={handleReveal} disabled={isRevealing}>
           {isRevealing ? 'Revealing…' : 'Reveal token'}
         </Button>
       )}

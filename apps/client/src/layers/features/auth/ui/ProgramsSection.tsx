@@ -148,7 +148,7 @@ function CreatedKeyReveal({ created, onDone }: { created: ProgramCreated; onDone
           )}
         </button>
       </div>
-      <Button variant="outline" size="sm" onClick={onDone}>
+      <Button variant="secondary" size="sm" onClick={onDone}>
         Done
       </Button>
     </div>

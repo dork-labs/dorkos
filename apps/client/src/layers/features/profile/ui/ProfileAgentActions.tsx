@@ -202,7 +202,7 @@ export function ProfileAgentActions({
             </ResponsiveDialogBody>
             <ResponsiveDialogFooter>
               <ResponsiveDialogClose asChild>
-                <Button variant="outline">Cancel</Button>
+                <Button variant="secondary">Cancel</Button>
               </ResponsiveDialogClose>
               <Button disabled={pauseAgent.isPending} onClick={pause}>
                 Pause agent
@@ -230,9 +230,9 @@ export function ProfileAgentActions({
             </ResponsiveDialogHeader>
             <ResponsiveDialogFooter>
               <ResponsiveDialogClose asChild>
-                <Button variant="outline">Cancel</Button>
+                <Button variant="secondary">Cancel</Button>
               </ResponsiveDialogClose>
-              <Button variant={isBlocked ? 'default' : 'destructive'} onClick={block}>
+              <Button variant={isBlocked ? 'primary' : 'destructive'} onClick={block}>
                 {isBlocked ? 'Unblock agent' : 'Block agent'}
               </Button>
             </ResponsiveDialogFooter>
@@ -253,7 +253,7 @@ export function ProfileAgentActions({
             </ResponsiveDialogHeader>
             <ResponsiveDialogFooter>
               <ResponsiveDialogClose asChild>
-                <Button variant="outline">Cancel</Button>
+                <Button variant="secondary">Cancel</Button>
               </ResponsiveDialogClose>
               <Button onClick={unregister}>Unregister agent</Button>
             </ResponsiveDialogFooter>
@@ -288,7 +288,7 @@ export function ProfileAgentActions({
             </ResponsiveDialogBody>
             <ResponsiveDialogFooter>
               <ResponsiveDialogClose asChild>
-                <Button variant="outline">Cancel</Button>
+                <Button variant="secondary">Cancel</Button>
               </ResponsiveDialogClose>
               <Button variant="destructive" disabled={typed !== name} onClick={remove}>
                 Delete agent and data

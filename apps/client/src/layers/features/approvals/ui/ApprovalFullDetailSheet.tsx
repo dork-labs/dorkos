@@ -67,7 +67,7 @@ export function ApprovalFullDetailSheet({
                   Everything that gives it more power is already on the card.
                 </span>
               </p>
-              <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
+              <Button size="sm" variant="secondary" onClick={() => void query.refetch()}>
                 Try again
               </Button>
             </div>

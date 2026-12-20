@@ -27,7 +27,7 @@ function CanvasErrorFallback({
           </Button>
         </>
       ) : (
-        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
           <RotateCw className="size-4" />
           Try again
         </Button>

@@ -90,7 +90,7 @@ function PasskeyControls() {
             Passkey file is damaged. Remove it to start again.
           </p>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={passkeys.busy}
             onClick={() =>
@@ -142,7 +142,7 @@ function PasskeyControls() {
         </ul>
       )}
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         disabled={passkeys.busy || passkeys.damaged}
         onClick={() => setAdding(true)}

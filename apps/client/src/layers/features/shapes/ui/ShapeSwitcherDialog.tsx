@@ -254,7 +254,7 @@ export function ShapeSwitcherDialog({ open, onOpenChange }: ShapeSwitcherDialogP
                 <p className="text-muted-foreground text-sm">Shapes set up your whole app.</p>
               </div>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => {
                   handleOpenChange(false);
@@ -334,7 +334,7 @@ export function ShapeSwitcherDialog({ open, onOpenChange }: ShapeSwitcherDialogP
                   {showOpenArrival && (
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       onClick={() => {
                         switchAgent(arrival.projectPath!);
                         handleOpenChange(false);
@@ -346,7 +346,7 @@ export function ShapeSwitcherDialog({ open, onOpenChange }: ShapeSwitcherDialogP
                   {showSetUpArrival && (
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       onClick={() => {
                         openWithSeed({
                           // Prefill the creation dialog from the Shape's own

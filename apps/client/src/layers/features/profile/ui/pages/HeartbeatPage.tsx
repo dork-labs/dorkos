@@ -95,7 +95,7 @@ function FileSection(props: ProfilePageContentProps & { status: HeartbeatStatus 
       <section className="space-y-2" data-slot="heartbeat-file-empty">
         <h3 className="text-sm font-semibold">No HEARTBEAT.md yet</h3>
         <p className="text-muted-foreground text-sm">It wakes only when something happens.</p>
-        <Button size="sm" variant="outline" onClick={() => setWriting(true)}>
+        <Button size="sm" variant="secondary" onClick={() => setWriting(true)}>
           Write one
         </Button>
       </section>

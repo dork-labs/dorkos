@@ -54,7 +54,7 @@ export function TunnelError({ error, onRetry }: TunnelErrorProps) {
             <LinkifiedText text={message} />
           </p>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={onRetry}
             className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"

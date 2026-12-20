@@ -39,7 +39,7 @@ export function WaitingElsewhere({ sessionId, agentName }: WaitingElsewhereProps
         )}{' '}
         is waiting for you to finish signing in here.
       </p>
-      <Button size="sm" variant="outline" onClick={open}>
+      <Button size="sm" variant="secondary" onClick={open}>
         Open that chat
       </Button>
     </div>

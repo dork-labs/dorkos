@@ -371,7 +371,7 @@ export function FileExplorer({
                 {rootErrorCommand}
               </code>
             )}
-            <Button variant="outline" size="xs" onClick={explorer.reload}>
+            <Button variant="secondary" size="xs" onClick={explorer.reload}>
               <RotateCw />
               Retry
             </Button>

@@ -164,7 +164,7 @@ export function SourceChangeDialogs({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={changes.cancelClash}>Cancel</AlertDialogCancel>
-            <Button variant="outline" onClick={() => void changes.resolveClash('keep-both')}>
+            <Button variant="secondary" onClick={() => void changes.resolveClash('keep-both')}>
               Keep both
             </Button>
             <AlertDialogAction onClick={() => void changes.resolveClash('replace')}>
@@ -197,7 +197,7 @@ export function SourceChangeDialogs({
           <AlertDialogFooter>
             <AlertDialogCancel onClick={changes.dismissConflict}>Cancel</AlertDialogCancel>
             <Button
-              variant="outline"
+              variant="secondary"
               onClick={() => {
                 if (conflict === null) return;
                 changes.dismissConflict();

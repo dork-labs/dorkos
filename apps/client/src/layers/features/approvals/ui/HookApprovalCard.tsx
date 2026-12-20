@@ -151,7 +151,7 @@ export function HookApprovalCard({ approval, onDecided, focusOnOpen = true }: Ap
                 )}
                 <Button
                   data-slot="approval-deny"
-                  variant="outline"
+                  variant="secondary"
                   className="min-h-11 flex-1"
                   disabled={deciding}
                   aria-busy={deciding || undefined}

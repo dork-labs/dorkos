@@ -144,7 +144,7 @@ export function TunnelSettings({
                       <p className="text-sm font-medium">Auth token</p>
                       <p className="text-muted-foreground text-xs">Token saved</p>
                     </div>
-                    <Button type="button" variant="outline" size="sm" onClick={onShowTokenInput}>
+                    <Button type="button" variant="secondary" size="sm" onClick={onShowTokenInput}>
                       Change
                     </Button>
                   </div>

@@ -94,7 +94,7 @@ export function DeleteAccount() {
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            variant="secondary"
             disabled={requesting}
             aria-busy={requesting}
             onClick={() => void request()}
@@ -189,7 +189,7 @@ export function DeleteAccount() {
           </ResponsiveDialogBody>
           <ResponsiveDialogFooter>
             <ResponsiveDialogClose asChild>
-              <Button variant="outline" disabled={requesting}>
+              <Button variant="secondary" disabled={requesting}>
                 Cancel
               </Button>
             </ResponsiveDialogClose>

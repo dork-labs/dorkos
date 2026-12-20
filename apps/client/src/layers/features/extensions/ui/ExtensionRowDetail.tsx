@@ -193,7 +193,7 @@ export function ExtensionRowDetail({
           <span>{waitingPlacesLine(newPlaces)}</span>
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             onClick={onAllowNewPlaces}
             disabled={isSettingApproval}
             aria-label={`Allow ${manifest.name}’s new places`}
@@ -214,7 +214,7 @@ export function ExtensionRowDetail({
           {updateAvailable ? (
             <>
               <span>Update to keep this working.</span>
-              <Button size="sm" variant="outline" onClick={() => void openLink(INSTALLED_LINK)}>
+              <Button size="sm" variant="secondary" onClick={() => void openLink(INSTALLED_LINK)}>
                 Update
               </Button>
             </>

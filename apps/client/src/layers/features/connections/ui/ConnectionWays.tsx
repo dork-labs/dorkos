@@ -132,7 +132,7 @@ export function ConnectionWays({ onManageAccount, onOpenConnectionsPage }: Conne
               Connect an app and DorkOS asks how to reach it. You answer once.
             </p>
           </div>
-          <Button size="sm" variant="outline" onClick={onOpenConnectionsPage}>
+          <Button size="sm" variant="secondary" onClick={onOpenConnectionsPage}>
             Open the Connections page
           </Button>
         </div>
@@ -220,11 +220,11 @@ function AccountWayRow({
       actions={
         <>
           {checkFailed && (
-            <Button size="sm" variant="outline" onClick={onRetry} disabled={retrying}>
+            <Button size="sm" variant="secondary" onClick={onRetry} disabled={retrying}>
               {retrying ? 'Checking…' : 'Try again'}
             </Button>
           )}
-          <Button size="sm" variant="outline" onClick={onManageAccount}>
+          <Button size="sm" variant="secondary" onClick={onManageAccount}>
             Manage account
             <ChevronRight className="size-3.5" aria-hidden />
           </Button>
@@ -283,7 +283,7 @@ function AddWays({
             <p className="text-sm font-medium">Your DorkOS account</p>
             <p className="text-muted-foreground text-xs">Link this computer, then connect apps.</p>
           </div>
-          <Button size="sm" variant="outline" onClick={onManageAccount}>
+          <Button size="sm" variant="secondary" onClick={onManageAccount}>
             Link account
             <ChevronRight className="size-3.5" aria-hidden />
           </Button>

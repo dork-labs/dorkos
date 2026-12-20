@@ -254,7 +254,7 @@ function ReconciliationEditor({
                       <div key={value} className="min-w-0">
                         <Button
                           size="sm"
-                          variant={level === label ? 'secondary' : 'outline'}
+                          variant="secondary"
                           aria-pressed={level === label}
                           disabled={unavailable}
                           aria-disabled={unavailable || undefined}

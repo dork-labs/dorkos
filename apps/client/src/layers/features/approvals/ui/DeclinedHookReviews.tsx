@@ -40,7 +40,7 @@ export function DeclinedHookReviews({ enabled }: { enabled: boolean }) {
               </p>
             ) : canAskAgain ? (
               <Button
-                variant="outline"
+                variant="secondary"
                 className="mt-2 min-h-11 w-full"
                 disabled={ask.isPending}
                 onClick={() => ask.mutate(approval.approvalId)}

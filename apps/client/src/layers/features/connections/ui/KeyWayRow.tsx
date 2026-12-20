@@ -107,7 +107,7 @@ export function KeyWayRow({
       usedForNewApps={usedForNewApps}
       actions={
         <>
-          <Button size="sm" variant="outline" onClick={startChange} disabled={changing}>
+          <Button size="sm" variant="secondary" onClick={startChange} disabled={changing}>
             {status.configured ? 'Change key' : 'Add key again'}
           </Button>
           {status.configured && (

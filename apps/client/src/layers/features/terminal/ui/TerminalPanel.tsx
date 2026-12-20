@@ -442,7 +442,7 @@ function TerminalPanelBody({ sessionId, cwd }: { sessionId: string | null; cwd: 
           <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-3 p-6 text-sm">
             <SquareTerminal className="size-6 opacity-60" />
             <p>No terminals open.</p>
-            <Button variant="outline" size="sm" onClick={createTab}>
+            <Button variant="secondary" size="sm" onClick={createTab}>
               New terminal
             </Button>
           </div>

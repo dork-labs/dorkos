@@ -214,7 +214,7 @@ function ReservedNameNotice({
       <p>Rename it to give them back.</p>
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         className="max-sm:h-11"
         disabled={disabled}

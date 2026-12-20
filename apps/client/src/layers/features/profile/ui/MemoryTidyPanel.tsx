@@ -76,7 +76,7 @@ function RunRow({
       {run.undoable && (
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           className="shrink-0"
           disabled={undoing}
           onClick={() => onUndo(run.id)}
@@ -165,7 +165,7 @@ export function MemoryTidyPanel({ member }: MemoryTidyPanelProps) {
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           disabled={!supported || mode === 'off' || tidy.queued || run.isPending}
           onClick={tidyNow}
         >
