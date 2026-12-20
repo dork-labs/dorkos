@@ -1,0 +1,55 @@
+[
+  {
+    "method": "GET",
+    "path_re": "/publish/v1/publish/key",
+    "status": 200,
+    "body": { "keyId": "k1", "accountId": "a1", "label": "qa", "abilities": ["pages:share"] }
+  },
+  {
+    "method": "GET",
+    "path_re": "/publish/v1/publish/pages/qa-page-1",
+    "status": 200,
+    "body": {
+      "page": {
+        "id": "qa-page-1",
+        "title": "QA page",
+        "link": "https://qa-page.invalid/",
+        "linkKey": "abcdefghijklmnopqrstuvwxyz",
+        "waysIn": { "list": false, "password": false, "link": false },
+        "list": [],
+        "newestVersion": 1,
+        "pinnedVersion": null,
+        "shownVersion": 1,
+        "shownDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "passwordGeneration": 0,
+        "createdAt": "2026-12-13T00:00:00+00:00",
+        "lastChangedAt": "2026-12-13T00:00:00+00:00",
+        "lastChangedBy": "qa",
+        "limits": {
+          "versionBytes": 1000000,
+          "versionFiles": 100,
+          "pages": 10,
+          "totalBytes": 10000000,
+          "openUploads": 1,
+          "versionsKept": 5,
+          "listEntries": 10,
+          "listDomains": 10,
+          "callsPerMinute": 60
+        }
+      },
+      "versions": []
+    }
+  },
+  {
+    "method": "GET",
+    "path_re": "/publish/v1/publish/pages",
+    "status": 200,
+    "body": { "pages": [] }
+  },
+  {
+    "method": "POST",
+    "path_re": "/publish/v1/publish/pages/qa-page-1/ways",
+    "status": 501,
+    "body": { "code": "sharing_off", "status": 501, "title": "Sharing pages is off." }
+  }
+]
