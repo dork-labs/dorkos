@@ -14,10 +14,9 @@ import {
   eq,
   inArray,
   sessionMessageAcceptanceReceipts,
-  type Db,
+  type DbTransaction,
   type SessionMessageAcceptanceReceipt,
 } from '@dorkos/db';
-import { documentTransaction } from '../../canvas/doc-channel/store-transaction.js';
 import { logger } from '../../../lib/logger.js';
 import type { MessageQueueStore } from '../../session/turn-port/index.js';
 import { requireSynchronous } from './synchronous-source.js';
@@ -26,7 +25,8 @@ import type { PrivateSessionMessageSourceAdapter } from './source-types.js';
 
 /** What recovery needs from the acceptance service. */
 export interface ReceiptRecoveryDeps {
-  db: Db;
+  /** Runs one write in a transaction (the acceptance service's own document transaction). */
+  transact: <T>(work: (tx: DbTransaction) => T) => T;
   queue: MessageQueueStore;
   adapters: ReadonlyMap<string, PrivateSessionMessageSourceAdapter>;
   now: () => Date;
@@ -78,7 +78,7 @@ function recoverOne(
   row: SessionMessageAcceptanceReceipt,
   withSource: boolean
 ): number {
-  return documentTransaction(deps.db, (tx) => {
+  return deps.transact((tx) => {
     quarantinePrivateRow(deps.queue, row.queueMessageId, tx);
     if (withSource)
       requireSynchronous(

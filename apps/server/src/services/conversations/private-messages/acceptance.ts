@@ -498,7 +498,7 @@ export class PrivateSessionMessageAcceptanceService {
     // One receipt per transaction, never thrown: this runs at boot (receipt-recovery.ts).
     return recoverOpenReceipts(
       {
-        db: this.db,
+        transact: (work) => documentTransaction(this.db, work),
         queue: this.queue,
         adapters: this.adapters,
         now: this.now,

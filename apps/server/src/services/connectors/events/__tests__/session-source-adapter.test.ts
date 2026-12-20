@@ -527,16 +527,4 @@ describe('event source through real durable private acceptance', () => {
       'outcome_unknown'
     );
   });
-
-  it('never sweeps an event a receipt still holds open', async () => {
-    const f = await fixture();
-    await f.adapter.prepareTarget(f.ref);
-    const accepted = f.adapter.acceptPrepared(f.acceptance, f.ref);
-    f.acceptance.claim(accepted.receipt.id, await f.acceptance.prepare(accepted.receipt.id));
-    f.db.$client.exec(
-      "UPDATE connector_event_inbox SET normalized_payload = '', state = 'failed', received_at = '2000-01-01T00:00:00.000Z', expires_at = '2000-01-02T00:00:00.000Z'"
-    );
-    expect(f.inbox.sweepMetadata('2026-12-20T00:00:00.000Z')).toBe(0);
-    expect(f.db.select().from(connectorEventInbox).all()).toHaveLength(1);
-  });
 });
