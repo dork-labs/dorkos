@@ -544,6 +544,8 @@ function ConnectCommunityBody({
   }
 
   // Pending. (A connected one closes the dialog before it is drawn for long.)
+  const retry = check.retry;
+  const cancel = () => endConnection(connection);
   return (
     <>
       <ResponsiveDialogHeader>
@@ -589,12 +591,7 @@ function ConnectCommunityBody({
                 : 'Couldn’t check approval. Try again.'}
             </p>
             {!end.isError && (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={check.retry}
-                disabled={check.isFetching}
-              >
+              <Button size="sm" variant="secondary" onClick={retry} disabled={check.isFetching}>
                 Check approval
               </Button>
             )}
@@ -605,11 +602,7 @@ function ConnectCommunityBody({
         <Button type="button" variant="secondary" onClick={onClose}>
           Close
         </Button>
-        <Button
-          variant="secondary"
-          disabled={end.isPending}
-          onClick={() => endConnection(connection)}
-        >
+        <Button variant="secondary" disabled={end.isPending} onClick={cancel}>
           {end.isPending ? 'Cancelling…' : 'Cancel approval'}
         </Button>
       </ResponsiveDialogFooter>
