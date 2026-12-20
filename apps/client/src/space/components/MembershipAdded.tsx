@@ -31,7 +31,7 @@ export function MembershipAdded({
         <p className="muted">
           Open the space now, or connect a DorkOS installation as a separate next step.
         </p>
-        <Button variant="default" onClick={onOpen}>
+        <Button variant="primary" onClick={onOpen}>
           Open space
         </Button>
         <ConnectDorkOS

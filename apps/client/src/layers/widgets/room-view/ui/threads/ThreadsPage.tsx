@@ -93,7 +93,7 @@ export function ThreadsPage() {
       ) : threads.isError ? (
         <div className="text-muted-foreground flex flex-col items-start gap-2 text-sm">
           <p>Couldn’t load your threads.</p>
-          <Button variant="outline" size="sm" onClick={() => void threads.refetch()}>
+          <Button variant="secondary" size="sm" onClick={() => void threads.refetch()}>
             Try again
           </Button>
         </div>
@@ -114,7 +114,7 @@ export function ThreadsPage() {
           </ul>
           {shown.hasMore && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               className="mt-3 self-start"
               onClick={shown.showMore}

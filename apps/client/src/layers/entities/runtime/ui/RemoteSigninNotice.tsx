@@ -44,7 +44,7 @@ export function RemoteSigninNotice({ onRetry }: { onRetry?: () => void }) {
         Already on that computer? Open DorkOS at localhost instead.
       </p>
       {onRetry && (
-        <Button variant="outline" size="sm" onClick={onRetry} className="mt-3 gap-1.5">
+        <Button variant="secondary" size="sm" onClick={onRetry} className="mt-3 gap-1.5">
           <RotateCcw className="size-3" />
           Retry
         </Button>

@@ -44,7 +44,7 @@ export function AdvancedTelemetrySection({ defaultOpen = false }: AdvancedTeleme
           </div>
           {retryCouldHelp(view.error) && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               className="max-sm:h-11"
               onClick={() => view.refetch()}

@@ -140,7 +140,7 @@ export function TodoPromiseRow({
             <span className="text-muted-foreground mr-1 text-xs">Done?</span>
             <Button
               size="xs"
-              variant="outline"
+              variant="secondary"
               disabled={busy}
               onClick={() => onConfirm('yes')}
               aria-label={`Yes, kept: ${todoPromise.what}`}
@@ -162,7 +162,7 @@ export function TodoPromiseRow({
           <div className="flex shrink-0 gap-1">
             <Button
               size="xs"
-              variant="outline"
+              variant="secondary"
               disabled={busy}
               onClick={() => onClose('kept')}
               aria-label={`Mark kept: ${todoPromise.what}`}

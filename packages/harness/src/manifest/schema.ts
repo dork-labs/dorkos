@@ -56,17 +56,19 @@ export type HookPolicy = z.infer<typeof HookPolicySchema>;
 export type HookProjection = HookPolicy['projection'];
 
 /**
- * The manifest keys that are accepted, ignored, and on their way out (DOR-1858).
+ * The manifest keys that are accepted and ignored (DOR-1858).
  *
  * Each described something the engine has its own source for: plugin command
  * wrappers, `plan/command-formats.ts`, the scaffolded instruction pointers of
  * ADR-302, and a bundle concept the scanner replaced. None was ever read, and a
  * field that is validated but never read is a claim nobody checks.
  *
- * They stay in the schema so an existing manifest still parses — `.strict()`
- * would otherwise reject every repo that carries one, and `--enable` validates
- * with this schema before it writes a byte. `dorkos harness sync` names each one
- * it finds instead (`manifest/notices.ts`); that line is the whole migration,
+ * They are no longer in {@link HarnessManifestSchema}, but
+ * {@link parseHarnessManifest} lifts them off before validating, so an existing
+ * manifest still parses — `.strict()` would otherwise reject every repo that
+ * carries one, and `--enable` validates before it writes a byte. The ones it
+ * found ride along as {@link HarnessManifest.retiredKeys}, and `dorkos harness
+ * sync` names each (`manifest/notices.ts`); that line is the whole migration,
  * because the manifest is a per-repo file nothing rewrites.
  */
 export const RETIRED_MANIFEST_KEYS = [
@@ -75,6 +77,9 @@ export const RETIRED_MANIFEST_KEYS = [
   'instructionProjections',
   'skillBundles',
 ] as const;
+
+/** One of the {@link RETIRED_MANIFEST_KEYS}. */
+export type RetiredManifestKey = (typeof RETIRED_MANIFEST_KEYS)[number];
 
 /**
  * The slimmed Harness Sync manifest (`.agents/harness.manifest.json`).
@@ -86,9 +91,9 @@ export const RETIRED_MANIFEST_KEYS = [
  * `.agents/skills/*`, so a stale `sharedSkills` array is REJECTED by `.strict()`
  * rather than silently accepted (the drift guard).
  *
- * The four {@link RETIRED_MANIFEST_KEYS} are the deliberate exception: typed as
- * `unknown` so whatever a repo still has there parses and is ignored, rather
- * than failing a sync over a block nothing reads.
+ * The four {@link RETIRED_MANIFEST_KEYS} are not here: {@link parseHarnessManifest}
+ * lifts them off first, so a repo that still has one parses rather than failing
+ * a sync over a block nothing reads.
  */
 export const HarnessManifestSchema = z
   .object({
@@ -97,28 +102,34 @@ export const HarnessManifestSchema = z
     harnesses: HarnessIdSchema.array().default(['claude-code']),
     claudeOnlySkills: ClaudeOnlySkillSchema.array().default([]),
     hookPolicies: HookPolicySchema.array().default([]),
-    /** @deprecated since 0.135, remove in 0.157. Accepted and ignored — see {@link RETIRED_MANIFEST_KEYS}. */
-    skillWrappers: z.unknown().optional(),
-    /** @deprecated since 0.135, remove in 0.157. Accepted and ignored — see {@link RETIRED_MANIFEST_KEYS}. */
-    commandMappings: z.unknown().optional(),
-    /** @deprecated since 0.135, remove in 0.157. Accepted and ignored — see {@link RETIRED_MANIFEST_KEYS}. */
-    instructionProjections: z.unknown().optional(),
-    /** @deprecated since 0.135, remove in 0.157. Accepted and ignored — see {@link RETIRED_MANIFEST_KEYS}. */
-    skillBundles: z.unknown().optional(),
   })
   .strict();
 
 /** The validated, slimmed Harness Sync manifest shape. */
-export type HarnessManifest = z.infer<typeof HarnessManifestSchema>;
+export type HarnessManifest = z.infer<typeof HarnessManifestSchema> & {
+  /**
+   * The {@link RETIRED_MANIFEST_KEYS} the file still carries, in that list's
+   * order. Absent when it carries none.
+   */
+  retiredKeys?: RetiredManifestKey[];
+};
 
 /**
  * Parse + validate a raw `.agents/harness.manifest.json` value against
  * {@link HarnessManifestSchema}. Throws a {@link z.ZodError} on any violation,
  * including a stale derivable `sharedSkills` array (rejected by strict mode).
+ * A retired key is the exception: it is lifted off and reported, never rejected.
  *
  * @param raw - the parsed JSON value of `.agents/harness.manifest.json`.
  * @returns the validated manifest.
  */
 export function parseHarnessManifest(raw: unknown): HarnessManifest {
-  return HarnessManifestSchema.parse(raw);
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return HarnessManifestSchema.parse(raw);
+  }
+  const rest: Record<string, unknown> = { ...raw };
+  const retiredKeys = RETIRED_MANIFEST_KEYS.filter((key) => Object.hasOwn(rest, key));
+  for (const key of retiredKeys) delete rest[key];
+  const manifest: HarnessManifest = HarnessManifestSchema.parse(rest);
+  return retiredKeys.length > 0 ? { ...manifest, retiredKeys } : manifest;
 }

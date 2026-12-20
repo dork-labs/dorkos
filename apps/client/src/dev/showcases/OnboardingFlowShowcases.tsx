@@ -150,7 +150,7 @@ function InteractiveFlowShowcase() {
       description="The whole first run: Welcome, then Continue with DorkOS (the link is faked here), Use my own AI, or Continue without an account. Rendered in a contained viewport."
     >
       <div className="mb-3">
-        <Button variant="outline" size="sm" onClick={() => setFlowKey((k) => k + 1)}>
+        <Button variant="secondary" size="sm" onClick={() => setFlowKey((k) => k + 1)}>
           Restart flow
         </Button>
       </div>

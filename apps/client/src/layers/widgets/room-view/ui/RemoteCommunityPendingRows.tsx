@@ -63,7 +63,7 @@ export function RemoteCommunityPendingRows({
             </p>
             {delivery.state === 'pending' && delivery.retryable && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={!canSend || action !== null}
                 onClick={() => onRetryAgent(delivery.idempotencyKey)}
@@ -93,7 +93,7 @@ export function RemoteCommunityPendingRows({
             {job.error && <p>{job.error}</p>}
             {job.status === 'failed' && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={!canSend}
                 onClick={() => onRetryDraft(job.key)}

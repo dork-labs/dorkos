@@ -327,7 +327,7 @@ export function LocalBrowserView({
                 <p role="alert" className="text-sm">
                   Couldn’t show the page. Reconnect to try again.
                 </p>
-                <Button size="sm" variant="outline" onClick={onReconnect} disabled={busy}>
+                <Button size="sm" variant="secondary" onClick={onReconnect} disabled={busy}>
                   Reconnect
                 </Button>
               </PageAreaBlock>

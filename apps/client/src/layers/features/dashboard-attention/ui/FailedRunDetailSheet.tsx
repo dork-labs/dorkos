@@ -231,7 +231,7 @@ export function FailedRunDetailSheet({ open, itemId, onClose }: FailedRunDetailS
 
         <SheetFooter>
           {run?.sessionId && (
-            <Button variant="default" onClick={handleViewSession}>
+            <Button variant="primary" onClick={handleViewSession}>
               View chat
             </Button>
           )}
@@ -244,7 +244,7 @@ export function FailedRunDetailSheet({ open, itemId, onClose }: FailedRunDetailS
               {cancelMutation.isPending ? 'Cancelling…' : 'Cancel run'}
             </Button>
           )}
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
         </SheetFooter>

@@ -164,7 +164,7 @@ export function CameraCaptureDialog({ camera, onClose, onCapture }: CameraCaptur
           )}
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter className="items-center">
-          <Button variant="outline" onClick={close}>
+          <Button variant="secondary" onClick={close}>
             Cancel
           </Button>
           {camera?.status !== 'failed' && (

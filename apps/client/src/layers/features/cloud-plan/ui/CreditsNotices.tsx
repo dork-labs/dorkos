@@ -85,7 +85,7 @@ function CreditsNoticeRow({ notice }: { notice: CloudCreditsNotice }) {
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             disabled={busy}
             onClick={() => {
               dismiss.mutate({ kind: 'filled' });
@@ -94,7 +94,7 @@ function CreditsNoticeRow({ notice }: { notice: CloudCreditsNotice }) {
           >
             Change
           </Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => undo.mutate()}>
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => undo.mutate()}>
             Undo all
           </Button>
           <Button
@@ -148,7 +148,7 @@ function CreditsNoticeRow({ notice }: { notice: CloudCreditsNotice }) {
       <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           disabled={busy}
           // Turning credits off removes the choice the notice is about, so it
           // settles with it.

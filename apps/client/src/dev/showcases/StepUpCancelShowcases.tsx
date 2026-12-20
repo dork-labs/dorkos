@@ -49,7 +49,7 @@ export function StepUpCancelShowcases() {
     >
       <ShowcaseLabel>The Mac app sheet while the “Confirm it’s you” window is open</ShowcaseLabel>
       <ShowcaseDemo>
-        <Button type="button" variant="outline" size="sm" onClick={() => setMacSheet(true)}>
+        <Button type="button" variant="secondary" size="sm" onClick={() => setMacSheet(true)}>
           Open the Mac app sheet
         </Button>
         {macSheet && <ActionStepUpHost />}
@@ -59,7 +59,7 @@ export function StepUpCancelShowcases() {
       <ShowcaseDemo>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() => toast(STEP_UP_NOT_CONFIRMED_MESSAGE)}
         >

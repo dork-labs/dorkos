@@ -326,7 +326,7 @@ function TopologyGraphInner({
         description="Find agents on this computer to see them here."
         action={
           onGoToDiscovery
-            ? { label: 'Go to Discovery', onClick: onGoToDiscovery, variant: 'outline' }
+            ? { label: 'Go to Discovery', onClick: onGoToDiscovery, variant: 'secondary' }
             : undefined
         }
       />
@@ -414,7 +414,7 @@ function TopologyGraphInner({
         {hasDraggedNodes && (
           <div className="absolute bottom-2 left-2 z-10">
             <Button
-              variant="outline"
+              variant="secondary"
               size="xs"
               onClick={handleResetLayout}
               title="Reset layout"

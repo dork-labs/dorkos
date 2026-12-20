@@ -136,7 +136,7 @@ function ConnectFailure({
         description={copy.description}
       />
       <div className="flex flex-wrap gap-2">
-        {copy.action === 'relink' && <RelinkButton variant="outline" size="sm" />}
+        {copy.action === 'relink' && <RelinkButton variant="secondary" size="sm" />}
         {onClose && (
           <Button variant="secondary" size="sm" onClick={onClose}>
             Close

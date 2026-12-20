@@ -845,7 +845,7 @@ function PrimitivesSection() {
         <FieldCard>
           <FieldCardContent>
             <SettingRow label="Theme">
-              <Button variant="outline" size="sm">
+              <Button variant="secondary" size="sm">
                 System
               </Button>
             </SettingRow>

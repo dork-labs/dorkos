@@ -260,7 +260,7 @@ function PackageRow({
         {isShape && !isActiveShape && (
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             onClick={onApplyClick}
             aria-label={`Apply ${displayName}`}
           >
@@ -286,7 +286,7 @@ function PackageRow({
         {!isDevLink && canCheckFiles(integrity) && (
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             onClick={onCheckFilesClick}
             disabled={isCheckingFiles}
             aria-label={
@@ -447,7 +447,7 @@ export function InstalledPackagesView() {
   const frame = (body: ReactNode) => (
     <div className="space-y-3">
       <div className="flex justify-end">
-        <Button size="sm" variant="outline" onClick={() => setLinking(true)}>
+        <Button size="sm" variant="secondary" onClick={() => setLinking(true)}>
           <FolderPlus className="mr-1 size-3" aria-hidden />
           Link a folder
         </Button>

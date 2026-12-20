@@ -309,7 +309,7 @@ export function OwnerReplacementClaim() {
         )}
         {stage === 'checking' && <p role="status">Checking your link…</p>}
         {stage === 'retry' && (
-          <Button variant="outline" type="button" onClick={() => void check()}>
+          <Button variant="secondary" type="button" onClick={() => void check()}>
             Try again
           </Button>
         )}
@@ -351,7 +351,7 @@ export function OwnerReplacementClaim() {
                 <Button
                   type="button"
                   aria-pressed={mode === 'signup'}
-                  variant={mode === 'signup' ? 'default' : 'outline'}
+                  variant={mode === 'signup' ? 'primary' : 'secondary'}
                   onClick={() => setMode('signup')}
                 >
                   Create account
@@ -359,7 +359,7 @@ export function OwnerReplacementClaim() {
                 <Button
                   type="button"
                   aria-pressed={mode === 'signin'}
-                  variant={mode === 'signin' ? 'default' : 'outline'}
+                  variant={mode === 'signin' ? 'primary' : 'secondary'}
                   onClick={() => setMode('signin')}
                 >
                   Sign in
@@ -413,7 +413,7 @@ export function OwnerReplacementClaim() {
                   onChange={setRulesConfirmed}
                 />
               )}
-              <Button type="submit" variant="default" className="w-full" disabled={busy}>
+              <Button type="submit" variant="primary" className="w-full" disabled={busy}>
                 {busy
                   ? 'Working…'
                   : mode === 'signup'
@@ -443,7 +443,7 @@ export function OwnerReplacementClaim() {
               )}
             </div>
             <Button
-              variant="default"
+              variant="primary"
               className="w-full"
               type="button"
               disabled={busy}
@@ -464,7 +464,7 @@ export function OwnerReplacementClaim() {
           </div>
         )}
         {(stage === 'unavailable' || stage === 'missing') && (
-          <Button asChild variant="outline">
+          <Button asChild variant="secondary">
             <a href="/">Go to your spaces</a>
           </Button>
         )}
@@ -475,7 +475,7 @@ export function OwnerReplacementClaim() {
           >
             <p>You’ll become the owner of {community.name}. The current owner stays a member.</p>
             <div className="row justify-end gap-2">
-              <Button variant="outline" onClick={() => setConfirming(false)}>
+              <Button variant="secondary" onClick={() => setConfirming(false)}>
                 Cancel
               </Button>
               <Button disabled={busy} onClick={() => void takeOwnership()}>

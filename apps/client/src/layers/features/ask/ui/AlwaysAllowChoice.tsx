@@ -136,7 +136,7 @@ export function AlwaysAllowChoice({
         </Button>
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           onClick={onBack}
           onKeyDown={onKeyDown}
           disabled={disabled}

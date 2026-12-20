@@ -34,7 +34,7 @@ export function PackageErrorState({ error, onRetry }: PackageErrorStateProps) {
       <p className="text-muted-foreground mb-4 max-w-sm text-sm">
         <LinkifiedText text={error.message} />
       </p>
-      <Button variant="outline" onClick={onRetry}>
+      <Button variant="secondary" onClick={onRetry}>
         Try again
       </Button>
     </div>

@@ -81,7 +81,7 @@ export function ResetPassword() {
         <>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             onClick={() => window.location.assign(FORGOT_PASSWORD_HREF)}
           >
             Send a new link

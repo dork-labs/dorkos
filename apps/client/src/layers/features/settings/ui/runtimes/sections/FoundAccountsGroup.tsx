@@ -113,7 +113,7 @@ export function FoundAccountsGroup({
                 <div className="flex shrink-0 items-center gap-1.5">
                   <Button
                     size="sm"
-                    variant={folder.orgManaged ? 'outline' : 'default'}
+                    variant={folder.orgManaged ? 'secondary' : 'primary'}
                     onClick={() => onAdd(folder)}
                     disabled={disabled}
                     aria-label={`Add ${folder.name}`}
@@ -122,7 +122,7 @@ export function FoundAccountsGroup({
                   </Button>
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     onClick={() => onDismiss(folder)}
                     disabled={disabled}
                     aria-label={`Dismiss ${folder.name}`}

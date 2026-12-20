@@ -30,7 +30,7 @@ export function AdmissionFailurePanel({
       </div>
       {failure.recovery === 'retry' && (
         <Button
-          variant="default"
+          variant="primary"
           className="mt-5 w-full"
           type="button"
           disabled={busy}
@@ -73,7 +73,7 @@ export function ReactivationReview({
         ))}
       </ul>
       <Button
-        variant="default"
+        variant="primary"
         className="w-full"
         type="button"
         disabled={busy}

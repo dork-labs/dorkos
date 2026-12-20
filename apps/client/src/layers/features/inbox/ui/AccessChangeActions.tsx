@@ -157,7 +157,7 @@ export function AccessChangeActions({ changeId, notificationId }: AccessChangeAc
       <div className={`${FIRST_ACTION} flex gap-1 sm:contents`}>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="xs"
           data-slot="access-change-undo"
           // A 44px target on a phone, under the notice; compact beside it from `sm`.

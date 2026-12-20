@@ -104,7 +104,7 @@ export function OpenRouterGatewayPath({
             >
               Get an OpenRouter key <ExternalLink className="size-3" />
             </a>
-            <Button type="submit" size="sm" variant="outline" disabled={key.trim().length === 0}>
+            <Button type="submit" size="sm" variant="secondary" disabled={key.trim().length === 0}>
               Save key
             </Button>
           </div>

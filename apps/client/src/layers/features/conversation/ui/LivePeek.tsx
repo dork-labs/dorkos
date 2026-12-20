@@ -245,7 +245,7 @@ export function LivePeek({
                 {row.state !== 'held' && row.sessionId !== null && onOpenSession !== undefined && (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     data-testid="live-peek-open-session"
                     onClick={() => onOpenSession(row.sessionId!)}
@@ -266,7 +266,7 @@ export function LivePeek({
                   onOpenRoom !== undefined && (
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       data-testid="live-peek-open-room"
                       onClick={() => onOpenRoom(row.behind!.roomId)}

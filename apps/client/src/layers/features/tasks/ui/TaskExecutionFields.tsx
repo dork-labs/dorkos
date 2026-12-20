@@ -79,7 +79,7 @@ export function TaskExecutionFields({
         >
           <SelectTrigger
             id="schedule-runtime"
-            responsive={false}
+            density="compact"
             className="text-sm"
             data-testid="task-runtime-select"
           >
@@ -109,7 +109,7 @@ export function TaskExecutionFields({
         >
           <SelectTrigger
             id="schedule-model"
-            responsive={false}
+            density="compact"
             className="text-sm"
             data-testid="task-model-select"
           >
@@ -140,7 +140,7 @@ export function TaskExecutionFields({
           >
             <SelectTrigger
               id="schedule-effort"
-              responsive={false}
+              density="compact"
               className="text-sm"
               data-testid="task-effort-select"
             >

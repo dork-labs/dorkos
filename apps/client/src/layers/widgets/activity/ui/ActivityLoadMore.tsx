@@ -35,7 +35,7 @@ export function ActivityLoadMore({
       className={cn('flex justify-center py-4', className)}
     >
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         onClick={onLoadMore}
         disabled={isFetching}

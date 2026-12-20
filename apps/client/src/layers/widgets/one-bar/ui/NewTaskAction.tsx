@@ -41,7 +41,7 @@ export function NewTaskAction() {
 
   return (
     <Button
-      variant="outline"
+      variant="secondary"
       size="xs"
       onClick={openBlank}
       aria-label={isMobile ? 'New schedule' : undefined}

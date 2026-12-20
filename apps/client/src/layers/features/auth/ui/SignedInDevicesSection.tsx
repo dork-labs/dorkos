@@ -104,7 +104,7 @@ export function SignedInDevicesSection() {
       {hasOthers && canSignOutOthers && (
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button variant="outline" size="sm" disabled={devices.signingOutOthers}>
+            <Button variant="secondary" size="sm" disabled={devices.signingOutOthers}>
               {devices.signingOutOthers ? 'Signing out…' : 'Sign out everywhere else'}
             </Button>
           </AlertDialogTrigger>

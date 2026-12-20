@@ -28,7 +28,7 @@ export function RefusalNotice({ notice, onAction, onDismiss, disabled }: Refusal
         <p className="min-w-0 flex-1 basis-48 break-words">{notice.text}</p>
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           disabled={disabled}
           onClick={onAction}
           className="min-h-11 md:min-h-7"

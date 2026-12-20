@@ -49,7 +49,7 @@ export function AgentInstructionsTab() {
         result={template}
         intro="What every agent knows, in model order. Chips fill in per agent."
         actions={
-          <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
+          <Button variant="secondary" size="sm" onClick={() => setPreviewOpen(true)}>
             <Eye aria-hidden />
             Preview as…
           </Button>

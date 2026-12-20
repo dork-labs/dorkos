@@ -104,7 +104,7 @@ export function IdentityHoverCardActionRow({
         {actions.onViewProfile && (
           <Button
             size="xs"
-            variant="outline"
+            variant="secondary"
             className="flex-1"
             onClick={run(actions.onViewProfile)}
             onKeyDown={moveBetweenCardActions}

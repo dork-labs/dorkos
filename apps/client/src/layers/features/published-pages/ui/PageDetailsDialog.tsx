@@ -113,7 +113,7 @@ export function PageDetailsDialog({ page, open, onOpenChange }: PageDetailsDialo
           </section>
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
             Close
           </Button>
         </ResponsiveDialogFooter>

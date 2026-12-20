@@ -77,7 +77,7 @@ export function RestartExtensionAction({
       <Button
         ref={button}
         type="button"
-        variant="outline"
+        variant="secondary"
         size="xs"
         data-slot="inbox-row-restart-extension"
         // Full width and 44px tall on a phone, under the text; beside it from `sm`.

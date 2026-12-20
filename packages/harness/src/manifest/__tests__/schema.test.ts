@@ -70,13 +70,14 @@ describe('HarnessManifestSchema', () => {
     expect(m.claudeOnlySkills).toEqual([]);
   });
 
-  it('leaves a retired key it was not given off the parsed manifest', () => {
-    // How presence is detected: Zod drops an absent optional key entirely, so
-    // `manifest.skillWrappers !== undefined` is the whole test, and no JSON
-    // value can fake it.
-    const m = parseHarnessManifest({ version: 1 });
-    expect(RETIRED_MANIFEST_KEYS.every((key) => m[key] === undefined)).toBe(true);
-    expect(parseHarnessManifest({ version: 1, skillWrappers: [] }).skillWrappers).toEqual([]);
+  it('accepts a retired key and reports it, rather than rejecting the manifest', () => {
+    // The strict schema no longer knows these keys; the parse lifts them off
+    // first so an old manifest still loads, and lists them for the notice.
+    expect(parseHarnessManifest({ version: 1 }).retiredKeys).toBeUndefined();
+    const all = Object.fromEntries(RETIRED_MANIFEST_KEYS.map((key) => [key, null]));
+    const m = parseHarnessManifest({ version: 1, ...all });
+    expect(m.retiredKeys).toEqual([...RETIRED_MANIFEST_KEYS]);
+    expect(m).not.toHaveProperty('skillWrappers');
   });
 
   it('records codex hooks as a generate projection', () => {

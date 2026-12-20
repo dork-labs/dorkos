@@ -83,7 +83,7 @@ export function ReadOnlyModeNotice({ runtimeLabel, onShown, onDismiss }: ReadOnl
         </Button>
         {pickerAvailable && (
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             responsive={false}
             className="h-7 px-2 text-xs"

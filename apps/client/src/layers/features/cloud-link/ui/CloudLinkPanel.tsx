@@ -321,7 +321,7 @@ function LinkedState({
           )}
         </div>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="shrink-0"
           onClick={() => void start()}
@@ -360,7 +360,7 @@ function UnlinkSection({
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={unlinking}
                 aria-label="Unlink this computer"

@@ -192,12 +192,12 @@ export function ReseatAgentDialog({
 
         <ResponsiveDialogFooter className="shrink-0">
           {nowhere ? (
-            <Button variant="outline" onClick={close}>
+            <Button variant="secondary" onClick={close}>
               Close
             </Button>
           ) : (
             <>
-              <Button variant="outline" onClick={close} disabled={move.isPending}>
+              <Button variant="secondary" onClick={close} disabled={move.isPending}>
                 Cancel
               </Button>
               <Button

@@ -23,7 +23,7 @@ export function MiscShowcases() {
       description="Confetti celebration triggered by completing all tasks."
     >
       <ShowcaseDemo>
-        <Button variant="outline" onClick={fireCelebration}>
+        <Button variant="secondary" onClick={fireCelebration}>
           Fire confetti
         </Button>
       </ShowcaseDemo>

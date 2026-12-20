@@ -171,16 +171,16 @@ export function ReportQueue({ busy, perform }: { busy: boolean; perform: Perform
           {report.status === 'open' && (
             <div className="row">
               <Button
-                variant="outline"
+                variant="secondary"
                 disabled={busy}
                 onClick={() => resolve(report, { action: 'remove' }, 'Message removed.')}
               >
                 Remove message
               </Button>
-              <Button variant="outline" disabled={busy} onClick={() => setMuting(report)}>
+              <Button variant="secondary" disabled={busy} onClick={() => setMuting(report)}>
                 Mute author
               </Button>
-              <Button variant="outline" disabled={busy} onClick={() => setBanning(report)}>
+              <Button variant="secondary" disabled={busy} onClick={() => setBanning(report)}>
                 Ban author
               </Button>
               <Button

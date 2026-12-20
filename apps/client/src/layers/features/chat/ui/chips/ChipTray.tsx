@@ -103,7 +103,7 @@ export function ChipTray({
             return (
               <Button
                 key={group.verb}
-                variant="outline"
+                variant="secondary"
                 size="xs"
                 aria-pressed={active}
                 data-testid={`chip-filter-${group.verb}`}

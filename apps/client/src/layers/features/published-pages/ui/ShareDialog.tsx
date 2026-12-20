@@ -106,7 +106,7 @@ export function ShareDialog({ page, open, onOpenChange, onStopSharing }: ShareDi
                     : 'Or let anyone with the link open it.'}
               </p>
               <Button
-                variant="outline"
+                variant="secondary"
                 disabled={busy || linkUnavailable}
                 onClick={() => void byLink.run(page)}
               >
@@ -138,7 +138,7 @@ export function ShareDialog({ page, open, onOpenChange, onStopSharing }: ShareDi
           ) : (
             <span />
           )}
-          <Button variant={password ? undefined : 'outline'} onClick={() => close(false)}>
+          <Button variant={password ? undefined : 'secondary'} onClick={() => close(false)}>
             {password ? 'Done' : 'Close'}
           </Button>
         </ResponsiveDialogFooter>
@@ -159,7 +159,7 @@ function PasswordReveal({ password }: { password: string }) {
         </code>
         {/* A fixed width, so "Copied" never moves the box. */}
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="h-auto min-w-20 shrink-0 md:h-auto"
           onClick={() => void copy(password)}

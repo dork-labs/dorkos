@@ -122,7 +122,7 @@ export function DeadLetterDetailSheet({ open, itemId, onClose }: DeadLetterDetai
               {dismissMutation.isPending ? 'Clearing…' : 'Clear these'}
             </Button>
           )}
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
         </SheetFooter>

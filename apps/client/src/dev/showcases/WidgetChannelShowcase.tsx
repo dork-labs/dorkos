@@ -188,7 +188,7 @@ export function WidgetChannelShowcase() {
       <div className="mb-4 flex flex-wrap gap-2">
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           onClick={() => {
             failure.current = 'after';
           }}
@@ -197,23 +197,23 @@ export function WidgetChannelShowcase() {
         </Button>
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           onClick={() => {
             failure.current = 'before';
           }}
         >
           Fail before saving
         </Button>
-        <Button size="sm" variant="outline" onClick={() => settle('handled')}>
+        <Button size="sm" variant="secondary" onClick={() => settle('handled')}>
           Mark handled
         </Button>
-        <Button size="sm" variant="outline" onClick={() => settle('failed')}>
+        <Button size="sm" variant="secondary" onClick={() => settle('failed')}>
           Mark failed
         </Button>
-        <Button size="sm" variant="outline" onClick={() => settle('in_doubt')}>
+        <Button size="sm" variant="secondary" onClick={() => settle('in_doubt')}>
           Mark unknown
         </Button>
-        <Button size="sm" variant="outline" onClick={() => setApproved((value) => !value)}>
+        <Button size="sm" variant="secondary" onClick={() => setApproved((value) => !value)}>
           Toggle approval
         </Button>
       </div>

@@ -174,7 +174,7 @@ export function ActivatePanel({ initialCode }: { initialCode?: string }) {
             <p role="alert" className="text-destructive text-sm">
               {state.message}
             </p>
-            <Button variant="outline" onClick={() => setState({ phase: 'entry' })}>
+            <Button variant="secondary" onClick={() => setState({ phase: 'entry' })}>
               Try another code
             </Button>
           </div>
@@ -216,7 +216,7 @@ function ResolvedView({
         <p role="status" className="text-sm">
           This code has expired. Ask the instance to generate a new code, then enter it here.
         </p>
-        <Button variant="outline" onClick={onReset}>
+        <Button variant="secondary" onClick={onReset}>
           Enter a new code
         </Button>
       </div>
@@ -229,7 +229,7 @@ function ResolvedView({
           That code can no longer be approved
           {pending.status === 'denied' ? ' — it was already denied.' : '.'}
         </p>
-        <Button variant="outline" onClick={onReset}>
+        <Button variant="secondary" onClick={onReset}>
           Enter a new code
         </Button>
       </div>
@@ -256,7 +256,7 @@ function ResolvedView({
         <Button className="flex-1" onClick={onApprove} disabled={actionPending}>
           {actionPending ? 'Working…' : 'Approve'}
         </Button>
-        <Button variant="outline" className="flex-1" onClick={onDeny} disabled={actionPending}>
+        <Button variant="secondary" className="flex-1" onClick={onDeny} disabled={actionPending}>
           Deny
         </Button>
       </div>

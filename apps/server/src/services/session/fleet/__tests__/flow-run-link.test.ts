@@ -228,7 +228,7 @@ describe('flowRunsFor', () => {
 });
 
 describe('applyTrackerItems', () => {
-  it('sets trackerItems and the deprecated trackerItem on a session a run names (validation 1)', async () => {
+  it('sets trackerItems on a session a run names (validation 1)', async () => {
     writeState({ 'issue-1': run({ stage: 'verify', status: 'waiting_for_review' }) });
     const page = [session('s-1', worktree)];
     await createFlowRunLink(spiedDeps()).applyTrackerItems(page);
@@ -242,11 +242,6 @@ describe('applyTrackerItems', () => {
         ownChatSessionId: null,
       },
     ]);
-    expect(page[0].trackerItem).toEqual({
-      id: 'DOR-1',
-      stage: 'verify',
-      runStatus: 'waiting_for_review',
-    });
   });
 
   it('a fresh instance reads the link again (validation 2: survives a restart)', async () => {
@@ -255,7 +250,7 @@ describe('applyTrackerItems', () => {
     await createFlowRunLink(spiedDeps()).applyTrackerItems(before);
     const after = [session('s-1', main)];
     await createFlowRunLink(spiedDeps()).applyTrackerItems(after);
-    expect(after[0].trackerItem).toEqual({ id: 'DOR-1', stage: 'execute', runStatus: 'running' });
+    expect(after[0].trackerItems?.map((item) => item.id)).toEqual(['DOR-1']);
   });
 
   it('leaves a session no run names deep-equal to before (validation 3)', async () => {
@@ -264,7 +259,7 @@ describe('applyTrackerItems', () => {
     const snapshot = structuredClone(page);
     await createFlowRunLink(spiedDeps()).applyTrackerItems(page);
     expect(page).toEqual(snapshot);
-    expect(page.every((s) => !('trackerItem' in s) && !('trackerItems' in s))).toBe(true);
+    expect(page.every((s) => !('trackerItems' in s))).toBe(true);
   });
 
   it('keeps every run that names one session, newest first (N9)', async () => {
@@ -284,7 +279,6 @@ describe('applyTrackerItems', () => {
     const page = [session('s-1', main)];
     await createFlowRunLink(spiedDeps()).applyTrackerItems(page);
     expect(page[0].trackerItems?.map((item) => item.id)).toEqual(['DOR-2', 'DOR-3', 'DOR-1']);
-    expect(page[0].trackerItem?.id).toBe('DOR-2');
   });
 
   it('orders by parsed time, not by string, and breaks a tie by file order', async () => {
@@ -343,23 +337,10 @@ describe('applyTrackerItems', () => {
       { id: 'DOR-2', via: 'own-chat', ownChatSessionId: 'worker-dorkos' },
       { id: 'DOR-1', via: 'this-chat', ownChatSessionId: null },
     ]);
-    // The deprecated field keeps its meaning: the newest run IN this chat,
-    // never work it started in chats of their own.
-    expect(page[0].trackerItem?.id).toBe('DOR-1');
     // The worker's own chat sees its run as its own.
     expect(page[1].trackerItems).toEqual([
       expect.objectContaining({ id: 'DOR-2', via: 'this-chat', ownChatSessionId: null }),
     ]);
-  });
-
-  it('leaves the deprecated trackerItem off a chat whose only items run in other chats', async () => {
-    writeState({
-      'issue-1': run({ sessionId: 'worker', dispatchedBy: 'lead', host: 'dorkos' }),
-    });
-    const page = [session('lead', main)];
-    await createFlowRunLink(spiedDeps()).applyTrackerItems(page);
-    expect(page[0].trackerItems).toEqual([expect.objectContaining({ via: 'own-chat' })]);
-    expect('trackerItem' in page[0]).toBe(false);
   });
 
   it('counts a run dispatched by its own chat once, as this-chat', async () => {

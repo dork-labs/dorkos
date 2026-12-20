@@ -244,7 +244,7 @@ function SaveToRoomFilesDialog({
               {problem.suggestion !== undefined && (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   size="xs"
                   onClick={() => {
                     setName(problem.suggestion!);

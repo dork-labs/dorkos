@@ -48,7 +48,7 @@ function ConfirmEmailBannerView({
             <Button
               type="button"
               size="sm"
-              variant="outline"
+              variant="secondary"
               onClick={() => {
                 hideConfirmBanner(context.accountId);
                 onDone();
