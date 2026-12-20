@@ -23,6 +23,7 @@ import {
   documentTransaction,
   executeDocumentWork,
 } from '../../canvas/doc-channel/store-transaction.js';
+import { logger } from '../../../lib/logger.js';
 import { requireSynchronous, assertDispatchBinding } from './synchronous-source.js';
 import { giveBackClaim, rebindAcceptedReceipt } from './receipt-rebind.js';
 import { documentReceiptReady } from './document-receipt-guard.js';
@@ -494,11 +495,46 @@ export class PrivateSessionMessageAcceptanceService {
       .where(inArray(sessionMessageAcceptanceReceipts.state, ['dispatching', 'turn_started']))
       .all()
       .filter((row) => row.dispatchBootEpoch !== this.bootEpoch);
-    if (rows.length === 0) return 0;
+    let changed = 0;
+    // One receipt per transaction, so one that can't be settled never rolls back, or stops, the
+    // rest: this runs at boot, and a single stale row once kept DorkOS from starting at all.
+    for (const row of rows) {
+      try {
+        changed += this.recoverOne(row, true);
+      } catch (err) {
+        logger.warn(
+          '[PrivateMessages] could not settle a receipt with its source; closing it alone',
+          {
+            receiptId: row.id,
+            sourceKind: row.sourceKind,
+            error: err instanceof Error ? err.message : String(err),
+          }
+        );
+        try {
+          changed += this.recoverOne(row, false);
+        } catch (again) {
+          logger.error('[PrivateMessages] could not close a receipt left open by an earlier boot', {
+            receiptId: row.id,
+            error: again instanceof Error ? again.message : String(again),
+          });
+        }
+      }
+    }
+    return changed;
+  }
+
+  /**
+   * Move one receipt left open by an earlier boot to `outcome_unknown`, in its own transaction.
+   *
+   * @param row - The receipt.
+   * @param withSource - Let its source adapter record the outcome too; false closes the receipt
+   *   alone, for a source that refused.
+   * @returns 1 when the receipt moved, else 0.
+   */
+  private recoverOne(row: SessionMessageAcceptanceReceipt, withSource: boolean): number {
     return documentTransaction(this.db, (tx) => {
-      let changed = 0;
-      for (const row of rows) {
-        quarantinePrivateRow(this.queue, row.queueMessageId, tx);
+      quarantinePrivateRow(this.queue, row.queueMessageId, tx);
+      if (withSource)
         requireSynchronous(
           // A degraded boot may omit a fixed source: quarantine, never fabricating its authority.
           this.adapters
@@ -510,22 +546,21 @@ export class PrivateSessionMessageAcceptanceService {
               this.now().toISOString()
             )
         );
-        changed += tx
-          .update(sessionMessageAcceptanceReceipts)
-          .set({
-            state: 'outcome_unknown',
-            cancellationCode: 'server_restarted_after_dispatch_claim',
-            settledAt: this.now().toISOString(),
-          })
-          .where(
-            and(
-              eq(sessionMessageAcceptanceReceipts.id, row.id),
-              inArray(sessionMessageAcceptanceReceipts.state, ['dispatching', 'turn_started'])
-            )
+      const changed = tx
+        .update(sessionMessageAcceptanceReceipts)
+        .set({
+          state: 'outcome_unknown',
+          cancellationCode: 'server_restarted_after_dispatch_claim',
+          settledAt: this.now().toISOString(),
+        })
+        .where(
+          and(
+            eq(sessionMessageAcceptanceReceipts.id, row.id),
+            inArray(sessionMessageAcceptanceReceipts.state, ['dispatching', 'turn_started'])
           )
-          .run().changes;
-        this.protectedEndRun?.(row.queueMessageId, 'outcome_unknown');
-      }
+        )
+        .run().changes;
+      this.protectedEndRun?.(row.queueMessageId, 'outcome_unknown');
       return changed;
     });
   }
