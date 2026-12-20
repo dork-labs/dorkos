@@ -489,7 +489,7 @@ check 'published with its .dmg, no Homebrew run since: Homebrew' 'HOMEBREW 0.142
 check 'Homebrew runs are read from the publish time on' yes \
   "$(grep -qF 'update-homebrew.yml/runs?event=workflow_dispatch&branch=main&created=%3E%3D2026-11-24T17:30:00Z&per_page=1' "$GH_LOG" && echo yes || echo no)"
 check 'Homebrew runs are read whatever their status (a running one counts)' no \
-  "$(grep -F 'update-homebrew.yml/runs' "$GH_LOG" | grep -qF 'status=' && echo yes || echo no)"
+  "$(grep -F 'update-homebrew.yml/runs' "$GH_LOG" | grep -F 'status=' >/dev/null && echo yes || echo no)"
 # A wake right after HOMEBREW, the dispatched run still going: it counts as ran.
 echo '{"workflow_runs":[{"id":9,"status":"in_progress","conclusion":null}]}' >"$tmp/fx/homebrewruns"
 NPM_ANSWER=0.142.0 facts
@@ -1002,7 +1002,7 @@ check 'dispatch token: the mint may fail (until the app has Actions: write)' '  
 check 'dispatch step: runs with something to dispatch, minted or not' \
   $'        if: >-\n          contains(fromJSON(\'["tag","publish","surfaces","homebrew"]\'), needs.plan.outputs.step) &&\n          steps.take.outputs.dispatch != \'\'' \
   "$(grep -A2 '^        if:' <<<"$dstep")"
-check 'dispatch step: its if no longer needs the mint' no "$(grep -A2 '^        if:' <<<"$dstep" | grep -qF 'dispatch-token' && echo yes || echo no)"
+check 'dispatch step: its if no longer needs the mint' no "$(grep -A2 '^        if:' <<<"$dstep" | grep -F 'dispatch-token' >/dev/null && echo yes || echo no)"
 contains 'dispatch step: knows whether the app token was minted' "          APP_TOKEN_MINTED: \${{ steps.dispatch-token.outcome == 'success' }}" "$dstep"
 check 'dispatch step: runs no repo script, writes no env or output' no \
   "$(grep -qE 'tools/|bash |\./|GITHUB_ENV|GITHUB_OUTPUT|GITHUB_PATH|node |python' <<<"$dstep" && echo yes || echo no)"

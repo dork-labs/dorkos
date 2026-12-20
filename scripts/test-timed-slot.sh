@@ -280,7 +280,7 @@ wired() {
   # or a release tag, and `plan` needs that.
   local wr
   wr=$(awk '/^  workflow_run:$/ {on = 1; next} on && /^  [a-z_]+:/ {exit} on' <<<"$text")
-  check "$wf: the backstop is CLI Smoke Test on main" yes "$({ tr -d ' \n' <<<"$wr" | grep -qF 'workflows:[CLISmokeTest]types:[completed]branches:[main]' ||
+  check "$wf: the backstop is CLI Smoke Test on main" yes "$({ tr -d ' \n' <<<"$wr" | grep -F 'workflows:[CLISmokeTest]types:[completed]branches:[main]' >/dev/null ||
     { grep -qx '      - CLI Smoke Test' <<<"$wr" && grep -qx '    types: \[completed\]' <<<"$wr" &&
       grep -qF "needs.due.outputs.trusted == 'true'" <<<"$text"; }; } && echo yes || echo no)"
   # daily-release.yml gives a rehearsal run its own group (DOR-5574), so a
