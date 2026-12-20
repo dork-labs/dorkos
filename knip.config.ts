@@ -127,6 +127,12 @@ const config: KnipConfig = {
         ...scriptsRunDirectly(),
         // Run through a variable the scan cannot read: `$here/run.ts` in scripts/harness-smoke/run.sh.
         'scripts/harness-smoke/run.ts!',
+        // QA's release rows (DOR-5740): run.sh and rows.py reach these through path variables;
+        // seed/bundle.mjs builds seed-home.ts; apply-migrations.ts is run by hand on the seed.
+        'scripts/release-qa/pick-older.mjs!',
+        'scripts/release-qa/rows/browser-smoke.mjs!',
+        'scripts/release-qa/seed/seed-home.ts!',
+        'scripts/release-qa/seed/apply-migrations.ts!',
         // Run by hand to refresh test fixtures from the Composio catalog
         // (contributing/connections-security-verification.md).
         'scripts/composio-repository-write-arguments.mjs!',
@@ -150,6 +156,11 @@ const config: KnipConfig = {
         'scripts/agent-computer/{qualify,qualify-app-runtime}.ts!',
         // A `node --import` preload: scripts/cli-bundle-smoke.mjs and its unit test pass its path.
         'scripts/lib/gethashes-trace.mjs!',
+      ],
+      ignoreDependencies: [
+        // scripts/release-qa/seed loads the OLD build's own copy at run time (seed/bundle.mjs),
+        // never the repo's: the native module must match the machine running the rows.
+        'better-sqlite3',
       ],
       project: PRODUCTION_PROJECT,
     },
