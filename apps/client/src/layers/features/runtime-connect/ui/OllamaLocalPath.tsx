@@ -337,7 +337,7 @@ function CuratedShelf({
               {/* Too-large won't load; another pull in flight keeps this quiet too (one at a time). */}
               <Button
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 disabled={verdict === 'too-large' || pull.isPending}
                 onClick={handleGet}
               >

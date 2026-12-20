@@ -37,7 +37,7 @@ export function RemoteStepUpAction({
     <div className="flex flex-wrap items-center gap-2">
       <Button
         ref={button}
-        variant="outline"
+        variant="secondary"
         size="sm"
         className="h-11 w-full sm:h-9 sm:w-auto"
         disabled={signOut.isPending}

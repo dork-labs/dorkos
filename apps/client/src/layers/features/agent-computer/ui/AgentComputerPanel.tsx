@@ -127,7 +127,7 @@ export function AgentComputerPanel({ onOpenSession }: AgentComputerPanelProps) {
               Chat
             </Button>
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={busy}
               onClick={() =>
                 void action(async () => {
@@ -139,7 +139,7 @@ export function AgentComputerPanel({ onOpenSession }: AgentComputerPanelProps) {
             >
               Sign in
             </Button>
-            <Button variant="outline" onClick={() => setViewing(true)}>
+            <Button variant="secondary" onClick={() => setViewing(true)}>
               View
             </Button>
           </>
@@ -147,7 +147,7 @@ export function AgentComputerPanel({ onOpenSession }: AgentComputerPanelProps) {
         {status &&
           ['ready', 'provisioning', 'starting', 'failed', 'uncertain'].includes(status.phase) && (
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={busy}
               onClick={() => void action(() => transport.stopComputer())}
             >

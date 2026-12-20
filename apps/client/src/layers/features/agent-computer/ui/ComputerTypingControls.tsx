@@ -57,7 +57,7 @@ export function ComputerTypingControls({
       </Button>
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         onClick={() => {
           void send({ kind: 'key', key: 'Enter', action: 'down' });
           void send({ kind: 'key', key: 'Enter', action: 'up' });

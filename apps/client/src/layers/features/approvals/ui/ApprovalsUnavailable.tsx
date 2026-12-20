@@ -24,7 +24,12 @@ export function ApprovalsUnavailable({ onRetry }: ApprovalsUnavailableProps) {
       <p className="text-muted-foreground min-w-0 flex-1 text-xs">
         Couldn’t check for approvals. An agent may be waiting on you.
       </p>
-      <Button variant="outline" size="sm" className="h-7 shrink-0 px-2.5 text-xs" onClick={onRetry}>
+      <Button
+        variant="secondary"
+        size="sm"
+        className="h-7 shrink-0 px-2.5 text-xs"
+        onClick={onRetry}
+      >
         Try again
       </Button>
     </div>

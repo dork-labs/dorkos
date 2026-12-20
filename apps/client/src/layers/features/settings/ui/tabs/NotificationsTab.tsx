@@ -139,7 +139,7 @@ export function NotificationsTab() {
             description={browserPermissionDescription(permission, inDesktopShell)}
           >
             {!inDesktopShell && permission === 'default' && (
-              <Button variant="outline" size="sm" onClick={() => void request()}>
+              <Button variant="secondary" size="sm" onClick={() => void request()}>
                 Turn on
               </Button>
             )}

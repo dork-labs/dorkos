@@ -31,7 +31,7 @@ export function InboxDecisionOffer({ offer }: { offer: InboxDecisionOfferProps }
       <span className={cn('flex shrink-0 items-center gap-1', remote && 'w-full sm:w-auto')}>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="xs"
           responsive={false}
           disabled={offer.pending}

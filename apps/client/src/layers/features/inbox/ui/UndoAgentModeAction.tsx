@@ -82,7 +82,7 @@ export function UndoAgentModeAction({ taskId, notificationId }: UndoAgentModeAct
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="secondary"
       size="xs"
       data-slot="inbox-row-undo-mode"
       // A 44px target on a phone, compact beside the notice; its own size from `sm`.

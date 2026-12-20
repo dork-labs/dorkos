@@ -191,7 +191,7 @@ export function AdapterSetupWizard({
             </div>
 
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => handleOpenChange(false)}>
+              <Button variant="secondary" onClick={() => handleOpenChange(false)}>
                 Cancel
               </Button>
               {step === 'agent' && (

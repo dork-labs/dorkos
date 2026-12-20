@@ -227,7 +227,7 @@ export function ManagementReviewDialog({
           ) : review?.state === 'pending' ? (
             <>
               <Button
-                variant="outline"
+                variant="secondary"
                 onClick={() => decide('denied')}
                 disabled={resolve.isPending}
               >

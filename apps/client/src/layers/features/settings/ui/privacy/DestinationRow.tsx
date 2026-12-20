@@ -226,7 +226,7 @@ export function DestinationRow({ destination, killSwitch, onRemove }: Destinatio
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="max-sm:h-11"
           disabled={killSwitch || test.isPending}

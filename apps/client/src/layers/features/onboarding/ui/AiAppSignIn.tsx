@@ -100,7 +100,7 @@ export function AiAppSignIn({ onContinue, renderConnect, simulated }: AiAppSignI
     return (
       <div className="space-y-2" role="alert">
         <p className="text-muted-foreground text-sm">Couldn’t check for AI apps.</p>
-        <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
+        <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
           Try again
         </Button>
       </div>

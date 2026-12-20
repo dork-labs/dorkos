@@ -254,7 +254,7 @@ export function AddMcpServerForm({
   if (!open) {
     return (
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         onClick={() => setOpen(true)}
         className="focus-visible:ring-2"

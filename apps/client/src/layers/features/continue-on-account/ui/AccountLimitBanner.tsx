@@ -313,10 +313,10 @@ export function AccountLimitBanner({
                 size="sm"
                 variant={
                   PRIMARY_ACTIONS.has(action) && !leadsWithCredits
-                    ? 'default'
+                    ? 'primary'
                     : action === 'continue-here'
                       ? 'ghost'
-                      : 'outline'
+                      : 'secondary'
                 }
                 // A long model name may not fit a phone's row: the label wraps
                 // inside the button rather than running out of the banner.

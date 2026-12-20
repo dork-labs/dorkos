@@ -81,7 +81,7 @@ export function ForgetInstallCard() {
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            variant="secondary"
             aria-disabled={linked || undefined}
             aria-describedby={linked ? linkedLineId : undefined}
             className="shrink-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-sm:min-h-11"

@@ -101,7 +101,7 @@ export function ActivityPage({ member }: ProfilePageContentProps) {
       {hasNextPage && (
         <div className="flex justify-center py-3">
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => void fetchNextPage()}
             disabled={isFetchingNextPage}

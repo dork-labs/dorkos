@@ -112,7 +112,7 @@ function HostedCommunityRow({ community, names, actions, onFinishSetup, onOpenMo
           {community.notice.actionUrl && (
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               onClick={() => openExternalLink(community.notice!.actionUrl!)}
             >
               {community.notice.actionLabel ?? 'Learn more'}
@@ -130,7 +130,7 @@ function HostedCommunityRow({ community, names, actions, onFinishSetup, onOpenMo
               : `Keeping ${community.name} open puts ${wouldHold.length === 1 ? 'this one' : 'these'} on hold: ${wouldHold.join(', ')}. People can still read ${wouldHold.length === 1 ? 'it' : 'them'}.`}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={actions.cancelKeep}>
+            <Button size="sm" variant="secondary" onClick={actions.cancelKeep}>
               Cancel
             </Button>
             <Button size="sm" disabled={busy} onClick={() => void actions.keep(community)}>
@@ -148,14 +148,14 @@ function HostedCommunityRow({ community, names, actions, onFinishSetup, onOpenMo
             </Button>
           )}
           {community.moveId && (
-            <Button size="sm" variant="outline" onClick={() => onOpenMove(community.moveId!)}>
+            <Button size="sm" variant="secondary" onClick={() => onOpenMove(community.moveId!)}>
               See the move
             </Button>
           )}
           {community.actions.keep.allowed && (
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               disabled={busy}
               onClick={() => actions.askKeep(community.communityId)}
             >
@@ -165,7 +165,7 @@ function HostedCommunityRow({ community, names, actions, onFinishSetup, onOpenMo
           {community.actions.restore && (
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               disabled={busy}
               onClick={() => void actions.restore(community)}
             >
@@ -265,7 +265,7 @@ export function HostedCommunityList(props: HostedCommunityListProps) {
                   {open && (
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       onClick={() => props.onOpenMove(move.moveId)}
                     >
                       Continue
@@ -348,11 +348,11 @@ function HostedCommunitiesFlow({
       ),
       actions: (
         <>
-          <Button variant="outline" onClick={close}>
+          <Button variant="secondary" onClick={close}>
             Close
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={() => {
               close();
               onMoveHere();

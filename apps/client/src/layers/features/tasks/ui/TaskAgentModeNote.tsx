@@ -211,7 +211,7 @@ function FileCapReview({ task, review, capAt, open, onOpenChange }: FileCapRevie
           )}
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter data-slot="task-file-cap-review-footer" className="shrink-0">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button
@@ -260,7 +260,7 @@ export function TaskFileCapNote({ task }: { task: Task }) {
           <span>Its agent can’t lift this.</span>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="xs"
             className="h-11 sm:h-auto"
             onClick={(e) => {
@@ -307,7 +307,7 @@ export function TaskFileReviewNote({ task }: { task: Task }) {
         <>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="xs"
             className="h-11 sm:h-auto"
             onClick={(e) => {

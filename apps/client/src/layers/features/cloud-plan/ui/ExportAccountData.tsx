@@ -27,7 +27,7 @@ export function ExportAccountData({ heading = 'Your data' }: { heading?: string 
         state.export.downloadUrl !== null ? (
           <div className="space-y-2">
             <p className="text-sm">Your export is ready.</p>
-            <Button type="button" size="sm" variant="outline" onClick={download}>
+            <Button type="button" size="sm" variant="secondary" onClick={download}>
               Download your data
               <ExternalLink className="size-3.5" aria-hidden />
             </Button>
@@ -39,7 +39,7 @@ export function ExportAccountData({ heading = 'Your data' }: { heading?: string 
                 ? 'Your export is being prepared. You’ll get an email when it’s ready.'
                 : 'Your export is being prepared. Check back in a few minutes.'}
             </p>
-            <Button type="button" size="sm" variant="outline" onClick={request}>
+            <Button type="button" size="sm" variant="secondary" onClick={request}>
               Check again
             </Button>
           </div>
@@ -48,7 +48,7 @@ export function ExportAccountData({ heading = 'Your data' }: { heading?: string 
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="secondary"
           disabled={state.kind === 'requesting'}
           aria-busy={state.kind === 'requesting'}
           onClick={request}

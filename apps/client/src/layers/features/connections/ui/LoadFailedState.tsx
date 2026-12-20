@@ -28,7 +28,7 @@ export function LoadFailedState({ error, title, description, ...retry }: LoadFai
         description={failure?.description ?? description}
         {...retry}
       />
-      {failure?.action === 'relink' && <RelinkButton variant="outline" size="sm" />}
+      {failure?.action === 'relink' && <RelinkButton variant="secondary" size="sm" />}
     </div>
   );
 }

@@ -42,7 +42,7 @@ export function DiscardChangesDialog({ open, onKeep, onDiscard }: DiscardChanges
           {/* The safe way out comes first, exactly as it does in the profile's
               other confirmations — which also means it is what the dialog
               focuses on arrival, without an `autoFocus` to say so. */}
-          <Button variant="outline" onClick={onKeep}>
+          <Button variant="secondary" onClick={onKeep}>
             Keep editing
           </Button>
           <Button variant="destructive" onClick={onDiscard}>

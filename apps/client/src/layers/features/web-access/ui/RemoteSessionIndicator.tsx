@@ -70,7 +70,7 @@ export function RemoteSessionIndicator() {
         )}
         {canEnd ? (
           <div className="space-y-1">
-            <Button variant="outline" size="sm" disabled={ending} onClick={end}>
+            <Button variant="secondary" size="sm" disabled={ending} onClick={end}>
               End now
             </Button>
             <p className="text-muted-foreground text-xs">This also pauses chat from the web.</p>

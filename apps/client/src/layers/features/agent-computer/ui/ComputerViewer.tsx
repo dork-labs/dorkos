@@ -78,13 +78,13 @@ export function ComputerViewer({ generation, onClose }: ComputerViewerProps) {
           {error ? 'Disconnected' : lease ? 'You have control' : frame ? 'Watching' : 'Connecting…'}
         </p>
         {lease ? (
-          <Button variant="outline" onClick={() => void returnControl()}>
+          <Button variant="secondary" onClick={() => void returnControl()}>
             Return control
           </Button>
         ) : (
           // Keep the pending acquisition focusable: native disabling can blur to body and revoke it.
           <Button
-            variant="outline"
+            variant="secondary"
             disabled={!frame || controlledElsewhere}
             aria-disabled={busy || !frame || controlledElsewhere}
             aria-busy={busy}

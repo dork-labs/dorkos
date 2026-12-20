@@ -112,7 +112,7 @@ export function HostingNoticeView({ notice }: { notice: HostingNotice }) {
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="secondary"
           onClick={() => openExternalLink(actionUrl)}
         >
           {actionLabel ?? 'Open your account'}

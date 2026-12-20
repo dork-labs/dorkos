@@ -174,7 +174,7 @@ export function NewDirectMessageMenu({
           submitLabel={oneDoorSubmitLabel}
           emptyRosterMessage="You don’t have any agents yet."
           emptyRosterAction={
-            <Button type="button" size="sm" variant="outline" onClick={startAgentCreation}>
+            <Button type="button" size="sm" variant="secondary" onClick={startAgentCreation}>
               Create agent
             </Button>
           }

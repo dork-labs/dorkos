@@ -240,7 +240,7 @@ export function AgentMcpServers({ agent, projectPath }: AgentMcpServersProps) {
           <FieldCardContent className="flex items-center justify-between gap-2">
             <p className="text-destructive text-sm">Couldn’t load managed servers.</p>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => managed.refetch()}
               className="focus-visible:ring-2"

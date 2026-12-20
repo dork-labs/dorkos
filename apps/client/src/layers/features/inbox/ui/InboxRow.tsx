@@ -142,7 +142,7 @@ function OpenScheduleAction({ scheduleId }: { scheduleId?: string }) {
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="secondary"
       size="xs"
       data-slot="inbox-row-open-schedule"
       // Full width and 44px tall on a phone, under the text; beside it from `sm`.
@@ -166,7 +166,7 @@ function OpenChatAction({ sessionId }: { sessionId?: string }) {
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="secondary"
       size="xs"
       data-slot="inbox-row-open-chat"
       className="h-11 w-full shrink-0 sm:h-auto sm:w-auto"

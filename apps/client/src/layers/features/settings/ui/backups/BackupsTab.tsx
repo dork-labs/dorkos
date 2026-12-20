@@ -69,7 +69,7 @@ export function BackupsTab() {
     return (
       <div className="space-y-2">
         <p className="text-sm">{sentenceOf(backups.error)}</p>
-        <Button variant="outline" size="sm" onClick={() => void backups.refetch()}>
+        <Button variant="secondary" size="sm" onClick={() => void backups.refetch()}>
           Try again
         </Button>
       </div>
