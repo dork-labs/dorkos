@@ -155,6 +155,11 @@ const config: KnipConfig = {
         // records a run of qualify-app-runtime.ts).
         'scripts/agent-computer/{qualify,qualify-app-runtime}.ts!',
       ],
+      ignoreDependencies: [
+        // scripts/release-qa/seed loads the OLD build's own copy at run time (seed/bundle.mjs),
+        // never the repo's: the native module must match the machine running the rows.
+        'better-sqlite3',
+      ],
       project: PRODUCTION_PROJECT,
     },
     'apps/client': {

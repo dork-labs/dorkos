@@ -69,9 +69,9 @@ export interface ColumnRule {
   maxLength?: number;
 }
 
-export const isTimeName = (n: string) =>
+const isTimeName = (n: string) =>
   n === 'at' || /(_at|_on|At)$/.test(n) || /(^|_)(time|date|expires|deadline)/.test(n);
-export const isJsonName = (n: string) =>
+const isJsonName = (n: string) =>
   /(json|payload|meta|metadata|config|settings|data|source|links|change|options|params|args|details|context|state|body)$/.test(
     n
   );
@@ -94,7 +94,7 @@ const FINISHED =
  * @param name - The column's name.
  * @param values - What the schema or a CHECK constraint allows.
  */
-export function pickState<T>(name: string, values: readonly T[]): T {
+function pickState<T>(name: string, values: readonly T[]): T {
   if (!/(^|_)(state|status)$/.test(name)) return pick(values);
   // Mostly it went well: a failed or limited row carries detail (marks, a stored limit) the seed can't invent.
   const good = values.filter((v) => typeof v === 'string' && SUCCEEDED.test(v));
