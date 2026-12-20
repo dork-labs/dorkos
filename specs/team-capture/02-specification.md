@@ -33,16 +33,19 @@ on (§8).
 **What the person sees:**
 
 1. Settings › Privacy & data has a row, **Team capture**, at the bottom, under the other opt-ins.
-   Its sub-line: "Records this window for the DorkOS team. Off." The switch is off.
+   Its sub-line: "Records layout and clicks for the DorkOS team. Never words." The switch is off.
 2. Turning it on opens a sheet: what is recorded (layout and clicks, never words), where it goes
-   (the team's own PostHog project), for how long (14 days, then off), and one field: the team
-   project key. A key is required unless the server already has `DORKOS_TEAM_CAPTURE_KEY`.
-3. They press **Turn on**. DorkOS asks them to confirm it is them (the front-door confirm sheet,
-   same as account linking), then shows the approval card for the destructive action.
-4. Capture starts. A **Team capture on** badge appears in the header, the PIP and the phone tab
-   bar (§5). The row now reads "On until Jan 2. Renew · Turn off".
-5. On day 14 it turns off by itself. The badge goes, the row reads "Off. Turned off on Jan 2
-   after 14 days." Renewing is the same door and resets the 14 days.
+   (the team's own PostHog project), for how long (14 days, then off), and one field: a password
+   input labelled "Team project key". When the server already has `DORKOS_TEAM_CAPTURE_KEY`, the
+   field is hidden and the sheet says "Key set on this server".
+3. They press **Turn on for 14 days**. DorkOS asks them to confirm it is them (the front-door
+   confirm sheet, same as account linking), then shows the approval card for the destructive
+   action.
+4. Capture starts. A **Team capture on** badge appears in the header, the PIP and the phone
+   header (§5). The row now reads "On until Jan 2." with a **Renew** button. The switch turns it
+   off; there is no separate "Turn off" link.
+5. On day 14 it turns off by itself. The badge goes, the row reads "Off. Ended Jan 2 after 14
+   days." Renewing is the same door and resets the 14 days.
 
 **How an install becomes a team install** (all four must hold, checked on the server at every
 start, every forward and every page load):
@@ -211,18 +214,28 @@ that the replay holds the blocked boxes.
   and fails if any typed value or seeded secret appears in any payload.
 - Unit: a failing self-check leaves capture off and the badge shows "paused".
 
-## 5. The badge (Designer reviews)
+## 5. The badge (Designer approved, 2026-12-20, with the changes below)
 
-**What:** a small pill, **Team capture on**, with a red recording dot. It shows whenever capture
-is on, and **Team capture paused** (grey dot) when the self-check or the forwarder stops it.
+**What:** a pill, **Team capture on**, with a recording dot. It shows whenever capture is on, and
+**Team capture paused** when the self-check or the forwarder stops it.
 
-**Where** (my proposal; the Designer decides):
+- **The pill is neutral** (muted surface). Only the dot carries colour.
+- **The dot goes through `status-dot.ts`**, not a one-off. A new `recording` signal maps to the
+  `error` tone, label "recording", documented in that module as the one fair exception to "red
+  means something broke". **It never pulses**: it is a state held for up to 14 days, and only
+  `working` moves. Paused uses the existing `paused` grey.
+- **Always shown.** It is the exception to hidden-until-hover chrome: never revealed on hover,
+  never collapsed out at narrow desktop widths.
+- Accessible name: "Team capture on, turns off Jan 2".
 
-| Surface            | Place                                                                                                              | Why                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| Desktop and tablet | Header, `apps/client/src/app/header/BarFixedCluster.tsx`, left of search                                           | Mounted once on every route; always in view                |
-| PIP                | `features/pip-panel/ui/PipMiniBar.tsx` and `PipSheet.tsx` title row                                                | The PIP can be the only DorkOS thing on screen             |
-| Phone              | `widgets/mobile-tabs/ui/MobileTabBar.tsx`, a dot on the Settings tab plus the pill at the top of each tab's header | The header is narrow on a phone; the dot is always visible |
+**Where:**
+
+| Surface            | Place                                                                                                                                                          | Why                                                                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop and tablet | Header, `apps/client/src/app/header/BarFixedCluster.tsx`, left of search                                                                                       | Mounted once on every route; always in view                                                                                         |
+| PIP mini bar       | `features/pip-panel/ui/PipMiniBar.tsx`: the dot only, aria-label and tooltip "Team capture on, turns off Jan 2"                                                | The PIP can be the only DorkOS thing on screen                                                                                      |
+| PIP sheet          | `features/pip-panel/ui/PipSheet.tsx` title row: the full pill                                                                                                  | Room for the full label                                                                                                             |
+| Phone              | One pill in the phone header, on every phone screen including an open conversation. If width is tight it collapses to dot + "Capture on", with a 44px hit area | No tab carries it: there is no Settings tab (`MOBILE_TABS` is Home, DorkBot, You), and a dot on a tab already means "something new" |
 
 - Built from `shared/ui/badge.tsx` and `status-dot.ts`, like `BrowserStatusPill.tsx`.
 - It is not a status-bar item (`features/status/model/status-bar-registry.ts` is per-session and
@@ -230,11 +243,25 @@ is on, and **Team capture paused** (grey dot) when the self-check or the forward
 - The badge itself is marked `chrome` so it shows in the replay too.
 
 **What clicking it does:** opens a small popover: "Recording layout and clicks for the DorkOS
-team. Never what anyone wrote. Turns off Jan 2." Two actions: **Turn off now** (the `off` door,
-no card) and **Settings** (opens Privacy & data at the row).
+team. Never what anyone wrote. Turns off Jan 2." Two actions: **Turn off** (focused first, since
+it is the privacy-up action; the `off` door, no card) and **Open settings** (Privacy & data at the
+row). Esc closes it. After Turn off the badge fades out (150ms ease-in, instant under reduced
+motion) and a toast says "Team capture is off."
 
-**Copy for the Designer to check** (within the 15-word cap): row sub-line "Records this window for
-the DorkOS team. Off."; on-state "On until Jan 2."; badge "Team capture on"; popover as above.
+**Copy** (all within the 15-word cap):
+
+| Where           | Text                                                             |
+| --------------- | ---------------------------------------------------------------- |
+| Row, off        | "Records layout and clicks for the DorkOS team. Never words."    |
+| Row, on         | "On until Jan 2." plus **Renew**                                 |
+| Row, expired    | "Off. Ended Jan 2 after 14 days."                                |
+| Sheet button    | **Turn on for 14 days**                                          |
+| Sheet key field | "Team project key" (password input), or "Key set on this server" |
+| Badge           | "Team capture on" / "Team capture paused"                        |
+| Toast after off | "Team capture is off."                                           |
+
+**Design review of the build:** phase 3 (the row and sheet) and phase 4 (the badge) go back to
+the Designer with light, dark and phone screenshots.
 
 ## 6. Config field and migration
 
