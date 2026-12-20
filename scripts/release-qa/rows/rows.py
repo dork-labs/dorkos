@@ -728,6 +728,11 @@ try:
                     shutil.copytree(seed_copy, up_home, symlinks=True)
                     s0, v0 = boot(NEW, up_home, 'timing-upgrade', timeout=1800)
                     if s0.p.poll() is None: s0.stop()
+                    # Second boot against second boot (PM, Dec 15): the candidate's home just had its untimed
+                    # upgrade boot, so the old build's home gets one untimed boot too. Without it, boot-time
+                    # work (the turn-text sweep's backlog) lands on one side only.
+                    sw, vw = boot(OLD, seed_copy, 'timing-old-warm', timeout=900)
+                    if sw.p.poll() is None: sw.stop()
                     olds, news, rss_o, rss_n = [], [], [], []
                     for i in range(a.timing_rounds):
                         for build, home, bag, rbag in ((OLD, seed_copy, olds, rss_o), (NEW, up_home, news, rss_n)):
