@@ -566,9 +566,13 @@ try:
         srv, v = boot(OLD, H, 'old-on-seed', timeout=900)
         aw = audit_walk(pseq, phash) if v else (False, 'not booted')
         if srv.p.poll() is None: srv.stop()
-        seed_ok = seeded and v == OLD['version'] and cfg_seed is not None and aw[0]
+        # A seed the old build complains about is a seed that tests the complaints, not the upgrade: count them.
+        warns = re.findall(r'(?:WARN|ERROR)\s+(\[[^\]]+\][^{\n]{0,60})', srv.log.read_text(errors='replace'))
+        top = sorted({w: warns.count(w) for w in set(warns)}.items(), key=lambda x: -x[1])[:4]
+        info(f'warnings while {OLD["version"]} booted the seed: {len(warns)}; most common {top}')
+        seed_ok = seeded and v == OLD['version'] and cfg_seed is not None and aw[0] and len(warns) <= 200
         row(seed_ok, 'old-on-seed', f'{sdetail}; {OLD["version"]} boots on it: {v} in '
-            f'{srv.boot_s and round(srv.boot_s, 1)} s; audit on {OLD["version"]}: {aw[1]}')
+            f'{srv.boot_s and round(srv.boot_s, 1)} s, {len(warns)} warnings (at most 200); audit on {OLD["version"]}: {aw[1]}')
         if seed_ok:
             before = snap(H, 'baseline')
             if 'rows' in PLANT: info('PLANTED: one to-do row deleted after the baseline')

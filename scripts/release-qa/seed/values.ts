@@ -86,9 +86,13 @@ const FINISHED =
  */
 export function pickState<T>(name: string, values: readonly T[]): T {
   if (!/(^|_)(state|status)$/.test(name)) return pick(values);
+  // Mostly it went well: a failed or limited row carries detail (marks, a stored limit) the seed can't invent.
+  const good = values.filter((v) => typeof v === 'string' && SUCCEEDED.test(v));
   const done = values.filter((v) => typeof v === 'string' && FINISHED.test(v));
-  return pick(done.length ? done : values);
+  return pick(good.length && rand() < 0.995 ? good : done.length ? done : values);
 }
+const SUCCEEDED =
+  /^(settled|done|completed?|delivered|sent|ok|ended|finished|closed|kept|succeeded|success|applied|resolved)$/;
 
 /**
  * A value for one column of one row: sometimes NULL where allowed, else what its CHECK rule, its

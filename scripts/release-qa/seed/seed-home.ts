@@ -32,6 +32,7 @@ import { is } from 'drizzle-orm';
 import { getTableConfig, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import * as schema from '../../../packages/db/src/schema/index.js';
 import { seedAuditChain } from './audit-chain.js';
+import { sessionEventRow, sessionIds } from './session-events.js';
 import {
   type ColumnInfo,
   type ColumnRule,
@@ -317,7 +318,16 @@ for (const table of order) {
       .filter((c) => jsonRead.has(`${table}.${c.name}`) || jsonReadAnyTable.has(c.name))
       .map((c) => c.name)
   );
+  // session_events holds stored events the server parses: they get their own generator.
+  const events = table === 'session_events' ? sessionIds(target) : null;
+  let eventIndex = 0;
   const makeRow = (): unknown[] | null => {
+    if (events)
+      return sessionEventRow(
+        writable.map((c) => c.name),
+        eventIndex++,
+        events
+      );
     const row = writable.map((c) => {
       const v = valueFor(c, rules.columns.get(c.name));
       // The server reads this column as JSON: whatever kind of value the name suggests, it must parse.
