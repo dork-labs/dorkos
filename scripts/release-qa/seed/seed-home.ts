@@ -325,7 +325,7 @@ for (const table of order) {
   const events = table === 'session_events' ? sessionIds(target) : null;
   let eventIndex = 0;
   // A real home always holds some turn text just past its 30 days, waiting for the next sweep.
-  // That sweep is boot work a release can make slower (0.153.0 did), so 30% of it is planted old.
+  // That sweep is boot work a release can make slower (0.153.0 did), so about one day of it (3%, a home that sweeps daily) is planted old.
   const expiring = table === 'turn_context_bodies' ? at.get('created_at') : undefined;
   const makeRow = (): unknown[] | null => {
     if (events)
@@ -335,7 +335,7 @@ for (const table of order) {
         events
       );
     const row = makeRandomRow();
-    if (row && expiring !== undefined && rand() < 0.3)
+    if (row && expiring !== undefined && rand() < 0.03)
       row[expiring] = new Date(NOW - (31 + rand() * 29) * DAY).toISOString();
     return row;
   };

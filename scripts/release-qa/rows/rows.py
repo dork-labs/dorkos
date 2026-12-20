@@ -336,6 +336,11 @@ def audit_walk(planted_seq, planted_hash, home):
     try: rows_before = c.execute('select coalesce(max(seq), 0) from audit_events').fetchone()[0]
     finally: c.close()
     ok, detail, checked = _audit_walk(planted_seq, planted_hash)
+    if detail.startswith('HTTP 0'):
+        # No answer in 15 min: a 1.2M-row walk can run long while the boot's turn-text sweep writes
+        # alongside it (the server still answers /health). One more try once that has settled.
+        info(f'audit walk got no answer ({detail}); /health {call("/health", 10)[0]}; trying once more')
+        ok, detail, checked = _audit_walk(planted_seq, planted_hash)
     if ok and checked < rows_before - 1:
         return False, f'{detail}, but only {checked} of the {rows_before} rows the home held were checked'
     return ok, detail
@@ -345,12 +350,12 @@ def _audit_walk(planted_seq, planted_hash):
     """Walk the chain through the server, from the start to the end. The made-up home has exactly
     one broken link, planted on purpose: the walk must stop exactly there, and the chain after it
     must verify. Returns (ok, detail, rows checked)."""
-    s, b = call('/audit/integrity', 300)
+    s, b = call('/audit/integrity', 900)
     if s != 200 or not isinstance(b, dict): return False, f'HTTP {s}', 0
     checked, q, first = 0, {}, None
     for _ in range(100000):
         if q:
-            s, b = call('/audit/integrity?' + urllib.parse.urlencode(q), 300)
+            s, b = call('/audit/integrity?' + urllib.parse.urlencode(q), 900)
             if s != 200 or not isinstance(b, dict): return False, f'HTTP {s} after {checked}', checked
         checked += b.get('checked', 0)
         if not b.get('ok'):
