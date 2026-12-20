@@ -22,13 +22,22 @@ check() {
 
 P=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 X=cccccccccccccccccccccccccccccccccccccccc
-# The tag's wait, as scripts/daily-release.sh words it around the gate's refusal.
+# The tag's wait, as scripts/daily-release.sh words it around the gate's refusal
+# (its decide names the version as v<X.Y.Z>; a fixture without the v hid that
+# parse never matched the real text, so no ask was ever opened).
 wait_for() { # <version> <P asked> <refusal after "REFUSE ">
-  echo "WAIT the tag for $1 waits for release-gate.sh at P $2: $3"
+  echo "WAIT the tag for v$1 waits for release-gate.sh at P $2: $3"
 }
 nogo() { echo "no QA GO for v$1 at P $2; QA must post it for this exact version and full P on a release-ok issue, with its provenance line"; }
 
 # --- parse ---
+# The real decision: scripts/daily-release.sh decide on a release whose PR
+# merged, untagged, the gate refusing for QA's GO alone. Ties the two scripts.
+jq -n --arg p "$P" --arg tip "$X" --arg gate "REFUSE $(nogo 0.150.0 "$P")" \
+  '{action: "cut", unreadable: [], mainVersion: "0.149.0", previous: "0.149.0",
+    inflight: {version: "0.150.0", branchSha: $tip, base: $p, pr: "merged", prNumber: 9, tag: false, tagGate: $gate}}' >"$tmp/facts.json"
+decision=$(bash "$repo_root/scripts/daily-release.sh" decide "$tmp/facts.json")
+check 'the real decision text from daily-release.sh asks' "0.150.0 $P" "$(bash "$SCRIPT" parse "$decision")"
 check 'the tag waiting for the GO alone asks' "0.150.0 $P" "$(bash "$SCRIPT" parse "$(wait_for 0.150.0 "$P" "$(nogo 0.150.0 "$P")")")"
 check 'a GO left behind on an older commit still asks for this P' "0.150.0 $P" \
   "$(bash "$SCRIPT" parse "$(wait_for 0.150.0 "$P" "no QA GO for v0.150.0 at P $P; QA's GO for v0.150.0 names cccccccccccc, and main moved past it by 1 commit (#42), so it does not cover this release; QA must check this P, or the release must go back to cccccccccccc")")"

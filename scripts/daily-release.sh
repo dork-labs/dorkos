@@ -18,7 +18,10 @@
 #
 # `facts` reads (GitHub, npm; read-only) whether a release is in flight: a
 #   release/vX.Y.Z branch newer than main's VERSION, its release PR, tag,
-#   native artifact run, npm version, GitHub release and back-merge PR; the
+#   native artifact run, Release Publish runs (running, or a success created
+#   after that artifact run, and its age: npm can take minutes to show a
+#   published version, so PUBLISH waits for it, and refuses after an hour,
+#   never publishing twice), npm version, GitHub release and back-merge PR; the
 #   oldest open issue labelled HOLD_LABEL (release-hold); and, for a rollback,
 #   npm's versions and the commit the release before BAD_VERSION was cut at.
 #   When a cut could be next, `previous`: npm's latest, and `previousWhy` when
@@ -198,6 +201,11 @@ decide() {
           elif $i.onNpm | not then
             if $i.artifact == "success" then
               if $i.publishInFlight then "WAIT a Release Publish run is in progress"
+              # Never publish twice: a success npm does not show yet waits, then refuses.
+              elif $i.publishDone == true then
+                if (($i.publishDoneMinutes // 61) | type != "number" or . > 60) then
+                  "REFUSE Release Publish for \($v) succeeded over an hour ago but npm does not show it"
+                else "WAIT Release Publish for \($v) succeeded; waiting for npm to show it" end
               else "PUBLISH \($i.version)" end
             elif $i.artifact == "none" then "WAIT no native artifact run for \($v) yet"
             elif $i.artifact == "pending" then "WAIT the native artifact build for \($v) is running"
@@ -257,10 +265,14 @@ facts() {
     else mark 'release PRs'; fi
     if raw=$("$GH" api "repos/$REPO/git/matching-refs/tags/v$version" --jq "any(.[]; .ref == \"refs/tags/v$version\")") &&
       [[ "$raw" =~ ^(true|false)$ ]]; then tag=$raw; else mark 'tags'; fi
+    local artifactAt=''
     if raw=$("$GH" api "repos/$REPO/actions/workflows/browser-native-release-artifact.yml/runs?branch=v$version&event=workflow_dispatch&per_page=20" \
-      --jq '.workflow_runs | sort_by(.created_at) | last | if . == null then "none" elif .status != "completed" then "pending" else .conclusion end'); then
-      artifact=$raw
-    else mark 'native artifact runs'; fi
+      --jq '.workflow_runs | sort_by(.created_at) | last | if . == null then "none -" else "\(if .status != "completed" then "pending" else .conclusion end) \(.created_at // "-")" end') &&
+      read -r artifact artifactAt <<<"$raw"; then :
+    else
+      artifact=none
+      mark 'native artifact runs'
+    fi
     # npm answers a version it does not have with E404 and exit 1.
     local npmerr
     npmerr=$(mktemp) || err "no temp file"
@@ -303,10 +315,22 @@ facts() {
         bmMergeable=$(backmerge_mergeable "$bmPr" "$version") || mark 'back-merge PR mergeable'
       fi
     else mark 'back-merge PRs'; fi
+    # Running, and when the newest success created after this version's newest
+    # artifact run finished: its titles name no version, and npm can take
+    # minutes to show what it published (Dec 19: a run in that gap published again).
+    local publishAt='-' publishMinutes='null'
+    # No artifact run time: '9999' sorts after every ISO time, so no run counts.
+    [[ "$artifactAt" =~ $ISO_RE ]] || artifactAt='9999'
     if raw=$("$GH" api "repos/$REPO/actions/workflows/release-publish.yml/runs?per_page=10" \
-      --jq 'any(.workflow_runs[]; .status != "completed")') && [[ "$raw" =~ ^(true|false)$ ]]; then
-      inflightPublish=$raw
-    else mark 'Release Publish runs'; fi
+      --jq "\"\\(any(.workflow_runs[]; .status != \"completed\")) \\([.workflow_runs[] | select(.status == \"completed\" and .conclusion == \"success\"
+        and (.created_at // \"\") > \"$artifactAt\")] | sort_by(.updated_at) | last | if . == null then \"-\" else .updated_at end)\"") &&
+      read -r inflightPublish publishAt <<<"$raw" && [[ "$inflightPublish" =~ ^(true|false)$ ]] &&
+      { [ "$publishAt" = - ] || { [[ "$publishAt" =~ $ISO_RE ]] &&
+        publishMinutes=$(jq -n --arg now "$(now_iso)" --arg t "$publishAt" '($now | fromdateiso8601) - ($t | fromdateiso8601) | . / 60 | floor'); }; }; then :
+    else
+      inflightPublish=false publishAt='-' publishMinutes='null'
+      mark 'Release Publish runs'
+    fi
     # Before TAG: the whole gate for this version at P (the merge base), with
     # the branch tip, as Release Publish asks it: QA's GO and Security's part
     # for exactly this P, and every pick after it (DOR-5689).
@@ -319,10 +343,12 @@ facts() {
       --arg release "$release" --argjson dmg "$dmg" --arg desktop "$desktop" --arg docker "$docker" \
       --arg homebrew "$homebrew" --arg backmerge "$backmerge" --argjson publish "$inflightPublish" \
       --argjson bmPr "$bmPr" --arg bmMergeable "$bmMergeable" --argjson bmClosed "$bmClosed" \
-      --arg tagGate "$tagGate" \
+      --arg tagGate "$tagGate" --arg publishAt "$publishAt" --argjson publishMinutes "$publishMinutes" \
       '{version: $version, branchSha: $sha, base: $base, pr: $pr, prNumber: $prNumber, tag: $tag,
         artifact: $artifact, onNpm: $onNpm, release: $release, dmg: ($dmg > 0), desktop: $desktop,
         docker: $docker, homebrew: $homebrew, backmerge: $backmerge, publishInFlight: $publish,
+        publishDone: ($publishAt != "-"), publishDoneAt: (if $publishAt == "-" then null else $publishAt end),
+        publishDoneMinutes: $publishMinutes,
         backmergePr: $bmPr, backmergeMergeable: $bmMergeable, backmergeClosed: $bmClosed,
         tagGate: (if $tagGate == "" then null else $tagGate end)}')
   fi

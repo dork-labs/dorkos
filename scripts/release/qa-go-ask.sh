@@ -34,7 +34,8 @@ usage() {
 
 parse() {
   local d=$1
-  local re='^WAIT the tag for ([0-9.]+) waits for release-gate\.sh at P ([0-9a-f]{40}): no QA GO for v([0-9.]+) at P ([0-9a-f]{40});'
+  # daily-release.sh names the version `v<X.Y.Z>`; the v-less form is older wording.
+  local re='^WAIT the tag for v?([0-9.]+) waits for release-gate\.sh at P ([0-9a-f]{40}): no QA GO for v([0-9.]+) at P ([0-9a-f]{40});'
   [[ "$d" =~ $re ]] || return 0
   local v=${BASH_REMATCH[1]} p=${BASH_REMATCH[2]} gv=${BASH_REMATCH[3]} gp=${BASH_REMATCH[4]}
   [[ "$v" =~ $SEMVER ]] && [ "$v" = "$gv" ] && [ "$p" = "$gp" ] || return 0
