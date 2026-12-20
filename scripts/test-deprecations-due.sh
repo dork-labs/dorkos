@@ -154,7 +154,7 @@ check 'a refused cut is no cut step' 'step=none' \
   "$(RUNNER_TEMP=$tmp/out DECISION=CUT P=$A PLAN_EXIT=7 "$SCRIPT" step-outputs 2>/dev/null | grep '^step=')"
 
 # --- the workflow: the plan job checks out what the check imports ---
-plan_job=$(awk '$0 == "  plan:" {on = 1; print; next} on && /^  [A-Za-z0-9_-]+:$/ {exit} on' "$wf")
+plan_job=$(awk '/^  plan:$/ {on = 1; print; next} on && /^  [A-Za-z0-9_-]+:$/ {exit} on' "$wf")
 for f in scripts/release-checks/deprecations-due.ts packages/eslint-config/rules/deprecation-schedule.js packages/eslint-config/package.json; do
   contains "the plan job checks out $f" "            $f" "$plan_job"
 done
