@@ -23,7 +23,6 @@ import {
   documentTransaction,
   executeDocumentWork,
 } from '../../canvas/doc-channel/store-transaction.js';
-import { logger } from '../../../lib/logger.js';
 import { requireSynchronous, assertDispatchBinding } from './synchronous-source.js';
 import { giveBackClaim, rebindAcceptedReceipt } from './receipt-rebind.js';
 import { documentReceiptReady } from './document-receipt-guard.js';
@@ -42,6 +41,7 @@ export { PrivateSessionMessageRefusalError } from './refusal.js';
 import { PrivateSessionMessageRefusalError } from './refusal.js';
 import { privateSourceIdOf } from './source-types.js';
 import { privateQueueRowOf, quarantinePrivateRow } from './private-runs.js';
+import { recoverOpenReceipts } from './receipt-recovery.js';
 import { protectedRunOf, type saveProtectedRun } from './protected-starts.js';
 
 /** Durable private-source acceptance and exactly-once dispatch coordinator. */
@@ -495,74 +495,17 @@ export class PrivateSessionMessageAcceptanceService {
       .where(inArray(sessionMessageAcceptanceReceipts.state, ['dispatching', 'turn_started']))
       .all()
       .filter((row) => row.dispatchBootEpoch !== this.bootEpoch);
-    let changed = 0;
-    // One receipt per transaction, so one that can't be settled never rolls back, or stops, the
-    // rest: this runs at boot, and a single stale row once kept DorkOS from starting at all.
-    for (const row of rows) {
-      try {
-        changed += this.recoverOne(row, true);
-      } catch (err) {
-        logger.warn(
-          '[PrivateMessages] could not settle a receipt with its source; closing it alone',
-          {
-            receiptId: row.id,
-            sourceKind: row.sourceKind,
-            error: err instanceof Error ? err.message : String(err),
-          }
-        );
-        try {
-          changed += this.recoverOne(row, false);
-        } catch (again) {
-          logger.error('[PrivateMessages] could not close a receipt left open by an earlier boot', {
-            receiptId: row.id,
-            error: again instanceof Error ? again.message : String(again),
-          });
-        }
-      }
-    }
-    return changed;
-  }
-
-  /**
-   * Move one receipt left open by an earlier boot to `outcome_unknown`, in its own transaction.
-   *
-   * @param row - The receipt.
-   * @param withSource - Let its source adapter record the outcome too; false closes the receipt
-   *   alone, for a source that refused.
-   * @returns 1 when the receipt moved, else 0.
-   */
-  private recoverOne(row: SessionMessageAcceptanceReceipt, withSource: boolean): number {
-    return documentTransaction(this.db, (tx) => {
-      quarantinePrivateRow(this.queue, row.queueMessageId, tx);
-      if (withSource)
-        requireSynchronous(
-          // A degraded boot may omit a fixed source: quarantine, never fabricating its authority.
-          this.adapters
-            .get(row.sourceKind)
-            ?.onOutcomeUnknown?.(
-              tx,
-              row,
-              'server_restarted_after_dispatch_claim',
-              this.now().toISOString()
-            )
-        );
-      const changed = tx
-        .update(sessionMessageAcceptanceReceipts)
-        .set({
-          state: 'outcome_unknown',
-          cancellationCode: 'server_restarted_after_dispatch_claim',
-          settledAt: this.now().toISOString(),
-        })
-        .where(
-          and(
-            eq(sessionMessageAcceptanceReceipts.id, row.id),
-            inArray(sessionMessageAcceptanceReceipts.state, ['dispatching', 'turn_started'])
-          )
-        )
-        .run().changes;
-      this.protectedEndRun?.(row.queueMessageId, 'outcome_unknown');
-      return changed;
-    });
+    // One receipt per transaction, never thrown: this runs at boot (receipt-recovery.ts).
+    return recoverOpenReceipts(
+      {
+        db: this.db,
+        queue: this.queue,
+        adapters: this.adapters,
+        now: this.now,
+        endRun: (runId, why) => this.protectedEndRun?.(runId, why),
+      },
+      rows
+    );
   }
 
   /** Find a receipt by the run (or, from an earlier version, the queue row) it names. */
