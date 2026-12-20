@@ -443,7 +443,9 @@ def backup_samples(seed_copy, rounds):
     if not [t for t in OLD['journal'] if t not in OLDER['journal']]:
         return [], [], f'{OLD["version"]} added no migration over {OLDER["version"]}, so it never took a backup to compare with'
     older_home = new_home('backup-older')
-    if not seed_home(OLDER, older_home, 'older')[0]: return [], [], f'could not seed a home on {OLDER["version"]}'
+    if not seed_home(OLDER, older_home, 'older')[0]:
+        shutil.rmtree(older_home)
+        return [], [], f'could not seed a home on {OLDER["version"]}'
     cands, prevs = [], []
     for i in range(rounds):
         for build, src, bag in ((OLD, older_home, prevs), (NEW, seed_copy, cands)):
@@ -457,6 +459,7 @@ def backup_samples(seed_copy, rounds):
             if s is not None: bag.append(s)
             shutil.rmtree(h)
     shutil.rmtree(older_home)
+    if rounds < 1: return cands, prevs, '--backup-rounds must be at least 1'
     return cands, prevs, None if len(cands) == len(prevs) == rounds else 'not every upgrade logged its snapshot line'
 
 
