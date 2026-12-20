@@ -2625,6 +2625,15 @@
       "status": "specified",
       "project": "Codex, OpenCode and Doe work like Claude Code",
       "linearIssue": "DOR-4500"
+    },
+    {
+      "id": "261219-234557",
+      "slug": "team-capture",
+      "title": "Team capture: masked replay for the DorkOS team's own installs, off unless a person turns it on",
+      "created": "2026-12-19",
+      "status": "specified",
+      "project": "Analytics and telemetry: on in signed builds, never content",
+      "linearIssue": "DOR-3029"
     }
   ]
 }
