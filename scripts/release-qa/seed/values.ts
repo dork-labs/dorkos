@@ -23,10 +23,20 @@ export const int = (lo: number, hi: number) => lo + Math.floor(rand() * (hi - lo
 const ALPHA = 'abcdefghijklmnopqrstuvwxyz';
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 export const letters = (n: number) => Array.from({ length: n }, () => pick([...ALPHA])).join('');
-export const NOW = Date.parse('2026-12-01T00:00:00Z');
 export const DAY = 86_400_000;
-export const when = () => NOW - Math.floor(rand() * 90 * DAY);
-/** A ULID-shaped id: a time in the last 90 days, then random Crockford characters. */
+/**
+ * The seed's "now": the start of today, by the clock of the machine running the rows. Never a fixed
+ * date: data ages a day every day after one, so retention sweeps (turn text after 30 days) would
+ * delete more of it on every run and the upgrade rows would drift red on their own.
+ */
+export const NOW = Math.floor(Date.now() / DAY) * DAY;
+/**
+ * The window every invented time falls in. A real home's older turn text was swept long ago, so
+ * nothing here is old enough for a retention sweep to take on the boots the rows compare.
+ */
+export const WINDOW_DAYS = 25;
+export const when = () => NOW - Math.floor(rand() * WINDOW_DAYS * DAY);
+/** A ULID-shaped id: a time inside the seed's window, then random Crockford characters. */
 export function ulid(): string {
   let t = when();
   let out = '';

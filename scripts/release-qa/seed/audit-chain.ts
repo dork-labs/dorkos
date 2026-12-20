@@ -10,7 +10,7 @@ import {
   computeAuditHash,
   GENESIS_HASH,
 } from '../../../apps/server/src/services/record/audit/audit-append.js';
-import { DAY, letters, NOW, pick, rand, ulid, words } from './values.js';
+import { DAY, letters, NOW, pick, rand, ulid, WINDOW_DAYS, words } from './values.js';
 
 /** What the chain holds, for the manifest: the rows written and where the break is. */
 export interface AuditPlan {
@@ -91,8 +91,8 @@ export function seedAuditChain(
   const ins = db.prepare(
     `insert into audit_events (${sqlCols.join(', ')}) values (${sqlCols.map(() => '?').join(', ')})`
   );
-  let at = NOW - 90 * DAY;
-  const step = (90 * DAY) / target;
+  let at = NOW - WINDOW_DAYS * DAY;
+  const step = (WINDOW_DAYS * DAY) / target;
   for (let done = 0; done < target;) {
     const n = Math.min(batch, target - done);
     db.transaction(() => {

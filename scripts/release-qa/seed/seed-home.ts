@@ -13,7 +13,8 @@
  *   turns with no model, Work-queue items. Config edge cases are `seed-config.py`'s job.
  *
  * Every value is invented here. Text is `qa-` plus random letters, ids are random, times fall in
- * the last 90 days. The run is deterministic for a given `--seed`, so a red row reproduces.
+ * the 25 days before the day it runs (`values.ts` says why never a fixed date). Everything else is
+ * deterministic for a given `--seed`, so a red row reproduces.
  *
  * Usage (the database must already hold the OLD build's schema, and its server must be stopped):
  *   node scripts/release-qa/seed/bundle.mjs <seed.mjs>
