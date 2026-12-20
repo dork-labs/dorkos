@@ -2,7 +2,7 @@
 id: 261113-233549
 title: Security gate refuses a Security label that went on before the last required check finished
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates: [wf.security-gate.security-gate]
 prs: []
@@ -30,3 +30,5 @@ The workflow only gains `checks: read`. No required check, retry, shard or timeo
 changes, and the gate stays not required, so no metric in `ci/metrics.yaml` can move
 yet. Revert if the hosted token can't read the ruleset or check runs: the gate then
 refuses every security path, the same red as a missing label.
+
+Retired 2026-12-19 with the workflow it changed (ledger 261219-225240): pr-gates is Security's only check.

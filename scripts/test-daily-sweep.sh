@@ -103,6 +103,15 @@ echo '{"filename":"docs/moved.md","previous_filename":"apps/server/src/services/
 out=$("$SCRIPT" render "$R" v1 2>&1)
 check 'a rename out of a security path is listed for Security' yes "$(has "$out" 'apps/server/src/services/relay/x.ts -> docs/moved.md')"
 
+# A change to a file that decides the lists is P0, even off the deep-review list.
+J=$tmp/judge
+mkdir -p "$J"
+echo 51 >"$J/prs.txt"
+pr "$J" 51 'chore(ci): a path list edit' .github/scripts/fixtures/security-path-pattern.regex
+out=$("$SCRIPT" render "$J" v1 2>&1)
+# shellcheck disable=SC2016 # the backticks are literal markdown
+check 'a path list edit is on the Security list as P0' yes "$(has "$out" '#51 chore(ci): a path list edit (by dev1): `.github/scripts/fixtures/security-path-pattern.regex` (P0, deep-review list)')"
+
 # A file list the gate cannot read is listed for Security, never dropped.
 B=$tmp/bad
 mkdir -p "$B/41"

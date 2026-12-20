@@ -4,8 +4,7 @@ title: The code that keeps agents off protected files is a Security path
 kind: hygiene
 status: proposed
 actor: agent
-gates:
-  - wf.security-gate.security-gate
+gates: []
 prs: []
 ratchet-release: []
 field-changes: []
@@ -20,3 +19,5 @@ there could merge without Security's review. The pattern gains them in `security
 `tools/security-approve/Policy.swift`, kept equal by the parity test, with six path rows; Security updates its
 installed local checker to match. Found while checking a test-sweep move (DOR-4931). Revert an entry only if its
 folder stops deciding what an agent may reach.
+
+Retired gate ids dropped 2026-12-19 (ledger 261219-225240): wf.security-gate.security-gate; the label-era workflow is gone, its change lives on in .github/scripts/fixtures/ (the Security path lists).

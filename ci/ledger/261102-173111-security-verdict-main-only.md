@@ -2,7 +2,7 @@
 id: 261102-173111
 title: security-review is judged only for PRs into main, by main's own copy
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates:
   - wf.security-review-initialize.initialize
@@ -28,3 +28,5 @@ The `initialize` job runs only on `pull_request_target` for `branches: [main]`, 
 A branch that rewrites this workflow file can still drop the filter for PRs into it. That is the forging residual #3426 names, and only the Security App closes it.
 
 Revert if a PR into main stops getting a `security-review` verdict.
+
+Retired 2026-12-19 with the workflow it changed (ledger 261219-225240): pr-gates is Security's only check.

@@ -4,12 +4,7 @@ title: Bind Security approval to a dedicated GitHub App
 kind: hygiene
 status: proposed
 actor: agent
-gates:
-  [
-    wf.security-gate.security-gate,
-    wf.security-review-initialize.initialize,
-    wf.security-approve-tests.acl,
-  ]
+gates: [wf.security-approve-tests.acl]
 prs: []
 ratchet-release: []
 field-changes: []
@@ -39,3 +34,5 @@ entitlements in the provisioner before Keychain operations. Local verification
 uses only canned codesign display strings. Real ACL/helper suites are guarded
 CI-macOS-only after the operator-session prompt outage. Rebased on #3171 to
 preserve the full path union and numeric creator check in computed/queue logic.
+
+Retired gate ids dropped 2026-12-19 (ledger 261219-225240): wf.security-gate.security-gate, wf.security-review-initialize.initialize; the label-era workflow is gone, its change lives on in tools/security-approve and security-approve-tests.yml.

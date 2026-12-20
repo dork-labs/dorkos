@@ -5,6 +5,7 @@ import { RemoteAccessShowcases } from '../showcases/RemoteAccessShowcases';
 import { ProgramsShowcases } from '../showcases/ProgramsShowcases';
 import { PrivacyAdvancedShowcases } from '../showcases/PrivacyAdvancedShowcases';
 import { ForgetInstallShowcases } from '../showcases/ForgetInstallShowcases';
+import { AccountLinkShowcases } from '../showcases/AccountLinkShowcases';
 import { TeamBoardShowcases } from '../showcases/TeamBoardShowcases';
 import { KeepAwakeShowcases } from '../showcases/KeepAwakeShowcases';
 import { CompanyCertificatesShowcases } from '../showcases/CompanyCertificatesShowcases';
@@ -28,6 +29,7 @@ export function SettingsPage() {
       <ProgramsShowcases />
       <PrivacyAdvancedShowcases />
       <ForgetInstallShowcases />
+      <AccountLinkShowcases />
       <TeamBoardShowcases />
       <KeepAwakeShowcases />
       <CompanyCertificatesShowcases />

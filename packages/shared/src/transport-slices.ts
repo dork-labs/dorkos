@@ -53,6 +53,7 @@ import type { ShellCheckTransport } from './transport-shell-check.js';
 import type { TelemetryCardTransport } from './transport-telemetry-card.js';
 import type { TelemetryDestinationsTransport } from './transport-telemetry-destinations.js';
 import type { TelemetryForgetTransport } from './transport-telemetry-forget.js';
+import type { TelemetryAccountLinkTransport } from './transport-telemetry-account-link.js';
 import type { LoadGateTransport } from './transport-load-gate.js';
 import type { QueuedChatTransport } from './transport-queued-chat.js';
 import type { ConnectorSpendingTransport } from './transport-connector-spending.js';
@@ -114,6 +115,7 @@ export interface TransportSlices
     TelemetryCardTransport,
     TelemetryDestinationsTransport,
     TelemetryForgetTransport,
+    TelemetryAccountLinkTransport,
     LoadGateTransport,
     QueuedChatTransport,
     ConnectorSpendingTransport,

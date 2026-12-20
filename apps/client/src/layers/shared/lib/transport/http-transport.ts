@@ -22,6 +22,7 @@ import { createShellCheckMethods } from './shell-check-methods';
 import { createTelemetryCardMethods } from './telemetry-card-methods';
 import { createTelemetryDestinationMethods } from './telemetry-destination-methods';
 import { createTelemetryForgetMethods } from './telemetry-forget-methods';
+import { createTelemetryAccountLinkMethods } from './telemetry-account-link-methods';
 import { createLoadGateMethods } from './load-gate-methods';
 import { createQueuedChatMethods } from './queued-chat-methods';
 import { createConnectorSpendingMethods } from './connector-spending-methods';
@@ -99,6 +100,7 @@ export interface HttpTransport
     ReturnType<typeof createTelemetryCardMethods>,
     ReturnType<typeof createTelemetryDestinationMethods>,
     ReturnType<typeof createTelemetryForgetMethods>,
+    ReturnType<typeof createTelemetryAccountLinkMethods>,
     ReturnType<typeof createLoadGateMethods>,
     ReturnType<typeof createQueuedChatMethods>,
     ReturnType<typeof createConnectorSpendingMethods>,
@@ -179,6 +181,7 @@ export class HttpTransport implements Transport {
       createTelemetryCardMethods(baseUrl),
       createTelemetryDestinationMethods(baseUrl),
       createTelemetryForgetMethods(baseUrl),
+      createTelemetryAccountLinkMethods(baseUrl),
       createLoadGateMethods(baseUrl),
       createQueuedChatMethods(baseUrl, () => this.clientId),
       createConnectorSpendingMethods(baseUrl),

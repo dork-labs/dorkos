@@ -328,6 +328,13 @@ export const SETTINGS_SECTIONS: PlaygroundSection[] = [
     category: 'Privacy',
     keywords: ['privacy', 'telemetry', 'forget', 'anonymous id', 'delete', 'linked', 'account'],
   },
+  {
+    id: 'privacy-and-data-link-usage-data-to-your-account',
+    title: 'Privacy & Data: Link usage data to your account',
+    page: 'settings',
+    category: 'Privacy',
+    keywords: ['privacy', 'telemetry', 'account link', 'linked', 'kill switch', 'do not track'],
+  },
   // Keep awake — the top-bar cup and the Sleep card, on one status.
   {
     id: 'keep-awake',

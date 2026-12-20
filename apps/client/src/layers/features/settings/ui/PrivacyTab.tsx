@@ -6,6 +6,7 @@ import {
   useTelemetrySinkView,
   TelemetryChannelSample,
 } from '@/layers/entities/config';
+import { AccountLinkRow } from './privacy/AccountLinkRow';
 import { AdvancedTelemetrySection } from './privacy/AdvancedTelemetrySection';
 import { ForgetInstallCard } from './privacy/ForgetInstallCard';
 
@@ -20,7 +21,8 @@ import { ForgetInstallCard } from './privacy/ForgetInstallCard';
  * The three anonymous channels (install counts, daily ping, feature-usage events)
  * follow the build (ADR 261122-133041): on by default on an official build after
  * its notice or card, a choice in a gated region, off on a source build. The
- * switches show them as in force. Crash reports stay opt-in. The full contract
+ * switches show them as in force. Crash reports stay opt-in. Under feature-usage events, the
+ * account link: a stored "no" turns back on there, at its own owner door (DOR-5723). The full contract
  * lives at https://dorkos.ai/telemetry.
  *
  * Advanced sharing (DOR-5000) holds where shared data goes: dorkos.ai, the owner's own
@@ -112,6 +114,7 @@ export function PrivacyTab() {
             />
             <TelemetryChannelSample channel="usage" />
           </div>
+          <AccountLinkRow />
           <div className="space-y-2">
             <SwitchSettingRow
               label="Share AI run metadata"

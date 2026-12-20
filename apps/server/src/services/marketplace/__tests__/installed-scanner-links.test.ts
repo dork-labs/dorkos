@@ -106,4 +106,98 @@ describe('scanInstallationsAcrossScopes withoutLinks', () => {
     expect(without.map((pkg) => pkg.scope)).toEqual(['global']);
     expect(withLinks.map((pkg) => pkg.scope)).toEqual(['global', 'override']);
   });
+
+  it('skips an install root, or a .dork folder, that is a link', async () => {
+    await installPlugin(outside, 'elsewhere-tool');
+    await mkdir(join(agentFolder, '.dork'), { recursive: true });
+    await symlink(join(outside, 'plugins'), join(agentFolder, '.dork', 'plugins'));
+    const other = await realpath(await mkdtemp(join(tmpdir(), 'scanner-links-agent2-')));
+    await symlink(outside, join(other, '.dork'));
+
+    const found = await scanInstallationsAcrossScopes(
+      dorkHome,
+      [{ projectPath: agentFolder }, { projectPath: other }],
+      { withoutLinks: true }
+    );
+    const withLinks = await scanInstallationsAcrossScopes(dorkHome, agents());
+    await rm(other, { recursive: true, force: true });
+
+    expect(found).toEqual([]);
+    expect(withLinks.map((pkg) => pkg.name)).toEqual(['elsewhere-tool']);
+  });
+
+  describe('a real package folder holding a linked file', () => {
+    const manifest = JSON.stringify({
+      schemaVersion: 1,
+      type: 'plugin',
+      name: 'linked-file',
+      version: '1.0.0',
+    });
+
+    /** Each case links one thing the scan reads, to a real copy outside the agent folder. */
+    const cases: Array<[string, (pkg: string, away: string) => Promise<void>]> = [
+      [
+        'manifest',
+        async (pkg, away) => {
+          await writeFile(join(away, 'manifest.json'), manifest);
+          await mkdir(join(pkg, '.dork'), { recursive: true });
+          await symlink(join(away, 'manifest.json'), join(pkg, '.dork', 'manifest.json'));
+        },
+      ],
+      [
+        'install record',
+        async (pkg, away) => {
+          await writeFile(join(away, 'record.json'), '{}');
+          await mkdir(join(pkg, '.dork'), { recursive: true });
+          await writeFile(join(pkg, '.dork', 'manifest.json'), manifest);
+          await symlink(join(away, 'record.json'), join(pkg, '.dork', 'install-metadata.json'));
+        },
+      ],
+      [
+        'plugin file',
+        async (pkg, away) => {
+          await writeFile(join(away, 'plugin.json'), '{"name":"linked-file","version":"1.0.0"}');
+          await mkdir(join(pkg, '.dork'), { recursive: true });
+          await mkdir(join(pkg, '.claude-plugin'), { recursive: true });
+          await writeFile(join(pkg, '.dork', 'manifest.json'), manifest);
+          await symlink(join(away, 'plugin.json'), join(pkg, '.claude-plugin', 'plugin.json'));
+        },
+      ],
+      [
+        '.claude-plugin folder',
+        async (pkg, away) => {
+          await mkdir(join(away, 'cc'), { recursive: true });
+          await writeFile(
+            join(away, 'cc', 'plugin.json'),
+            '{"name":"linked-file","version":"1.0.0"}'
+          );
+          await mkdir(join(pkg, '.dork'), { recursive: true });
+          await writeFile(join(pkg, '.dork', 'manifest.json'), manifest);
+          await symlink(join(away, 'cc'), join(pkg, '.claude-plugin'));
+        },
+      ],
+      [
+        '.dork folder',
+        async (pkg, away) => {
+          await mkdir(join(away, 'dork'), { recursive: true });
+          await writeFile(join(away, 'dork', 'manifest.json'), manifest);
+          await mkdir(pkg, { recursive: true });
+          await symlink(join(away, 'dork'), join(pkg, '.dork'));
+        },
+      ],
+    ];
+
+    it.each(cases)('skips a package with a linked %s', async (_name, link) => {
+      await installPlugin(join(agentFolder, '.dork'), 'own-tool');
+      await link(join(agentFolder, '.dork', 'plugins', 'linked-file'), outside);
+
+      const without = await scanInstallationsAcrossScopes(dorkHome, agents(), {
+        withoutLinks: true,
+      });
+      const withLinks = await scanInstallationsAcrossScopes(dorkHome, agents());
+
+      expect(without.map((pkg) => pkg.name)).toEqual(['own-tool']);
+      expect(withLinks.map((pkg) => pkg.name).sort()).toEqual(['linked-file', 'own-tool']);
+    });
+  });
 });

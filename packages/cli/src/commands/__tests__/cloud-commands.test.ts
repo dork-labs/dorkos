@@ -279,6 +279,22 @@ describe('runCloudLogin', () => {
     expect(io.errors.join('\n')).toMatch(/denied/i);
   });
 
+  // A held account-link yes lifts only once a link completes (DOR-5723).
+  it('runs onLinked after the key is saved, and never for a link that did not complete', async () => {
+    for (const poll of [{ status: 'denied' }, { status: 'expired' }] as const) {
+      const onLinked = vi.fn(async () => undefined);
+      const client = fakeClient({ poll });
+      await runCloudLogin({ client, configStore: memoryConfigStore(), io: captureIo(), onLinked });
+      expect(onLinked, poll.status).not.toHaveBeenCalled();
+    }
+    const configStore = memoryConfigStore();
+    const onLinked = vi.fn(async () => {
+      expect(configStore.getDot('cloud.instanceToken')).not.toBeNull();
+    });
+    await runCloudLogin({ client: fakeClient(), configStore, io: captureIo(), onLinked });
+    expect(onLinked).toHaveBeenCalledTimes(1);
+  });
+
   it('returns 1 and stores no token on expiry', async () => {
     const client = fakeClient({ poll: { status: 'expired' } });
     const configStore = memoryConfigStore();

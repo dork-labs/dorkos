@@ -19,7 +19,7 @@
  *
  * @module services/marketplace/installed-scanner
  */
-import { lstat, readdir } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { PACKAGE_TEXT_MAX_BYTES, readTextFileWithin } from '@dorkos/shared/bounded-read';
 import type { PackageType } from '@dorkos/marketplace';
@@ -33,6 +33,7 @@ import type {
 import { isInstallSiblingName } from '@dorkos/shared/marketplace-schemas';
 import { canonicalSlotPath, devLinkStateOf, readDevLinks } from './dev-links/registry.js';
 import { rowFromDevLinkRecord, withDevLink } from './installed-dev-link-rows.js';
+import { isSymlink, readsThroughLink } from './installed-linked-files.js';
 import type { InstallRootDir } from './lib/install-roots.js';
 import { installKey, installRootsUnder, projectScopeRoot } from './lib/install-roots.js';
 import { readInstallMetadata, type InstallMetadata } from './installed-metadata.js';
@@ -171,8 +172,9 @@ export interface InstallationRecord {
  * - `{ agents }` — every scope: the global roots, then each listed agent's
  *   project, one record per installation. `{ agents: [] }` is global-only.
  *   `withoutLinks` leaves out, inside each agent's folder, every package folder
- *   that is a symlink, and every dev link, before reading anything in it: a link
- *   can lead out of the folder (DOR-5733). The global roots are unchanged.
+ *   that is a symlink or holds a linked manifest, sidecar or plugin file, and
+ *   every dev link, before reading anything in it: a link can lead out of the
+ *   folder (DOR-5733). The global roots are unchanged.
  * - `{ projectPath }` — one project's merged view: the global roots with that
  *   project's installs merged over them, one record per install root and name.
  */
@@ -189,7 +191,7 @@ export type InstallationView =
  *
  * @param scopeRoot - `dorkHome`, or a project's {@link projectScopeRoot}.
  * @param devLinks - The recorded dev links; none when the caller passes `withoutLinks`.
- * @param withoutLinks - Skip every symlinked package before reading anything in it.
+ * @param withoutLinks - Skip a linked root and every package that reads through a link, unread.
  */
 async function scanScopeRoot(
   scopeRoot: string,
@@ -198,6 +200,7 @@ async function scanScopeRoot(
 ): Promise<InstallationRecord[]> {
   const found: InstallationRecord[] = [];
   for (const { kind, dir } of installRootsUnder(scopeRoot)) {
+    if (withoutLinks && ((await isSymlink(scopeRoot)) || (await isSymlink(dir)))) continue;
     // The dev links whose slot is in this root, by canonical slot path.
     const canonicalDir = devLinks.length > 0 ? await canonicalSlotPath(dir) : dir;
     const linksHere = new Map(
@@ -209,7 +212,7 @@ async function scanScopeRoot(
     for (const entry of await listPackageDirEntries(dir)) {
       const packagePath = join(dir, entry);
       const symlinked = await isSymlink(packagePath);
-      if (withoutLinks && symlinked) continue;
+      if (withoutLinks && (symlinked || (await readsThroughLink(packagePath)))) continue;
       const devLink = symlinked ? linksHere.get(join(canonicalDir, entry)) : undefined;
       const state = devLink ? await devLinkStateOf(devLink) : undefined;
       if (devLink && state === 'active') {
@@ -666,15 +669,6 @@ async function validatedSummary(
     }),
     installPath: packagePath,
   };
-}
-
-/** Whether `target` is itself a symbolic link (false when it cannot be read). */
-async function isSymlink(target: string): Promise<boolean> {
-  try {
-    return (await lstat(target)).isSymbolicLink();
-  } catch {
-    return false;
-  }
 }
 
 /** `fs.readdir` that swallows ENOENT so callers can walk optional trees. */

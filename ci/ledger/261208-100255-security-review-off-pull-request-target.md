@@ -2,7 +2,7 @@
 id: 261208-100255
 title: security-review starts on workflow_run, since GitHub no longer starts pull_request_target here
 kind: incident-fix
-status: proposed
+status: reverted
 actor: agent
 gates:
   - wf.security-review-initialize.initialize
@@ -53,3 +53,5 @@ they are judged only by a dispatch. Before Dec 2 a fork PR on a security path go
 Target: 99% of same-repo PR heads into main get a `security-review` status within 10 minutes of their first
 `security-review-request` run, over 7 days. Revert if the verdict is posted on the wrong head or the `security-gate`
 re-run loops. If an Actions policy later allows `pull_request_target`, this stays: it needs no policy.
+
+Retired 2026-12-19 with the workflow it changed (ledger 261219-225240): pr-gates is Security's only check.

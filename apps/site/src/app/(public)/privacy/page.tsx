@@ -283,11 +283,12 @@ export default function PrivacyPolicyPage() {
               <li>
                 When you link a device, its usage data can be linked to your account. On the builds
                 we publish, it follows your sharing choice, unless your settings already have
-                account linking off; on a build from source, it is off unless an earlier version
-                turned it on. It has no switch of its own: to stop it, turn off usage sharing or
-                unlink the device. Unlinking stops new links, but it does not undo an earlier one.
-                When it is on, the device’s usage data, your account, and your signed-in website
-                activity become one analytics record.
+                account linking off; on a build from source, it is off unless you or an earlier
+                version turned it on. Turn it on or off in Settings › Privacy &amp; data. Turning it
+                back on takes effect the next time you link the device. Turning off usage sharing or
+                unlinking the device also stops it. Unlinking stops new links, but it does not undo
+                an earlier one. When it is on, the device’s usage data, your account, and your
+                signed-in website activity become one analytics record.
               </li>
               <li>
                 You can delete your account from your account page. This removes the account and its

@@ -238,6 +238,15 @@ describe('resolveAccountLinkConsent', () => {
     ).toBe(false);
   });
 
+  // A no turned back on in Settings (DOR-5723) still loses to every kill switch and to usage off.
+  it('keeps a stored yes off under a kill switch, and while usage is off', () => {
+    const yes = { userHasDecided: true, usage: true, linkAnalyticsToAccount: true };
+    expect(resolveAccountLinkConsent(yes, {}, on())).toBe(true);
+    expect(resolveAccountLinkConsent(yes, { DO_NOT_TRACK: '1' }, on())).toBe(false);
+    expect(resolveAccountLinkConsent(yes, { DORKOS_TELEMETRY_DISABLED: '1' }, on())).toBe(false);
+    expect(resolveAccountLinkConsent({ ...yes, usage: false }, {}, on())).toBe(false);
+  });
+
   it('follows usage when nothing is stored', () => {
     expect(resolveAccountLinkConsent(informed, {}, on())).toBe(true);
     expect(resolveAccountLinkConsent({ userHasDecided: true, usage: false }, {}, on())).toBe(false);

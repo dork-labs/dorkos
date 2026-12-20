@@ -377,18 +377,21 @@ export default function TelemetryPage() {
           </h2>
           <p className="text-warm-gray leading-relaxed">
             When you link DorkOS to a DorkOS account while feature-usage events are on, this
-            install’s usage data is tied to that account. It is part of sharing usage data, with no
-            switch of its own, and the card says so. On a build from source, it is off unless an
-            earlier version turned it on. A stored{' '}
-            <span className="font-mono">telemetry.linkAnalyticsToAccount: false</span> always stays
-            off. To stop it, turn off feature-usage events or unlink this computer. You can’t keep
-            sharing usage data and stop only the link. When it is on, DorkOS sends this install’s
-            random id with the link request. Our analytics then treats your install, your account,
-            and your signed-in visits to dorkos.ai (if you allow analytics cookies there) as one
-            record. That record is no longer anonymous to us. The link uses a random account id,
-            never your name or email. Unlinking stops new links, but it does not undo an earlier
-            one. If you linked while feature-usage events were off, nothing is tied, and they stay
-            anonymous until you link this computer again.
+            install’s usage data is tied to that account. It follows feature-usage events unless you
+            turn it off, and the card says so. On a build from source, it is off unless you or an
+            earlier version turned it on. Turn it on or off in Settings › Privacy &amp; data. Only
+            the owner can turn it on, on this computer, after confirming it’s them. A stored{' '}
+            <span className="font-mono">telemetry.linkAnalyticsToAccount: false</span> stays off
+            until you turn it on there. Turning it on sends nothing by itself: the tie starts the
+            next time you link this computer, even if it is linked now. Turning off feature-usage
+            events, setting <span className="font-mono">DO_NOT_TRACK</span>, or unlinking this
+            computer also stops it. When it is on, DorkOS sends this install’s random id with the
+            link request. Our analytics then treats your install, your account, and your signed-in
+            visits to dorkos.ai (if you allow analytics cookies there) as one record. That record is
+            no longer anonymous to us. The link uses a random account id, never your name or email.
+            Unlinking stops new links, but it does not undo an earlier one. If you linked while
+            feature-usage events were off, nothing is tied, and they stay anonymous until you link
+            this computer again.
           </p>
           <p className="text-warm-gray leading-relaxed">
             While linked, each feature-usage event also names this install as a group,{' '}

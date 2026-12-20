@@ -4,7 +4,7 @@ title: Require Security review for dependency configuration and case-varied mani
 kind: hygiene
 status: proposed
 actor: agent
-gates: [wf.security-gate.security-gate, wf.security-review-initialize.initialize]
+gates: []
 prs: [3191]
 ratchet-release: []
 field-changes: []
@@ -39,3 +39,5 @@ with HTTP 403, and one clone's local timing export is stale. This hygiene change
 claims no measured performance improvement and changes neither collector nor
 credentials. Revert only for a demonstrated false classification; never clear a
 missing file list. Multi-entry queue behavior remains unproven until live capture.
+
+Retired gate ids dropped 2026-12-19 (ledger 261219-225240): wf.security-gate.security-gate, wf.security-review-initialize.initialize; the label-era workflow is gone, its change lives on in .github/scripts/fixtures/ (the Security path lists).

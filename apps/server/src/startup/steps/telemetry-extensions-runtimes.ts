@@ -493,6 +493,24 @@ export async function startTelemetryExtensionsAndRuntimes(
   };
 }
 
+/**
+ * Store the owner's account-link choice, `telemetry.linkAnalyticsToAccount` alone, for the
+ * person-only, front-door `telemetry.set_account_link` door only (DOR-5723). It records the
+ * choice; nothing is sent here.
+ *
+ * @param on - Whether the next account link also ties usage data.
+ */
+export function writeAccountLinkChoice(on: boolean): void {
+  const before = configManager.get('telemetry');
+  configManager.set('telemetry', { ...before, linkAnalyticsToAccount: on });
+  logConfigWrite(
+    'linking usage data to your account',
+    'telemetry',
+    before,
+    configManager.get('telemetry')
+  );
+}
+
 /** What {@link startTelemetryExtensionsAndRuntimes} hands the steps after it. */
 export type StartTelemetryExtensionsAndRuntimesResult = Awaited<
   ReturnType<typeof startTelemetryExtensionsAndRuntimes>

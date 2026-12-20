@@ -13,7 +13,10 @@ import type { InstallGroupSet } from '@dorkos/shared/telemetry-group-identify';
 
 import {
   getOrCreateTelemetryId,
+  holdAccountLinkUntilNextLink,
   markTelemetryIdLinked,
+  rearmAccountLinkHold,
+  releaseAccountLinkHoldOnLink,
 } from '../../../../lib/identity/telemetry-id.js';
 import type { DeliverTelemetry } from '../../sink/telemetry-kinds.js';
 import { installGroupFacts } from '../install-group.js';
@@ -90,6 +93,42 @@ describe('a computer linked while usage was off (DOR-5723)', () => {
     expect(usage(batch)).toHaveLength(1);
     expect(batch[0].properties.$process_person_profile).toBe(false);
     expect(batch[0].properties).not.toHaveProperty('$groups');
+  });
+
+  it('stays anonymous after the link is turned back on in Settings, until the next link', async () => {
+    // Linked with this id, then the owner turned the account link back on: the yes only
+    // records the choice. Fails if the gate starts joining events before a link runs again.
+    await holdAccountLinkUntilNextLink(dorkHome);
+    const held = await flushOne();
+    expect(identifies(held)).toEqual([]);
+    expect(held[0].properties.$process_person_profile).toBe(false);
+    expect(held[0].properties).not.toHaveProperty('$groups');
+
+    // A link that carries the id starts, then is cancelled: still held. Fails if the hold
+    // lifts when a link starts rather than when it completes.
+    await markTelemetryIdLinked(dorkHome, instanceId);
+    const started = await flushOne();
+    expect(started[0].properties.$process_person_profile).toBe(false);
+    expect(started[0].properties).not.toHaveProperty('$groups');
+
+    // A later link that sends no id starts and completes: the cancelled link's pending mark
+    // is not spent by it.
+    await rearmAccountLinkHold(dorkHome);
+    await releaseAccountLinkHoldOnLink(dorkHome);
+    expect((await flushOne())[0].properties.$process_person_profile).toBe(false);
+
+    // A yes given while that link was pending keeps the hold through its completion.
+    await markTelemetryIdLinked(dorkHome, instanceId);
+    await holdAccountLinkUntilNextLink(dorkHome);
+    await releaseAccountLinkHoldOnLink(dorkHome);
+    expect((await flushOne())[0].properties.$process_person_profile).toBe(false);
+
+    // The next link carries the id and completes, which spends the hold.
+    await markTelemetryIdLinked(dorkHome, instanceId);
+    await releaseAccountLinkHoldOnLink(dorkHome);
+    const joined = await flushOne();
+    expect(usage(joined)[0].properties).not.toHaveProperty('$process_person_profile');
+    expect(usage(joined)[0].properties).toHaveProperty('$groups');
   });
 
   it('stays anonymous when the marker names an older id', async () => {

@@ -15,7 +15,12 @@
  *
  * @module manifest/notices
  */
-import { HARNESS_IDS, type HarnessId, type HarnessManifest } from './schema.js';
+import {
+  HARNESS_IDS,
+  RETIRED_MANIFEST_KEYS,
+  type HarnessId,
+  type HarnessManifest,
+} from './schema.js';
 import { HARNESS_MANIFEST_PATH } from '../scaffold/manifest.js';
 
 /**
@@ -28,10 +33,13 @@ import { HARNESS_MANIFEST_PATH } from '../scaffold/manifest.js';
 export function manifestNotices(manifest: HarnessManifest): string[] {
   const lines: string[] = [];
 
-  // `parseHarnessManifest` lists every retired key the file has, whatever its
-  // value — even `null` — so a key that is there is always named.
-  for (const key of manifest.retiredKeys ?? []) {
-    lines.push(`${key} in ${HARNESS_MANIFEST_PATH} is no longer read — remove it`);
+  // A retired key is present iff the parsed manifest carries it: the schema
+  // types them `unknown`, and Zod leaves an absent optional key off the object
+  // entirely, so there is no value a JSON file could hold that reads as absent.
+  for (const key of RETIRED_MANIFEST_KEYS) {
+    if (manifest[key] !== undefined) {
+      lines.push(`${key} in ${HARNESS_MANIFEST_PATH} is no longer read — remove it`);
+    }
   }
 
   // Only the FIRST entry for a tool is read (`hookPolicyFor` takes it), so a
