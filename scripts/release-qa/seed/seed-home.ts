@@ -43,6 +43,8 @@ import {
   rand,
   setSeed,
   valueFor,
+  DAY,
+  NOW,
 } from './values.js';
 
 // `bundle.mjs` builds this file into one script, so it runs anywhere Node does. better-sqlite3 comes
@@ -322,6 +324,9 @@ for (const table of order) {
   // session_events holds stored events the server parses: they get their own generator.
   const events = table === 'session_events' ? sessionIds(target) : null;
   let eventIndex = 0;
+  // A real home always holds some turn text just past its 30 days, waiting for the next sweep.
+  // That sweep is boot work a release can make slower (0.153.0 did), so 30% of it is planted old.
+  const expiring = table === 'turn_context_bodies' ? at.get('created_at') : undefined;
   const makeRow = (): unknown[] | null => {
     if (events)
       return sessionEventRow(
@@ -329,6 +334,12 @@ for (const table of order) {
         eventIndex++,
         events
       );
+    const row = makeRandomRow();
+    if (row && expiring !== undefined && rand() < 0.3)
+      row[expiring] = new Date(NOW - (31 + rand() * 29) * DAY).toISOString();
+    return row;
+  };
+  const makeRandomRow = (): unknown[] | null => {
     const row = writable.map((c) => {
       const v = valueFor(c, rules.columns.get(c.name));
       // The server reads this column as JSON: whatever kind of value the name suggests, it must parse.
@@ -431,9 +442,15 @@ const CORE = [
   'canvas_documents',
   'connection_operation_grants',
 ];
-const short = CORE.filter((t) => results[t] && results[t].inserted < results[t].target * 0.95).map(
+const short = CORE.filter(
   (t) =>
-    `${t} ${results[t].inserted}/${results[t].target}${results[t].firstError ? ` (${results[t].firstError})` : ''}`
+    // A core table the old build has but the seed never filled is short too, not skipped.
+    (sqliteTables.includes(t) && !results[t] && (stats.counts[t] ?? 0) > 0) ||
+    (results[t] && results[t].inserted < results[t].target * 0.95)
+).map((t) =>
+  results[t]
+    ? `${t} ${results[t].inserted}/${results[t].target}${results[t].firstError ? ` (${results[t].firstError})` : ''}`
+    : `${t} never filled`
 );
 const manifest = {
   version: 1,

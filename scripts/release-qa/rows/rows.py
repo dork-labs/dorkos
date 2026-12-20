@@ -279,10 +279,16 @@ def snap(home, label):
         schema = '\n'.join(r[0] or '' for r in c.execute("select sql from sqlite_master where name not like 'sqlite_%' order by type, name"))
         integ = [r[0] for r in c.execute('pragma integrity_check')]
         fk = len(c.execute('pragma foreign_key_check').fetchall())
+        # Rows inside a retention window, with a day's margin so the minutes between snapshots don't count.
+        recent = {}
+        for t, (col, days) in RETENTION.items():
+            if t in have:
+                cut = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(time.time() - (days - 1) * 86400))
+                recent[t] = c.execute(f'select count(*) from "{t}" where "{col}" >= ?', (cut,)).fetchone()[0]
     finally:
         c.close()
     cfgp = home / 'config.json'
-    s = {'counts': counts, 'ids': ids, 'migrations': len(mig), 'dup': len(mig) - len(set(mig)),
+    s = {'counts': counts, 'ids': ids, 'recent': recent, 'migrations': len(mig), 'dup': len(mig) - len(set(mig)),
          'schema': hashlib.sha256(schema.encode()).hexdigest(), 'integrity': integ, 'fk': fk,
          'cfg_sha': hashlib.sha256(cfgp.read_bytes()).hexdigest() if cfgp.exists() else None,
          'cfg': flat(json.loads(cfgp.read_text())) if cfgp.exists() else {},
@@ -297,6 +303,11 @@ def snap(home, label):
 SNAPSHOT_SCRUBBED = {'turn_context_bodies'}
 
 
+# Tables a sweep empties by age, by design: (time column, days kept). Their rows past the window
+# may go on any boot; every row inside it, with a day's margin, must stay.
+RETENTION = {'turn_context_bodies': ('created_at', 30)}
+
+
 def shrunk(before, after, append_only_ok=False, restored=False):
     """Tables with fewer rows, and main-table ids that went missing. A table named in expect.json
     `shrinks` may shrink (its reason is printed); nothing else may."""
@@ -305,6 +316,10 @@ def shrunk(before, after, append_only_ok=False, restored=False):
     for t, n in before['counts'].items():
         m = after['counts'].get(t)
         if t.startswith('messages_fts') or t == '__drizzle_migrations': continue
+        if t in RETENTION and t not in allowed:
+            nb, na = before['recent'].get(t), after['recent'].get(t)
+            if nb is not None and (na is None or na < nb): bad.append(f'{t} rows inside its {RETENTION[t][1]} days {nb}->{na}')
+            continue
         if (m is None or m < n) and t not in allowed and not (append_only_ok and t in GROWS):
             bad.append(f'{t} {n}->{m}')
     for t, ids in before['ids'].items():
@@ -314,40 +329,57 @@ def shrunk(before, after, append_only_ok=False, restored=False):
     return bad
 
 
-def audit_walk(planted_seq, planted_hash):
+def audit_walk(planted_seq, planted_hash, home):
+    """The walk, then a count: it must have checked every row the home held before this boot
+    (all but the planted one), so a server that answers `ok` without walking can't pass."""
+    c = ro(home)
+    try: rows_before = c.execute('select coalesce(max(seq), 0) from audit_events').fetchone()[0]
+    finally: c.close()
+    ok, detail, checked = _audit_walk(planted_seq, planted_hash)
+    if ok and checked < rows_before - 1:
+        return False, f'{detail}, but only {checked} of the {rows_before} rows the home held were checked'
+    return ok, detail
+
+
+def _audit_walk(planted_seq, planted_hash):
     """Walk the chain through the server, from the start to the end. The made-up home has exactly
     one broken link, planted on purpose: the walk must stop exactly there, and the chain after it
-    must verify. Returns (ok, detail)."""
+    must verify. Returns (ok, detail, rows checked)."""
     s, b = call('/audit/integrity', 300)
-    if s != 200 or not isinstance(b, dict): return False, f'HTTP {s}'
+    if s != 200 or not isinstance(b, dict): return False, f'HTTP {s}', 0
     checked, q, first = 0, {}, None
     for _ in range(100000):
         if q:
             s, b = call('/audit/integrity?' + urllib.parse.urlencode(q), 300)
-            if s != 200 or not isinstance(b, dict): return False, f'HTTP {s} after {checked}'
+            if s != 200 or not isinstance(b, dict): return False, f'HTTP {s} after {checked}', checked
         checked += b.get('checked', 0)
         if not b.get('ok'):
             brk = (b.get('firstBreak') or {}).get('seq')
             if first is None and planted_seq is not None and brk == planted_seq:
                 first = brk; q = {'fromSeq': planted_seq + 1, 'prevHash': planted_hash}; continue
-            return False, f'break at seq {brk} (planted {planted_seq}; first planted seen {first}), checked {checked}'
+            return False, f'break at seq {brk} (planted {planted_seq}; first planted seen {first}), checked {checked}', checked
         if 'nextFromSeq' not in b: break
         q = {'fromSeq': b['nextFromSeq'], 'prevHash': b['lastHash']}
-    if planted_seq is None: return False, f'the seed planted no break, so the walk proves nothing (checked {checked})'
-    if first is None: return False, f'the planted break at seq {planted_seq} was NOT reported (checked {checked})'
-    return True, f'one break, at the planted seq {first}; the rest verifies; checked {checked}'
+    if planted_seq is None: return False, f'the seed planted no break, so the walk proves nothing (checked {checked})', checked
+    if first is None: return False, f'the planted break at seq {planted_seq} was NOT reported (checked {checked})', checked
+    return True, f'one break, at the planted seq {first}; the rest verifies; checked {checked}', checked
 
 
 def backup_seconds(log):
-    """How long the pre-migration backup took, measured the same way on every build: from the
-    server line just before `[DB] Snapshot taken before migrating` to that line, by the arrival
-    stamps Server writes. (Only newer builds also log `backup done (<duration>)`, so that can't be
-    the measure when the baseline is an older release.)"""
+    """How long the pre-migration backup took, measured the same way on every build: from the last
+    `[Config] Loaded` line (every build prints it just before the data update starts) to
+    `[DB] Snapshot taken before migrating`, by the arrival stamps Server writes. A fixed start line,
+    not "the line before", so a line printed during the backup can't shrink the measure to nothing.
+    (Only newer builds log `backup done (<duration>)`, so that can't be the measure when the
+    baseline is an older release.) None when either line is missing or the gap isn't positive."""
     if not log.exists(): return None
     stamped = re.findall(r'^\[\+\s*([0-9.]+)s\] (.*)$', log.read_text(errors='replace'), re.M)
-    for i, (t, line) in enumerate(stamped):
-        if 'Snapshot taken before migrating' in line and i > 0:
-            return round(float(t) - float(stamped[i - 1][0]), 2)
+    start = None
+    for t, line in stamped:
+        if '[Config] Loaded' in line: start = float(t)
+        elif 'Snapshot taken before migrating' in line:
+            gap = round(float(t) - start, 2) if start is not None else None
+            return gap if gap and gap > 0 else None
     return None
 
 
@@ -382,14 +414,30 @@ def previous_backup_seconds():
 
 # ================================================================ seal
 if True:
+    import errno
+    # Sealed means no route at all: the connect must fail at once with "network unreachable". A
+    # timeout means packets left and something dropped them, which is a firewall, not a seal.
     s = socket.socket(); s.settimeout(3)
     try: r = s.connect_ex(('1.1.1.1', 443))
     except OSError as e: r = e.errno or -1
     finally: s.close()
+    no_route = r in (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.EPERM, errno.EACCES)
     try: socket.getaddrinfo('registry.npmjs.org', 443); dns = 'resolved'
     except OSError: dns = 'failed'
-    row(r != 0 and dns == 'failed', 'seal', f'connect 1.1.1.1:443 -> {"refused/unreachable" if r else "CONNECTED"}; DNS registry.npmjs.org {dns}')
-    if r == 0 or dns != 'failed':
+    # On Linux no interface but loopback may be up. (A namespace also lists the kernel's tunnel
+    # devices, gre0, sit0 and the like, which exist but are down and carry nothing.)
+    nics = None
+    if os.path.isdir('/sys/class/net'):
+        nics = []
+        for n in sorted(os.listdir('/sys/class/net')):
+            try: flags = int(P(f'/sys/class/net/{n}/flags').read_text(), 16)
+            except (OSError, ValueError): continue
+            if flags & 0x1 and n != 'lo': nics.append(n)   # IFF_UP
+    only_lo = nics is None or nics == []
+    sealed = no_route and dns == 'failed' and only_lo
+    row(sealed, 'seal', f'connect 1.1.1.1:443 -> {errno.errorcode.get(r, r) if r else "CONNECTED"} (want no route); '
+        f'DNS registry.npmjs.org {dns}; interfaces up besides loopback {nics if nics is not None else "n/a (not Linux)"}')
+    if not sealed:
         info('not sealed: no further rows run, and there is no GO'); sys.exit(1)
 
 stub = None
@@ -564,7 +612,7 @@ try:
         pseq, phash = (man.get('audit') or {}).get('brokenSeq'), (man.get('audit') or {}).get('brokenHash')
         # The control: the OLD build must live with this home, or the seed is wrong and nothing below means anything.
         srv, v = boot(OLD, H, 'old-on-seed', timeout=900)
-        aw = audit_walk(pseq, phash) if v else (False, 'not booted')
+        aw = audit_walk(pseq, phash, H) if v else (False, 'not booted')
         if srv.p.poll() is None: srv.stop()
         # A seed the old build complains about is a seed that tests the complaints, not the upgrade: count them.
         warns = re.findall(r'(?:WARN|ERROR)\s+(\[[^\]]+\][^{\n]{0,60})', srv.log.read_text(errors='replace'))
@@ -586,7 +634,7 @@ try:
                 pseq += 1
             srv, v = boot(NEW, H, 'cand1', timeout=1800)
             first_boot = srv.boot_s
-            aw1 = audit_walk(pseq, phash) if v else (False, 'not booted')
+            aw1 = audit_walk(pseq, phash, H) if v else (False, 'not booted')
             rss_new = srv.rss_kb() if v else None
             if srv.p.poll() is None: srv.stop()
             if 'rows' in PLANT:
@@ -660,15 +708,17 @@ try:
                     srv4, v4 = boot(OLD, H, 'back-restore', timeout=900)
                     if srv4.p.poll() is None: srv4.stop()
                     rest = snap(H, 'going-back-restore')
-                    bad4 = shrunk(before, rest, append_only_ok=True, restored=True)
+                    bad4 = shrunk(before, rest, restored=True)
                     scrubbed = {t: rest['counts'].get(t) for t in SNAPSHOT_SCRUBBED if t in rest['counts']}
                     row(v4 == OLD['version'] and rest['migrations'] == before['migrations'] and not bad4 and not any(scrubbed.values()),
                         'going-back-restore',
                         f'restored {newb[0]}: {OLD["version"]} boots {v4}, migrations {rest["migrations"]} (baseline {before["migrations"]}); '
                         f'recorded turn text in the restored home {scrubbed} (the backup empties it, DOR-4001)'
                         + (f'; SHRANK {bad4}' if bad4 else '; every other row = baseline'))
-                else:
+                elif not pending:
                     row(True, 'going-back-restore', 'nothing pending, so the upgrade made no backup to restore (direct going-back is the path)')
+                else:
+                    row(False, 'going-back-restore', f'{len(pending)} migration(s) were pending but the upgrade left no backup to restore')
 
                 # ==================================================== memory + timing, on the same home
                 if want('timing'):
@@ -683,7 +733,9 @@ try:
                         for build, home, bag, rbag in ((OLD, seed_copy, olds, rss_o), (NEW, up_home, news, rss_n)):
                             sx, vx = boot(build, home, f'timing-{build["label"]}-{i}', timeout=900)
                             if vx:
-                                bag.append(sx.boot_s); time.sleep(5); rbag.append(sx.rss_kb() or 0)
+                                bag.append(sx.boot_s); time.sleep(5)
+                                kb = sx.rss_kb()
+                                if kb: rbag.append(kb)   # a reading of nothing is no reading, never 0 MB
                             if sx.p.poll() is None: sx.stop()
                     sx, vx = boot(OLD, seed_copy, 'timing-old-last', timeout=900)   # old/new/.../old: the run ends on the old build
                     if vx: olds.append(sx.boot_s)
@@ -694,10 +746,13 @@ try:
                             f'{statistics.median(olds):.2f} s = {ratio:.2f}x (bar 1.10x); runs new {[round(x, 2) for x in news]} old {[round(x, 2) for x in olds]}')
                     else:
                         row(False, 'timing-boot', f'not every timed boot came up: new {len(news)}/{a.timing_rounds}, old {len(olds)}/{a.timing_rounds + 1}')
-                    if rss_o and rss_n:
-                        mr = statistics.median(rss_n) / max(1, statistics.median(rss_o))
+                    if len(rss_o) == len(rss_n) == a.timing_rounds:
+                        mr = statistics.median(rss_n) / statistics.median(rss_o)
                         row(mr <= 1.5, 'memory', f'resident memory after boot on the same home: candidate {statistics.median(rss_n) // 1024} MB vs '
                             f'{OLD["version"]} {statistics.median(rss_o) // 1024} MB = {mr:.2f}x (bar 1.5x: a leak, not noise)')
+                    else:
+                        row(False, 'memory', f'not every boot gave a memory reading: candidate {len(rss_n)}/{a.timing_rounds}, '
+                            f'{OLD["version"]} {len(rss_o)}/{a.timing_rounds}')
                     shutil.rmtree(up_home)
                     # Backup: only when the range migrates. The candidate's backup on this data against the previous release's
                     # backup when IT upgraded, both read from each build's own log line.
