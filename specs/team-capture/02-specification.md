@@ -174,7 +174,8 @@ that the replay holds the blocked boxes.
 - Recorder options, fixed in code, not read from config or the PostHog project:
   `maskAllInputs: true`, `maskTextSelector: '*'`, `maskAllElementAttributes: true`,
   `blockSelector` as in §3.1, `recordCrossOriginIframes: false`, network capture off,
-  console-log capture off, `capture_pageview` with the path only (no query, no hash).
+  console-log capture off, `capture_performance: false`, pageviews and URLs as the route template only
+  (§7.1 M3), and every remote-control channel off (§7.1 M1).
 - **The one way to unmask:** `data-capture="chrome"` on a fixed list of app-shell elements whose
   text is our own copy (nav labels, button labels, section headings). The recorder's
   `maskTextFn` returns the text only when the element's nearest marked ancestor is `chrome` and
@@ -193,7 +194,8 @@ that the replay holds the blocked boxes.
   known string, takes one snapshot, and confirms the string is masked before any send. No pass,
   no capture.
 - The server-side forwarder (§7) drops any payload over a size cap and any autocapture event that
-  carries `$el_text` or an `attr__*` property, as a second line.
+  carries `$el_text`, an `attr__*` property or an `$elements_chain` with `text=` or `attr__href`
+  (§7.1 M4), as a second line.
 
 ### 4.2 Tests that prove it
 
@@ -292,6 +294,56 @@ teamCapture: z
   else about the person.
 - **Kill switches.** `DO_NOT_TRACK=1`, `DORKOS_TELEMETRY_DISABLED=1` and `DORKOS_TEAM_CAPTURE=off`
   stop it at the server; the client never loads the recorder.
+- **The seal secret and the key live in the file credential store**, never the macOS Keychain.
+
+### 7.1 Security's Musts (spec review, 2026-12-20)
+
+@security-auditor approved this spec with five Musts. Each is part of the spec; each phase that
+touches one carries its test.
+
+**M1. No remote control of the recorder.**
+
+- Off, locally in code: decide / remote config, feature flags, surveys, site apps, heatmaps, the
+  toolbar (including the `#__posthog` URL hash) and any external script loading
+  (`advanced_disable_decide: true`, `advanced_disable_flags: true`, `disable_surveys: true`,
+  `disable_external_dependency_loading: true`, heatmaps off, toolbar off; exact option names
+  checked against the pinned version in phase 3).
+- The recorder is bundled locally. Nothing is fetched from a CDN.
+- The forwarder is one-way. It accepts only snapshot batches and allowed-event batches, and never
+  passes a PostHog response body, header or config back to the browser. The browser gets a bare
+  `204`.
+- Test (phase 2 + 3): a PostHog stand-in answers every request with remote config that turns on
+  network capture, console capture and unmasking. Nothing changes: the forwarder returns `204`,
+  and the canary still finds nothing.
+
+**M2. No CSP widening.**
+
+- `api_host` is the local server only. The Content Security Policy is not widened for PostHog.
+- Test (phase 3, e2e): while capture runs, every request that leaves the page is recorded; the
+  test fails on any destination other than `/api/telemetry-team-capture/ingest` and the app's own
+  routes.
+
+**M3. Close the metadata channels.**
+
+- Locally in code: `capture_performance: false`, console-log capture off, network capture off.
+- The client rewrites pageview, `$current_url`, `$pathname`, `$referrer`, the page title and the
+  replay's meta `href` to the route template (for example `/session/:id`): no ids, no query, no
+  hash. The forwarder rewrites them again.
+- The canary (§3.2) also seeds a secret into the URL query and hash, into `document.title` (a chat
+  title), and into a request that would show up in performance entries. None may appear in any
+  payload.
+
+**M4. `$elements_chain` is stripped.** It carries `text=` and `attr__href` inline. The forwarder
+strips `$elements_chain` (or drops the event if stripping fails), on top of the `$el_text` and
+`attr__*` checks in §4.1. Unit test: an event with a chain holding `text=` and `attr__href` leaves
+the forwarder without them.
+
+**M5. Supply chain.** `posthog-js` is pinned to an exact version in the lockfile (no range) and
+lives in its own lazy chunk, loaded only when team capture is on. Bumps go through the normal
+Dependabot path, which Security signs. Test (phase 3): a build check fails if `posthog-js` appears
+in the main chunk or its version is a range.
+
+Notes from the review (not Musts): phases 1 and 3 go to Security before they open (§10).
 
 **The app gains a vendor SDK, narrowly.** ADR `260713-143958` says the app embeds no vendor SDK
 and has no autocapture. Draft ADR `261219-234651` amends exactly that clause for team capture:
@@ -344,12 +396,12 @@ Only Dorian can answer these. Nothing here assumes a yes.
 
 Each phase is one PR. No phase claims the feature works before phase 4.
 
-| #   | PR                                                  | What                                                                                                                                                             | Size |
-| --- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 1   | `feat(telemetry): team capture switch, person-only` | Config field + migration + seal; the two capabilities; config-door refusals; expiry timer; audit; all §2 tests; registry censuses                                | 3    |
-| 2   | `feat(telemetry): team capture forwarder`           | Ingest route, key in credential store or env, never-logged test, kill switches; spike that the recorder runs through the proxy (records the result in this spec) | 3    |
-| 3   | `feat(client): team capture recorder, masked`       | Lazy `posthog-js` load; frozen recorder options; `CaptureContent`, `captureChrome()`, lint rule; self-check; canary e2e (§3.2, §4.2); Settings row and sheet     | 5    |
-| 4   | `feat(client): team capture badge + public copy`    | Badge in header, PIP, phone; popover; /telemetry and docs copy; ADR accepted                                                                                     | 2    |
+| #   | PR                                                  | What                                                                                                                                                                                                                                   | Size |
+| --- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 1   | `feat(telemetry): team capture switch, person-only` | Config field + migration + seal; the two capabilities; config-door refusals; expiry timer; audit; all §2 tests; registry censuses                                                                                                      | 3    |
+| 2   | `feat(telemetry): team capture forwarder`           | Ingest route, key in credential store or env, never-logged test, kill switches; one-way forward (M1), URL rewrite (M3), `$elements_chain` strip (M4); spike that the recorder runs through the proxy (records the result in this spec) | 3    |
+| 3   | `feat(client): team capture recorder, masked`       | Lazy `posthog-js` load; frozen recorder options; `CaptureContent`, `captureChrome()`, lint rule; self-check; canary e2e (§3.2, §4.2, M3 seeds); no-remote-control, egress and chunk/pin checks (M1, M2, M5); Settings row and sheet    | 5    |
+| 4   | `feat(client): team capture badge + public copy`    | Badge in header, PIP, phone; popover; /telemetry and docs copy; ADR accepted                                                                                                                                                           | 2    |
 
 Phases 1 and 2 can build in parallel. Phase 3 needs the read door from phase 1. Phase 4 needs
 phase 3. Security reads phase 1 and phase 3 before they open (security paths); the Designer reads

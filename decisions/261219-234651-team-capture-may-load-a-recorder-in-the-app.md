@@ -34,6 +34,17 @@ the switch, the 14-day timer and the kill switches on every request. The recorde
 text, input and attribute masked, and message, canvas, browser, file and terminal areas blocked.
 It sends to its own PostHog project. Only a person can turn it on (spec `team-capture` §2).
 
+Three limits are part of this decision (Security's Musts M1, M2, M5, spec §7.1):
+
+- **No remote control.** Remote config, flags, surveys, site apps, heatmaps, the toolbar and any
+  external script loading are off in code. The recorder is bundled locally, never fetched from a
+  CDN. The forwarder is one-way: it accepts only snapshot and allowed-event batches and never
+  passes a PostHog response or config back to the browser.
+- **No CSP widening.** `api_host` is the local server only; nothing leaves the page except to
+  `/api/telemetry-team-capture/ingest`.
+- **Supply chain.** `posthog-js` is pinned to an exact version in the lockfile and lives in its own
+  lazy chunk. Its bumps go through the normal Dependabot path, which Security signs.
+
 ## Consequences
 
 ### Positive
