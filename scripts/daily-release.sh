@@ -29,7 +29,9 @@
 #   from the env. The release PR counts only from this repository's
 #   release-commit/vX.Y.Z branch, and the back-merge PR only from its
 #   release-backmerge/vX.Y.Z into main (backmerge_prs). REHEARSE=true marks a
-#   rehearsal's facts. The surfaces are read from their runs:
+#   rehearsal's facts. SLOT_DUE=false (daily-release.yml's `due` job: today's
+#   cut slot has not come or is used) marks `slotDue: false`; anything else is
+#   true. The surfaces are read from their runs:
 #   desktop-release.yml and publish-docker.yml find theirs by run title
 #   (`Desktop Release vX.Y.Z`, `Publish Docker Image vX.Y.Z`; a draft release
 #   alone is not "surfaces done"), and update-homebrew.yml has run once a
@@ -52,7 +54,10 @@
 #                          CONFLICTING; MERGEABLE or UNKNOWN waits). Never on a
 #                          rehearsal.
 #   WAIT <why>             something is running or a person must act
-#   NONE <why>             nothing to do
+#   NONE <why>             nothing to do. With nothing in flight and slotDue
+#                          false, `NONE today's slot is not due or already
+#                          used`: only a new cut waits for the slot; a release
+#                          in flight, and an owed HOMEBREW, never do
 #   REFUSE <why>           a read failed, or the request is not built yet
 # `pick` prints `P <sha>` for the newest main commit of the last WINDOW_HOURS
 #   (48) whose newest full run (FULL_RUN_WORKFLOWS, push or schedule on main)
@@ -78,10 +83,13 @@
 #   creates the draft release with them (APP_TOKEN, contents: write), or sets
 #   an existing draft's body to them (a published release is left alone only
 #   when desktop-release.yml has a run for the tag, which published it); then
-#   dispatches desktop-release.yml and publish-docker.yml on main with
-#   tag=vX.Y.Z, each only while it has no run for the tag (GH_TOKEN).
-# `homebrew` dispatches update-homebrew.yml on main once the release is
-#   published with its .dmg (GH_TOKEN).
+#   prints desktop-release.yml and publish-docker.yml, one a line, each only
+#   while it has no run for the tag (a running one counts).
+# `homebrew` prints update-homebrew.yml once the release is published with its
+#   .dmg.
+# Neither dispatches: daily-release.yml's last `advance` step does, with an app
+#   token that only it sees (DOR-5739), so each run's finish wakes the release.
+#   Their stdout is only those file names; anything else goes to stderr.
 # `backmerge` resolves R the same way, requires it one commit ahead of main's
 #   tip B with its parent as the merge base, and runs main's
 #   scripts/release/backmerge.ts (pick R onto the checkout of B, stamp the agent
@@ -206,6 +214,10 @@ decide() {
                 if (($i.publishDoneMinutes // 61) | type != "number" or . > 60) then
                   "REFUSE Release Publish for \($v) succeeded over an hour ago but npm does not show it"
                 else "WAIT Release Publish for \($v) succeeded; waiting for npm to show it" end
+              # Never retry by itself: a failed run may have published already,
+              # and a run that keeps failing would wake this flow forever.
+              elif ($i.publishFailed // "") != "" then
+                "REFUSE Release Publish for \($v) concluded \($i.publishFailed); a person re-dispatches it"
               else "PUBLISH \($i.version)" end
             elif $i.artifact == "none" then "WAIT no native artifact run for \($v) yet"
             elif $i.artifact == "pending" then "WAIT the native artifact build for \($v) is running"
@@ -221,6 +233,8 @@ decide() {
           else "WAIT \($v) is back-merged but main VERSION reads \($f.mainVersion)" end
       elif ($f.homebrewOwed | semver) then "HOMEBREW \($f.homebrewOwed)"
       elif $f.action == "advance" then "NONE no release in flight"
+      # Only a new cut waits for the slot; false only when SLOT_DUE said so.
+      elif $f.slotDue == false then "NONE today\u0027s slot is not due or already used"
       else stop($f) // "CUT"
       end' "$f" || err "could not decide"
 }
@@ -318,19 +332,25 @@ facts() {
     # Running, and when the newest success created after this version's newest
     # artifact run finished: its titles name no version, and npm can take
     # minutes to show what it published (Dec 19: a run in that gap published again).
-    local publishAt='-' publishMinutes='null'
+    # And how the newest finished run created after it ended: a failure is
+    # never retried by itself.
+    local publishAt='-' publishMinutes='null' publishLast='-' publishFailed=''
     # No artifact run time: '9999' sorts after every ISO time, so no run counts.
     [[ "$artifactAt" =~ $ISO_RE ]] || artifactAt='9999'
     if raw=$("$GH" api "repos/$REPO/actions/workflows/release-publish.yml/runs?per_page=10" \
       --jq "\"\\(any(.workflow_runs[]; .status != \"completed\")) \\([.workflow_runs[] | select(.status == \"completed\" and .conclusion == \"success\"
-        and (.created_at // \"\") > \"$artifactAt\")] | sort_by(.updated_at) | last | if . == null then \"-\" else .updated_at end)\"") &&
-      read -r inflightPublish publishAt <<<"$raw" && [[ "$inflightPublish" =~ ^(true|false)$ ]] &&
+        and (.created_at // \"\") > \"$artifactAt\")] | sort_by(.updated_at) | last | if . == null then \"-\" else .updated_at end) \([.workflow_runs[]
+        | select(.status == \"completed\" and (.created_at // \"\") > \"$artifactAt\")]
+        | sort_by(.created_at, .id) | last | if . == null then \"-\" else (.conclusion // \"-\") end)\"") &&
+      read -r inflightPublish publishAt publishLast <<<"$raw" && [[ "$inflightPublish" =~ ^(true|false)$ ]] &&
+      [[ "$publishLast" =~ ^[a-z_-]+$ ]] &&
       { [ "$publishAt" = - ] || { [[ "$publishAt" =~ $ISO_RE ]] &&
         publishMinutes=$(jq -n --arg now "$(now_iso)" --arg t "$publishAt" '($now | fromdateiso8601) - ($t | fromdateiso8601) | . / 60 | floor'); }; }; then :
     else
-      inflightPublish=false publishAt='-' publishMinutes='null'
+      inflightPublish=false publishAt='-' publishMinutes='null' publishLast='-'
       mark 'Release Publish runs'
     fi
+    [[ "$publishLast" =~ ^(failure|cancelled|timed_out|startup_failure)$ ]] && publishFailed=$publishLast
     # Before TAG: the whole gate for this version at P (the merge base), with
     # the branch tip, as Release Publish asks it: QA's GO and Security's part
     # for exactly this P, and every pick after it (DOR-5689).
@@ -344,11 +364,13 @@ facts() {
       --arg homebrew "$homebrew" --arg backmerge "$backmerge" --argjson publish "$inflightPublish" \
       --argjson bmPr "$bmPr" --arg bmMergeable "$bmMergeable" --argjson bmClosed "$bmClosed" \
       --arg tagGate "$tagGate" --arg publishAt "$publishAt" --argjson publishMinutes "$publishMinutes" \
+      --arg publishFailed "$publishFailed" \
       '{version: $version, branchSha: $sha, base: $base, pr: $pr, prNumber: $prNumber, tag: $tag,
         artifact: $artifact, onNpm: $onNpm, release: $release, dmg: ($dmg > 0), desktop: $desktop,
         docker: $docker, homebrew: $homebrew, backmerge: $backmerge, publishInFlight: $publish,
         publishDone: ($publishAt != "-"), publishDoneAt: (if $publishAt == "-" then null else $publishAt end),
         publishDoneMinutes: $publishMinutes,
+        publishFailed: (if $publishFailed == "" then null else $publishFailed end),
         backmergePr: $bmPr, backmergeMergeable: $bmMergeable, backmergeClosed: $bmClosed,
         tagGate: (if $tagGate == "" then null else $tagGate end)}')
   fi
@@ -390,10 +412,11 @@ facts() {
 
   jq -n --arg now "$(now_iso)" --arg action "${ACTION:-cut}" --arg hold "${DAILY_RELEASE_HOLD:-}" \
     --argjson rehearse "$([ "${REHEARSE:-}" = true ] && echo true || echo false)" \
+    --argjson slotDue "$([ "${SLOT_DUE:-true}" = false ] && echo false || echo true)" \
     --arg main "$main" --arg previous "$previous" --argjson inflight "$inflight" \
     --argjson holdIssue "$holdIssue" --argjson rollback "$rollback" --arg homebrewOwed "$homebrewOwed" \
     --arg previousWhy "$previousWhy" --args \
-    '{now: $now, action: $action, rehearse: $rehearse, hold: $hold, holdIssue: $holdIssue, mainVersion: $main, previous: $previous,
+    '{now: $now, action: $action, rehearse: $rehearse, slotDue: $slotDue, hold: $hold, holdIssue: $holdIssue, mainVersion: $main, previous: $previous,
       previousWhy: (if $previousWhy == "" then null else $previousWhy end),
       unreadable: $ARGS.positional, inflight: $inflight, rollback: $rollback,
       homebrewOwed: (if $homebrewOwed == "" then null else $homebrewOwed end)}' ${unreadable[@]+"${unreadable[@]}"}
@@ -669,7 +692,7 @@ surfaces() {
   desktop=$(surface_run desktop-release.yml "$DESKTOP_RUN" "$v") || err "could not read the desktop release runs"
   docker=$(surface_run publish-docker.yml "$DOCKER_RUN" "$v") || err "could not read the Docker runs"
   if [ "$desktop" != none ] && [ "$docker" != none ]; then
-    echo "Both surfaces have a run for v$v already."
+    echo "Both surfaces have a run for v$v already." >&2
     return 0
   fi
   if [ "$desktop" = none ]; then
@@ -698,13 +721,9 @@ surfaces() {
     fi
     [ "$raw" = "v$v true" ] || err "GitHub did not leave release v$v a draft for the tag"
     rm -rf "$work"
-    "$GH" workflow run desktop-release.yml --repo "$REPO" --ref main -f tag="v$v" || err "could not dispatch desktop-release.yml"
-    echo "Dispatched desktop-release.yml for v$v."
+    echo desktop-release.yml
   fi
-  if [ "$docker" = none ]; then
-    "$GH" workflow run publish-docker.yml --repo "$REPO" --ref main -f tag="v$v" || err "could not dispatch publish-docker.yml"
-    echo "Dispatched publish-docker.yml for v$v."
-  fi
+  [ "$docker" != none ] || echo publish-docker.yml
 }
 
 homebrew() {
@@ -712,8 +731,7 @@ homebrew() {
   raw=$("$GH" api "repos/$REPO/releases/tags/v$v" --jq '"\(.draft) \([.assets[]?.name | select(endswith(".dmg"))] | length)"') ||
     err "release v$v could not be read"
   [[ "$raw" =~ ^false\ [1-9][0-9]*$ ]] || err "release v$v is not published with a .dmg yet"
-  "$GH" workflow run update-homebrew.yml --repo "$REPO" --ref main -f tag="v$v" || err "could not dispatch update-homebrew.yml"
-  echo "Dispatched update-homebrew.yml for v$v."
+  echo update-homebrew.yml
 }
 
 backmerge() {
