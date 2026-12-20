@@ -127,10 +127,11 @@ export interface CloudCommandDeps {
    */
   resolveTelemetryInstanceId?: () => Promise<string | undefined>;
   /**
-   * Runs once the new key is saved: lifts a held account-link yes that this link
-   * carried (DOR-5723). Omitted in tests that don't exercise it.
+   * Runs once the new key is saved, with the usage-data id this link's
+   * descriptor carried, if any: marks it linked and lifts a held account-link
+   * yes (DOR-5723, DOR-5745). Omitted in tests that don't exercise it.
    */
-  onLinked?: () => Promise<void>;
+  onLinked?: (telemetryInstanceId: string | undefined) => Promise<void>;
   /**
    * What the account should call this computer (`dorkos cloud login --name`).
    * When omitted, the name it was last linked under, else the default for its
@@ -220,7 +221,7 @@ export async function runCloudLogin(deps: CloudCommandDeps): Promise<number> {
   // The new link has consumed the previous key's proof.
   configStore.setDot('cloud.previousLinkProof', null);
   // The key is saved, so the link worked; a failed release only keeps events anonymous.
-  await deps.onLinked?.().catch(() => undefined);
+  await deps.onLinked?.(telemetryInstanceId).catch(() => undefined);
 
   // Best-effort registration heartbeat so the instance appears in the account
   // registry immediately. A failure here never undoes the successful link — the

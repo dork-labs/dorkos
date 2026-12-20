@@ -2,10 +2,10 @@
  * @vitest-environment jsdom
  */
 import { describe, it, expect, vi, beforeEach, beforeAll, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMockTransport } from '@dorkos/test-utils';
+import { createMockTelemetrySinkView, createMockTransport } from '@dorkos/test-utils';
 import { useConfig, useUpdateConfig } from '@/layers/entities/config';
 import { TransportProvider } from '@/layers/shared/model';
 import { PrivacyTab } from '../ui/PrivacyTab';
@@ -68,11 +68,18 @@ function setConfig(telemetry: TelemetryState | null) {
 
 const updateMutate = vi.fn();
 
-/** The tab, with a transport for the Advanced section's own read. */
-function renderTab() {
+/**
+ * The tab, with a transport for the sink view the tab and Advanced section read.
+ *
+ * @param getTelemetrySinkView - The sink view read; the mock transport's own by default.
+ */
+function renderTab(
+  getTelemetrySinkView?: ReturnType<typeof createMockTransport>['getTelemetrySinkView']
+) {
+  const transport = createMockTransport(getTelemetrySinkView ? { getTelemetrySinkView } : {});
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <TransportProvider transport={createMockTransport()}>
+      <TransportProvider transport={transport}>
         <PrivacyTab />
       </TransportProvider>
     </QueryClientProvider>
@@ -187,7 +194,7 @@ describe('PrivacyTab', () => {
     expect(screen.queryByText(/scrubbed report to dorkos\.ai/)).toBeNull();
   });
 
-  it('reflects the current channel states', () => {
+  it('reflects the current channel states', async () => {
     setConfig({
       install: true,
       heartbeat: false,
@@ -197,7 +204,9 @@ describe('PrivacyTab', () => {
     });
     renderTab();
 
-    expect(screen.getByRole('switch', { name: /install counts/i })).toBeChecked();
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: /install counts/i })).toBeChecked()
+    );
     expect(screen.getByRole('switch', { name: /daily ping/i })).not.toBeChecked();
     expect(screen.getByRole('switch', { name: /feature-usage events/i })).toBeChecked();
     expect(screen.getByRole('switch', { name: /crash reports/i })).toBeChecked();
@@ -246,5 +255,65 @@ describe('PrivacyTab', () => {
 
     expect(screen.getByRole('switch', { name: /install counts/i })).toBeDisabled();
     expect(screen.getByRole('switch', { name: /crash reports/i })).toBeDisabled();
+  });
+
+  describe('with a kill switch on (DOR-5745)', () => {
+    const SWITCHES = [
+      /install counts/i,
+      /daily ping/i,
+      /feature-usage events/i,
+      /AI run/i,
+      /crash/i,
+    ];
+    const killed = () => vi.fn(async () => createMockTelemetrySinkView({ killSwitch: true }));
+
+    it('says so once at the top, in place of the explainer', async () => {
+      setConfig({ install: true, usage: true, userHasDecided: true });
+      renderTab(killed());
+      const line = (await screen.findByText('Telemetry is off on this computer')).parentElement!;
+      expect(line.id).toBe('privacy-kill-switch-line');
+      expect(line).not.toHaveAttribute('role');
+      expect(line).toHaveTextContent(
+        'Nothing is sent. Your choices below return when it’s lifted. Read the full contract.'
+      );
+      expect(screen.queryByText(/Nothing is shared unless a switch below is on/)).toBeNull();
+    });
+
+    it('shows every sharing switch off and locked, pointing at that line, whatever is stored', async () => {
+      setConfig({ install: true, heartbeat: true, usage: true, errorReporting: true });
+      renderTab(killed());
+      await screen.findByText('Telemetry is off on this computer');
+      for (const name of SWITCHES) {
+        const toggle = screen.getByRole('switch', { name });
+        expect(toggle).not.toBeChecked();
+        expect(toggle).toBeDisabled();
+        expect(toggle.getAttribute('aria-describedby')).toContain('privacy-kill-switch-line');
+      }
+      expect(
+        screen.getByText(
+          'A scrubbed report to dorkos.ai when something breaks. No error messages or full file paths.'
+        )
+      ).toBeInTheDocument();
+    });
+
+    it('never draws a stored on before the sink view answers', async () => {
+      setConfig({ install: true, usage: true });
+      let answer!: (view: ReturnType<typeof createMockTelemetrySinkView>) => void;
+      renderTab(
+        vi.fn(
+          () =>
+            new Promise<ReturnType<typeof createMockTelemetrySinkView>>(
+              (resolve) => (answer = resolve)
+            )
+        )
+      );
+      // Fails if the switch draws the stored on, to snap off once the kill switch arrives.
+      const toggle = screen.getByRole('switch', { name: /install counts/i });
+      expect(toggle).not.toBeChecked();
+      expect(toggle).toBeDisabled();
+      answer(createMockTelemetrySinkView({ killSwitch: false }));
+      await waitFor(() => expect(toggle).toBeChecked());
+      expect(toggle).toBeEnabled();
+    });
   });
 });
