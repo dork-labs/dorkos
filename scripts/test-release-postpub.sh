@@ -92,9 +92,16 @@ check 'record checks out nothing and runs no action' 0 "$(job record | grep -c '
 check 'a hand run counts only from main' "    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'" \
   "$(job due | grep '^    if:')"
 check 'check runs only when due' "    if: needs.due.outputs.due == 'true'" "$(job check | grep '^    if:')"
-check 'record runs after a pass or a fail only, even when check went red' \
-  "    if: \${{ always() && (needs.check.outputs.result == 'pass' || needs.check.outputs.result == 'fail') }}" \
+check 'record runs after a pass or a fail, even when check went red, or for a lost record' \
+  "    if: \${{ always() && (needs.check.outputs.result == 'pass' || needs.check.outputs.result == 'fail' || needs.due.outputs.due == 'record') }}" \
   "$(job record | grep '^    if:')"
+check 'due hands on the tag commit and a stored verdict' 'due version issue sha result run_id hash rows' \
+  "$(job due | block outputs '    ' | sed 's/:.*//; s/ //g' | paste -sd' ' -)"
+contains "record takes a check's verdict, else the one due stored" \
+  '      RESULT: ${{ needs.check.outputs.result || needs.due.outputs.result }}' "$(job record)"
+contains '... its rows too' '      ROWS: ${{ needs.check.outputs.rows || needs.due.outputs.rows }}' "$(job record)"
+contains '... and the tag commit from due' '      SHA: ${{ needs.due.outputs.sha }}' "$(job record)"
+contains '... and the run that checked' '      VERDICT_RUN: ${{ needs.due.outputs.run_id }}' "$(job record)"
 check 'every job has a time limit' 3 "$(grep -c '^    timeout-minutes:' "$wf")"
 
 # --- secrets, the event payload and actions ---
@@ -146,6 +153,15 @@ for ((i = 0; i < ${#args[@]}; i++)); do
   [ "${args[$i]}" = -f ] && printf '%s\n' "${args[$((i + 1))]}" >>"$FX/posted"
 done
 case "$*" in
+  *"/actions/artifacts/"*"/zip"*)
+    id=${all#*artifacts/}
+    id=${id%%/*}
+    [ -f "$FX/zip-$id.zip" ] || exit 1
+    cat "$FX/zip-$id.zip"
+    exit 0
+    ;;
+  *"/git/ref/tags/"*) f=ref ;;
+  *"/git/tags/"*) f="tagobj-${all##*/git/tags/}" f=${f%% *} ;;
   *"/actions/artifacts?name="*)
     [ -f "$FX/artifacts-broken" ] && exit 1
     name=${all#*artifacts?name=}
@@ -197,14 +213,16 @@ jq -n '[{number: 7, title: "QA GO needed: v0.150.0 at aaaa"}, {number: 12, title
   {number: 13, title: "QA GO needed: v0.150.0 at cccc", pull_request: {}}, {number: 14, title: "QA GO needed: v0.150.01 at dddd"},
   {number: 15, title: "Release watch: v0.150.0"}]' >"$FX/issues"
 echo '[]' >"$FX/comments"
+SHA=a7b66fd0c0ffee00000000000000000000000001 # made up
+jq -n --arg s "$SHA" '{object: {type: "commit", sha: $s}}' >"$FX/ref"
 latest v0.150.0 $((NOW - 3600))
 npm 0.150.0
-check 'due: a release an hour old, npm agreeing, no PASS yet' '0 due=true version=0.150.0 issue=12' "$(due)"
+check 'due: a release an hour old, npm agreeing, no PASS yet' "0 due=true version=0.150.0 issue=12 sha=$SHA" "$(due)"
 check '... reads releases/latest' yes "$(yn grep -qF 'repos/made-up/repo/releases/latest' "$GH_LOG")"
 check '... the issue is the newest QA GO issue for exactly this version, never a PR' yes \
   "$(yn grep -qF 'repos/made-up/repo/issues/12/comments' "$GH_LOG")"
 latest v0.150.0 $((NOW - 86400 + 60))
-check 'due: 23h59m old is still due' '0 due=true version=0.150.0 issue=12' "$(due)"
+check 'due: 23h59m old is still due' "0 due=true version=0.150.0 issue=12 sha=$SHA" "$(due)"
 latest v0.150.0 $((NOW - 90000))
 check 'due: 25 hours old is quietly over' '0 due=false' "$(due | cut -d' ' -f1-2)"
 contains '... and says why' 'over 25 hours ago' "$(cat "$tmp/due.out")"
@@ -215,8 +233,9 @@ contains '... loudly, naming the version' '::error::v0.150.0 was not checked wit
 latest v0.150.0 $((NOW - 90000 + 60))
 check 'due: still red at 24h59m' 1 "$(due | cut -d' ' -f1)"
 latest v0.150.0 $((NOW - 86400))
-art() { # <name> <created epoch> [expired]
-  jq -n --arg t "$(iso "$2")" --argjson x "${3:-false}" '{artifacts: [{name: "x", created_at: $t, expired: $x}]}' >"$FX/art-$1"
+art() { # <name> <created epoch> [expired] [id]
+  jq -n --arg t "$(iso "$2")" --argjson x "${3:-false}" --argjson id "${4:-1}" \
+    '{artifacts: [{id: $id, name: "x", created_at: $t, expired: $x}]}' >"$FX/art-$1"
 }
 art release-postpub-v0.150.0-pass $((NOW - 80000))
 check 'due: 24 hours with a PASS artifact is quietly over' '0 due=false' "$(due | cut -d' ' -f1-2)"
@@ -241,25 +260,25 @@ check 'due: a PASS already recorded stands down' '0 due=false' "$(due | cut -d' 
 contains '... and says so' 'already has a PASS' "$(cat "$tmp/due.out")"
 check '... without asking npm' 0 "$(grep -c registry.npmjs.org "$GH_LOG")"
 jq -n '[{user: {login: "made-up-person"}, body: "<!-- dorkos-postpub v1 version=0.150.0 state=pass -->"}]' >"$FX/comments"
-check "due: a person's copy of the PASS marker does not count" '0 due=true version=0.150.0 issue=12' "$(due)"
+check "due: a person's copy of the PASS marker does not count" "0 due=true version=0.150.0 issue=12 sha=$SHA" "$(due)"
 jq -n '[{user: {login: "github-actions[bot]"}, body: "<!-- dorkos-postpub v1 version=0.150.0 state=fail hash=0123456789ab -->"},
   {user: {login: "github-actions[bot]"}, body: "<!-- dorkos-postpub v1 version=0.149.0 state=pass -->"}]' >"$FX/comments"
-check "due: a FAIL, or another version's PASS, keeps it due" '0 due=true version=0.150.0 issue=12' "$(due)"
+check "due: a FAIL, or another version's PASS, keeps it due" "0 due=true version=0.150.0 issue=12 sha=$SHA" "$(due)"
 echo '[]' >"$FX/comments"
 jq -n '[{number: 7, title: "QA GO needed: v0.149.0 at aaaa"}]' >"$FX/issues"
-check 'due: no release-ok issue is still due, with no issue' '0 due=true version=0.150.0 issue=' "$(due)"
+check 'due: no release-ok issue is still due, with no issue' "0 due=true version=0.150.0 issue= sha=$SHA" "$(due)"
 art release-postpub-v0.150.0-pass $((NOW - 600))
 check 'due: with no issue, a PASS artifact stands down (no full check every hour)' '0 due=false' "$(due | cut -d' ' -f1-2)"
 art release-postpub-v0.150.0-pass $((NOW - 600)) true
-check 'due: an expired PASS artifact does not count' '0 due=true version=0.150.0 issue=' "$(due)"
+check 'due: an expired PASS artifact does not count' "0 due=true version=0.150.0 issue= sha=$SHA" "$(due)"
 rm -f "$FX/art-release-postpub-v0.150.0-pass"
 art release-postpub-v0.150.0-fail $((NOW - 3600))
 check 'due: the hourly net leaves a FAIL an hour old alone' '0 due=false' "$(EVENT=schedule due | cut -d' ' -f1-2)"
 contains '... and says when it re-checks' 're-checks a FAIL every 6 hours' "$(cat "$tmp/due.out")"
-check 'due: an event re-checks a FAIL at once' '0 due=true version=0.150.0 issue=' "$(EVENT=workflow_run due)"
-check 'due: so does a hand run' '0 due=true version=0.150.0 issue=' "$(EVENT=workflow_dispatch due)"
+check 'due: an event re-checks a FAIL at once' "0 due=true version=0.150.0 issue= sha=$SHA" "$(EVENT=workflow_run due)"
+check 'due: so does a hand run' "0 due=true version=0.150.0 issue= sha=$SHA" "$(EVENT=workflow_dispatch due)"
 art release-postpub-v0.150.0-fail $((NOW - 6 * 3600))
-check 'due: the hourly net re-checks a FAIL 6 hours old' '0 due=true version=0.150.0 issue=' "$(EVENT=schedule due)"
+check 'due: the hourly net re-checks a FAIL 6 hours old' "0 due=true version=0.150.0 issue= sha=$SHA" "$(EVENT=schedule due)"
 rm -f "$FX/art-release-postpub-v0.150.0-fail"
 touch "$FX/artifacts-broken"
 check 'due: unreadable marker artifacts fail' 1 "$(due | cut -d' ' -f1)"
@@ -286,7 +305,7 @@ npm 0.150.0
 jq -n '{action: "published", release: {tag_name: "v0.999.0", published_at: "2026-12-21T00:00:00Z"},
   workflow_run: {head_branch: "v0.999.0", display_title: "Publish Docker Image v0.999.0"}}' >"$tmp/event.json"
 check 'due: the version never comes from the event payload, even one naming another version' \
-  '0 due=true version=0.150.0 issue=12' "$(GITHUB_EVENT_PATH="$tmp/event.json" GITHUB_EVENT_NAME=release due)"
+  "0 due=true version=0.150.0 issue=12 sha=$SHA" "$(GITHUB_EVENT_PATH="$tmp/event.json" GITHUB_EVENT_NAME=release due)"
 check '... which is never read' 0 "$(grep -c '0.999.0' "$GH_LOG")"
 
 # --- check: postpub's exit codes ---
@@ -355,8 +374,8 @@ record() { # <result> [hash] [issue] [version]
   rm -f "$FX/posted"
   : >"$tmp/step-summary"
   PATH="$tmp/bin:$PATH" GITHUB_REPOSITORY=made-up/repo GITHUB_SERVER_URL=https://example.test GITHUB_RUN_ID=42 \
-    GITHUB_STEP_SUMMARY="$tmp/step-summary" VERSION="${4-0.150.0}" ISSUE="${3-12}" RESULT="$1" HASH="${2-}" ROWS="$rows" \
-    bash "$tmp/record.sh" >"$tmp/record.out" 2>&1
+    GITHUB_STEP_SUMMARY="$tmp/step-summary" VERSION="${4-0.150.0}" ISSUE="${3-12}" RESULT="$1" HASH="${2-}" ROWS="${R_ROWS-$rows}" \
+    SHA="${R_SHA-$SHA}" VERDICT_RUN="${R_RUN-}" bash "$tmp/record.sh" >"$tmp/record.out" 2>&1
   echo $?
 }
 posted() { if [ -f "$FX/posted" ]; then cat "$FX/posted"; fi; }
@@ -368,7 +387,8 @@ FAIL_M="<!-- dorkos-postpub v1 version=0.150.0 state=fail hash=$h1 -->"
 echo '[]' >"$FX/comments"
 check 'record: a PASS posts' 0 "$(record pass)"
 check '... on issue 12' yes "$(yn grep -qF -- '--method POST repos/made-up/repo/issues/12/comments' "$GH_LOG")"
-check '... its first line names the version' 'body=Post-publish check of v0.150.0: PASS. Every row passed.' "$(posted | head -n 1)"
+check "... its first line names the version and the tag's commit" \
+  "body=Post-publish check of v0.150.0 at \`$SHA\`: PASS. Every row passed." "$(posted | head -n 1)"
 contains '... with the run link' 'https://example.test/made-up/repo/actions/runs/42' "$(posted)"
 check '... ending with the PASS marker' "$PASS_M" "$(posted | grep -v '^$' | tail -n 1)"
 bot "$PASS_M"
@@ -376,7 +396,8 @@ check 'record: a second PASS posts nothing' '0 1' "$(record pass) $(calls)"
 check 'record: a FAIL after the PASS posts nothing' '0 1' "$(record fail "$h1") $(calls)"
 echo '[]' >"$FX/comments"
 check 'record: a FAIL posts' 0 "$(record fail "$h1")"
-check '... its first line names the version' 'body=Post-publish check of v0.150.0: FAIL.' "$(posted | head -n 1)"
+check "... its first line names the version and the tag's commit" \
+  "body=Post-publish check of v0.150.0 at \`$SHA\`: FAIL." "$(posted | head -n 1)"
 contains '... listing the failing rows' '3 docker' "$(posted)"
 check '... with one HTML comment in the whole body: the marker' 1 "$(posted | grep -c '<!--')"
 contains '... in a code block' '```text' "$(posted)"
@@ -408,6 +429,107 @@ check 'record: a bad version posts nothing' '1 0' "$(record pass '' 12 '0.150') 
 check 'record: an issue that is not a number posts nothing' '1 0' "$(record pass '' '12;x') $(calls)"
 rm -f "$FX/comments"
 check 'record: unreadable comments fail and post nothing' '1 ' "$(record pass) $(posted)"
+echo '[]' >"$FX/comments"
+check 'record: no tag commit posts nothing' '1 0' "$(R_SHA='' record pass) $(calls)"
+check 'record: a tag commit that is not a full SHA posts nothing' '1 0' "$(R_SHA=a7b66fd0 record pass) $(calls)"
+check 'record: a run id that is not a number posts nothing' '1 0' "$(R_RUN='7;x' record pass) $(calls)"
+
+# --- the tag's commit, read fresh ---
+jq -n '[{number: 12, title: "QA GO needed: v0.150.0 at bbbb"}]' >"$FX/issues"
+latest v0.150.0 $((NOW - 3600))
+npm 0.150.0
+check 'due: names the commit a lightweight tag points at' "0 due=true version=0.150.0 issue=12 sha=$SHA" "$(due)"
+check '... read from the tag itself' yes "$(yn grep -qF 'repos/made-up/repo/git/ref/tags/v0.150.0' "$GH_LOG")"
+TAGOBJ=00000000000000000000000000000000000000aa
+jq -n --arg s "$TAGOBJ" '{object: {type: "tag", sha: $s}}' >"$FX/ref"
+jq -n --arg s "$SHA" '{object: {type: "commit", sha: $s}}' >"$FX/tagobj-$TAGOBJ"
+check 'due: follows an annotated tag to its commit' "0 due=true version=0.150.0 issue=12 sha=$SHA" "$(due)"
+check '... never naming the tag object' 0 "$(grep -c "sha=$TAGOBJ" "$tmp/due.gho")"
+rm -f "$FX/tagobj-$TAGOBJ"
+check 'due: an annotated tag whose object does not read fails' 1 "$(due | cut -d' ' -f1)"
+jq -n '{object: {type: "tree", sha: "00000000000000000000000000000000000000bb"}}' >"$FX/ref"
+check 'due: a tag that names no commit fails' 1 "$(due | cut -d' ' -f1)"
+rm -f "$FX/ref"
+check 'due: an unreadable tag fails' '1 ' "$(due)"
+jq -n --arg s "$SHA" '{object: {type: "commit", sha: $s}}' >"$FX/ref"
+
+# --- a lost record: a stored verdict the record job never posted ---
+step_run 'Write the verdict marker' >"$tmp/writer.sh"
+check 'the verdict marker step was found' yes "$(yn grep -q 'verdict.txt' "$tmp/writer.sh")"
+marker_zip() { # <id> <result> <run id> [hash] [rows]: the check job's marker, written by its own step and zipped
+  rm -rf "$tmp/rt"
+  RUNNER_TEMP="$tmp/rt" VERSION=0.150.0 RESULT=$2 GITHUB_RUN_ID=$3 HASH="${4-}" ROWS="${5-}" bash "$tmp/writer.sh"
+  rm -f "$FX/zip-$1.zip"
+  (cd "$tmp/rt/verdict" && zip -q "$FX/zip-$1.zip" verdict.txt)
+}
+due_rows() { awk '/^rows<<POSTPUB_ROWS_END$/ {on = 1; next} /^POSTPUB_ROWS_END$/ {on = 0} on' "$tmp/due.gho"; }
+due_out() { sed -n "s/^$1=//p" "$tmp/due.gho"; }
+repost() { R_RUN=$(due_out run_id) R_ROWS=$(due_rows) record "$(due_out result)" "$(due_out hash)"; }
+
+marker_zip 501 fail 77 "$h1" "$rows"
+check 'the marker stores the version, result, run and hash on its first line' "v0.150.0 fail 77 $h1" \
+  "$(head -n 1 "$tmp/rt/verdict/verdict.txt")"
+art release-postpub-v0.150.0-fail $((NOW - 600)) false 501
+echo '[]' >"$FX/comments"
+check 'due: a FAIL artifact with no FAIL comment posts it again, with no check' \
+  "0 due=record version=0.150.0 issue=12 sha=$SHA result=fail run_id=77 hash=$h1" "$(due | cut -d' ' -f1-8)"
+check '... carrying the stored rows' "$rows" "$(due_rows)"
+check '... downloading that artifact' yes "$(yn grep -qF 'repos/made-up/repo/actions/artifacts/501/zip' "$GH_LOG")"
+check '... on the hourly net too, inside the 6 hours' 'due=record' "$(EVENT=schedule due | cut -d' ' -f2)"
+check 'record: the stored FAIL posts' 0 "$(repost)"
+check "... naming the version and the tag's commit" "body=Post-publish check of v0.150.0 at \`$SHA\`: FAIL." "$(posted | head -n 1)"
+contains '... the stored rows' '3 docker' "$(posted)"
+contains '... linking the run that checked' 'https://example.test/made-up/repo/actions/runs/77 (posted again by run 42' "$(posted)"
+check '... and the FAIL marker with its hash' "$FAIL_M" "$(posted | grep -v '^$' | tail -n 1)"
+bot "$FAIL_M"
+check 'due: once the FAIL comment is there, an event checks again as before' \
+  "0 due=true version=0.150.0 issue=12 sha=$SHA" "$(due)"
+check '... and the hourly net waits its 6 hours' '0 due=false' "$(EVENT=schedule due | cut -d' ' -f1-2)"
+bot '<!-- dorkos-postpub v1 version=0.150.0 state=fail hash=0123456789ab -->'
+check 'due: a FAIL comment for other rows does not count as this one' 'due=record' "$(due | cut -d' ' -f2)"
+echo '[]' >"$FX/comments"
+printf 'v0.150.0 fail 77\n' >"$tmp/rt/verdict/verdict.txt"
+rm -f "$FX/zip-501.zip"
+(cd "$tmp/rt/verdict" && zip -q "$FX/zip-501.zip" verdict.txt)
+check 'due: a FAIL marker with no hash (an older run) checks again as before' \
+  "0 due=true version=0.150.0 issue=12 sha=$SHA" "$(due)"
+contains '... with a warning' '::warning::release-postpub: the fail marker artifact of v0.150.0 does not read' "$(cat "$tmp/due.out")"
+rm -f "$FX/art-release-postpub-v0.150.0-fail"
+
+marker_zip 502 pass 78
+check 'the PASS marker carries no hash' 'v0.150.0 pass 78 -' "$(head -n 1 "$tmp/rt/verdict/verdict.txt")"
+art release-postpub-v0.150.0-pass $((NOW - 600)) false 502
+art release-postpub-v0.150.0-fail $((NOW - 3000)) false 501
+check 'due: a PASS artifact with no PASS comment posts it again, with no check' \
+  "0 due=record version=0.150.0 issue=12 sha=$SHA result=pass run_id=78 hash=" "$(due | cut -d' ' -f1-8)"
+check '... without asking npm' 0 "$(grep -c registry.npmjs.org "$GH_LOG")"
+check '... nor touching the older FAIL marker' 0 "$(grep -c 'artifacts/501/zip' "$GH_LOG")"
+check 'record: the stored PASS posts' 0 "$(repost)"
+check "... naming the version and the tag's commit" "body=Post-publish check of v0.150.0 at \`$SHA\`: PASS. Every row passed." \
+  "$(posted | head -n 1)"
+contains '... linking the run that checked' 'https://example.test/made-up/repo/actions/runs/78 (posted again by run 42' "$(posted)"
+check '... ending with the PASS marker' "$PASS_M" "$(posted | grep -v '^$' | tail -n 1)"
+bot "$FAIL_M"
+check 'due: an earlier FAIL comment does not stand in for the PASS' 'due=record' "$(due | cut -d' ' -f2)"
+bot "$PASS_M"
+check 'due: once the PASS comment is there, it stands down' '0 due=false' "$(due | cut -d' ' -f1-2)"
+check '... with no download' 0 "$(grep -c '/zip' "$GH_LOG")"
+echo '[]' >"$FX/comments"
+latest v0.150.0 $((NOW - 86400))
+check 'due: after 24 hours a lost PASS stays lost (the window holds)' '0 due=false' "$(due | cut -d' ' -f1-2)"
+latest v0.150.0 $((NOW - 3600))
+jq -n '[{number: 7, title: "QA GO needed: v0.149.0 at aaaa"}]' >"$FX/issues"
+check 'due: with no release-ok issue there is nothing to post again' '0 due=false' "$(due | cut -d' ' -f1-2)"
+jq -n '[{number: 12, title: "QA GO needed: v0.150.0 at bbbb"}]' >"$FX/issues"
+rm -f "$FX/zip-502.zip"
+check 'due: a PASS marker that does not download stands down as before' '0 due=false' "$(due | cut -d' ' -f1-2)"
+contains '... with a warning' '::warning::release-postpub: the pass marker artifact of v0.150.0 does not read' "$(cat "$tmp/due.out")"
+marker_zip 502 pass 78
+sed -i.bak 's/^v0.150.0 /v0.149.0 /' "$tmp/rt/verdict/verdict.txt"
+rm -f "$FX/zip-502.zip"
+(cd "$tmp/rt/verdict" && zip -q "$FX/zip-502.zip" verdict.txt)
+check "due: a marker naming another version is not posted" '0 due=false' "$(due | cut -d' ' -f1-2)"
+rm -f "$FX/art-release-postpub-v0.150.0-pass" "$FX/art-release-postpub-v0.150.0-fail"
 
 echo "release-postpub fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
