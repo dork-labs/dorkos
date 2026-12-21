@@ -123,6 +123,29 @@ check 'PR merged, no tag, the gate refuses: wait, naming why' \
   "WAIT the tag for v0.142.0 waits for release-gate.sh at P $A: no QA GO for v0.142.0 at P x; QA must post it" "$out"
 i '.tag = false'
 check 'PR merged, no tag, the gate not asked: wait' "WAIT the tag for v0.142.0 waits for release-gate.sh at P $A: it was not asked" "$out"
+# QA's GO alone is missing: release-qa.yml tests the branch tip B, cut at P (DOR-5740).
+qg="REFUSE no QA GO for v0.142.0 at P $A; QA must post it for this exact version and full P on a release-ok issue, with its provenance line"
+qwait="WAIT the tag for v0.142.0 waits for release-gate.sh at P $A: ${qg#REFUSE }"
+i ".tag = false | .tagGate = \"$qg\" | .qaRun = \"none\""
+check 'QA GO alone missing, no release-qa run: dispatch it for this version, P and tip' "QA 0.142.0 $A $B" "$out"
+i ".tag = false | .tagGate = \"$qg\" | .qaRun = \"none\" | .branchSha = \"$C\""
+check '... a pick moved the tip: dispatch for the new tip' "QA 0.142.0 $A $C" "$out"
+i ".tag = false | .tagGate = \"$qg\" | .qaRun = \"none\" | .branchSha = \"release\""
+check '... a tip that is not a SHA dispatches nothing' "$qwait" "$out"
+i ".tag = false | .tagGate = \"$qg\" | .qaRun = \"pending\""
+check '... a release-qa run going: wait, no dispatch' "WAIT release-qa for v0.142.0 at P ${A:0:12}, tip ${B:0:12}, is running" "$out"
+i ".tag = false | .tagGate = \"$qg\" | .qaRun = \"failure\""
+check '... a failed release-qa run: refuse, never dispatch again' "REFUSE release-qa failed for v0.142.0 at P ${A:0:12}, tip ${B:0:12}; see its run" "$out"
+i ".tag = false | .tagGate = \"$qg\" | .qaRun = \"success\""
+check '... a green run the gate still refuses: the gate answer stands' "$qwait" "$out"
+i ".tag = false | .tagGate = \"$qg\""
+check '... no release-qa read: the gate answer stands' "$qwait" "$out"
+i '.tag = false | .tagGate = "SHIP" | .qaRun = "none"'
+check '... the gate ships: tag, whatever the runs say' 'TAG 0.142.0' "$out"
+i ".tag = false | .tagGate = \"$qg\" | .qaRun = \"none\" | .base = \"main\""
+check '... a P that is not a SHA dispatches nothing' "WAIT the tag for v0.142.0 waits for release-gate.sh at P main: ${qg#REFUSE }" "$out"
+i ".tag = false | .tagGate = \"$qg\" | .qaRun = \"none\"" '.rehearse = true'
+check '... decided on a rehearsal too (the advance job skips it)' "QA 0.142.0 $A $B" "$out"
 i '.tag = false | .tagGate = "SHIP"' '.action = "advance"'
 check 'advance moves a release in flight' 'TAG 0.142.0' "$out"
 i '.tag = false | .tagGate = "SHIP"' '.hold = "x"'
@@ -327,8 +350,10 @@ case "$1" in
   facts) echo "{\"p\":\"$3\"}"; [ "$3" != "${GATE_UNREADABLE:-}" ] || exit 2 ;;
   decide) p=$(jq -r .p "$2")
     if grep -qxF "$p" "$FX/ship"; then echo SHIP
-    elif [ -f "$FX/signoffs" ] && grep -qxF "$p" "$FX/signoffs"; then echo "REFUSE ${SIGNOFF_REFUSAL:-no QA GO} for v0.141.0 at P $p; QA must post it for this exact version and full P on a release-ok issue, with its provenance line"
+    elif [ -f "$FX/signoffs" ] && grep -qxF "$p" "$FX/signoffs"; then echo "REFUSE ${SIGNOFF_REFUSAL:-no QA GO} for v${GATE_GO_VERSION:-0.141.0} at P $p; QA must post it for this exact version and full P on a release-ok issue, with its provenance line"
     else echo "REFUSE required check typecheck has no merge-queue run on P ${p:0:12}"; fi ;;
+  # release-qa.yml's newest run for the version and P, from $FX/qarun.
+  qa-run) [ -f "$FX/qarun" ] || exit 2; cat "$FX/qarun" ;;
 esac
 EOF
 export GATE="$tmp/gate"
@@ -403,6 +428,28 @@ facts
 check 'in flight, no tag, no QA GO for P: no tag' \
   "WAIT the tag for v0.142.0 waits for release-gate.sh at P $A: no QA GO for v0.141.0 at P $A; QA must post it for this exact version and full P on a release-ok issue, with its provenance line" \
   "$("$SCRIPT" decide "$tmp/facts.json")"
+check '... a GO refusal for another version reads no release-qa runs' no "$(grep -q 'gate qa-run' "$GH_LOG" && echo yes || echo no)"
+# The gate refuses for QA's GO alone, for this version and P (DOR-5740).
+export GATE_GO_VERSION=0.142.0
+echo none >"$tmp/fx/qarun"
+facts
+check 'QA GO alone missing: it reads the release-qa runs for this version, P and branch tip' yes \
+  "$(grep -qxF "gate qa-run 0.142.0 $A $B" "$GH_LOG" && echo yes || echo no)"
+check '... the same tip the gate was asked about' yes "$(grep -qxF "gate facts 0.142.0 $A $B" "$GH_LOG" && echo yes || echo no)"
+check '... none: dispatch release-qa for that tip' "none QA 0.142.0 $A $B" "$(jq -r .inflight.qaRun "$tmp/facts.json") $("$SCRIPT" decide "$tmp/facts.json")"
+echo pending >"$tmp/fx/qarun"
+facts
+check '... pending: wait' "WAIT release-qa for v0.142.0 at P ${A:0:12}, tip ${B:0:12}, is running" "$("$SCRIPT" decide "$tmp/facts.json")"
+echo failure >"$tmp/fx/qarun"
+facts
+check '... failure: refuse' "REFUSE release-qa failed for v0.142.0 at P ${A:0:12}, tip ${B:0:12}; see its run" "$("$SCRIPT" decide "$tmp/facts.json")"
+echo started >"$tmp/fx/qarun"
+facts
+check '... an answer that is not one of the four is unreadable' 'REFUSE unreadable: release-qa runs' "$("$SCRIPT" decide "$tmp/facts.json")"
+rm "$tmp/fx/qarun"
+facts
+check '... an unreadable run list refuses' 'REFUSE unreadable: release-qa runs' "$("$SCRIPT" decide "$tmp/facts.json")"
+unset GATE_GO_VERSION
 rm "$tmp/fx/signoffs"
 check 'facts makes no write call' no "$(grep -qE -- '--method|-X |-f ' "$GH_LOG" && echo yes || echo no)"
 
@@ -943,7 +990,8 @@ check 'the format error never echoes bad_version' no "$(job plan | grep -E '::er
 # names a workflow that exists; only a trusted wake reaches `plan`, and nothing
 # of the waking run passes `due`.
 listened=$(awk '/^  workflow_run:$/ {on = 1; next} on && /^  [a-z_]+:/ {exit} on && /^      - / {sub(/^      - /, ""); print}' "$wf")
-check 'the release wakes on its own sub-workflows and four scheduled ones' 10 "$(grep -c . <<<"$listened")"
+check 'the release wakes on its own sub-workflows, release-qa and four scheduled ones' 11 "$(grep -c . <<<"$listened")"
+check 'release-qa finishing wakes the release' yes "$(grep -qx 'release-qa' <<<"$listened" && echo yes || echo no)"
 # GitHub drops many scheduled ticks (ledger 261221-151944): independent
 # scheduled workflows wake the cut too. None of them runs once per pull request.
 for n in red-budget release-watch review-redispatch ci-steward; do
@@ -956,6 +1004,56 @@ names=$(sed -n 's/^name: *//p' "$repo_root"/.github/workflows/*.yml "$repo_root"
 while read -r n; do
   check "workflow_run names an existing workflow: $n" yes "$(grep -qxF -- "$n" <<<"$names" && echo yes || echo no)"
 done <<<"$listened"
+# What can start a wake source (Security, Dec 21). Every workflow the release
+# wakes on, and every workflow that in turn wakes one of those, starts only from
+# a schedule, a dispatch, a push or such a workflow_run: nothing an outsider
+# can start (a pull request, a comment, an issue, a fork, a star). The trust
+# step below refuses those events as well; this keeps them out of the sources.
+# on_keys <file>: the trigger names under a block `on:`; INLINE for any other form.
+on_keys() {
+  awk '/^on:/ {if ($0 != "on:") {print "INLINE"; exit} on = 1; next}
+    on && /^[^ #]/ {exit} on && /^  [A-Za-z_]+:/ {sub(/^  /, ""); sub(/:.*/, ""); print}' "$1"
+}
+# wr_sources <file>: the workflows its `on.workflow_run` names, either list form.
+wr_sources() {
+  awk '/^on:$/ {on = 1; next} on && /^[^ #]/ {exit}
+    on && /^  [A-Za-z_]+:/ {w = ($0 ~ /^  workflow_run:/); l = 0; next}
+    w && /^    workflows:/ {s = $0; sub(/^    workflows: */, "", s); sub(/ +#.*/, "", s)
+      if (s == "") {l = 1; next}
+      gsub(/[][]/, "", s); n = split(s, a, ",")
+      for (i = 1; i <= n; i++) {x = a[i]; gsub(/^ +| +$/, "", x); gsub(/["\047]/, "", x); print x}
+      next}
+    w && l && /^      - / {x = $0; sub(/^      - /, "", x); sub(/ +#.*/, "", x); gsub(/["\047]/, "", x); print x; next}
+    w && l && /^    [A-Za-z_]/ {l = 0}' "$1"
+}
+check 'wr_sources reads the release list itself' "$listened" "$(wr_sources "$wf")"
+check 'wr_sources reads the inline form' $'Release Publish\nCLI Smoke Test' \
+  "$(wr_sources "$repo_root/.github/workflows/release-watch.yml")"
+queue=$listened
+seen=''
+while [ -n "$queue" ]; do
+  n=$(head -n 1 <<<"$queue")
+  queue=$(tail -n +2 <<<"$queue")
+  grep -qxF -- "$n" <<<"$seen" && continue
+  seen=$(printf '%s\n%s' "$seen" "$n")
+  files=$(grep -lxF -- "name: $n" "$repo_root"/.github/workflows/*.yml "$repo_root"/.github/workflows/*.yaml 2>/dev/null)
+  check "wake source has one workflow file: $n" 1 "$(grep -c . <<<"$files")"
+  f=$(head -n 1 <<<"$files")
+  [ -n "$f" ] || continue
+  keys=$(on_keys "$f")
+  check "wake source has triggers in block form: $n" yes "$([ -n "$keys" ] && [ "$keys" = "$(grep -vx INLINE <<<"$keys")" ] && echo yes || echo no)"
+  check "wake source starts only from a schedule, a dispatch, a push or a workflow_run: $n" '' \
+    "$(grep -vxE 'schedule|workflow_dispatch|push|workflow_run' <<<"$keys" | paste -sd' ' -)"
+  if grep -qx workflow_run <<<"$keys"; then
+    src=$(wr_sources "$f")
+    check "wake source names what wakes it: $n" yes "$([ -n "$src" ] && echo yes || echo no)"
+    queue=$(printf '%s\n%s' "$queue" "$src" | grep .)
+  fi
+done
+# Today: the seven release workflows and the four scheduled wakes; release-watch
+# and review-redispatch also wake on Release Publish and CLI Smoke Test, which
+# are already sources. None of the eleven runs for a pull request.
+check 'every wake source, one hop on, was read' 11 "$(grep -c . <<<"$seen")"
 contains 'due goes on only for a schedule or a trusted event' \
   "contains(fromJSON('[\"schedule\",\"workflow_dispatch\",\"workflow_run\",\"push\"]'), github.event.workflow_run.event)" "$(job due)"
 contains 'plan needs a trusted wake, never the slot alone' \
@@ -980,6 +1078,9 @@ check 'trust: the native artifact on its tag' true "$(trusted workflow_run workf
 check 'trust: CLI Smoke Test after a push to main' true "$(trusted workflow_run push main dork-labs/dorkos)"
 check 'trust: never a pull request run' false "$(trusted workflow_run pull_request main dork-labs/dorkos)"
 check 'trust: never a pull_request_target run' false "$(trusted workflow_run pull_request_target main dork-labs/dorkos)"
+for ev in issue_comment issues discussion discussion_comment fork watch pull_request_review pull_request_review_comment merge_group repository_dispatch ''; do
+  check "trust: never a run started by '$ev'" false "$(trusted workflow_run "$ev" main dork-labs/dorkos)"
+done
 check 'trust: never a feature branch' false "$(trusted workflow_run push feature/x dork-labs/dorkos)"
 check 'trust: never a release branch' false "$(trusted workflow_run workflow_dispatch release/v0.142.0 dork-labs/dorkos)"
 check 'trust: never a tag-like branch' false "$(trusted workflow_run workflow_dispatch v0.142.0-x dork-labs/dorkos)"
@@ -999,25 +1100,25 @@ contains 'advance: actions write for the fallback dispatches, and the refusal is
 # The dispatch token (DOR-5739): minted only for a step that dispatches and
 # only once it left something to dispatch; read in one place, a step that runs
 # nothing but the literal dispatches.
-contains 'dispatch token: minted only for tag, publish, surfaces and homebrew, with something to dispatch' \
-  $'contains(fromJSON(\'["tag","publish","surfaces","homebrew"]\'), needs.plan.outputs.step) &&\n          steps.take.outputs.dispatch != \'\'' "$(mint dispatch-token)"
+contains 'dispatch token: minted only for qa, tag, publish, surfaces and homebrew, with something to dispatch' \
+  $'contains(fromJSON(\'["qa","tag","publish","surfaces","homebrew"]\'), needs.plan.outputs.step) &&\n          steps.take.outputs.dispatch != \'\'' "$(mint dispatch-token)"
 check 'dispatch token: read once in the whole file' 1 "$(grep -c 'dispatch-token.outputs.token' "$wf")"
 dstep=$(awk '/name: Dispatch the step.s workflows/ {on = 1} on && /^      - / && seen {exit} on {seen = 1; print}' <<<"$adv")
 contains 'dispatch token: GH_TOKEN of the dispatch step, the workflow token when it was not minted' \
   '          GH_TOKEN: ${{ steps.dispatch-token.outputs.token || github.token }}' "$dstep"
 check 'dispatch token: the mint may fail (until the app has Actions: write)' '        continue-on-error: true' \
   "$(mint dispatch-token | grep 'continue-on-error')"
-check 'dispatch step: runs with something to dispatch, minted or not' \
-  $'        if: >-\n          contains(fromJSON(\'["tag","publish","surfaces","homebrew"]\'), needs.plan.outputs.step) &&\n          steps.take.outputs.dispatch != \'\'' \
+check 'dispatch step: runs with something to dispatch, minted or not, the qa step too' \
+  $'        if: >-\n          contains(fromJSON(\'["qa","tag","publish","surfaces","homebrew"]\'), needs.plan.outputs.step) &&\n          steps.take.outputs.dispatch != \'\'' \
   "$(grep -A2 '^        if:' <<<"$dstep")"
 check 'dispatch step: its if no longer needs the mint' no "$(grep -A2 '^        if:' <<<"$dstep" | grep -F 'dispatch-token' >/dev/null && echo yes || echo no)"
 contains 'dispatch step: knows whether the app token was minted' "          APP_TOKEN_MINTED: \${{ steps.dispatch-token.outcome == 'success' }}" "$dstep"
 check 'dispatch step: runs no repo script, writes no env or output' no \
   "$(grep -qE 'tools/|bash |\./|GITHUB_ENV|GITHUB_OUTPUT|GITHUB_PATH|node |python' <<<"$dstep" && echo yes || echo no)"
-check 'every dispatch in the workflow is in the dispatch step' "5 5" \
+check 'every dispatch in the workflow is in the dispatch step' "6 6" \
   "$(grep -cE '^ +gh workflow run' "$wf") $(grep -cE '^ +gh workflow run' <<<"$dstep")"
-check 'every dispatch names a fixed workflow file, on main or v$VERSION' 5 \
-  "$(grep -cE 'gh workflow run (browser-native-release-artifact|release-publish|desktop-release|publish-docker|update-homebrew)\.yml --repo "\$REPO" --ref (main|"v\$VERSION")( |$)' <<<"$dstep")"
+check 'every dispatch names a fixed workflow file, on main or v$VERSION' 6 \
+  "$(grep -cE 'gh workflow run (release-qa|browser-native-release-artifact|release-publish|desktop-release|publish-docker|update-homebrew)\.yml --repo "\$REPO" --ref (main|"v\$VERSION")( |$)' <<<"$dstep")"
 check 'dispatch step: the version is checked before the first dispatch' yes \
   "$(awk '/\[\[ "\$VERSION" =~ \^\(0\|\[1-9\]\[0-9\]\*\)/ && !v {v = NR} /gh workflow run/ && !d {d = NR} END {print (v && d && v < d) ? "yes" : "no"}' <<<"$dstep")"
 check 'the scripts dispatch nothing themselves' 0 "$(grep -c '"$GH" workflow run' "$SCRIPT")"
@@ -1027,8 +1128,10 @@ drun=$(awk '/^        run: \|$/ {on = 1; next} on {sub(/^          /, ""); print
 # run-list read in dlog.api with its token; the Nth read of a
 # workflow's runs (LISTED_AT, default 1) and later ones list a new run of it.
 # With RUN_URL set it prints the new run's URL, as gh 2.x does, for run
-# 4242<n>; runs/<id> answers that run's path (RUN_PATH overrides it) from the
-# RUN_SHOWN_AT-th read on (default 1), and nothing before.
+# 4242<n>; runs/<id> answers that run, through the step's own --jq, from the
+# RUN_SHOWN_AT-th read on (default 1), and nothing before: its path, event
+# workflow_dispatch and the ref it was dispatched on, unless RUN_PATH,
+# RUN_EVENT or RUN_BRANCH ('null' for a JSON null) override them.
 mkdir -p "$tmp/dbin"
 cat >"$tmp/dbin/gh" <<'EOF'
 #!/usr/bin/env bash
@@ -1037,7 +1140,8 @@ if [ "$1 $2" = "workflow run" ]; then
   printf '%s\n' "$GH_TOKEN" >>"$DLOG.tok"
   if [ -n "${RUN_URL:-}" ]; then
     id=4242$(grep -c . "$DLOG")
-    printf '%s\n' "$3" >"$DLOG.run.$id"
+    # <workflow> --repo <repo> --ref <ref>: the file and the ref, one a line.
+    printf '%s\n%s\n' "$3" "$7" >"$DLOG.run.$id"
     echo "$RUN_URL/actions/runs/$id"
   fi
   exit 0
@@ -1051,20 +1155,23 @@ case "$2" in
       echo 'gh: Not Found (HTTP 404)' >&2
       exit 1
     }
-    echo "${RUN_PATH:-.github/workflows/$(cat "$DLOG.run.$id")}"
+    jq -n --arg p "${RUN_PATH:-.github/workflows/$(sed -n 1p "$DLOG.run.$id")}" \
+      --arg e "${RUN_EVENT:-workflow_dispatch}" --arg b "${RUN_BRANCH:-$(sed -n 2p "$DLOG.run.$id")}" \
+      '{path: $p, event: $e, head_branch: (if $b == "null" then null else $b end)}' | jq -r "$4"
     exit 0
     ;;
 esac
 wf=${2#*/workflows/}
 wf=${wf%%/*}
 n=$(grep -c "/workflows/$wf/" "$DLOG.api")
-case "$wf" in desktop-release.yml) t='Desktop Release v0.142.0' ;; publish-docker.yml) t='Publish Docker Image v0.142.0' ;; *) t=x ;; esac
+case "$wf" in desktop-release.yml) t='Desktop Release v0.142.0' ;; publish-docker.yml) t='Publish Docker Image v0.142.0' ;;
+  release-qa.yml) t=${QA_TITLE:-"release-qa v0.142.0 $P $TIP"} ;; *) t=x ;; esac
 runs="{\"created_at\":\"2000-01-01T00:00:00Z\",\"display_title\":\"$t\"}"
 [ "$n" -lt "${LISTED_AT:-1}" ] || runs="$runs,{\"created_at\":\"2999-01-01T00:00:00Z\",\"display_title\":\"$t\"}"
 echo "{\"workflow_runs\":[$runs]}" | jq -r "$4"
 EOF
 chmod +x "$tmp/dbin/gh"
-dispatched() { # <STEP> <VERSION> <DISPATCH> [TIP] [BASE]: rc, then each dispatch
+dispatched() { # <STEP> <VERSION> <DISPATCH> [TIP] [BASE] [P]: rc, then each dispatch
   : >"$tmp/dlog"
   : >"$tmp/dlog.api"
   : >"$tmp/dlog.tok"
@@ -1072,7 +1179,7 @@ dispatched() { # <STEP> <VERSION> <DISPATCH> [TIP] [BASE]: rc, then each dispatc
   local tok=app-token minted=true
   [ -z "${FALLBACK:-}" ] || tok=wf-token minted=false
   PATH="$tmp/dbin:$PATH" DLOG=$tmp/dlog DISPATCH_POLL_SECONDS=0 GH_TOKEN=$tok APP_TOKEN_MINTED=$minted READ_TOKEN=wf-token \
-    STEP=$1 VERSION=$2 DISPATCH=$3 TIP=${4:-} BASE=${5:-} REPO=made-up/repo bash -c "$drun" >"$tmp/d.out" 2>&1
+    STEP=$1 VERSION=$2 DISPATCH=$3 TIP=${4:-} BASE=${5:-} P=${6:-} REPO=made-up/repo bash -c "$drun" >"$tmp/d.out" 2>&1
   echo "$? $(paste -sd'|' - <"$tmp/dlog")"
 }
 check 'dispatch step: the tag starts the artifact build on the tag' \
@@ -1124,6 +1231,28 @@ check 'dispatch step: a run shown on the third read by id: success' '0 3' \
 check 'dispatch step: a run id of another workflow fails at once' '1 1' \
   "$(RUN_URL=$u RUN_PATH=.github/workflows/deploy.yml dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
 contains 'dispatch step: a run of another workflow says so' '::error::daily-release: dispatched update-homebrew.yml for v0.142.0, but run 42421 is not a run of it' "$(cat "$tmp/d.out")"
+# The run read back by id must be a dispatch, on the ref the dispatch named
+# (Security, Dec 21): main, or the tag for the native artifact build.
+check 'dispatch step: right workflow, event and branch: success' '0 1' \
+  "$(RUN_URL=$u dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
+check 'dispatch step: the artifact run on its tag: success' '0 1' \
+  "$(RUN_URL=$u dispatched tag 0.142.0 browser-native-release-artifact.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
+for ev in push pull_request workflow_run schedule null; do
+  check "dispatch step: a run started by $ev fails at once" '1 1' \
+    "$(RUN_URL=$u RUN_EVENT=$ev dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
+done
+contains 'dispatch step: a run of another event says so' '::error::daily-release: dispatched update-homebrew.yml for v0.142.0, but run 42421 is not a dispatch of it on main; the next wake reads the state again.' "$(cat "$tmp/d.out")"
+for br in feature/x release/v0.142.0 v0.142.0 main-x null; do
+  check "dispatch step: a main dispatch whose run is on $br fails at once" '1 1' \
+    "$(RUN_URL=$u RUN_BRANCH=$br dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
+done
+for br in main v0.142.1 v0.142.0-x null; do
+  check "dispatch step: the artifact dispatch whose run is on $br fails at once" '1 1' \
+    "$(RUN_URL=$u RUN_BRANCH=$br dispatched tag 0.142.0 browser-native-release-artifact.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
+done
+contains 'dispatch step: a run on another ref says so' '::error::daily-release: dispatched browser-native-release-artifact.yml for v0.142.0, but run 42421 is not a dispatch of it on v0.142.0; the next wake reads the state again.' "$(cat "$tmp/d.out")"
+check 'dispatch step: a branch with a field separator in it fails at once' '1 1' \
+  "$(RUN_URL=$u RUN_BRANCH='main|main' dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
 check 'dispatch step: a run id never shown fails after 18 reads' '1 18' \
   "$(RUN_URL=$u RUN_SHOWN_AT=99 dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
 contains 'dispatch step: a run id never shown says so' '::error::daily-release: dispatched update-homebrew.yml for v0.142.0 as run 42421, but GitHub showed no such run within 90 s' "$(cat "$tmp/d.out")"
@@ -1149,6 +1278,46 @@ check 'dispatch step: no app token: the workflow token dispatches' wf-token "$(p
 contains 'dispatch step: no app token: it warns the finish wakes nothing' \
   "::warning::daily-release: no dispatch app token (the merge-tail app needs Actions: write), so this dispatches with the workflow token. Its run's finish will not wake the release; the 20-minute net carries the next step." \
   "$(cat "$tmp/d.out")"
+# release-qa.yml (DOR-5740): the qa step only, on main, with the version, P and tip.
+check 'dispatch step: QA starts release-qa on main with the version, P and tip' \
+  "0 workflow run release-qa.yml --repo made-up/repo --ref main -f version=0.142.0 -f p=$A -f tip=$B" \
+  "$(dispatched qa 0.142.0 release-qa.yml "$B" '' "$A")"
+check 'dispatch step: the release-qa run is looked for among dispatches on main' \
+  'wf-token repos/made-up/repo/actions/workflows/release-qa.yml/runs?event=workflow_dispatch&branch=main&per_page=50' \
+  "$(dispatched qa 0.142.0 release-qa.yml "$B" '' "$A" >/dev/null; cat "$tmp/dlog.api")"
+check 'dispatch step: release-qa from another step dispatches nothing' '1 ' "$(dispatched tag 0.142.0 release-qa.yml "$B" '' "$A")"
+check 'dispatch step: release-qa with a short P dispatches nothing' '1 ' "$(dispatched qa 0.142.0 release-qa.yml "$B" '' "${A:0:12}")"
+check 'dispatch step: release-qa with no P dispatches nothing' '1 ' "$(dispatched qa 0.142.0 release-qa.yml "$B")"
+check 'dispatch step: release-qa with a short tip dispatches nothing' '1 ' "$(dispatched qa 0.142.0 release-qa.yml "${B:0:12}" '' "$A")"
+check 'dispatch step: release-qa with no tip dispatches nothing' '1 ' "$(dispatched qa 0.142.0 release-qa.yml '' '' "$A")"
+check 'dispatch step: the QA step dispatches nothing else' '1 ' "$(dispatched qa 0.142.0 update-homebrew.yml "$B" '' "$A")"
+check 'dispatch step: a release-qa run is listed only under its exact run name' \
+  "1 workflow run release-qa.yml --repo made-up/repo --ref main -f version=0.142.0 -f p=$A -f tip=$B" \
+  "$(QA_TITLE="release-qa v0.142.0 $A" dispatched qa 0.142.0 release-qa.yml "$B" '' "$A")"
+check 'dispatch step: a run for the same P at another tip is not the one it started' \
+  "1 workflow run release-qa.yml --repo made-up/repo --ref main -f version=0.142.0 -f p=$A -f tip=$B" \
+  "$(QA_TITLE="release-qa v0.142.0 $A $C" dispatched qa 0.142.0 release-qa.yml "$B" '' "$A")"
+contains 'advance: qa sets the dispatch, its P and its tip' $'            qa)\n              # release-qa.yml re-derives P on main, and fails when it differs\n              # or the branch is no longer at this tip.\n              [[ "$QA_P" =~ ^[0-9a-f]{40}$ ]] || exit 1\n              [[ "$QA_TIP" =~ ^[0-9a-f]{40}$ ]] || exit 1\n              dispatch=release-qa.yml\n              { echo "p=$QA_P"; echo "tip=$QA_TIP"; } >>"$GITHUB_OUTPUT"' "$adv"
+contains 'advance: P comes from the plan through env' '      QA_P: ${{ needs.plan.outputs.p }}' "$adv"
+contains 'advance: the tip comes from the plan through env' '      QA_TIP: ${{ needs.plan.outputs.qa_tip }}' "$adv"
+contains 'plan: qa_tip is the step summary output, apart from the tag tip' '      qa_tip: ${{ steps.plan.outputs.qa_tip }}' "$(job plan)"
+contains 'plan: the tag tip is still the one decide read' '      tip: ${{ steps.decide.outputs.tip }}' "$(job plan)"
+contains 'advance runs the qa step' "contains(fromJSON('[\"qa\",\"tag\",\"publish\",\"surfaces\",\"homebrew\",\"backmerge\",\"rebackmerge\"]'), needs.plan.outputs.step)" "$adv"
+# The plan's outputs for `QA <X.Y.Z> <P> <tip>`: the step, its version, P and tip.
+mkdir -p "$tmp/rt"
+stepout() {
+  local decision=$1
+  env -u LIVE_VAR -u PLAN_EXIT DECISION="$decision" P='' RUNNER_TEMP="$tmp/rt" "$SCRIPT" step-outputs 2>/dev/null | grep -E '^(step|version|p|qa_tip)=' | paste -sd' ' -
+}
+check 'step outputs: QA names the step, version, P and tip' "step=qa version=0.142.0 p=$A qa_tip=$B" "$(stepout "QA 0.142.0 $A $B")"
+check 'step outputs: a QA with no tip (the old form) is no step' 'step=none version= p= qa_tip=' "$(stepout "QA 0.142.0 $A")"
+check 'step outputs: a QA with a short tip is no step' 'step=none version= p= qa_tip=' "$(stepout "QA 0.142.0 $A ${B:0:12}")"
+check 'step outputs: a QA with a short P is no step' 'step=none version= p= qa_tip=' "$(stepout "QA 0.142.0 ${A:0:12} $B")"
+check 'step outputs: a QA with more after it is no step' 'step=none version= p= qa_tip=' "$(stepout "QA 0.142.0 $A $B x")"
+check 'step outputs: a QA with a bad version is no step' 'step=none version= p= qa_tip=' "$(stepout "QA 0.142 $A $B")"
+check 'step outputs: TAG names no QA tip' 'step=tag version=0.142.0 p= qa_tip=' "$(stepout "TAG 0.142.0")"
+contains 'the summary names the release-qa dispatch' "Decision: **QA for v0.142.0**: dispatch \`release-qa.yml\` on main with \`version=0.142.0\`, \`p=$A\` and \`tip=$B\`" \
+  "$(env -u LIVE_VAR DECISION="QA 0.142.0 $A $B" RUNNER_TEMP="$tmp/rt" "$SCRIPT" step-outputs 2>&1 >/dev/null)"
 check 'dispatch step: the read token is the workflow token' '          READ_TOKEN: ${{ github.token }}' "$(grep 'READ_TOKEN:' <<<"$dstep")"
 check 'dispatch step: every gh api call carries READ_TOKEN' "$(grep -c 'gh api' <<<"$dstep")" "$(grep -c 'GH_TOKEN=$READ_TOKEN gh api' <<<"$dstep")"
 contains "advance: main's tools at github.sha" $'          ref: ${{ github.sha }}\n          path: tools' "$adv"
@@ -1160,7 +1329,7 @@ check 'advance: no expression inside a run block' no \
 contains 'advance: surfaces with its own token' 'APP_TOKEN=$SURFACES_TOKEN bash tools/scripts/daily-release.sh surfaces "$VERSION"' "$adv"
 contains 'advance: back-merge with its own token, on the checkout of B' 'APP_TOKEN=$BACKMERGE_TOKEN bash tools/scripts/daily-release.sh backmerge "$VERSION" main "$B"' "$adv"
 contains 'advance: Homebrew with the workflow token only' 'bash tools/scripts/daily-release.sh homebrew "$VERSION"' "$adv"
-contains 'the plan job passes homebrew on' 'cut | rollback | tag | publish | surfaces | homebrew | backmerge | rebackmerge)' "$(cat "$repo_root/scripts/release/daily-release-summary.sh")"
+contains 'the plan job passes homebrew on' 'cut | rollback | qa | tag | publish | surfaces | homebrew | backmerge | rebackmerge)' "$(cat "$repo_root/scripts/release/daily-release-summary.sh")"
 # The run titles the facts look for are the ones the surface workflows set.
 dr=$(sed -n "s/^DESKTOP_RUN='\(.*\)'$/\1/p" "$SCRIPT")
 dk=$(sed -n "s/^DOCKER_RUN='\(.*\)'$/\1/p" "$SCRIPT")

@@ -1,0 +1,413 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2016 # the checks look for literal ${{ }} and $VAR text
+# Fixtures for .github/workflows/release-postpub.yml and
+# scripts/release/release-postpub.sh: the workflow's shape (triggers, the
+# permissions of each job, no secrets, pinned actions, event data only through
+# env) read from the YAML; then `due` and `check` run for real against a
+# stubbed gh, curl and postpub.sh, and the record step is pulled out of the
+# YAML and run against the same stubbed gh. Needs bash, awk and jq.
+#
+#   bash scripts/test-release-postpub.sh
+set -uo pipefail
+
+repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+wf=$repo_root/.github/workflows/release-postpub.yml
+script=$repo_root/scripts/release/release-postpub.sh
+tmp=$(mktemp -d -t release-postpub-test.XXXXXX)
+trap 'rm -rf "$tmp"' EXIT
+pass=0
+fail=0
+
+check() {
+  if [ "$2" = "$3" ]; then
+    pass=$((pass + 1))
+  else
+    fail=$((fail + 1))
+    printf 'FAIL  %s\n        expected: %s\n        actual:   %s\n' "$1" "$2" "$3" >&2
+  fi
+}
+contains() {
+  if [[ "$3" == *"$2"* ]]; then pass=$((pass + 1)); else
+    fail=$((fail + 1))
+    printf 'FAIL  %s\n        missing: %s\n' "$1" "$2" >&2
+  fi
+}
+yn() { if "$@"; then echo yes; else echo no; fi; }
+
+[ -f "$wf" ] || { echo "release-postpub.yml is missing" >&2; exit 1; }
+[ -f "$script" ] || { echo "release-postpub.sh is missing" >&2; exit 1; }
+
+# job <id>: that job's lines, up to the next job.
+job() { awk -v j="  $1:" '$0 == j {on = 1; print; next} on && /^  [A-Za-z0-9_-]+:$/ {exit} on' "$wf"; }
+# block <key> <indent>: the lines under `<indent><key>:` that are indented deeper.
+block() {
+  awk -v k="$2$1:" -v n="${#2}" '
+    $0 == k {on = 1; next}
+    on && /^[[:space:]]*$/ {next}
+    on && /^[[:space:]]*#/ {next}
+    on { match($0, /^ */); if (RLENGTH <= n) exit; print }'
+}
+# step_run <name>: the `run: |` body of the step with that name, dedented.
+step_run() {
+  awk -v want="- name: $1" '
+    !on { line = $0; sub(/^ +/, "", line); if (line == want) on = 1; next }
+    on && !body && /^ +run: \|$/ { match($0, /^ */); ind = RLENGTH; body = 1; next }
+    on && body { if ($0 ~ /^[[:space:]]*$/) {print ""; next}
+                 match($0, /^ */); if (RLENGTH <= ind) exit; print substr($0, ind + 3) }' "$wf"
+}
+
+# --- name and triggers ---
+check 'the file stem is its name' 'release-postpub' "$(sed -n 's/^name: *//p' "$wf")"
+check 'four triggers: release, workflow_run, schedule, workflow_dispatch' 'release workflow_run schedule workflow_dispatch' \
+  "$(block on '' <"$wf" | grep -E '^  [a-z_]+:' | sed 's/[ :]//g' | paste -sd' ' -)"
+check 'release: published only' '    types: [published]' "$(block release '  ' <"$wf")"
+wr=$(block workflow_run '  ' <"$wf")
+check 'workflow_run follows the five publish workflows' \
+  'Release Publish|Desktop Release|Publish Docker Image|Update Homebrew Formula|Publish Community Image' \
+  "$(block workflows '    ' <<<"$wr" | sed 's/^ *- //' | paste -sd'|' -)"
+check 'workflow_run on completion' '    types: [completed]' "$(grep 'types:' <<<"$wr")"
+check "workflow_run only for runs on main or a v* tag" "    branches: [main, 'v*']" "$(grep 'branches:' <<<"$wr")"
+names=$(sed -n 's/^name: *//p' "$repo_root"/.github/workflows/*.yml)
+for n in 'Release Publish' 'Desktop Release' 'Publish Docker Image' 'Update Homebrew Formula' 'Publish Community Image'; do
+  check "a workflow named '$n' exists" yes "$(yn grep -qxF -- "$n" <<<"$names")"
+done
+check 'the hourly net is off minute 0' "    - cron: '43 * * * *'" "$(block schedule '  ' <"$wf")"
+check 'workflow_dispatch takes no inputs' '' "$(block workflow_dispatch '  ' <"$wf")"
+check 'no top-level permission' 'permissions: {}' "$(grep '^permissions:' "$wf")"
+check 'one group, never cancelled midway' '  group: release-postpub|  cancel-in-progress: false' \
+  "$(block concurrency '' <"$wf" | paste -sd'|' -)"
+check 'no job sends analytics (top-level env)' "  DO_NOT_TRACK: '1'" "$(block env '' <"$wf" | grep DO_NOT_TRACK)"
+
+# --- jobs and permissions ---
+check 'three jobs: due, check and record' 'due check record' \
+  "$(block jobs '' <"$wf" | grep -E '^  [A-Za-z0-9_-]+:$' | sed 's/[ :]//g' | paste -sd' ' -)"
+check 'due reads contents, issues and the marker artifacts' '      contents: read|      issues: read|      actions: read' \
+  "$(job due | block permissions '    ' | paste -sd'|' -)"
+check 'check reads contents, actions and attestations, and writes nothing' \
+  '      contents: read|      actions: read|      attestations: read' "$(job check | block permissions '    ' | paste -sd'|' -)"
+check 'record writes issues and nothing else' '      issues: write' "$(job record | block permissions '    ')"
+check 'three permissions blocks, one per job' 3 "$(grep -c '^    permissions:$' "$wf")"
+check 'only record can write anything' 1 "$(grep -c ': write$' "$wf")"
+check 'record checks out nothing and runs no action' 0 "$(job record | grep -c 'uses:')"
+check 'a hand run counts only from main' "    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'" \
+  "$(job due | grep '^    if:')"
+check 'check runs only when due' "    if: needs.due.outputs.due == 'true'" "$(job check | grep '^    if:')"
+check 'record runs after a pass or a fail only, even when check went red' \
+  "    if: \${{ always() && (needs.check.outputs.result == 'pass' || needs.check.outputs.result == 'fail') }}" \
+  "$(job record | grep '^    if:')"
+check 'every job has a time limit' 3 "$(grep -c '^    timeout-minutes:' "$wf")"
+
+# --- secrets, the event payload and actions ---
+check 'no secrets anywhere' 0 "$(grep -c 'secrets\.' "$wf")"
+check 'no environment' 0 "$(grep -cE '^\s*environment:' "$wf")"
+check 'nothing reads the event payload (the version comes from releases/latest)' 0 "$(grep -c 'github\.event\.' "$wf")"
+check 'the token is only ever the workflow token' 3 "$(grep -cxE ' +GH_TOKEN: \$\{\{ github\.token \}\}' "$wf")"
+check 'GH_TOKEN is set three times' 3 "$(grep -c 'GH_TOKEN:' "$wf")"
+uses=$(grep -E '^\s*(- )?uses:' "$wf")
+check 'five actions: two checkouts, setup-node and two uploads' 5 "$(grep -c . <<<"$uses")"
+check 'every action is pinned by full SHA with a version comment' 0 \
+  "$(grep -cvE 'uses: [a-z0-9-]+/[a-z0-9/_.-]+@[0-9a-f]{40} # v[0-9]' <<<"$uses")"
+check "both checkouts are main's, without stored credentials" '2 2' \
+  "$(grep -cxF '          ref: main' "$wf") $(grep -cxF '          persist-credentials: false' "$wf")"
+check 'check sets up Node 24' yes "$(yn grep -qxF "          node-version: '24'" <<<"$(job check)")"
+runs=$(awk '/^ +run: \|$/ {match($0, /^ */); ind = RLENGTH; on = 1; next}
+  on { if ($0 !~ /^[[:space:]]*$/) { match($0, /^ */); if (RLENGTH <= ind) on = 0 } }
+  on {print} /^ +(- )?run: [^|]/ {print}' "$wf")
+check 'no ${{ }} inside any run' 0 "$(grep -c '\${{' <<<"$runs")"
+check 'due runs the script' '        run: bash scripts/release/release-postpub.sh due' "$(job due | grep 'run:')"
+contains 'check runs postpub through the script, out under RUNNER_TEMP' \
+  'run: bash scripts/release/release-postpub.sh check "$VERSION" "$RUNNER_TEMP/postpub"' "$(job check)"
+upload=$(awk '/name: Upload the summary/ {on = 1} on && /^      - / && seen {exit} on {seen = 1; print}' <<<"$(job check)")
+contains 'the upload runs even after a failure' '        if: always()' "$upload"
+contains 'the upload is the --out folder' '          path: ${{ runner.temp }}/postpub/' "$upload"
+marker=$(awk '/name: Upload the verdict marker/ {on = 1} on && /^      - / && seen {exit} on {seen = 1; print}' <<<"$(job check)")
+contains 'the verdict marker uploads after a pass or a fail only' \
+  "        if: steps.check.outputs.result == 'pass' || steps.check.outputs.result == 'fail'" "$marker"
+contains '... named for the version and the result, as due looks it up' \
+  '          name: release-postpub-v${{ env.VERSION }}-${{ steps.check.outputs.result }}' "$marker"
+contains '... replacing an earlier attempt of the same run' '          overwrite: true' "$marker"
+contains 'the evidence artifact never takes a marker name' \
+  '          name: release-postpub-evidence-v${{ env.VERSION }}-${{ github.run_id }}-${{ github.run_attempt }}' "$upload"
+contains 'due is told the event, which decides the FAIL re-check' '          EVENT: ${{ github.event_name }}' "$(job due)"
+contains 'a queued run that a newer one replaced shows as cancelled, by design' 'shows as cancelled: by design' \
+  "$(awk '/^# One check at a time/ {on = 1} on && /^concurrency:/ {exit} on' "$wf")"
+contains 'a failed row turns the run red' "        if: steps.check.outputs.result == 'fail'" "$(job check)"
+
+# --- stubs ---
+mkdir -p "$tmp/bin" "$tmp/fx"
+cat >"$tmp/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+all="$*"
+printf '%s\n' "${all//$'\n'/ }" >>"$GH_LOG"
+filter=.
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  [ "${args[$i]}" = --jq ] && filter=${args[$((i + 1))]}
+  [ "${args[$i]}" = -f ] && printf '%s\n' "${args[$((i + 1))]}" >>"$FX/posted"
+done
+case "$*" in
+  *"/actions/artifacts?name="*)
+    [ -f "$FX/artifacts-broken" ] && exit 1
+    name=${all#*artifacts?name=}
+    name=${name%%&*}
+    if [ -f "$FX/art-$name" ]; then jq -r "$filter" "$FX/art-$name"; else jq -rn '{artifacts: []}' | jq -r "$filter"; fi
+    exit 0
+    ;;
+  *"--method POST"*"/comments"*) f=comment ;;
+  *"/releases/latest"*) f=latest ;;
+  *"/issues?labels=release-ok&state=all"*) f=issues ;;
+  *"/issues/"*"/comments"*) f=comments ;;
+  *) exit 1 ;;
+esac
+[ -f "$FX/$f" ] || exit 1
+jq -r "$filter" "$FX/$f"
+EOF
+cat >"$tmp/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$GH_LOG"
+[ -f "$FX/npm" ] || exit 22
+cat "$FX/npm"
+EOF
+# The stub postpub writes the summary FAKE_SUMMARY names and exits FAKE_RC.
+cat >"$tmp/postpub.sh" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >"$FX/postpub-args"
+out=$4
+mkdir -p "$out"
+[ -n "${FAKE_SUMMARY:-}" ] && cp "$FX/$FAKE_SUMMARY.json" "$out/summary.json" && cp "$FX/$FAKE_SUMMARY.txt" "$out/summary.txt"
+exit "$FAKE_RC"
+EOF
+chmod +x "$tmp/bin/gh" "$tmp/bin/curl" "$tmp/postpub.sh"
+export FX=$tmp/fx GH_LOG=$tmp/gh.log
+calls() { grep -c . "$GH_LOG" | tr -d ' '; }
+NOW=1766300000 # a made-up "now"
+iso() { jq -rn --argjson t "$1" '$t | todateiso8601'; }
+
+# --- due ---
+latest() { jq -n --arg t "$1" --arg p "$(iso "$2")" '{tag_name: $t, published_at: $p}' >"$FX/latest"; }
+npm() { jq -n --arg v "$1" '{latest: $v, next: "9.9.9"}' >"$FX/npm"; }
+due() {
+  : >"$GH_LOG"
+  : >"$tmp/due.gho"
+  PATH="$tmp/bin:$PATH" REPO=made-up/repo NOW=$NOW EVENT="${EVENT:-workflow_run}" GITHUB_OUTPUT="$tmp/due.gho" \
+    bash "$script" due >"$tmp/due.out" 2>&1
+  echo "$? $(paste -sd' ' - <"$tmp/due.gho")"
+}
+jq -n '[{number: 7, title: "QA GO needed: v0.150.0 at aaaa"}, {number: 12, title: "QA GO needed: v0.150.0 at bbbb"},
+  {number: 13, title: "QA GO needed: v0.150.0 at cccc", pull_request: {}}, {number: 14, title: "QA GO needed: v0.150.01 at dddd"},
+  {number: 15, title: "Release watch: v0.150.0"}]' >"$FX/issues"
+echo '[]' >"$FX/comments"
+latest v0.150.0 $((NOW - 3600))
+npm 0.150.0
+check 'due: a release an hour old, npm agreeing, no PASS yet' '0 due=true version=0.150.0 issue=12' "$(due)"
+check '... reads releases/latest' yes "$(yn grep -qF 'repos/made-up/repo/releases/latest' "$GH_LOG")"
+check '... the issue is the newest QA GO issue for exactly this version, never a PR' yes \
+  "$(yn grep -qF 'repos/made-up/repo/issues/12/comments' "$GH_LOG")"
+latest v0.150.0 $((NOW - 86400 + 60))
+check 'due: 23h59m old is still due' '0 due=true version=0.150.0 issue=12' "$(due)"
+latest v0.150.0 $((NOW - 90000))
+check 'due: 25 hours old is quietly over' '0 due=false' "$(due | cut -d' ' -f1-2)"
+contains '... and says why' 'over 25 hours ago' "$(cat "$tmp/due.out")"
+check '... reading nothing after the release' 1 "$(calls)"
+latest v0.150.0 $((NOW - 86400))
+check 'due: 24 hours with no verdict at all fails the run' '1 due=false' "$(due | cut -d' ' -f1-2)"
+contains '... loudly, naming the version' '::error::v0.150.0 was not checked within 24 h' "$(cat "$tmp/due.out")"
+latest v0.150.0 $((NOW - 90000 + 60))
+check 'due: still red at 24h59m' 1 "$(due | cut -d' ' -f1)"
+latest v0.150.0 $((NOW - 86400))
+art() { # <name> <created epoch> [expired]
+  jq -n --arg t "$(iso "$2")" --argjson x "${3:-false}" '{artifacts: [{name: "x", created_at: $t, expired: $x}]}' >"$FX/art-$1"
+}
+art release-postpub-v0.150.0-pass $((NOW - 80000))
+check 'due: 24 hours with a PASS artifact is quietly over' '0 due=false' "$(due | cut -d' ' -f1-2)"
+rm -f "$FX/art-release-postpub-v0.150.0-pass"
+art release-postpub-v0.150.0-fail $((NOW - 80000))
+check 'due: 24 hours with a FAIL artifact is quietly over (the FAIL was the alarm)' '0 due=false' "$(due | cut -d' ' -f1-2)"
+rm -f "$FX/art-release-postpub-v0.150.0-fail"
+jq -n '[{user: {login: "github-actions[bot]"}, body: "FAIL.\r\n\r\n<!-- dorkos-postpub v1 version=0.150.0 state=fail hash=0123456789ab -->\r\n"}]' >"$FX/comments"
+check 'due: 24 hours with a FAIL comment (CRLF too) is quietly over' '0 due=false' "$(due | cut -d' ' -f1-2)"
+jq -n '[{user: {login: "github-actions[bot]"}, body: "quoting <!-- dorkos-postpub v1 version=0.150.0 state=pass --> inline"}]' >"$FX/comments"
+check 'due: a marker that is not on a line of its own does not count' 1 "$(due | cut -d' ' -f1)"
+echo '[]' >"$FX/comments"
+latest v0.150.0 $((NOW - 600))
+npm 0.149.0
+check 'due: npm still on the older version waits' '0 due=false' "$(due | cut -d' ' -f1-2)"
+contains '... and says why' "npm's latest dorkos is 0.149.0" "$(cat "$tmp/due.out")"
+npm 0.151.0
+check 'due: npm ahead of the GitHub release waits' '0 due=false' "$(due | cut -d' ' -f1-2)"
+npm 0.150.0
+jq -n '[{user: {login: "github-actions[bot]"}, body: "Post-publish check of v0.150.0: PASS.\n\n<!-- dorkos-postpub v1 version=0.150.0 state=pass -->"}]' >"$FX/comments"
+check 'due: a PASS already recorded stands down' '0 due=false' "$(due | cut -d' ' -f1-2)"
+contains '... and says so' 'already has a PASS' "$(cat "$tmp/due.out")"
+check '... without asking npm' 0 "$(grep -c registry.npmjs.org "$GH_LOG")"
+jq -n '[{user: {login: "made-up-person"}, body: "<!-- dorkos-postpub v1 version=0.150.0 state=pass -->"}]' >"$FX/comments"
+check "due: a person's copy of the PASS marker does not count" '0 due=true version=0.150.0 issue=12' "$(due)"
+jq -n '[{user: {login: "github-actions[bot]"}, body: "<!-- dorkos-postpub v1 version=0.150.0 state=fail hash=0123456789ab -->"},
+  {user: {login: "github-actions[bot]"}, body: "<!-- dorkos-postpub v1 version=0.149.0 state=pass -->"}]' >"$FX/comments"
+check "due: a FAIL, or another version's PASS, keeps it due" '0 due=true version=0.150.0 issue=12' "$(due)"
+echo '[]' >"$FX/comments"
+jq -n '[{number: 7, title: "QA GO needed: v0.149.0 at aaaa"}]' >"$FX/issues"
+check 'due: no release-ok issue is still due, with no issue' '0 due=true version=0.150.0 issue=' "$(due)"
+art release-postpub-v0.150.0-pass $((NOW - 600))
+check 'due: with no issue, a PASS artifact stands down (no full check every hour)' '0 due=false' "$(due | cut -d' ' -f1-2)"
+art release-postpub-v0.150.0-pass $((NOW - 600)) true
+check 'due: an expired PASS artifact does not count' '0 due=true version=0.150.0 issue=' "$(due)"
+rm -f "$FX/art-release-postpub-v0.150.0-pass"
+art release-postpub-v0.150.0-fail $((NOW - 3600))
+check 'due: the hourly net leaves a FAIL an hour old alone' '0 due=false' "$(EVENT=schedule due | cut -d' ' -f1-2)"
+contains '... and says when it re-checks' 're-checks a FAIL every 6 hours' "$(cat "$tmp/due.out")"
+check 'due: an event re-checks a FAIL at once' '0 due=true version=0.150.0 issue=' "$(EVENT=workflow_run due)"
+check 'due: so does a hand run' '0 due=true version=0.150.0 issue=' "$(EVENT=workflow_dispatch due)"
+art release-postpub-v0.150.0-fail $((NOW - 6 * 3600))
+check 'due: the hourly net re-checks a FAIL 6 hours old' '0 due=true version=0.150.0 issue=' "$(EVENT=schedule due)"
+rm -f "$FX/art-release-postpub-v0.150.0-fail"
+touch "$FX/artifacts-broken"
+check 'due: unreadable marker artifacts fail' 1 "$(due | cut -d' ' -f1)"
+rm -f "$FX/artifacts-broken"
+rm -f "$FX/issues"
+check 'due: unreadable issues fail' 1 "$(due | cut -d' ' -f1)"
+jq -n '[{number: 12, title: "QA GO needed: v0.150.0 at bbbb"}]' >"$FX/issues"
+rm -f "$FX/comments"
+check 'due: unreadable comments fail' 1 "$(due | cut -d' ' -f1)"
+echo '[]' >"$FX/comments"
+for bad in 0.150.0 v0.150 v0.150.00 v0.150.0-rc.1 'v0.150.0 ' 'v0.150.0;id' ''; do
+  latest "$bad" $((NOW - 60))
+  check "due: tag '$bad' fails before npm or any issue is read" '1  1' "$(due) $(calls)"
+done
+latest v0.150.0 $((NOW - 60))
+jq '.published_at = "yesterday"' "$FX/latest" >"$FX/l" && mv "$FX/l" "$FX/latest"
+check 'due: an unreadable published_at fails' 1 "$(due | cut -d' ' -f1)"
+rm -f "$FX/latest"
+check 'due: an unreadable latest release fails' 1 "$(due | cut -d' ' -f1)"
+latest v0.150.0 $((NOW - 60))
+rm -f "$FX/npm"
+check 'due: an unreadable npm fails' 1 "$(due | cut -d' ' -f1)"
+npm 0.150.0
+jq -n '{action: "published", release: {tag_name: "v0.999.0", published_at: "2026-12-21T00:00:00Z"},
+  workflow_run: {head_branch: "v0.999.0", display_title: "Publish Docker Image v0.999.0"}}' >"$tmp/event.json"
+check 'due: the version never comes from the event payload, even one naming another version' \
+  '0 due=true version=0.150.0 issue=12' "$(GITHUB_EVENT_PATH="$tmp/event.json" GITHUB_EVENT_NAME=release due)"
+check '... which is never read' 0 "$(grep -c '0.999.0' "$GH_LOG")"
+
+# --- check: postpub's exit codes ---
+summary() { # <fixture> <version> <result> [<row status> <row id> <name> <detail>]...
+  local f=$1 v=$2 r=$3 rows='[]' txt=''
+  shift 3
+  while [ $# -ge 4 ]; do
+    rows=$(jq -c --arg s "$1" --arg i "$2" --arg n "$3" --arg d "$4" '. + [{row: $i, name: $n, status: $s, detail: $d}]' <<<"$rows")
+    txt+=$(printf '%-8s %-18s %s' "$1" "$2 $3" "$4")$'\n'
+    shift 4
+  done
+  jq -n --arg v "$v" --arg r "$r" --argjson rows "$rows" '{version: $v, result: $r, rows: $rows}' >"$FX/$f.json"
+  printf 'DorkOS %s post-publish check\n%sRESULT %s\n' "$v" "$txt" "$r" >"$FX/$f.txt"
+}
+run_check() { # <rc> <summary fixture or ""> [version]
+  : >"$tmp/check.gho"
+  rm -rf "$tmp/out"
+  FAKE_RC=$1 FAKE_SUMMARY=$2 POSTPUB="$tmp/postpub.sh" GITHUB_OUTPUT="$tmp/check.gho" \
+    bash "$script" check "${3:-0.150.0}" "$tmp/out" >"$tmp/check.out" 2>&1
+  echo "$? $(grep '^result=' "$tmp/check.gho")"
+}
+out_hash() { sed -n 's/^hash=//p' "$tmp/check.gho"; }
+out_rows() { awk '/^rows<<POSTPUB_ROWS_END$/ {on = 1; next} /^POSTPUB_ROWS_END$/ {on = 0} on' "$tmp/check.gho"; }
+
+summary ok 0.150.0 PASS PASS 1 npm 'latest 0.150.0' PASS 5 release 'ok'
+summary bad 0.150.0 FAIL PASS 1 npm 'ok' FAIL 3 docker 'hub manifest 404 `x`' FAIL 5 release 'missing assets: a.dmg <!-- hide --> <!<!---->-- x'
+summary bad2 0.150.0 FAIL FAIL 3 docker 'hub manifest 500, run 99' FAIL 5 release 'missing assets: b.exe' PASS 1 npm 'ok'
+summary bad3 0.150.0 FAIL FAIL 3 docker 'hub manifest 404'
+summary wait 0.150.0 PENDING PASS 1 npm 'ok' PENDING 2 homebrew 'run 5 in_progress'
+summary other 0.149.0 PASS PASS 1 npm 'ok'
+
+check 'check: exit 0 is pass' '0 result=pass' "$(run_check 0 ok)"
+check '... postpub got --version and --out' "--version 0.150.0 --out $tmp/out" "$(cat "$FX/postpub-args")"
+check '... and no hash or rows' '' "$(grep -E '^(hash|rows)' "$tmp/check.gho")"
+check 'check: exit 1 is fail' '0 result=fail' "$(run_check 1 bad)"
+h1=$(out_hash)
+check '... with a 12-character hash' yes "$(yn grep -qxE '[0-9a-f]{12}' <<<"$h1")"
+rows=$(out_rows)
+check '... and the two FAIL lines, no PASS line' 2 "$(grep -c . <<<"$rows")"
+contains '... naming the row' '3 docker' "$rows"
+check '... with no backtick left to close the code block' 0 "$(grep -c '`' <<<"$rows")"
+check '... and no HTML comment delimiter, nested ones too' '0 0' "$(grep -c '<!--' <<<"$rows") $(grep -c -- '-->' <<<"$rows")"
+contains '... keeping the rest of the line' 'missing assets: a.dmg  hide' "$rows"
+run_check 1 bad2 >/dev/null
+check 'check: the same failing rows with other details hash the same' "$h1" "$(out_hash)"
+run_check 1 bad3 >/dev/null
+check 'check: another set of failing rows hashes differently' no "$(yn test "$(out_hash)" = "$h1")"
+check 'check: exit 3 is pending, and the job stays green' '0 result=pending' "$(run_check 3 wait)"
+check 'check: exit 2 is an error that fails the job' '1 result=error' "$(run_check 2 '')"
+check 'check: an unknown exit is an error' '1 result=error' "$(run_check 5 ok)"
+check 'check: exit 0 with a FAIL summary is an error' '1 result=error' "$(run_check 0 bad)"
+check 'check: exit 1 with no summary is an error' '1 result=error' "$(run_check 1 '')"
+printf 'not json' >"$FX/junk.json"
+: >"$FX/junk.txt"
+check 'check: exit 0 with an unreadable summary is an error' '1 result=error' "$(run_check 0 junk)"
+check '... saying it does not read' yes "$(yn grep -qF 'summary.json does not read' "$tmp/check.out")"
+check "check: another version's summary is an error" '1 result=error' "$(run_check 0 other)"
+check 'check: a bad version never runs postpub' '2 ' "$(rm -f "$FX/postpub-args"; run_check 0 ok 'v0.150.0')"
+check '... postpub did not run' no "$(yn test -f "$FX/postpub-args")"
+
+# --- the record step, against the stubbed gh ---
+step_run 'Record the verdict on the release-ok issue' >"$tmp/record.sh"
+check 'the record step was found' yes "$(yn grep -q 'dorkos-postpub v1' "$tmp/record.sh")"
+record() { # <result> [hash] [issue] [version]
+  : >"$GH_LOG"
+  rm -f "$FX/posted"
+  : >"$tmp/step-summary"
+  PATH="$tmp/bin:$PATH" GITHUB_REPOSITORY=made-up/repo GITHUB_SERVER_URL=https://example.test GITHUB_RUN_ID=42 \
+    GITHUB_STEP_SUMMARY="$tmp/step-summary" VERSION="${4-0.150.0}" ISSUE="${3-12}" RESULT="$1" HASH="${2-}" ROWS="$rows" \
+    bash "$tmp/record.sh" >"$tmp/record.out" 2>&1
+  echo $?
+}
+posted() { if [ -f "$FX/posted" ]; then cat "$FX/posted"; fi; }
+bot() { jq -n --arg b "$1" '[{user: {login: "made-up-person"}, body: "looks fine"}, {user: {login: "github-actions[bot]"}, body: $b}]' >"$FX/comments"; }
+echo '{"html_url": "https://example.test/issues/12#c1"}' >"$FX/comment"
+PASS_M='<!-- dorkos-postpub v1 version=0.150.0 state=pass -->'
+FAIL_M="<!-- dorkos-postpub v1 version=0.150.0 state=fail hash=$h1 -->"
+
+echo '[]' >"$FX/comments"
+check 'record: a PASS posts' 0 "$(record pass)"
+check '... on issue 12' yes "$(yn grep -qF -- '--method POST repos/made-up/repo/issues/12/comments' "$GH_LOG")"
+check '... its first line names the version' 'body=Post-publish check of v0.150.0: PASS. Every row passed.' "$(posted | head -n 1)"
+contains '... with the run link' 'https://example.test/made-up/repo/actions/runs/42' "$(posted)"
+check '... ending with the PASS marker' "$PASS_M" "$(posted | grep -v '^$' | tail -n 1)"
+bot "$PASS_M"
+check 'record: a second PASS posts nothing' '0 1' "$(record pass) $(calls)"
+check 'record: a FAIL after the PASS posts nothing' '0 1' "$(record fail "$h1") $(calls)"
+echo '[]' >"$FX/comments"
+check 'record: a FAIL posts' 0 "$(record fail "$h1")"
+check '... its first line names the version' 'body=Post-publish check of v0.150.0: FAIL.' "$(posted | head -n 1)"
+contains '... listing the failing rows' '3 docker' "$(posted)"
+check '... with one HTML comment in the whole body: the marker' 1 "$(posted | grep -c '<!--')"
+contains '... in a code block' '```text' "$(posted)"
+check '... ending with the FAIL marker and its hash' "$FAIL_M" "$(posted | grep -v '^$' | tail -n 1)"
+bot "$FAIL_M"
+check 'record: the same FAIL again posts nothing' '0 1' "$(record fail "$h1") $(calls)"
+check 'record: a different FAIL posts' 0 "$(record fail 0123456789ab)"
+contains '... with its own hash' 'state=fail hash=0123456789ab -->' "$(posted)"
+jq -n --arg m "$FAIL_M" '[{user: {login: "github-actions[bot]"}, body: ("FAIL.\r\n\r\n" + $m + "\r\n")}]' >"$FX/comments"
+check 'record: the same FAIL stored with CRLF still posts nothing' '0 1' "$(record fail "$h1") $(calls)"
+jq -n --arg m "$FAIL_M" '[{user: {login: "github-actions[bot]"}, body: ("see " + $m)}]' >"$FX/comments"
+check 'record: a marker that is not on its own line does not count' 0 "$(record fail "$h1")"
+contains '... so it posts' 'FAIL.' "$(posted)"
+bot "$FAIL_M"
+check 'record: a PASS after a FAIL posts' 0 "$(record pass)"
+contains '... the PASS marker' "$PASS_M" "$(posted)"
+jq -n --arg b "$PASS_M" '[{user: {login: "made-up-person"}, body: $b}]' >"$FX/comments"
+check "record: a person's copy of the PASS marker does not stop a FAIL" 0 "$(record fail "$h1")"
+contains '... which posts' 'FAIL.' "$(posted)"
+check 'record: no release-ok issue is a warning, not a failure' 0 "$(record pass '' '')"
+check '... posting nothing' '' "$(posted)"
+check '... and reading nothing' 0 "$(calls)"
+contains '... in the run summary' 'No release-ok issue for v0.150.0' "$(cat "$tmp/step-summary")"
+contains '... and as a warning' '::warning::No release-ok issue' "$(cat "$tmp/record.out")"
+check 'record: a FAIL with no hash posts nothing' '1 0' "$(record fail '') $(calls)"
+check 'record: a FAIL with a bad hash posts nothing' '1 0' "$(record fail 'zz') $(calls)"
+check 'record: pending is never recorded' '1 0' "$(record pending) $(calls)"
+check 'record: a bad version posts nothing' '1 0' "$(record pass '' 12 '0.150') $(calls)"
+check 'record: an issue that is not a number posts nothing' '1 0' "$(record pass '' '12;x') $(calls)"
+rm -f "$FX/comments"
+check 'record: unreadable comments fail and post nothing' '1 ' "$(record pass) $(posted)"
+
+echo "release-postpub fixtures: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

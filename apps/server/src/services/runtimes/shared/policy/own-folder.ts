@@ -26,24 +26,40 @@ export type SetupObserver = (
 ) => Promise<(() => Promise<void>) | undefined>;
 
 /** Runtime facts for one launch, read from the same sources as the tool gate. */
-interface OwnFolderDecision {
+interface OwnFolderDecision<Stop extends string = string> {
   home: string | undefined;
   turnMode: string;
   fullMode: string;
   /** True if a ceiling or a mark prevents opening the setup. */
   held: (home: string) => boolean;
-  readDefaults: (home: string) => Promise<{ filesAndCommands?: string | undefined }>;
-  /** The mode this runtime selects for an explicit autonomy stop. */
-  agentMode: (stop: 'autonomy') => string | undefined;
+  readDefaults: (home: string) => Promise<{ filesAndCommands?: Stop | undefined }>;
+  /**
+   * The mode this runtime gives the agent's level: its own stop, or with none
+   * the one it inherits (the runtime's, then the global default a preset sets).
+   */
+  agentMode: (stop: Stop | undefined) => string | undefined;
+  /**
+   * True only when the agent really has no level of its own: screened, and its
+   * file read cleanly. An unscreened arrival or a failed read answers false.
+   */
+  inherits: (home: string) => Promise<boolean>;
 }
 
-/** Open only when the agent itself was set to Full and the turn can act at that level. */
-export async function resolveOwnFolderOpen(turn: OwnFolderDecision): Promise<boolean> {
+/**
+ * Open when the agent's level is Full, its own or inherited from a preset or
+ * the global default (DOR-5746), and the turn can act at that level. An
+ * inherited level counts only when {@link OwnFolderDecision.inherits} confirms
+ * it, so an unscreened arrival or an unreadable file never opens on one.
+ */
+export async function resolveOwnFolderOpen<Stop extends string>(
+  turn: OwnFolderDecision<Stop>
+): Promise<boolean> {
   const { home } = turn;
   if (!home || turn.turnMode !== turn.fullMode || turn.held(home)) return false;
   try {
     const { filesAndCommands } = await turn.readDefaults(home);
-    return filesAndCommands === 'autonomy' && turn.agentMode(filesAndCommands) === turn.fullMode;
+    if (filesAndCommands === undefined && !(await turn.inherits(home))) return false;
+    return turn.agentMode(filesAndCommands) === turn.fullMode;
   } catch (err) {
     logger.warn("[OwnFolder] Could not read the agent's level; its folder stays closed", {
       home,

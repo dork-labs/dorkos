@@ -246,7 +246,10 @@ gates:
     purpose: On a v* tag push, refuses to publish the Community image unless test.yml's community-pg job (the space server's Postgres suite and route isolation census) passed in a push or canary run on main at the tagged commit, or, when no run has tested a daily release commit, at the first commit on main's first-parent history under it if the commit changes only release files and every commit between is a cherry-pick of main whose first push or canary run on main passed community-pg. Never waits.
   - id: wf.publish-community.build-and-publish
     source: .github/workflows/publish-community.yml
-    purpose: On a v* tag push, publishes and attests the immutable Community image and its strict version-to-digest release manifest.
+    purpose: On a v* tag push, publishes and attests the immutable Community image and its strict version-to-digest release manifest, and keeps both files as a workflow artifact.
+  - id: wf.publish-community.attach-to-release
+    source: .github/workflows/publish-community.yml
+    purpose: In the same run, waits up to two hours for the tag's release (the daily release's draft, or a published release) and attaches the verified manifest and its bundle, never creating a release and never replacing a different manifest.
 
   # --- review-redispatch.yml ---
   - id: wf.review-redispatch.redispatch
@@ -272,6 +275,25 @@ gates:
   - id: wf.release-publish.record
     source: .github/workflows/release-publish.yml
     purpose: Never gates a merge. After a successful publish, opens one public issue "Released vX.Y.Z" labelled release-record (version, release point P, run link, rollback command), assigns it to doriancollier, and closes it; a re-run opens no second one. Main's release-record.sh, issues write only, no secret (DOR-5574, Security R4).
+
+  # --- release-qa.yml ---
+  - id: wf.release-qa.rows
+    source: .github/workflows/release-qa.yml
+    purpose: Never gates a merge. Dispatched by the daily release on main for a version and P; refuses unless P re-derives from the release branch's merge-base with main, then builds and packs dorkos at P and runs QA's release rows (scripts/release-qa/run.sh) against it and the latest dorkos on npm. Read-only, no secrets (DOR-5740).
+  - id: wf.release-qa.go-record
+    source: .github/workflows/release-qa.yml
+    purpose: Never gates a merge. After the rows pass, comments the validated GO line and the run link on the open release-ok issue "QA GO needed vX.Y.Z at P"; a record only, with no provenance line, so release-gate.sh does not count it. Issues write only, no checkout (DOR-5740).
+
+  # --- release-postpub.yml ---
+  - id: wf.release-postpub.due
+    source: .github/workflows/release-postpub.yml
+    purpose: Never gates a merge. After a release is published, each publish workflow finishes, a hand run or the hourly net, reads GitHub's latest release fresh (never the event) and lets the check go on only while it is under 24 hours old, has no PASS (marker artifact or marker comment), and npm's latest dorkos agrees; the hourly net re-checks a FAIL at most every 6 hours. Goes red when a release reaches 24 hours with no verdict at all. Contents, issues and actions read only, no secret.
+  - id: wf.release-postpub.check
+    source: .github/workflows/release-postpub.yml
+    purpose: Never gates a merge. Runs QA's post-publish check (scripts/release-qa/postpub.sh) on that version from main's copy and uploads its summary and evidence, plus a marker artifact for a pass or a fail that due reads; a failed row turns the run red, a publish run still going leaves it green for a later wake. Contents, actions and attestations read only, no secret.
+  - id: wf.release-postpub.record
+    source: .github/workflows/release-postpub.yml
+    purpose: Never gates a merge. Comments the verdict on the version's release-ok issue "QA GO needed vX.Y.Z at P"; one PASS, or one FAIL per distinct set of failing rows, deduplicated by a hidden marker; nothing after a PASS, and no issue opened when none exists. Issues write only, no checkout.
 
   # --- queue-repeat-guard.yml ---
   - id: wf.queue-repeat-guard.door
@@ -368,10 +390,10 @@ gates:
     purpose: Never gates a merge. Commits the release commit onto release-commit/vX.Y.Z (replacing one an earlier attempt left with no open PR), only then cuts release/vX.Y.Z at P, and opens the release PR with the merge-tail app token, only while DAILY_RELEASE_LIVE is on; a cut that stopped after its branch is resumed the same way; a rollback cuts release/vX.Y.(Z+1) at P_prev the same way, after its hold (DOR-5123).
   - id: wf.daily-release.advance
     source: .github/workflows/daily-release.yml
-    purpose: Never gates a merge. Tags a merged release PR and dispatches the native artifact, or dispatches release-publish.yml once that is green; once npm has the version, makes the draft GitHub release and dispatches desktop-release.yml and publish-docker.yml, then update-homebrew.yml once it is published, and commits the back-merge through the Git Data API and opens its PR to main, or closes that PR and deletes its branch when it conflicts with main so the next run back-merges again (after two such closes it opens the issue instead; a refused step opens one issue); only while DAILY_RELEASE_LIVE is on (DOR-5123, DOR-5574).
+    purpose: Never gates a merge. Dispatches release-qa.yml on main for the version and P when the tag waits for QA's GO alone and no release-qa run exists for them (its green run is the GO; a failed one is never dispatched again on its own, DOR-5740), tags a merged release PR and dispatches the native artifact, or dispatches release-publish.yml once that is green; once npm has the version, makes the draft GitHub release and dispatches desktop-release.yml and publish-docker.yml, then update-homebrew.yml once it is published, and commits the back-merge through the Git Data API and opens its PR to main, or closes that PR and deletes its branch when it conflicts with main so the next run back-merges again (after two such closes it opens the issue instead; a refused step opens one issue); only while DAILY_RELEASE_LIVE is on (DOR-5123, DOR-5574).
   - id: wf.daily-release.qa-ask
     source: .github/workflows/daily-release.yml
-    purpose: Never gates a merge. When the daily tag waits for QA's GO and nothing else, finds or opens the release-ok issue that asks QA for its GO on that version and P, with the run's own token (issues write only, no secret) and links it from the run summary; skips on a rehearsal and while DAILY_RELEASE_LIVE is off (DOR-5689).
+    purpose: Never gates a merge. When the daily tag waits for QA's GO and nothing else, or the release dispatches release-qa.yml for it (DOR-5740), finds or opens the release-ok issue that asks QA for its GO on that version and P, with the run's own token (issues write only, no secret) and links it from the run summary; skips on a rehearsal and while DAILY_RELEASE_LIVE is off (DOR-5689).
   - id: wf.daily-release.rehearse
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. On a dispatch with rehearse=true only, replays SURFACES, HOMEBREW and BACKMERGE for the newest version on npm, print only, with read-only permissions and no secret, and fails on any refusal the live step would give (DOR-5574).

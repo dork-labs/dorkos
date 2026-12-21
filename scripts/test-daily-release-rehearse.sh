@@ -283,7 +283,7 @@ check 'cut skips on a rehearsal' "    if: >-
 check 'advance skips on a rehearsal' "    if: >-
       !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
       !inputs.rehearse &&
-      contains(fromJSON('[\"tag\",\"publish\",\"surfaces\",\"homebrew\",\"backmerge\",\"rebackmerge\"]'), needs.plan.outputs.step)" "$(key "$(job advance)" if)"
+      contains(fromJSON('[\"qa\",\"tag\",\"publish\",\"surfaces\",\"homebrew\",\"backmerge\",\"rebackmerge\"]'), needs.plan.outputs.step)" "$(key "$(job advance)" if)"
 check 'qa-ask skips on a rehearsal: it would open an issue' "    if: >-
       !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
       !inputs.rehearse && needs.plan.outputs.qa_go != ''" "$(key "$(job qa-ask)" if)"

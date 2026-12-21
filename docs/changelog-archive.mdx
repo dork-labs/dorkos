@@ -1,11 +1,31 @@
 ---
 title: Changelog archive
-description: Older DorkOS releases (v0.1.0 – v0.151.0), aged out of the main changelog.
+description: Older DorkOS releases (v0.1.0 – v0.152.0), aged out of the main changelog.
 ---
 
 Older DorkOS releases, following [Semantic Versioning](https://semver.org/spec/v2.0.0.html). For recent releases see the [Changelog](/changelog).
 
 Backup names below describe those releases. Newer backups start with `dork-auto-` instead of `dork-`; both forms work with the restore steps. See [database snapshots](/docs/self-hosting/docker#database-snapshots) for both filename forms and how to restore them.
+
+## [0.152.0] - 2026-12-11
+
+### Added
+
+- Read your turn usage history through the API, totalled by agent, chat, model, runtime or day.
+- `@dork-labs/cloud-api` has a new refusal, `plan_required`, for when publishing needs an active plan the account doesn't have right now. Pages you already published stay up.
+
+### Changed
+
+- Reading one workspace, and finding the workspace a folder is in, now go through the same door as DorkOS's other reads. Nothing changes for you: the addresses, the answers and who may read them are the same.
+- In the API document, finding the workspace a folder is in has a new operation name: `workspaces.getLookup` is now `workspaces.lookup`. A generated client needs regenerating.
+
+### Fixed
+
+- A new agent can no longer live in your home folder or in DorkOS's own data folder. Every agent shares those, so DorkOS now asks you to pick a folder of the agent's own.
+- DorkOS's database no longer keeps a huge side file (`dork.db-wal`) after a big update. It used to stay at its largest size forever, sometimes almost 2 GB; now it shrinks back to 64 MB or less soon after.
+- Stopping a chat, pausing it or signing out now counts as a stop in the turn usage record.
+- When publishing needs an active plan, DorkOS now says so, and that your pages stay up. Before, it said you had no DorkOS Publish account, or that it couldn't read the call.
+- Publishing works on your next try right after you get or renew a plan.
 
 ## [0.151.0] - 2026-12-11
 
